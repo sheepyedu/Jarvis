@@ -3,16 +3,10 @@
 ![Jarvis for Mac](docs/assets/en-cover.png)
 
 <!-- DEMO_VIDEO_START -->
-<table>
-  <tr>
-    <td align="center" width="900">
-      <br />
-      <strong>🎬 Product Demo Video (Coming Soon)</strong><br />
-      <sub>Drop your demo video link here to replace this placeholder.</sub>
-      <br /><br />
-    </td>
-  </tr>
-</table>
+<p align="center"><strong>Jarvis in action</strong>　·　1:44　·　1080p60　·　English audio and captions</p>
+
+https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
+
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">

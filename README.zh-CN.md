@@ -3,16 +3,10 @@
 ![Jarvis for Mac](docs/assets/zh-cover.png)
 
 <!-- DEMO_VIDEO_START -->
-<table>
-  <tr>
-    <td align="center" width="900">
-      <br />
-      <strong>🎬 产品演示视频（即将上线）</strong><br />
-      <sub>将录制好的演示视频链接拖入此处，替换本占位区域。</sub>
-      <br /><br />
-    </td>
-  </tr>
-</table>
+<p align="center"><strong>Jarvis 产品演示</strong>　·　1 分 44 秒　·　1080p60　·　英文配音，中文字幕</p>
+
+https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
+
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
