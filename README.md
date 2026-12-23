@@ -1,26 +1,68 @@
 <p align="center"><strong>English</strong>　 · 　<a href="README.zh-CN.md">简体中文</a></p>
 
-![Jarvis for Mac — Pick up where you left off](docs/assets/en-cover.png)
+![Jarvis for Mac](docs/assets/en-cover.png)
+
+<!-- DEMO_VIDEO_START -->
+<table>
+  <tr>
+    <td align="center" width="900">
+      <br />
+      <strong>🎬 Product Demo Video (Coming Soon)</strong><br />
+      <sub>Drop your demo video link here to replace this placeholder.</sub>
+      <br /><br />
+    </td>
+  </tr>
+</table>
+<!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>A native Mac assistant that remembers decisions, tracks commitments and hands work to your agents.</strong>
+  <strong>In motion before you ask.</strong> Jarvis is a native macOS proactive assistant that connects your scattered messages, emails, calendars, notes, meetings, and coding sessions. In the background, <strong>Dreaming</strong> organizes people, projects, and commitments into editable local memory — and hands concrete work straight to your <strong>Work</strong> multi-agent workspace.
 </p>
+
 <p align="center">
   <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0"><strong>Download 1.0 ↗</strong></a>　·　
-  <a href="#first-run">First run</a>　·　
+  <a href="#how-to-install-jarvis">Install</a>　·　
+  <a href="#highlights">Highlights</a>　·　
   <a href="#dreaming">Dreaming</a>　·　
+  <a href="#work">Work</a>　·　
   <a href="#connectors">Connectors</a>　·　
-  <a href="#privacy">Privacy</a>　·　
   <a href="#build-from-source">Build</a>　·　
   <a href="LICENSE">MIT</a>
 </p>
 
 > [!IMPORTANT]
-> **Apple Silicon · macOS 26+**　Build 65 is ad hoc signed and has no Apple Developer ID signature or notarization. It did not pass the Gatekeeper distribution assessment. macOS may prevent it from opening. Keep your security protections on. You can [build from source](#build-from-source).
+> **Apple Silicon Mac (macOS 26+) only.** Jarvis uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
 
-## What changed since yesterday?
+## How to Install Jarvis
 
-The floor plan is in Notion. The photographer changed two prints in an email. The opening time is buried in a meeting. Ask Jarvis what still needs attention before Saturday and see the changes together, including the two frames that now need rotating.
+### 1. Download and move to Applications
+
+Download [**Jarvis-1.0-65-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.0/Jarvis-1.0-65-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
+
+### 2. First launch (unnotarized macOS app)
+
+Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmation on first launch (for example, *"Apple could not verify Jarvis"*, *"Unverified developer"*, or *"Jarvis is damaged"*). Pick either option:
+
+- **Option 1 — System Settings (GUI)**
+  1. Double-click `/Applications/Jarvis.app` once and dismiss the dialog (**Done / OK**).
+  2. Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
+  3. Click **Open Anyway** next to Jarvis, then confirm with Touch ID or your password.
+
+- **Option 2 — One-line Terminal command (fastest, also fixes the "damaged" prompt)**
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Jarvis.app
+  ```
+  Then double-click **`Jarvis.app`** in Applications to open it normally.
+
+### 3. Connect Codex CLI and start your first Dream
+
+1. Make sure **Codex CLI** is installed and signed in on your Mac (an active **Codex subscription** is recommended).
+2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Calendar, Gmail, or WeChat).
+3. Start your first **Dreaming** run. Within minutes, browse the organized cards in **Memory** and refine anything directly in conversation.
+
+## Highlights
+
+The exhibition floor plan lives in Notion. The photographer rotated two prints in an email. The opening time is buried in a meeting transcript. Ask Jarvis what still needs attention before Saturday and see every update stitched together — down to the two frames left of the entrance.
 
 [![Jarvis turns scattered exhibition notes into an opening checklist with times and owners](docs/assets/en-chat.png)](docs/assets/en-chat.png)
 
@@ -31,116 +73,85 @@ The floor plan is in Notion. The photographer changed two prints in an email. Th
 | **To-do** | “Every weekday at 9, tell me which opening tasks are still waiting on someone.” |
 | **Work** | “Check the gallery site for missing descriptions. Report the filenames before making edits.” |
 
-## First run
-
-1. **Prepare your Mac.** Install and sign in to the Codex CLI. Home chat and Dreaming run through the local CLI even when you configure an API key. Model usage can incur charges. Other Work providers have their own setup.
-2. **Get the app.** Download the [macOS archive](https://github.com/sheepyedu/Jarvis/releases/download/v1.0/Jarvis-1.0-65-macOS-arm64.zip) and its [SHA-256 file](https://github.com/sheepyedu/Jarvis/releases/download/v1.0/Jarvis-1.0-65-macOS-arm64.zip.sha256). Verify the files together, unzip and move Jarvis.app to Applications before granting permissions.
-3. **Connect one source.** In **Connectors → Available**, open a source such as Codex. Review its guide and scope, connect, then check the last sync. Use manual sync until you are happy with the selection.
-4. **Start your first Dream.** Confirm which sources to include. Inspect the resulting cards in **Memory** and correct a name or date in conversation. The next time you return, ask what changed.
-
-<details>
-<summary><strong>Verify build 65</strong> · 33,658,848 bytes</summary>
-
-Run in the directory containing both downloads.
-
-```sh
-shasum -a 256 -c Jarvis-1.0-65-macOS-arm64.zip.sha256
-```
-
-Expected SHA-256
-
-```text
-9fe59f221d3490ff66639482812a3b9f1906bee81f394fc68b8b8b305b052577
-```
-
-</details>
-
 ## Dreaming
 
-Dreaming is the background process that revisits your selected sources. A message about a new deadline can update an existing project, change a to-do and give your next conversation a useful starting point.
+**Dreaming** is the background engine that continuously revisits your chosen sources. A new deadline in a chat automatically links to the right project, updates your to-do list, and primes your next conversation before you even open it.
 
-![From authorized sources through a local index and model-assisted review to editable memories](docs/assets/en-architecture.png)
+![How Jarvis Works: Connectors → Local Index → Background Dreaming → Memory, To-do & Multi-Agent Work](docs/assets/en-architecture.png)
 
 | Stage | What happens |
 | :--- | :--- |
-| **First Dream** | Jarvis builds a timeline from the records available in scope, marks recent activity and lets the model explore related people, projects and events. |
-| **Draft and verify** | The model can save batches as it goes. A second pass checks the draft against evidence, looks for duplicate cards and reconciles updates. |
-| **Ongoing review** | The default interval is two hours. Adjust it in Dreaming. Missed intervals can be combined when you return. |
-| **Daily and weekly reports** | Review what changed, what you finished and what still needs attention. Open the history to revisit a previous week. |
+| **First Dream** | Indexes records within your selected scope on a unified timeline, highlights recent activity, and links related people, projects, and events. |
+| **Draft and verify** | Saves cards in batches, then runs a verification pass to check evidence, deduplicate, and reconcile conflicting details. |
+| **Ongoing sync** | Runs every two hours by default (adjustable in Dreaming). Missed intervals catch up cleanly when you return. |
+| **Daily & weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
 
-### A memory you can correct
+### Editable memory & people map
 
-Browse **People, Projects, Tasks, Knowledge and Life**. Open a card to inspect its links, or ask Jarvis to find conflicting notes. The people map offers another way back into a conversation.
+Browse **People, Projects, Tasks, Knowledge, and Life**. Open any card to trace its links or correct details right in chat. Forget a project name? Jump into the **People** map and work backward from anyone involved.
 
 <table>
 <tr>
 <td width="50%"><a href="docs/assets/en-memory.png"><img src="docs/assets/en-memory.png" alt="Memory overview with five editable categories and a conversation field"></a></td>
 <td width="50%"><a href="docs/assets/en-people.png"><img src="docs/assets/en-people.png" alt="People map with contacts around the current user"></a></td>
 </tr>
-<tr><td><strong>Memory</strong> · Find related notes</td><td><strong>People</strong> · Return to a relationship</td></tr>
+<tr><td><strong>Memory</strong> · See what changed at a glance</td><td><strong>People</strong> · Re-enter any relationship thread</td></tr>
 </table>
 
-### From a promise to a follow-up
+### Proactive to-dos & daily review
 
-Create a one-off reminder or schedule a recurring briefing in the to-do conversation. Open **Auto-archive** to check which tasks Jarvis considered complete. In **Review**, compare hourly activity across selected sources and keep your own daily notes.
+Create one-off reminders or recurring briefings in plain language. Open **Auto-archive** to inspect tasks Jarvis marked complete. At night, open **Review** for your hourly activity heatmap across sources and jot down a quick daily note.
 
 <table>
 <tr>
 <td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Tasks, due dates, schedules and shortcuts to send a task to chat"></a></td>
 <td width="50%"><a href="docs/assets/en-review.png"><img src="docs/assets/en-review.png" alt="Hourly activity, completed tasks and a daily note"></a></td>
 </tr>
-<tr><td><strong>To-do</strong> · Decide what happens next</td><td><strong>Review</strong> · Look back at the day</td></tr>
+<tr><td><strong>To-do</strong> · Line up next steps &amp; briefings</td><td><strong>Review</strong> · Replay the rhythm of your day</td></tr>
 </table>
 
 ## Work
 
-Hand a task to an agent from Jarvis, or open a Work conversation directly. Follow up in the same thread, choose a working directory and set a memory scope for that conversation.
+Dispatch a task straight from Jarvis or open a fresh **Work** thread. Pick a working directory, scope its memory access, and let multiple agents collaborate side by side.
 
-[![Work conversation reviewing a gallery website with a selected working directory](docs/assets/en-work.png)](docs/assets/en-work.png)
+[![Work multi-agent workspace](docs/assets/en-work.png)](docs/assets/en-work.png)
 
-- **Chat, Terminal and Desktop** give you different ways to follow a task. Some desktop providers open their own application.
-- **Split views** put two or three conversations or terminals side by side. Drag a divider to resize them.
-- **Collaboration groups** let connected sessions exchange messages and share progress on a board. Agent-created subtasks stay in the parent conversation.
-- **Memory access** can be set to Work, Work & life, Selected connectors or Off. File and terminal access have separate controls.
+- **Chat, Terminal & Desktop views** — follow progress conversationally, watch live terminal output, or hand off to desktop apps.
+- **2- or 3-pane split views** — keep multiple conversations and terminals open side by side with resizable dividers.
+- **Collaboration groups & shared board** — linked sessions exchange updates and track shared progress; agent subtasks stay cleanly attached to their parent thread.
+- **Scoped memory controls** — choose **Work**, **Work & life**, **Selected connectors**, or **Off** per conversation, separate from file and terminal permissions.
 
 ## Connectors
 
-Start with the source that holds the information you usually have to find twice.
+Start with the one source you always end up searching twice, and expand anytime.
 
-[![Available connectors in the macOS app, including mail, notes, meetings and developer tools](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
+[![Available connectors in the macOS app](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
 
 | Source family | Examples |
 | :--- | :--- |
-| Mail and planning | Gmail, IMAP, EML files, Calendar, Reminders |
-| Notes and collaboration | Apple Notes, Notion, Feishu, GitHub |
-| Messages and meetings | Messages, WhatsApp, Just Press Record, Zoom, Tencent Meeting |
+| Mail & planning | Gmail, IMAP, EML files, Calendar, Reminders |
+| Notes & collaboration | Apple Notes, Notion, Feishu, GitHub |
+| Messages & meetings | Messages, WhatsApp, Just Press Record, Zoom, Tencent Meeting |
 | Local activity | Browser history, app usage, X archive |
 | Agent sessions | Codex, Claude, Antigravity, Orca |
 | Weather | Apple Weather via Shortcuts or a configured forecast source |
-| Downloadable third-party connectors | Google Workspace, Microsoft Teams, Linear, Slack, WeChat exports |
+| Downloadable extensions | WeChat local bridge & exports, Google Workspace, Microsoft Teams, Linear, Slack |
 
-**Multiple accounts** are supported for Notion, Feishu, GitHub and Gmail. After your first connection, return to Available to add another account. Each has its own settings.
-
-**Community templates** describe how to read a local snapshot. A template cannot add arbitrary executable code. The supported downloadable services use adapters shipped with the app. Review the publisher and requested permissions before connecting.
+- **Multi-account ready** — connect multiple Notion, Feishu, GitHub, and Gmail accounts, each with independent settings.
+- **Extensible snapshots** — bring in community templates to index additional local data sources.
 
 [Browse all bilingual setup guides →](connectors/CONNECTORS.md)　·　[Example snapshot template](macOS/Examples/reading-log.json)
 
-## Privacy
+## Local-first & privacy
 
-**Jarvis keeps its memory store and indexes on your Mac.** AI features can send relevant messages, files, memory excerpts or audio to the model provider you select. Connected cloud services also receive requests when syncing.
-
-| Control | What it governs |
-| :--- | :--- |
-| Connector selection | Which accounts, folders or records a source can read. Available choices vary by service. |
-| Work memory | Private and frozen cards stay out of Work memory tools. Directly attached files and terminal permissions are separate. |
-| Recording access | If you grant full memory access, the recording service can consult private and frozen memories and add or revise memories while transcribing. |
-| Sharing | Submitting a community template sends its name, scope and guide for review. Check those fields for sensitive text. |
-
-Review important conclusions before acting on them. If you report an issue, remove account details, tokens, personal paths, transcripts and message content.
+- **Your memory store and indexes live locally on your Mac**, ready to inspect, edit, or delete anytime.
+- **Per-source scope controls** decide exactly which accounts, folders, or records each connector reads.
+- **Work memory stays cleanly separated** — private and frozen cards never leak into Work memory tools.
+- **Independent permissions** for files, terminal access, and connectors let you turn access on or off at will.
 
 ## Build from source
 
-Use Apple Silicon with macOS 26 or later, Xcode with the macOS 26 SDK, Homebrew, and Git. The build embeds a standalone Python 3.12 runtime and uses the checked-in dependency lock.
+Requires an Apple Silicon Mac, macOS 26 or later, Xcode with the macOS 26 SDK, Homebrew, and Git. The build embeds a standalone Python 3.12 runtime from the checked-in lockfile.
 
 ```sh
 git clone https://github.com/sheepyedu/Jarvis.git
@@ -152,12 +163,12 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-The app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. Build locally before opening the Xcode project so the embedded connector runtime is available.
+The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. Run `./build.sh` once before opening the Xcode project so the embedded connector runtime is ready.
 
 <details>
-<summary><strong>Run the checks and explore the source</strong></summary>
+<summary><strong>Run checks & explore the source</strong></summary>
 
-From the repository root, after installing the dependencies above.
+From the repository root, after installing the dependencies above:
 
 ```sh
 (cd connectors && .venv/bin/python -m pytest -q)
@@ -165,8 +176,6 @@ connectors/.venv/bin/python connectors/tools/package_wechat.py
 connectors/.venv/bin/python macOS/Tools/check-connector-guides.py
 (cd macOS && bash Tools/check-first-use-tour.sh)
 ```
-
-The packaging command recreates the data-only template used by guide checks. The last check renders macOS views in an isolated profile and needs a graphical macOS session.
 
 | Area | Entry points |
 | :--- | :--- |
