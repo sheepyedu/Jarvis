@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Getting started with Jarvis</title>
+<style>
+:root{color-scheme:light dark;--text:#192338;--label:#4764cf;--sub:#556079;--card:#fff;--bg:#f4f6fb;--line:#e1e6ef}
+@media(prefers-color-scheme:dark){:root{--text:#f1f4fc;--label:#93acff;--sub:#bdc7dc;--bg:#15171c;--card:#21252d;--line:#333b4d}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,system-ui,sans-serif;max-width:980px;margin:auto;padding:5vw}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.1;letter-spacing:-.05em;margin:12px 0}
+h2{margin:8px 0;font-size:22px;letter-spacing:-.02em}
+header{margin:20px 0 32px}header p{max-width:670px}section{padding:24px;margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:20px}
+nav{display:flex;gap:18px;flex-wrap:wrap}strong,a,b{color:var(--label)}
+p,li,dd{color:var(--sub)}dt{font-weight:600}dd{margin:0 0 14px}li+li{margin-top:10px}
+small{letter-spacing:.12em;font-weight:600;color:var(--label)}code{overflow-wrap:anywhere}a{text-underline-offset:4px}summary{cursor:pointer;font-weight:600}details{border-top:1px solid var(--line);padding:16px 0}
+</style></head><body>
+<header><small>JARVIS FOR MAC</small><h1>Connect your first source</h1>
+<p>Choose what Jarvis can use. Start with one source and add others whenever you need them. Your Mac and your accounts determine which records are available.</p>
+<nav><a href="#connect">Connect</a><a href="#sources">Sources</a><a href="#ai">AI and privacy</a><a href="#check">Troubleshooting</a></nav></header>
+<section id="connect"><small>01 / GET STARTED</small><h2>Pick a source</h2>
+<ol><li>Open <b>Connectors</b>. Select a source and read its user guide. Choose the connection settings and sign in with your own account if prompted.</li>
+<li>Choose the accounts, conversations or folders you want Jarvis to read. Review the entire selection before saving. Removing an item may clear its local cache.</li>
+<li>Choose scheduled or on-demand sync. Run a sync and check the last successful sync time. You can pause each source separately.</li></ol></section>
+<section id="sources"><small>02 / ACCESS</small><h2>What each source needs</h2>
+<details open><summary>Messages, WhatsApp and browsers</summary><p>Sign in to the Mac app and let your history sync. If macOS blocks access, open System Settings → Privacy &amp; Security → Full Disk Access. Add the installed Jarvis app, then quit and reopen it. This permission covers your whole disk. Limit what Jarvis uses in the source settings.</p></details>
+<details><summary>Calendar, app usage and Just Press Record</summary><p>Grant calendar access when prompted and select your calendars. For app usage, follow the source guide to enable tracking. For recordings, select the Just Press Record folder in iCloud Drive and wait for files to finish downloading. Review the audio processing terms before enabling analysis.</p></details>
+<details><summary>Email, GitHub, Feishu, Notion, Zoom and Tencent Meeting</summary><p>Use each source’s guide for its sign-in method. Some services require an OAuth client or an app password. For IMAP, confirm the server name with your provider. Enter credentials in the connection settings, never in a chat. Jarvis uses your Mac keychain for supported credentials.</p></details>
+<details><summary>X and imported files</summary><p>Under X → Set up, enter the archive owner’s handle, select categories and import the original X ZIP. Repeat with a fresh ZIP for updates. No extension is required. For email files, choose the EML files you want to import. Review the source and permissions of any additional connector package before importing it.</p></details>
+<details><summary>Codex, Antigravity, Claude Code and Orca</summary><p>Local indexes reference the original sessions. In Work → Desktop, select a client and a conversation. Use Find existing window to locate a running app, or New to start a chat in an idle Codex window or a connected Orca workspace. Save drafts first. Choose Link to Home to allow Home to dispatch tasks. Native windows require Accessibility permission. Keep the target conversation visible until its reply arrives. During a task, queue messages or choose Steer now when available. Antigravity temporarily uses the local clipboard. Connect Orca explicitly to browse conversations on paired devices. External clients receive the task without Jarvis memory tools.</p></details></section>
+<section id="ai"><small>03 / PRIVACY</small><h2>Choose what your assistant can use</h2>
+<p>Check Settings → Agent setup. On Home, choose First Dream. Confirm your sources, then confirm the start. Jarvis prioritizes the last 30 days and checks earlier authorized history. Selected excerpts and tool results may be sent to your AI provider and count toward your usage.</p>
+<p>In Work, choose file access and memory scope separately. Work memory is the default for a new local task. A more restrictive choice applies to future requests.</p></section>
+<section id="check"><small>04 / HELP</small><h2>If a sync fails</h2>
+<p>Confirm the account and selected scope, review macOS permissions, then retry. If you installed an updated development build, macOS may ask you to authorize Jarvis again. Keep just one installed copy. Pausing sync does not revoke permissions at the provider.</p></section>
+</body></html>

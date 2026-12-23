@@ -1,0 +1,432 @@
+import AppKit
+import SwiftUI
+import UserNotifications
+
+// Offscreen tests use an isolated home, synthetic data and mock processes only.
+@main @MainActor enum OrganizationChecks {
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        app.appearance = NSAppearance(named: .aqua)
+        Task { @MainActor in
+            do {
+                try await run()
+                exit(0)
+            } catch {
+                print("FAIL", error)
+                exit(1)
+            }
+        }
+        app.run()
+    }
+    enum Check: Error { case failed(String) }
+    static func check(_ ok: Bool, _ title: String) throws {
+        guard ok else { throw Check.failed(title) }
+        print("PASS", title)
+        fflush(stdout)
+    }
+    static func wait(_ ms: Int = 140) async throws { try await Task.sleep(for: .milliseconds(ms)) }
+    static func capture(_ w: NSWindow, _ url: URL) throws {
+        guard let v = w.contentView else { throw Check.failed("window") }
+        v.layoutSubtreeIfNeeded()
+        let box = v.bounds
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(box.width), pixelsHigh: Int(box.height), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+            bitsPerPixel: 0)!
+        rep.size = box.size
+        w.effectiveAppearance.performAsCurrentDrawingAppearance { v.cacheDisplay(in: box, to: rep) }
+        try rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+    static func run() async throws {
+        let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
+        let home = folder.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: home)
+        let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
+        app.english = false
+        app.assistantLibrary = memory
+        app.account = WorkAccount(signedIn: true)
+        app.homeAccess = .selected
+        let cal = Calendar.current
+        func time(_ h: Int, _ m: Int = 0, _ offset: Int = 0) -> Date {
+            let d = cal.date(from: DateComponents(year: 2026, month: 5, day: 31, hour: h, minute: m))!
+            return cal.date(byAdding: .day, value: offset, to: d)!
+        }
+        var now = time(10)
+        let project = MemoryRecord(title: "桌面体验升级", body: "整理功能，完成体验评审和验收。", category: .projects, state: 1)
+        func task(_ title: String, _ domain: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
+            -> MemoryRecord
+        {
+            MemoryRecord(
+                title: title, body: "", category: .tasks, state: state, importance: priority, taskDomain: domain,
+                deadline: deadline)
+        }
+        let first = task("确认发布范围", "work", 1, 2, time(14))
+        let future = task("完成季度规划", "work", 2, 1, time(9, 0, 1))
+        let closed = task("交付更新说明", "work", 4, 1)
+        let personal = task("取回修好的相机", "life", 1, 1, time(18))
+        let standalone = JournalTodo(text: "预约周末徒步", created: now, taskDomain: "life")
+        try check(
+            memory.save(project) && memory.save(first, assigning: .project(project.id))
+                && memory.save(future, assigning: .project(project.id))
+                && memory.save(closed, assigning: .project(project.id)) && memory.save(personal),
+            "project and child creation")
+        func sync() throws { try DreamTransaction.syncTasks(app: app, library: memory, at: now) }
+        func row(_ id: UUID) -> MemoryRecord { memory.allRecords.first { $0.id == id }! }
+        app.persist(standalone)
+        try sync()
+        try check(
+            app.desk.todos.count == 3 && row(standalone.id).links.isEmpty
+                && !app.desk.todos.contains { $0.id == future.id },
+            "local sync, selected access, important, today, standalone, future")
+        let saved = app.desk.taskPairs
+        try sync()
+        try check(
+            app.desk.taskPairs == saved && row(project.id).related(in: memory.records).count == 3,
+            "idempotent reload and reverse edges")
+        var edit = app.desk.todos.first { $0.id == first.id }!
+        edit.text = "确定发布范围"
+        edit.finished = now
+        edit.due = time(16)
+        app.persist(edit)
+        try sync()
+        var reopened = row(first.id)
+        try check(
+            reopened.state == 4 && reopened.title == edit.text && reopened.taskDeadline == time(16)
+                && reopened.links == [project.id], "edit and complete from to-do without unlinking project")
+        reopened.state = 2
+        reopened.title = "确认发布清单"
+        reopened.deadline = time(15)
+        try check(memory.save(reopened), "reopen task")
+        try sync()
+        try check(
+            app.desk.todos.contains {
+                $0.id == first.id && $0.finished == nil && $0.text == reopened.title && $0.due == time(15)
+            }, "reopened task returns to to-dos")
+        var later = row(personal.id)
+        later.deadline = time(17, 0, 1)
+        memory.save(later)
+        try sync()
+        try check(
+            !app.desk.todos.contains { $0.id == personal.id },
+            "moving a deadline out of today removes only its generated reminder")
+        now = time(0, 1, 1)
+        try sync()
+        try check(app.desk.todos.count == 4, "new day promotes tasks without new edits")
+        now = time(10)
+        memory.save(personal)
+        try sync()
+        let temp = JournalTodo(text: "临时事项")
+        app.persist(temp)
+        try sync()
+        app.discardTodo(temp)
+        try sync()
+        try check(!memory.records.contains { $0.id == temp.id }, "delete plain mirror")
+        let loaded = JarvisStore(dataFolder: home)
+        try check(
+            loaded.desk.taskPairs == app.desk.taskPairs && loaded.desk.todos.count == 3, "reopen with relationships")
+        let sorted = app.desk.todos.sorted(by: TaskOrder.before)
+        try check(
+            sorted.map(\.id) == [first.id, personal.id, standalone.id]
+                && TaskOrder.parse("2026-05-31 17:20") == time(17, 20), "priority, deadline and legacy date")
+        app.navigate(.topic(.tasks))
+        func render<V: View>(_ view: V, _ name: String, _ height: Int = 780, _ width: Int = 920) async throws {
+            let box = NSRect(x: 0, y: 0, width: width, height: height)
+            let w = NSWindow(contentRect: box, styleMask: [.borderless], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(
+                rootView: view.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).background(
+                    Color(nsColor: .windowBackgroundColor)
+                ).environmentObject(app).environmentObject(memory).environment(\.locale, app.locale))
+            w.setContentSize(box.size)
+            try await wait(410)
+            try capture(w, out.appendingPathComponent(name + ".png"))
+            w.close()
+        }
+        try await render(MemoryView(), "tasks", 1110)
+        try await render(SharingGuide(),"sharing-guide",625,535)
+        try await render(SharedWorkspacePanel(work:WorkSession.shared),"sharing",644,876)
+        try await render(DreamIntervalPicker().padding(20),"interval",122,440)
+        try await render(TodoDesk(),"todos-unified",780,970)
+        let sampleMoments = (0...5).map { DreamMoment(at:time(10+$0),title:String($0),detail:"moment-\($0)",refs:[],sources:[]) }
+        var sampleHistory = DreamHistory()
+        sampleHistory.entries = [DreamEntry(stage:.increment,start:time(9),end:time(16),moments:sampleMoments)]
+        let newest = TimelineEvent.summaries(sampleHistory,day:time(10))
+        try check(newest.prefix(4).map(\.title) == ["5","4","3","2"] && newest.last?.title=="0","overview and timeline newest first")
+        let snapshot = DreamDaySummary(history:sampleHistory,day:time(10))
+        try check(snapshot.digest == "moment-5","fallback digest uses the newest moment")
+        try await render(MemoryDetail(initial: row(project.id), preview: false), "project", 710, 760)
+        app.openChat()
+        try check(app.mode == .chat && app.section == .jarvis && app.chatID == nil, "new home chat")
+        app.homeAccess = .full
+        var history = DreamHistory()
+        history.initialStart = time(0, 0, -30)
+        history.nextDaily = time(0)
+        history.cursor = now
+        try history.save(home)
+        var reports = 0
+        var weeks = 0
+        func runtime() -> DreamRuntime {
+            let book = BriefingStore { _ in
+                reports += 1
+                return "日报 · 发布评审已完成。"
+            }
+            let engine = DreamingEngine(
+                book: book, clock: { now }, sources: { [] }, replay: true, sourceRoot: folder,
+                answer: { _ in #"{"edits":[]}"# })
+            engine.weeklyAnswer = { prompt in
+                weeks += 1
+                try check(prompt.contains("日报 · 发布评审"), "weekly includes Sunday daily")
+                return
+                    "桌面版完成发布前评审，下一步是验证升级流程。\n\n## 本周成果\n- 完成界面评审\n- 交付更新说明\n\n## 未完成承诺与风险\n- 发布清单待确认\n\n## 下周优先事项\n- 完成升级流程验证"
+            }
+            return DreamRuntime(engine: engine)
+        }
+        func advance(_ date: Date, manual: Bool = false) async throws -> DreamHistory {
+            now = date
+            let runner = runtime()
+            try await runner.advance(to: now, app: app, library: memory, manual: manual)
+            return try DreamHistory.read(home)
+        }
+        let clicked = try await advance(time(10, 37), manual: true)
+        try check(
+            clicked.nextTrigger == time(12, 37) && clicked.cursor == time(10, 37),
+            "immediate manual run and two hour reset")
+        let early = try await advance(time(12))
+        let due = try await advance(time(12, 37))
+        try check(early.cursor == clicked.cursor && due.cursor == time(12, 37), "timer survives restart")
+        _ = try await advance(time(21, 59))
+        try check(reports == 0 && weeks == 0, "no early report")
+        let finished = try await advance(time(22))
+        try check(reports == 1 && weeks == 1, "Sunday at 22:00 daily and weekly")
+        _ = try await advance(time(22, 10))
+        let week = ReportWeek(sunday: time(0))
+        try check(
+            reports == 1 && weeks == 1 && ReportWeek.history(home: home) == [week],
+            "restart without duplicate delivery")
+        let older = ReportWeek(sunday: time(0, 0, -7))
+        let priorKey = BriefingKey(.review,day:older.monday,home:home)
+        try JSONEncoder().encode(BriefingPage(body:"上周一记录")).write(to:priorKey.url,options:.atomic)
+        try await runtime().engine.makeWeek(
+            older, app: app, history: finished, through: time(22), injected: { _ in "此前一周的成果。" })
+        try check(ReportWeek.history(home: home) == [week, older], "historical archive newest first")
+        app.offerReport(week, at: now)
+        try check(app.weeklyPopup == week, "in-app weekly popup")
+        app.showReport(week)
+        try check(app.reportSelection == week && app.reportArchive && app.mode == .review, "popup opens correct week")
+        app.offerReport(week, at: now)
+        try check(app.weeklyPopup == nil, "acknowledged popup stays dismissed")
+        try await render(WeeklyHistory(), "weekly", 590, 870)
+        try await render(DreamDesk(), "dream", 820)
+        let suite = "jarvis.org." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var sent = [UNNotificationRequest]()
+        let client = DreamNotifications.Client(
+            install: { _ in }, access: { .allowed }, request: { false }, send: { sent.append($0) }, activate: {})
+        func service() -> DreamNotifications { DreamNotifications(client: client, defaults: defaults, calendar: cal) }
+        let alerts = service()
+        alerts.attach(app: app)
+        alerts.setDetails(false)
+        func deliver(_ item: JournalTodo, _ date: Date, _ active: Bool) async throws -> DreamAttention {
+            app.persist(item)
+            let digest = DreamAttention.collect(at: date, created: [item.id], notes: [], todos: [item])!
+            await alerts.notifyAttention(digest, app: app, now: date, lastInteraction: nil, activity: { _ in active })
+            return digest
+        }
+        let important = JournalTodo(text: "重要事项", priority: true)
+        _ = try await deliver(important, time(9), false)
+        _ = try await deliver(standalone, time(9), true)
+        try check(sent.isEmpty, "inactive and low importance stay quiet")
+        let firstAlert = try await deliver(important, time(10), true)
+        _ = try await deliver(important, time(11), true)
+        try check(
+            sent.count == 1 && !sent[0].content.body.contains(important.text), "deduplication and lock screen privacy"
+        )
+        _ = try await deliver(JournalTodo(text: "即将到期", due: time(12)), time(11), true)
+        _ = try await deliver(JournalTodo(text: "第三条", priority: true), time(14), true)
+        try check(sent.count == 2, "two alerts within two hours trigger four hours of quiet")
+        let cold = service()
+        cold.open(token: sent[0].identifier)
+        cold.attach(app: app)
+        try check(app.mode == .dream && app.dreamMessageID == firstAlert.id, "cold launch to matching digest")
+        let input = app.chatInput
+        let model = WorkOptions(model: "gemini-4-neon-high", effort: "high", tier: "")
+        let config = ConversationConfiguration(.antigravity, model)
+        input.catalogs[.antigravity] = [WorkModel(id: model.model, name: "Gemini 4 Neon (High)", normal: "high")]
+        let log = ChatLog(
+            entries: [
+                Entry(user: true, text: "今天需要优先完成哪些事？", provider: "antigravity", model: model.model),
+                Entry(user: false, text: "先确认发布清单，再预约周末徒步。", provider: "antigravity", model: model.model),
+            ], configuration: config)
+        app.desk.chats.insert(log, at: 0)
+        app.openChat(log.id)
+        input.pickEngine(.codex, editor: .constant(""))
+        input.agent = .claude
+        input.options = .standard(.claude)
+        input.options.tier = "fast"
+        input.choose(WorkModel(id: "test", name: "Test"))
+        try check(
+            input.agent == .antigravity && input.options == model && input.modelName == "Gemini 4 Neon (High)",
+            "all selection paths locked after first message")
+        try check(
+            input.presentCommand("model") && input.panel == .models && input.configurationLocked,
+            "slash command routes to read-only settings")
+        input.panel = nil
+        try await render(Conversation(), "locked", 500, 792)
+        try await render(ConversationSettingsDetail(work: input, en: false), "details", 380, 490)
+        app.openChat()
+        input.pickEngine(.claude, editor: .constant(""))
+        try check(!input.configurationLocked && input.agent == .claude, "unlock new chat")
+        app.openChat(log.id)
+        try check(input.configuration == config, "opening an existing conversation restores its settings")
+        let read = JarvisStore(dataFolder: home)
+        read.openChat(log.id)
+        try check(read.chatInput.configuration == config, "reload conversation after restart")
+        let legacy = ChatLog(entries: [
+            Entry(user: true, text: "A", provider: "codex", model: "old-model"),
+            Entry(user: true, text: "B", provider: "antigravity", model: "b"),
+        ])
+        try check(
+            legacy.boundConfiguration?.agent == .codex && legacy.boundConfiguration?.options.model == "old-model",
+            "mixed legacy conversation retains original provider")
+        let worker = WorkSession(defaults: defaults, execute: { _, _, _, _, _ in "ok" })
+        worker.update(agent: .antigravity, directory: folder)
+        worker.options = model
+        try check(worker.submit("demo", english: false, attachments: []), "start synthetic Work conversation")
+        for _ in 0..<30 where worker.active { try await wait(20) }
+        worker.pickEngine(.claude, editor: .constant(""))
+        worker.options = .standard(.codex)
+        let restored = WorkSession(defaults: defaults)
+        try restored.resumeUpdate(worker.updateSnapshot())
+        try check(worker.configuration == config && restored.configuration == config, "Work lock and update restore")
+        worker.reset()
+        try check(!worker.configurationLocked, "Work reset releases lock")
+        let events = [
+            DreamEvidence(ref: "1", source: "browser", date: time(8), title: "", text: "", mine: true),
+            DreamEvidence(ref: "2", source: "claude", date: time(10), title: "", text: "", mine: false),
+        ]
+        try check(
+            DreamActivity.lastInteraction(events, at: time(10)) == nil, "stale visits and agent-only activity ignored"
+        )
+        try check(
+            DreamActivity.lastInteraction(
+                events + [
+                    DreamEvidence(ref: "3", source: "orca", date: time(9, 51), title: "", text: "", mine: true)
+                ], at: time(10)) == time(9, 51), "recent agent input")
+        let hidden = MemoryRecord(
+            title: "本地私密提醒", body: "", category: .tasks, isPrivate: true, importance: 2, taskDomain: "life")
+        memory.save(hidden)
+        try sync()
+        var privateItem = TaskSync.visible(memory.records, app.desk, at: now, finished: false).first {
+            $0.privateTaskID == hidden.id
+        }!
+        privateItem.finished = now
+        app.persist(privateItem)
+        try check(
+            row(hidden.id).state == 4 && !app.desk.todos.contains { $0.id == hidden.id },
+            "private reminders stay out of public storage")
+        _ = try AssistantEdits.apply(
+            name: "memory_create",
+            args: ["category": "tasks", "title": "整理材料", "due": "2026-05-31", "taskDomain": "work"], app: app,
+            memories: memory)
+        _ = try AssistantEdits.apply(
+            name: "todo_create", args: ["text": "修剪花草", "taskDomain": "life", "priority": true], app: app,
+            memories: memory)
+        try sync()
+        try check(
+            app.desk.todos.contains { $0.text == "整理材料" && $0.due == time(0, 0, 1).addingTimeInterval(-1) }
+                && memory.records.contains { $0.title == "修剪花草" && $0.taskDomain == "life" && $0.importance == 2 },
+            "AI tools preserve due date, domain and priority in both directions")
+        let simulated = JarvisStore(dataFolder: folder.appendingPathComponent("other/desktop"))
+        let local = MemoryStore(folder: folder.appendingPathComponent("other/memory"))
+        simulated.assistantLibrary = local
+        simulated.bindTaskSync(local)
+        simulated.persist(JournalTodo(text: "自动映射"))
+        try await wait()
+        try check(
+            local.records.count == 1 && simulated.desk.taskPairs?.count == 1, "observable to-do change reaches tasks")
+        var auto = local.records.first!
+        auto.state = 4
+        local.save(auto)
+        try await wait()
+        try check(simulated.desk.todos.first?.finished != nil, "observable task change reaches to-dos")
+        do {
+        var opened = simulated.desk.todos[0]
+        opened.finished = nil
+        simulated.persist(opened)
+        simulated.syncTasks(at:now)
+        try check(local.records[0].state < 4,"reopen reverses the task checkmark")
+        let task = local.records[0]
+        let request:[String:Any] = ["id":task.id.uuidString,"expectedRevision":AssistantEdits.revision(task),"state":4]
+        let receipt = try AssistantEdits.apply(name:"memory_update",args:request,app:simulated,memories:local)
+        let suggested = simulated.desk.todos[0]
+        try check(receipt["completion"] as? String == "pending_user_confirmation" && suggested.proposedCompletion != nil &&
+                  suggested.finished == nil && local.records[0].state < 4,"agent cannot bypass confirmation through task API")
+        simulated.resolveCompletion(suggested,completed:true)
+        try check(local.records[0].state == 4 && simulated.desk.todos[0].finished != nil,"confirmed completion updates linked task immediately")
+        var first = JournalTodo(text:"核实地点")
+        first.dreamManaged = true
+        var second = JournalTodo(text:"确认集合地点")
+        second.plan = TodoPlan(action:"问组织方在哪儿集合。",importance:2,progress:50,sameAs:first.id)
+        var sample = PersonalDesk()
+        sample.todos = [first,second]
+        var sampleRows = [MemoryRecord]()
+        _ = TaskSync.reconcile(&sampleRows,&sample,at:now)
+        try check(TaskSync.visible(sampleRows,sample,at:now,finished:false).count == 1 &&
+                  TaskSync.taskRows(sampleRows,desk:sample,highlight:nil).count == 1,"same action appears once on both screens")
+        sample.todos[0].finished = now
+        _ = TaskSync.reconcile(&sampleRows,&sample,at:now)
+        try check(sampleRows.allSatisfy{$0.state == 4} && sample.todos.allSatisfy{$0.finished != nil},"grouped task closure propagates")
+        }
+        let another = ChatLog(entries: [Entry(user: true, text: "整理一下日程")])
+        app.desk.chats.insert(another, at: 0)
+        app.togglePin(log.id)
+        app.renameChat(log.id, to: "  周末工作安排  ")
+        try check(app.recentChats.first?.title == "周末工作安排" && app.recentChats.first?.pinned == true, "pin and rename")
+        app.draft = "待补充"
+        app.archiveChat(log.id, true)
+        try check(
+            app.chatID == nil && !app.recentChats.contains { $0.id == log.id } && app.archivedChats.count == 1,
+            "archive removes active chat from recent list")
+        let loadedArchive = JarvisStore(dataFolder: home)
+        try check(loadedArchive.archivedChats.first?.title == "周末工作安排", "archive survives relaunch")
+        app.archiveChat(log.id, false)
+        app.openChat(log.id)
+        try check(app.chatInput.configuration == config && app.draft == "待补充", "unarchive restores draft and model")
+        app.togglePin(log.id)
+        try await render(ChatLibraryView(delete: .constant(nil)), "chats", 250, 282)
+        try await render(JarvisActivityCard(), "self", 140, 680)
+        let memoryChat = [Entry(user: true, text: "查一下今天的修改"), Entry(user: false, text: "已为你整理修改记录。")]
+        try JSONEncoder().encode(["full": memoryChat]).write(to: home.appendingPathComponent("memory-chat-v1.json"))
+        try await render(JarvisActivityHistory(), "history", 570, 700)
+        let interval = Date().addingTimeInterval(-1800)..<Date().addingTimeInterval(1)
+        let eventsHere = try JarvisActivityConnector.read(
+            root: folder, start: interval.lowerBound, end: interval.upperBound)
+        try check(
+            eventsHere.contains { $0.text == "查一下今天的修改" && $0.mine == true }
+                && eventsHere.contains { $0.mine == false && $0.text.contains("先确认发布清单") },
+            "read questions and public replies with separate attribution")
+        try check(
+            eventsHere.contains { $0.title.contains("归档对话") } && eventsHere.filter { $0.text == "整理一下日程" }.count == 1,
+            "chat actions tracked without duplicating turns")
+        let edits = try JarvisActivityConnector.read(
+            root: folder.appendingPathComponent("other"), start: interval.lowerBound, end: interval.upperBound)
+        try check(
+            edits.contains { $0.title.contains("修改任务") && $0.text.contains("状态") }
+                && !edits.contains { $0.title.contains("新增任务") }, "manual task edit logged, sync mirror omitted")
+        let found = try await DreamingEngine.evidence(
+            ["day": DreamHistory.stamp(Date()), "query": "查一下今天的修改"], app: app, selection: [])
+        try check(
+            (found["items"] as? [[String: Any]])?.count == 1,
+            "full-access assistant recalls Jarvis records without any external source")
+        app.removeChat(log.id)
+        let afterDelete = try JarvisActivityConnector.read(
+            root: folder, start: interval.lowerBound, end: interval.upperBound)
+        try check(
+            !afterDelete.contains { $0.text.contains("先确认发布清单") || $0.text.contains("周末工作安排") },
+            "deleted chat content not retained in index")
+        print("PASS organization")
+    }
+}

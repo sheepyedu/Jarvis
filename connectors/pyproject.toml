@@ -1,0 +1,59 @@
+[project]
+name = "jarvis-connectors"
+version = "0.11.0"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.32,<3",
+    "keyring>=25,<27",
+    "google-auth-oauthlib>=1.2,<2",
+    "beautifulsoup4>=4.12,<5",
+    "openpyxl>=3.1.5,<4",
+    "defusedxml>=0.7.1,<1",
+]
+
+[project.scripts]
+jarvis-orca = "jarvis_connectors.local_agents.__main__:orca"
+jarvis-antigravity = "jarvis_connectors.local_agents.__main__:antigravity"
+jarvis-claude = "jarvis_connectors.local_agents.__main__:claude"
+jarvis-codex = "jarvis_connectors.codex.__main__:main"
+jarvis-tencent-meeting = "jarvis_connectors.tencent_meeting.__main__:main"
+jarvis-whatsapp = "jarvis_connectors.whatsapp.__main__:main"
+jarvis-zoom = "jarvis_connectors.zoom.__main__:main"
+jarvis-x = "jarvis_connectors.x.__main__:main"
+jarvis-github = "jarvis_connectors.github.__main__:main"
+jarvis-browser = "jarvis_connectors.browser.__main__:main"
+jarvis-messages = "jarvis_connectors.messages.__main__:main"
+jarvis-feishu = "jarvis_connectors.feishu.__main__:main"
+jarvis-connect = "jarvis_connectors.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["jarvis_connectors*"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.10","trustme>=1.2"]
+
+[tool.setuptools.package-data]
+"jarvis_connectors.local_agents" = ["*.md"]
+"jarvis_connectors.codex" = ["*.md"]
+"jarvis_connectors.feishu" = ["package*.json", "*.md"]
+
+"jarvis_connectors.messages" = ["*.swift", "*.md"]
+
+"jarvis_connectors.browser" = ["*.swift", "*.md"]
+
+"jarvis_connectors.mac" = ["*.swift", "*.md"]
+
+"jarvis_connectors.github" = ["*.md"]
+
+"jarvis_connectors.x" = ["*.md","extension/*.js","extension/manifest.json"]
+
+"jarvis_connectors.zoom" = ["*.md"]
+
+"jarvis_connectors.whatsapp" = ["*.md","*.swift"]
+
+"jarvis_connectors.tencent_meeting" = ["*.md"]
+"jarvis_connectors.jarvis" = ["*.swift"]

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Jarvis X",
+  "description": "Save selected X timeline observations to Jarvis on this Mac.",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwO0PM/VHNjVhjB3XpvO9XbdznbdEQ2lAduNFiPQeirGP4WnDi6UCgfn2bP+f3k3hqqasZGuu3sbQDRqJx6kFyq3CMb/BcThS+GiG7/HLuiMizNILIsfHa+AsVUhV5XtbhliVQ7Dw1hp3zlfw9l1PdUue4MSgYqJPWVh/X6LPoIv0BkJFg/MFxFEpMUdJ5l/hZvElPWP8brxW/JBD02IYnJgEk/9zQdVE7+vZIi08nn4ll0qysDWP9erv2gwrjXSS0A7X4MJR0PN+tMbGFoIRXL0qOQShR1I4iHFbffABZzS3RYLSyDDeUC5jmEaoMU/XnVPIVnSgE3qBPw28bOd7IQIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Jarvis X"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "observe.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

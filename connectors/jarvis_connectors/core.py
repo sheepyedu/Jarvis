@@ -1,0 +1,264 @@
+"""Provider-independent bounded snapshot store."""
+
+import contextlib
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import time
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from typing import Protocol
+
+from . import accounts
+
+ROOT = accounts.root() / "connectors"
+
+
+def key(kind, profile):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", profile):
+        raise ValueError("profile")
+    return f"{kind}:{profile}"
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def utc(ts=None):
+    return datetime.fromtimestamp(time.time() if ts is None else ts, UTC).isoformat(
+        timespec="seconds"
+    )
+
+
+@dataclass
+class Item:
+    id: str
+    updated: str
+    title: str
+    body: str
+    actor: str = ""
+    url: str = ""
+    meta: dict = field(default_factory=dict)
+
+
+class Source(Protocol):
+    def identity(self) -> str: ...
+    def items(self, limit: int, previous: dict[str, Item]) -> Iterable[Item]: ...
+
+
+class Http:
+    def __init__(self, base, token, **headers):
+        import requests
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
+
+        self.base = base
+        self.session = requests.Session()
+        self.session.headers.update({"Authorization": f"Bearer {token}", **headers})
+        self.session.mount(
+            "https://",
+            HTTPAdapter(
+                max_retries=Retry(
+                    total=3,
+                    allowed_methods={"GET", "POST"},
+                    backoff_factor=0.8,
+                    status_forcelist=(429, 500, 502, 503, 504),
+                )
+            ),
+        )
+
+    def request(self, path, **kwargs):
+        r = self.session.request(
+            "POST" if "json" in kwargs else "GET",
+            self.base + path,
+            timeout=(8, 35),
+            allow_redirects=False,
+            **kwargs,
+        )
+        if r.status_code != 200:
+            raise RuntimeError("http_" + str(r.status_code))
+        return r.json()
+
+
+def linked_source_enabled(store, source):
+    """Honor the live connector switch even for a previously linked meeting folder."""
+    from .jarvis.timing import preference
+
+    root = store.path.parent.parent
+    return (
+        source in ("calendar", "usage")
+        and not (root / source / "paused").exists()
+        and preference(root, source).get("enabled", True)
+    )
+
+
+class Store:
+    def __init__(self, root=ROOT):
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = root / "records.sqlite3"
+        os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
+        with self.open() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS records(source TEXT,id TEXT,stamp TEXT,payload TEXT,PRIMARY KEY(source,id));
+            CREATE TABLE IF NOT EXISTS notion_edits(source TEXT,id TEXT,stamp TEXT,payload TEXT,PRIMARY KEY(source,id,stamp));
+            CREATE TABLE IF NOT EXISTS snapshot_options(source TEXT PRIMARY KEY,options TEXT);
+            CREATE TABLE IF NOT EXISTS state(source TEXT PRIMARY KEY,account TEXT,last_ok TEXT,last_error TEXT,window INTEGER);
+            """)
+
+    @contextlib.contextmanager
+    def open(self):
+        with contextlib.closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.execute("pragma secure_delete=on")
+            yield db
+
+    def status(self):
+        with self.open() as db:
+            db.row_factory = sqlite3.Row
+            return [
+                dict(r)
+                for r in db.execute("""SELECT s.source,last_ok,last_error,window,count(id) AS total,
+             min(stamp) AS earliest,max(stamp) AS latest FROM state s LEFT JOIN records r ON s.source=r.source GROUP BY s.source""")
+            ]
+
+    def search(self, source=None, keyword="", limit=10, record_id=None):
+        # Filter old linked snapshots before matching text and applying LIMIT.
+        # Cloud meetings and uploaded attendance reports have independent grants.
+        meetings = source is None or source.startswith(("zoom-local:", "tencent-meeting:"))
+        calendar = not meetings or linked_source_enabled(self, "calendar")
+        usage = not meetings or linked_source_enabled(self, "usage")
+        with self.open() as db:
+            for src, payload in db.execute(
+                """SELECT source,payload FROM records WHERE (? IS NULL OR source=?)
+              AND (source NOT LIKE 'zoom-local:%' AND source NOT LIKE 'tencent-meeting:%'
+                OR ((? OR (id NOT LIKE 'invite-%' AND coalesce(json_extract(payload,'$.meta.kind'),'') != 'calendar_invite'))
+                AND (? OR (id NOT LIKE 'usage-%' AND coalesce(json_extract(payload,'$.meta.kind'),'') != 'app_usage'))))
+              AND (? IS NULL OR id=?) AND (instr(lower(json_extract(payload,'$.title')),lower(?))
+              OR instr(lower(json_extract(payload,'$.body')),lower(?)) OR instr(lower(json_extract(payload,'$.actor')),lower(?)))
+              ORDER BY stamp DESC,id LIMIT ?""",
+                (
+                    source,
+                    source,
+                    calendar,
+                    usage,
+                    record_id,
+                    record_id,
+                    keyword,
+                    keyword,
+                    keyword,
+                    limit,
+                ),
+            ):
+                yield {"source": src, **json.loads(payload)}
+
+    def purge(self, name):
+        with self.open() as db:
+            for table in ("records", "state", "snapshot_options", "notion_edits"):
+                db.execute(f"DELETE FROM {table} WHERE source=?", (name,))
+
+    def check_account(self, name, identity):
+        account = digest(identity)
+        with self.open() as db:
+            old = db.execute(
+                "SELECT account FROM state WHERE source=?", (name,)
+            ).fetchone()
+            if old and old[0] and old[0] != account:
+                raise RuntimeError("account_changed")
+        return account
+
+    def options(self, name):
+        with self.open() as db:
+            row = db.execute(
+                "SELECT options FROM snapshot_options WHERE source=?", (name,)
+            ).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def sync(self, name, provider: Source, limit=20, full=False, *, options=None):
+        if not 1 <= limit <= (100000 if name.startswith("usage:") else 10000):
+            raise ValueError("limit")
+        try:
+            with self.open() as db:
+                identity = provider.identity()
+                account = self.check_account(name, identity)
+                previous = (
+                    {}
+                    if full
+                    else {
+                        i: Item(**json.loads(p))
+                        for i, p in db.execute(
+                            "SELECT id,payload FROM records WHERE source=?", (name,)
+                        )
+                    }
+                )
+                items = {i.id: i for i in provider.items(limit, previous)}
+                db.execute("BEGIN IMMEDIATE")
+                self.check_account(name, identity)
+                if name.startswith("notion:"):
+                    # Preserve the previous observed revision in the same transaction.
+                    db.execute("""INSERT OR IGNORE INTO notion_edits
+                        SELECT source,id,stamp,payload FROM records WHERE source=?
+                        AND COALESCE(json_extract(payload,'$.meta.private'),0)=0""",(name,))
+                db.execute("DELETE FROM records WHERE source=?", (name,))
+                db.executemany(
+                    "INSERT INTO records VALUES(?,?,?,?)",
+                    [
+                        (
+                            name,
+                            i.id,
+                            i.updated,
+                            json.dumps(asdict(i), ensure_ascii=False),
+                        )
+                        for i in items.values()
+                    ],
+                )
+                if name.startswith("notion:"):
+                    db.execute("""DELETE FROM notion_edits AS e WHERE source=? AND NOT EXISTS
+                        (SELECT 1 FROM records r WHERE r.source=e.source AND r.id=e.id
+                         AND COALESCE(json_extract(r.payload,'$.meta.private'),0)=0)""",(name,))
+                if options is not None:
+                    db.execute(
+                        "REPLACE INTO snapshot_options VALUES(?,?)",
+                        (name, json.dumps(options)),
+                    )
+                db.execute(
+                    "REPLACE INTO state VALUES(?,?,?,?,?)",
+                    (name, account, utc(), None, limit),
+                )
+            return {
+                "source": name,
+                "records": len(items),
+                "reused": sum(i is previous.get(i.id) for i in items.values()),
+                "partial": sum(bool(i.meta.get("partial")) for i in items.values()),
+            }
+        except Exception as ex:
+            with self.open() as db:
+                db.execute(
+                    "INSERT INTO state(source,last_error) VALUES(?,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error",
+                    (name, reason(ex)),
+                )
+            raise
+
+
+# Persist only these known local failure categories. SQLite diagnostics can
+# include full paths, identifiers and SQL. Keep them out of receipts and the UI.
+LOCAL_SYNC_ERRORS = frozenset({
+    "usage_permission", "usage_missing", "usage_busy", "usage_schema",
+    "usage_db_unavailable", "usage_damaged", "local_cache_busy",
+    "local_cache_unavailable", "local_cache_full", "calendar_not_determined",
+    "calendar_write_only", "calendar_denied", "calendar_restricted",
+    "calendar_unavailable", "narrow_window",
+})
+
+
+def reason(ex):
+    msg = str(ex)
+    if isinstance(ex, RuntimeError) and msg in LOCAL_SYNC_ERRORS:
+        return msg
+    if re.fullmatch(
+        r"http_\d{3}|account_changed|not_connected|scope_or_refresh_token|imap_(?:address|host|port|folder|password|uidvalidity|uid|failed|fetch|login_rejected)|invalid_cursor|invalid_message",
+        msg,
+    ):
+        return msg
+    return type(ex).__name__

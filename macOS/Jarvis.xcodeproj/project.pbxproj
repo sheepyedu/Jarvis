@@ -1,0 +1,2066 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+objectVersion = 56;
+classes = {
+
+};
+objects = {
+62265DD61531D131D72048D1 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AgentQuestions.swift";
+sourceTree = "<group>";
+};
+BAE965938C2785B503DDC714 = {
+isa = "PBXBuildFile";
+fileRef = "62265DD61531D131D72048D1";
+};
+62F54F1B1DBB64C0737CBDBE = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AgentReviewMark.swift";
+sourceTree = "<group>";
+};
+0C7B87B430F36C2E1A51C74B = {
+isa = "PBXBuildFile";
+fileRef = "62F54F1B1DBB64C0737CBDBE";
+};
+2CF3E0F4116187ABEDA74A5E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AgentUsage.swift";
+sourceTree = "<group>";
+};
+993FD6EC4928969522F850C9 = {
+isa = "PBXBuildFile";
+fileRef = "2CF3E0F4116187ABEDA74A5E";
+};
+574A4A58A5FE2B82901A6658 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AppUpdater.swift";
+sourceTree = "<group>";
+};
+858ED5E633571715C8C5DB2E = {
+isa = "PBXBuildFile";
+fileRef = "574A4A58A5FE2B82901A6658";
+};
+13FFCA426A6FDC178C288208 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AssistantChannel.swift";
+sourceTree = "<group>";
+};
+0637F0419CD4B89964A26940 = {
+isa = "PBXBuildFile";
+fileRef = "13FFCA426A6FDC178C288208";
+};
+7E413C08AEA24757091049F5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AssistantEdits.swift";
+sourceTree = "<group>";
+};
+7B75B8BDDE2D3937DF3B8947 = {
+isa = "PBXBuildFile";
+fileRef = "7E413C08AEA24757091049F5";
+};
+DB461CA7200431B361C815A5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Aurora.swift";
+sourceTree = "<group>";
+};
+780CFBABDA13238254D72E62 = {
+isa = "PBXBuildFile";
+fileRef = "DB461CA7200431B361C815A5";
+};
+280F41A6BFE04C47B2A22E8E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/AuroraView.swift";
+sourceTree = "<group>";
+};
+7C024C44B3E8840CBF850F5F = {
+isa = "PBXBuildFile";
+fileRef = "280F41A6BFE04C47B2A22E8E";
+};
+4ACCAE04F61963459EE07C7B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/BriefingArt.swift";
+sourceTree = "<group>";
+};
+000723203015E2D15554F612 = {
+isa = "PBXBuildFile";
+fileRef = "4ACCAE04F61963459EE07C7B";
+};
+0064D5788B7CDB6C563EE477 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/BriefingStore.swift";
+sourceTree = "<group>";
+};
+788ACEA491685BA923348C79 = {
+isa = "PBXBuildFile";
+fileRef = "0064D5788B7CDB6C563EE477";
+};
+03C54E10A79637589551E567 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/BriefingViews.swift";
+sourceTree = "<group>";
+};
+2F28D48300FCD1DB73074AAF = {
+isa = "PBXBuildFile";
+fileRef = "03C54E10A79637589551E567";
+};
+3CB6022DE8D1E205BD2CD4FB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/CalendarReader.swift";
+sourceTree = "<group>";
+};
+5A71A940FFEA040920E3ED20 = {
+isa = "PBXBuildFile";
+fileRef = "3CB6022DE8D1E205BD2CD4FB";
+};
+7953093CD9FC611127FFA76C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatActivityView.swift";
+sourceTree = "<group>";
+};
+70875572689A6C580A8E56B9 = {
+isa = "PBXBuildFile";
+fileRef = "7953093CD9FC611127FFA76C";
+};
+79193546C721439FECA389F3 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatCommands.swift";
+sourceTree = "<group>";
+};
+C855F36B2E8AE43D8B1C3C24 = {
+isa = "PBXBuildFile";
+fileRef = "79193546C721439FECA389F3";
+};
+787F01DE506FDBF7646F109A = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatHost.swift";
+sourceTree = "<group>";
+};
+1ADD4E6693ACFECA2472B540 = {
+isa = "PBXBuildFile";
+fileRef = "787F01DE506FDBF7646F109A";
+};
+1A66EFFE2BA6D209A7B3519A = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatLibrary.swift";
+sourceTree = "<group>";
+};
+36FC725AC4DD01F49F7E9252 = {
+isa = "PBXBuildFile";
+fileRef = "1A66EFFE2BA6D209A7B3519A";
+};
+BDDFD4F5B3D87C45081AA11E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatOptions.swift";
+sourceTree = "<group>";
+};
+8CF55AEBD7C75F24BDFF0EBB = {
+isa = "PBXBuildFile";
+fileRef = "BDDFD4F5B3D87C45081AA11E";
+};
+B3CE46E491A68B3EB55EE422 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatPanels.swift";
+sourceTree = "<group>";
+};
+385A66C02C18F312F334FED6 = {
+isa = "PBXBuildFile";
+fileRef = "B3CE46E491A68B3EB55EE422";
+};
+060FE115E89C4A5A8D4E6668 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatShortcuts.swift";
+sourceTree = "<group>";
+};
+0BEACB7B19C817BBFA783DD8 = {
+isa = "PBXBuildFile";
+fileRef = "060FE115E89C4A5A8D4E6668";
+};
+A86A1329F095B31B7D1E802B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatStream.swift";
+sourceTree = "<group>";
+};
+CBCD62F07993210287B5DB09 = {
+isa = "PBXBuildFile";
+fileRef = "A86A1329F095B31B7D1E802B";
+};
+C393F71F7FE78B510CDE4474 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ChatTransfer.swift";
+sourceTree = "<group>";
+};
+9C4CBCB7E9C18873D6706AF2 = {
+isa = "PBXBuildFile";
+fileRef = "C393F71F7FE78B510CDE4474";
+};
+E3C662DF228AF3C41571D6AE = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ClaudeLocal.swift";
+sourceTree = "<group>";
+};
+EC4249E114DECFBFBD8BAB56 = {
+isa = "PBXBuildFile";
+fileRef = "E3C662DF228AF3C41571D6AE";
+};
+0A86FC189739A0EC0F3A5328 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorAI.swift";
+sourceTree = "<group>";
+};
+59B32FCA056388151D759CE9 = {
+isa = "PBXBuildFile";
+fileRef = "0A86FC189739A0EC0F3A5328";
+};
+975947C012EBE25AF893FF87 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorExchange.swift";
+sourceTree = "<group>";
+};
+D9ED1252310C00652F8A4A12 = {
+isa = "PBXBuildFile";
+fileRef = "975947C012EBE25AF893FF87";
+};
+82493427CE949759B2FD35CF = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorHub.swift";
+sourceTree = "<group>";
+};
+F6B6128EE1EBC7F5995B324D = {
+isa = "PBXBuildFile";
+fileRef = "82493427CE949759B2FD35CF";
+};
+E9A6B44AA468D8BD119368AC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorImport.swift";
+sourceTree = "<group>";
+};
+AD8739E0E66ED84CF2FF5461 = {
+isa = "PBXBuildFile";
+fileRef = "E9A6B44AA468D8BD119368AC";
+};
+40FAC1CAFE87D6D7B99D6C72 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorRuntime.swift";
+sourceTree = "<group>";
+};
+FE2B18C943FCD2AEA40B0E52 = {
+isa = "PBXBuildFile";
+fileRef = "40FAC1CAFE87D6D7B99D6C72";
+};
+57B6DD5095F082CF6356913D = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorSetup.swift";
+sourceTree = "<group>";
+};
+1E20091CBA1A607A08B529A1 = {
+isa = "PBXBuildFile";
+fileRef = "57B6DD5095F082CF6356913D";
+};
+299821498E72E6303314106F = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorTiming.swift";
+sourceTree = "<group>";
+};
+87D509473EA150AFE20359A9 = {
+isa = "PBXBuildFile";
+fileRef = "299821498E72E6303314106F";
+};
+5AB60B41B4A8ADEAFAB65726 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorUpdates.swift";
+sourceTree = "<group>";
+};
+A9B60EDB688C244D957056FF = {
+isa = "PBXBuildFile";
+fileRef = "5AB60B41B4A8ADEAFAB65726";
+};
+CCA146CF0F7609ED5E65BD00 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorViews.swift";
+sourceTree = "<group>";
+};
+35C4FC3E0BA48D240B061317 = {
+isa = "PBXBuildFile";
+fileRef = "CCA146CF0F7609ED5E65BD00";
+};
+C4FA98EC8374913F62E34FD5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConnectorWalkthrough.swift";
+sourceTree = "<group>";
+};
+E3E4D7210073899F9729CEEE = {
+isa = "PBXBuildFile";
+fileRef = "C4FA98EC8374913F62E34FD5";
+};
+9B17C340CF47322376210456 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Conversation.swift";
+sourceTree = "<group>";
+};
+8A7D0392BD2C4AD84CFA7197 = {
+isa = "PBXBuildFile";
+fileRef = "9B17C340CF47322376210456";
+};
+9D6F80C7482F7E2FE1D04F00 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ConversationConfiguration.swift";
+sourceTree = "<group>";
+};
+7E074F56E4D6FD9262C58D93 = {
+isa = "PBXBuildFile";
+fileRef = "9D6F80C7482F7E2FE1D04F00";
+};
+C917CE9628D47118CBD36D31 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DailyReview.swift";
+sourceTree = "<group>";
+};
+8D8E140759390BF51A9F7CA2 = {
+isa = "PBXBuildFile";
+fileRef = "C917CE9628D47118CBD36D31";
+};
+810AB023CA1F39CA02DC41B5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DesktopCatalog.swift";
+sourceTree = "<group>";
+};
+D38AAFDB6D871D8F5D820BC2 = {
+isa = "PBXBuildFile";
+fileRef = "810AB023CA1F39CA02DC41B5";
+};
+F2698847DAED527E22C399BF = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DesktopChannel.swift";
+sourceTree = "<group>";
+};
+FD62CBD29638B1E8F635C794 = {
+isa = "PBXBuildFile";
+fileRef = "F2698847DAED527E22C399BF";
+};
+B35FD310A3BB3DE9D059FB22 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DesktopObservation.swift";
+sourceTree = "<group>";
+};
+CD40D10B92144C1267DDC315 = {
+isa = "PBXBuildFile";
+fileRef = "B35FD310A3BB3DE9D059FB22";
+};
+B8C496F30FB4738555E7D732 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamArchive.swift";
+sourceTree = "<group>";
+};
+8D71388B249D8EA26AE2F9A9 = {
+isa = "PBXBuildFile";
+fileRef = "B8C496F30FB4738555E7D732";
+};
+C4C788F43DAFDF132261C88B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamAttention.swift";
+sourceTree = "<group>";
+};
+5E1BF116D9854A625934F03C = {
+isa = "PBXBuildFile";
+fileRef = "C4C788F43DAFDF132261C88B";
+};
+E79808994C9CC032D7D45C8E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamAttentionView.swift";
+sourceTree = "<group>";
+};
+3D9771CA6830D5B394EF4261 = {
+isa = "PBXBuildFile";
+fileRef = "E79808994C9CC032D7D45C8E";
+};
+BCF9C4034019DEE3722B3592 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamComparison.swift";
+sourceTree = "<group>";
+};
+44089BF22ECCEBAAE6A24F93 = {
+isa = "PBXBuildFile";
+fileRef = "BCF9C4034019DEE3722B3592";
+};
+5C2EA3E83C935FACF919A0D0 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamCompletion.swift";
+sourceTree = "<group>";
+};
+35D63D1E60D3530BF81983B8 = {
+isa = "PBXBuildFile";
+fileRef = "5C2EA3E83C935FACF919A0D0";
+};
+07300ACCBA7882BE50DD222C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamDesk.swift";
+sourceTree = "<group>";
+};
+D32781755C1E9260EC53A672 = {
+isa = "PBXBuildFile";
+fileRef = "07300ACCBA7882BE50DD222C";
+};
+BD5D8D721FD7F1FDA2C7AC7C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamGravity.swift";
+sourceTree = "<group>";
+};
+81E57904678567BB7483B918 = {
+isa = "PBXBuildFile";
+fileRef = "BD5D8D721FD7F1FDA2C7AC7C";
+};
+C4748EEA303C37C28BF94792 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamHarness.swift";
+sourceTree = "<group>";
+};
+659177F09FE54EA7DEA463E1 = {
+isa = "PBXBuildFile";
+fileRef = "C4748EEA303C37C28BF94792";
+};
+7C21EE2F85453B18FE93A642 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamHistory.swift";
+sourceTree = "<group>";
+};
+D8BF941DFE2D326F6A05D0B2 = {
+isa = "PBXBuildFile";
+fileRef = "7C21EE2F85453B18FE93A642";
+};
+6B1AE6002F0F35BF4E2D4132 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamInputs.swift";
+sourceTree = "<group>";
+};
+CAD6B76C71E5966CF981A383 = {
+isa = "PBXBuildFile";
+fileRef = "6B1AE6002F0F35BF4E2D4132";
+};
+46D1388793DFACFBBE84068D = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamIntervalPicker.swift";
+sourceTree = "<group>";
+};
+82627B782998C5C9C4502E74 = {
+isa = "PBXBuildFile";
+fileRef = "46D1388793DFACFBBE84068D";
+};
+CBFA87B5919A8DD994B806BC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamManifest.swift";
+sourceTree = "<group>";
+};
+45D13ADA65EE92F2E8F6FEF5 = {
+isa = "PBXBuildFile";
+fileRef = "CBFA87B5919A8DD994B806BC";
+};
+AFE1C739095653BF0E33503C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamNotifications.swift";
+sourceTree = "<group>";
+};
+6AA074181CEB52E4362D4AB7 = {
+isa = "PBXBuildFile";
+fileRef = "AFE1C739095653BF0E33503C";
+};
+3DB4CE292A6A5CEEB5828EDE = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamOnboarding.swift";
+sourceTree = "<group>";
+};
+DE30D8764AEF47D08AD69322 = {
+isa = "PBXBuildFile";
+fileRef = "3DB4CE292A6A5CEEB5828EDE";
+};
+1764DA328BABB2F2D4C8309B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamOverview.swift";
+sourceTree = "<group>";
+};
+18918DA73531291A393B0A95 = {
+isa = "PBXBuildFile";
+fileRef = "1764DA328BABB2F2D4C8309B";
+};
+0E9586E467F3DEC52DF75630 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamPass.swift";
+sourceTree = "<group>";
+};
+7705D6453B2FED8E3EEF68F7 = {
+isa = "PBXBuildFile";
+fileRef = "0E9586E467F3DEC52DF75630";
+};
+8F3DC34B7BA71F9F41445BBF = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamProvenance.swift";
+sourceTree = "<group>";
+};
+EFEADF48A8E0158F08A6E499 = {
+isa = "PBXBuildFile";
+fileRef = "8F3DC34B7BA71F9F41445BBF";
+};
+FBE1772558188B6D2E9B5FC6 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamReview.swift";
+sourceTree = "<group>";
+};
+248497CA462E49E2187DE099 = {
+isa = "PBXBuildFile";
+fileRef = "FBE1772558188B6D2E9B5FC6";
+};
+8F470F394C93B960C9231D36 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamRuntime.swift";
+sourceTree = "<group>";
+};
+CEEADB8256E14A6E62D5755C = {
+isa = "PBXBuildFile";
+fileRef = "8F470F394C93B960C9231D36";
+};
+23304C148EB93CF18F559B97 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamSetup.swift";
+sourceTree = "<group>";
+};
+D487119B82DAB838AF7F57AF = {
+isa = "PBXBuildFile";
+fileRef = "23304C148EB93CF18F559B97";
+};
+C87E2BCCE9C7228632614693 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamSync.swift";
+sourceTree = "<group>";
+};
+C1F94D7534FD78AB76361D3D = {
+isa = "PBXBuildFile";
+fileRef = "C87E2BCCE9C7228632614693";
+};
+24F53E450195ABF2A9BFD438 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamTimeline.swift";
+sourceTree = "<group>";
+};
+5F147B45AEBB0717B215C228 = {
+isa = "PBXBuildFile";
+fileRef = "24F53E450195ABF2A9BFD438";
+};
+94B8D838465567E5F0140791 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamTransaction.swift";
+sourceTree = "<group>";
+};
+2021583F71A6020B6678D634 = {
+isa = "PBXBuildFile";
+fileRef = "94B8D838465567E5F0140791";
+};
+153796DD11D8CF7DE4DDB3D7 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamWelcomeHost.swift";
+sourceTree = "<group>";
+};
+0899A59C517FE37BEB189FCF = {
+isa = "PBXBuildFile";
+fileRef = "153796DD11D8CF7DE4DDB3D7";
+};
+3B19D1E38F6AF3F0D0BEA1E9 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/DreamingEngine.swift";
+sourceTree = "<group>";
+};
+BFB76219A02126575A49B290 = {
+isa = "PBXBuildFile";
+fileRef = "3B19D1E38F6AF3F0D0BEA1E9";
+};
+E66A680BFAC08BFCE93655EB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ExtraSourcePanel.swift";
+sourceTree = "<group>";
+};
+D4DB72C622AA733C6082AEE8 = {
+isa = "PBXBuildFile";
+fileRef = "E66A680BFAC08BFCE93655EB";
+};
+9358984F16CFC6AA434D040B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ExtraSources.swift";
+sourceTree = "<group>";
+};
+775120BABCECE79D6F0198CC = {
+isa = "PBXBuildFile";
+fileRef = "9358984F16CFC6AA434D040B";
+};
+84F876D6924D74BEFF604624 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamBatches.swift";
+sourceTree = "<group>";
+};
+48642FEDDF68AAAD9E23B4BB = {
+isa = "PBXBuildFile";
+fileRef = "84F876D6924D74BEFF604624";
+};
+D0A7B0FD29522A99C6705185 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamIndex.swift";
+sourceTree = "<group>";
+};
+0369B2FD45863004D5E78D73 = {
+isa = "PBXBuildFile";
+fileRef = "D0A7B0FD29522A99C6705185";
+};
+58D7C7CB9D8AA997DAC90414 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamReviewPlan.swift";
+sourceTree = "<group>";
+};
+DEDCD37E17F1B567F913E8DB = {
+isa = "PBXBuildFile";
+fileRef = "58D7C7CB9D8AA997DAC90414";
+};
+FC4CA3EADD91C31D8A9DFC25 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamRound.swift";
+sourceTree = "<group>";
+};
+A81C105FB16A707E9548CE27 = {
+isa = "PBXBuildFile";
+fileRef = "FC4CA3EADD91C31D8A9DFC25";
+};
+2772D370F791EB4EEAB7EEF9 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamStaging.swift";
+sourceTree = "<group>";
+};
+117DA03069E7C2D79AD3F41E = {
+isa = "PBXBuildFile";
+fileRef = "2772D370F791EB4EEAB7EEF9";
+};
+EF35E8C5A7A603872AF9651B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstDreamUI.swift";
+sourceTree = "<group>";
+};
+4FC6C48B0602598735568D03 = {
+isa = "PBXBuildFile";
+fileRef = "EF35E8C5A7A603872AF9651B";
+};
+A8A98F18490CA87AD2813854 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FirstUseTour.swift";
+sourceTree = "<group>";
+};
+5C824BDA1E17C35E62E35CDA = {
+isa = "PBXBuildFile";
+fileRef = "A8A98F18490CA87AD2813854";
+};
+1DA52416496C38008509B934 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/FrozenMemory.swift";
+sourceTree = "<group>";
+};
+480F1BC33F2B1EC9C2A0A9E0 = {
+isa = "PBXBuildFile";
+fileRef = "1DA52416496C38008509B934";
+};
+87828442158EF127E49F9568 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/GitHubIdentity.swift";
+sourceTree = "<group>";
+};
+E5EB6ADBC0D69ED0D08D0EE9 = {
+isa = "PBXBuildFile";
+fileRef = "87828442158EF127E49F9568";
+};
+2B3F1F698546AD60F1CBA135 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/HomeChat.swift";
+sourceTree = "<group>";
+};
+277BC3C1D08EC2244B7424AA = {
+isa = "PBXBuildFile";
+fileRef = "2B3F1F698546AD60F1CBA135";
+};
+002D0DCB4486CC876CEA05EA = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/HomeCollaboration.swift";
+sourceTree = "<group>";
+};
+19F1157A1594E7FA886A15EA = {
+isa = "PBXBuildFile";
+fileRef = "002D0DCB4486CC876CEA05EA";
+};
+7B312B4CC3BD408B522EF333 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/IMAPAccountForm.swift";
+sourceTree = "<group>";
+};
+FA5053245A74D7F897D3C130 = {
+isa = "PBXBuildFile";
+fileRef = "7B312B4CC3BD408B522EF333";
+};
+CE0BD78EC6E775005EFF5FBA = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ImportManual.swift";
+sourceTree = "<group>";
+};
+08BFCC53C829E46695EDD90B = {
+isa = "PBXBuildFile";
+fileRef = "CE0BD78EC6E775005EFF5FBA";
+};
+21A4AC410FE78A7AEF69E53C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisActivityConnector.swift";
+sourceTree = "<group>";
+};
+0090A7DD028AD2517B9E5544 = {
+isa = "PBXBuildFile";
+fileRef = "21A4AC410FE78A7AEF69E53C";
+};
+C19293C66D0A73F04E35C6A7 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisApp.swift";
+sourceTree = "<group>";
+};
+53400A6D45172F4EEADA9C5F = {
+isa = "PBXBuildFile";
+fileRef = "C19293C66D0A73F04E35C6A7";
+};
+F4019F858E564BC40CDD4482 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisLanguage.swift";
+sourceTree = "<group>";
+};
+D7701743C395203C9C762D83 = {
+isa = "PBXBuildFile";
+fileRef = "F4019F858E564BC40CDD4482";
+};
+1981B4728475AB0D3CDA922C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisMCP.swift";
+sourceTree = "<group>";
+};
+BF221BFC774DEC060ED4327A = {
+isa = "PBXBuildFile";
+fileRef = "1981B4728475AB0D3CDA922C";
+};
+490CCAD5A7BF118998D002C5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisNode.swift";
+sourceTree = "<group>";
+};
+C2AC2493E5723DCD7D0EC5C0 = {
+isa = "PBXBuildFile";
+fileRef = "490CCAD5A7BF118998D002C5";
+};
+81E49AF986381D81A108C527 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisRuntimeCLI.swift";
+sourceTree = "<group>";
+};
+DB996F23E468BB1E032AE0F1 = {
+isa = "PBXBuildFile";
+fileRef = "81E49AF986381D81A108C527";
+};
+281F04911FB44AA3E1A3A81E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/JarvisStore.swift";
+sourceTree = "<group>";
+};
+8E37BB358F2A7E55E4CF6D27 = {
+isa = "PBXBuildFile";
+fileRef = "281F04911FB44AA3E1A3A81E";
+};
+CA281A5760C95B946D488365 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/LocalConnector.swift";
+sourceTree = "<group>";
+};
+09760FF67ED623CB817BDBDF = {
+isa = "PBXBuildFile";
+fileRef = "CA281A5760C95B946D488365";
+};
+C668BDE0ADD2F9BA64A9B8E8 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryArt.swift";
+sourceTree = "<group>";
+};
+95A1BBCF921266EC96739701 = {
+isa = "PBXBuildFile";
+fileRef = "C668BDE0ADD2F9BA64A9B8E8";
+};
+8904826A261CA6003CE90036 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryChat.swift";
+sourceTree = "<group>";
+};
+8C55A76E5FC22065E278E5F5 = {
+isa = "PBXBuildFile";
+fileRef = "8904826A261CA6003CE90036";
+};
+5245A0A844DC3F992813A271 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryClassification.swift";
+sourceTree = "<group>";
+};
+FADD14651147E4BF578D9573 = {
+isa = "PBXBuildFile";
+fileRef = "5245A0A844DC3F992813A271";
+};
+59ECC8573AC8FFEB3F497CF8 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryConsolidation.swift";
+sourceTree = "<group>";
+};
+958982D747FA1D16835E68CB = {
+isa = "PBXBuildFile";
+fileRef = "59ECC8573AC8FFEB3F497CF8";
+};
+EC2C1F8644B4317132751A6C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryDetail.swift";
+sourceTree = "<group>";
+};
+7A7A2B9E7380C0B4B5F6A3CC = {
+isa = "PBXBuildFile";
+fileRef = "EC2C1F8644B4317132751A6C";
+};
+0A033CAC1E8359C1C5F01781 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryReading.swift";
+sourceTree = "<group>";
+};
+1A61E853BB07EFE0FB13BC0E = {
+isa = "PBXBuildFile";
+fileRef = "0A033CAC1E8359C1C5F01781";
+};
+837405D3731F94DBB97276F0 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryStore.swift";
+sourceTree = "<group>";
+};
+2EB230C99C7AEC2532EDA462 = {
+isa = "PBXBuildFile";
+fileRef = "837405D3731F94DBB97276F0";
+};
+CA733440AD5B220B49973FB1 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryTools.swift";
+sourceTree = "<group>";
+};
+0FC0835E15C71051E7FBB584 = {
+isa = "PBXBuildFile";
+fileRef = "CA733440AD5B220B49973FB1";
+};
+F4BEE010C6DBB63589D78599 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryToolsDatabases.swift";
+sourceTree = "<group>";
+};
+EE98E8800656D727882CEDA7 = {
+isa = "PBXBuildFile";
+fileRef = "F4BEE010C6DBB63589D78599";
+};
+07361384F8594F14E0CB123C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryToolsDesktop.swift";
+sourceTree = "<group>";
+};
+893C981CDBC144090A0E9F44 = {
+isa = "PBXBuildFile";
+fileRef = "07361384F8594F14E0CB123C";
+};
+257CEFA4F64F7867BA2AD744 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryTopicBoard.swift";
+sourceTree = "<group>";
+};
+D51075350EA08990651B151D = {
+isa = "PBXBuildFile";
+fileRef = "257CEFA4F64F7867BA2AD744";
+};
+BFEAB9B0F02204CF4F214292 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/MemoryViews.swift";
+sourceTree = "<group>";
+};
+D1DBFA3FB1581BB2304A2324 = {
+isa = "PBXBuildFile";
+fileRef = "BFEAB9B0F02204CF4F214292";
+};
+515467E886D401EAD11423E7 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/NativeDestinations.swift";
+sourceTree = "<group>";
+};
+AB2038E34A987113B6D42496 = {
+isa = "PBXBuildFile";
+fileRef = "515467E886D401EAD11423E7";
+};
+FB53CDFC32164B7F5299911A = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/NativeQuestionContinuation.swift";
+sourceTree = "<group>";
+};
+6CE5D090CF49AD8D48730738 = {
+isa = "PBXBuildFile";
+fileRef = "FB53CDFC32164B7F5299911A";
+};
+B48D6A3FE51D8E686C32BE71 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Orb.swift";
+sourceTree = "<group>";
+};
+63B836474915CFADDFB98A41 = {
+isa = "PBXBuildFile";
+fileRef = "B48D6A3FE51D8E686C32BE71";
+};
+3DB538262B772C3F73BEC0BB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/OrbitSurface.swift";
+sourceTree = "<group>";
+};
+418296CDE51C85B06709857E = {
+isa = "PBXBuildFile";
+fileRef = "3DB538262B772C3F73BEC0BB";
+};
+CACAA829EDCECD2B3F9BD733 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PeerGroup.swift";
+sourceTree = "<group>";
+};
+D63E4A018DB46B1E6FAB5B25 = {
+isa = "PBXBuildFile";
+fileRef = "CACAA829EDCECD2B3F9BD733";
+};
+080A350113196523BD0E3451 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PeopleFlow.swift";
+sourceTree = "<group>";
+};
+2761BED48DBE31E30775CBFE = {
+isa = "PBXBuildFile";
+fileRef = "080A350113196523BD0E3451";
+};
+65C3EC02C39CE2ED2009D0B8 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PeopleImport.swift";
+sourceTree = "<group>";
+};
+01D312EAAE2030E717851A5A = {
+isa = "PBXBuildFile";
+fileRef = "65C3EC02C39CE2ED2009D0B8";
+};
+D79A2C0E58DFEBFE931960E4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PeopleMap.swift";
+sourceTree = "<group>";
+};
+F13D636CD1C1076EC6F52002 = {
+isa = "PBXBuildFile";
+fileRef = "D79A2C0E58DFEBFE931960E4";
+};
+855D53772873875D8A055FE4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PeopleView.swift";
+sourceTree = "<group>";
+};
+6FA520A3B17AD727B59FF211 = {
+isa = "PBXBuildFile";
+fileRef = "855D53772873875D8A055FE4";
+};
+7F37F3E6FA05B0D7685E9648 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PersonPortrait.swift";
+sourceTree = "<group>";
+};
+ABBC1C46AF44EA6EABB71495 = {
+isa = "PBXBuildFile";
+fileRef = "7F37F3E6FA05B0D7685E9648";
+};
+DB62B41295AF4D5022011542 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Preferences.swift";
+sourceTree = "<group>";
+};
+750151ED1D823B9453C05B25 = {
+isa = "PBXBuildFile";
+fileRef = "DB62B41295AF4D5022011542";
+};
+2300948D6215784906B3B453 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/PreviousWeChatPackageIndex.swift";
+sourceTree = "<group>";
+};
+95DD7F310A339D4ACA8F4EE4 = {
+isa = "PBXBuildFile";
+fileRef = "2300948D6215784906B3B453";
+};
+89F1659BB04FC816813E6E66 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ProviderForms.swift";
+sourceTree = "<group>";
+};
+57375623E80BF1CCCA81DC28 = {
+isa = "PBXBuildFile";
+fileRef = "89F1659BB04FC816813E6E66";
+};
+579530371A120016947415D5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Rail.swift";
+sourceTree = "<group>";
+};
+4129D620E4E1F23D7F1ABF22 = {
+isa = "PBXBuildFile";
+fileRef = "579530371A120016947415D5";
+};
+942962AA4C45852C094F8CD3 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/RecordingFolders.swift";
+sourceTree = "<group>";
+};
+554A1C68E2F99B461BD35FD4 = {
+isa = "PBXBuildFile";
+fileRef = "942962AA4C45852C094F8CD3";
+};
+D1BDE4094906E8C7A7684AF6 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/RecordingMedia.swift";
+sourceTree = "<group>";
+};
+E3B6DEFA3EE26F2BFC046F0F = {
+isa = "PBXBuildFile";
+fileRef = "D1BDE4094906E8C7A7684AF6";
+};
+C3AA3BA9C609F8450456111B = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/RecordingMemory.swift";
+sourceTree = "<group>";
+};
+065BE151B940DCA18773E9EC = {
+isa = "PBXBuildFile";
+fileRef = "C3AA3BA9C609F8450456111B";
+};
+D0EBE8D550323CFCD1C6B8A4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/RecordingSync.swift";
+sourceTree = "<group>";
+};
+669EE2A61C075299CFDF6812 = {
+isa = "PBXBuildFile";
+fileRef = "D0EBE8D550323CFCD1C6B8A4";
+};
+DF1D4D4FAA2101DA001561BE = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ReleaseFeed.swift";
+sourceTree = "<group>";
+};
+F1C5DF7442320D734999CFFB = {
+isa = "PBXBuildFile";
+fileRef = "DF1D4D4FAA2101DA001561BE";
+};
+EFB05AF0CD7C6E6BB9A7C4AC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ReplyNotifications.swift";
+sourceTree = "<group>";
+};
+39A52199FAC446490D4A803B = {
+isa = "PBXBuildFile";
+fileRef = "EFB05AF0CD7C6E6BB9A7C4AC";
+};
+0425C1BDD7390B7080EE2FA2 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ReviewActivity.swift";
+sourceTree = "<group>";
+};
+DB108D4152FBE52DEA909447 = {
+isa = "PBXBuildFile";
+fileRef = "0425C1BDD7390B7080EE2FA2";
+};
+28BF0FEFC237150B10CF9015 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ReviewSources.swift";
+sourceTree = "<group>";
+};
+E32A64B2EB0751A62039DEF2 = {
+isa = "PBXBuildFile";
+fileRef = "28BF0FEFC237150B10CF9015";
+};
+DA17BFEC35D15F4C7EA51B77 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SamplePortrait.swift";
+sourceTree = "<group>";
+};
+3A839D1157FEB996632C14A6 = {
+isa = "PBXBuildFile";
+fileRef = "DA17BFEC35D15F4C7EA51B77";
+};
+561BBDD3F98FBD97C3CD7DBF = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SharedDirectory.swift";
+sourceTree = "<group>";
+};
+132E900F1456C60A34504816 = {
+isa = "PBXBuildFile";
+fileRef = "561BBDD3F98FBD97C3CD7DBF";
+};
+DE2E45514A0549DA2263FE91 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SharedWorkspacePanel.swift";
+sourceTree = "<group>";
+};
+79B8EEB4CD4AE686A17A9A9A = {
+isa = "PBXBuildFile";
+fileRef = "DE2E45514A0549DA2263FE91";
+};
+2C98BDA6CB878637BC401852 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SharingGuide.swift";
+sourceTree = "<group>";
+};
+65D91B02B50CF74F85F9FE85 = {
+isa = "PBXBuildFile";
+fileRef = "2C98BDA6CB878637BC401852";
+};
+382087E533F0DAEFA395A6A5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/Sidebar.swift";
+sourceTree = "<group>";
+};
+3E77CDD07E44E7C555D70FBB = {
+isa = "PBXBuildFile";
+fileRef = "382087E533F0DAEFA395A6A5";
+};
+E3C84F15241B5C51A910E9C7 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SourceDigests.swift";
+sourceTree = "<group>";
+};
+8BC583576D17E12637CACEC0 = {
+isa = "PBXBuildFile";
+fileRef = "E3C84F15241B5C51A910E9C7";
+};
+B0862BFD07C8212C07F00484 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/StreamingMarkdown.swift";
+sourceTree = "<group>";
+};
+8A264BC763C99BE2C073B214 = {
+isa = "PBXBuildFile";
+fileRef = "B0862BFD07C8212C07F00484";
+};
+5A563F411B5BC7AC5A81C7FD = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/SystemPermissions.swift";
+sourceTree = "<group>";
+};
+19F1A3964EC3E91B9CA1439E = {
+isa = "PBXBuildFile";
+fileRef = "5A563F411B5BC7AC5A81C7FD";
+};
+EEC531DBC5F1A5BF8D034A26 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TaskHierarchy.swift";
+sourceTree = "<group>";
+};
+88DDC90A83709BF4AFAC076B = {
+isa = "PBXBuildFile";
+fileRef = "EEC531DBC5F1A5BF8D034A26";
+};
+19DBF6E2095FAA19DCC94AA9 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TaskSync.swift";
+sourceTree = "<group>";
+};
+6C56A71B9B6D941CDE1D90F3 = {
+isa = "PBXBuildFile";
+fileRef = "19DBF6E2095FAA19DCC94AA9";
+};
+76A1DF1748C13BCD193D8DF4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoChat.swift";
+sourceTree = "<group>";
+};
+4E042C13CAB4685DE7CE1C85 = {
+isa = "PBXBuildFile";
+fileRef = "76A1DF1748C13BCD193D8DF4";
+};
+167E8D210B4FCCF51894F879 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoDesk.swift";
+sourceTree = "<group>";
+};
+E38092C520F62C5697AB79B5 = {
+isa = "PBXBuildFile";
+fileRef = "167E8D210B4FCCF51894F879";
+};
+C1CB73C50827CEA2D17B5A25 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoDiscovery.swift";
+sourceTree = "<group>";
+};
+0AF4B49FDAB2BABC44729BFD = {
+isa = "PBXBuildFile";
+fileRef = "C1CB73C50827CEA2D17B5A25";
+};
+92708F6F696B0A48DAC57A78 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoInputs.swift";
+sourceTree = "<group>";
+};
+2164AE1B49F4BCB0C83CA929 = {
+isa = "PBXBuildFile";
+fileRef = "92708F6F696B0A48DAC57A78";
+};
+DC9F4B65F8357B97D55F5C3C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoOrigins.swift";
+sourceTree = "<group>";
+};
+71BE0DFBB380E6D391C5A7B8 = {
+isa = "PBXBuildFile";
+fileRef = "DC9F4B65F8357B97D55F5C3C";
+};
+088AA3AF8367703E6DA7ECDB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TodoSchedules.swift";
+sourceTree = "<group>";
+};
+02180C2E8E439D28CCDCA609 = {
+isa = "PBXBuildFile";
+fileRef = "088AA3AF8367703E6DA7ECDB";
+};
+54A7278F3E9B14B7640330D1 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/ToolPresentation.swift";
+sourceTree = "<group>";
+};
+D820676F7AB406BD4C918F8E = {
+isa = "PBXBuildFile";
+fileRef = "54A7278F3E9B14B7640330D1";
+};
+ED38CE6ED9401A35ADF8BC6F = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TranscriptActions.swift";
+sourceTree = "<group>";
+};
+0195C26DE389BB25AB99250B = {
+isa = "PBXBuildFile";
+fileRef = "ED38CE6ED9401A35ADF8BC6F";
+};
+A7BB7AD6B4CEC1FC0A0BDFAB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TranscriptFind.swift";
+sourceTree = "<group>";
+};
+01E19F6E6DD37E99FB199D65 = {
+isa = "PBXBuildFile";
+fileRef = "A7BB7AD6B4CEC1FC0A0BDFAB";
+};
+7ED1A0F19233BAE2A38BCA56 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/TranscriptViews.swift";
+sourceTree = "<group>";
+};
+C69B566151815C0336A1D6F3 = {
+isa = "PBXBuildFile";
+fileRef = "7ED1A0F19233BAE2A38BCA56";
+};
+D44143698BFE708FDBE54631 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/UpdateCloud.swift";
+sourceTree = "<group>";
+};
+8139F371D1A7976909653A17 = {
+isa = "PBXBuildFile";
+fileRef = "D44143698BFE708FDBE54631";
+};
+41305BCA09C3127DF04F13FC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/UpdateControls.swift";
+sourceTree = "<group>";
+};
+2921168B75AB500BD82D05ED = {
+isa = "PBXBuildFile";
+fileRef = "41305BCA09C3127DF04F13FC";
+};
+6D91C7764461293909CE4E0A = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WeChatPackageIndex.swift";
+sourceTree = "<group>";
+};
+983700855B6E073DF567DA31 = {
+isa = "PBXBuildFile";
+fileRef = "6D91C7764461293909CE4E0A";
+};
+D50AA0475A6BB2C29D45A16A = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WeChatRefresh.swift";
+sourceTree = "<group>";
+};
+23636FAE4235B0FCB09E5B3C = {
+isa = "PBXBuildFile";
+fileRef = "D50AA0475A6BB2C29D45A16A";
+};
+55AC957C814640330386CAA4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WeChatSearch.swift";
+sourceTree = "<group>";
+};
+639D5F37D1B61ACE8F8C168C = {
+isa = "PBXBuildFile";
+fileRef = "55AC957C814640330386CAA4";
+};
+ABB5D9C89A645F8DC72D4E59 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WeChatSnapshot.swift";
+sourceTree = "<group>";
+};
+22DF03E4ACC98972FA1CEBBF = {
+isa = "PBXBuildFile";
+fileRef = "ABB5D9C89A645F8DC72D4E59";
+};
+2FF723A878E348C071249FAC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WeeklyReport.swift";
+sourceTree = "<group>";
+};
+E1746151DEF1E4B19D38DA86 = {
+isa = "PBXBuildFile";
+fileRef = "2FF723A878E348C071249FAC";
+};
+9B7E21936E35DB33FD5D47C8 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkAccount.swift";
+sourceTree = "<group>";
+};
+E0ADAB67E89681278E92D109 = {
+isa = "PBXBuildFile";
+fileRef = "9B7E21936E35DB33FD5D47C8";
+};
+3C2DABD01F46A315A1127F86 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkBridge.swift";
+sourceTree = "<group>";
+};
+EEF7AC8CBEA3C563F0959714 = {
+isa = "PBXBuildFile";
+fileRef = "3C2DABD01F46A315A1127F86";
+};
+847B3C2403BAE92D2F2A58F6 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkChain.swift";
+sourceTree = "<group>";
+};
+716367D1A5673D81533290F1 = {
+isa = "PBXBuildFile";
+fileRef = "847B3C2403BAE92D2F2A58F6";
+};
+3945EA45CA15C86920889523 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkCode.swift";
+sourceTree = "<group>";
+};
+AAB0FE69E2974E88116623E6 = {
+isa = "PBXBuildFile";
+fileRef = "3945EA45CA15C86920889523";
+};
+3A8373C33240F462345CC82F = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkContent.swift";
+sourceTree = "<group>";
+};
+6A2CB95FE654B97AE14FC3DF = {
+isa = "PBXBuildFile";
+fileRef = "3A8373C33240F462345CC82F";
+};
+E9E3997376902A8A56609DD4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkDesktop.swift";
+sourceTree = "<group>";
+};
+7A5C1E1AF936A20F6DC06BBD = {
+isa = "PBXBuildFile";
+fileRef = "E9E3997376902A8A56609DD4";
+};
+B96BE1229659573512B56D57 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkDiscovery.swift";
+sourceTree = "<group>";
+};
+74FAFF5FD7BD10294EE7BDB8 = {
+isa = "PBXBuildFile";
+fileRef = "B96BE1229659573512B56D57";
+};
+15DCA497E3393B00A7D9AAB4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkDispatchViews.swift";
+sourceTree = "<group>";
+};
+00A92F9649ED3FE2B841D562 = {
+isa = "PBXBuildFile";
+fileRef = "15DCA497E3393B00A7D9AAB4";
+};
+8C7F7635DBE32F6B9BE7357C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkEditor.swift";
+sourceTree = "<group>";
+};
+BF59E4999C281CAE7DBE59D7 = {
+isa = "PBXBuildFile";
+fileRef = "8C7F7635DBE32F6B9BE7357C";
+};
+2E6F2792AFE47BF0B52DD3C9 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkFollowUps.swift";
+sourceTree = "<group>";
+};
+59969EECB5A554FB801379E3 = {
+isa = "PBXBuildFile";
+fileRef = "2E6F2792AFE47BF0B52DD3C9";
+};
+02C395AF021B741AAF06D255 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkHistory.swift";
+sourceTree = "<group>";
+};
+8B5C48F5EEB4573D66B7E588 = {
+isa = "PBXBuildFile";
+fileRef = "02C395AF021B741AAF06D255";
+};
+6A4A7E797689A20074B49A80 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkJournal.swift";
+sourceTree = "<group>";
+};
+218ECE2205F850D389920E44 = {
+isa = "PBXBuildFile";
+fileRef = "6A4A7E797689A20074B49A80";
+};
+335136C9FDBCDADA56B1A4D1 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkMarkdown.swift";
+sourceTree = "<group>";
+};
+95796A17AFC9A7B2C67448DF = {
+isa = "PBXBuildFile";
+fileRef = "335136C9FDBCDADA56B1A4D1";
+};
+B4C54001CBB8CC12B2B72D54 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkMemory.swift";
+sourceTree = "<group>";
+};
+C31E87CEF67503AECAEAE327 = {
+isa = "PBXBuildFile";
+fileRef = "B4C54001CBB8CC12B2B72D54";
+};
+2ABDF868641E9222C215AEE5 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkNetwork.swift";
+sourceTree = "<group>";
+};
+0A895E07A75D8CE0F0CA99C0 = {
+isa = "PBXBuildFile";
+fileRef = "2ABDF868641E9222C215AEE5";
+};
+66C9D579F469BCD6CAC3D0E4 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkOptions.swift";
+sourceTree = "<group>";
+};
+FAEA1B86B689323A78877E54 = {
+isa = "PBXBuildFile";
+fileRef = "66C9D579F469BCD6CAC3D0E4";
+};
+42A677C5DFA1553F4F0480AB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkPeerMCP.swift";
+sourceTree = "<group>";
+};
+C157EE260F0BEE1E31E9D2C7 = {
+isa = "PBXBuildFile";
+fileRef = "42A677C5DFA1553F4F0480AB";
+};
+DA385C910BD288A71BB5614F = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkPreview.swift";
+sourceTree = "<group>";
+};
+7BFF072DBADB74593BB72B15 = {
+isa = "PBXBuildFile";
+fileRef = "DA385C910BD288A71BB5614F";
+};
+41CE7CA52540D24D024B5034 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkRPC.swift";
+sourceTree = "<group>";
+};
+0B9D5BF4AD24B2FA305B8F64 = {
+isa = "PBXBuildFile";
+fileRef = "41CE7CA52540D24D024B5034";
+};
+922D75CA47A070CBC6E3A613 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkReceiver.swift";
+sourceTree = "<group>";
+};
+7C69A166AFB509D74BD53EF4 = {
+isa = "PBXBuildFile";
+fileRef = "922D75CA47A070CBC6E3A613";
+};
+CB4D802983F56698C7047CAB = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkRecovery.swift";
+sourceTree = "<group>";
+};
+AD9EE7EBB92458772CC3AEF3 = {
+isa = "PBXBuildFile";
+fileRef = "CB4D802983F56698C7047CAB";
+};
+75EA5BC7B487AFF691B88B52 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkReply.swift";
+sourceTree = "<group>";
+};
+2F94BA8E4DB29151B108BA48 = {
+isa = "PBXBuildFile";
+fileRef = "75EA5BC7B487AFF691B88B52";
+};
+6E5BCAE85C16CCB5E1A413FC = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkSourceScope.swift";
+sourceTree = "<group>";
+};
+D134DF9688EC6EA85133097F = {
+isa = "PBXBuildFile";
+fileRef = "6E5BCAE85C16CCB5E1A413FC";
+};
+1682B31B61DD7B5E9560EC21 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkSplit.swift";
+sourceTree = "<group>";
+};
+85573C947AEFB93B6403329F = {
+isa = "PBXBuildFile";
+fileRef = "1682B31B61DD7B5E9560EC21";
+};
+ED7EA22CABA14C2E9188BD16 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkTeamPanel.swift";
+sourceTree = "<group>";
+};
+8A3D9E6B6C678E6BC0F70722 = {
+isa = "PBXBuildFile";
+fileRef = "ED7EA22CABA14C2E9188BD16";
+};
+59EB63067D5F4482BFC57053 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkTeamViews.swift";
+sourceTree = "<group>";
+};
+1930D901BBF0AC706086A1DB = {
+isa = "PBXBuildFile";
+fileRef = "59EB63067D5F4482BFC57053";
+};
+61F6F0203AD94C58A6C55BEF = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkTerminalPane.swift";
+sourceTree = "<group>";
+};
+BB866C870FAEC49401119C99 = {
+isa = "PBXBuildFile";
+fileRef = "61F6F0203AD94C58A6C55BEF";
+};
+88FA6010C92A1C3E1881AD47 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkView.swift";
+sourceTree = "<group>";
+};
+ABFD744D5C2AB6C8FDDF17F5 = {
+isa = "PBXBuildFile";
+fileRef = "88FA6010C92A1C3E1881AD47";
+};
+97884EC45776D6E9F09A1968 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Jarvis/WorkerQuestion.swift";
+sourceTree = "<group>";
+};
+B0E5D722D826CA464987B854 = {
+isa = "PBXBuildFile";
+fileRef = "97884EC45776D6E9F09A1968";
+};
+F6097038414AAE97350F0CBF = {
+isa = "PBXGroup";
+name = "Jarvis";
+children = ("62265DD61531D131D72048D1", "62F54F1B1DBB64C0737CBDBE", "2CF3E0F4116187ABEDA74A5E", "574A4A58A5FE2B82901A6658", "13FFCA426A6FDC178C288208", "7E413C08AEA24757091049F5", "DB461CA7200431B361C815A5", "280F41A6BFE04C47B2A22E8E", "4ACCAE04F61963459EE07C7B", "0064D5788B7CDB6C563EE477", "03C54E10A79637589551E567", "3CB6022DE8D1E205BD2CD4FB", "7953093CD9FC611127FFA76C", "79193546C721439FECA389F3", "787F01DE506FDBF7646F109A", "1A66EFFE2BA6D209A7B3519A", "BDDFD4F5B3D87C45081AA11E", "B3CE46E491A68B3EB55EE422", "060FE115E89C4A5A8D4E6668", "A86A1329F095B31B7D1E802B", "C393F71F7FE78B510CDE4474", "E3C662DF228AF3C41571D6AE", "0A86FC189739A0EC0F3A5328", "975947C012EBE25AF893FF87", "82493427CE949759B2FD35CF", "E9A6B44AA468D8BD119368AC", "40FAC1CAFE87D6D7B99D6C72", "57B6DD5095F082CF6356913D", "299821498E72E6303314106F", "5AB60B41B4A8ADEAFAB65726", "CCA146CF0F7609ED5E65BD00", "C4FA98EC8374913F62E34FD5", "9B17C340CF47322376210456", "9D6F80C7482F7E2FE1D04F00", "C917CE9628D47118CBD36D31", "810AB023CA1F39CA02DC41B5", "F2698847DAED527E22C399BF", "B35FD310A3BB3DE9D059FB22", "B8C496F30FB4738555E7D732", "C4C788F43DAFDF132261C88B", "E79808994C9CC032D7D45C8E", "BCF9C4034019DEE3722B3592", "5C2EA3E83C935FACF919A0D0", "07300ACCBA7882BE50DD222C", "BD5D8D721FD7F1FDA2C7AC7C", "C4748EEA303C37C28BF94792", "7C21EE2F85453B18FE93A642", "6B1AE6002F0F35BF4E2D4132", "46D1388793DFACFBBE84068D", "CBFA87B5919A8DD994B806BC", "AFE1C739095653BF0E33503C", "3DB4CE292A6A5CEEB5828EDE", "1764DA328BABB2F2D4C8309B", "0E9586E467F3DEC52DF75630", "8F3DC34B7BA71F9F41445BBF", "FBE1772558188B6D2E9B5FC6", "8F470F394C93B960C9231D36", "23304C148EB93CF18F559B97", "C87E2BCCE9C7228632614693", "24F53E450195ABF2A9BFD438", "94B8D838465567E5F0140791", "153796DD11D8CF7DE4DDB3D7", "3B19D1E38F6AF3F0D0BEA1E9", "E66A680BFAC08BFCE93655EB", "9358984F16CFC6AA434D040B", "84F876D6924D74BEFF604624", "D0A7B0FD29522A99C6705185", "58D7C7CB9D8AA997DAC90414", "FC4CA3EADD91C31D8A9DFC25", "2772D370F791EB4EEAB7EEF9", "EF35E8C5A7A603872AF9651B", "A8A98F18490CA87AD2813854", "1DA52416496C38008509B934", "87828442158EF127E49F9568", "2B3F1F698546AD60F1CBA135", "002D0DCB4486CC876CEA05EA", "7B312B4CC3BD408B522EF333", "CE0BD78EC6E775005EFF5FBA", "21A4AC410FE78A7AEF69E53C", "C19293C66D0A73F04E35C6A7", "F4019F858E564BC40CDD4482", "1981B4728475AB0D3CDA922C", "490CCAD5A7BF118998D002C5", "81E49AF986381D81A108C527", "281F04911FB44AA3E1A3A81E", "CA281A5760C95B946D488365", "C668BDE0ADD2F9BA64A9B8E8", "8904826A261CA6003CE90036", "5245A0A844DC3F992813A271", "59ECC8573AC8FFEB3F497CF8", "EC2C1F8644B4317132751A6C", "0A033CAC1E8359C1C5F01781", "837405D3731F94DBB97276F0", "CA733440AD5B220B49973FB1", "F4BEE010C6DBB63589D78599", "07361384F8594F14E0CB123C", "257CEFA4F64F7867BA2AD744", "BFEAB9B0F02204CF4F214292", "515467E886D401EAD11423E7", "FB53CDFC32164B7F5299911A", "B48D6A3FE51D8E686C32BE71", "3DB538262B772C3F73BEC0BB", "CACAA829EDCECD2B3F9BD733", "080A350113196523BD0E3451", "65C3EC02C39CE2ED2009D0B8", "D79A2C0E58DFEBFE931960E4", "855D53772873875D8A055FE4", "7F37F3E6FA05B0D7685E9648", "DB62B41295AF4D5022011542", "2300948D6215784906B3B453", "89F1659BB04FC816813E6E66", "579530371A120016947415D5", "942962AA4C45852C094F8CD3", "D1BDE4094906E8C7A7684AF6", "C3AA3BA9C609F8450456111B", "D0EBE8D550323CFCD1C6B8A4", "DF1D4D4FAA2101DA001561BE", "EFB05AF0CD7C6E6BB9A7C4AC", "0425C1BDD7390B7080EE2FA2", "28BF0FEFC237150B10CF9015", "DA17BFEC35D15F4C7EA51B77", "561BBDD3F98FBD97C3CD7DBF", "DE2E45514A0549DA2263FE91", "2C98BDA6CB878637BC401852", "382087E533F0DAEFA395A6A5", "E3C84F15241B5C51A910E9C7", "B0862BFD07C8212C07F00484", "5A563F411B5BC7AC5A81C7FD", "EEC531DBC5F1A5BF8D034A26", "19DBF6E2095FAA19DCC94AA9", "76A1DF1748C13BCD193D8DF4", "167E8D210B4FCCF51894F879", "C1CB73C50827CEA2D17B5A25", "92708F6F696B0A48DAC57A78", "DC9F4B65F8357B97D55F5C3C", "088AA3AF8367703E6DA7ECDB", "54A7278F3E9B14B7640330D1", "ED38CE6ED9401A35ADF8BC6F", "A7BB7AD6B4CEC1FC0A0BDFAB", "7ED1A0F19233BAE2A38BCA56", "D44143698BFE708FDBE54631", "41305BCA09C3127DF04F13FC", "6D91C7764461293909CE4E0A", "D50AA0475A6BB2C29D45A16A", "55AC957C814640330386CAA4", "ABB5D9C89A645F8DC72D4E59", "2FF723A878E348C071249FAC", "9B7E21936E35DB33FD5D47C8", "3C2DABD01F46A315A1127F86", "847B3C2403BAE92D2F2A58F6", "3945EA45CA15C86920889523", "3A8373C33240F462345CC82F", "E9E3997376902A8A56609DD4", "B96BE1229659573512B56D57", "15DCA497E3393B00A7D9AAB4", "8C7F7635DBE32F6B9BE7357C", "2E6F2792AFE47BF0B52DD3C9", "02C395AF021B741AAF06D255", "6A4A7E797689A20074B49A80", "335136C9FDBCDADA56B1A4D1", "B4C54001CBB8CC12B2B72D54", "2ABDF868641E9222C215AEE5", "66C9D579F469BCD6CAC3D0E4", "42A677C5DFA1553F4F0480AB", "DA385C910BD288A71BB5614F", "41CE7CA52540D24D024B5034", "922D75CA47A070CBC6E3A613", "CB4D802983F56698C7047CAB", "75EA5BC7B487AFF691B88B52", "6E5BCAE85C16CCB5E1A413FC", "1682B31B61DD7B5E9560EC21", "ED7EA22CABA14C2E9188BD16", "59EB63067D5F4482BFC57053", "61F6F0203AD94C58A6C55BEF", "88FA6010C92A1C3E1881AD47", "97884EC45776D6E9F09A1968");
+sourceTree = "<group>";
+};
+618F1122C97F2A4F1196BFB7 = {
+isa = "PBXSourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("BAE965938C2785B503DDC714", "0C7B87B430F36C2E1A51C74B", "993FD6EC4928969522F850C9", "858ED5E633571715C8C5DB2E", "0637F0419CD4B89964A26940", "7B75B8BDDE2D3937DF3B8947", "780CFBABDA13238254D72E62", "7C024C44B3E8840CBF850F5F", "000723203015E2D15554F612", "788ACEA491685BA923348C79", "2F28D48300FCD1DB73074AAF", "5A71A940FFEA040920E3ED20", "70875572689A6C580A8E56B9", "C855F36B2E8AE43D8B1C3C24", "1ADD4E6693ACFECA2472B540", "36FC725AC4DD01F49F7E9252", "8CF55AEBD7C75F24BDFF0EBB", "385A66C02C18F312F334FED6", "0BEACB7B19C817BBFA783DD8", "CBCD62F07993210287B5DB09", "9C4CBCB7E9C18873D6706AF2", "EC4249E114DECFBFBD8BAB56", "59B32FCA056388151D759CE9", "D9ED1252310C00652F8A4A12", "F6B6128EE1EBC7F5995B324D", "AD8739E0E66ED84CF2FF5461", "FE2B18C943FCD2AEA40B0E52", "1E20091CBA1A607A08B529A1", "87D509473EA150AFE20359A9", "A9B60EDB688C244D957056FF", "35C4FC3E0BA48D240B061317", "E3E4D7210073899F9729CEEE", "8A7D0392BD2C4AD84CFA7197", "7E074F56E4D6FD9262C58D93", "8D8E140759390BF51A9F7CA2", "D38AAFDB6D871D8F5D820BC2", "FD62CBD29638B1E8F635C794", "CD40D10B92144C1267DDC315", "8D71388B249D8EA26AE2F9A9", "5E1BF116D9854A625934F03C", "3D9771CA6830D5B394EF4261", "44089BF22ECCEBAAE6A24F93", "35D63D1E60D3530BF81983B8", "D32781755C1E9260EC53A672", "81E57904678567BB7483B918", "659177F09FE54EA7DEA463E1", "D8BF941DFE2D326F6A05D0B2", "CAD6B76C71E5966CF981A383", "82627B782998C5C9C4502E74", "45D13ADA65EE92F2E8F6FEF5", "6AA074181CEB52E4362D4AB7", "DE30D8764AEF47D08AD69322", "18918DA73531291A393B0A95", "7705D6453B2FED8E3EEF68F7", "EFEADF48A8E0158F08A6E499", "248497CA462E49E2187DE099", "CEEADB8256E14A6E62D5755C", "D487119B82DAB838AF7F57AF", "C1F94D7534FD78AB76361D3D", "5F147B45AEBB0717B215C228", "2021583F71A6020B6678D634", "0899A59C517FE37BEB189FCF", "BFB76219A02126575A49B290", "D4DB72C622AA733C6082AEE8", "775120BABCECE79D6F0198CC", "48642FEDDF68AAAD9E23B4BB", "0369B2FD45863004D5E78D73", "DEDCD37E17F1B567F913E8DB", "A81C105FB16A707E9548CE27", "117DA03069E7C2D79AD3F41E", "4FC6C48B0602598735568D03", "5C824BDA1E17C35E62E35CDA", "480F1BC33F2B1EC9C2A0A9E0", "E5EB6ADBC0D69ED0D08D0EE9", "277BC3C1D08EC2244B7424AA", "19F1157A1594E7FA886A15EA", "FA5053245A74D7F897D3C130", "08BFCC53C829E46695EDD90B", "0090A7DD028AD2517B9E5544", "53400A6D45172F4EEADA9C5F", "D7701743C395203C9C762D83", "BF221BFC774DEC060ED4327A", "C2AC2493E5723DCD7D0EC5C0", "DB996F23E468BB1E032AE0F1", "8E37BB358F2A7E55E4CF6D27", "09760FF67ED623CB817BDBDF", "95A1BBCF921266EC96739701", "8C55A76E5FC22065E278E5F5", "FADD14651147E4BF578D9573", "958982D747FA1D16835E68CB", "7A7A2B9E7380C0B4B5F6A3CC", "1A61E853BB07EFE0FB13BC0E", "2EB230C99C7AEC2532EDA462", "0FC0835E15C71051E7FBB584", "EE98E8800656D727882CEDA7", "893C981CDBC144090A0E9F44", "D51075350EA08990651B151D", "D1DBFA3FB1581BB2304A2324", "AB2038E34A987113B6D42496", "6CE5D090CF49AD8D48730738", "63B836474915CFADDFB98A41", "418296CDE51C85B06709857E", "D63E4A018DB46B1E6FAB5B25", "2761BED48DBE31E30775CBFE", "01D312EAAE2030E717851A5A", "F13D636CD1C1076EC6F52002", "6FA520A3B17AD727B59FF211", "ABBC1C46AF44EA6EABB71495", "750151ED1D823B9453C05B25", "95DD7F310A339D4ACA8F4EE4", "57375623E80BF1CCCA81DC28", "4129D620E4E1F23D7F1ABF22", "554A1C68E2F99B461BD35FD4", "E3B6DEFA3EE26F2BFC046F0F", "065BE151B940DCA18773E9EC", "669EE2A61C075299CFDF6812", "F1C5DF7442320D734999CFFB", "39A52199FAC446490D4A803B", "DB108D4152FBE52DEA909447", "E32A64B2EB0751A62039DEF2", "3A839D1157FEB996632C14A6", "132E900F1456C60A34504816", "79B8EEB4CD4AE686A17A9A9A", "65D91B02B50CF74F85F9FE85", "3E77CDD07E44E7C555D70FBB", "8BC583576D17E12637CACEC0", "8A264BC763C99BE2C073B214", "19F1A3964EC3E91B9CA1439E", "88DDC90A83709BF4AFAC076B", "6C56A71B9B6D941CDE1D90F3", "4E042C13CAB4685DE7CE1C85", "E38092C520F62C5697AB79B5", "0AF4B49FDAB2BABC44729BFD", "2164AE1B49F4BCB0C83CA929", "71BE0DFBB380E6D391C5A7B8", "02180C2E8E439D28CCDCA609", "D820676F7AB406BD4C918F8E", "0195C26DE389BB25AB99250B", "01E19F6E6DD37E99FB199D65", "C69B566151815C0336A1D6F3", "8139F371D1A7976909653A17", "2921168B75AB500BD82D05ED", "983700855B6E073DF567DA31", "23636FAE4235B0FCB09E5B3C", "639D5F37D1B61ACE8F8C168C", "22DF03E4ACC98972FA1CEBBF", "E1746151DEF1E4B19D38DA86", "E0ADAB67E89681278E92D109", "EEF7AC8CBEA3C563F0959714", "716367D1A5673D81533290F1", "AAB0FE69E2974E88116623E6", "6A2CB95FE654B97AE14FC3DF", "7A5C1E1AF936A20F6DC06BBD", "74FAFF5FD7BD10294EE7BDB8", "00A92F9649ED3FE2B841D562", "BF59E4999C281CAE7DBE59D7", "59969EECB5A554FB801379E3", "8B5C48F5EEB4573D66B7E588", "218ECE2205F850D389920E44", "95796A17AFC9A7B2C67448DF", "C31E87CEF67503AECAEAE327", "0A895E07A75D8CE0F0CA99C0", "FAEA1B86B689323A78877E54", "C157EE260F0BEE1E31E9D2C7", "7BFF072DBADB74593BB72B15", "0B9D5BF4AD24B2FA305B8F64", "7C69A166AFB509D74BD53EF4", "AD9EE7EBB92458772CC3AEF3", "2F94BA8E4DB29151B108BA48", "D134DF9688EC6EA85133097F", "85573C947AEFB93B6403329F", "8A3D9E6B6C678E6BC0F70722", "1930D901BBF0AC706086A1DB", "BB866C870FAEC49401119C99", "ABFD744D5C2AB6C8FDDF17F5", "B0E5D722D826CA464987B854");
+runOnlyForDeploymentPostprocessing = 0;
+};
+1934F776089A02BA8F75D00E = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/GuideImages";
+sourceTree = "<group>";
+};
+EC21B7821DDF3D92A024A9CC = {
+isa = "PBXBuildFile";
+fileRef = "1934F776089A02BA8F75D00E";
+};
+75A0FE28294DB545772E1FB6 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/Guides";
+sourceTree = "<group>";
+};
+92D0326824A50930CC59942E = {
+isa = "PBXBuildFile";
+fileRef = "75A0FE28294DB545772E1FB6";
+};
+045BC78A1F73DB1BBFDB5537 = {
+isa = "PBXFileReference";
+lastKnownFileType = "image.icns";
+path = "Resources/Jarvis.icns";
+sourceTree = "<group>";
+};
+C8BFC596DF0476D1FE4DF336 = {
+isa = "PBXBuildFile";
+fileRef = "045BC78A1F73DB1BBFDB5537";
+};
+FD0102DC7F54574D7615C9AD = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/JarvisID";
+sourceTree = "<group>";
+};
+693B58449DD4D59972288C45 = {
+isa = "PBXBuildFile";
+fileRef = "FD0102DC7F54574D7615C9AD";
+};
+481AAF34B7B1A1D7657076A3 = {
+isa = "PBXFileReference";
+lastKnownFileType = "text";
+path = "Resources/Orca-LICENSE.txt";
+sourceTree = "<group>";
+};
+0550AAED40E4BA673221A2AC = {
+isa = "PBXBuildFile";
+fileRef = "481AAF34B7B1A1D7657076A3";
+};
+F19D66AF72D9C3D9D4EA2CE3 = {
+isa = "PBXFileReference";
+lastKnownFileType = "text";
+path = "Resources/QuickStart-en.html";
+sourceTree = "<group>";
+};
+F0A6AB35854C590FD4179A2A = {
+isa = "PBXBuildFile";
+fileRef = "F19D66AF72D9C3D9D4EA2CE3";
+};
+CAEA64801B6FDDF3D5CE2A85 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/SourceGuides";
+sourceTree = "<group>";
+};
+FAA3AEB5C56415476E4B4E4B = {
+isa = "PBXBuildFile";
+fileRef = "CAEA64801B6FDDF3D5CE2A85";
+};
+D73DD227BE6832BB68E0E155 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/Terminal";
+sourceTree = "<group>";
+};
+A2781D0AAD86900265C878DA = {
+isa = "PBXBuildFile";
+fileRef = "D73DD227BE6832BB68E0E155";
+};
+5F7B7AB5EDA73A43BD4B8C24 = {
+isa = "PBXFileReference";
+lastKnownFileType = "text";
+path = "Resources/UpdatePublicKey.txt";
+sourceTree = "<group>";
+};
+7CD3FD027CF3E2D05A3ED95A = {
+isa = "PBXBuildFile";
+fileRef = "5F7B7AB5EDA73A43BD4B8C24";
+};
+E646B2A79838F62870C992F3 = {
+isa = "PBXFileReference";
+lastKnownFileType = "text";
+path = "Resources/Zstandard-License.txt";
+sourceTree = "<group>";
+};
+42EBB2630A208DCB783D6CED = {
+isa = "PBXBuildFile";
+fileRef = "E646B2A79838F62870C992F3";
+};
+B595F77E49F9AFCBAA4635E8 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/en.lproj";
+sourceTree = "<group>";
+};
+A5B8A781B04FA682C2D178A5 = {
+isa = "PBXBuildFile";
+fileRef = "B595F77E49F9AFCBAA4635E8";
+};
+F8DCBE513FB77B60E4584DC1 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/zh-Hans.lproj";
+sourceTree = "<group>";
+};
+8F1071199FFD74F3772745E4 = {
+isa = "PBXBuildFile";
+fileRef = "F8DCBE513FB77B60E4584DC1";
+};
+B0B54C196143348B24D0E6C2 = {
+isa = "PBXFileReference";
+lastKnownFileType = "text.script.python";
+path = "../connectors/jarvis_connectors/wechat_local.py";
+sourceTree = "<group>";
+};
+812D61BF2758E08C48789BB3 = {
+isa = "PBXBuildFile";
+fileRef = "B0B54C196143348B24D0E6C2";
+};
+D0F2D35CBBD5716B44B3816B = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = ".build/Connector";
+sourceTree = "<group>";
+};
+6E409DA5A52A0E1A3D4C8EDB = {
+isa = "PBXBuildFile";
+fileRef = "D0F2D35CBBD5716B44B3816B";
+};
+87DF60DE337FB58864343E39 = {
+isa = "PBXGroup";
+name = "Resources";
+children = ("1934F776089A02BA8F75D00E", "75A0FE28294DB545772E1FB6", "045BC78A1F73DB1BBFDB5537", "FD0102DC7F54574D7615C9AD", "481AAF34B7B1A1D7657076A3", "F19D66AF72D9C3D9D4EA2CE3", "CAEA64801B6FDDF3D5CE2A85", "D73DD227BE6832BB68E0E155", "5F7B7AB5EDA73A43BD4B8C24", "E646B2A79838F62870C992F3", "B595F77E49F9AFCBAA4635E8", "F8DCBE513FB77B60E4584DC1", "B0B54C196143348B24D0E6C2", "D0F2D35CBBD5716B44B3816B");
+sourceTree = "<group>";
+};
+7228B63E0150643C7AB55AED = {
+isa = "PBXResourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("EC21B7821DDF3D92A024A9CC", "92D0326824A50930CC59942E", "C8BFC596DF0476D1FE4DF336", "693B58449DD4D59972288C45", "0550AAED40E4BA673221A2AC", "F0A6AB35854C590FD4179A2A", "FAA3AEB5C56415476E4B4E4B", "A2781D0AAD86900265C878DA", "7CD3FD027CF3E2D05A3ED95A", "42EBB2630A208DCB783D6CED", "A5B8A781B04FA682C2D178A5", "8F1071199FFD74F3772745E4", "812D61BF2758E08C48789BB3", "6E409DA5A52A0E1A3D4C8EDB");
+runOnlyForDeploymentPostprocessing = 0;
+};
+BD604D99E75E45D38BC7AC8F = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+SDKROOT = "macosx";
+GCC_GENERATE_DEBUGGING_SYMBOLS = "YES";
+SWIFT_SERIALIZE_DEBUGGING_OPTIONS = "NO";
+SUPPORTED_PLATFORMS = "macosx";
+MACOSX_DEPLOYMENT_TARGET = "26.0";
+SWIFT_VERSION = "5.0";
+ALWAYS_SEARCH_USER_PATHS = "NO";
+CLANG_ENABLE_MODULES = "YES";
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+ONLY_ACTIVE_ARCH = "YES";
+};
+name = "Debug";
+};
+4DD2A046D1452956DD62B2FD = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Jarvis";
+PRODUCT_BUNDLE_IDENTIFIER = "local.jarvis.desktop";
+INFOPLIST_FILE = "Info.plist";
+GENERATE_INFOPLIST_FILE = "YES";
+INFOPLIST_KEY_CFBundleIconFile = "Jarvis.icns";
+INFOPLIST_KEY_CFBundleDisplayName = "Jarvis";
+INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+INFOPLIST_KEY_NSHumanReadableCopyright = "Jarvis";
+CODE_SIGN_IDENTITY = "-";
+CODE_SIGN_ENTITLEMENTS = "Jarvis.entitlements";
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS = "NO";
+ENABLE_HARDENED_RUNTIME = "YES";
+MARKETING_VERSION = "1.0";
+CURRENT_PROJECT_VERSION = "65";
+OTHER_LDFLAGS = ("/opt/homebrew/opt/zstd/lib/libzstd.a");
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) JARVIS_ZSTD";
+ENABLE_APP_SANDBOX = "NO";
+};
+name = "Debug";
+};
+D41F56CEA1AC933D25C57AEB = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+SDKROOT = "macosx";
+GCC_GENERATE_DEBUGGING_SYMBOLS = "NO";
+SWIFT_SERIALIZE_DEBUGGING_OPTIONS = "NO";
+SUPPORTED_PLATFORMS = "macosx";
+MACOSX_DEPLOYMENT_TARGET = "26.0";
+SWIFT_VERSION = "5.0";
+ALWAYS_SEARCH_USER_PATHS = "NO";
+CLANG_ENABLE_MODULES = "YES";
+SWIFT_OPTIMIZATION_LEVEL = "-O";
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+ONLY_ACTIVE_ARCH = "NO";
+};
+name = "Release";
+};
+1961A2C0989A7B5A555E5B5D = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Jarvis";
+PRODUCT_BUNDLE_IDENTIFIER = "local.jarvis.desktop";
+INFOPLIST_FILE = "Info.plist";
+GENERATE_INFOPLIST_FILE = "YES";
+INFOPLIST_KEY_CFBundleIconFile = "Jarvis.icns";
+INFOPLIST_KEY_CFBundleDisplayName = "Jarvis";
+INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+INFOPLIST_KEY_NSHumanReadableCopyright = "Jarvis";
+CODE_SIGN_IDENTITY = "-";
+CODE_SIGN_ENTITLEMENTS = "Jarvis.entitlements";
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS = "NO";
+ENABLE_HARDENED_RUNTIME = "YES";
+MARKETING_VERSION = "1.0";
+CURRENT_PROJECT_VERSION = "65";
+OTHER_LDFLAGS = ("/opt/homebrew/opt/zstd/lib/libzstd.a");
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) JARVIS_ZSTD";
+ENABLE_APP_SANDBOX = "NO";
+};
+name = "Release";
+};
+7D1043473D55BFA90E8530D3 = {
+isa = "PBXFileReference";
+explicitFileType = "wrapper.application";
+path = "Jarvis.app";
+sourceTree = "BUILT_PRODUCTS_DIR";
+};
+FE0A091FDBFB3E9C31B7A1BD = {
+isa = "PBXGroup";
+name = "Products";
+children = ("7D1043473D55BFA90E8530D3");
+sourceTree = "<group>";
+};
+550E9A0A04BFB824BDCD5EA6 = {
+isa = "XCConfigurationList";
+buildConfigurations = ("4DD2A046D1452956DD62B2FD", "1961A2C0989A7B5A555E5B5D");
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = "Release";
+};
+8E5CCCB6CF1CE10DABBF1C7B = {
+isa = "PBXNativeTarget";
+name = "Jarvis";
+productName = "Jarvis";
+productType = "com.apple.product-type.application";
+buildConfigurationList = "550E9A0A04BFB824BDCD5EA6";
+productReference = "7D1043473D55BFA90E8530D3";
+buildPhases = ("618F1122C97F2A4F1196BFB7", "7228B63E0150643C7AB55AED");
+dependencies = ();
+buildRules = ();
+};
+F6F4DA8D93E88A08220E03B7 = {
+isa = "PBXGroup";
+name = "Project";
+children = ("F6097038414AAE97350F0CBF", "87DF60DE337FB58864343E39", "FE0A091FDBFB3E9C31B7A1BD");
+sourceTree = "<group>";
+};
+EA5DB5A8434DBA6C0DA8D0FB = {
+isa = "XCConfigurationList";
+buildConfigurations = ("BD604D99E75E45D38BC7AC8F", "D41F56CEA1AC933D25C57AEB");
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = "Release";
+};
+98F54143AB4E86B28C3AFEE0 = {
+isa = "PBXProject";
+compatibilityVersion = "Xcode 14.0";
+developmentRegion = "zh-Hans";
+knownRegions = ("zh-Hans", "en", "Base");
+mainGroup = "F6F4DA8D93E88A08220E03B7";
+productRefGroup = "FE0A091FDBFB3E9C31B7A1BD";
+targets = ("8E5CCCB6CF1CE10DABBF1C7B");
+buildConfigurationList = "EA5DB5A8434DBA6C0DA8D0FB";
+};
+};
+rootObject = "98F54143AB4E86B28C3AFEE0";
+}

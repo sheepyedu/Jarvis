@@ -1,0 +1,8 @@
+{
+  "chatlab": {"version": "0.0.2"},
+  "meta": {"platform":"wechat","name":"演示会话 · Example","ownerId":"demo-owner"},
+  "messages": [
+    {"timestamp":1766210400,"sender":"demo-contact","accountName":"示例联系人","type":0,"content":"周日一起去看展览吗？"},
+    {"timestamp":1766210460,"sender":"demo-owner","accountName":"我","type":0,"content":"收到，周日见。"}
+  ]
+}

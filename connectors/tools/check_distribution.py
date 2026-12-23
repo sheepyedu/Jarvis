@@ -1,0 +1,263 @@
+"""Release gate for a built .app or distribution ZIP. Never dump inspected bytes."""
+
+import hashlib
+import json
+import os
+import plistlib
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+FORBIDDEN = {
+    ".m4a",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+    ".log",
+    ".p12",
+    ".pfx",
+    ".token",
+    ".key",
+    ".env",
+    ".keychain-db",
+    ".mobileprovision",
+    ".ref",
+}
+PRIVATE_PEM = re.compile(
+    rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s+[a-zA-Z0-9+/=\r\n]{80,}-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----"
+)
+TOKENS = re.compile(
+    rb"(?:ghp_|github_pat_|ya29\.|sk-proj-|xox[bp]-|ntn_)[A-Za-z0-9_./-]{22,}"
+)
+
+
+
+BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gmail "
+                "imap jarvis just-press-record messages notion orca tencent-meeting "
+                "usage whatsapp x zoom").split())
+EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
+              "linear ms-teams slack wechat-export").split())
+
+
+def audit_resources(root):
+    """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
+    required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
+                     "Connector/modules/jarvis_connectors/x/legacy_origin.txt"))
+    for tag in ("en", "zh-Hans"):
+        for key in BUILTINS:
+            for audience in ("human", "agent"):
+                required.add(f"Guides/{key}/{tag}-{audience}.md")
+        for key in EXTRAS:
+            required.add(f"SourceGuides/{key}/{tag}-human.md")
+            required.add(f"GuideImages/{key}/{tag}.svg")
+    for page in ("QuickStart-en.html", "Connector/QuickStart.html"):
+        html = (root / page).read_text(encoding="utf-8")
+        for image in re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', html):
+            if not re.fullmatch(r"illustrations/[a-z0-9-]+\.png", image):
+                raise ValueError("unexpected guide asset " + image)
+            required.add(str(Path(page).parent / image))
+    for folder in BUILTINS:
+        if not list((root / "GuideImages" / folder).glob("*.png")):
+            raise ValueError("missing setup image for " + folder)
+    missing = sorted(name for name in required
+                     if not (root / name).is_file() or not (root / name).stat().st_size)
+    if missing:
+        raise ValueError("missing connector resources: " + ", ".join(missing))
+    if (root / "Connector/modules/jarvis_connectors/x/extension").exists():
+        raise ValueError("legacy extension should not be distributed")
+    print("PASS 20 bundled guides, 8 additional sources, both languages, standalone readers and illustrations")
+
+
+def audit(app):
+    assert app.name == "Jarvis.app"
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    for permission in ("RemindersFullAccess", "CalendarsFullAccess", "AppleEvents", "DocumentsFolder", "DesktopFolder"):
+        key = "NS" + permission + "UsageDescription"
+        assert info.get(key), key
+    runtime = app / "Contents/Resources/Connector"
+    host_paths = {
+        os.fsencode(p)
+        for p in [Path.home(), Path.cwd(), Path(__file__).resolve().parents[2]]
+        if len(str(p)) > 5
+    }
+    failures = []
+    binaries = []
+    count = 0
+    for path in app.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("unexpected symbolic link")
+        if not path.is_file():
+            continue
+        count += 1
+        data = path.read_bytes()
+        if path.suffix in FORBIDDEN or path.name in (
+            ".DS_Store",
+            "google.json",
+            "settings.json",
+            "auth.json",
+            "credentials.json",
+            "client_secret.json",
+            "id_ed25519",
+            "id_rsa",
+        ):
+            failures.append((path.name, "personal file type"))
+        if any(
+            mark in data
+            for mark in host_paths
+            | {b"Desktop/Jarvis", b".venv/bin/jarvis-connect", b"/private/var/folders/"}
+        ):
+            failures.append((path.name, "builder path"))
+        if PRIVATE_PEM.search(data) or TOKENS.search(data):
+            failures.append((path.name, "possible secret"))
+        if (
+            path.suffix == ".pem"
+            and path != runtime / "dependencies/certifi/cacert.pem"
+        ):
+            failures.append((path.name, "unexpected PEM"))
+        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12"):
+            binaries.append(path)
+    if failures:
+        raise ValueError(failures)
+    libs = subprocess.run(
+        ["otool", "-L", *binaries], capture_output=True, text=True, check=True
+    )
+    for line in libs.stdout.splitlines():
+        if line.startswith("\t") and not line.strip().startswith(
+            ("/System/", "/usr/lib/", "@rpath/", "@loader_path/", "@executable_path/")
+        ):
+            raise RuntimeError("nonportable linked library")
+    assert (runtime / "dependencies/certifi/cacert.pem").is_file()
+    audit_resources(app / "Contents/Resources")
+    print(
+        "PASS",
+        count,
+        "files,",
+        len(binaries),
+        "native executables/libraries, credential and build-path checks",
+    )
+    return runtime
+
+
+# Executed only by this test with the bundled interpreter, in synthetic homes.
+# Keychain probes are restricted to one random throw-away service per invocation.
+CANARY = r"""
+import json,sys,sysconfig
+from pathlib import Path
+base=Path(sys.argv[1])
+sys.path.insert(0,str(base/"modules"))
+sys.path.append(str(base/"dependencies"))
+assert Path(sys.base_prefix).resolve()==(base/"python").resolve()
+assert Path(sysconfig.get_config_var("BINDIR")).resolve()==(base/"python/bin").resolve()
+from jarvis_connectors import auth
+from jarvis_connectors.jarvis import vault
+from jarvis_connectors import core
+# Use the OS login Keychain, but bind both app stores exclusively to empty test roots.
+core.ROOT=Path.cwd()/"connectors"
+assert not (core.ROOT/"records.sqlite3").exists()
+auth.use_app_vault()
+d=json.load(sys.stdin)
+vault.SERVICE="local.jarvis.temporary-test."+d["nonce"]
+vault.LEGACY="local.jarvis.temporary-test.unused."+d["nonce"]
+profile="temporary"+d["nonce"]
+op=d["op"]
+if op=="write":
+    auth.save("notion",profile,{"token":d["value"]})
+elif op=="verify":
+    assert auth.load("notion",profile)=={"token":d["value"]}
+elif op=="absent":
+    try:auth.load("notion",profile)
+    except RuntimeError as exc: assert str(exc)=="not_connected"
+    else:raise AssertionError("unexpected binding")
+elif op=="delete":
+    auth.disconnect("notion",profile)
+else:raise AssertionError("unknown test")
+"""
+
+
+def canary(runtime, tmp):
+    one, two = tmp / "First User", tmp / "用户 乙"
+    one.mkdir()
+    two.mkdir()
+    values = {one: secrets.token_hex(24), two: secrets.token_hex(24)}
+    nonce = secrets.token_hex(16)
+
+    def run(home, op):
+        result = subprocess.run(
+            [
+                runtime / "python/bin/python3.12",
+                "-I",
+                "-B",
+                "-S",
+                "-c",
+                CANARY,
+                runtime,
+            ],
+            env={"HOME": str(Path.home()), "PATH": "/usr/bin:/bin", "LC_ALL": "en_US.UTF-8"},
+            cwd=home,
+            input=json.dumps(
+                {"nonce": nonce, "op": op, "value": values[home]}
+            ).encode(),
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+        if result.returncode:
+            # No credentials, home paths, traceback content or auth details go to logs.
+            kind = (
+                result.stderr.splitlines()[-1].split(b":")[0]
+                if result.stderr
+                else b"error"
+            )
+            raise RuntimeError(
+                (op, kind if re.fullmatch(rb"[a-zA-Z._]{1,70}", kind) else b"error")
+            )
+
+    try:
+        run(one, "absent")
+        run(one, "write")
+        run(two, "absent")
+        run(two, "write")
+        for home, canary_value in values.items():
+            run(home, "verify")
+            assert all(
+                canary_value.encode() not in f.read_bytes()
+                for f in home.rglob("*")
+                if f.is_file()
+            )
+    finally:
+        for home in values:
+            if list(home.rglob("*.ref")):
+                run(home, "delete")
+                run(home, "absent")
+    print(
+        "PASS two synthetic homes, macOS Keychain write, new-process read, independent bindings, cleanup"
+    )
+
+
+def main():
+    path = Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory(prefix="Jarvis distribution ") as td:
+        tmp = Path(td)
+        if path.suffix == ".zip":
+            with zipfile.ZipFile(path) as z:
+                assert not z.testzip()
+                assert all(
+                    i.startswith("Jarvis.app/") and ".." not in Path(i).parts
+                    for i in z.namelist()
+                )
+            subprocess.run(["ditto", "-x", "-k", path, tmp], check=True)
+            print("SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
+            path = tmp / "Jarvis.app"
+        runtime = audit(path)
+        if "--keychain-canary" in sys.argv[2:]:
+            canary(runtime, tmp)
+
+
+if __name__ == "__main__":
+    main()

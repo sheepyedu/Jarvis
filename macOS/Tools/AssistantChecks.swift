@@ -1,0 +1,342 @@
+import Foundation
+
+/// Synthetic fixtures only. The MCP child takes the same entry point as the application.
+@main enum AssistantChecks {
+    @MainActor static func main() async {
+        do { try await run() }
+        catch {
+            // A protected draft or a busy client is a normal test failure.
+            // Unwind the fixture directory and avoid a crash report containing tool data.
+            print("FAIL assistant check", String(describing:type(of:error)),String(describing:error).prefix(110))
+            exit(1)
+        }
+    }
+    @MainActor static func run() async throws {
+        DreamHarness.runIfRequested()
+        MemoryTools.runIfRequested()
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("AssistantTests-" + UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: root) }
+        #if JARVIS_ASSISTANT_FIXTURE
+        try MultiAccountChecks.run(root: root)
+        if CommandLine.arguments.contains("--accounts-only") { return }
+        if CommandLine.arguments.contains("--regional-inputs") {
+            try DreamInputChecks.run(root:root)
+            print("PASS regional inputs",TimeZone.current.identifier)
+            return
+        }
+        if CommandLine.arguments.contains("--first-index-scale") {
+            try FirstDreamChecks.index(count:184675)
+            try await FirstDreamChecks.run(root,scale:true)
+            return
+        }
+        if CommandLine.arguments.contains("--first-index-only") {
+            try await FirstDreamChecks.run(root)
+            return
+        }
+        if CommandLine.arguments.contains("--loopback-questions") {
+            try await QuestionChecks.loopback(root)
+            return
+        }
+        #endif
+        if CommandLine.arguments.contains("--codex-guide-existing-test") {
+            try await ChannelChecks.guided(.codex, seeded:true)
+            return
+        }
+        if let provider = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-guide") }) {
+            try await ChannelChecks.guided(provider)
+            return
+        }
+        if let selected = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-single-window") }) {
+            try await ChannelChecks.singleWindow(root:root,provider:selected)
+            return
+        }
+        let base = root.appendingPathComponent("manifest/desktop")
+        let time = Date()
+        let row = DreamEvidence(ref: "sample", source: "notes", date: time, title: "title", text: "body", mine: true)
+        let pending = try DreamManifest.sync(home: base, at: time, rows: [row], seen: [:])
+        precondition(pending.stored == 1 && pending.pending == 1 && pending.repaired == 0)
+        let processed = try DreamManifest.sync(
+            home: base, at: time, rows: [row],
+            seen: [row.ref: DreamStamp(at: time, signature: DreamStamp.signature(row))])
+        precondition(processed.stored == 1 && processed.pending == 0)
+        let changed = DreamEvidence(
+            ref: "sample", source: "notes", date: time, title: "title", text: "new", mine: true)
+        let report = try DreamManifest.sync(home: base, at: time, rows: [changed], seen: [:])
+        let inspected = try DreamManifest.totals(home: base)
+        precondition(report.pending == 1 && report.repaired == 1 && inspected == report)
+        print("PASS: manifest, pending, commit, revision, read-only reopen")
+        let cliHome = root.appendingPathComponent("managed cli")
+        func install(_ suffix:String) throws -> String {
+            let file=cliHome.appendingPathComponent(suffix)
+            try fm.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to:file)
+            try fm.setAttributes([.posixPermissions:0o700],ofItemAtPath:file.path)
+            return file.path
+        }
+        for dir in [".nvm/versions/node/v9.0.0/bin",".nvm/versions/node/v20.0.0/bin",".local/share/mise/shims",".volta/bin"] {
+            let path=try install(dir+"/codex")
+            _ = try install(dir+"/node")
+            precondition(WorkBridge.managedCLI("codex",home:cliHome,environment:[:]) == path)
+            precondition(WorkBridge.childPath(for:path).hasPrefix(cliHome.appendingPathComponent(dir).path + ":"))
+        }
+        let custom=try install("npm-user/bin/codex")
+        precondition(WorkBridge.managedCLI("codex",home:cliHome,environment:["NPM_CONFIG_PREFIX":cliHome.path+"/npm-user"])==custom)
+        precondition(WorkBridge.managedCLI("codex",home:cliHome,environment:[:],selected:custom)==custom)
+        precondition(WorkBridge.managedCLI("bad",home:cliHome,environment:[:]) == nil)
+        precondition(!WorkBridge.executable(cliHome.path))
+        precondition(WorkBridge.resolve("codex")?.hasSuffix("mock-assistant") == true)
+        print("PASS managed CLI discovery, npm, nvm versions, mise, Volta, selected, node and mock isolation")
+        try DreamInputChecks.run(root: root)
+        try EditChecks.run(root: root)
+        try SetupChecks.changes(root)
+        try await WorkScopeChecks.run(root: root)
+        try await ConsolidationChecks.run(root: root)
+        try TransactionChecks.run(root: root)
+        try await NotificationChecks.run(root: root)
+        try await QuestionChecks.run(root: root)
+        try await RuntimeChecks.run(root: root)
+        try await RecoveryBoundaryChecks.run(root: root)
+        try await SetupChecks.run(root: root)
+        try await DispatchChecks.run(root: root)
+        try await ChannelChecks.run(root: root)
+        try await queueTest(root.appendingPathComponent("queued/desktop"))
+        try await firstRun(root: root.appendingPathComponent("first"))
+        #if JARVIS_ASSISTANT_FIXTURE
+            try await FirstDreamChecks.run(root)
+            try await CompletionChecks.run(root: root)
+            try await cliFlow(root: root.appendingPathComponent("cli"))
+        #endif
+        try await authorization(root: root.appendingPathComponent("revoke"))
+        print("PASS: evidence windows, edits, dispatch, stdio, initial memories, resume, reviews and scope")
+    }
+
+    @MainActor static func queueTest(_ home: URL) async throws {
+        let app = JarvisStore(dataFolder:home)
+        app.homeAccess = .selected
+        app.chatInput.agent = .codex
+        app.chatInput.options = .standard(.codex)
+        app.draft = "QA_HOME_STEER"
+        app.send(records:[])
+        app.draft = "QA_GUIDE"
+        precondition(app.enqueueHome())
+        app.draft = "WORKER_CODEX"
+        precondition(app.enqueueHome())
+        app.draft = "unsent draft"
+        for _ in 0..<240 where app.liveChat?.activity.retry == nil { try await Task.sleep(for:.milliseconds(30)) }
+        guard let frame = app.liveChat,frame.activity.retry == .overload, let first = app.upNext.first,
+            app.canGuide(first) else { throw WorkIssue.noAnswer }
+        let encoded = try JSONEncoder().encode(frame.activity)
+        precondition(!String(decoding:encoded,as:UTF8.self).contains("PRIVATE_ERROR"))
+        app.guide(first)
+        for _ in 0..<400 where app.pending != nil { try await Task.sleep(for:.milliseconds(30)) }
+        guard app.upNext.isEmpty,app.failed == nil,app.draft == "unsent draft",
+              app.activeChat?.entries.map(\.text) == ["QA_HOME_STEER","QA_GUIDE","GUIDED","WORKER_CODEX","HOME_FIXTURE"],
+              app.activeChat?.entries[2].activity?.retries == 1,app.activeChat?.entries[2].activity?.retry == nil
+        else {throw WorkIssue.failed}
+        app.draft = "STREAM_ABORT"
+        app.send(records:[])
+        app.draft = "QA_NEVER_RUN"
+        precondition(app.enqueueHome())
+        let chat = app.chatID!
+        app.cancel()
+        app.openChat()
+        app.drainHome(chat)
+        precondition(app.upNext.isEmpty && app.pending == nil && app.followUps.count == 1)
+        app.openChat(chat)
+        app.homeAccess = .full
+        app.drainHome(chat)
+        precondition(app.pending == nil && app.upNext.count == 1)
+        app.removeChat(chat)
+        precondition(app.followUps.isEmpty)
+        print("PASS Home overload, sanitized retry, acknowledged steer, ordered send, preserved draft, cancel, scope and chat isolation")
+    }
+
+    #if JARVIS_ASSISTANT_FIXTURE
+        @MainActor static func cliFlow(root: URL) async throws {
+            let home = root.appendingPathComponent("desktop")
+            let app = JarvisStore(dataFolder: home)
+            let library = MemoryStore(folder: root.appendingPathComponent("memory"))
+            app.assistantLibrary = library
+            app.desk.chats = [
+                ChatLog(entries: [Entry(user: true, text: "CLI_SOURCE", time: Date().addingTimeInterval(-50))])
+            ]
+            let engine = DreamingEngine(sources: { [] }, initialDays: 7)
+            _ = try engine.command("dream_first", args: [:], app: app, memories: library)
+            await engine.job?.value
+            let outcome = try engine.command("dream_status", args: [:], app: app, memories: library)
+            precondition(
+                library.records.first?.title == "CLI_SEED", "Mock CLI failed: " + String(describing: outcome))
+            app.draft = "CLI_REQUEST"
+            app.send(records: [])
+            for _ in 0..<800 where app.pending != nil { try await Task.sleep(for: .milliseconds(25)) }
+            precondition(app.pending == nil && app.failed == nil)
+            precondition(app.activeChat?.entries.last?.text == "CLI_DONE")
+            precondition(app.activeChat?.entries.last?.tools == ["dream_status", "memory_search", "todo_create"])
+            precondition(app.desk.todos.first?.text == "CLI_TASK")
+            let dirs = try FileManager.default.contentsOfDirectory(
+                atPath: home.appendingPathComponent("assistant-turns").path)
+            precondition(dirs.isEmpty)
+            print("PASS: mock CLI -> Dreaming -> Home chat -> real MCP child -> active app -> stored task")
+        }
+    #endif
+
+    @MainActor static func firstRun(root: URL) async throws {
+        typealias Object = [String: Any]
+        let home = root.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: home)
+        let library = MemoryStore(folder: root.appendingPathComponent("memory"))
+        let end = Date(timeIntervalSince1970: 1_797_652_800)
+        var now = end
+        var calls = 0
+        var reviews = 0
+        let book = BriefingStore { prompt in
+            precondition(prompt.contains("PAGE_TWO") && !prompt.contains("TOO_EARLY"))
+            reviews += 1
+            return "Daily review \(reviews)"
+        }
+        let reply: (String) async throws -> String = { prompt in
+            precondition(!prompt.contains("TOO_EARLY") && !prompt.contains("TOO_LATE"))
+            calls += 1
+            if prompt.contains("首次追溯的全局收尾") {
+                precondition(calls == 4 && prompt.contains("PAGE_TWO") && prompt.contains("PAGE_ONE"))
+                return #"{"edits":[],"summary":"cross-checked"}"#
+            }
+            let lines = prompt.split(separator: "\n")
+            let evidence = try JSONSerialization.jsonObject(with: Data(lines.last!.utf8)) as! Object
+            let ref = evidence["ref"] as! String
+            let value = evidence["text"] as! String
+            if calls == 1 {
+                precondition(value == "PAGE_ONE")
+            } else {
+                precondition(value == "PAGE_TWO" && prompt.contains("PAGE_ONE"))
+            }
+            let create: Object = [
+                "tool": "memory_create", "arguments": ["category": "projects", "title": "Morning", "body": value],
+                "evidence": [ref],
+            ]
+            var edits = [create]
+            if calls == 2 {
+                edits.append(["tool": "todo_create", "arguments": ["text": "Do not save"], "evidence": ["invented"]])
+            }
+            if calls == 3 {
+                edits.append(["tool": "todo_create", "arguments": ["text": "Check details"], "evidence": [ref]])
+            }
+            return String(decoding: try JSONSerialization.data(withJSONObject: ["edits": edits]), as: UTF8.self)
+        }
+        func make() -> DreamingEngine {
+            DreamingEngine(book: book, pageBytes: 1, clock: { now }, sources: { [] }, initialDays: 7, answer: reply)
+        }
+        var engine = make()
+        func call(_ name: String, _ args: Object = [:]) throws -> Object {
+            try engine.command(name, args: args, app: app, memories: library)
+        }
+        _ = try call("dream_first")
+        await engine.job?.value
+        let waiting = try call("dream_status")
+        precondition(waiting["status"] as? String == "waiting" && calls == 0)
+        app.desk.chats = [
+            ChatLog(entries: [
+                Entry(user: true, text: "TOO_EARLY", time: end.addingTimeInterval(-604801)),
+                Entry(user: true, text: "PAGE_ONE", time: end.addingTimeInterval(-604800)),
+                Entry(user: false, text: "IGNORED", time: end.addingTimeInterval(-500)),
+                Entry(user: true, text: "PAGE_TWO", time: end.addingTimeInterval(-100)),
+                Entry(user: true, text: "TOO_LATE", time: end),
+            ])
+        ]
+        _ = try call("dream_first")
+        _ = try call("dream_first")
+        await engine.job?.value
+        let failed = try call("dream_status")
+        precondition(failed["status"] as? String == "failed" && failed["processed"] as? Int == 1)
+        precondition(calls == 2 && library.records.count == 1 && app.desk.todos.isEmpty)
+        precondition(!library.records[0].body.contains("PAGE_TWO"))
+        now = end.addingTimeInterval(3600)
+        engine = make()
+        _ = try call("dream_first")
+        await engine.job?.value
+        let done = try call("dream_status")
+        precondition(done["status"] as? String == "completed" && done["processed"] as? Int == 2)
+        precondition(done["created_memories"] as? Int == 1 && done["created_todos"] as? Int == 1)
+        precondition(done["end_exclusive"] as? String == end.formatted(.iso8601))
+        precondition(calls == 4 && library.records.count == 1 && app.desk.todos.count == 1)
+        let record = library.records[0]
+        precondition(record.source.contains("jarvis#") && record.body.contains("PAGE_TWO"))
+        precondition(record.occurred == end.addingTimeInterval(-604800))
+        precondition(record.evidenceIDs.count == 2)
+        let resolved = try await DreamingEngine.evidence(
+            ["ref": record.evidenceIDs[0]], app: app, selection: [])
+        let appended = try await DreamingEngine.evidence(
+            ["ref": record.evidenceIDs[1]], app: app, selection: [])
+        precondition((appended["items"] as? [Object])?.first?["text"] as? String == "PAGE_TWO")
+        let rows = resolved["items"] as? [Object]
+        precondition(rows?.count == 1 && rows?[0]["text"] as? String == "PAGE_ONE")
+        engine = make()
+        _ = try call("dream_first")
+        precondition(engine.job == nil && calls == 4)
+        let path = root.appendingPathComponent("dreaming/initial-v1.json")
+        let bytes = try Data(contentsOf: path)
+        precondition(!String(decoding: bytes, as: UTF8.self).contains("PAGE_ONE"))
+        func awaitReview() async throws {
+            for _ in 0..<200 {
+                let result = try call("review_status")
+                if result["status"] as? String == "saved" { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            preconditionFailure("review did not finish")
+        }
+        _ = try call("review_generate")
+        _ = try call("review_generate")
+        try await awaitReview()
+        _ = try call("review_generate")
+        precondition(reviews == 1)
+        _ = try call("review_generate", ["replace": true])
+        try await awaitReview()
+        precondition(reviews == 2 && book.pages.values.first?.body == "Daily review 2")
+        do {
+            _ = try call("review_generate", ["day": "2026-02-30"])
+            preconditionFailure()
+        } catch {}
+        let arguments = WorkBridge.arguments(.codex, access: .restricted, assistant: true)
+        precondition(JarvisModel.options.allSatisfy(arguments.contains))
+        precondition(arguments.contains("features.shell_tool=false") && arguments.contains("read-only"))
+        for scope in HomeAccess.allCases {
+            var client = HomeChat(access: scope, sources: [], directory: home)
+            client.fixture = root
+            client.channelID = UUID()
+            client.recentContext = AssistantChannel.context(library.records)
+            let args = try client.arguments()
+            let prompt = try client.prompt(question: "hello", history: [], attachments: [], english: false)
+            precondition(prompt.contains("PAGE_ONE") == (scope == .full))
+            precondition(prompt.contains("work_send") == (scope == .full))
+            precondition(args.joined().contains("--assistant-channel") == (scope == .full))
+            precondition(JarvisModel.options.allSatisfy(args.contains))
+        }
+        try Data("broken".utf8).write(to: path)
+        do {
+            _ = try call("dream_first")
+            preconditionFailure()
+        } catch {}
+        precondition(engine.job == nil)
+    }
+
+    @MainActor static func authorization(root: URL) async throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let library = MemoryStore(folder: root.appendingPathComponent("memory"))
+        app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Test", time: Date().addingTimeInterval(-60))])]
+        let engine = DreamingEngine(sources: { [] }, initialDays: 7) { _ in
+            app.homeAccess = .memory
+            return #"{"edits":[]}"#
+        }
+        _ = try engine.command("dream_first", args: [:], app: app, memories: library)
+        await engine.job?.value
+        do {
+            _ = try engine.command("dream_first", args: [:], app: app, memories: library)
+            preconditionFailure()
+        } catch {}
+        app.homeAccess = .full
+        let result = try engine.command("dream_status", args: [:], app: app, memories: library)
+        precondition(result["status"] as? String == "failed" && library.records.isEmpty)
+    }
+}

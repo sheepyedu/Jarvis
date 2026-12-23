@@ -1,0 +1,928 @@
+import SwiftUI
+
+struct DeskHome: View {
+    @EnvironmentObject var app: JarvisStore
+    @Environment(\.accessibilityReduceMotion) var reduce
+    var body: some View {
+        ZStack {
+            switch app.firstRunning ? .chat : app.mode {
+            case .chat: Conversation()
+            case .tasks: TodoDesk()
+            case .review: DailyReview()
+            case .dream: DreamDesk()
+            }
+        }.animation(reduce ? nil : .easeInOut(duration: 0.22), value: app.mode)
+    }
+}
+
+struct Conversation: View {
+    @EnvironmentObject var app: JarvisStore
+    @EnvironmentObject var memory: MemoryStore
+    @Environment(\.colorScheme) var scheme
+    @Environment(\.accessibilityReduceMotion) var reduce
+    private struct ContextRoute: Identifiable {
+        let id = UUID()
+        let updates: Bool
+        var source: String? = nil
+    }
+    @State private var picker: ContextRoute?
+    @ObservedObject private var hub = ConnectorHub.shared
+    @State private var stream = AuroraStream()
+    private var lights: [ConnectorUpdate] { hub.homeOrbit }
+    private var dreamLights: [ConnectorUpdate] {
+        let authorized = Set(app.firstDream?.confirmedIDs ?? [])
+        return lights.filter { authorized.contains($0.id) }
+    }
+    private func inspectUpdates(_ id: String?) {
+        picker = ContextRoute(updates: true, source: id)
+    }
+    @State private var routing = false
+    @State private var teamSheet: HomeTeamSheet?
+    private func showTeam(_ board: Bool) {
+        guard scope == .full else {
+            app.flash(app.t("协作需要完全访问权限。","Collaboration requires full access."))
+            return
+        }
+        let endpoint = app.collaborationEndpoint(app.chatID ?? input.address)
+        let work = WorkSession.shared
+        if work.memoryApp == nil { work.memoryApp = app }
+        if work.folder == nil { work.folder = app.projectRoot }
+        teamSheet = HomeTeamSheet(work:endpoint,board:board)
+    }
+    @State private var nearPrompt = false
+    @State private var showScope = false
+    @Environment(\.controlActiveState) private var activity
+    @State private var focus = false
+    var input: WorkSession { app.chatInput }
+    var scope: HomeAccess { app.effectiveHomeAccess }
+    var empty: Bool { app.activeChat == nil }
+    var attached: [MemoryRecord] {
+        app.chatAttachments(in: memory.records)
+    }
+    private var composerPrompt: String {
+        if routing { return app.t("描述一项工作，转交后可继续编辑…", "Describe a task to edit in Work…") }
+        if busy && app.chatID == app.pending {
+            return app.t("回车排队，纯文本可在支持时引导当前轮…","Return to queue. Steer with text when available…")
+        }
+        if app.chosen.count == 1, let row = attached.first {
+            if row.category == .projects {
+                return app.t("想让 Jarvis 为这个项目做什么？", "What should Jarvis do for this project?")
+            }
+            if row.category == .tasks {
+                return app.t("想让 Jarvis 如何处理这项任务？", "How should Jarvis help with this task?")
+            }
+        }
+        return app.t("问问 Jarvis，@ 引用文件，/ 使用命令", "Ask Jarvis, @ files, / commands")
+    }
+    var busy: Bool { app.pending != nil }
+    var ready: Bool {
+        input.pendingTransfers == 0
+            && (!app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty)
+            && (routing || !busy || app.canQueue)
+    }
+    var body: some View {
+        Group {
+            if empty || app.firstRunning {
+                landing
+                    .padding(.horizontal, -28).padding(.top, -66).padding(.bottom, -20)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    history
+                    composer.tourTarget(.chat).zIndex(5)
+                    Text(
+                        app.t("最多带入 8 条近期消息。", "Up to 8 recent messages. ") + scope.detail(app.english)
+                    )
+                    .font(.caption).foregroundStyle(.secondary).padding(.top, 9)
+                }.frame(maxWidth: 760, maxHeight: .infinity).padding(.horizontal, 12)
+            }
+        }
+        .sheet(item: $teamSheet) { sheet in
+            if sheet.board { SharedWorkspacePanel(work:sheet.work) }
+            else { WorkTeamPanel(work:sheet.work,draft:$app.draft) }
+        }
+        .task(id: app.chatID) {
+            guard let chat = app.chatID, scope == .full else { return }
+            _ = app.collaborationEndpoint(chat)
+        }
+        .chatDrop(input)
+        .chatDialogs(input, editor: $app.draft)
+        .onChange(of: input.files) { _, files in if !files.isEmpty && empty { app.composing = true } }
+        .animation(reduce ? nil : .smooth(duration: 0.33), value: empty)
+        .sheet(
+            item: $picker,
+            onDismiss: {
+                if app.composing || !empty { focus = true }
+            }
+        ) { route in ContextPicker(source: route.source, updates: route.updates) }
+        .onChange(of: app.chatID) { _, _ in routing = false }
+        .onChange(of: app.draft) { previous, newValue in
+            if previous.isEmpty && !newValue.isEmpty {
+                if empty { app.composing = true }
+                focus = true
+            }
+        }
+    }
+
+    private func begin() {
+        stream.bookCenter = nil
+        app.composing = true
+        nearPrompt = false
+    }
+
+    private func fold() {
+        focus = false
+        app.composing = false
+        nearPrompt = false
+    }
+
+    private var landing: some View {
+        GeometryReader { bounds in
+            let size = bounds.size
+            let wide = min(715, size.width - 92)
+            let narrow = min(328, size.width * 0.39)
+            let dreaming = app.firstRunning
+            let expanded = app.composing && !dreaming
+            ZStack {
+                AuroraBackdrop(stream: stream, editing: expanded, count: app.draft.count, dreaming: dreaming, dismiss: fold)
+                    .allowsHitTesting(!dreaming)
+                    .frame(width: size.width, height: size.height)
+                if !dreaming {
+                VStack(spacing: 0) {
+                    if !expanded {
+                        welcome
+                            .padding(.bottom, 25)
+                            .transition(.opacity.combined(with: .scale(scale: 0.93)))
+                    }
+                    ZStack {
+                        if expanded {
+                            composer
+                                .task(id: activity) {
+                                    // The AppKit field editor enters the window on the next layout pass.
+                                    // Request focus after it exists, including when a background window is activated.
+                                    try? await Task.sleep(for: .milliseconds(38))
+                                    guard !Task.isCancelled, app.composing, picker == nil, !app.showLogin,
+                                        !app.showSettings, !app.showSearch, app.mode == .chat,
+                                        app.section == .jarvis, app.editTodo == nil
+                                    else { return }
+                                    focus = true
+                                }
+                                .onExitCommand(perform: fold)
+                                .transition(.opacity)
+                        } else {
+                            idlePrompt.background(ChatLandingKeys(app: app)).transition(.opacity)
+                        }
+                    }.frame(width: expanded ? wide : narrow).tourTarget(.chat).zIndex(5)
+                    if expanded {
+                        suggestions.padding(.top, 18)
+                            .transition(.opacity.combined(with: .offset(y: -6)))
+                    }
+                }
+                .zIndex(expanded ? 5 : 0)
+                .offset(y: expanded ? min(99, size.height * 0.136) : size.height * 0.012)
+                .animation(reduce ? nil : .spring(duration: 0.6, bounce: 0.07), value: expanded)
+                }
+                let fallback = CGPoint(
+                    x: (size.width - wide) / 2 + 74,
+                    y: size.height / 2 + min(99, size.height * 0.136) + 4)
+                UpdateCloud(
+                    stream: stream, items: dreaming ? dreamLights : lights, size: size, seat: fallback,
+                    editing: expanded, dreaming: dreaming
+                ) { id in
+                    inspectUpdates(id)
+                }.zIndex(4)
+                if dreaming {
+                    FirstDreamStatus().frame(maxHeight:.infinity,alignment:.bottom)
+                        .padding(.bottom,16).zIndex(6)
+                }
+            }.frame(width: size.width, height: size.height)
+                .coordinateSpace(name: "conversationCanvas")
+                .clipped()
+        }
+    }
+
+    private var welcome: some View {
+        TimelineView(.everyMinute) { ctx in
+            let hour = Calendar.current.component(.hour, from: ctx.date)
+            let greet =
+                hour < 6
+                ? app.t("夜深了", "Hello")
+                : hour < 12
+                    ? app.t("早上好", "Good morning")
+                    : hour < 18 ? app.t("下午好", "Good afternoon") : app.t("晚上好", "Good evening")
+            let name = app.userName
+            let greeting = greet + (name.isEmpty ? "" : (app.english ? ", " : "，") + name)
+            Text(greeting)
+                .font(.system(size: 34, weight: .medium, design: .rounded))
+                .tracking(app.english ? -0.92 : 1.35)
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: scheme == .dark
+                            ? [.white, Color(red: 0.85, green: 0.84, blue: 1)]
+                            : [Color(red: 0.20, green: 0.23, blue: 0.28), Color(red: 0.32, green: 0.37, blue: 0.44)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .lineLimit(1).minimumScaleFactor(0.68).frame(maxWidth: 410)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0), radius: 8, y: 3)
+        }.allowsHitTesting(false)
+    }
+
+    private var idlePrompt: some View {
+        let dark = scheme == .dark
+        let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
+        return Button(action: begin) {
+            HStack(spacing: 11) {
+                Image(systemName: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [
+                                dark
+                                    ? Color(red: 0.75, green: 0.93, blue: 1)
+                                    : Color(red: 0.31, green: 0.63, blue: 0.80),
+                                dark
+                                    ? Color(red: 0.78, green: 0.65, blue: 1)
+                                    : Color(red: 0.37, green: 0.52, blue: 0.75),
+                            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .symbolEffect(.bounce, value: nearPrompt)
+                Text(app.draft.isEmpty ? hint : app.draft)
+                    .font(.system(size: 15.5, weight: .regular))
+                    .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
+                    .lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 8)
+                Text("⌘ L")
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
+                    .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
+            }
+            .padding(.leading, 19).padding(.trailing, 15).frame(height: 54)
+            .background {
+                Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                    .overlay(
+                        Capsule().strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(dark ? 0.36 : 0.94), .primary.opacity(0.075),
+                                    dark
+                                        ? .purple.opacity(nearPrompt ? 0.47 : 0.14)
+                                        : Color(red: 0.52, green: 0.68, blue: 0.82).opacity(nearPrompt ? 0.40 : 0.22),
+                                ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            }
+            .contentShape(Capsule())
+            .shadow(
+                color: dark
+                    ? .indigo.opacity(nearPrompt ? 0.28 : 0.09)
+                    : Color(red: 0.39, green: 0.53, blue: 0.66).opacity(nearPrompt ? 0.18 : 0.08),
+                radius: nearPrompt ? 25 : 17, y: 6
+            )
+            .shadow(color: .black.opacity(dark ? 0.14 : 0.04), radius: 7, y: 2)
+            .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
+        }
+        .buttonStyle(.plain)
+        .onHover { nearPrompt = $0 }
+        .animation(reduce ? nil : .smooth(duration: 0.23), value: nearPrompt)
+
+        .accessibilityLabel(app.t("展开输入框", "Expand composer"))
+        .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
+    }
+
+    private var suggestions: some View {
+        HStack(spacing: 10) {
+            quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
+            quick("sun.horizon", app.t("回顾今天", "Review today")) { app.mode = .review }
+            quick("arrow.up.forward.square", app.t("交给 Work", "Hand off to Work")) {
+                if ready {
+                    handoff()
+                } else {
+                    routing = true
+                    focus = true
+                }
+            }
+        }
+    }
+    private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                Text(label).font(.system(size: 13, weight: .medium))
+            }
+        }.buttonStyle(QuietPill())
+    }
+
+    @ViewBuilder var tokens: some View {
+        if !app.chosen.isEmpty && !routing {
+            let available = attached
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(app.chosen, id: \.self) { id in
+                        let row = available.first { $0.id == id }
+                        let unavailable =
+                            memory.records.contains { $0.id == id && $0.isPrivate }
+                            ? app.t("私密条目需完全访问", "Private item requires full access")
+                            : app.t("记忆已不可用", "Memory unavailable")
+                        Button {
+                            app.chosen.removeAll { $0 == id }
+                        } label: {
+                            HStack {
+                                Image(systemName: row?.category.icon ?? "exclamationmark.triangle")
+                                if row?.isPrivate == true { Image(systemName: "lock.fill") }
+                                Text(verbatim: row?.title ?? unavailable).lineLimit(1).frame(maxWidth: 184)
+                                Image(systemName: "xmark")
+                            }
+                            .font(.callout).padding(.horizontal, 10).padding(.vertical, 5)
+                            .background((row == nil ? Color.orange : app.accent).opacity(0.12), in: Capsule())
+                        }.buttonStyle(.plain).help(row.map(JarvisStore.context) ?? unavailable)
+                            .accessibilityLabel(
+                                app.t("移除附件", "Remove attachment") + " · " + (row?.title ?? unavailable)
+                            )
+                            .accessibilityIdentifier("chat.memory." + id.uuidString)
+                    }
+                }
+            }
+        }
+    }
+    var actions: some View {
+        let appCount = lights.count
+        return HStack(spacing: 9) {
+            if routing {
+                Label(app.t("Work 草稿", "Work draft"), systemImage: "terminal")
+                    .font(.callout).foregroundStyle(app.accent)
+                ToolGlyph("xmark.circle", app.t("回到问答", "Back to chat")) { routing = false }
+            } else {
+                Menu {
+                    Button(app.t("添加文件或图片…", "Add files or images…"), systemImage: "paperclip") {
+                        input.chooseFiles(false)
+                    }
+                    Button(app.t("添加文件夹…", "Add folder…"), systemImage: "folder") { input.chooseFiles(true) }
+                    Button(app.t("命令与工具", "Commands and tools"), systemImage: "command") {
+                        if app.draft.isEmpty {
+                            app.draft = "/"
+                            input.requestFocus()
+                        } else {
+                            input.panel = .help
+                        }
+                    }
+                    Divider()
+                    Button(app.t("选择记忆", "Attach memories"), systemImage: "square.stack.3d.up") {
+                        picker = ContextRoute(updates: false)
+                    }
+                    Button(app.t("转为待办", "Create a to-do"), systemImage: "checkmark.circle") { app.tasks(app.draft) }
+                    Button(app.t("转交 Work", "Hand off to Work"), systemImage: "terminal") {
+                        routing = true
+                        focus = true
+                    }
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
+                        .background(.primary.opacity(0.05), in: Circle())
+                }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
+                    app.t("更多操作", "More actions"))
+                Button {
+                    picker = ContextRoute(updates: appCount > 0 && app.chosen.isEmpty && app.draft.isEmpty)
+                } label: {
+                    HStack(spacing: 5) {
+                        GatheringBook(animate: empty && app.composing && appCount > 0)
+                            .onGeometryChange(for: CGPoint.self) { proxy in
+                                let r = proxy.frame(in: .named("conversationCanvas"))
+                                return CGPoint(x: r.midX, y: r.midY)
+                            } action: { point in
+                                if empty && app.composing && !routing { stream.bookCenter = point }
+                            }
+                        Text(
+                            app.chosen.isEmpty
+                                ? app.t("记忆", "Memory")
+                                : app.t("已选 \(app.chosen.count) 条", "\(app.chosen.count) selected")
+                        )
+                        .font(.system(size: 13, weight: .medium))
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(app.chosen.isEmpty ? Color.primary.opacity(0.77) : app.accent)
+                    .help(app.t("选择记忆或查看最近同步的摘要", "Attach memories or see recent sync summaries"))
+            }
+            if !routing && scope == .full {
+                HomeTeamButtons(chat:app.chatID ?? input.address,show:showTeam)
+            }
+            Spacer(minLength: 1)
+            if !routing {
+                Button {
+                    showScope = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: scope.symbol)
+                        Text(scope.title(app.english))
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.system(size: 12.5, weight: .medium))
+                    .padding(.horizontal, 6).frame(height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .accessibilityLabel(app.t("首页问答权限", "Chat access"))
+                .accessibilityValue(scope.title(app.english))
+                .help(scope.detail(app.english))
+                .disabled(busy)
+                .popover(isPresented: $showScope, arrowEdge: .bottom) {
+                    HomeAccessPicker()
+                }
+                WorkModelMenu(work: input, en: app.english, compact: true)
+                    .disabled(busy)
+            }
+            if busy && !routing && app.pending == app.chatID {
+                if ready {
+                    Button { submit() } label: {
+                        Label(app.t("排队","Queue"),systemImage:"text.append")
+                    }.buttonStyle(.borderless)
+                }
+                Button {
+                    app.cancel()
+                } label: {
+                    Image(systemName: "stop.fill").frame(width: 34, height: 34).background(
+                        .primary.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain).help(app.t("停止", "Stop"))
+            } else {
+                Button {
+                    submit()
+                } label: {
+                    Image(systemName: routing ? "arrow.up.right" : "arrow.up").font(
+                        .system(size: 17, weight: .semibold)
+                    )
+                    .foregroundStyle(ready ? Color(white: scheme == .dark ? 0.14 : 1) : Color.primary.opacity(0.45))
+                    .frame(
+                        width: 34, height: 34
+                    )
+                    .background(Color.primary.opacity(ready ? 0.94 : 0.09), in: Circle())
+                }.buttonStyle(.plain).disabled(!ready).help(app.t("发送", "Send"))
+            }
+        }
+    }
+    var composer: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !routing && !app.upNext.isEmpty { HomeQueue() }
+            tokens
+            if let error = input.error {
+                HStack {
+                    Text(verbatim: error).font(.caption).foregroundStyle(.orange)
+                    Spacer()
+                    Button {
+                        input.error = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                    }.buttonStyle(.plain)
+                }
+            }
+            WorkEditor(
+                work: input, text: $app.draft, focused: $focus, en: app.english, submit: submit, alternate: submit,
+                prompt: composerPrompt
+            )
+            .id(input.address).padding(.horizontal, 6).padding(.trailing, empty ? 27 : 0).zIndex(6)
+            actions
+        }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 14)
+            .overlay(alignment: .topTrailing) {
+                if empty {
+                    ToolGlyph("chevron.down", app.t("收起输入框 · Esc", "Collapse composer · Esc"), action: fold)
+                        .foregroundStyle(.secondary).padding(.trailing, 9).padding(.top, 8)
+                }
+            }
+            .background {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(scheme == .dark ? Color(white: 0.195).opacity(0.94) : Color.white.opacity(0.93))
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(
+                    Color.primary.opacity(focus ? 0.19 : 0.095), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(focus ? 0.06 : 0.028), radius: 24, y: 5)
+            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+            .animation(.easeInOut(duration: 0.18), value: focus)
+            .padding(.horizontal, 6).padding(.top, 6)
+            .onTapGesture { if !empty || app.composing { focus = true } }
+    }
+    private func handoff() {
+        let destination = WorkSession.shared
+        let body = app.draft
+        if !input.files.isEmpty {
+            guard !destination.active, app.workDraft.isEmpty, destination.files.count + input.files.count <= 32 else {
+                input.error = app.t("Work 正在执行或已有草稿，请先处理。", "Resolve the Work draft or task first.")
+                return
+            }
+            input.transfer(to: destination)
+        }
+        WorkTabs.shared.selected = nil
+        app.handoff(body)
+    }
+    func submit() {
+        if !routing, busy, app.pending == app.chatID,
+            app.draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "/stop"
+        {
+            app.draft = ""
+            app.cancel()
+            return
+        }
+        guard ready else { return }
+        if routing {
+            handoff()
+            return
+        }
+        if busy { app.enqueueHome(); return }
+        let raw = app.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let (name, rest) = ChatCommand.parts(raw), input.catalog.contains(where: { $0.id == name && !$0.skill }) {
+            app.draft = ""
+            if input.presentCommand(name) || app.commandNavigation(name, rest) { return }
+            switch name {
+            case "new", "clear":
+                app.openChat()
+                app.composing = true
+                return
+            case "fork", "side", "btw":
+                if name != "fork" && rest.isEmpty {
+                    app.draft = "/" + name + " "
+                    input.requestFocus()
+                    return
+                }
+                let fork = ChatLog(
+                    entries: app.activeChat?.entries ?? [], configuration: app.activeChat?.boundConfiguration)
+                if !fork.entries.isEmpty {
+                    app.desk.chats.insert(fork, at: 0)
+                    app.chatID = fork.id
+                }
+                if rest.isEmpty {
+                    app.composing = true
+                    input.requestFocus()
+                    return
+                }
+                app.draft = rest
+            case "permissions":
+                showScope = true
+                return
+            case "folder":
+                input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.draft)
+                return
+            case "mention":
+                app.draft = "@" + rest
+                input.requestFocus()
+                return
+            case "copy":
+                app.copyReply(app.activeChat?.entries.last(where: { !$0.user })?.text)
+                return
+            case "memory":
+                picker = ContextRoute(updates: false)
+                return
+            case "review":
+                app.mode = .review
+                return
+            case "agents", "board":
+                showTeam(name == "board")
+                return
+            case "work":
+                app.draft = rest
+                if rest.isEmpty && input.files.isEmpty {
+                    routing = true
+                    input.requestFocus()
+                } else {
+                    handoff()
+                }
+                return
+            case "stop":
+                app.cancel()
+                return
+            case "plan" where rest.isEmpty:
+                app.draft = "/plan "
+                input.requestFocus()
+                return
+            default: app.draft = ChatCommand.task(name, argument: rest, english: app.english) ?? raw
+            }
+        }
+        app.send(records: memory.records)
+    }
+    var history: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    ForEach(app.activeChat?.entries ?? []) { item in
+                        ChatEntryView(item: item,quote:{ text in
+                            guard app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
+                            let author = item.user ? app.t("我","You") : "Jarvis"
+                            app.draft = TranscriptQuote.draft(app.draft,replyingTo:text,by:author,english:app.english)
+                            app.composing = true
+                            focus = true
+                            input.requestFocus()
+                        }).findRow(.message(item.id))
+                    }
+                    HomeIncomingMessages(chat:app.chatID)
+                    if busy && app.pending == app.chatID {
+                        if let frame = app.liveChat {
+                            ChatLiveReply(frame: frame, en: app.english).findRow(.live)
+                            if let team = app.liveTeam {
+                                WorkRunGroup(journal:team,en:app.english,driver:app.guideDriver)
+                            }
+                        } else if let since = app.waitingForWork {
+                            HStack {
+                                ProgressView().controlSize(.small)
+                                Text(app.t("已派发，正在等待 Work 返回结果…","Dispatched. Waiting for Work to return results…"))
+                                Text(since,style:.timer).monospacedDigit()
+                            }.foregroundStyle(.secondary)
+                        } else {
+                            HStack {
+                                Prism(moving: true, engaged: true).frame(width: 28, height: 28)
+                                Text(
+                                    app.runningTool.map { $0.label(app.english) + "…" } ?? app.t("正在思考…", "Thinking…")
+                                )
+                                .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    if let id = app.failed, id == app.chatID {
+                        HStack {
+                            Text(
+                                app.t(
+                                    "未收到回复，请检查所选客户端登录、记忆工具或网络。", "Check provider sign-in, memory tools and network.")
+                            )
+                            Button(app.t("重新编辑", "Edit again")) {
+                                app.draft = app.activeChat?.entries.last?.text ?? ""
+                            }
+                            Button(app.t("账户", "Account")) { input.panel = .usage }
+                        }.font(.callout).foregroundStyle(.secondary)
+                    }
+                    Color.clear.frame(height: 1).id("end").replyTail(app.chatID.map { .home($0) })
+                }.padding(14)
+            }.scrollIndicators(.hidden)
+                .modifier(
+                    WorkScrollFollow(
+                        proxy: proxy, target: "end",
+                        revision: (app.activeChat?.entries.count ?? 0) * 100000
+                            + (app.pending == app.chatID ? app.liveChat?.version ?? 0 : 0), en: app.english))
+                .modifier(TranscriptFindPanel(scope:.home(app.chatID),english:app.english,
+                    returnFocus:{ input.requestFocus() }, sources:{
+                        var rows = (app.activeChat?.entries ?? []).map { TranscriptFind.Source(.message($0.id),$0.text) }
+                        if busy, app.pending == app.chatID, let frame=app.liveChat, !frame.text.isEmpty {
+                            rows.append(.init(.live,frame.text))
+                        }
+                        return rows
+                    }))
+        }.id(app.chatID)
+    }
+}
+
+struct ChatEntryView: View {
+    let item: Entry
+    var quote: ((String) -> Void)? = nil
+    @EnvironmentObject var app: JarvisStore
+    @EnvironmentObject var memory: MemoryStore
+    var body: some View {
+        VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
+            if let peer = item.peer {
+                Label(peer.provider.title + " · " + peer.title,systemImage:"person.2")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            } else if !item.user {
+                HStack {
+                    Prism().frame(width: 25, height: 25)
+                    Text("Jarvis").font(.headline)
+                    if let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) {
+                        Text(
+                            verbatim: provider.title
+                                + (item.model?.isEmpty == false ? " · " + (item.model ?? "") : "")
+                        ).foregroundStyle(.secondary).font(.caption)
+                    }
+                }
+            }
+            if item.user {
+                if let labels = item.attachments, !labels.isEmpty {
+                    Label(labels.joined(separator: "  ·  "), systemImage: "paperclip").lineLimit(2).font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                TranscriptUserText(text:item.text).font(.system(size: 15))
+                    .padding(.vertical, 11).padding(.horizontal, 16)
+                    .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
+                    .frame(maxWidth: 580, alignment: .trailing)
+            } else {
+                if let value = item.activity { ChatActivityView(value: value, en: app.english).id(value.id) }
+                if let team = item.team {
+                    WorkRunGroup(journal:team,en:app.english,driver:nil)
+                }
+                WorkReply(source: item.text, english: app.english).equatable().id(item.text)
+                    .environment(\.transcriptQuote,quote)
+                if let folder=app.chatInput.folder, item.text.contains("](") || item.text.contains("`") || item.text.contains("/") {
+                    TranscriptFiles(source:item.text,root:folder,english:app.english)
+                }
+            }
+            if item.activity == nil, let tools = item.tools, !tools.isEmpty {
+                let labels = tools.compactMap(HomeTool.init(rawValue:)).map { $0.label(app.english) }
+                Label(labels.joined(separator: " · "), systemImage: "checkmark.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 6) {
+                if item.replaySample == true {
+                    Text(app.t("回放验收", "Replay test")).font(.caption).foregroundStyle(.indigo)
+                }
+                Text(item.time, style: .time).foregroundStyle(.tertiary).font(.caption)
+                if item.contextCount > 0 {
+                    Label(String(item.contextCount), systemImage: "square.stack.3d.up").font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ToolGlyph("doc.on.doc", app.t("复制", "Copy")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(item.text, forType: .string)
+                    app.flash(app.t("已复制", "Copied"))
+                }
+                if let quote {
+                    ToolGlyph("arrowshape.turn.up.left", app.t("引用到草稿","Quote in draft")) { quote(item.text) }
+                }
+                ToolGlyph("arrow.triangle.branch",app.t("从这里创建分支","Fork from here")) {app.branchChat(at:item.id)}
+                ToolGlyph("bookmark", app.t("保存为记忆", "Save to memory")) {
+                    if memory.add(title: String(item.text.prefix(46)), body: item.text) {
+                        app.flash(app.t("已存入知识记忆", "Saved to Knowledge"))
+                    } else {
+                        app.flash(app.t("无法保存", "Could not save"))
+                    }
+                }
+                ToolGlyph("checkmark.circle", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                ToolGlyph("arrow.up.forward.square", app.t("交给 Work", "Hand off to Work")) { app.handoff(item.text) }
+            }
+        }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
+    }
+}
+
+struct ContextPicker: View {
+    @EnvironmentObject var app: JarvisStore
+    @EnvironmentObject var memory: MemoryStore
+    @Environment(\.dismiss) var dismiss
+    @State var search = ""
+    @State var picks: [UUID] = []
+    @ObservedObject private var hub = ConnectorHub.shared
+    let source: String?
+    @State private var updates: Bool
+    init(source: String? = nil, updates: Bool = false) {
+        self.source = source
+        _updates = State(initialValue: updates)
+    }
+    private func append(_ item: ConnectorUpdate) {
+        guard item.hasDigest else { return }
+        let text = [item.name(app.english), item.moment(app.english), item.summary(app.english)].joined(
+            separator: " · ")
+        app.composing = true
+        app.draft += (app.draft.isEmpty ? "" : "\n") + text
+        app.chosen = picks
+        dismiss()
+    }
+    var rows: [MemoryRecord] {
+        let filtered = memory.records.filter { !$0.isPrivate }
+        if !search.isEmpty {
+            return filtered.filter { $0.searchText(app.english).localizedCaseInsensitiveContains(search) }
+        }
+        let matched = memory.matching(app.draft)
+        return matched + filtered.filter { !matched.contains($0) }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                BookLeaves(turn: 1)
+                Text(app.t("记忆", "Memory")).font(.title2.bold())
+                Spacer()
+                Picker("", selection: $updates) {
+                    Text(app.t("选择记忆", "Attach")).tag(false)
+                    Text(app.t("已接入", "Apps") + "  \(hub.homeOrbit.count)").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 226)
+            }
+            if updates {
+                RecentUpdateList(first: source, english: app.english, use: append)
+            } else {
+                Text(
+                    app.t(
+                        "可手动附加最多 5 条非私密预览。", "Attach up to five non-private excerpts. ")
+                        + (app.chatInput.toolsEnabled ? app.homeAccess : .selected).detail(app.english)
+                ).foregroundStyle(.secondary)
+                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.roundedBorder)
+                if rows.isEmpty {
+                    ContentUnavailableView(
+                        app.t("没有可选记忆", "No matching memories"), systemImage: "square.stack.3d.up",
+                        description: Text(app.t("在记忆板块添加一条非私密记忆。", "Add a non-private memory in Memory.")))
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(rows) { r in
+                                Button {
+                                    if picks.contains(r.id) {
+                                        picks.removeAll { $0 == r.id }
+                                    } else if picks.count < 5 {
+                                        picks.append(r.id)
+                                    }
+                                } label: {
+                                    HStack(alignment: .top, spacing: 10) {
+                                        Image(systemName: picks.contains(r.id) ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(app.accent)
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            Text(r.category.name(app.english)).font(.caption).foregroundStyle(
+                                                .secondary)
+                                            Text(JarvisStore.context(r)).lineLimit(picks.contains(r.id) ? nil : 3)
+                                                .multilineTextAlignment(.leading)
+                                        }
+                                        Spacer()
+                                    }.padding(12).background(
+                                        .primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button(app.t("管理记忆", "Manage memories")) {
+                    app.navigate(.page(.memory))
+                    dismiss()
+                }
+                Spacer()
+                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.t("完成", "Done") + (picks.isEmpty ? "" : " (\(picks.count))")) {
+                    app.chosen = picks
+                    dismiss()
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(24).frame(width: 540, height: 490).onAppear { picks = app.chosen }
+    }
+}
+
+private struct HomeAccessPicker: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(app.t("首页问答权限", "Chat access")).font(.headline).padding(.leading, 10).padding(.vertical, 6)
+            ForEach(HomeAccess.allCases, id: \.self) { mode in
+                Button {
+                    app.homeAccess = mode
+                    app.chatInput.toolsEnabled = true
+                    dismiss()
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: mode.symbol).frame(width: 18, height: 19)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(mode.title(app.english)).fontWeight(.medium)
+                            Text(mode.detail(app.english)).font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 1)
+                        if mode == (app.chatInput.toolsEnabled ? app.homeAccess : .selected) {
+                            Image(systemName: "checkmark")
+                        } else {
+                            Color.clear.frame(width: 12, height: 12)
+                        }
+                    }.padding(10)
+                        .background(
+                            .primary.opacity(
+                                mode == (app.chatInput.toolsEnabled ? app.homeAccess : .selected) ? 0.065 : 0),
+                            in: .rect(cornerRadius: 12)
+                        )
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            Divider().padding(.vertical, 3)
+            Text(
+                app.t(
+                    "检索结果会发给你选择的服务。设置将保留，Work 和后台追踪权限独立。",
+                    "Retrieved text goes to the selected provider. This choice persists separately from Work and tracking."
+                )
+            )
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+        }.padding(12).frame(width: 352)
+    }
+}
+
+/// Neutral shortcuts, independent of the system control tint.
+struct QuietPill: ButtonStyle {
+    var compact = false
+    func makeBody(configuration: Configuration) -> some View {
+        Content(label: configuration.label, pressed: configuration.isPressed, compact: compact)
+    }
+    private struct Content: View {
+        let label: ButtonStyleConfiguration.Label
+        let pressed: Bool
+        let compact: Bool
+        @Environment(\.isEnabled) private var enabled
+        @State private var hovering = false
+        @Environment(\.accessibilityReduceMotion) private var reduce
+        @Environment(\.colorScheme) private var scheme
+        var body: some View {
+            label.padding(.horizontal, compact ? 11 : 15)
+                .frame(height: compact ? 30 : 34)
+                .foregroundStyle(Color.primary.opacity(hovering ? 1 : 0.86))
+                .opacity(enabled ? 1 : 0.50)
+                .background(
+                    .primary.opacity(pressed ? 0.12 : hovering ? 0.075 : (scheme == .dark ? 0.025 : 0.009)),
+                    in: Capsule()
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(
+                        .primary.opacity(hovering ? 0.20 : 0.115))
+                )
+                .contentShape(Capsule())
+                .scaleEffect(pressed && !reduce ? 0.972 : 1)
+                .offset(y: hovering && !pressed && !reduce ? -1 : 0)
+                .onHover { hovering = $0 }
+                .animation(.smooth(duration: 0.18), value: hovering)
+                .animation(.smooth(duration: 0.14), value: pressed)
+        }
+    }
+}

@@ -1,0 +1,120 @@
+import SwiftUI
+import UserNotifications
+
+/// Persist only the opaque route and completed turn, never the reply or title.
+struct ReplyDestination: Codable, Hashable {
+    enum Kind: String, Codable { case home, work, cli, desktop }
+    var kind: Kind
+    var id: UUID
+    var target: String?
+    static func home(_ id: UUID) -> Self { Self(kind: .home, id: id) }
+    static func desktop(_ id: UUID, _ route: String) -> Self {
+        Self(kind: .desktop, id: id, target: DreamCompletion.digest(Data(route.utf8)))
+    }
+    @MainActor func reveal(in app: JarvisStore) -> Bool {
+        guard !app.firstRunning else { return false }
+        if kind == .home {
+            guard app.desk.chats.contains(where: { $0.id == id }) else { return false }
+            if app.chatID == nil { app.parkLandingDraft() }
+            app.openChat(id)
+        } else {
+            let tabs = WorkTabs.shared
+            if kind == .desktop, let row=WorkHistory.shared.rows.first(where:{$0.desktop?.receipt==self}) {
+                return WorkHistory.shared.open(row.id,in:app) != nil
+            }
+            guard let work = tabs.all.first(where: { $0.address == id }) ?? (kind == .desktop ? nil : WorkHistory.shared.open(id,in:app)) else { return false }
+            if kind == .desktop {
+                let session = work.desktop
+                guard let found = session.turns.keys.first(where: { Self.desktop(id, $0) == self }),
+                    session.selected == found || session.targets.contains(where: { $0.id == found && $0.available })
+                else { return false }
+                session.selected = found
+                work.surface = .desktop
+            } else {
+                work.surface = kind == .cli ? .cli : .chat
+            }
+            tabs.selected = work === WorkSession.shared ? nil : work.tab
+            app.section = .work
+        }
+        return true
+    }
+}
+
+@MainActor final class ReplyInbox: ObservableObject {
+    static let shared = ReplyInbox()
+    struct Receipt: Codable {
+        let destination: ReplyDestination
+        let turn: UUID
+        var read = false
+    }
+    @Published private(set) var receipts = [Receipt]()
+    private var file: URL?
+    func restore(_ home: URL) {
+        let url = home.appendingPathComponent("reply-receipts.json")
+        guard file != url else { return }
+        file = url
+        receipts = (try? JSONDecoder().decode([Receipt].self, from: Data(contentsOf: url))) ?? []
+    }
+    private func save() {
+        if let file { try? JSONEncoder().encode(receipts).write(to: file, options: .atomic) }
+    }
+    func complete(_ target: ReplyDestination, _ turn: UUID) -> Bool {
+        guard !receipts.contains(where: { $0.turn == turn }) else { return false }
+        receipts.insert(.init(destination: target, turn: turn), at: 0)
+        if receipts.count > 2048 { receipts.removeLast(receipts.count - 2048) }
+        save()
+        return true
+    }
+    func seen(_ target: ReplyDestination, through turn: UUID) {
+        guard latest(target) == turn else { return }
+        for i in receipts.indices where receipts[i].destination == target && !receipts[i].read {
+            receipts[i].read = true
+        }
+        save()
+    }
+    func latest(_ target: ReplyDestination) -> UUID? {
+        receipts.first { !$0.read && $0.destination == target }?.turn
+    }
+}
+
+struct ReplyDot: View {
+    @ObservedObject private var inbox = ReplyInbox.shared
+    @EnvironmentObject private var app: JarvisStore
+    var home: UUID? = nil
+    var work: UUID? = nil
+    var body: some View {
+        if inbox.receipts.contains(where: { item in
+            !item.read
+                && (home != nil
+                    ? item.destination == .home(home!)
+                    : item.destination.kind != .home && (work == nil || (item.destination.kind != .desktop && item.destination.id == work)))
+        }) {
+            Circle().fill(.blue).frame(width: 8, height: 8)
+                .accessibilityLabel(app.t("有未读回复", "Unread reply"))
+        }
+    }
+}
+
+/// Wait one layout pass after the final message, in case a streamed
+/// paragraph has moved the bottom marker out of the viewport.
+private struct ReplyVisibility: ViewModifier {
+    let route: ReplyDestination?
+    @ObservedObject private var inbox = ReplyInbox.shared
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.controlActiveState) private var active
+    @State private var visible = false
+    func body(content: Content) -> some View {
+        let turn = visible && phase == .active && active != .inactive ? route.flatMap(inbox.latest) : nil
+        content.onScrollVisibilityChange(threshold: 0.5) { visible = $0 }
+            .task(id: turn) {
+                guard let turn, let route else { return }
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled, visible, NSApp?.isActive == true, NSApp?.keyWindow?.isMiniaturized == false
+                else { return }
+                inbox.seen(route, through: turn)
+            }
+    }
+}
+extension View {
+    func replyTail(_ route: ReplyDestination?) -> some View { modifier(ReplyVisibility(route: route)) }
+}

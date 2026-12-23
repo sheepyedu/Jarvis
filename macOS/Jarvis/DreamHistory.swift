@@ -1,0 +1,245 @@
+import Combine
+import CryptoKit
+import Foundation
+
+enum DreamStage: String, Codable, CaseIterable {
+    case initial, increment, late, daily, weekly, monthly, review, audit
+    func label(_ en: Bool) -> String {
+        switch self {
+        case .initial: return en ? "First pass" : "首次整理"
+        case .increment: return en ? "Incremental update" : "增量整理"
+        case .late: return en ? "Late arrivals" : "迟到补录"
+        case .daily: return en ? "Daily synthesis" : "每日整理"
+        case .weekly: return en ? "Week in review" : "每周整理"
+        case .monthly: return en ? "Monthly synthesis" : "每月整理"
+        case .review: return en ? "Daily review" : "每日复盘"
+        case .audit: return en ? "Evidence review" : "证据校正"
+        }
+    }
+    var consolidates: Bool { [.daily, .weekly, .monthly].contains(self) }
+}
+
+struct DreamMoment: Identifiable, Codable {
+    var id = UUID()
+    let at: Date
+    let title: String
+    let detail: String
+    let refs: [String]
+    var sources: [String]
+}
+
+struct DreamMessage: Identifiable, Codable {
+    var id = UUID().uuidString
+    var at: Date
+    var kind: String
+    var title: String
+    var text: String
+    var todo: UUID?
+    var refs: [String]
+    var replay: Bool
+    var resolved: Date?
+    var response: String?
+}
+
+struct IdentityReview: Codable, Sendable {
+    let left: UUID
+    let right: UUID
+    let verdict: String
+    let reason: String
+}
+
+struct DreamEntry: Identifiable, Codable {
+    var discovery:FirstDreamProgress?
+    var draftTrace:DreamTrace?
+    var beforeSize: DreamSize?
+    var afterSize: DreamSize?
+    var decisions: [DreamDecision]?
+    var identityReviews: [IdentityReview]? = nil
+    var id = UUID()
+    var stage: DreamStage
+    let start, end: Date
+    var saved = Date()
+    var replay = false
+    var sources = [String: Int]()
+    var unavailable = [String]()
+    var clipped = 0
+    var moments = [DreamMoment]()
+    var summary = ""
+    var inserted = [String]()
+    var updated = [String]()
+    var frozen = 0
+    var synthesisDeclined: Bool?
+    var mergedIDs: [String]?
+    var mergedInto: [String:String]?
+    var deletedIDs: [String]?
+    var reductionBlocks: [String:String]?
+    var reductionReasons: [String: String]?
+    var graphBackup: DreamGraphBackup?
+    var restoredAt: Date?
+    var reactivatedIDs: [String]?
+    var addedTodos = 0
+    var newTodoIDs: [UUID]?
+    var messageID: String?
+    var changedTodos = 0
+    var preserved = 0
+    var linked = 0
+    var trace = DreamTrace()
+    var checked = [String]()
+    var auditKey: String?
+    var held: Int?
+    // Earlier single-page receipts predate these optional fields.
+    var finalPage: Bool?
+    var pageIndex: Int?
+    var pageCount: Int?
+    var pageKey: String?
+    // Reconstruct a split day after interruption even if memory size has changed.
+    var splitAncestors: [String]?
+    var count: Int { sources.values.reduce(0, +) }
+}
+
+struct DreamStamp: Codable {
+    var at: Date
+    var signature: String
+    var source: String? = nil
+    static func signature(_ r: DreamEvidence) -> String {
+        let content = "\(r.date.timeIntervalSince1970)\u{0}\(r.title)\u{0}\(r.text)\u{0}\(String(describing:r.mine))"
+        return DreamInputs.hex(SHA256.hash(data:Data(content.utf8)).prefix(10))
+    }
+}
+struct DreamHistory: Codable {
+    var firstBatches:[FirstBatchReceipt]?
+    var entries = [DreamEntry]()
+    var messages = [DreamMessage]()
+    var seen = [String: DreamStamp]()
+    var cursor: Date?
+    var manualAnchor: Date?
+    var intervalMinutes: Int?
+    var attentionCursor: UUID?
+    var attention: [DreamAttention]?
+    var initialStart: Date?
+    var recordingRevision:String?
+    var lastScan: Date?
+    var scanCounts = [String: Int]()
+    var scanMissing = [String]()
+    var dailyRevisions = [String: UUID]()
+    var nextDaily: Date?
+    var pendingDays: Set<Date>?
+    var pendingWeeks: Set<Date>?
+    var heldRefs: Set<String>?
+    mutating func hold(_ rows: [DreamEvidence]) {
+        heldRefs = (heldRefs ?? []).union(rows.map(\.ref))
+    }
+    func held(_ row: DreamEvidence) -> Bool {
+        guard let refs = heldRefs else { return false }
+        return refs.contains(row.ref) || row.pairedRef.map(refs.contains) == true
+    }
+    func excludesTodo(_ id: UUID) -> Bool {
+        guard let refs = heldRefs, !refs.isEmpty else { return false }
+        return refs.contains(DreamInputs.reference("todos", id.uuidString))
+            || refs.contains(DreamInputs.reference("todos", id.uuidString + ":done"))
+    }
+    var feedback = [String: String]()
+    var lastError: String?
+    var pendingCount: Int?
+    var indexedCount: Int?
+    static func file(_ home: URL) -> URL {
+        home.deletingLastPathComponent().appendingPathComponent("dreaming/history-v1.json")
+    }
+    static func read(_ home: URL) throws -> Self {
+        do { return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file(home))) } catch let e
+            as CocoaError where e.code == .fileReadNoSuchFile
+        { return Self() }
+    }
+    static func stamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+    func save(_ home: URL) throws {
+        guard !DreamTransaction.hasPending(home: home) else { throw DreamTransaction.Failure.pending }
+        let url = Self.file(home)
+        let dir = url.deletingLastPathComponent()
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let tmp = dir.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: tmp) }
+        let bytes = try JSONEncoder().encode(self)
+        guard fm.createFile(atPath: tmp.path, contents: bytes, attributes: [.posixPermissions: 0o600]),
+            try Data(contentsOf: tmp) == bytes, rename(tmp.path, url.path) == 0
+        else { throw MemoryTools.Issue.unavailable }
+    }
+    mutating func log(_ receipt: DreamEntry, rows: [DreamEvidence]) {
+        entries.append(receipt)
+        for row in rows {
+            seen[row.ref] = DreamStamp(at: row.date, signature: DreamStamp.signature(row), source: row.source)
+        }
+        lastError = nil
+    }
+    func isNew(_ row: DreamEvidence) -> Bool {
+        seen[row.ref]?.signature != DreamStamp.signature(row)
+    }
+    func has(_ stage: DreamStage, day: Date) -> Bool {
+        guard
+            let last = entries.last(where: {
+                $0.stage == stage && Calendar.current.isDate($0.start, inSameDayAs: day)
+            })
+        else { return false }
+        return last.finalPage != false
+    }
+}
+
+extension DreamInputs {
+    /// Merge evidence, keeping the original occurrence and the source cursor separate.
+    static func joined(root: URL, sources: Set<String>, start: Date, end: Date, project: URL, sessionRoot: URL? = nil)
+        throws -> DreamInputBatch
+    {
+        var value = try read(root: root, sources: sources, start: start, end: end, project: project)
+        if !sources.isDisjoint(with: ["codex", "claude", "orca", "antigravity"]) {
+            let extra = try userMessages(
+                root: sessionRoot ?? root, sources: sources, start: start, end: end, refs: nil)
+            value.rows += extra.rows
+            value.rows.sort { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }
+            value.undated.merge(extra.undated, uniquingKeysWith: +)
+            value.unavailable = Array(Set(value.unavailable + extra.unavailable)).sorted()
+            value.clipped += extra.clipped
+        }
+        return value
+    }
+}
+
+/// A replay receipt is local to the profile. Source text is resolved on demand.
+struct DreamShowcase: Codable {
+    var day: Date
+    var updated = Date()
+    var initial: Int
+    var following: Int
+    var windows: Int
+    var categories: [String: Int]
+    var todos: Int
+    var moments: Int
+    var links: Int
+    var chatID: UUID?
+    var recallID: UUID?
+    var workChatID: UUID?
+    var workID: String?
+    var workReply: String?
+    var proactiveExample: String?
+    var heldCount: Int?
+    var verifiedRefs: Int = 0
+    var failedRefs: Int = 0
+    var errors: [String] = []
+    static func file(_ home: URL) -> URL {
+        DreamHistory.file(home).deletingLastPathComponent().appendingPathComponent("replay-v1.json")
+    }
+    static func load(_ home: URL) -> Self? {
+        guard let data = try? Data(contentsOf: file(home)) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+    func save(_ home: URL) throws {
+        let dest = Self.file(home)
+        try JSONEncoder().encode(self).write(to: dest, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
+    }
+}

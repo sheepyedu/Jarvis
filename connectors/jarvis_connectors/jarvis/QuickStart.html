@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+<title>Jarvis · 第一次连接</title>
+<style>
+:root{color-scheme:light dark;--ink:#18263a;--sub:#526276;--card:white;--blue:#125daa;--bg:#f4f7fa}
+@media(prefers-color-scheme:dark){:root{--ink:#eef4fa;--sub:#c5cede;--card:#1e2836;--blue:#99cbff;--bg:#101722}}
+*{box-sizing:border-box}html{scroll-padding-top:30px}body{margin:0 auto;max-width:1060px;padding:44px 5vw 90px;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui}
+a,b,small{color:var(--blue)}a{text-underline-offset:4px}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.04em;margin:14px 0}h2{line-height:1.4}p,li{color:var(--sub)}
+nav{display:flex;gap:20px;flex-wrap:wrap;margin:28px 0}section{margin:22px 0 32px;padding:24px;border-radius:22px;background:var(--card)}figure{margin:0}
+img{display:block;width:100%;border-radius:14px;border:1px solid #8a9fb729;box-shadow:0 8px 22px #0b274111}article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center}summary{cursor:pointer;font-weight:600;padding:10px 0}ol{padding-left:22px}code{overflow-wrap:anywhere}li{margin:9px 0}@media(max-width:750px){article{display:block}section{padding:16px}}
+</style>
+<header><small>JARVIS　/　MAC 内测指南</small><h1>第一次连接，从一个来源开始</h1>
+<p>先确认一项资料能读到，再添加其他来源。下图为原生界面的示例数据。点击图片可以放大，实际列表以你的 Mac 为准。</p></header>
+<nav><a href="#start">选择来源</a><a href="#ai">智能体接入</a><a href="#local">本机资料</a><a href="#cloud">账号授权</a><a href="#plan">自动同步</a><a href="#help">排错</a></nav>
+<section><b>分发与账号</b><h2>使用你自己的账号</h2><p>每个用户均在自己的 Mac 上登录个人账号，凭据保存在本机钥匙串中。AI 登录与数据来源相互独立，在「设置连接」里按引导完成即可。</p><p>Gmail 支持 16 位应用专用密码（推荐）和 Google OAuth 两种方式；飞书内置浏览器一键 OAuth 并自动续期；Zoom 云端使用 OAuth 客户端 ID；X 直接导入官方导出的 ZIP 数据存档。</p></section>
+<section id="start"><article><div><b>01　准备</b><h2>选择自己的来源</h2>
+<ol><li>把 Jarvis.app 放到固定的「应用程序」目录，再打开应用。</li><li>进入「连接器 → 可使用」。点选需要的卡片，或直接搜索应用名称。</li><li>点进来源，阅读「用户指南」。内测版无需为单个来源重新安装 Jarvis。</li></ol></div>
+<a href="illustrations/overview.png"><img src="illustrations/overview.png" alt="每项来源独立显示"></a></article></section>
+<section><article><div><h2>只启用所需的来源</h2><p>「正在使用」中每行可单独开关和查看详情。「已连接」保留停用或暂停的来源。「可使用」展示尚未接入的服务。后台计划需在「同步与权限」另行管理。Orca、Claude 和 Antigravity 可分别刷新，无需一起连接。</p></div><a href="illustrations/individual-dark.png"><img src="illustrations/individual-dark.png" alt="已启用的独立来源及开关"></a></article></section>
+<section id="ai"><article><div><b>02　选择 AI</b><h2>先检查本机登录</h2><p>「设置 → 智能体接入」会检测客户端。首页和 Dreaming 需要 Codex CLI。默认复用本机登录，仍需确认自己的账号能使用选定模型。</p><p>可选 API 模式需要支持流式 Responses 和工具调用。填写 HTTPS Base URL、模型名和密钥。核对服务商后测试并保存。测试可能产生费用。启用后个人上下文可发送给所选服务。Work 单独管理账号。</p></div>
+<a href="illustrations/ai.png"><img src="illustrations/ai.png" alt="客户端检测和可选 API"></a></article></section>
+<section id="local"><article><div><b>03　本机资料</b><h2>先选范围，再同步</h2>
+<p>信息、WhatsApp、浏览器可点「设置连接 → 读取范围」。勾选需要的项目，核对新增和移除项后选择「保存并同步」。取消勾选可能清除相应缓存。</p><p>磁盘访问被拒绝时，只给安装好的 Jarvis.app 开启完全磁盘访问。日历在来源内单独授权。应用使用记录、Codex 和本地智能体索引可点「立即同步」。</p></div><a href="illustrations/browser.png"><img src="illustrations/browser.png" alt="浏览器配置的多选列表"></a></article></section>
+<section id="cloud"><b>04　第三方账号</b><h2>只连接需要的服务</h2>
+<details open><summary>Gmail · 选择一种登录方式</summary><article><p>个人账号支持应用专用密码时，开启两步验证，生成 16 位专用密码后填入 Jarvis。没有这个选项时，切换到「Google OAuth 配置」，用可信的桌面客户端 JSON 在浏览器授权。完成后点「同步」和「检查后台授权」。</p><a href="illustrations/gmail.png"><img src="illustrations/gmail.png" alt="Google 登录入口"></a></article></details>
+<details><summary>GitHub 与飞书 · 设置访问范围</summary><article><p>GitHub 推荐使用只读访问令牌。飞书推荐「浏览器授权」，按指南填入企业自建应用的 App ID 和 App Secret，核对回调地址、权限与发布状态。授权后读取范围，核对身份和完整选择，保存并同步。已有 CLI 登录可选。</p><a href="illustrations/github.png"><img src="illustrations/github.png" alt="GitHub 令牌或已有登录"></a></article></details>
+<details><summary>Notion · 共享页面</summary><article><p>先在页面连接目标集成，再填集成令牌。点「验证并保存 → 同步」。若列表为空，检查页面共享范围。</p><a href="illustrations/notion.png"><img src="illustrations/notion.png" alt="Notion 设置"></a></article></details>
+<details><summary>Zoom、腾讯会议 · 文件夹或云端</summary><article><p>本地模式选专用录制目录。Zoom 云端需 OAuth 客户端 ID，按来源指南设置回调地址、天数与聊天权限。</p><a href="illustrations/zoom.png"><img src="illustrations/zoom.png" alt="Zoom 的两种方式"></a></article></details>
+<details><summary>X · 导入 ZIP 归档</summary><article><p>从 X 下载你的数据存档。打开「连接器 → X → 设置连接」，输入用户名，勾选需要的类别，选择原始 ZIP 后点「导入并同步」。后续更新时，重新下载并导入最新存档即可。</p><a href="illustrations/x.png"><img src="illustrations/x.png" alt="X 类别选择"></a></article></details>
+<details><summary>其他邮箱、EML</summary><p>IMAP 需要域名、账号及应用专用密码，使用 TLS 993。单封邮件可直接选择 EML 文件导入。</p></details></section>
+<section id="plan"><article><div><b>05　自动更新</b><h2>核对下一次成功时间</h2><p>点「连接器 → 同步与权限」，在「后台同步」读取现有计划，保留需要的全部来源，再点「保存计划」。各来源可按需同步或单独设置间隔。统一计划检查频率不等于每个来源的实际同步间隔。清空再保存会停止该计划。</p><p>Gmail、IMAP、Notion、Zoom 云端与未排入计划的日历由运行中的 Jarvis 在满足启用和资料访问条件时另行补刷。在首页点「首次 Dream」，确认资料范围后再确认开始。重点整理近 30 天，同时核对更早的授权历史。</p></div><a href="illustrations/jarvis.png"><img src="illustrations/jarvis.png" alt="后台同步计划"></a></article></section>
+<section id="help"><h2>常见问题</h2>
+<p><b>同步失败</b>　核对平台权限、本机缓存和所选账号。能手动读取但后台失败时，在来源设置内检查钥匙串。切换签名后可能需要重新授权。</p>
+<p><b>停止使用</b>　「用于 Jarvis」控制资料使用。若要停止独立采集，另行调整后台计划或移除凭据。已有记忆会保留。</p>
+<p><b>需要技术协助</b>　「Agent」页可复制单条命令或整份指南。发送前检查内容，切勿把密钥、验证码或回调地址中的参数交给任何人。</p></section></html>

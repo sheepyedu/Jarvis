@@ -1,0 +1,279 @@
+import AppKit
+import SwiftUI
+
+// Offscreen tests use an isolated home, synthetic data and mock processes only.
+@main @MainActor enum ChatStreamChecks {
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        app.appearance = NSAppearance(named: .darkAqua)
+        Task { @MainActor in
+            do {
+                try await run()
+                exit(0)
+            } catch {
+                print("FAIL", error)
+                exit(1)
+            }
+        }
+        app.run()
+    }
+    enum Check: Error { case failed(String) }
+    static func check(_ ok: Bool, _ title: String) throws {
+        guard ok else { throw Check.failed(title) }
+        print("PASS", title)
+        fflush(stdout)
+    }
+    static func wait(_ ms: Int = 140) async throws { try await Task.sleep(for: .milliseconds(ms)) }
+    static func capture(_ w: NSWindow, _ url: URL) throws {
+        guard let v = w.contentView else { throw Check.failed("window") }
+        v.layoutSubtreeIfNeeded()
+        let box = v.bounds
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(box.width) * 2, pixelsHigh: Int(box.height) * 2, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+            bitsPerPixel: 0)!
+        rep.size = box.size
+        w.effectiveAppearance.performAsCurrentDrawingAppearance { v.cacheDisplay(in: box, to: rep) }
+        try rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+    static func run() async throws {
+        let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
+        let home = folder.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: home)
+        let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
+        app.english = false
+        app.assistantLibrary = memory
+        app.account = WorkAccount(signedIn: true)
+        app.homeAccess = .selected
+        app.chatInput.folder = folder
+        let work = WorkSession.shared
+        work.update(agent: .codex, directory: folder)
+        work.access = .restricted
+        work.account = app.account
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 832, height: 660), styleMask: [.borderless], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        func show(_ name: String) {
+            let v = NSHostingView(
+                rootView: Group {
+                    if name == "home" {
+                        Conversation().padding(.horizontal, 28).padding(.top, 66).padding(.bottom, 20)
+                    } else if name == "memory" {
+                        MemoryChat().padding(22)
+                    } else {
+                        WorkView().padding(20)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .windowBackgroundColor))
+                    .environmentObject(app).environmentObject(memory).environment(\.colorScheme, .dark).environment(
+                        \.locale, app.locale))
+            window.contentView = v
+            window.setContentSize(NSSize(width: 832, height: 660))
+        }
+        var parser = StreamingMarkdown()
+        let heading = "## 验收结果\n\n"
+        let list = "- **首页** 已验证\n- Work 已验证\n\n"
+        let table = "| 项目 | 数量 |\n|---|---:|\n| 标题 | 4 |\n| 表格 | 2 |\n"
+        let prefix = heading + list + table + "\n"
+        parser.update(heading + "正在核对 **重要")
+        try check(
+            parser.authored.hasSuffix("**重要") && StreamingMarkdown.display("正在核对 **重要") == "正在核对 **重要**",
+            "unfinished strong repaired only for display")
+        parser.update(prefix)
+        let first = parser.blocks
+        try check(
+            first.count == 4 && first[1].nest.marker == .bullet, "heading, list and table are parsed during stream")
+        if case .table(let value) = first[3].content {
+            try check(value.rows.count == 3, "table rows before final event")
+        } else {
+            throw Check.failed("missing live table")
+        }
+        let fence = String(repeating: "\u{60}", count: 3)
+        let growing = prefix + fence + "swift\nlet result = 42\n\nprint(result)"
+        parser.update(growing)
+        try check(
+            parser.reused >= 2 && Array(parser.blocks.prefix(4)) == first, "stable prefix reused while code grows")
+        guard case .snippet(let code) = parser.blocks.last?.content else { throw Check.failed("fence") }
+        try check(
+            !code.closed && code.code.contains("print(result)"), "unterminated fence renders as code with blank lines"
+        )
+        let full = growing + "\n" + fence + "\n\n> 结束\n"
+        parser.update(full)
+        try check(parser.blocks == WorkMarkdown(full).blocks, "completed rich blocks match final document")
+        let longTable = table + (0..<24).map { "| 行 \($0) | \($0) |\n" }.joined()
+        parser.update(longTable)
+        parser.update(longTable + "| 总结 | 10 |")
+        try check(
+            parser.streamedRows > 20 && parser.blocks == WorkMarkdown(parser.authored).blocks,
+            "append rows with stable header and settled cells")
+        parser.update("## 修订\n\n链接 [检查](https://example")
+        try check(
+            parser.reused == 0 && parser.blocks.count == 2
+                && StreamingMarkdown.display("[检查](https://example") == "检查", "replacement and pending destination")
+        parser.update("**e\u{301}** 👩🏽‍💻\n\n### 小节\n\n~~更新~~")
+        try check(parser.blocks == WorkMarkdown(parser.authored).blocks, "unicode and replaced content")
+        let incomplete = fence + "html\n<div>稍候</div>"
+        parser.update(incomplete)
+        guard case .snippet(let html) = parser.blocks.last?.content else { throw Check.failed("live html") }
+        try check(!html.supportsPreview, "partial HTML cannot preview")
+        var checkStream = StreamingMarkdown()
+        let chunks = [
+            heading, list, table, "\n" + fence + "python\n", "print('边生成边显示')\n", fence + "\n\n", "补充说明，正在核对 **清单",
+            "**。",
+        ]
+        var input = ""
+        for part in chunks {
+            for char in part {
+                input.append(char)
+                checkStream.update(input)
+            }
+        }
+        try check(
+            checkStream.blocks == WorkMarkdown(input).blocks && checkStream.authored == input,
+            "character deltas do not duplicate content")
+        let richWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 664, height: 508), styleMask: [.borderless], backing: .buffered,
+            defer: false)
+        richWindow.isReleasedWhenClosed = false
+        richWindow.contentView = NSHostingView(
+            rootView: StreamText(text: input).padding(24).frame(
+                maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
+            ).background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, .dark))
+        richWindow.setContentSize(.init(width: 664, height: 508))
+        try await wait(320)
+        try capture(richWindow, out.appendingPathComponent("rich-live.png"))
+        richWindow.close()
+
+        let stream = ChatStream()
+        stream.claude(["type": "stream_event", "event": ["type": "message_start", "message": ["id": "r"]]])
+        func piece(_ text: String, _ kind: String = "text_delta", _ child: String? = nil) {
+            var item: WorkBridge.Dict = [
+                "type": "stream_event",
+                "event": ["type": "content_block_delta", "index": 1, "delta": ["type": kind, "text": text]]
+                    as WorkBridge.Dict,
+            ]
+            if let child { item["parent_tool_use_id"] = child }
+            stream.claude(item)
+        }
+        piece("一")
+        piece("hidden", "thinking_delta")
+        piece("child", "text_delta", "other")
+        piece("二")
+        try check(stream.snapshot.text == "一二", "Claude partial text, hidden block and child isolation")
+        let acp = ChatStream()
+        acp.acp(["sessionUpdate": "agent_thought_chunk", "content": ["text": "hidden"]])
+        acp.acp(["sessionUpdate": "agent_message_chunk", "content": ["text": "公开回复"]])
+        try check(
+            acp.snapshot.text == "公开回复" && acp.snapshot.activity.steps.isEmpty, "Antigravity visible content only")
+        let large = String(repeating: "分段", count: 1400)
+        let long = ChatStream()
+        long.codex("item/agentMessage/delta", ["itemId": "a", "delta": large])
+        long.codex("item/completed", ["item": ["type": "agentMessage", "text": large, "id": "a"]])
+        long.codex("item/agentMessage/delta", ["itemId": "a", "delta": "late"])
+        try check(long.snapshot.text == large, "long stream retained and late delta ignored")
+        let previous = try JSONDecoder().decode(
+            Entry.self,
+            from: Data(
+                #"{"id":"1C5201B1-57AA-4038-96F5-09200858B97F","text":"prior","user":false,"time":20,"contextCount":0}"#
+                    .utf8))
+        try check(previous.activity == nil, "existing conversations decode")
+        var client = HomeChat(access: .full, sources: ["gmail", "unknown"], directory: folder)
+        client.fixture = folder
+        client.channelID = UUID()
+        let server = try ChatHost(client)
+        try check(server.tools?.sources == ["gmail"], "known sources only")
+        client.workFeedback = "receipts"
+        let callback = try ChatHost(client)
+        try check(
+            callback.isolated && !callback.invoke("memory_catalog", [:]).1 && !callback.invoke("todo_create", [:]).1,
+            "callback tool boundary")
+        client.workClosed = true
+        let closed = try ChatHost(client)
+        try check(!closed.invoke("work_send", [:]).1, "closed callback cannot dispatch")
+        try check(memory.add(title: "本周进度", body: "SYNTHETIC_MEMORY"), "isolated memory fixture")
+        for name in ["home", "work", "memory"] {
+            app.openChat()
+            if name == "home" {
+                app.homeAccess = .memory
+                app.draft = "帮我汇总一下本周的更新"
+                app.send(records: [])
+            } else if name == "work" {
+                try check(work.submit("帮我汇总一下本周的更新", english: false, attachments: []), "start Work")
+            } else {
+                app.homeAccess = .memory
+                app.memoryChat.edit("帮我汇总一下本周的更新", access: .memory)
+                app.memoryChat.send(app: app, memory: memory)
+            }
+            show(name)
+            func text() -> String {
+                if name == "memory" { return app.memoryChat.liveChat?.text ?? "" }
+                return name == "home" ? app.liveChat?.text ?? "" : work.liveText
+            }
+            func activity() -> ChatActivity? {
+                if name == "memory" {
+                    return app.memoryChat.liveChat?.activity ?? app.memoryChat.entries(.memory).last?.activity
+                }
+                return name == "home"
+                    ? app.liveChat?.activity ?? app.activeChat?.entries.last?.activity : work.latest?.activity
+            }
+            var sizes = Set<Int>()
+            for _ in 0..<150 {
+                try await wait(20)
+                if !text().isEmpty { sizes.insert(text().count) }
+                if sizes.count >= 2 { break }
+            }
+            try check(
+                sizes.count >= 2
+                    && text()
+                        == "## 本周进度\n\n| 模块 | 状态 |\n| --- | --- |\n| **首页** | 已完成 |\n| Work | 验证中 |\n\n- 已接入实时排版\n- 正在核对 **测试",
+                name + " two live frames, no child text")
+            guard let flow = activity() else { throw Check.failed("no activity") }
+            try check(flow.steps.count == 3 && flow.ended == nil, name + " three distinct steps in progress")
+            ChatDisclosure.shared.toggle(flow.id)
+            try await wait(890)
+            try check(activity()?.ended == nil && text().contains("验证中"), name + " still streaming at screenshot")
+            try capture(window, out.appendingPathComponent(name + "-live.png"))
+            for _ in 0..<290 where app.pending != nil || work.active || app.memoryChat.busy { try await wait(25) }
+            let saved = activity()
+            try check(
+                saved?.id == flow.id && saved?.phase == .done && saved?.completedTools == ["memory_search"],
+                name + " completed activity")
+            let data = try JSONEncoder().encode(saved)
+            try check(
+                !String(decoding: data, as: UTF8.self).contains("PRIVATE_SENTINEL"),
+                name + " no raw reasoning or arguments")
+            try check(
+                text().isEmpty && ChatDisclosure.shared.open.contains(flow.id),
+                name + " final clears draft and retains disclosure")
+            try await wait(320)
+            try capture(window, out.appendingPathComponent(name + "-expanded.png"))
+            ChatDisclosure.shared.toggle(flow.id)
+            try await wait(250)
+            try capture(window, out.appendingPathComponent(name + "-collapsed.png"))
+            if name == "home" {
+                let last = app.activeChat?.entries.last
+                try check(
+                    last?.text.hasSuffix("执行状态") == true && app.activeChat?.entries.count == 2,
+                    "final Markdown replaces stream once")
+            }
+        }
+        let reload = JarvisStore(dataFolder: home)
+        try check(
+            reload.desk.chats.contains(where: { $0.entries.last?.activity?.steps.count == 3 }),
+            "Home history round-trip")
+        try check(reload.memoryChat.entries(.memory).last?.activity?.steps.count == 3, "memory history round-trip")
+        app.openChat()
+        app.homeAccess = .selected
+        app.draft = "STREAM_ABORT"
+        app.send(records: [])
+        for _ in 0..<150 where app.liveChat?.text.isEmpty != false { try await wait(20) }
+        try check(app.liveChat?.text == "Interrupted", "partial before cancel")
+        app.cancel()
+        try await wait(300)
+        try check(
+            app.liveChat == nil && app.activeChat?.entries.count == 1 && app.pending == nil,
+            "cancel discards unfinished answer")
+    }
+}

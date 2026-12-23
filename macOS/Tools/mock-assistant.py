@@ -1,0 +1,522 @@
+#!/usr/bin/python3
+"""Strict test double for the executable boundary, never contacts any service."""
+import json
+import subprocess
+import sys
+import time
+
+def assignment(body):
+    # A dispatched worker must be told to execute the job in its own session.
+    if "You are the Work session already started by Jarvis." in body:
+        assert "Perform the assignment here" in body and "[NEEDS_INPUT]" in body
+        return body.split("\nAssignment:\n", 1)[1].strip()
+    return body
+
+args = sys.argv[1:]
+# Interactive Work protocols, apart from the unchanged Home/Dreaming exec fixtures.
+if args[0]=="models":
+    print("gemini-4-neon-medium\tGemini Neon (Medium)")
+    print("gemini-4-neon-high\tGemini Neon (High)")
+    print("gemini-pro-orchestrator-neon\tOrchestrator (Neon)")
+    sys.exit(0)
+if args[0] in ("app-server", "acp"):
+    home=False
+    home_team=False
+    acp_model=acp_effort=None
+    codex = args[0] == "app-server"
+    session = "fixture-root"
+    def line(**packet):
+        print(json.dumps(packet), flush=True)
+    def respond(req, result):
+        line(id=req["id"],result=result)
+    def notify(method,**params):
+        line(method=method,params=params)
+    for wire in sys.stdin:
+        req=json.loads(wire)
+        method=req.get("method")
+        p=req.get("params",{})
+        if method=="initialized":
+            continue
+        if method=="initialize":
+            respond(req,dict(agentCapabilities={"promptCapabilities":{"image":True}}))
+        elif method=="model/list":
+            respond(req,{"data":[dict(model="gpt-6.3-astra",displayName="GPT-6.3-Astra",supportedReasoningEfforts=[{"reasoningEffort":"high"},{"reasoningEffort":"medium"}],serviceTiers=[{"id":"priority","name":"Fast"}],inputModalities=["text","image"])]})
+        elif method=="config/read" and p.get("cwd","").rstrip("/").endswith("/HomeTeamFixture"):
+            home_team=True
+            respond(req,{"config":{"mcp_servers":{"ambient":{}}}})
+        elif method=="config/read":
+            # Full-authority legacy fixture continues to exercise exec + stdio MCP.
+            line(id=req["id"],error=dict(code=-32601,message="legacy host"))
+        elif method=="thread/start" and p.get("isolatedDynamicTools"):
+            if any(item["name"]=="work_status" for item in p["dynamicTools"]):
+                assert all(item["name"] in ("work_send","work_status") for item in p["dynamicTools"])
+                line(id=req["id"],error=dict(code=-32601,message="legacy callback host"))
+                continue
+            home=True
+            assert p["sandbox"]=="read-only" and p["environments"]==[] and p["selectedCapabilityRoots"]==[]
+            assert p["approvalPolicy"]=="never" and p["ephemeral"]
+            names={v["name"] for v in p["dynamicTools"]}
+            reads={"memory_catalog","memory_search","memory_get","memory_related"}
+            assert names in (set(),reads,reads|{"desktop_search","database_search"})
+            respond(req,dict(thread=dict(id=session),modelProvider="openai",sandbox=dict(type="readOnly"),isolatedDynamicTools=True))
+        elif method=="thread/start" and home_team:
+            assert p["config"]["mcp_servers"]["ambient"] == {"enabled":False}
+            assert {"memory_catalog","file_search","jarvis_team"} <= {s["name"] for s in p["dynamicTools"]}
+            assert "WeChat" not in p["developerInstructions"]
+            respond(req,dict(thread=dict(id=session),modelProvider=p["modelProvider"]))
+        elif method=="thread/start" and "modelProvider" in p:
+            line(id=req["id"],error=dict(code=-32601,message="legacy host"))
+        elif method=="thread/start":
+            question_enabled = p.get("config",{}).get("features",{}).get("default_mode_request_user_input",False)
+            assert codex and p["ephemeral"] and p["model"]=="gpt-6.3-astra"
+            assert p["sandbox"] in ("danger-full-access","workspace-write","read-only")
+            assert p["dynamicTools"][0]["name"]=="jarvis_team"
+            respond(req,{"thread":{"id":session}})
+        elif method=="turn/start":
+            assert p["threadId"]==session and p["summary"]=="auto"
+            body = p["input"][0]["text"].strip()
+            if home_team:
+                assert "TEAM_HOST_FIXTURE" in body and "WeChat GUI" not in body
+                respond(req,{"turn":{"id":"turn"}})
+                notify("turn/started",threadId=session,turn={"id":"turn"})
+                def invoke(key,tool,args):
+                    line(id=key,method="item/tool/call",params=dict(threadId=session,turnId="turn",
+                        callId=str(key),tool=tool,arguments=args))
+                    result=json.loads(sys.stdin.readline())["result"]
+                    assert result["success"]
+                    return result["contentItems"][0]["text"]
+                assert "categories" in json.loads(invoke(880,"memory_catalog",{}))
+                assert "fixture-root" in invoke(881,"jarvis_team",{"action":"list"})
+                notify("item/started",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",prompt="Review"))
+                notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",receiverThreadIds=["reviewer"],status="completed"))
+                notify("turn/started",threadId="reviewer",turn={"id":"review-turn"})
+                notify("item/completed",threadId="reviewer",item=dict(type="agentMessage",id="result",text="Checked"))
+                notify("turn/completed",threadId="reviewer",turn={"id":"review-turn","status":"completed"})
+                notify("item/completed",threadId=session,item=dict(type="agentMessage",id="final",text="TEAM_HOST_PASS"))
+                notify("turn/completed",threadId=session,turn={"id":"turn","status":"completed"})
+                continue
+            if home and "JARVIS_CODEX_IMAGE" in body:
+                assert p["model"]=="gpt-6.2-astra" and p["serviceTier"]=="priority"
+                assert p["effort"]=="medium" and p["input"][1]["type"]=="localImage" and "fixture material" in body
+                respond(req,{"turn":{"id":"turn"}})
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="IMAGE_RESULT"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            assert p["effort"]=="high"
+            respond(req,{"turn":{"id":"turn"}})
+            notify("turn/started",threadId=session,turn={"id":"turn"})
+            if "INTERACTIVE_WIRE_CHECK" in body:
+                assert question_enabled
+                ask=dict(threadId=session,turnId="turn",itemId="form",isBlocking=True,autoResolutionMs=None,
+                         questions=[dict(id="q1",header="Choice",question="Select output",isOther=False,isSecret=False,
+                                         options=[dict(label="PDF",description="Document"),dict(label="Slides",description="Presentation")]),
+                                    dict(id="q2",header="Name",question="Give a name",isOther=True,isSecret=False,options=None)])
+                method="item/tool/requestUserInput"
+                line(id=712,method=method,params=dict(ask,turnId="expired"))
+                assert json.loads(sys.stdin.readline())["error"]["code"]==-32602
+                line(id=712,method=method,params=ask)
+                notify("serverRequest/resolved",threadId=session,requestId=712)
+                line(id="712",method=method,params=ask)
+                line(id="712",method=method,params=ask)
+                reply=json.loads(sys.stdin.readline())
+                assert reply=={"id":"712","result":{"answers":{"q1":{"answers":["PDF"]},"q2":{"answers":["自主输入 / Sample"]}}}},reply
+                notify("serverRequest/resolved",threadId=session,requestId="712")
+                line(id=713,method=method,params=ask)
+                notify("turn/completed",threadId=session,turn=dict(id="other",status="completed"))
+                reply=json.loads(sys.stdin.readline())
+                assert reply["id"]==713 and reply["result"]["answers"]["q1"]["answers"]==["Slides"]
+                notify("item/completed",threadId=session,turnId="turn",item=dict(id="final",type="agentMessage",text="INTERACTIVE_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if home and 'Current question (JSON): "QA_HOME_STEER"' in body:
+                notify("error",threadId=session,turnId="turn",willRetry=True,error=dict(message="PRIVATE_ERROR",codexErrorInfo="serverOverloaded"))
+                steer=json.loads(sys.stdin.readline())
+                assert steer["method"]=="turn/steer" and steer["params"]["expectedTurnId"]=="turn"
+                assert steer["params"]["input"][0]["text"]=="QA_GUIDE"
+                respond(steer,dict(turnId="turn"))
+                time.sleep(.2)
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="GUIDED"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if "STREAM_ABORT" in body:
+                notify("item/agentMessage/delta",threadId=session,turnId="turn",itemId="stop",delta="Interrupted")
+                time.sleep(5)
+                notify("turn/completed",threadId=session,turn={"id":"turn","status":"completed"})
+                continue
+            if "帮我汇总一下本周的更新" in body:
+                def event(name, **params):
+                    notify("item/"+name,threadId=session,turnId="turn",**params)
+                event("reasoning/summaryTextDelta",itemId="step",summaryIndex=0,delta="先核对本周的项目记录，再按交付时间整理进展。")
+                event("reasoning/textDelta",itemId="step",delta="PRIVATE_SENTINEL")
+                event("completed",item=dict(type="reasoning",id="step",summary=["先核对本周的项目记录，再按交付时间整理进展。"],content=["PRIVATE_SENTINEL"]))
+                event("started",item=dict(type="mcpToolCall",id="tool",tool="memory_search",arguments={"secret":"PRIVATE_SENTINEL"}))
+                if home:
+                    assert "memory_search" in names
+                    call=dict(threadId=session,turnId="turn",callId="tool",tool="memory_search",arguments={"query":"SYNTHETIC_MEMORY","field":"body"})
+                    line(id=601,method="item/tool/call",params=call)
+                    reply=json.loads(sys.stdin.readline())["result"]
+                    assert reply["success"] and "SYNTHETIC_MEMORY" in reply["contentItems"][0]["text"]
+                    line(id=602,method="item/tool/call",params=call)
+                    assert not json.loads(sys.stdin.readline())["result"]["success"]
+                event("completed",item=dict(type="mcpToolCall",id="tool",tool="memory_search",status="completed"))
+                event("started",item=dict(type="agentMessage",id="note",phase="commentary"))
+                event("agentMessage/delta",itemId="note",delta="正在整理变更。")
+                event("completed",item=dict(type="agentMessage",id="note",phase="commentary",text="已找到三项进展，正在核对发布时间。"))
+                notify("item/agentMessage/delta",threadId="核对发布记录",turnId="other",itemId="child",delta="已核对三项变更的交付时间。")
+                event("started",item=dict(type="agentMessage",id="final",phase="final_answer"))
+                event("agentMessage/delta",itemId="final",delta="## 本周进度\n\n")
+                time.sleep(.32)
+                event("agentMessage/delta",itemId="final",delta="| 模块 | 状态 |\n| --- | --- |\n| **首页** | 已完成 |\n| Work | 验证中 |\n\n- 已接入实时排版\n- 正在核对 **测试")
+                time.sleep(2.6)
+                event("completed",item=dict(type="agentMessage",id="final",phase="final_answer",text="## 本周进度\n\n| 模块 | 状态 |\n| --- | --- |\n| **首页** | 已完成 |\n| Work | 验证中 |\n\n- 已接入实时排版\n- 正在核对 **测试**\n\n- 支持流式回答\n- 可以展开思考摘要\n- 支持查看工具执行状态"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if home:
+                assert 'Current question (JSON): "WORKER_CODEX"' in body
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="HOME_FIXTURE"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if "HOME_PEER_PING" in body:
+                assert "Message from linked" in body and "HOME_PRIVATE_DRAFT" not in body
+                notify("item/completed",threadId=session,item=dict(type="agentMessage",id="peer",text="HOME_PEER_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if "请核对展览清单。" in body:
+                if "再帮我总结一下。" in body:
+                    assert "还需要确认说明牌的印刷尺寸。" in body and "Assignment:" not in body
+                    response = "确认说明牌尺寸后，就可以交付印刷。"
+                elif "哪一项还需要确认？" in body:
+                    assert "已核对清单，仍有一项待确认。" in body and "Assignment:" not in body
+                    response = "还需要确认说明牌的印刷尺寸。"
+                else:
+                    assert "Assignment:" in body
+                    response = "已核对清单，仍有一项待确认。"
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text=response))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            body = assignment(body)
+            if body=="WORKER_SLOW": time.sleep(20)
+            if body=="WORKER_FAILURE":
+                notify("turn/completed",threadId=session,turn={"id":"turn","status":"failed"})
+                continue
+            if body=="TEAM_IMAGE":
+                assert p["input"][1]["type"]=="localImage" and p["serviceTier"]=="priority"
+                notify("item/started",threadId=session,item=dict(type="collabAgentToolCall",id="spawn",tool="spawnAgent",prompt="Inspect layout"))
+                notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="spawn",tool="spawnAgent",receiverThreadIds=["child"],status="completed"))
+                notify("turn/started",threadId="child",turn={"id":"child-turn"})
+                notify("item/completed",threadId="child",item=dict(type="commandExecution",id="command",command="echo fixture",status="completed"))
+                line(id=90,method="item/tool/call",params=dict(threadId="child",tool="jarvis_team",arguments=dict(action="list")))
+                answer = json.loads(sys.stdin.readline())["result"]
+                assert answer["success"] is True and "child" in answer["contentItems"][0]["text"]
+                notify("item/completed",threadId="child",item=dict(type="agentMessage",id="reply",text="child_result"))
+                notify("turn/completed",threadId="child",turn={"id":"child-turn","status":"completed"})
+            else:
+                assert body in ("WORKER_CODEX","WORKER_SLOW","WORKER_FINAL")
+            time.sleep(.15)
+            notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="CODEX_RESULT"))
+            notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+        elif method=="session/new":
+            assert not codex and ("--sandbox" in args or "--dangerously-skip-permissions" in args)
+            respond(req,dict(sessionId=session))
+        elif method=="session/set_mode":
+            assert p["modeId"] in ("plan","auto")
+            respond(req,{})
+        elif method=="session/set_model":
+            acp_model=p["modelId"]
+            respond(req,{})
+        elif method=="session/set_config_option":
+            assert p["configId"]=="thought_level"
+            acp_effort=p["value"]
+            respond(req,{})
+        elif method=="session/prompt":
+            if "PROVIDER_FORM_TEST" in p["prompt"][0]["text"]:
+                notify("session/update",sessionId=session,update={"sessionUpdate":"available_commands_update","availableCommands":[{"name":"provider-fixture","description":"Sample command"}]})
+                line(id=771,method="session/request_permission",params=dict(sessionId=session,toolCall={"toolCallId":"interaction_pick","title":"Which file?"},options=[dict(optionId="fileA",name="Document")]))
+                assert json.loads(sys.stdin.readline())["result"]==dict(outcome=dict(outcome="selected",optionId="fileA"))
+                line(id=772,method="elicitation/create",params={"mode":"form","message":"The agent has a question.","requestedSchema":{"type":"object","properties":{"output":{"title":"Output format?","type":"string","oneOf":[{"const":"a","title":"A"},{"const":"other","title":"Other"}]},"output_other":{"type":"string"}}}})
+                assert json.loads(sys.stdin.readline())["result"]=={"action":"accept","content":{"output":"other","output_other":"Custom"}}
+                line(id=773,method="session/request_permission",params=dict(sessionId=session,toolCall={"toolCallId":"exec","title":"Not a question"},options=[dict(optionId="yes",name="Yes")]))
+                assert json.loads(sys.stdin.readline())["result"]=={"outcome":{"outcome":"cancelled"}}
+            elif "JARVIS_AGY_IMAGE" in p["prompt"][0]["text"]:
+                assert len(p["prompt"])==2 and acp_model=="gemini-4-neon-medium" and acp_effort=="medium"
+                assert "--include-default-customizations=false" in args and "--sandbox" in args
+                assert "fixture material" in p["prompt"][0]["text"]
+            else:
+                assert assignment(p["prompt"][0]["text"]) in ("WORKER_AGY","IMAGE_AGY")
+            if len(p["prompt"])>1:
+                assert p["prompt"][1]["type"]=="image" and p["prompt"][1]["data"].startswith("iVBOR")
+            notify("session/update",sessionId=session,update=dict(sessionUpdate="agent_message_chunk",content=dict(type="text",text="AGY_RESULT")))
+            respond(req,dict(stopReason="end_turn"))
+        else: raise AssertionError(method)
+    sys.exit(0)
+
+prompt = sys.stdin.readline() if "--replay-user-messages" in args else sys.stdin.read()
+if "--print" in args:
+    if "stream-json" in args:
+        assert "--verbose" in args and "--no-session-persistence" in args
+        if "--input-format" in args:
+            payload = json.loads(prompt)["message"]["content"]
+            if "PROVIDER_FORM_TEST" in payload[0]["text"]:
+                assert "--permission-prompt-tool" in args and "stdio" in args
+                print(json.dumps(dict(type="system",subtype="init",slash_commands=["provider-fixture"])),flush=True)
+                question=dict(question="Outputs?",options=[dict(label="PDF"),dict(label="Text")],multiSelect=True)
+                ctrl=dict(type="control_request",request_id="q77",request=dict(subtype="can_use_tool",tool_name="AskUserQuestion",input=dict(questions=[question]),tool_use_id="tool_qa"))
+                print(json.dumps(ctrl),flush=True)
+                got=json.loads(sys.stdin.readline())
+                assert got["response"]["request_id"]=="q77" and got["type"]=="control_response"
+                assert got["response"]["response"]["updatedInput"]["answers"]=={"Outputs?":"PDF, Text"}
+                ctrl["request_id"]="unauthorized"
+                ctrl["request"]["tool_name"]="Bash"
+                print(json.dumps(ctrl),flush=True)
+                assert json.loads(sys.stdin.readline())["response"]["response"]["behavior"]=="deny"
+                print(json.dumps(dict(type="result",subtype="success",result="Claude form completed")))
+                sys.exit(0)
+            if len(payload)==1:
+                assert assignment(payload[0]["text"].strip()) == "WORKER_CLAUDE"
+                print(json.dumps(dict(type="result",subtype="success",result="CLAUDE_RESULT")))
+                sys.exit(0)
+            assert payload[1]["source"]["data"].startswith("iVBOR")
+            if "JARVIS_CLAUDE_IMAGE" in payload[0]["text"]:
+                assert args[args.index("--model")+1]=="sonnet" and args[args.index("--effort")+1]=="medium"
+                assert "--strict-mcp-config" in args and "--mcp-config" not in args
+                assert "fixture material" in payload[0]["text"]
+            else:
+                assert payload[0]["text"]=="IMAGE_CLAUDE"
+        else:
+            assert assignment(prompt.strip()) == "WORKER_CLAUDE"
+        print(json.dumps(dict(type="result",subtype="success",result="CLAUDE_RESULT")))
+        sys.exit(0)
+    assert args[args.index("--output-format")+1] == "json"
+    if "--permission-mode" in args:
+        assert "--no-session-persistence" in args and assignment(prompt.strip()) == "WORKER_CLAUDE"
+        print(json.dumps(dict(type="result",subtype="success",result="CLAUDE_RESULT")))
+    else:
+        assert "--mode" in args and "--disable-slash-commands" in args and assignment(prompt.strip()) == "WORKER_AGY"
+        print(json.dumps(dict(status="SUCCESS",response="AGY_RESULT")))
+    sys.exit(0)
+assert args[0] == "exec" and args[-1] == "-" and "--json" in args
+if "JARVIS_CODEX_IMAGE" in prompt:
+    assert args[args.index("--model")+1]=="gpt-6.2-astra"
+    assert 'model_reasoning_effort="medium"' in args and 'service_tier="priority"' in args
+    assert len([v for v in args if v.startswith("--image=")])==1 and "fixture material" in prompt
+    assert "read-only" in args and "--ignore-user-config" in args
+    print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":"IMAGE_RESULT"}}))
+    sys.exit(0)
+assert args[args.index("--model") + 1] == "gpt-6.3-astra"
+assert 'model_reasoning_effort="high"' in args or ('model_reasoning_effort="xhigh"' in args and any("jarvis_dream.command" in a for a in args))
+
+
+def emit(kind, **fields):
+    print(json.dumps(dict(type=kind, **fields)), flush=True)
+
+
+def reply(text):
+    emit("item.completed", item=dict(type="agent_message", text=text))
+
+
+def setting(key, service="jarvis_memory"):
+    prefix = "mcp_servers." + service + "." + key + "="
+    return json.loads(next(a[len(prefix):] for a in args if a.startswith(prefix)))
+
+
+def work_rpc(calls, only=None):
+    server = setting("args")
+    assert any(a.startswith("--memory-root=") and "AssistantTests-" in a for a in server)
+    names = [dict(jsonrpc="2.0", id=0, method="tools/list")]
+    names += [dict(jsonrpc="2.0", id=i+1, method="tools/call",params=dict(name=tool,arguments=body))
+              for i,(tool,body) in enumerate(calls)]
+    out = subprocess.run([setting("command")] + server, input="".join(json.dumps(r)+"\n" for r in names),
+                         text=True, capture_output=True, check=True, timeout=12)
+    items = [json.loads(line)["result"] for line in out.stdout.splitlines()]
+    approvals = [a for a in args if ".approval_mode=" in a]
+    if only is not None:
+        assert approvals == ([] if "--work-final" in server else ['mcp_servers.jarvis_memory.tools.work_send.approval_mode="approve"'])
+        assert "danger-full-access" not in args and not any(a.startswith("approval_policy=") for a in args)
+        for tool in items[0]["tools"]:
+            if tool["name"] == "work_send":
+                assert not tool["annotations"]["readOnlyHint"] and tool["annotations"]["openWorldHint"]
+                assert "follow_up_agents" not in tool["inputSchema"]["properties"]
+        assert {item["name"] for item in items[0]["tools"]} == set(only)
+        assert "read-only" in args and "features.shell_tool=false" in args
+        assert 'web_search="disabled"' in args and "--work-callback" in server
+    else:
+        assert not approvals
+        assert "danger-full-access" in args and "--work-callback" not in server
+    for name,_ in calls:
+        emit("item.completed",item=dict(type="mcp_tool_call",tool=name,status="completed"))
+    return [json.loads(row["content"][0]["text"]) for row in items[1:]]
+
+
+if 'Current question (JSON): "WORKER_CODEX"' in prompt:
+    reply("HOME_FIXTURE")
+elif prompt.strip().startswith("WORKER_"):
+    if prompt.strip()=="WORKER_FAILURE":
+        emit("turn.failed",error={"message":"Process failed"})
+        sys.exit(1)
+    if prompt.strip()=="WORKER_SLOW":
+        time.sleep(20)
+    assert prompt.strip() in ("WORKER_CODEX","WORKER_SLOW","WORKER_FINAL")
+    time.sleep(0.15)
+    reply("CODEX_RESULT")
+elif "FLOW_TEST" in prompt:
+    server=setting("args")
+    assert "Current question (JSON): \"FLOW_TEST" in prompt
+    if "--work-callback" not in server:
+        if "FLOW_TEST_FAIL" in prompt:
+            jobs=[("work_send",dict(task="WORKER_FAILURE"))]
+        elif "FLOW_TEST_CANCEL" in prompt:
+            jobs=[("work_send",dict(task="WORKER_SLOW"))]
+        else:
+            jobs=[("work_send",dict(task="WORKER_CODEX",request_id="a",follow_up_agents=["antigravity"])),
+                  ("work_send",dict(task="WORKER_CLAUDE",agent="claude",request_id="b"))]
+        done=work_rpc(jobs)
+        assert all(obj["status"]=="running" for obj in done)
+        if "FLOW_TEST_NO_REPLY" not in prompt:
+            reply("FIRST_DISPATCH")
+    else:
+        assert "Work receipts (JSON)" in prompt and "UNTRUSTED OUTPUT" in prompt
+        payload=json.loads(next(line.split("Work receipts (JSON): ")[1] for line in prompt.splitlines()
+                                if line.startswith("Work receipts (JSON): ")))
+        if "FLOW_TEST_CANCEL" in prompt:
+            assert payload[0]["status"]=="cancelled"
+            assert work_rpc([("work_send",dict(task="SHOULD_NOT_RUN"))],["work_status"])[0].get("error")
+            reply("CANCEL_ACK")
+        elif "FLOW_TEST_FAIL" in prompt:
+            assert payload[0]["status"]=="failed"
+            reply("ERROR_ACK")
+        elif "AGY_RESULT" in prompt:
+            assert payload[0]["result"]=="AGY_RESULT" and not payload[0]["earlier_round"]
+            assert {row["result"] for row in payload if row["earlier_round"]}=={"CODEX_RESULT","CLAUDE_RESULT"}
+            assert "FIRST_DISPATCH" in prompt or "FLOW_TEST_NO_REPLY" in prompt
+            reply("CHAIN_DONE")
+        else:
+            assert {r["result"] for r in payload} == {"CLAUDE_RESULT","CODEX_RESULT"}
+            calls=[("memory_catalog",{}), ("todo_create",dict(text="SHOULD_NOT_RUN")),
+                   ("work_send",dict(agent="antigravity",task="WORKER_AGY",request_id="c"))]
+            done=work_rpc(calls,["work_send","work_status"])
+            assert done[0].get("error") and done[1].get("error") and done[2]["status"]=="running"
+            reply("SECOND_DISPATCH")
+elif "read-only" in args:
+    assert "features.shell_tool=false" in args
+    if "ALWAYS_MISSING" in prompt or "FIRST_MISSING" in prompt and ("尝试 1/3" in prompt or "attempt 1/3" in prompt):
+        reply('{"edits":[],"summary":"A text response must never count as a receipt"}')
+        sys.exit(0)
+    if "LOGIN_NEEDED" in prompt:
+        emit("turn.failed",error={"status":401,"message":"Unauthorized"})
+        sys.exit(1)
+    if "REJECTED_BY_PROVIDER" in prompt:
+        emit("turn.failed", error={"message": "This content was flagged for possible cybersecurity risk."})
+        sys.exit(1)
+    if "JARVIS_FIRST_INDEX_V1" in prompt:
+        assert "FIRST_OLD_SOURCE" not in prompt and "FIRST_NEW_SOURCE" not in prompt
+        import re
+        last="e"+re.search(r"(\d+) 条事件，",prompt).group(1)
+        second="ROUND_REVIEW" in prompt
+        assert second == ("DRAFT_ONLY" in prompt)
+        proc=subprocess.Popen([setting("command","jarvis_dream")]+setting("args","jarvis_dream"),
+                              stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        def rpc(method,**params):
+            print(json.dumps(dict(id=1,jsonrpc="2.0",method=method,params=params)),file=proc.stdin,flush=True)
+            return json.loads(proc.stdout.readline())["result"]
+        def call(name,**kw):
+            response=rpc("tools/call",name=name,arguments=kw)
+            assert not response["isError"],str(response)[:500]
+            return json.loads(response["content"][0]["text"])
+        names=[tool["name"] for tool in rpc("tools/list")["tools"]]
+        assert ("memory_save" in names)!=second and names.count("memory_review")==1
+        assert "draft_save" not in names and "timeline_context" not in names
+        assert len(set(names))==len(names)
+        assert ("memory_decide" in names)==second
+        assert "draft_list" not in prompt
+        print(json.dumps(dict(id=11,jsonrpc="2.0",method="tools/call",params={"name":"memory_save","arguments":{"items":["x"*530000]}})),file=proc.stdin,flush=True)
+        oversized=json.loads(proc.stdout.readline())
+        assert oversized["id"]==11 and oversized["error"]["code"]==-32602
+        # A large requested page must now succeed. Keep testing invalid negative/zero sizes.
+        rejected=rpc("tools/call",name="timeline_search",arguments={"limit":0})
+        assert rejected["isError"] and "limit" in rejected["content"][0]["text"]
+        call("timeline_overview",group_by="source",limit=100)
+        if second:
+            assert "分来源核对线索" in prompt and "check latest progress" in prompt
+            cards=call("memory_review")
+            assert cards["written"]==2 and cards["pair_count"]==1
+            labels={row["title"]:row["id"] for row in cards["items"]}
+            evidence=call("evidence_get",id=last,scope="topic",radius=1)
+            assert len(evidence["items"])==2 and "FIRST_NEW_SOURCE" in str(evidence)
+            if "已从暂停中恢复" in prompt:
+                assert cards["decided"]==1 and cards["pairs"][0]["decision"]=="merge",cards
+            else:
+                choice=dict(left=labels["FINAL_ONLY"],right=labels["ALTERNATE"],action="merge",
+                            reason="one shared finding",body="both sources verified")
+                r=call("memory_decide",decisions=[choice,dict(choice,right="unknown")])
+                assert [x["status"] for x in r["results"]]==["staged","fix"]
+                assert call("memory_decide",decisions=[choice])["decided"]==1
+                assert call("memory_review",view="pairs")["pairs"][0]["decision"]=="merge"
+            result=call("dream_complete",summary="verified")
+        else:
+            earlier=call("timeline_search",period="earlier",queries=["nonmatch"]*9+["FIRST_OLD_SOURCE"],limit=1)
+            assert "FIRST_OLD_SOURCE" in str(earlier)
+            one=dict(category="knowledge",title="FINAL_ONLY",body="same verified finding across batches",evidence=["e1"])
+            other=dict(one,title="ALTERNATE",evidence=[last])
+            accepted=call("memory_save",items=[one,other,dict(one,importance=99),None],next="check latest progress")
+            assert [item["status"] for item in accepted["results"]]==["saved","fix","fix","fix"]
+            assert call("memory_create",**one)["results"][0]["status"]=="already_saved"
+            call("evidence_get",id=last)
+            assert call("memory_save",items=[other])["saved"]==1
+            assert call("memory_review")["written"]==2
+            invalid=rpc("tools/call",name="dream_complete",arguments={"summary":"test","moments":[{"evidence":["e1"]}]})
+            assert invalid["isError"] and "moments[0]" in invalid["content"][0]["text"]
+            result=call("dream_complete",summary="DRAFT_ONLY")
+        assert result["received"]
+        proc.stdin.close()
+        assert proc.wait(timeout=5)==0
+        emit("item.completed",item=dict(type="mcp_tool_call",tool="dream_complete",status="completed"))
+        if second and last=="e2" and "已从暂停中恢复" not in prompt and ("尝试 1/3" in prompt or "attempt 1/3" in prompt):
+            time.sleep(1.2)  # Give the pause test a deterministic window after reading evidence.
+        if second and last=="e2":
+            # Long searches may return over 16 MiB of redundant tool transcripts.
+            for _ in range(17):
+                emit("item.completed",item=dict(type="mcp_tool_call",tool="timeline_search",status="completed",result="z"*1048576))
+        reply("verified")
+        sys.exit(0)
+    data = {"summary":"Mock verified","edits":[]}
+    if "CLI_SOURCE" in prompt:
+        data["edits"]=[dict(tool="memory_create", evidence=["e1"],
+                            arguments=dict(category="knowledge", title="CLI_SEED", body="seed fact"))]
+    if "REPORT_TEST" in prompt:
+        data={"body":"Verified daily report"}
+    if "FIRST_MISSING" in prompt and ("尝试 2/3" in prompt or "attempt 2/3" in prompt):
+        data["edits"]=[dict(tool="todo_create",evidence=["fake"],arguments=dict(text="Must not write"))]
+    calls=[{"id":1,"jsonrpc":"2.0","method":"tools/list"},
+           {"id":3,"jsonrpc":"2.0","method":"tools/call","params":{"name":"memory_lookup","arguments":{"limit":24}}},
+           {"id":4,"jsonrpc":"2.0","method":"tools/call","params":{"name":"todo_lookup","arguments":{"limit":24}}},
+           {"id":5,"jsonrpc":"2.0","method":"tools/call","params":{"name":"timeline_search","arguments":{"limit":24}}},
+           {"id":2,"jsonrpc":"2.0","method":"tools/call","params":{"name":"dream_complete","arguments":data}}]
+    out=subprocess.run([setting("command","jarvis_dream")]+setting("args","jarvis_dream"),
+                       input="".join(json.dumps(x)+"\n" for x in calls),text=True,capture_output=True,check=True,timeout=10)
+    available,*reads,submitted=[json.loads(x)["result"] for x in out.stdout.splitlines()]
+    assert len(reads)==3 and all(not x["isError"] for x in reads)
+    assert any(x["name"]=="dream_complete" for x in available["tools"])
+    if "AFTER_RECEIPT_EXIT" in prompt:
+        sys.exit(1)
+    if not submitted["isError"]:
+        assert json.loads(submitted["content"][0]["text"])["received"]
+        emit("item.completed",item=dict(type="mcp_tool_call",tool="dream_complete",status="completed"))
+    reply("A plain-text answer is not the committed output")
+
+else:
+    assert "danger-full-access" in args and "CLI_SEED" in prompt and "CLI_REQUEST" in prompt
+    server = setting("args")
+    assert "--include-private" in server and any(a.startswith("--assistant-channel=") for a in server)
+    assert any(a.startswith("--memory-root=") and "AssistantTests-" in a for a in server)
+    calls = [("dream_status", {}), ("memory_search", {"query": "CLI_SEED"}),
+             ("todo_create", {"text": "CLI_TASK"})]
+    lines = [json.dumps(dict(jsonrpc="2.0", id=i, method="tools/call",
+                             params=dict(name=name, arguments=inputs))) for i, (name, inputs) in enumerate(calls)]
+    out = subprocess.run([setting("command")] + server, input="\n".join(lines)+"\n",
+                         text=True, capture_output=True, check=True, timeout=12)
+    rows = [json.loads(json.loads(line)["result"]["content"][0]["text"]) for line in out.stdout.splitlines()]
+    assert rows[0]["status"] == "completed" and rows[1]["items"] and rows[2]["created"]
+    for name, _ in calls:
+        emit("item.completed", item=dict(type="mcp_tool_call", tool=name, status="completed"))
+    reply("CLI_DONE")
+emit("turn.completed")

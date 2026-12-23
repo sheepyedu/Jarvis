@@ -1,0 +1,96 @@
+import Foundation
+import SwiftUI
+
+@MainActor func checkDesk(_ app: JarvisStore, _ library: MemoryStore) throws {
+    let file = app.home.appendingPathComponent("desk-v1.json")
+    let perms = try FileManager.default.attributesOfItem(atPath: file.path)
+    precondition(perms[.posixPermissions] as? Int == 0o600)
+    let backup = app.desk.todos[0]
+    var item = backup
+    item.finished = Date()
+    app.persist(item)
+    let after = JarvisStore(dataFolder: app.home)
+    precondition(after.desk.todos.count == 1 && after.desk.todos[0].finished != nil)
+    app.handoff("Replacement")
+    precondition(app.workApproval == "Replacement" && app.workDraft == "Review this plan")
+    precondition(library.add(title: "Project Orion", body: "Orion status", category: .projects))
+    precondition(library.add(title: "Orion private", body: "Hidden", category: .life))
+    let matches = library.matching("Orion")
+    precondition(matches.count == 1 && matches[0].title == "Project Orion")
+    app.ask("Plan Orion", memoryID: matches[0].id)
+    precondition(
+        app.composing && app.mode == .chat && app.section == .jarvis && app.chosen == [matches[0].id]
+            && app.pending == nil)
+    let data = Data("unreadable-test".utf8)
+    try data.write(to: file)
+    let broken = JarvisStore(dataFolder: app.home)
+    precondition(broken.storageProblem)
+    broken.persist(item)
+    let following = try Data(contentsOf: file)
+    precondition(data == following)
+    let account = try JSONSerialization.data(withJSONObject: [
+        "id": 2, "result": ["account": ["type": "chatgpt", "planType": "pro"]],
+    ])
+    precondition(WorkBridge.codexAccount(account).signedIn == true)
+    for (agent, raw) in [
+        (WorkAgent.codex, #"{"type":"item.completed","item":{"type":"agent_message","text":"OK"}}"#),
+        (.claude, #"{"result":"OK"}"#), (.antigravity, #"{"response":"OK"}"#),
+    ] {
+        let result = try WorkBridge.response(Data(raw.utf8), agent: agent)
+        precondition(result == "OK")
+    }
+    checkWorkAccess()
+    precondition(ConnectorInfo.catalog.count == 19)
+    for en in [false, true] {
+        let sample = MemoryPreview.records(en)
+        precondition(sample.filter { $0.category == .people }.count == 8)
+        precondition(sample.filter { $0.category == .people && $0.circle == .friends }.count == 5)
+        precondition(sample.filter { $0.category == .people && $0.circle == .family }.count == 3)
+        precondition(Set(sample.map(\.id)).count == sample.count)
+        precondition(!library.records.contains(where: { entry in sample.contains(where: { $0.id == entry.id }) }))
+    }
+}
+
+@MainActor func checkWorkAccess() {
+    let suite = "local.jarvis.access.check." + UUID().uuidString
+    let scratch = UserDefaults(suiteName: suite)!
+    defer { scratch.removePersistentDomain(forName: suite) }
+    let work = WorkSession(defaults: scratch)
+    for agent in WorkAgent.allCases {
+        work.update(agent: agent, directory: nil)
+        precondition(work.access == .full)
+        let args = WorkBridge.arguments(agent, access: work.access)
+        let safe = WorkBridge.arguments(agent, access: .restricted)
+        let assistant = WorkBridge.arguments(agent, access: .full, assistant: true)
+        let marker: String
+        switch agent {
+        case .codex:
+            marker = "danger-full-access"
+            precondition(args.contains("approval_policy=\"never\"") && safe.contains("read-only"))
+            precondition(assistant.contains("read-only") && assistant.contains("--ignore-user-config"))
+            precondition(WorkBridge.arguments(.codex, access: .workspace).contains("workspace-write"))
+        case .antigravity:
+            marker = "--dangerously-skip-permissions"
+            precondition(args.contains("auto") && !args.contains("--sandbox") && safe.contains("--sandbox"))
+            precondition(agent.label(false) == "Antigravity")
+        case .claude:
+            marker = "bypassPermissions"
+            precondition(!args.contains("--tools") && safe.contains("Read,Grep,Glob,AskUserQuestion"))
+        }
+        precondition(args.contains(marker) && !safe.contains(marker) && !assistant.contains(marker))
+        precondition(
+            agent.loginArguments.allSatisfy { $0 != marker } && work.access.flags(for: agent).contains(marker))
+        work.active = true
+        work.access = .restricted
+        precondition(work.access == .full)
+        work.active = false
+        work.access = .restricted
+        precondition(work.access == .restricted)
+    }
+    let reloaded = WorkSession(defaults: scratch)
+    for agent in WorkAgent.allCases {
+        reloaded.update(agent: agent, directory: nil)
+        precondition(reloaded.access == .restricted)
+    }
+    print("Work access and isolation passed for all three providers")
+}

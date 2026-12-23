@@ -1,0 +1,236 @@
+import AppKit
+import SwiftUI
+
+/// Small local lexer for display. Does not evaluate code or fetch grammars.
+/// Keep the original source for copying, even when rendering is folded.
+enum WorkCodeColors {
+    private static let words: Set<String> = Set(
+        """
+        actor as async await break case catch class const continue def default defer delete do else enum export extension
+        false final finally for from func function guard if implements import in init interface is lambda let new nil
+        nonisolated null of private protocol public return self static struct switch this throw throws true try type
+        typealias undefined var void when where while with yield and or not pass none end then fi done echo select
+        insert update into values join limit order by table create distinct inner outer left right group having
+        """.split(whereSeparator: \.isWhitespace).map(String.init))
+    private static let ordinary = try? NSRegularExpression(
+        pattern:
+            #"(?m)//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`|#?[a-zA-Z_]\w*|\b(?:0x[0-9a-fA-F]+|\d+\.?\d*)\b"#
+    )
+    private static let shell = try? NSRegularExpression(
+        pattern: #"(?m)#[^\n]*|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|\$\w+|[a-zA-Z_]\w*|\b\d+\b"#)
+    private static let markup = try? NSRegularExpression(
+        pattern: #"<!--[\s\S]*?-->|</?[a-zA-Z][\w:-]*|[a-zA-Z-]+(?=\s*=)|"[^"]*"|'[^']*'|/?>"#)
+    private static let sql = try? NSRegularExpression(
+        pattern: #"--[^\n]*|/\*[\s\S]*?\*/|"[^"]*"|'[^']*'|[a-zA-Z_]\w*|\b\d+\b"#)
+
+    static func colorize(_ code: String, language: String, dark: Bool = false) -> AttributedString {
+        let scanner: NSRegularExpression?
+        switch language {
+        case "yaml", "yml", "toml", "sh", "bash", "zsh", "shell", "python", "py", "ruby", "rb":
+            scanner = shell
+        case "html", "htm", "xml", "svg", "text/html": scanner = markup
+        case "sql", "sqlite", "postgresql": scanner = sql
+        case "js", "javascript", "jsx", "ts", "tsx", "typescript", "swift", "java", "c", "cpp", "c++",
+            "cs", "rust", "rs", "go",
+            "css", "json", "jsonc", "kotlin", "dart", "php":
+            scanner = ordinary
+        default: scanner = nil
+        }
+        guard let scanner, code.utf8.count < 64 * 1024 else { return AttributedString(code) }
+        func color(_ light: Int, _ night: Int) -> NSColor {
+            let rgb = dark ? night : light
+            return NSColor(
+                srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+        let keyword = color(0x7935B9, 0xDE9DFE)
+        let string = color(0x006C58, 0x75D6BE)
+        let number = color(0x9F4812, 0xFDB781)
+        let name = color(0x165DAB, 0x8AB8FF)
+        let comment = color(0x616C7E, 0xABB6C6)
+        let source = code as NSString
+        let rich = NSMutableAttributedString(string: code)
+        var count = 0
+        scanner.enumerateMatches(in: code, range: NSRange(location: 0, length: source.length)) {
+            match, _, stop in
+            guard let range = match?.range else { return }
+            count += 1
+            if count > 3000 {
+                stop.pointee = true
+                return
+            }
+            let token = source.substring(with: range)
+            guard let char = token.first else { return }
+            let ink: NSColor
+            if ["//", "/*", "<!--", "--"].contains(where: token.hasPrefix)
+                || (char == "#" && scanner === shell)
+            {
+                ink = comment
+            } else if "\"'`".contains(char) {
+                ink = string
+            } else if char.isNumber {
+                ink = number
+            } else if scanner === markup {
+                ink = (char == "<" || token.hasSuffix(">")) ? keyword : name
+            } else if words.contains(token.lowercased()) {
+                ink = keyword
+            } else if char.isUppercase || char == "$" {
+                ink = name
+            } else {
+                return
+            }
+            rich.addAttribute(.foregroundColor, value: ink, range: range)
+        }
+        return (try? AttributedString(rich, including: \.appKit)) ?? AttributedString(code)
+    }
+}
+
+struct WorkCopy: View {
+    let text: String
+    let title: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            let board = NSPasteboard.general
+            board.clearContents()
+            copied = board.setString(text, forType: .string)
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .frame(width: 22, height: 21).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(copied ? Color.green : Color.secondary)
+        .help(title)
+        .accessibilityLabel(title)
+        .task(id: copied) {
+            guard copied else { return }
+            do { try await Task.sleep(for: .milliseconds(1400)) } catch { return }
+            copied = false
+        }
+    }
+}
+
+struct WorkCodePanel: View {
+    let snippet: WorkMarkdown.Snippet
+    let english: Bool
+    @State private var preview = false
+    @State private var enlarged = false
+    @State private var expanded = false
+    @State private var wrapped = false
+    @State private var textSize: CGFloat = 13
+    @Environment(\.transcriptQuote) private var quote
+    @State private var visible = false
+    @Environment(\.colorScheme) private var scheme
+
+    private var sourceControls: some View {
+        HStack(spacing:8) {
+            let label = wrapped ? (english ? "Disable line wrap" : "取消自动换行") : (english ? "Wrap lines" : "自动换行")
+            Button { wrapped.toggle() } label: {
+                Image(systemName:"return").frame(width:20,height:20)
+                    .foregroundStyle(wrapped ? Color.accentColor : Color.secondary)
+            }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+            Menu {
+                if let quote {
+                    Button(english ? "Quote code in draft" : "引用代码到草稿") { quote(snippet.code) }
+                    Divider()
+                }
+                Button(english ? "Larger text" : "增大字号") { textSize += 2 }.disabled(textSize >= 23)
+                Button(english ? "Smaller text" : "减小字号") { textSize -= 2 }.disabled(textSize <= 11)
+                Button(english ? "Reset text size" : "恢复默认字号") { textSize = 13 }.disabled(textSize == 13)
+            } label: {
+                Image(systemName:"ellipsis.circle")
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help(english ? "Code actions" : "代码操作")
+        }
+    }
+
+    let streaming: Bool
+    init(snippet: WorkMarkdown.Snippet, english: Bool, showPreview: Bool, streaming: Bool = false) {
+        self.streaming = streaming
+        self.snippet = snippet
+        self.english = english
+        _preview = State(initialValue: showPreview)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let raw = snippet.code
+        let supportsPreview = snippet.supportsPreview && !streaming
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: snippet.html ? "globe" : "chevron.left.forwardslash.chevron.right")
+                    .foregroundStyle(.secondary)
+                Text(snippet.language.isEmpty ? (english ? "Code" : "代码") : snippet.language.uppercased())
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .lineLimit(1).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                if snippet.html && !snippet.closed {
+                    Text(english ? "Missing closing fence" : "代码围栏未闭合").font(.caption).foregroundStyle(.secondary)
+                } else if supportsPreview {
+                    Button {
+                        preview.toggle()
+                    } label: {
+                        Label(
+                            preview ? (english ? "Source" : "源码") : (english ? "Preview" : "预览"),
+                            systemImage: preview ? "chevron.left.forwardslash.chevron.right" : "eye"
+                        )
+                        .font(.callout.weight(.medium)).fixedSize()
+                    }.buttonStyle(.borderless)
+                    Button {
+                        enlarged = true
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .frame(width: 20, height: 20).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(english ? "Large preview" : "放大预览")
+                }
+                if !streaming && !(preview && supportsPreview) { sourceControls }
+                WorkCopy(text: raw, title: english ? "Copy code" : "复制代码")
+            }.padding(.horizontal, 12).frame(height: 36)
+                .background(.primary.opacity(0.035))
+            Divider()
+            if preview && supportsPreview {
+                Group {
+                    if visible { WorkPreview(html: raw) } else { Color.clear }
+                }.frame(height: 332)
+                Divider()
+                Text(WorkPreview.note(english))
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 9)
+            } else {
+                let lines = raw.split(separator: "\n", maxSplits: 24, omittingEmptySubsequences: false)
+                let fold =
+                    (!streaming || raw.utf8.count > 32768) && lines.count > 24 && !(lines.last?.isEmpty ?? true)
+                let display =
+                    fold && !expanded
+                    ? lines.prefix(24).joined(separator: "\n")
+                    : (raw.last == "\n" ? String(raw.dropLast()) : raw)
+                let source = Text(WorkCodeColors.colorize(display, language: snippet.language, dark: scheme == .dark))
+                    .font(.system(size: textSize, design: .monospaced)).lineSpacing(4)
+                    .fixedSize(horizontal: !wrapped, vertical: true)
+                    .textSelection(.enabled).padding(14)
+                if wrapped {
+                    source.frame(maxWidth:.infinity,alignment:.leading)
+                } else {
+                    ScrollView(.horizontal) { source }
+                }
+                if fold {
+                    Divider()
+                    Button {
+                        expanded.toggle()
+                    } label: {
+                        Label(
+                            expanded ? (english ? "Collapse" : "收起代码") : (english ? "Show all code" : "展开全部代码"),
+                            systemImage: expanded ? "chevron.up" : "chevron.down"
+                        )
+                        .font(.callout).padding(.horizontal, 14).padding(.vertical, 9)
+                    }.buttonStyle(.borderless)
+                }
+            }
+        }
+        .background(scheme == .dark ? Color.white.opacity(0.047) : Color.primary.opacity(0.03))
+        .clipShape(shape).overlay(shape.strokeBorder(.primary.opacity(0.09)))
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+        .sheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english) }
+    }
+}

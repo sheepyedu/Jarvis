@@ -1,0 +1,6 @@
+"NSCalendarsFullAccessUsageDescription" = "Jarvis reads events from calendars you select, including titles, locations and times. It does not change or delete events.";
+"NSDocumentsFolderUsageDescription" = "Jarvis needs access to the documents and work folders you select.";
+"NSDesktopFolderUsageDescription" = "Jarvis needs access to the files and work folders you select on your desktop.";
+
+"NSRemindersFullAccessUsageDescription" = "Read reminders, notes and due dates from selected lists.";
+"NSAppleEventsUsageDescription" = "Read unlocked notes in selected folders.";

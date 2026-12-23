@@ -1,0 +1,6 @@
+"NSCalendarsFullAccessUsageDescription" = "Jarvis 仅读取你选择的日历、标题、地点和时间，用于整理日程。不会写入或删除日程。";
+"NSDocumentsFolderUsageDescription" = "Jarvis 在你选择文件或工作目录时访问其中的资料。";
+"NSDesktopFolderUsageDescription" = "Jarvis 读取你选定的桌面文件和工作目录。";
+
+"NSRemindersFullAccessUsageDescription" = "读取所选列表中的提醒、说明和截止时间。";
+"NSAppleEventsUsageDescription" = "读取所选文件夹内未加锁的备忘录。";

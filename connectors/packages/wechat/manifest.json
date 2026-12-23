@@ -1,0 +1,12 @@
+{
+  "format": "jarvis.connector.package.v1",
+  "id": "wechat",
+  "version": "1.0.0",
+  "name": "微信",
+  "adapter": "wechat.readonly.v1",
+  "sources": ["chatlab-json", "authorized-local-snapshot"],
+  "permissions": ["read-selected-file", "optional-local-reader"],
+  "autoSync": false,
+  "send": false,
+  "aiTracking": false
+}

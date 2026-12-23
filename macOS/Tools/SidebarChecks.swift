@@ -1,0 +1,78 @@
+import Foundation
+
+@MainActor func checkSidebar(at test: URL) throws {
+    let suite = "local.jarvis.sidebar.check." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
+    let original = SidebarLayout()
+    precondition(
+        main.sidebar == original && original.visible.count == 4 && !original.visible.contains(.topic(.people)))
+    precondition(SidebarLayout(ids: ["missing", "work"]) == original)
+    precondition(
+        SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
+    main.navigate(.topic(.people))
+    precondition(
+        main.section == .memory && main.memoryCategory == .people && main.sidebarSelection == .page(.memory)
+            && main.memoryCategory?.displaysGraph == true && main.focusedTopic == nil)
+    for type in MemoryCategory.allCases {
+        main.filterLibrary(type)
+        main.sidebar.toggle(.topic(type))
+        precondition(main.focusedTopic == nil && main.sidebarSelection == .page(.memory))
+        main.navigate(.topic(type))
+        precondition(main.memoryCategory == type && main.focusedTopic == type && main.sidebarSelection == .topic(type))
+        precondition(type.displaysGraph == (type == .people))
+    }
+    precondition(main.sidebar.visible.count == 9)
+    for type in MemoryCategory.allCases {
+        main.navigate(.topic(type))
+        precondition(main.focusedTopic == type)
+        main.navigate(.page(.memory))
+        precondition(main.focusedTopic == nil && main.memoryCategory == nil)
+        main.filterLibrary(type)
+        precondition(main.focusedTopic == nil && main.memoryCategory == type && main.sidebarSelection == .page(.memory))
+        main.navigate(.topic(type))
+        var layout = main.sidebar
+        layout.toggle(.topic(type))
+        main.applySidebar(layout)
+        precondition(main.focusedTopic == nil && main.memoryCategory == type && main.sidebarSelection == .page(.memory))
+        layout.toggle(.topic(type))
+        main.applySidebar(layout)
+        precondition(main.focusedTopic == nil)
+    }
+    main.sidebar.move(.topic(.knowledge), to: 0)
+    main.sidebar.toggle(.page(.connectors))
+    main.sidebar.toggle(.page(.jarvis))
+    precondition(main.sidebar.visible.first == .topic(.knowledge) && main.sidebar.visible.contains(.page(.jarvis)))
+    let loaded = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
+    precondition(main.sidebar == loaded.sidebar)
+    loaded.sidebar = original
+    precondition(JarvisStore(dataFolder: test, sidebarDefaults: defaults).sidebar == original)
+    main.navigate(.page(.memory))
+    precondition(main.memoryCategory == nil && main.sidebarSelection == .page(.memory))
+    for en in [true, false] {
+        let sample = MemoryPreview.records(en)
+        let info = MemorySummary.index(sample)
+        for row in sample {
+            precondition((info.links[row.id] ?? 0) == row.related(in: sample).count)
+            precondition(info.counts[row.category] == sample.filter { $0.category == row.category }.count)
+        }
+    }
+    let sample = MemoryPreview.records(false)
+    var pool: [MemoryRecord] = []
+    for i in 0..<1200 {
+        var row = sample[i % sample.count]
+        row.id = UUID()
+        row.links = Array(pool.suffix(4).map(\.id))
+        pool.append(row)
+    }
+    let before = Date()
+    let expected = pool.map { $0.related(in: pool).count }
+    let start = Date()
+    let info = MemorySummary.index(pool)
+    let elapsed = Date().timeIntervalSince(start)
+    precondition(pool.map { info.links[$0.id] ?? 0 } == expected)
+    print(
+        "Sidebar layout, routing, persistence, reset and counts passed. 1200 records, all link counts before/after (ms):",
+        start.timeIntervalSince(before) * 1000, elapsed * 1000)
+}
