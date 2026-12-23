@@ -16,22 +16,142 @@
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>In motion before you ask.</strong> Jarvis is a native macOS proactive assistant that connects your scattered messages, emails, calendars, notes, meetings, and coding sessions. In the background, <strong>Dreaming</strong> organizes people, projects, and commitments into editable local memory — and hands concrete work straight to your <strong>Work</strong> multi-agent workspace.
+  <strong>Before you even ask.</strong> Most AI waits for a prompt. When your day moves fast, Jarvis has already connected your context, digested what happened, prioritized your to-dos — and with one click, hands work straight to collaborating agents to ship a finished result.
 </p>
 
 <p align="center">
   <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0"><strong>Download 1.0 ↗</strong></a>　·　
-  <a href="#how-to-install-jarvis">Install</a>　·　
-  <a href="#highlights">Highlights</a>　·　
-  <a href="#dreaming">Dreaming</a>　·　
-  <a href="#work">Work</a>　·　
+  <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
-  <a href="#build-from-source">Build</a>　·　
-  <a href="LICENSE">MIT</a>
+  <a href="#native-audio--video">Native Audio</a>　·　
+  <a href="#dreaming">Dreaming</a>　·　
+  <a href="#to-dos--work">To-dos &amp; Work</a>　·　
+  <a href="#daily--weekly-review">Review</a>　·　
+  <a href="#how-to-install-jarvis">Install</a>　·　
+  <a href="#build-from-source">Build</a>
 </p>
 
 > [!IMPORTANT]
 > **Apple Silicon Mac (macOS 26+) only.** Jarvis uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
+
+## Why Jarvis
+
+| Capability | What sets it apart |
+| :--- | :--- |
+| **Proactive before you ask** | Never set a manual reminder. Jarvis catches deadlines straight from your mail and chats and surfaces timely alerts automatically. |
+| **All-in-one connectors** | WeChat local bridge, Feishu, Gmail, Notion, GitHub, Calendar, meetings, browser history, and Codex / Claude sessions — unified in one place. |
+| **Native audio &amp; video (Astra 6.3)** | Listens directly to raw audio for tone, hesitation, and fleeting ideas — not just rigid transcripts — and files insights straight into your projects. |
+| **Background Dreaming &amp; living memory** | Every 2 hours, Jarvis quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
+| **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
+| **Daily &amp; weekly review** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
+
+## Ahead Before You Ask
+
+Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Jarvis pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and WeChat while proactively flagging a supplier contract due at 5 PM today.
+
+[![Jarvis pulls cross-source blockers together while flagging a contract due today](docs/assets/en-chat.png)](docs/assets/en-chat.png)
+
+| Use case | Try asking |
+| :--- | :--- |
+| **Unblock a review** | “Before tomorrow’s mobile redesign review, who’s still blocking us? Flag anything unconfirmed.” |
+| **Reconcile memory** | “Do these two notes on the purchasing budget conflict? Show me the differences before merging.” |
+| **Scheduled briefings** | “Every weekday at 9 AM, list everything waiting on someone else in priority order.” |
+| **Ship straight away** | “Build this week’s order dashboard as HTML, and have a second agent independently verify the total.” |
+
+## Connectors
+
+Everything you work in, connected once. Control sync scope per source and configure multiple accounts independently.
+
+[![Jarvis Dark Mode connectors list syncing Feishu, Notion, Gmail, GitHub, and Just Press Record](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
+
+| Source family | Examples |
+| :--- | :--- |
+| Mail &amp; planning | Gmail, IMAP, EML files, Calendar, Reminders |
+| Notes &amp; collaboration | Apple Notes, Notion, Feishu, GitHub |
+| Messages &amp; meetings | Messages, WhatsApp, Just Press Record, Zoom, Tencent Meeting |
+| Local activity | Browser history, app usage, X archive |
+| Agent sessions | Codex, Claude, Antigravity, Orca |
+| Weather | Apple Weather via Shortcuts or a configured forecast source |
+| Downloadable extensions | WeChat local bridge &amp; exports, Google Workspace, Microsoft Teams, Linear, Slack |
+
+[Browse all bilingual setup guides →](connectors/CONNECTORS.md)　·　[Example snapshot template](macOS/Examples/reading-log.json)
+
+## Native Audio &amp; Video
+
+The best ideas rarely start in a doc. Powered by **Astra 6.3**, Jarvis listens directly to original audio — catching tone, pauses, and passing sparks during lunch breaks or meetings — then files them automatically into the right project.
+
+[![Astra 6.3 listening directly to lunch-break audio and auto-filing an idea into Kitchen Prep](docs/assets/en-audio.png)](docs/assets/en-audio.png)
+
+- **Hears tone, not just text** — understands hesitation, emphasis, and excitement straight from raw audio.
+- **Auto-filed to active projects** — a passing remark about rainy-day hot soup automatically lands inside **Kitchen Prep** alongside linked context.
+- **Built for real workflows** — works seamlessly with Just Press Record memos, Zoom, and Tencent Meeting audio/video.
+
+## Dreaming
+
+While you focus on your work, Jarvis dreams in the background — turning scattered chats, emails, memos, and commits into connected long-term memory.
+
+![How Jarvis Works: Connectors → Local Index → Background Dreaming → Memory, To-do & Multi-Agent Work](docs/assets/en-architecture.png)
+
+| Stage | What happens |
+| :--- | :--- |
+| **First Dream** | Indexes records within your selected scope on a unified timeline, highlights recent activity, and links related people, projects, and events. |
+| **Draft and verify** | Saves cards in batches, then runs a verification pass to check evidence, deduplicate, and reconcile conflicting details. |
+| **Ongoing sync** | Runs every two hours by default (adjustable in Dreaming). Missed intervals catch up cleanly when you return. |
+| **Daily &amp; weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
+
+### Not folders. People &amp; living projects.
+
+Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/en-people.png"><img src="docs/assets/en-people.png" alt="Dark Mode people constellation map centered on the user"></a></td>
+<td width="50%"><a href="docs/assets/en-projects.png"><img src="docs/assets/en-projects.png" alt="Projects view showing Mobile Redesign and Kitchen Prep linked to tasks"></a></td>
+</tr>
+<tr><td><strong>People map</strong> · Re-enter any thread from a person</td><td><strong>Project threads</strong> · Owners &amp; blockers at a glance</td></tr>
+</table>
+
+## To-dos &amp; Work
+
+A real assistant doesn’t stop at a checklist. Jarvis lines up what matters today in priority order — **tap the paper plane** to dispatch any task straight into **Work** with its context intact.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Dark Mode to-do list prioritized for today with paper-plane handoff buttons"></a></td>
+<td width="50%"><a href="docs/assets/en-handoff.png"><img src="docs/assets/en-handoff.png" alt="One-click task handoff sheet with Add to-do, Review today, and Hand off to Work actions"></a></td>
+</tr>
+<tr><td><strong>Prioritized to-dos</strong> · What can’t slip, in order</td><td><strong>One-click handoff</strong> · Straight into Work</td></tr>
+</table>
+
+### One builds. One audits. In sync.
+
+Inside **Work**, **Codex** builds this week’s HTML order dashboard while **Claude Code** independently audits `orders.csv` side by side — syncing through the **Shared Board** so what lands in front of you is a verified deliverable, not a rough draft.
+
+[![Work split-pane multi-agent collaboration: Codex builds the 1,248-order dashboard while Claude Code audits orders.csv](docs/assets/en-work.png)](docs/assets/en-work.png)
+
+- **Chat, Terminal &amp; Desktop views** — follow progress conversationally, watch live terminal output, or hand off to desktop apps.
+- **2- or 3-pane split views** — run multiple agents and terminals side by side with resizable dividers.
+- **Collaboration groups &amp; shared board** — linked sessions exchange updates and verification receipts in real time.
+- **Scoped memory controls** — choose **Work**, **Work &amp; life**, **Selected connectors**, or **Off** per thread, separate from file and terminal permissions.
+
+## Daily &amp; Weekly Review
+
+End every evening knowing what moved, and every weekend seeing how far you came — with hourly cross-source heatmaps, completed tasks, daily notes, and automatic reports kept privately on your Mac.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/en-review.png"><img src="docs/assets/en-review.png" alt="24-hour cross-source activity heatmap, completed tasks, and daily note"></a></td>
+<td width="50%"><a href="docs/assets/en-brief.png"><img src="docs/assets/en-brief.png" alt="Daily brief and weekly reports history generated automatically at 10 PM"></a></td>
+</tr>
+<tr><td><strong>Daily rhythm</strong> · 24-hour cross-source heatmap</td><td><strong>Daily &amp; weekly briefs</strong> · Auto-generated at 10 PM</td></tr>
+</table>
+
+### Local-first &amp; privacy
+
+- **Your memory store and indexes live locally on your Mac**, ready to inspect, edit, or delete anytime.
+- **Per-source scope controls** decide exactly which accounts, folders, or records each connector reads.
+- **Work memory stays cleanly separated** — private and frozen cards never leak into Work memory tools.
+- **Independent permissions** for files, terminal access, and connectors let you turn access on or off at will.
 
 ## How to Install Jarvis
 
@@ -45,7 +165,7 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 
 - **Option 1 — System Settings (GUI)**
   1. Double-click `Jarvis.app` once and dismiss the dialog (**Done / OK**).
-  2. Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
+  2. Open **System Settings → Privacy &amp; Security** and scroll down to the **Security** section.
   3. Click **Open Anyway** next to Jarvis, then confirm with Touch ID or your password.
 
 - **Option 2 — One-line Terminal command (fastest, also fixes the "damaged" prompt — works from any folder)**
@@ -62,97 +182,8 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 ### 3. Connect Codex CLI and start your first Dream
 
 1. Make sure **Codex CLI** is installed and signed in on your Mac (an active **Codex subscription** is recommended).
-2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Calendar, Gmail, or WeChat).
+2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or WeChat).
 3. Start your first **Dreaming** run. Within minutes, browse the organized cards in **Memory** and refine anything directly in conversation.
-
-## Highlights
-
-The exhibition floor plan lives in Notion. The photographer rotated two prints in an email. The opening time is buried in a meeting transcript. Ask Jarvis what still needs attention before Saturday and see every update stitched together — down to the two frames left of the entrance.
-
-[![Jarvis turns scattered exhibition notes into an opening checklist with times and owners](docs/assets/en-chat.png)](docs/assets/en-chat.png)
-
-| In Jarvis | Try asking |
-| :--- | :--- |
-| **Chat** | “What changed after the last walkthrough? Flag anything we haven’t confirmed.” |
-| **Memory** | “Do these two notes describe the same exhibition? Show me the differences before merging.” |
-| **To-do** | “Every weekday at 9, tell me which opening tasks are still waiting on someone.” |
-| **Work** | “Check the gallery site for missing descriptions. Report the filenames before making edits.” |
-
-## Dreaming
-
-**Dreaming** is the background engine that continuously revisits your chosen sources. A new deadline in a chat automatically links to the right project, updates your to-do list, and primes your next conversation before you even open it.
-
-![How Jarvis Works: Connectors → Local Index → Background Dreaming → Memory, To-do & Multi-Agent Work](docs/assets/en-architecture.png)
-
-| Stage | What happens |
-| :--- | :--- |
-| **First Dream** | Indexes records within your selected scope on a unified timeline, highlights recent activity, and links related people, projects, and events. |
-| **Draft and verify** | Saves cards in batches, then runs a verification pass to check evidence, deduplicate, and reconcile conflicting details. |
-| **Ongoing sync** | Runs every two hours by default (adjustable in Dreaming). Missed intervals catch up cleanly when you return. |
-| **Daily & weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
-
-### Editable memory & people map
-
-Browse **People, Projects, Tasks, Knowledge, and Life**. Open any card to trace its links or correct details right in chat. Forget a project name? Jump into the **People** map and work backward from anyone involved.
-
-<table>
-<tr>
-<td width="50%"><a href="docs/assets/en-memory.png"><img src="docs/assets/en-memory.png" alt="Memory overview with five editable categories and a conversation field"></a></td>
-<td width="50%"><a href="docs/assets/en-people.png"><img src="docs/assets/en-people.png" alt="People map with contacts around the current user"></a></td>
-</tr>
-<tr><td><strong>Memory</strong> · See what changed at a glance</td><td><strong>People</strong> · Re-enter any relationship thread</td></tr>
-</table>
-
-### Proactive to-dos & daily review
-
-Create one-off reminders or recurring briefings in plain language. Open **Auto-archive** to inspect tasks Jarvis marked complete. At night, open **Review** for your hourly activity heatmap across sources and jot down a quick daily note.
-
-<table>
-<tr>
-<td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Tasks, due dates, schedules and shortcuts to send a task to chat"></a></td>
-<td width="50%"><a href="docs/assets/en-review.png"><img src="docs/assets/en-review.png" alt="Hourly activity, completed tasks and a daily note"></a></td>
-</tr>
-<tr><td><strong>To-do</strong> · Line up next steps &amp; briefings</td><td><strong>Review</strong> · Replay the rhythm of your day</td></tr>
-</table>
-
-## Work
-
-Dispatch a task straight from Jarvis or open a fresh **Work** thread. Pick a working directory, scope its memory access, and let multiple agents collaborate side by side.
-
-[![Work multi-agent workspace](docs/assets/en-work.png)](docs/assets/en-work.png)
-
-- **Chat, Terminal & Desktop views** — follow progress conversationally, watch live terminal output, or hand off to desktop apps.
-- **2- or 3-pane split views** — keep multiple conversations and terminals open side by side with resizable dividers.
-- **Collaboration groups & shared board** — linked sessions exchange updates and track shared progress; agent subtasks stay cleanly attached to their parent thread.
-- **Scoped memory controls** — choose **Work**, **Work & life**, **Selected connectors**, or **Off** per conversation, separate from file and terminal permissions.
-
-## Connectors
-
-Start with the one source you always end up searching twice, and expand anytime.
-
-[![Available connectors in the macOS app](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
-
-| Source family | Examples |
-| :--- | :--- |
-| Mail & planning | Gmail, IMAP, EML files, Calendar, Reminders |
-| Notes & collaboration | Apple Notes, Notion, Feishu, GitHub |
-| Messages & meetings | Messages, WhatsApp, Just Press Record, Zoom, Tencent Meeting |
-| Local activity | Browser history, app usage, X archive |
-| Agent sessions | Codex, Claude, Antigravity, Orca |
-| Weather | Apple Weather via Shortcuts or a configured forecast source |
-| Downloadable extensions | WeChat local bridge & exports, Google Workspace, Microsoft Teams, Linear, Slack |
-
-- **Multi-account ready** — connect multiple Notion, Feishu, GitHub, and Gmail accounts, each with independent settings.
-- **Extensible snapshots** — bring in community templates to index additional local data sources.
-
-[Browse all bilingual setup guides →](connectors/CONNECTORS.md)　·　[Example snapshot template](macOS/Examples/reading-log.json)
-
-## Local-first & privacy
-
-- **Your memory store and indexes live locally on your Mac**, ready to inspect, edit, or delete anytime.
-- **Per-source scope controls** decide exactly which accounts, folders, or records each connector reads.
-- **Work memory stays cleanly separated** — private and frozen cards never leak into Work memory tools.
-- **Independent permissions** for files, terminal access, and connectors let you turn access on or off at will.
 
 ## Build from source
 
@@ -171,7 +202,7 @@ CONFIGURATION=Release ./build.sh
 The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. Run `./build.sh` once before opening the Xcode project so the embedded connector runtime is ready.
 
 <details>
-<summary><strong>Run checks & explore the source</strong></summary>
+<summary><strong>Run checks &amp; explore the source</strong></summary>
 
 From the repository root, after installing the dependencies above:
 

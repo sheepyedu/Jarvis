@@ -16,22 +16,142 @@
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>未开口，已着手。</strong> Jarvis 是一款原生 macOS 主动式智能助手。它连接你散落在微信、邮件、日历、笔记、会议与代码会话里的上下文，在后台通过 <strong>Dreaming</strong> 自动整理人物、项目与承诺，并把具体任务直接交给 <strong>Work</strong> 多智能体工作区协作推进。
+  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Jarvis 在你忙起来之前，已经替你连好上下文、消化完信息、排好今天要做的事——点一下，直接交给多智能体做完并交付成品。
 </p>
 
 <p align="center">
   <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0"><strong>下载 1.0 ↗</strong></a>　·　
-  <a href="#如何安装-jarvis">安装指南</a>　·　
-  <a href="#核心体验">核心体验</a>　·　
+  <a href="#核心亮点">核心亮点</a>　·　
+  <a href="#全渠道连接器">连接器</a>　·　
+  <a href="#ai-原生音视频理解">原生音视频</a>　·　
   <a href="#dreaming">Dreaming</a>　·　
-  <a href="#work">Work</a>　·　
-  <a href="#连接器">连接器</a>　·　
-  <a href="#从源码构建">从源码构建</a>　·　
-  <a href="LICENSE">MIT</a>
+  <a href="#待办与-work">待办与 Work</a>　·　
+  <a href="#每日复盘与周报">复盘</a>　·　
+  <a href="#如何安装-jarvis">安装指南</a>　·　
+  <a href="#从源码构建">源码构建</a>
 </p>
 
 > [!IMPORTANT]
 > **仅支持 Apple 芯片 Mac（macOS 26 及以上）。** 本项目由 **Codex CLI** 驱动智能体，建议具备 **Codex 订阅**，以获得完整的首页对话、后台 Dreaming 与自动化体验。
+
+## 核心亮点
+
+| 能力 | 为什么不一样 |
+| :--- | :--- |
+| **先于提问的主动式助手** | 不用手动建提醒。Jarvis 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
+| **全渠道连接器** | 微信本地桥接、飞书、Gmail、Notion、GitHub、日历、会议、浏览器与 Codex / Claude 会话一站打通。 |
+| **AI 原生音视频理解** | 基于 **Astra 6.3** 直接听原声里的语气、停顿与灵光一闪，不止于死板文字转写，自动归档到对应项目。 |
+| **后台 Dreaming 与活记忆** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
+| **AI 规划待办 + 一键派给 Work** | 自动按轻重缓急排好今天清单；点一下纸飞机直接交给多智能体分屏协作、边做边核验、交付成品。 |
+| **每日与每周工作复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
+
+## 未开口，已理清
+
+你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与微信直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
+
+[![Jarvis 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
+
+| 场景 | 可以这样问 |
+| :--- | :--- |
+| **跨来源追进度** | 「移动端改版明天评审，谁还有东西没交？还没确认的单独标出来。」 |
+| **记忆核对** | 「这两条关于采购预算的记录有冲突吗？先告诉我哪里不同再合并。」 |
+| **周期简报** | 「每个工作日上午九点，把今天等别人回复的事按优先级发给我。」 |
+| **直接派活** | 「把本周订单明细做成 HTML 看板，再开一个智能体独立核对总单量。」 |
+
+## 全渠道连接器
+
+散落在各处的日常，连进来就够了。所有连接器按来源精细控制同步范围，支持多账号独立配置。
+
+[![Jarvis 深色模式连接器界面，飞书、Notion、Gmail、GitHub、Just Press Record 等持续同步](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
+
+| 类别 | 支持来源举例 |
+| :--- | :--- |
+| 邮件与日程 | Gmail、IMAP 邮箱、EML 文件、日历、提醒事项 |
+| 笔记与协作 | Apple 备忘录、Notion、飞书、GitHub |
+| 消息与会议 | 信息、WhatsApp、Just Press Record、Zoom、腾讯会议 |
+| 本地活动 | 浏览器历史、应用使用记录、X 导出文件 |
+| 智能体会话 | Codex、Claude、Antigravity、Orca |
+| 天气 | 通过快捷指令接入 Apple 天气，或配置预报源 |
+| 可下载扩展连接器 | 微信本地桥接与导出、Google Workspace、Microsoft Teams、Linear、Slack |
+
+[查看全部中英文接入指南 →](connectors/CONNECTORS.md)　·　[阅读清单模板示例](macOS/Examples/reading-log.json)
+
+## AI 原生音视频理解
+
+很多好主意，从来不写在文档里。Jarvis 接入 **Astra 6.3** 原生音视频理解，直接听原声——连午休闲聊里那半拍犹豫和灵光一闪都不会漏掉，并顺着历史记忆自动归档进对应项目。
+
+[![Astra 6.3 直接理解午休原声并自动归档至门店备货项目](docs/assets/zh-audio.png)](docs/assets/zh-audio.png)
+
+- **听原声，不止读逐字稿**：捕捉语气、停顿、情绪与潜台词，准确分辨随口吐槽和真正要落地的点子。
+- **跨场景自动归档**：听完一段录音或会议音视频，自动匹配已有项目卡片（例如「预报有雨时多备热汤」自动落入「门店备货」）。
+- **多来源音视频覆盖**：支持 Just Press Record 录音、Zoom 与腾讯会议音视频资料。
+
+## Dreaming
+
+你忙着推进工作，Jarvis 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
+
+![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与 Work 多智能体交付](docs/assets/zh-architecture.png)
+
+| 阶段 | 发生了什么 |
+| :--- | :--- |
+| **首次整理** | 按时间线索引已授权范围内的记录，自动标出近期活动，沿着人物、项目与事件建立关联。 |
+| **初稿与复核** | 分批生成记忆卡片，随后自动核对依据、去重合并、补正冲突细节。 |
+| **日常整理** | 默认每两小时后台运行一次（可在「整理」中调整间隔），离开一段时间后错过的时段会自动合并补齐。 |
+| **日报与周报** | 自动汇总今天推进了什么、完成了什么、还有哪些需要跟进，随时回看历史周报。 |
+
+### 它记住的不是文件夹，是人与事
+
+按 **人物、项目、任务、知识、生活** 浏览所有记忆。记不清项目名字时，从人物星图点开对方顺藤摸瓜；打开任意项目卡片，谁负责、卡在哪、关联哪些任务一眼看清。
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/zh-people.png"><img src="docs/assets/zh-people.png" alt="围绕当前用户展开的深色人物关系星图"></a></td>
+<td width="50%"><a href="docs/assets/zh-projects.png"><img src="docs/assets/zh-projects.png" alt="项目管理视图，移动端改版与门店备货关联人物与任务"></a></td>
+</tr>
+<tr><td><strong>人物关系</strong> · 从某个人找回全部线索</td><td><strong>项目脉络</strong> · 谁负责、卡在哪一目了然</td></tr>
+</table>
+
+## 待办与 Work
+
+好用的 AI 不该只停在列清单。Jarvis 会先按轻重缓急排好今日待办，**点一下右侧纸飞机**，直接把任务连同上下文派给 **Work** 多智能体协作空间动手交付。
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/zh-tasks.png"><img src="docs/assets/zh-tasks.png" alt="深色模式待办列表，按轻重缓急排列并带一键派发按钮"></a></td>
+<td width="50%"><a href="docs/assets/zh-handoff.png"><img src="docs/assets/zh-handoff.png" alt="一键携带任务上下文直达 Jarvis 或 Work 协作空间"></a></td>
+</tr>
+<tr><td><strong>AI 自动规划待办</strong> · 按优先级排好今日顺序</td><td><strong>一键派发</strong> · 点纸飞机直切 Work 执行</td></tr>
+</table>
+
+### 多智能体分屏协作，边做边对账
+
+在 **Work** 里，你可以让 **Codex** 负责搭建本周订单看板，同时让 **Claude Code** 在右侧独立核对 `orders.csv`——通过协作公告板实时对账，最终交付到你手上的不是草稿，而是可以直接打开的成品。
+
+[![Work 双栏多智能体协作：Codex 搭建 1,248 单 HTML 看板，Claude Code 独立核对并同步至协作公告板](docs/assets/zh-work.png)](docs/assets/zh-work.png)
+
+- **聊天、终端与 Desktop 三种视图**：既能对话推进，也能实时看终端或衔接桌面应用。
+- **双栏 / 三栏分屏**：并排运行多个智能体与终端，拖动分隔线自由调整比例。
+- **协作组与公告板**：多个会话互发消息、实时同步进度与核验结果，避免单模型自说自话。
+- **按会话隔离记忆范围**：支持自由切换「工作」「工作与生活」「指定连接器」或「不使用记忆」，文件与终端权限独立控制。
+
+## 每日复盘与周报
+
+每晚回看今天推进了什么，周末看见这一周走了多远——跨来源活动分布、完成记录、每日手记与自动周报，全部安静地留在你的 Mac 本地。
+
+<table>
+<tr>
+<td width="50%"><a href="docs/assets/zh-review.png"><img src="docs/assets/zh-review.png" alt="24 小时跨来源活动热力图、已完成待办与每日手记"></a></td>
+<td width="50%"><a href="docs/assets/zh-brief.png"><img src="docs/assets/zh-brief.png" alt="每日简报与历史周报，支持每晚与每周日 22:00 自动生成"></a></td>
+</tr>
+<tr><td><strong>每日节奏</strong> · 24 小时跨来源活动分布</td><td><strong>日报与周报</strong> · 每晚 22:00 / 每周日自动总结</td></tr>
+</table>
+
+### 本地优先与隐私
+
+- **记忆库与索引保存在你的 Mac 本机**，随时查阅、编辑或移除。
+- **按来源精细控制范围**，自由决定每个连接器读取哪些账号、文件夹或记录。
+- **Work 记忆默认隔离**，私密与冷冻卡片不会出现在 Work 的记忆检索工具中。
+- **权限透明可控**，文件、终端与连接器授权彼此独立，随用随开、随时断开。
 
 ## 如何安装 Jarvis
 
@@ -62,97 +182,8 @@
 ### 3. 连接 Codex CLI，开始首次体验
 
 1. 确保本机已安装并登录 **Codex CLI**（建议搭配 **Codex 订阅**）。
-2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、日历、邮件或微信）。
+2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或微信）。
 3. 启动首次 **Dreaming**。完成后，你就可以在「记忆」里浏览卡片，并随时用自然语言补充或修正。
-
-## 核心体验
-
-摄影展周六开幕：平面图在 Notion 里，摄影师在邮件里换了两幅作品的方向，入场时间藏在会议记录中。问一句「开幕前还需要确认哪些事」，Jarvis 会跨来源把进展汇合在一起，连入口左侧两只画框需要旋转也会提前提醒你。
-
-[![Jarvis 跨来源整理摄影展筹备清单](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
-
-| 在哪里 | 可以这样问 |
-| :--- | :--- |
-| **聊天** | 「上次看完场地以后，哪些安排变了？还没确认的单独标出来。」 |
-| **记忆** | 「这两张卡写的是同一个摄影展吗？先告诉我哪里不同，再决定要不要合并。」 |
-| **待办** | 「每个工作日上午九点，告诉我开幕前还有哪些事在等别人回复。」 |
-| **Work** | 「检查展览网站上哪些图片缺少说明，先列出文件名，暂时不用改。」 |
-
-## Dreaming
-
-**Dreaming** 是 Jarvis 在后台持续工作的整理引擎。它定期回看你选择的来源：聊天里新约的截止日期会自动关联到对应项目、更新待办，并为你下一次开口准备好多维度上下文。
-
-![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与 Work 多智能体交付](docs/assets/zh-architecture.png)
-
-| 阶段 | 发生了什么 |
-| :--- | :--- |
-| **首次整理** | 按时间线索引已授权范围内的记录，自动标出近期活动，沿着人物、项目与事件建立关联。 |
-| **初稿与复核** | 分批生成记忆卡片，随后自动核对依据、去重合并、补正冲突细节。 |
-| **日常整理** | 默认每两小时后台运行一次（可在「整理」中调整间隔），离开一段时间后错过的时段会自动合并补齐。 |
-| **日报与周报** | 自动汇总今天推进了什么、完成了什么、还有哪些需要跟进，随时回看历史周报。 |
-
-### 记忆与人物图谱
-
-按 **人物、项目、任务、知识、生活** 浏览所有记忆。每张卡片都可以打开核对关联、直接通过对话修正；记不清项目名称时，也可以从人物关系图里点开对方顺藤摸瓜。
-
-<table>
-<tr>
-<td width="50%"><a href="docs/assets/zh-memory.png"><img src="docs/assets/zh-memory.png" alt="记忆总览、五个分类与对话输入框"></a></td>
-<td width="50%"><a href="docs/assets/zh-people.png"><img src="docs/assets/zh-people.png" alt="围绕当前用户展开的人物关系图"></a></td>
-</tr>
-<tr><td><strong>记忆总览</strong> · 一眼看清最近的变化</td><td><strong>人物关系</strong> · 从某个人找回全部线索</td></tr>
-</table>
-
-### 待办跟进与每日复盘
-
-直接用自然语言创建一次性提醒或周期简报；打开 **自动归档** 查看 Jarvis 自动判断已完成的任务；到了晚上打开 **复盘**，对比各来源的分时段活跃热力图，再给这一天留一句手记。
-
-<table>
-<tr>
-<td width="50%"><a href="docs/assets/zh-tasks.png"><img src="docs/assets/zh-tasks.png" alt="待办列表、截止日期与定时任务"></a></td>
-<td width="50%"><a href="docs/assets/zh-review.png"><img src="docs/assets/zh-review.png" alt="分时段活动热力图、完成记录与每日手记"></a></td>
-</tr>
-<tr><td><strong>待办</strong> · 安排下一步与周期简报</td><td><strong>复盘</strong> · 回看一整天的节奏</td></tr>
-</table>
-
-## Work
-
-在 Jarvis 里直接派发任务，或新建一个 **Work** 会话。选择工作目录、指定本轮记忆范围，让多个智能体在同一套工作区里无缝接力。
-
-[![Work 多智能体工作区](docs/assets/zh-work.png)](docs/assets/zh-work.png)
-
-- **聊天、终端与 Desktop 三种视图**：既能自然对话推进，也能直接盯终端或衔接桌面应用。
-- **双栏 / 三栏分屏**：并排查看多个会话与终端，拖动分隔线自由调整比例。
-- **协作组与公告板**：加入同一协作组的会话可互发消息、同步进度，子任务自动归属父会话。
-- **灵活的记忆范围**：支持按会话切换「工作」「工作与生活」「指定连接器」或「不使用记忆」，文件与终端权限独立控制。
-
-## 连接器
-
-从你每天最常反复查找的那一个来源开始，按需扩展。
-
-[![Jarvis 可用连接器列表](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
-
-| 类别 | 支持来源举例 |
-| :--- | :--- |
-| 邮件与日程 | Gmail、IMAP 邮箱、EML 文件、日历、提醒事项 |
-| 笔记与协作 | Apple 备忘录、Notion、飞书、GitHub |
-| 消息与会议 | 信息、WhatsApp、Just Press Record、Zoom、腾讯会议 |
-| 本地活动 | 浏览器历史、应用使用记录、X 导出文件 |
-| 智能体会话 | Codex、Claude、Antigravity、Orca |
-| 天气 | 通过快捷指令接入 Apple 天气，或配置预报源 |
-| 可下载扩展连接器 | 微信本地桥接与导出、Google Workspace、Microsoft Teams、Linear、Slack |
-
-- **多账号支持**：Notion、飞书、GitHub、Gmail 等支持添加多个账号，各自独立配置与同步。
-- **可扩展生态**：支持导入社区快照模板，轻松接入更多本地数据源。
-
-[查看全部中英文接入指南 →](connectors/CONNECTORS.md)　·　[阅读清单模板示例](macOS/Examples/reading-log.json)
-
-## 本地优先与隐私
-
-- **记忆库与索引保存在你的 Mac 本机**，随时可以查阅、编辑或移除。
-- **按来源精细控制范围**，自由决定每个连接器读取哪些账号、文件夹或记录。
-- **Work 记忆默认隔离**，私密与冷冻卡片不会出现在 Work 的记忆检索工具中。
-- **权限透明可控**，文件、终端与连接器授权彼此独立，随用随开、随时断开。
 
 ## 从源码构建
 
