@@ -4,7 +4,7 @@
 
 The desktop app ships separate guides for users and agents. Each guide describes the supported scope and setup. Some services need separate software or provider credentials.
 
-请先查看所需的权限与读取范围，再选择连接方式。可下载的第三方定义与本机应用适配器分开管理。
+请先查看所需的权限与读取范围，再选择连接方式。
 
 | Source | English | 中文 | Agent |
 |:--|:--|:--|:--|
@@ -35,4 +35,3 @@ The desktop app ships separate guides for users and agents. Each guide describes
 | linear | [Guide](../macOS/Resources/SourceGuides/linear/en-human.md) | [说明](../macOS/Resources/SourceGuides/linear/zh-Hans-human.md) | — |
 | ms-teams | [Guide](../macOS/Resources/SourceGuides/ms-teams/en-human.md) | [说明](../macOS/Resources/SourceGuides/ms-teams/zh-Hans-human.md) | — |
 | slack | [Guide](../macOS/Resources/SourceGuides/slack/en-human.md) | [说明](../macOS/Resources/SourceGuides/slack/zh-Hans-human.md) | — |
-| wechat-export | [Guide](../macOS/Resources/SourceGuides/wechat-export/en-human.md) | [说明](../macOS/Resources/SourceGuides/wechat-export/zh-Hans-human.md) | — |

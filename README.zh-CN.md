@@ -39,7 +39,7 @@
 | 能力 | 为什么不一样 |
 | :--- | :--- |
 | **先于提问的主动式助手** | 不用手动建提醒。Jarvis 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
-| **全渠道连接器** | 微信本地桥接、飞书、Gmail、Notion、GitHub、日历、会议、浏览器与 Codex / Claude 会话一站打通。 |
+| **全渠道连接器** | 飞书、Gmail、Notion、GitHub、日历、WhatsApp、信息、会议、浏览器与 Codex / Claude 会话一站打通。 |
 | **AI 原生音视频理解** | 基于 **Astra 6.3** 直接听原声里的语气、停顿与灵光一闪，不止于死板文字转写，自动归档到对应项目。 |
 | **后台 Dreaming 与活记忆** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
 | **AI 规划待办 + 一键派给 Work** | 自动按轻重缓急排好今天清单；点一下纸飞机直接交给多智能体分屏协作、边做边核验、交付成品。 |
@@ -47,7 +47,7 @@
 
 ## 未开口，已理清
 
-你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与微信直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
+你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
 
 [![Jarvis 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
 
@@ -62,7 +62,7 @@
 
 散落在各处的日常，连进来就够了。所有连接器按来源精细控制同步范围，支持多账号独立配置。
 
-[![Jarvis 深色模式连接器界面，飞书、Notion、Gmail、GitHub、Just Press Record 等持续同步](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
+[![Jarvis 深色模式「可使用」连接器页面，直观展示 20 多个内置连接器](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
 
 | 类别 | 支持来源举例 |
 | :--- | :--- |
@@ -72,7 +72,6 @@
 | 本地活动 | 浏览器历史、应用使用记录、X 导出文件 |
 | 智能体会话 | Codex、Claude、Antigravity、Orca |
 | 天气 | 通过快捷指令接入 Apple 天气，或配置预报源 |
-| 可下载扩展连接器 | 微信本地桥接与导出、Google Workspace、Microsoft Teams、Linear、Slack |
 
 [查看全部中英文接入指南 →](connectors/CONNECTORS.md)　·　[阅读清单模板示例](macOS/Examples/reading-log.json)
 
@@ -182,7 +181,7 @@
 ### 3. 连接 Codex CLI，开始首次体验
 
 1. 确保本机已安装并登录 **Codex CLI**（建议搭配 **Codex 订阅**）。
-2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或微信）。
+2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或 Notion）。
 3. 启动首次 **Dreaming**。完成后，你就可以在「记忆」里浏览卡片，并随时用自然语言补充或修正。
 
 ## 从源码构建
@@ -208,7 +207,6 @@ CONFIGURATION=Release ./build.sh
 
 ```sh
 (cd connectors && .venv/bin/python -m pytest -q)
-connectors/.venv/bin/python connectors/tools/package_wechat.py
 connectors/.venv/bin/python macOS/Tools/check-connector-guides.py
 (cd macOS && bash Tools/check-first-use-tour.sh)
 ```

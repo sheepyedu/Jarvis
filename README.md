@@ -39,7 +39,7 @@
 | Capability | What sets it apart |
 | :--- | :--- |
 | **Proactive before you ask** | Never set a manual reminder. Jarvis catches deadlines straight from your mail and chats and surfaces timely alerts automatically. |
-| **All-in-one connectors** | WeChat local bridge, Feishu, Gmail, Notion, GitHub, Calendar, meetings, browser history, and Codex / Claude sessions — unified in one place. |
+| **All-in-one connectors** | Feishu, Gmail, Notion, GitHub, Calendar, WhatsApp, Messages, meetings, browser history, and Codex / Claude sessions — unified in one place. |
 | **Native audio &amp; video (Astra 6.3)** | Listens directly to raw audio for tone, hesitation, and fleeting ideas — not just rigid transcripts — and files insights straight into your projects. |
 | **Background Dreaming &amp; living memory** | Every 2 hours, Jarvis quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
 | **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
@@ -47,7 +47,7 @@
 
 ## Ahead Before You Ask
 
-Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Jarvis pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and WeChat while proactively flagging a supplier contract due at 5 PM today.
+Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Jarvis pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and Calendar while proactively flagging a supplier contract due at 5 PM today.
 
 [![Jarvis pulls cross-source blockers together while flagging a contract due today](docs/assets/en-chat.png)](docs/assets/en-chat.png)
 
@@ -62,7 +62,7 @@ Skip copying and pasting background context. Ask who’s still blocking tomorrow
 
 Everything you work in, connected once. Control sync scope per source and configure multiple accounts independently.
 
-[![Jarvis Dark Mode connectors list syncing Feishu, Notion, Gmail, GitHub, and Just Press Record](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
+[![Jarvis Dark Mode Available connectors tab showing 20+ built-in connectors](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
 
 | Source family | Examples |
 | :--- | :--- |
@@ -72,7 +72,6 @@ Everything you work in, connected once. Control sync scope per source and config
 | Local activity | Browser history, app usage, X archive |
 | Agent sessions | Codex, Claude, Antigravity, Orca |
 | Weather | Apple Weather via Shortcuts or a configured forecast source |
-| Downloadable extensions | WeChat local bridge &amp; exports, Google Workspace, Microsoft Teams, Linear, Slack |
 
 [Browse all bilingual setup guides →](connectors/CONNECTORS.md)　·　[Example snapshot template](macOS/Examples/reading-log.json)
 
@@ -182,7 +181,7 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 ### 3. Connect Codex CLI and start your first Dream
 
 1. Make sure **Codex CLI** is installed and signed in on your Mac (an active **Codex subscription** is recommended).
-2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or WeChat).
+2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or Notion).
 3. Start your first **Dreaming** run. Within minutes, browse the organized cards in **Memory** and refine anything directly in conversation.
 
 ## Build from source
@@ -208,7 +207,6 @@ From the repository root, after installing the dependencies above:
 
 ```sh
 (cd connectors && .venv/bin/python -m pytest -q)
-connectors/.venv/bin/python connectors/tools/package_wechat.py
 connectors/.venv/bin/python macOS/Tools/check-connector-guides.py
 (cd macOS && bash Tools/check-first-use-tour.sh)
 ```
