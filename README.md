@@ -44,15 +44,20 @@ Download [**Jarvis-1.0-65-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis
 Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmation on first launch (for example, *"Apple could not verify Jarvis"*, *"Unverified developer"*, or *"Jarvis is damaged"*). Pick either option:
 
 - **Option 1 — System Settings (GUI)**
-  1. Double-click `/Applications/Jarvis.app` once and dismiss the dialog (**Done / OK**).
+  1. Double-click `Jarvis.app` once and dismiss the dialog (**Done / OK**).
   2. Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
   3. Click **Open Anyway** next to Jarvis, then confirm with Touch ID or your password.
 
-- **Option 2 — One-line Terminal command (fastest, also fixes the "damaged" prompt)**
+- **Option 2 — One-line Terminal command (fastest, also fixes the "damaged" prompt — works from any folder)**
+  Type `xattr -dr com.apple.quarantine ` (with a **trailing space**), drag **`Jarvis.app`** from Finder straight into Terminal so macOS fills in its exact path (works from Applications, Downloads, Desktop, or anywhere), and press Return:
+  ```sh
+  xattr -dr com.apple.quarantine <drag Jarvis.app here>
+  ```
+  If you already moved it to Applications, you can run:
   ```sh
   xattr -dr com.apple.quarantine /Applications/Jarvis.app
   ```
-  Then double-click **`Jarvis.app`** in Applications to open it normally.
+  Then double-click **`Jarvis.app`** to open it normally.
 
 ### 3. Connect Codex CLI and start your first Dream
 
