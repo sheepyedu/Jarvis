@@ -160,6 +160,9 @@ def test_sender_reconciliation(tmp_path, full):
     assert sync(3, sender={"id": "ou_other"}) == ("ou_other", False, "edit 3")
     assert sync(4, sender={"id": ""}) == ("ou_other", False, "edit 4")
     assert sync(1, sender={"id": api.user}) == ("ou_other", False, "edit 4")
+    assert sync(5, sender={"id": " ou_self "}) == (api.user, True, "edit 5")
+    assert sync(6, sender={"id": "unknown"}) == (api.user, True, "edit 6")
+    assert sync(7, sender={"id": 123}) == (api.user, True, "edit 7")
 
 
 def test_failure_identity_pause_and_lock(tmp_path):
