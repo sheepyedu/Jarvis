@@ -633,7 +633,9 @@ struct PersonalDesk: Codable {
             if saved.text != prior.text || saved.due != prior.due {
                 saved.plan = nil
                 saved.actionGroup = nil
-                next.removePlanReferences(to: [saved.id])
+                if saved.due != prior.due || TaskSync.actionKey(saved.text) != TaskSync.actionKey(prior.text) {
+                    next.removePlanReferences(to: [saved.id])
+                }
             }
         }
         if !reviewingDream {

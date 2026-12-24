@@ -530,6 +530,28 @@ extension OrganizationChecks {
                   desk.todos[0].proposedCompletion != nil && desk.todos[1].plan?.sameAs == planned.id,
                   "matching a title with different punctuation preserves planning and pending completion")
 
+        let promoted = MemoryRecord(title: "提交报告", body: "", category: .tasks, state: 1, importance: 2)
+        rows = [promoted]
+        desk = PersonalDesk()
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        var report = JournalTodo(text: "发送报告")
+        report.plan = TodoPlan(action: "发送报告", importance: 1, progress: 50, sameAs: promoted.id)
+        desk.todos.append(report)
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.actionRows(desk.todos).count == 1, "plan can refer to a generated reminder")
+        rows[0].importance = 1
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(desk.todos.map(\.id) == [report.id] && desk.todos[0].plan?.sameAs == nil,
+                  "a removed reminder leaves no incoming plan reference")
+        rows[0].title = "缴纳电费"
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        rows[0].importance = 2
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.actionRows(desk.todos).count == 2, "a returning task does not inherit the old group")
+        desk.todos[0].finished = now
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.filter { $0.state == 4 }.map(\.id) == [report.id], "only the original action completes")
+
         for (editTask, dueOnly) in [(false, false), (true, false), (false, true), (true, true)] {
             let name = (editTask ? "task" : "todo") + (dueOnly ? "-due" : "-rename")
             let (app, memory) = stores(name)
@@ -541,19 +563,26 @@ extension OrganizationChecks {
             app.persist(peer)
             try DreamTransaction.syncTasks(app: app, library: memory, at: now)
             try check(TaskSync.actionRows(app.desk.todos).count == 1, "explicit same action is grouped")
-            let title = dueOnly ? target.text : "缴纳电费"
-            let deadline = dueOnly ? now.addingTimeInterval(86400) : nil
-            if editTask {
-                var row = memory.records.first { $0.id == target.id }!
-                row.title = title
-                row.deadline = deadline
-                try check(memory.save(row), "edit the referenced task: \(name)")
-            } else {
-                target = app.desk.todos.first { $0.id == target.id }!
-                target.text = title
-                target.due = deadline
-                app.persist(target)
+            func edit(title: String, due: Date?) throws {
+                if editTask {
+                    var row = memory.records.first { $0.id == target.id }!
+                    row.title = title
+                    row.deadline = due
+                    try check(memory.save(row), "edit the referenced task: \(name)")
+                } else {
+                    var item = app.desk.todos.first { $0.id == target.id }!
+                    item.text = title
+                    item.due = due
+                    app.persist(item)
+                }
             }
+            let punctuated = target.text + "。"
+            try edit(title: punctuated, due: nil)
+            try DreamTransaction.syncTasks(app: app, library: memory, at: now)
+            try check(TaskSync.actionRows(app.desk.todos).count == 1, "punctuation preserves the same action: \(name)")
+            let title = dueOnly ? punctuated : "缴纳电费"
+            let deadline = dueOnly ? now.addingTimeInterval(86400) : nil
+            try edit(title: title, due: deadline)
             let (loaded, library) = stores(name)
             try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
             var checkmark = loaded.desk.todos.first { $0.id == peer.id }!

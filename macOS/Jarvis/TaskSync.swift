@@ -393,7 +393,7 @@ enum TaskSync {
         var usedTodos = Set<UUID>()
         var removedRows = Set<UUID>()
         var removedTodos = Set<UUID>()
-        var editedTodos = Set<UUID>()
+        var invalidatedTargets = Set<UUID>()
         var changed = repaired
         let recordIndex = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($0.element.id, $0.offset) })
         let todoIndex = Dictionary(uniqueKeysWithValues: desk.todos.enumerated().map { ($0.element.id, $0.offset) })
@@ -427,9 +427,8 @@ enum TaskSync {
             let original = todo
             // An exact action match can bind different spellings. Sync the text
             // without invalidating an existing plan for that same action.
-            let titleDiffers = TodoDiscovery.hash(todo.text) != pair.titleHash
-            let changedAction = titleDiffers && actionKey(todo.text) != actionKey(row.title)
-            if titleDiffers {
+            let changedAction = todo.text != row.title && actionKey(todo.text) != actionKey(row.title)
+            if TodoDiscovery.hash(todo.text) != pair.titleHash {
                 row.title = todo.text
             } else {
                 todo.text = row.title
@@ -460,8 +459,8 @@ enum TaskSync {
                 changed = true
             }
             todo.taskDomain = row.taskDomain
+            if changedAction || todo.due != pair.due { invalidatedTargets.insert(todo.id) }
             if changedAction || todo.text != original.text || todo.due != pair.due {
-                editedTodos.insert(todo.id)
                 todo.resolveProposal(completed: false)
                 todo.actionGroup = nil
                 todo.plan = nil
@@ -483,7 +482,6 @@ enum TaskSync {
                     fromTodo: pair.fromTodo || (pair.done && todo.finished == nil && !qualifies(row, at: now)),
                     createdTask: pair.ownsMirror(row)))
         }
-        desk.removePlanReferences(to: editedTodos)
         if !removedRows.isEmpty {
             rows.removeAll { removedRows.contains($0.id) }
             changed = true
@@ -527,12 +525,16 @@ enum TaskSync {
         }
         for row in rows where !usedRows.contains(row.id) && !row.isPrivate && qualifies(row, at: now) {
             var item = project(row, as: todoIndex[row.id] == nil ? row.id : UUID())
+            // A returning task may have changed while it had no reminder.
+            // Never apply references left by a previous use of the same ID.
+            invalidatedTargets.insert(item.id)
             item.taskDomain = row.taskDomain
             item.dreamManaged = row.dreamManaged
             desk.todos.append(item)
             pairs.append(TaskPair(row, todo: item.id, fromTodo: false))
             changed = true
         }
+        desk.removePlanReferences(to: invalidatedTargets.union(removedTodos))
         if (desk.taskPairs ?? []) != pairs {
             desk.taskPairs = pairs
             changed = true
