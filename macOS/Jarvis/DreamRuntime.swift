@@ -237,8 +237,15 @@ import Foundation
             }
             let recordingDays = Set(inputs.keys.filter { inputs[$0]?.contains(recordingID) == true })
             let file = root.appendingPathComponent(recordingID + "/events.sqlite3")
-            guard sources.contains(recordingID), FileManager.default.fileExists(atPath: file.path),
-                  !batch.unavailable.contains(recordingID) else { return (batch, priorRecording, recordingDays) }
+            guard sources.contains(recordingID), !batch.unavailable.contains(recordingID) else {
+                return (batch, priorRecording, recordingDays)
+            }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                // An empty first sync is normal, but a missing database now
+                // prevents recovery if we already committed a recording day.
+                if !recordingDays.isEmpty { batch.unavailable.append(recordingID) }
+                return (batch, priorRecording, recordingDays)
+            }
             // A first sync can finish recordings months behind the ordinary seven-day lookback.
             let revision=try? MemoryTools.withReadOnlyDatabase(path:file.path){db -> String in
                 var statement:OpaquePointer?

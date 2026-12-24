@@ -99,7 +99,8 @@ enum RuntimeChecks {
         for age in [1, 7, 9] {
             try await interruptedRecording(base.appendingPathComponent("recording-\(age)"), age: age)
         }
-        try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, delete: true)
+        try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, change: .deleted)
+        try await interruptedRecording(base.appendingPathComponent("new-recording"), age: 7, change: .added)
         print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
@@ -139,21 +140,28 @@ enum RuntimeChecks {
         }
     }
 
-    private static func interruptedRecording(_ root: URL, age: Int, delete: Bool = false) async throws {
+    private enum RecordingChange { case unchanged, deleted, added }
+
+    private static func interruptedRecording(_ root: URL, age: Int, change: RecordingChange = .unchanged) async throws {
         let p = try Profile(root: root, cursor: time(8))
         let source = "just-press-record"
         p.sources = [source]
+        let folder = root.appendingPathComponent(source)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("events.sqlite3")
+        if change == .added {
+            let first = try await p.advance(time(8))
+            precondition(!first.scanMissing.contains(source))
+        }
         if age == 7 {
             p.app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "CHAT", time: time(11, days: -age))])]
         }
-        let folder = root.appendingPathComponent(source)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let day = time(0, days: -age)
         func ms(_ hour: Int) -> Int { Int(time(hour, days: -age).timeIntervalSince1970 * 1000) }
         func execute(_ sql: String) throws {
             var db: OpaquePointer?
             defer { sqlite3_close(db) }
-            guard sqlite3_open(folder.appendingPathComponent("events.sqlite3").path, &db) == SQLITE_OK,
+            guard sqlite3_open(file.path, &db) == SQLITE_OK,
                 sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw MemoryTools.Issue.unavailable }
         }
         // On day seven the second line falls exactly on the ordinary scan boundary.
@@ -174,7 +182,7 @@ enum RuntimeChecks {
         let partial = try DreamHistory.read(p.app.home)
         precondition(partial.entries.map(\.stage) == [.late] && partial.pendingDays == [day])
         precondition(partial.recordingRevision == "1.1" && partial.cursor == time(8))
-        if delete {
+        if change == .deleted {
             try execute("DELETE FROM lines")
             p.restart()
             let removed = try await p.advance(time(10))
@@ -182,11 +190,23 @@ enum RuntimeChecks {
             precondition(removed.pendingCount == 0 && p.reviews.isEmpty)
             return
         }
-        // Same recording revision. An unrelated older day must stay outside the scan.
-        let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
-        try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
         p.respond = { _ in #"{"edits":[]}"# }
-        if age >= 7 {
+        if change == .added {
+            // A missing database blocks recovery, unlike an empty first sync.
+            let backup = folder.appendingPathComponent("backup")
+            try FileManager.default.moveItem(at: file, to: backup)
+            p.restart()
+            let missing = try await p.advance(time(14))
+            precondition(missing.pendingDays == [day] && missing.scanMissing.contains(source))
+            try FileManager.default.moveItem(at: backup, to: file)
+            try execute("""
+                INSERT INTO recordings VALUES ('s',1,'filename');
+                INSERT INTO lines VALUES ('c','s',\(ms(12)),0,'我','闲聊','NEW');
+                """)
+        } else if age >= 7 {
+            // Same recording revision. An unrelated older day must stay outside the scan.
+            let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
+            try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
             // Simulate a restart with the pre-refresh manifest from an earlier build.
             let stale = try DreamManifest.sync(home: p.app.home, at: p.now, rows: p.calls[0].rows, seen: [:])
             precondition(stale.pending == p.calls[0].rows.count)
@@ -205,17 +225,21 @@ enum RuntimeChecks {
         }
         p.restart()
         let done = try await p.advance(time(16))
-        precondition(done.entries.map(\.stage) == [.late, .daily, .review])
-        precondition(done.entries[0].id == partial.entries[0].id && done.entries[1].start == day)
-        let expected = age == 7 ? ["EARLY", "BOUNDARY", "CHAT"] : ["EARLY", "BOUNDARY"]
+        let late: [DreamStage] = change == .added ? [.late, .late] : [.late]
+        precondition(done.entries.map(\.stage) == late + [.daily, .review] && done.scanMissing.isEmpty)
+        precondition(done.entries[0].id == partial.entries[0].id && done.entries[late.count].start == day)
+        let original = age == 7 ? ["EARLY", "BOUNDARY", "CHAT"] : ["EARLY", "BOUNDARY"]
+        let expected = change == .added ? original + ["NEW"] : original
         precondition(done.pendingDays?.isEmpty == true && done.pendingCount == 0 && done.seen.count == expected.count)
         let totals = try DreamManifest.totals(home: p.app.home)
         precondition(totals.pending == 0 && totals.stored == expected.count)
         p.restart()
         let stable = try await p.advance(time(18))
         precondition(stable.entries.map(\.id) == done.entries.map(\.id) && p.reviews.count == 1)
-        precondition(p.calls.map(\.stage) == [.late, .daily, .daily])
-        precondition(p.calls.allSatisfy { $0.rows.map(\.text) == expected })
+        let retries: [DreamStage] = change == .added ? [.late, .daily] : [.daily]
+        precondition(p.calls.map(\.stage) == [.late, .daily] + retries)
+        let retryRows = change == .added ? [["NEW"], expected] : [expected]
+        precondition(p.calls.map { $0.rows.map(\.text) } == [original, original] + retryRows)
     }
 
     // Exercise the real page assembler and scheduler, including crash recovery.
