@@ -568,10 +568,7 @@ extension DreamPass {
             }
             if stage == .initial {current.initialStart=min(current.initialStart ?? start,start)}
             if stage == .increment && finalWindow { current.cursor = end }
-            if stage == .late {
-                current.pendingDays = (current.pendingDays ?? []).union(
-                    page.map { Calendar.current.startOfDay(for: $0.date) })
-            }
+            if stage == .late { current.enqueueLate(page) }
             try current.save(desk.home)
             return (current, receipt, oldCount)
         }

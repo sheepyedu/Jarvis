@@ -162,6 +162,18 @@ enum RecoveryBoundaryChecks {
                     app, library, stage: stage, start: start, end: through, replay: true, rows: [evidence],
                     history: try DreamHistory.read(home), answer: nil, allowed: { true })
             }
+            if stage == .late {
+                // A and B were committed. Leave the draft for the return to A
+                // uninstalled and recover it with the same attempt after restart.
+                let prior = DreamEvidence(
+                    ref: evidence.ref, source: evidence.source, date: evidence.date, title: evidence.title,
+                    text: "CANCELLED", mine: true)
+                var history = DreamHistory()
+                for row in [evidence, prior] {
+                    history.log(DreamEntry(stage: stage, start: start, end: cutoff), rows: [row])
+                }
+                try history.save(home)
+            }
             let original = try pass(JarvisStore(dataFolder: home), MemoryStore(folder: memory), through: cutoff)
             let prepared = try await original.prepare()
             let ticket = try original.ticket.read()
@@ -190,7 +202,10 @@ enum RecoveryBoundaryChecks {
             let (history, receipt, _) = try resumed.install(
                 draft, all: [evidence], unavailable: [], finalWindow: true)
             let saved = try resumed.ticket.read()
-            precondition(receipt.end == expectedEnd && history.entries.count == 1)
+            precondition(receipt.end == expectedEnd && history.entries.count == (stage == .late ? 3 : 1))
+            if stage == .late {
+                precondition(!history.isNew(evidence) && history.seen[evidence.ref]?.revision == 2)
+            }
             precondition(
                 saved.used == attempts && saved.pending == nil && saved.accepted == draft.entry.trace.completion)
             precondition(library.records.count == 1 && library.records[0].title == "CLI_SEED")
@@ -204,11 +219,11 @@ enum RecoveryBoundaryChecks {
         try await interruptedDaily(area.appendingPathComponent("daily"))
         try await interruptedReview(area.appendingPathComponent("report"))
         #if JARVIS_ASSISTANT_FIXTURE && JARVIS_MEMORY_TEST
-            for stage in [DreamStage.initial, .increment, .daily] {
+            for stage in [DreamStage.initial, .increment, .daily, .late] {
                 try await pendingDraft(stage, area.appendingPathComponent(stage.rawValue + "-pending"))
             }
             try await pendingDraft(.daily, area.appendingPathComponent("changed-binding"), changed: true)
-            print("PASS: Sealed first pass, increment and daily drafts recover once against their original bindings.")
+            print("PASS: Sealed first pass, increment, daily and reverted late drafts recover once against their original bindings.")
         #endif
         print("PASS: Partial daily pages, reused suffix, saved review recovery, late revision and manual pages.")
     }

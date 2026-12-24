@@ -101,6 +101,7 @@ enum RuntimeChecks {
         }
         try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, change: .deleted)
         try await interruptedRecording(base.appendingPathComponent("new-recording"), age: 7, change: .added)
+        try await interruptedRecording(base.appendingPathComponent("other-correction"), age: 3, change: .note)
         print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
@@ -140,7 +141,7 @@ enum RuntimeChecks {
         }
     }
 
-    private enum RecordingChange { case unchanged, deleted, added }
+    private enum RecordingChange { case unchanged, deleted, added, note }
 
     private static func interruptedRecording(_ root: URL, age: Int, change: RecordingChange = .unchanged) async throws {
         let p = try Profile(root: root, cursor: time(8))
@@ -191,6 +192,10 @@ enum RuntimeChecks {
             return
         }
         p.respond = { _ in #"{"edits":[]}"# }
+        if change == .note {
+            try await correctWhileDisabled(p, day: day)
+            return
+        }
         if change == .added {
             // A missing database blocks recovery, unlike an empty first sync.
             let backup = folder.appendingPathComponent("backup")
@@ -208,6 +213,11 @@ enum RuntimeChecks {
             let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
             try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
             // Simulate a restart with the pre-refresh manifest from an earlier build.
+            if age == 9 {
+                var legacy = partial
+                legacy.pendingRecordings = nil
+                try legacy.save(p.app.home)
+            }
             let stale = try DreamManifest.sync(home: p.app.home, at: p.now, rows: p.calls[0].rows, seen: [:])
             precondition(stale.pending == p.calls[0].rows.count)
             let paused = folder.appendingPathComponent("paused")
@@ -240,6 +250,42 @@ enum RuntimeChecks {
         precondition(p.calls.map(\.stage) == [.late, .daily] + retries)
         let retryRows = change == .added ? [["NEW"], expected] : [expected]
         precondition(p.calls.map { $0.rows.map(\.text) } == [original, original] + retryRows)
+    }
+
+    private static func correctWhileDisabled(_ p: Profile, day: Date) async throws {
+        let key = String(Int(day.timeIntervalSince1970))
+        p.sources = []
+        p.app.desk.notes[key] = "NOTE"
+        p.restart()
+        let note = try await p.advance(time(10))
+        precondition(note.entries.map(\.stage) == [.late, .late, .daily, .review] && note.pendingDays == [day])
+        precondition(p.calls.last?.rows.map(\.text) == ["NOTE"] && p.reviews.count == 1)
+        p.restart()
+        let retry = try await p.advance(time(12))
+        precondition(retry.entries.map(\.id) == note.entries.map(\.id) && retry.pendingDays == [day])
+        p.sources = ["just-press-record"]
+        p.restart()
+        let restored = try await p.advance(time(14))
+        precondition(restored.entries.dropFirst(note.entries.count).map(\.stage) == [.daily, .review])
+        precondition(p.calls.last?.rows.map(\.text) == ["NOTE", "EARLY", "BOUNDARY"] && p.reviews.count == 2)
+        precondition(restored.pendingDays?.isEmpty == true && restored.pendingCount == 0)
+
+        // A past recording alone must not hold up an unrelated note on restart.
+        p.sources = []
+        p.app.desk.notes[key] = "REVISED"
+        p.respond = { call in
+            if call.stage == .daily { throw FixtureError.interrupted }
+            return #"{"edits":[]}"#
+        }
+        do {
+            try await p.advance(time(16))
+            throw FixtureError.unexpectedlySucceeded
+        } catch FixtureError.interrupted {}
+        p.respond = { _ in #"{"edits":[]}"# }
+        p.restart()
+        let revised = try await p.advance(time(18))
+        precondition(revised.entries.dropFirst(restored.entries.count).map(\.stage) == [.late, .daily, .review])
+        precondition(revised.pendingDays?.isEmpty == true && p.calls.last?.rows.map(\.text) == ["REVISED"])
     }
 
     // Exercise the real page assembler and scheduler, including crash recovery.

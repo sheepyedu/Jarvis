@@ -222,20 +222,28 @@ import Foundation
         running = "scan"
         let priorRecording=history.recordingRevision
         let recordingID = "just-press-record"
-        let pendingDays = history.pendingDays ?? []
+        // Old checkpoints only tracked the day. Infer its source once, then
+        // enqueueLate records exactly which days still need a recording.
+        var recordingWork = history.pendingRecordings ?? [:]
+        if history.pendingRecordings == nil, let pending = history.pendingDays, !pending.isEmpty {
+            for stamp in history.seen.values where stamp.source == recordingID {
+                let day = cal.startOfDay(for: stamp.at)
+                if pending.contains(day) { recordingWork[day] = .waiting }
+            }
+        }
+        let recordingDays = Set(recordingWork.keys)
         let seen = history.seen
         let (batch, recordingRevision, deferredDays) = try await Task.detached(priority: .utility) {
             var batch=try DreamInputs.joined(
                 root: root, sources: sources, start: lookback, end: now, project: project, sessionRoot: sessionRoot)
             let calendar = Calendar.current
             var inputs = [Date: Set<String>]()
-            if let first = pendingDays.min(), first < calendar.startOfDay(for: prior) {
-                for stamp in seen.values where stamp.at >= first && stamp.at < prior {
+            if let first = recordingDays.min(), first < lookback {
+                for stamp in seen.values where stamp.at >= first && stamp.at < lookback {
                     let day = calendar.startOfDay(for: stamp.at)
-                    if pendingDays.contains(day), let source = stamp.source { inputs[day, default: []].insert(source) }
+                    if recordingDays.contains(day), let source = stamp.source { inputs[day, default: []].insert(source) }
                 }
             }
-            let recordingDays = Set(inputs.keys.filter { inputs[$0]?.contains(recordingID) == true })
             let file = root.appendingPathComponent(recordingID + "/events.sqlite3")
             guard sources.contains(recordingID), !batch.unavailable.contains(recordingID) else {
                 return (batch, priorRecording, recordingDays)
@@ -247,7 +255,7 @@ import Foundation
                 return (batch, priorRecording, recordingDays)
             }
             // A first sync can finish recordings months behind the ordinary seven-day lookback.
-            let revision=try? MemoryTools.withReadOnlyDatabase(path:file.path){db -> String in
+            let revision = try? MemoryTools.withCache(root: root, file: recordingID + "/events") { db -> String in
                 var statement:OpaquePointer?
                 defer{sqlite3_finalize(statement)}
                 guard sqlite3_prepare_v2(db,"SELECT count(*),max(rowid) FROM recordings WHERE done=1",-1,&statement,nil)==SQLITE_OK,
@@ -263,7 +271,7 @@ import Foundation
                 for day in recordingDays.sorted() where day < lookback {
                     let next = calendar.date(byAdding: .day, value: 1, to: day)!
                     var scope = sources.intersection(inputs[day] ?? [])
-                    if changed { scope.remove(recordingID) }
+                    if changed { scope.remove(recordingID) } else { scope.insert(recordingID) }
                     let extra = try DreamInputs.joined(
                         root: root, sources: scope,
                         start: day, end: min(next, lookback), project: project, sessionRoot: sessionRoot)
@@ -298,6 +306,7 @@ import Foundation
             history.pendingCount = totals.pending
         }
         try await syncManifest(batch.rows)
+        history.pendingRecordings = recordingWork
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
         history.lastScan = now
         history.scanCounts = Dictionary(grouping: batch.rows.filter { $0.date >= prior }, by: \.source).mapValues(
@@ -326,9 +335,10 @@ import Foundation
             let lastDaily = history.entries.last { $0.stage == .daily && $0.start == old }
             // Retain a recording day across a temporary outage. A successful
             // read with no remaining lines, however, can mean a deletion.
-            if deferredDays.contains(old) { continue }
+            let deferred = deferredDays.contains(old)
+            if deferred && history.pendingRecordings?[old] != .otherChanges { continue }
             if !rows.isEmpty || lastDaily != nil {
-                if lastDaily?.finalPage == false
+                if history.pendingRecordings?[old] != nil || lastDaily?.finalPage == false
                     || history.entries.contains(where: {
                         $0.stage == .late && $0.saved > (lastDaily?.saved ?? .distantPast) && $0.start < next
                             && $0.end > old
@@ -343,7 +353,8 @@ import Foundation
             if week.deadline <= now {
                 history.pendingWeeks = (history.pendingWeeks ?? []).union([week.sunday])
             }
-            history.pendingDays?.remove(old)
+            if deferred { history.pendingRecordings?[old] = .waiting }
+            else { history.finishDay(old) }
             try history.save(app.home)
         }
         // A wake-up owns a single contiguous, half-open incremental window.
@@ -379,7 +390,7 @@ import Foundation
                 let rows = batch.rows.filter { $0.date >= day && $0.date < end }
                 try await process(
                     .daily, from: day, to: end, rows: rows, sources: sources, app: app, library: library, contacts: recentContacts)
-                history.pendingDays?.remove(day)
+                history.finishDay(day)
                 try history.save(app.home)
             }
             if now >= review, history.has(.daily, day: day) {

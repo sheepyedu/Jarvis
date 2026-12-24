@@ -126,6 +126,26 @@ struct DreamHistory: Codable {
     var dailyRevisions = [String: UUID]()
     var nextDaily: Date?
     var pendingDays: Set<Date>?
+    // A day can receive another correction while its recording is unavailable.
+    // Keep the recording obligation across the independent daily/review pass.
+    enum RecordingWork: String, Codable { case waiting, otherChanges }
+    var pendingRecordings: [Date: RecordingWork]?
+
+    mutating func enqueueLate(_ rows: [DreamEvidence]) {
+        let calendar = Calendar.current
+        let days = Set(rows.map { calendar.startOfDay(for: $0.date) })
+        let recordings = Set(rows.filter { $0.source == "just-press-record" }.map { calendar.startOfDay(for: $0.date) })
+        pendingDays = (pendingDays ?? []).union(days)
+        if pendingRecordings == nil { pendingRecordings = [:] }
+        for day in days {
+            if recordings.contains(day) { pendingRecordings?[day] = .waiting }
+            else if pendingRecordings?[day] != nil { pendingRecordings?[day] = .otherChanges }
+        }
+    }
+    mutating func finishDay(_ day: Date) {
+        pendingDays?.remove(day)
+        pendingRecordings?.removeValue(forKey: day)
+    }
     var pendingWeeks: Set<Date>?
     var heldRefs: Set<String>?
     mutating func hold(_ rows: [DreamEvidence]) {
