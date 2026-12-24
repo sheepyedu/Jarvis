@@ -4,9 +4,71 @@ import SwiftUI
 import WebKit
 
 @main @MainActor enum WorkRenderingChecks {
+    static func wheel() async throws {
+        let frame=CGRect(x:50,y:80,width:650,height:360)
+        let window=NSWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
+        window.alphaValue=0
+        window.isReleasedWhenClosed=false
+        let host=NSHostingView(rootView:ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing:0) {
+                    Color.clear.frame(height:900)
+                    WorkPreview(html:"<math><mi>x</mi></math>",measured:{ _ in }).frame(height:320)
+                    Color.clear.frame(height:1).id("end")
+                }
+            }.modifier(WorkScrollFollow(proxy:proxy,target:"end",revision:0,en:true))
+        }.frame(width:frame.width,height:frame.height))
+        window.contentView=host
+        window.orderBack(nil)
+        defer {window.close()}
+        func surface(_ v:NSView)->WorkPreview.Surface? {
+            if let web=v as? WorkPreview.Surface {return web}
+            for child in v.subviews {if let web=surface(child) {return web}}
+            return nil
+        }
+        try await Task.sleep(for:.milliseconds(900))
+        host.layoutSubtreeIfNeeded()
+        guard let web=surface(host),web.embedded,let scroll=web.enclosingScrollView else{preconditionFailure("missing transcript scroll parent")}
+        let before=scroll.contentView.bounds.origin.y
+        let wheel=CGEvent(scrollWheelEvent2Source:nil,units:.pixel,wheelCount:1,wheel1:105,wheel2:0,wheel3:0)!
+        let pt=window.convertPoint(toScreen:web.convert(NSPoint(x:100,y:150),to:nil))
+        wheel.location=CGPoint(x:pt.x,y:(NSScreen.screens.first?.frame.maxY ?? 0)-pt.y)
+        wheel.setIntegerValueField(.mouseEventWindowUnderMousePointer,value:Int64(window.windowNumber))
+        let event=NSEvent(cgEvent:wheel)!
+        web.scrollWheel(with:event)
+        try await Task.sleep(for:.milliseconds(200))
+        let after=scroll.contentView.bounds.origin.y
+        print("WHEEL",before,after)
+        precondition(abs(before-after)>1)
+        print("PASS vertical wheel over embedded math scrolls parent transcript")
+    }
     static func main() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let aliases = "````html\n<p>x</p>\n```\n````\n\n~~~htm\n<b>y</b>\n~~~"
+        let mathText = #"""
+        **误差分析** · 行内 $a_i^2+b_i^2=c_i^2$ 和 \(\sqrt{x}\)。
+
+        \[
+        \sum_{i=1}^{n} \frac{x_i}{n}
+        \]
+
+        $$\int_0^1 t^2\,dt=\frac{1}{3}$$
+
+        ~~~sh
+        echo "$HOME" "$PWD"
+        ~~~
+        """#
+        let math = WorkMarkdown(mathText)
+        let segments = math.blocks.flatMap { b -> [InlineMath.Segment] in
+            guard case .prose(let value,_) = b.content else{return []}
+            return InlineMath.parts(value)
+        }
+        precondition(segments.filter{$0.display != nil}.count==4)
+        let formulas=await MathTypesetter.shared.html(segments)
+        precondition(formulas?.contains("<mfrac>")==true && formulas?.contains("<msqrt>")==true)
+        let unsafeFormula = await MathTypesetter.shared.html([.init(text:#"$\href{javascript:alert(1)}{abc}$"#,display:false)])
+        precondition(unsafeFormula?.contains("<a ")==false)
+        print("PASS inline, display, escaped delimiters and offline math")
         let callout = WorkMarkdown("> [!NOTE]\n> Main text")
         precondition(callout.blocks.first?.nest.callout == .note)
         let snippets = WorkMarkdown(aliases).blocks.compactMap { b -> WorkMarkdown.Snippet? in
@@ -203,6 +265,8 @@ import WebKit
             ~~~
             """
         let samples: [(String, AnyView, Int, Bool)] = [
+            ("diagram",AnyView(ChatDiagram(source:"flowchart LR\nA[输入]-->B[校验]\nB-->C[完成]",en:false).frame(height:270)),625,true),
+            ("math",AnyView(WorkReply(source:mathText,english:false).frame(minHeight:315)),625,true),
             ("day", AnyView(WorkBubble(row: WorkLine(mine: false, text: sheet), agent: .codex)), 746, false),
             ("night", AnyView(WorkBubble(row: WorkLine(mine: false, text: sheet), agent: .antigravity)), 625, true),
             ("narrow", AnyView(WorkBubble(row: WorkLine(mine: false, text: stress), agent: .claude)), 444, false),
@@ -225,6 +289,7 @@ import WebKit
             }
             return nil
         }
+        try await wheel()
         for (name, body, width, dark) in samples {
             app.english = name == "narrow"
             let root = body.environmentObject(app).environmentObject(library)
@@ -245,6 +310,32 @@ import WebKit
                 window.setContentSize(size)
                 view.frame = NSRect(origin: .zero, size: size)
                 try await Task.sleep(for: .milliseconds(170))
+            }
+            if name=="diagram" {
+                guard let surface=web(in:view) else{preconditionFailure("diagram missing")}
+                for _ in 0..<70 {
+                    if (try? await surface.evaluateJavaScript("document.querySelectorAll('svg text').length") as? Int) ?? 0 > 0 {break}
+                    try await Task.sleep(for:.milliseconds(60))
+                }
+                let shot=try await surface.takeSnapshot(configuration:nil)
+                let image=NSBitmapImageRep(data:shot.tiffRepresentation!)!
+                try image.representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent("diagram-surface.png"))
+                let drawn=try await surface.evaluateJavaScript("document.querySelector('svg')?.textContent.includes('输入') ?? false")
+                precondition(drawn as? Bool == true)
+            }
+            if name=="math" {
+                guard let surface=web(in:view) else{preconditionFailure("Math WebKit missing")}
+                for _ in 0..<50 {
+                    if (try? await surface.evaluateJavaScript("document.querySelectorAll('math').length") as? Int) ?? 0 > 0 {break}
+                    try await Task.sleep(for:.milliseconds(100))
+                }
+                let count=try await surface.evaluateJavaScript("document.querySelectorAll('math').length")
+                precondition(count as? Int ?? 0 > 0)
+                let shot = try await surface.takeSnapshot(configuration:nil)
+                let bitmap=NSBitmapImageRep(data:shot.tiffRepresentation!)!
+                let bytes=bitmap.representation(using:.png,properties:[:])!
+                precondition(bytes.count>1200)
+                try bytes.write(to:out.appendingPathComponent("math-surface.png"))
             }
             if name == "home-html" {
                 for _ in 0..<80 where web(in: view)?.title != "City summary" {
@@ -273,7 +364,7 @@ import WebKit
             try png.write(to: out.appendingPathComponent(name + ".png"))
         }
 
-        print("PASS 9 native layouts including Home, console, briefs, memory detail and Home HTML")
+        print("PASS \(samples.count) native layouts including Home, console, briefs, memory detail and Home HTML")
         // A local loopback observer captures unexpected resource requests. No account or session is used.
         guard let port = Int(ProcessInfo.processInfo.environment["PROBE_PORT"] ?? "") else {
             preconditionFailure("Run Tools/check-work-rendering.sh")

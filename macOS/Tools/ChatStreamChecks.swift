@@ -167,6 +167,28 @@ import SwiftUI
         acp.acp(["sessionUpdate": "agent_message_chunk", "content": ["text": "公开回复"]])
         try check(
             acp.snapshot.text == "公开回复" && acp.snapshot.activity.steps.isEmpty, "Antigravity visible content only")
+        acp.acp(["sessionUpdate":"tool_call","toolCallId":"a","title":"Read"])
+        acp.acp(["sessionUpdate":"agent_message_chunk","content":["text":"最终结果"]])
+        acp.acp(["sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed"])
+        try check(acp.snapshot.text=="最终结果" && acp.snapshot.activity.steps.map(\.kind)==[.update,.tool],"ACP tool boundaries retain the earlier update")
+        let nativeImage=ChatStream()
+        nativeImage.codex("item/started",["item":["type":"imageGeneration","id":"art","status":"generating"]])
+        nativeImage.codex("item/completed",["item":["type":"imageGeneration","id":"art","status":"completed","savedPath":"result.png"]])
+        let savedImage=try JSONDecoder().decode(ChatActivity.self,from:JSONEncoder().encode(nativeImage.snapshot.activity))
+        try check(savedImage.ended==nil && savedImage.steps.count==1 && savedImage.steps.first?.generatedImage=="result.png" && savedImage.steps.first?.state == .done,"native image event before turn end survives reload")
+        let segmented=ChatStream()
+        segmented.codex("item/agentMessage/delta",["itemId":"a","delta":"正在核实"])
+        segmented.codex("item/started",["item":["type":"commandExecution","id":"t"]])
+        segmented.codex("item/agentMessage/delta",["itemId":"b","delta":"第二段"])
+        segmented.codex("item/completed",["item":["type":"agentMessage","id":"a","text":"正在","phase":"commentary"]])
+        segmented.codex("item/agentMessage/delta",["itemId":"c","delta":"最终"])
+        let steps=segmented.snapshot.activity.steps
+        try check(steps.map(\.kind)==[.update,.tool,.update] && steps[0].text=="正在核实" && steps[2].text=="第二段" && segmented.snapshot.text=="最终","late and shorter completions cannot displace a new segment")
+        let card="\u{e200}genui\u{e202}{\"display_automation\":{\"automation_id\":\"test\"}}\u{e201}"
+        for length in 1..<card.count {
+            precondition(WorkMarkdown.visible("中文"+card.prefix(length),en:false)=="中文")
+        }
+        try check(WorkMarkdown.visible(card,en:false).contains("定时任务") && WorkMarkdown.visible(card,en:true).contains("Codex schedule") && WorkMarkdown.visible("\u{60}"+card+"\u{60}")=="\u{60}"+card+"\u{60}","widget deltas and code sample")
         let large = String(repeating: "分段", count: 1400)
         let long = ChatStream()
         long.codex("item/agentMessage/delta", ["itemId": "a", "delta": large])

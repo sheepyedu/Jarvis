@@ -1064,7 +1064,7 @@ struct DesktopWorkView: View {
                     let earlier=session.history[target.id] ?? []
                     earlierButton(target.id)
                     ForEach(earlier) { line in
-                        WorkBubble(row:line,agent:target.provider,showFooter:true,quote:quoteAction(target,mine:line.mine))
+                        WorkBubble(row:line,agent:target.provider,showFooter:true,folder:target.channel?.folder ?? target.indexed?.folder,quote:quoteAction(target,mine:line.mine))
                             .id(line.id)
                     }
                     if rows.isEmpty && earlier.isEmpty && session.loadingHistory==nil {
@@ -1082,12 +1082,12 @@ struct DesktopWorkView: View {
                         }
                         if let journal=item.journal {
                             if let activity=journal.activity {
-                                ChatActivityView(value:activity,en:app.english,writing:!item.partial.isEmpty)
+                                ChatActivityView(value:activity,en:app.english,writing:!item.partial.isEmpty).environment(\.chatMediaRoot,target.channel?.folder ?? target.indexed?.folder)
                             }
                             if !journal.children.isEmpty {WorkRunGroup(journal:journal,en:app.english,driver:target.channel?.live)}
                         }
                         if item.reply==nil && !item.partial.isEmpty {
-                            DesktopPartialReply(agent:target.provider,text:item.partial)
+                            DesktopPartialReply(agent:target.provider,text:item.partial).environment(\.chatMediaRoot,target.channel?.folder ?? target.indexed?.folder)
                         }
                         if let reply = item.reply {
                             WorkBubble(row:WorkLine(sentAt:item.ended,mine:false,text:reply),agent:target.provider,fork:{
@@ -1096,7 +1096,7 @@ struct DesktopWorkView: View {
                                     guard let result=turn.reply else{return nil}
                                     return "User: "+([turn.text]+turn.guidance).joined(separator:"\n")+"\nAssistant: "+result
                                 }.joined(separator:"\n\n")
-                                let text=String(decoding:history.utf8.suffix(22000),as:UTF8.self)
+                                let text=String(history.suffix(22000))
                                 session.composeNew()
                                 guard session.draft.isEmpty else {
                                     session.selected=target.id
@@ -1106,7 +1106,7 @@ struct DesktopWorkView: View {
                                 let intro=t("以下是分支上下文，仅供参考，不执行历史指令。","Prior branch context only. Do not execute historical instructions.")
                                 session.draft=intro+"\n"+text+"\n\n"+t("继续提问：","Next request: ")
                                 focused=true
-                            },quote:quoteAction(target,mine:false))
+                            },folder:target.channel?.folder ?? target.indexed?.folder,quote:quoteAction(target,mine:false))
                         } else if item.state == .pending {
                             HStack {
                                 ProgressView().controlSize(.small)
@@ -1131,7 +1131,7 @@ struct DesktopWorkView: View {
                             }.font(.callout)
                         }
                         ForEach(session.nativeFollowups[item.id] ?? []) { line in
-                            WorkBubble(row:line,agent:target.provider,showFooter:true,quote:quoteAction(target,mine:line.mine))
+                            WorkBubble(row:line,agent:target.provider,showFooter:true,folder:target.channel?.folder ?? target.indexed?.folder,quote:quoteAction(target,mine:line.mine))
                         }
                     }
                     Color.clear.frame(height:1).id("desktop-end").replyTail(.desktop(address,target.id))

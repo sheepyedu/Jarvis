@@ -66,6 +66,7 @@ struct WorkJournal: Codable, Equatable, Sendable {
     var members: [Member] = []
     var tokens: Int?
     var activity: ChatActivity?
+    var goal: WorkGoal?
     private var receivers: [String: [String]] = [:]
     private var prompts: [String: String] = [:]
     private var aliases: [String: String] = [:]

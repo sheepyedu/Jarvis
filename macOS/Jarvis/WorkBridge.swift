@@ -120,7 +120,7 @@ private final class WorkChild: @unchecked Sendable {
         _ path: String, _ arguments: [String], tool: String, provider: ConnectorAI?, useEnvironment: Bool,
         directory: URL, input: String,
         rpc: Bool,
-        timeout: Double, driver: WorkRPC?, acceptOrcaStatus: Bool, compactToolLog: Bool, event: (@Sendable (String) -> Void)?
+        timeout: Double?, driver: WorkRPC?, acceptOrcaStatus: Bool, compactToolLog: Bool, event: (@Sendable (String) -> Void)?
     ) throws -> Data {
         let pipe = Pipe()
         let stdin = Pipe()
@@ -180,7 +180,10 @@ private final class WorkChild: @unchecked Sendable {
             throw WorkIssue.launch
         }
         lock.unlock()
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.abort(WorkIssue.timeout)
+        // Interactive turns, including time spent waiting for input, end on
+        // provider completion, explicit cancellation or transport failure.
+        if let timeout {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.abort(WorkIssue.timeout) }
         }
         if let driver, driver.agent == .claude, arguments.contains("--replay-user-messages") {
             driver.openClaude(writer,line:input)
@@ -413,7 +416,7 @@ enum WorkBridge {
     static func dict(_ data: Data) -> Dict? { (try? JSONSerialization.jsonObject(with: data)) as? Dict }
     static func invoke(
         _ name: String, _ args: [String], at directory: URL = home,
-        input: String = "", rpc: Bool = false, timeout: Double = 20, driver: WorkRPC? = nil,
+        input: String = "", rpc: Bool = false, timeout: Double? = 20, driver: WorkRPC? = nil,
         acceptOrcaStatus: Bool = false, assistantProvider: Bool = false, userModel: String? = nil,
         useEnvironment: Bool = false, providerTest: ConnectorAI? = nil, compactToolLog:Bool = false,
         event: (@Sendable (String) -> Void)? = nil
@@ -496,7 +499,7 @@ enum WorkBridge {
         }
         let data = try await invoke(
             agent.command, command, at: directory,
-            input: prompt + "\n", timeout: 600, event: event)
+            input: prompt + "\n", timeout: nil, event: event)
         try Task.checkCancellation()
         return try response(data, agent: agent, finalOnly: assistant)
     }

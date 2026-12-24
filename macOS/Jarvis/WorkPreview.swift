@@ -5,6 +5,9 @@ import WebKit
 /// Jarvis, its filesystem tools or the authenticated agents.
 struct WorkPreview: NSViewRepresentable {
     let html: String
+    var diagram: String? = nil
+    var measured: ((CGFloat) -> Void)? = nil
+    var open: ((URL) -> Void)? = nil
     static func note(_ en: Bool) -> String {
         en
             ? "Local preview · Scripts, external resources and navigation are off."
@@ -12,10 +15,47 @@ struct WorkPreview: NSViewRepresentable {
     }
 
     final class Surface: WKWebView {
+        // A fitted formula has no vertical document to scroll. Keep horizontal
+        // pans and clicks in WebKit, leave vertical gestures to the transcript.
+        var embedded=false
+        override func hitTest(_ point:NSPoint)->NSView? {
+            if embedded,let event=NSApp.currentEvent,event.type == .scrollWheel,
+               abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) {return nil}
+            return super.hitTest(point)
+        }
+        override func scrollWheel(with event:NSEvent) {
+            if embedded,abs(event.scrollingDeltaY)>abs(event.scrollingDeltaX),let parent=enclosingScrollView {
+                parent.scrollWheel(with:event)
+            } else {super.scrollWheel(with:event)}
+        }
         // Disable browser actions such as opening a link in another app or saving a resource.
         override func menu(for event: NSEvent) -> NSMenu? { nil }
     }
     @MainActor final class Guard: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var diagram:String?
+        var measured: ((CGFloat) -> Void)?
+        private static let diagramJS:String? = {
+            let scripts=["katex.min","diagram"].compactMap { file -> String? in
+                guard let url=Bundle.main.url(forResource:file,withExtension:"js",subdirectory:"Math") else{return nil}
+                return try? String(contentsOf:url,encoding:.utf8)
+            }
+            return scripts.count==2 ? scripts.joined(separator:";\n") : nil
+        }()
+        var open: ((URL) -> Void)?
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if let diagram {
+                guard let script=Self.diagramJS else{return}
+                webView.callAsyncJavaScript(script+"\nreturn await JarvisDiagram.draw(source)",
+                    arguments:["source":diagram],in:nil,in:.defaultClient) { _ in }
+                return
+            }
+            guard let measured else { return }
+            let key = generation
+            webView.evaluateJavaScript("document.body.getBoundingClientRect().height") { [weak self] value, _ in
+                guard key == self?.generation, let h = value as? Double, h.isFinite else {return}
+                measured(ceil(h)+2)
+            }
+        }
         var generation = UUID()
         var previous: String?
         private var opening = false
@@ -80,6 +120,9 @@ struct WorkPreview: NSViewRepresentable {
             _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
+            if action.navigationType == .linkActivated, let url=action.request.url, WorkMarkdown.permitted(url) {
+                open?(url)
+            }
             guard opening, action.navigationType == .other, action.targetFrame?.isMainFrame == true,
                 action.sourceFrame.isMainFrame, action.request.url?.absoluteString == "about:blank",
                 !action.shouldPerformDownload
@@ -102,6 +145,12 @@ struct WorkPreview: NSViewRepresentable {
         Surface(frame: .zero, configuration: Guard.configuration())
     }
     func updateNSView(_ view: WKWebView, context: Context) {
+        if context.coordinator.diagram != diagram {context.coordinator.previous=nil}
+        context.coordinator.diagram=diagram
+        (view as? Surface)?.embedded = measured != nil
+        context.coordinator.measured = measured
+        context.coordinator.open = open
+        if measured != nil { view.setValue(false, forKey:"drawsBackground") }
         context.coordinator.render(html, in: view)
     }
     static func dismantleNSView(_ view: WKWebView, coordinator: Guard) {
@@ -116,20 +165,24 @@ struct WorkPreviewSheet: View {
     let html: String
     let english: Bool
     @Environment(\.dismiss) private var dismiss
+    var diagram:Bool = false
     @State private var narrow = false
     var body: some View {
         VStack(spacing: 13) {
             HStack(spacing: 14) {
-                Label(english ? "HTML preview" : "HTML 预览", systemImage: "globe").font(.headline)
+                Label(diagram ? "Mermaid" : (english ? "HTML preview" : "HTML 预览"), systemImage: diagram ? "point.3.connected.trianglepath.dotted" : "globe").font(.headline)
                 Spacer()
                 Picker("", selection: $narrow) {
                     Image(systemName: "display").tag(false).accessibilityLabel(english ? "Wide" : "桌面宽度")
                     Image(systemName: "iphone").tag(true).accessibilityLabel(english ? "Narrow" : "手机宽度")
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 86)
-                WorkCopy(text: html, title: english ? "Copy HTML" : "复制 HTML")
+                WorkCopy(text: html, title: english ? "Copy source" : "复制源码")
                 Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            WorkPreview(html: html)
+            Group {
+                if diagram {ChatDiagram(source:html,en:english,large:true)}
+                else { WorkPreview(html: html) }
+            }
                 .frame(maxWidth: narrow ? 390 : .infinity, maxHeight: .infinity)
                 .clipShape(.rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.11)))

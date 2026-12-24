@@ -147,7 +147,7 @@ private struct HomePeerProgress: View {
             if work.liveText.isEmpty {
                 ProgressView().controlSize(.small)
             } else {
-                StreamText(text: work.liveText, compact: false, english: app.english)
+                StreamText(text: work.liveText, compact: false, english: app.english).environment(\.chatMediaRoot,work.folder)
             }
         }
         WorkWaitingPeerRows(work: work)

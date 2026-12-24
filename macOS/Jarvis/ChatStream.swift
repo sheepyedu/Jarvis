@@ -10,6 +10,7 @@ struct ChatActivity: Codable, Equatable, Sendable, Identifiable {
         var text: String
         var state: WorkJournal.Phase
         var detail: String? = nil
+        var generatedImage:String? = nil
     }
     var id = UUID()
     var started = Date()
@@ -64,10 +65,20 @@ final class ChatStream: @unchecked Sendable {
     private var pendingClaude = ""
     private var progress: (@Sendable (HomeTool) -> Void)?
     var snapshot: ChatFrame { lock.withLock { frame } }
+    func isCommentary(_ id: String) -> Bool { lock.withLock { comments.contains(id) } }
+
+    func completedSegment(_ text:String) {
+        lock.withLock { record("goal-"+UUID().uuidString,.update,text,.done) }
+    }
     func nextSegment() {
         lock.withLock {
+            if !frame.text.isEmpty,frame.activity.steps.last?.text != frame.text {
+                record("prior:"+UUID().uuidString,.update,frame.text,.done)
+            }
             frame.text = ""
             messageID = ""
+            comments.removeAll()
+            completed.removeAll()
             claudeID = ""
             pendingClaude = ""
             claudeBlocks.removeAll()
@@ -96,20 +107,39 @@ final class ChatStream: @unchecked Sendable {
             }
         }
     }
+    // An unphased message becomes progress once another message or a tool
+    // starts. A late "completed" for that item can then only update its own row.
+    private func promote(_ key:String) {
+        guard !frame.text.isEmpty else{return}
+        if !messageID.isEmpty {comments.insert(messageID)}
+        record("u:"+key,.update,frame.text,.done)
+        frame.text=""
+        messageID=""
+        frame.version+=1
+    }
     private func record(
         _ id: String, _ kind: ChatActivity.Kind, _ text: String, _ state: WorkJournal.Phase, append: Bool = false
     ) {
         guard !text.isEmpty || kind == .tool else { return }
-        var rows = frame.activity.steps
-        if let i = rows.lastIndex(where: { $0.id == id }) {
-            guard rows[i].state == .running || !append && state != .running else { return }
-            if !text.isEmpty { rows[i].text = String(((append ? rows[i].text : "") + text).prefix(8192)) }
-            rows[i].state = state
+        if let i = frame.activity.steps.lastIndex(where: { $0.id == id }) {
+            guard frame.activity.steps[i].state == .running || !append && state != .running else { return }
+            if !text.isEmpty {
+                if kind == .update {
+                    if append {frame.activity.steps[i].text += text}
+                    else if !frame.activity.steps[i].text.hasPrefix(text) {frame.activity.steps[i].text=text}
+                } else {
+                    let previous=append ? frame.activity.steps[i].text : ""
+                    frame.activity.steps[i].text=String((previous+text).prefix(8192))
+                }
+            }
+            frame.activity.steps[i].state = state
         } else {
-            rows.append(.init(id: id, kind: kind, text: String(text.prefix(8192)), state: state))
+            frame.activity.steps.append(.init(id: id, kind: kind, text: kind == .update ? text : String(text.prefix(8192)), state: state))
+            if frame.activity.steps.count > 64 {
+                let i = frame.activity.steps.count - 65
+                if frame.activity.steps[i].kind == .tool {frame.activity.steps[i].detail=nil}
+            }
         }
-        if rows.count > 64 { rows.removeFirst(rows.count - 64) }
-        frame.activity.steps = rows
         frame.version += 1
     }
     private func tool(_ id: String, _ raw: String, _ state: WorkJournal.Phase, _ payload:Obj = [:]) {
@@ -170,7 +200,7 @@ final class ChatStream: @unchecked Sendable {
                     record("u:" + id, .update, delta, .running, append: true)
                 } else {
                     if messageID != id {
-                        frame.text = ""
+                        promote(messageID)
                         messageID = id
                     }
                     frame.text += delta
@@ -187,9 +217,15 @@ final class ChatStream: @unchecked Sendable {
                 let parsed = WorkJournal.Phase.parse(item["status"] as? String ?? "")
                 let state: WorkJournal.Phase = parsed == .unknown ? (ended ? .done : .running) : parsed
                 let kind = item["type"] as? String ?? ""
+                if ["mcpToolCall","dynamicToolCall","mcp_tool_call","commandExecution","command_execution","fileChange","file_change","webSearch","web_search"].contains(kind),
+                   openedTools[id]==nil,!messageID.isEmpty {promote(messageID)}
                 switch kind {
                 case "agentMessage", "agent_message":
-                    if item["phase"] as? String == "commentary" { comments.insert(id) }
+                    if !comments.contains(id),!messageID.isEmpty,messageID != id,!completed.contains(id) {promote(messageID)}
+                    if item["phase"] as? String == "commentary" {
+                        if messageID==id {promote(id)}
+                        comments.insert(id)
+                    }
                     guard ended else { return }
                     completed.insert(id)
                     let text = item["text"] as? String ?? ""
@@ -201,8 +237,16 @@ final class ChatStream: @unchecked Sendable {
                         }
                     } else if !text.isEmpty {
                         messageID = id
-                        frame.text = text
+                        if !frame.text.hasPrefix(text) {frame.text=text}
                         frame.version += 1
+                    }
+                case "imageGeneration":
+                    let key="image:"+id
+                    if !messageID.isEmpty,!frame.activity.steps.contains(where:{$0.id==key}) {promote(messageID)}
+                    record(key,.update,"Image",state)
+                    if let path=item["savedPath"] as? String,path.utf8.count<=8192,
+                       state != .failed,let index=frame.activity.steps.lastIndex(where:{$0.id==key}) {
+                        frame.activity.steps[index].generatedImage=path
                     }
                 case "reasoning":
                     guard ended else { return }
@@ -237,6 +281,9 @@ final class ChatStream: @unchecked Sendable {
                     if let block = event["content_block"] as? Obj, block["type"] as? String == "tool_use",
                         let id = block["id"] as? String
                     {
+                        promote(claudeID)
+                        pendingClaude=""
+                        claudeBlocks.removeAll()
                         tool(id, block["name"] as? String ?? "", .running,block)
                     }
                 case "content_block_delta":
@@ -299,6 +346,7 @@ final class ChatStream: @unchecked Sendable {
                 }
             case "tool_call", "tool_call_update":
                 guard let id = event["toolCallId"] as? String else { return }
+                if openedTools[id]==nil {promote("acp:"+id)}
                 let args = event["rawInput"] as? Obj ?? event["args"] as? Obj
                 let name = args?["ToolName"] as? String ?? event["title"] as? String ?? event["kind"] as? String ?? ""
                 var payload = event

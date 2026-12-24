@@ -37,19 +37,37 @@ struct WorkReply: View, Equatable {
     let english: Bool
     var numberedSections = false
     @State private var destination: URL?
+    @State private var largeDocument: WorkMarkdown?
+    @State private var preparedSource:String?
+    private var backgroundParse:Bool {source.utf8.count>8192 && source.utf8.count<=WorkMarkdown.maximumBytes}
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.english == rhs.english && lhs.source == rhs.source && lhs.numberedSections == rhs.numberedSections
     }
 
     var body: some View {
-        let document = WorkMarkdown(source)
-        let preview = document.previewID
         Group {
+            if !backgroundParse {render(WorkMarkdown(source))}
+            else if let largeDocument,preparedSource==source {render(largeDocument)}
+            else {
+                ProgressView(english ? "Formatting reply…" : "正在排版…").controlSize(.small)
+                    .task(id:source) {
+                        let snapshot=source
+                        let document=await Task.detached(priority:.userInitiated){WorkMarkdown(snapshot)}.value
+                        guard !Task.isCancelled else{return}
+                        largeDocument=document
+                        preparedSource=snapshot
+                    }
+            }
+        }
+    }
+    private func render(_ document:WorkMarkdown)->some View {
+        let preview = document.previewID
+        return Group {
             if numberedSections {
                 BriefingArticle(document: document, english: english)
             } else {
-                VStack(alignment: .leading, spacing: 9) {
+                TranscriptStack(count:document.blocks.count,spacing:9) {
                     ForEach(document.blocks) { block in
                         WorkParagraph(block: block, english: english, preview: preview == block.id)
                     }
@@ -126,7 +144,11 @@ struct WorkParagraph: View, Equatable {
     @ViewBuilder private var bodyBlock: some View {
         switch block.content {
         case .prose(let value, let level):
-            if level > 0 {
+            if value.runs.contains(where:{$0[ChatImageSource.self] != nil || $0[ChatFileSource.self] != nil}) {
+                ChatRichParagraph(value:value,english:english)
+            } else if InlineMath.contains(value) {
+                FormulaParagraph(value:value,size:level > 0 ? 18 : 14)
+            } else if level > 0 {
                 Text(value).font(heading(level)).lineSpacing(3).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             } else {
@@ -215,7 +237,15 @@ private struct WorkTable: View {
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(table.alignments.indices, id: \.self) { col in
                             let a = alignment(col)
-                            Text(table.rows[row][col]).font(
+                            Group {
+                                if table.rows[row][col].runs.contains(where:{$0[ChatImageSource.self] != nil || $0[ChatFileSource.self] != nil}) {
+                                    ChatRichParagraph(value:table.rows[row][col],english:JarvisLanguage.english)
+                                } else if InlineMath.contains(table.rows[row][col]) {
+                                    FormulaParagraph(value:table.rows[row][col],size:13)
+                                } else {
+                                    Text(table.rows[row][col])
+                                }
+                            }.font(
                                 .system(size: 13, weight: row == 0 ? .semibold : .regular)
                             )
                             .monospacedDigit().lineSpacing(3).textSelection(.enabled)

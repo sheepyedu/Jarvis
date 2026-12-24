@@ -34,8 +34,9 @@ struct WorkBubble: View {
                         Spacer()
                         if fork==nil && !showFooter {WorkCopy(text: row.text, title: app.t("复制完整回复", "Copy full response"))}
                     }
-                    WorkReply(source: row.text, english: app.english).equatable().id(row.text)
+                    WorkReply(source: row.text, english: app.english).equatable().id(row.id)
                         .environment(\.transcriptQuote,quote)
+                        .environment(\.chatMediaRoot,folder)
                     if let folder, row.text.contains("](") || row.text.contains("`") || row.text.contains("/") {
                         TranscriptFiles(source:row.text,root:folder,english:app.english)
                     }

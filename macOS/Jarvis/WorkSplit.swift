@@ -70,62 +70,15 @@ struct WorkPaneDeck: View {
     private func pane(_ work:WorkSession,_ split:Bool)->some View {
         WorkStage(work:work,split:split)
             .padding(split ? 6:0).clipped()
-            .overlay { if split { RoundedRectangle(cornerRadius:12).stroke(tabs.current === work ? Color.indigo.opacity(0.58):.secondary.opacity(0.16)).allowsHitTesting(false) } }
-            .simultaneousGesture(TapGesture().onEnded { if split { tabs.selected = work === WorkSession.shared ? nil:work.tab } })
-            .modifier(PaneDrop(tabs:tabs,work:work)).id(work.tab)
-    }
-}
-
-private let workDragType = "local.jarvis.work-pane"
-extension WorkSession {
-    func paneProvider() -> NSItemProvider {
-        let provider = NSItemProvider()
-        let data = Data(tab.uuidString.utf8)
-        provider.registerDataRepresentation(forTypeIdentifier:workDragType,visibility:.ownProcess) { done in
-            done(data,nil); return nil
-        }
-        return provider
-    }
-}
-struct PaneDrop: ViewModifier {
-    let tabs:WorkTabs
-    let work:WorkSession
-    @State private var side:WorkSplit.Side?
-    @State private var size = CGSize.zero
-    func body(content:Content)->some View {
-        content.onGeometryChange(for:CGSize.self) {$0.size} action:{size=$0}
-            .overlay {
-                if let side {
-                    RoundedRectangle(cornerRadius:10).fill(.indigo.opacity(0.16))
-                        .overlay(RoundedRectangle(cornerRadius:10).stroke(.indigo,lineWidth:2))
-                        .frame(width:side.vertical ? size.width:size.width/2,height:side.vertical ? size.height/2:size.height)
-                        .position(x:size.width*(side.vertical ? 0.5:side.before ? 0.25:0.75),
-                                  y:size.height*(side.vertical ? (side.before ? 0.25:0.75):0.5)).allowsHitTesting(false)
-                }
-            }.onDrop(of:[workDragType],delegate:Receiver(tabs:tabs,target:work,side:$side,size:size))
-    }
-    private struct Receiver: DropDelegate {
-        let tabs:WorkTabs
-        let target:WorkSession
-        @Binding var side:WorkSplit.Side?
-        let size:CGSize
-        func dropUpdated(info:DropInfo)->DropProposal? {
-            side = .nearest(info.location,size)
-            return DropProposal(operation:.move)
-        }
-        func dropExited(info:DropInfo) { side=nil }
-        func performDrop(info:DropInfo)->Bool {
-            side=nil
-            let edge = WorkSplit.Side.nearest(info.location,size)
-            guard let provider = info.itemProviders(for:[workDragType]).first else {return false}
-            provider.loadDataRepresentation(forTypeIdentifier:workDragType) { data,_ in
-                guard let data,let id = UUID(uuidString:String(decoding:data,as:UTF8.self)) else {return}
-                Task { @MainActor in
-                    guard let tab = tabs.all.first(where:{$0.tab==id}),tabs.all.contains(where:{$0===target}) else{return}
-                    tabs.separate(tab,near:target,side:edge)
+            .background {
+                if split && tabs.panes.first === work {
+                    BalancePanes(count:tabs.panes.count,vertical:tabs.split.vertical)
                 }
             }
-            return true
-        }
+            .overlay { if split { RoundedRectangle(cornerRadius:12).stroke(tabs.current === work ? Color.indigo.opacity(0.58):.secondary.opacity(0.16)).allowsHitTesting(false) } }
+            .simultaneousGesture(TapGesture().onEnded { if split { tabs.selected = work === WorkSession.shared ? nil:work.tab } })
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: {
+                tabs.paneDrag.frames[work.tab]=$0
+            }.id(work.tab)
     }
 }

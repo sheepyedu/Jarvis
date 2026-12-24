@@ -11,7 +11,7 @@ struct DeskHome: View {
             case .review: DailyReview()
             case .dream: DreamDesk()
             }
-        }.animation(reduce ? nil : .easeInOut(duration: 0.22), value: app.mode)
+        }.animation(reduce ? nil : .easeOut(duration: 0.12), value: app.mode)
     }
 }
 
@@ -37,6 +37,7 @@ struct Conversation: View {
         picker = ContextRoute(updates: true, source: id)
     }
     @State private var routing = false
+    @State private var schedule:TodoSchedule?
     @State private var teamSheet: HomeTeamSheet?
     private func showTeam(_ board: Bool) {
         guard scope == .full else {
@@ -89,6 +90,18 @@ struct Conversation: View {
             } else {
                 VStack(spacing: 0) {
                     history
+                    if let chat=app.chatID {
+                        HomeRunBar(planner:app.planner,chat:chat,goal:(app.pending==chat ? app.liveGoal:nil) ?? app.activeChat?.entries.last(where:{$0.goal != nil})?.goal,control:{ action in
+                            if app.pending==chat {
+                                if app.guideDriver?.controlGoal(clear:action=="clear") != true {app.flash(app.t("目标状态已变化，请重试。","Goal state changed. Try again."))}
+                            } else {
+                                let draft=app.draft
+                                app.draft="/goal "+action
+                                app.send(records:memory.records)
+                                app.draft=draft
+                            }
+                        },edit:{schedule=$0}).padding(.bottom,6)
+                    }
                     composer.tourTarget(.chat).zIndex(5)
                     Text(
                         app.t("最多带入 8 条近期消息。", "Up to 8 recent messages. ") + scope.detail(app.english)
@@ -97,6 +110,7 @@ struct Conversation: View {
                 }.frame(maxWidth: 760, maxHeight: .infinity).padding(.horizontal, 12)
             }
         }
+        .sheet(item:$schedule) {job in ScheduleEditor(planner:app.planner,job:job)}
         .sheet(item: $teamSheet) { sheet in
             if sheet.board { SharedWorkspacePanel(work:sheet.work) }
             else { WorkTeamPanel(work:sheet.work,draft:$app.draft) }
@@ -108,7 +122,7 @@ struct Conversation: View {
         .chatDrop(input)
         .chatDialogs(input, editor: $app.draft)
         .onChange(of: input.files) { _, files in if !files.isEmpty && empty { app.composing = true } }
-        .animation(reduce ? nil : .smooth(duration: 0.33), value: empty)
+        .animation(reduce || !empty ? nil : .easeOut(duration: 0.12), value: empty)
         .sheet(
             item: $picker,
             onDismiss: {
@@ -531,6 +545,15 @@ struct Conversation: View {
             app.draft = ""
             if input.presentCommand(name) || app.commandNavigation(name, rest) { return }
             switch name {
+            case "timer", "schedule":
+                if name=="schedule",input.agent == .antigravity {app.draft=raw;break}
+                var job=WorkTimerTarget.draft(rest,for:nil)
+                job.homeChat=app.chatID
+                schedule=job
+                return
+            case "goal":
+                app.draft=rest.isEmpty ? "/goal ":raw
+                if rest.isEmpty {input.requestFocus();return}
             case "new", "clear":
                 app.openChat()
                 app.composing = true
@@ -596,11 +619,24 @@ struct Conversation: View {
         }
         app.send(records: memory.records)
     }
+    @State private var window = TranscriptWindow()
+    @State private var paging=false
     var history: some View {
-        ScrollViewReader { proxy in
+        let entries = app.activeChat?.entries ?? []
+        let projects=WorkHistory.shared.chatProjects
+        let chat = app.chatID
+        let offset = window.start(entries, in: chat, text: \.text)
+        return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    ForEach(app.activeChat?.entries ?? []) { item in
+                TranscriptStack(count:entries.count-offset,spacing:22) {
+                    if offset > 0 {
+                        OlderMessages(offset:offset,en:app.english,autoLoad:paging) {
+                            window.show(offset-TranscriptWindow.batch,in:chat)
+                            let row=TranscriptFind.Row.message(entries[offset].id)
+                            DispatchQueue.main.async {proxy.scrollTo(row,anchor:.top)}
+                        }
+                    }
+                    ForEach(entries[offset...]) { item in
                         ChatEntryView(item: item,quote:{ text in
                             guard app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
                             let author = item.user ? app.t("我","You") : "Jarvis"
@@ -609,11 +645,13 @@ struct Conversation: View {
                             focus = true
                             input.requestFocus()
                         }).findRow(.message(item.id))
+                            .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
                     HomeIncomingMessages(chat:app.chatID)
                     if busy && app.pending == app.chatID {
                         if let frame = app.liveChat {
                             ChatLiveReply(frame: frame, en: app.english).findRow(.live)
+                                .environment(\.chatProjectRoots,entries.last?.scope == HomeAccess.full.rawValue ? projects : [])
                             if let team = app.liveTeam {
                                 WorkRunGroup(journal:team,en:app.english,driver:app.guideDriver)
                             }
@@ -633,26 +671,24 @@ struct Conversation: View {
                             }
                         }
                     }
-                    if let id = app.failed, id == app.chatID {
-                        HStack {
-                            Text(
-                                app.t(
-                                    "未收到回复，请检查所选客户端登录、记忆工具或网络。", "Check provider sign-in, memory tools and network.")
-                            )
-                            Button(app.t("重新编辑", "Edit again")) {
-                                app.draft = app.activeChat?.entries.last?.text ?? ""
-                            }
-                            Button(app.t("账户", "Account")) { input.panel = .usage }
-                        }.font(.callout).foregroundStyle(.secondary)
-                    }
                     Color.clear.frame(height: 1).id("end").replyTail(app.chatID.map { .home($0) })
-                }.padding(14)
+                }.padding(14).environment(\.chatMediaRoot,app.chatInput.folder)
             }.scrollIndicators(.hidden)
+                .onScrollPhaseChange { _,phase in
+                    paging = phase == .interacting || phase == .decelerating
+                    if paging && window.session != chat { window.show(offset,in:chat) }
+                }
                 .modifier(
                     WorkScrollFollow(
                         proxy: proxy, target: "end",
                         revision: (app.activeChat?.entries.count ?? 0) * 100000
-                            + (app.pending == app.chatID ? app.liveChat?.version ?? 0 : 0), en: app.english))
+                            + (app.pending == app.chatID ? app.liveChat?.version ?? 0 : 0), en: app.english,
+                        destination: chat.map(ReplyDestination.home),
+                        prepareJump: { id in
+                            if let index = entries.firstIndex(where:{$0.id == id}), index < offset {
+                                window.show(index-2,in:chat)
+                            }
+                        }))
                 .modifier(TranscriptFindPanel(scope:.home(app.chatID),english:app.english,
                     returnFocus:{ input.requestFocus() }, sources:{
                         var rows = (app.activeChat?.entries ?? []).map { TranscriptFind.Source(.message($0.id),$0.text) }
@@ -701,11 +737,29 @@ struct ChatEntryView: View {
                 if let team = item.team {
                     WorkRunGroup(journal:team,en:app.english,driver:nil)
                 }
-                WorkReply(source: item.text, english: app.english).equatable().id(item.text)
+                WorkReply(source: item.text, english: app.english).equatable().id(item.id)
                     .environment(\.transcriptQuote,quote)
+                    .environment(\.chatMediaRoot,app.chatInput.folder)
                 if let folder=app.chatInput.folder, item.text.contains("](") || item.text.contains("`") || item.text.contains("/") {
                     TranscriptFiles(source:item.text,root:folder,english:app.english)
                 }
+            }
+            if let issue = item.failure {
+                if let activity = item.activity, !activity.steps.isEmpty {
+                    ChatActivityView(value: activity, en: app.english)
+                }
+                HStack(spacing:10) {
+                    Label(issue.message(app.english),systemImage:"exclamationmark.circle")
+                        .fixedSize(horizontal:false,vertical:true)
+                    Button(app.t("重新编辑", "Edit again")) {
+                        app.draft = app.draft.isEmpty ? item.text : app.draft + "\n" + item.text
+                        app.composing = true
+                        app.chatInput.requestFocus()
+                    }
+                    if issue == .authorization {
+                        Button(app.t("账户", "Account")) { app.chatInput.panel = .usage }
+                    }
+                }.font(.callout).foregroundStyle(.secondary)
             }
             if item.activity == nil, let tools = item.tools, !tools.isEmpty {
                 let labels = tools.compactMap(HomeTool.init(rawValue:)).map { $0.label(app.english) }

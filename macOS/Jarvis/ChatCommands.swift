@@ -108,7 +108,11 @@ struct ChatCommand: Identifiable, Hashable {
                 .init("review", "审查当前工作区的修改", "Review changes in the workspace", "checkmark.seal"),
                 .init("init", "准备项目说明草稿", "Draft project instructions", "doc.badge.plus"),
             ]
-            rows.append(.init("goal", "以目标和验收标准组织当前任务", "Set an objective for this task", "target", "目标"))
+            rows.append(.init("goal", "设置目标，支持暂停、继续和清除", "Set a goal, pause, resume or clear it", "target", "目标"))
+            if agent != .antigravity {
+                rows.append(.init("schedule","在此会话定时运行任务","Schedule a task in this session","calendar","任务"))
+            }
+            rows.append(.init("timer","设置 Work 定时任务","Schedule a Work task","clock"))
             rows += terminalCommands(agent)
         } else {
             rows += [
@@ -117,6 +121,11 @@ struct ChatCommand: Identifiable, Hashable {
                 .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
                 .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
             ]
+        }
+        if home {
+            if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
+            rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
+            if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
         }
         if agent == .antigravity {
             rows += [

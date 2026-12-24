@@ -150,7 +150,7 @@ struct WorkCodePanel: View {
         self.streaming = streaming
         self.snippet = snippet
         self.english = english
-        _preview = State(initialValue: showPreview)
+        _preview = State(initialValue: showPreview || snippet.diagram)
     }
 
     var body: some View {
@@ -165,7 +165,7 @@ struct WorkCodePanel: View {
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .lineLimit(1).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                if snippet.html && !snippet.closed {
+                if (snippet.html || snippet.diagram) && !snippet.closed {
                     Text(english ? "Missing closing fence" : "代码围栏未闭合").font(.caption).foregroundStyle(.secondary)
                 } else if supportsPreview {
                     Button {
@@ -191,7 +191,10 @@ struct WorkCodePanel: View {
             Divider()
             if preview && supportsPreview {
                 Group {
-                    if visible { WorkPreview(html: raw) } else { Color.clear }
+                    if visible {
+                        if snippet.diagram { ChatDiagram(source:raw,en:english) }
+                        else {WorkPreview(html:raw)}
+                    } else { Color.clear }
                 }.frame(height: 332)
                 Divider()
                 Text(WorkPreview.note(english))
@@ -231,6 +234,6 @@ struct WorkCodePanel: View {
         .clipShape(shape).overlay(shape.strokeBorder(.primary.opacity(0.09)))
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .sheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english) }
+        .sheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english,diagram:snippet.diagram) }
     }
 }

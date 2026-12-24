@@ -477,12 +477,16 @@ private struct MemoryChatPanel: View {
                                     ChatActivityView(value: value, en: app.english).id(value.id)
                                 }
                                 WorkReply(source: row.text, english: app.english).equatable().id(row.text)
+                                    .environment(\.chatMediaRoot,app.chatInput.folder)
+                                if let root=app.chatInput.folder {
+                                    TranscriptFiles(source:row.text,root:root,english:app.english)
+                                }
                             }.id(row.id)
                         }
                     }
                     if let entry = session.question, entry.scope == access.rawValue {
                         if let frame = session.liveChat {
-                            ChatLiveReply(frame: frame, en: app.english).id(entry.id)
+                            ChatLiveReply(frame: frame, en: app.english).id(entry.id).environment(\.chatMediaRoot,app.chatInput.folder)
                         } else {
                             ProgressView().controlSize(.small)
                         }

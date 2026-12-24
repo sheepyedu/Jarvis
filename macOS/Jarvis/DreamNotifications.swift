@@ -361,7 +361,14 @@ final class DreamNotifications: NSObject, ObservableObject {
         note.body=app.t("打开待办查看结果。","Open To-dos to see the result.")
         try? await client.send(UNNotificationRequest(identifier:"schedule."+job.id.uuidString,content:note,trigger:nil))
     }
+    func resumeQueuedNavigation() {
+        if let token = queuedOpen, app?.firstRunning == false { open(token: token) }
+    }
     func open(token: String) {
+        if (token.hasPrefix("input.") || token.hasPrefix("reply.")), app?.firstRunning == true {
+            queuedOpen = token
+            return
+        }
         if token.hasPrefix("schedule.") {
             guard let app else {queuedOpen=token;return}
             queuedOpen=nil
@@ -383,7 +390,9 @@ final class DreamNotifications: NSObject, ObservableObject {
                 app.flash(app.t("此问题已处理或已失效。","This question was answered or expired."))
                 return
             }
-            _ = destination.reveal(in:app)
+            if !destination.reveal(in:app) {
+                app.flash(app.t("原会话暂时不可用，仍可在弹窗中回答。","Conversation unavailable. You can still answer here."))
+            }
             return
         }
         if token.hasPrefix("reply.") {

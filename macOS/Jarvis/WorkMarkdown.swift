@@ -52,7 +52,8 @@ struct WorkMarkdown {
         let code: String
         var closed = true
         var html: Bool { ["html", "htm", "text/html"].contains(language) }
-        var supportsPreview: Bool { html && closed && code.utf8.count <= WorkMarkdown.maximumBytes }
+        var diagram: Bool { ["mermaid","mmd"].contains(language) }
+        var supportsPreview: Bool { (html || diagram) && closed && code.utf8.count <= WorkMarkdown.maximumBytes }
     }
     struct Table: Equatable {
         typealias Alignment = PresentationIntent.TableColumn.Alignment
@@ -89,7 +90,45 @@ struct WorkMarkdown {
         return last.id
     }
 
-    init(_ source: String) {
+    // Provider widgets are display metadata, never commands. Preserve literal
+    // examples in code and hide incomplete frames during streaming.
+    static func visible(_ source:String,en:Bool=JarvisLanguage.english)->String {
+        guard source.contains("\u{e200}") else{return source}
+        var fence:Character?
+        var result=""
+        for raw in source.split(separator:"\n",omittingEmptySubsequences:false) {
+            if raw.startIndex != source.startIndex {result+="\n"}
+            let line=raw.drop(while:{$0==" "})
+            if line.hasPrefix("\u{60}\u{60}\u{60}") || line.hasPrefix("~~~") {
+                if fence==nil {fence=line.first} else if fence==line.first {fence=nil}
+                result+=raw
+                continue
+            }
+            guard fence==nil,raw.contains("\u{e200}") else{result+=raw;continue}
+            var rest=raw
+            while let start=rest.firstIndex(of:"\u{e200}") {
+                let prefix=rest[..<start]
+                result+=prefix
+                rest=rest[start...]
+                let header="\u{e200}genui\u{e202}"
+                if !prefix.filter({$0=="\u{60}"}).count.isMultiple(of:2) || (!rest.hasPrefix(header) && !header.hasPrefix(rest)) {
+                    result.append(rest.removeFirst())
+                    continue
+                }
+                guard let end=rest.firstIndex(of:"\u{e201}") else{rest="";break}
+                let body=rest[..<end].dropFirst(header.count)
+                if let object=try? JSONSerialization.jsonObject(with:Data(body.utf8)) as? [String:Any],
+                   object["display_automation"] != nil {
+                    result += en ? "Codex schedule · Check status in Codex" : "Codex 定时任务 · 请在 Codex 中查看状态"
+                }
+                rest=rest[rest.index(after:end)...]
+            }
+            result+=rest
+        }
+        return result
+    }
+    init(_ input: String) {
+        let source=Self.visible(input)
         if source.utf8.count <= Self.maximumBytes, let result = Self.parse(source) {
             blocks = result
         } else {
@@ -148,6 +187,9 @@ struct WorkMarkdown {
                 let alt = value.replacingOccurrences(of: "\u{fffc}", with: "")
                 part = AttributedString("▧ " + (alt.isEmpty ? "Image" : alt))
                 part.foregroundColor = Color.secondary
+                if let url=run.imageURL {
+                    part[ChatImageSource.self]=url.absoluteString
+                }
             } else {
                 if style.contains(.code) || style.contains(.inlineHTML) {
                     part.font = Font.system(size: 13, design: .monospaced)
@@ -158,6 +200,9 @@ struct WorkMarkdown {
                 part.inlinePresentationIntent = style.intersection([.emphasized, .stronglyEmphasized])
                 if let link = run.link {
                     if permitted(link) { part.link = link }
+                    else if TranscriptFile.parse(link.absoluteString) != nil {
+                        part[ChatFileSource.self]=link.absoluteString
+                    }
                 } else if !style.contains(.code), !style.contains(.inlineHTML) {
                     linkPlainURLs(value,in:&part)
                 }
@@ -256,13 +301,14 @@ struct WorkMarkdown {
             allowsExtendedAttributes: false, interpretedSyntax: .full,
             failurePolicy: .returnPartiallyParsedIfPossible)
         opts.appliesSourcePositionAttributes = true
-        guard let value = try? AttributedString(markdown: source, options: opts),
+        let math = InlineMath(source)
+        guard let value = try? AttributedString(markdown: math.masked, options: opts),
             let runs = groups(value), !runs.isEmpty
         else { return nil }
 
         // Like Orca's chat previews, keep partial fenced output on source.
         // Foundation also reports code blocks when their closing fence is absent.
-        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let lines = math.masked.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         func closed(_ position: AttributedString.MarkdownSourcePosition?) -> Bool {
             guard let position, lines.indices.contains(position.startLine - 1),
                 lines.indices.contains(position.endLine - 1)
@@ -290,6 +336,7 @@ struct WorkMarkdown {
         }
         for var group in runs {
             guard blocks.count < maximumBlocks else { return nil }
+            math.restore(&group.body)
             let items = group.intent?.components ?? []
             let nest = nesting(group.intent, body: &group.body, seen: &seen)
             if items.count >= 3, case .tableCell(let col) = items[0].kind,

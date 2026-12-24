@@ -7,8 +7,11 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/JarvisMessageChecks.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 out="${1:-$PWD/.build/message-actions}"
 mkdir -p "$tmp/home" "$out"
-sed '/^extension DreamEvidence/,$d' Jarvis/JarvisLanguage.swift > "$tmp/JarvisLanguage.swift"
-xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
-    "$tmp/JarvisLanguage.swift" Jarvis/Transcript{Actions,Views}.swift Jarvis/Work{Code,Preview,Markdown}.swift \
-    Tools/MessageActionsChecks.swift -o "$tmp/check"
+mkdir -p "$tmp/src"
+cp Jarvis/*.swift "$tmp/src/"
+sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$tmp/src/JarvisApp.swift"
+ln -s "$PWD/Resources/Math" "$tmp/Math"
+xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_ASSISTANT_FIXTURE \
+    -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
+    "$tmp/src/"*.swift Tools/MessageActionsChecks.swift -o "$tmp/check"
 HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" "$tmp/check" "$out"

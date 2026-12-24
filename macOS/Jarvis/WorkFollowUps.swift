@@ -312,38 +312,63 @@ struct WorkScrollFollow: ViewModifier {
     let target: String
     let revision: Int
     let en: Bool
+    var destination: ReplyDestination? = nil
+    var prepareJump: ((UUID)->Void)? = nil
     @Environment(\.findJump) private var jump
     @State private var pinned = true
     @State private var scrolling = false
     @State private var atEnd = true
+    @State private var position = ScrollPosition(edge:.bottom)
+    private func bottom() {
+        guard pinned,!scrolling else {return}
+        var transaction=Transaction(animation:nil)
+        transaction.disablesAnimations=true
+        withTransaction(transaction) {position.scrollTo(edge:.bottom)}
+    }
     func body(content: Content) -> some View {
-        content.onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.visibleRect.maxY >= geometry.contentSize.height - 56
+        content.defaultScrollAnchor(.bottom, for: .initialOffset)
+            .scrollPosition($position)
+            .onChange(of:destination,initial:true) { _,_ in
+                guard jump==nil else{return}
+                pinned=true
+                DispatchQueue.main.async {bottom()}
+            }
+            .onReceive(NotificationCenter.default.publisher(for:.revealJarvisReply)) { notice in
+                guard let destination, notice.object as? ReplyDestination == destination else {return}
+                pinned = true
+                scrolling = false
+                DispatchQueue.main.async { bottom() }
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.visibleRect.maxY >= geometry.contentSize.height - 5
         } action: { _, end in
             atEnd = end
-            if scrolling || end { pinned = end }
-        }.onScrollGeometryChange(for: CGFloat.self) {
-            $0.contentSize.height
-        } action: { old, new in
-            // A background parse or a table width pass can finish after the text revision.
-            guard new > old, pinned, !scrolling else { return }
-            DispatchQueue.main.async { if pinned && !scrolling { proxy.scrollTo(target, anchor: .bottom) } }
+            if scrolling || position.isPositionedByUser || end { pinned = end }
+        }.onScrollGeometryChange(for: CGSize.self) {
+            CGSize(width:$0.containerSize.height,height:$0.contentSize.height)
+        } action: { _,_ in
+            // An animated page transition changes the viewport after the first layout.
+            guard pinned,!scrolling else{return}
+            DispatchQueue.main.async { bottom() }
         }.onScrollPhaseChange { _, phase in
             scrolling = phase == .interacting || phase == .decelerating
             if scrolling { pinned = atEnd }
         }.onChange(of: jump) { _, request in
             guard let request else { return }
             pinned = false
-            proxy.scrollTo(request.row, anchor:UnitPoint(x:0.5,y:request.y))
+            if case .message(let id) = request.row { prepareJump?(id) }
+            DispatchQueue.main.async {
+                proxy.scrollTo(request.row, anchor:UnitPoint(x:0.5,y:request.y))
+            }
         }.onChange(of: revision, initial: true) { _, _ in
             if pinned && !scrolling {
-                DispatchQueue.main.async { if pinned && !scrolling { proxy.scrollTo(target, anchor: .bottom) } }
+                DispatchQueue.main.async { bottom() }
             }
         }.overlay(alignment: .bottomTrailing) {
             if !pinned {
                 Button {
                     pinned = true
-                    proxy.scrollTo(target, anchor: .bottom)
+                    bottom()
                 } label: {
                     Image(systemName: "arrow.down").frame(width: 24, height: 24)
                 }.buttonStyle(.bordered).buttonBorderShape(.circle).help(en ? "Latest" : "回到最新").padding(8)

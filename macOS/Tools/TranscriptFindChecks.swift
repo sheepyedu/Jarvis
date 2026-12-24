@@ -40,6 +40,7 @@ private struct Fixture: View {
         precondition(TranscriptFind.Search(query:"一个",sources:sample).matches().count == 2)
         print("PASS literal spacing, blank query, non-ASCII, duplicate and live matches, wrap, selected occurrence retained")
         let scope = TranscriptFind.Scope.work(UUID())
+        if case .work(let id)=scope {WorkTabs.shared.address=id}
         let other = TranscriptFind.Scope.home(UUID())
         TranscriptFind.Memory.save(.init(open:false,query:"核对"),for:scope)
         precondition(TranscriptFind.Memory.load(other).query.isEmpty)

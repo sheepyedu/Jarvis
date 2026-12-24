@@ -22,6 +22,7 @@ if args[0]=="models":
 if args[0] in ("app-server", "acp"):
     home=False
     home_team=False
+    local_home=False
     acp_model=acp_effort=None
     codex = args[0] == "app-server"
     session = "fixture-root"
@@ -41,12 +42,62 @@ if args[0] in ("app-server", "acp"):
             respond(req,dict(agentCapabilities={"promptCapabilities":{"image":True}}))
         elif method=="model/list":
             respond(req,{"data":[dict(model="gpt-6.3-astra",displayName="GPT-6.3-Astra",supportedReasoningEfforts=[{"reasoningEffort":"high"},{"reasoningEffort":"medium"}],serviceTiers=[{"id":"priority","name":"Fast"}],inputModalities=["text","image"])]})
+        elif method=="config/read" and p.get("cwd","").rstrip("/").endswith("/HomeRunFixture"):
+            local_home=True
+            respond(req,{"config":{}})
+        elif method=="thread/start" and local_home:
+            assert not p["ephemeral"] and p["config"]["features"]["goals"]
+            has_timer=any(t["name"]=="jarvis_schedule" for t in p["dynamicTools"])
+            respond(req,dict(thread=dict(id=session,ephemeral=False),modelProvider=p["modelProvider"]))
+        elif method=="turn/start" and local_home:
+            assert has_timer
+            respond(req,dict(turn=dict(id="ht")))
+            notify("turn/started",threadId=session,turn=dict(id="ht"))
+            goal=dict(objective="test",status="active",threadId=session,tokensUsed=1,timeUsedSeconds=1)
+            notify("thread/goal/updated",threadId=session,goal=goal)
+            line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="jarvis_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))
+        elif req.get("id")=="home-schedule":
+            assert req["result"]["success"] and "Saved in Jarvis" in str(req)
+            goal.update(status="complete")
+            notify("thread/goal/updated",threadId=session,goal=goal)
+            notify("item/completed",threadId=session,turnId="ht",item=dict(type="agentMessage",id="reply",text="完成"))
+            notify("turn/completed",threadId=session,turn=dict(id="ht",status="completed"))
         elif method=="config/read" and p.get("cwd","").rstrip("/").endswith("/HomeTeamFixture"):
             home_team=True
             respond(req,{"config":{"mcp_servers":{"ambient":{}}}})
         elif method=="config/read":
             # Full-authority legacy fixture continues to exercise exec + stdio MCP.
             line(id=req["id"],error=dict(code=-32601,message="legacy host"))
+        elif method=="thread/start" and p.get("threadSource")=="jarvis_work":
+            assert not p["ephemeral"] and p["config"]["features"]["goals"]
+            respond(req,dict(thread=dict(id=session,ephemeral=False)))
+        elif method=="thread/resume" and p.get("threadId")==session:
+            assert "ephemeral" not in p and "dynamicTools" not in p
+            respond(req,dict(thread=dict(id=session,ephemeral=False)))
+        elif method=="thread/inject_items":
+            assert p["threadId"]==session and p["items"][0]["role"]=="user"
+            respond(req,{})
+        elif method=="thread/goal/clear":
+            assert p=={"threadId":session,"origin":"user"}
+            respond(req,dict(cleared=True))
+        elif method=="thread/goal/set":
+            assert p["origin"]=="user" and p["threadId"]==session
+            objective=p.get("objective","GOAL_PAUSE")
+            goal=dict(objective=objective,status=p["status"],threadId=session,tokensUsed=12,timeUsedSeconds=3)
+            respond(req,dict(goal=goal))
+            if p["status"]=="paused":
+                notify("turn/completed",threadId=session,turn=dict(id="turn1",status="completed"))
+                continue
+            notify("turn/started",threadId=session,turn=dict(id="turn1"))
+            if p.get("objective")=="GOAL_PAUSE":
+                continue
+            notify("item/completed",threadId=session,turnId="turn1",item=dict(type="agentMessage",id="report",text="第一次核对"))
+            notify("turn/completed",threadId=session,turn=dict(id="turn1",status="completed"))
+            notify("turn/started",threadId=session,turn=dict(id="turn2"))
+            goal.update(status="complete",tokensUsed=42)
+            notify("thread/goal/updated",threadId=session,goal=goal)
+            notify("item/completed",threadId=session,turnId="turn2",item=dict(type="agentMessage",id="final",text="目标已完成"))
+            notify("turn/completed",threadId=session,turn=dict(id="turn2",status="completed"))
         elif method=="thread/start" and p.get("isolatedDynamicTools"):
             if any(item["name"]=="work_status" for item in p["dynamicTools"]):
                 assert all(item["name"] in ("work_send","work_status") for item in p["dynamicTools"])
@@ -75,6 +126,23 @@ if args[0] in ("app-server", "acp"):
         elif method=="turn/start":
             assert p["threadId"]==session and p["summary"]=="auto"
             body = p["input"][0]["text"].strip()
+            if body=="ASYNC_CASE_22":
+                respond(req,dict(turn=dict(id="first")))
+                notify("turn/started",threadId=session,turn=dict(id="first"))
+                notify("item/completed",threadId=session,turnId="first",item=dict(type="agentMessage",id="ask",phase="commentary",delivery="async",questions=[dict(title="格式？",options=["文档","图片"])]))
+                notify("turn/completed",threadId=session,turn=dict(id="first",status="completed"))
+                continue
+            if body.startswith("<send_user_message_question_reply>"):
+                assert "文档" in body and p["threadId"]==session
+                respond(req,dict(turn=dict(id="second")))
+                notify("turn/started",threadId=session,turn=dict(id="second"))
+                data=(json.dumps(dict(method="item/agentMessage/delta",params=dict(threadId=session,turnId="second",itemId="tail",delta="中文答复🍀")),ensure_ascii=False)+"\n").encode()
+                for b in data:
+                    sys.stdout.buffer.write(bytes([b]))
+                    sys.stdout.buffer.flush()
+                    time.sleep(0.001)
+                notify("turn/completed",threadId=session,turn=dict(id="second",status="completed"))
+                continue
             if home_team:
                 assert "TEAM_HOST_FIXTURE" in body and "WeChat GUI" not in body
                 respond(req,{"turn":{"id":"turn"}})
@@ -175,6 +243,10 @@ if args[0] in ("app-server", "acp"):
                 assert 'Current question (JSON): "WORKER_CODEX"' in body
                 notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="HOME_FIXTURE"))
                 notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if "SCHEDULED_PROBE" in body:
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed",items=[
+                    dict(type="agentMessage",phase="final_answer",id="done",text="SCHEDULED_OK")]))
                 continue
             if "HOME_PEER_PING" in body:
                 assert "Message from linked" in body and "HOME_PRIVATE_DRAFT" not in body

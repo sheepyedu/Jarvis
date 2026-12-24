@@ -167,7 +167,7 @@ struct DeskSurface: View {
         }
         .modifier(TourLayer(app, space:app.tourSpace, ready:app.firstDream != nil))
         .ignoresSafeArea(.container, edges: .top)
-        .animation(reduced ? nil : .smooth(duration: 0.28), value: app.section)
+        .animation(reduced ? nil : .easeOut(duration: 0.12), value: app.section)
         .animation(reduced ? nil : .smooth(duration: 0.24), value: app.collapsed)
     }
 }
@@ -278,6 +278,14 @@ struct RootDesk: View {
             #endif
         }
         .task {
+            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
+                while !Task.isCancelled {
+                    app.planner.tickWork(app)
+                    do { try await Task.sleep(for:.seconds(5)) } catch {return}
+                }
+            #endif
+        }
+        .task {
             WorkHistory.shared.load(app.home)
             WorkHistory.shared.importDispatches(WorkSession.shared.launches, in: app)
             for chat in app.desk.chats where chat.peerGroup != nil && !chat.archived {
@@ -295,6 +303,9 @@ struct RootDesk: View {
                     DreamSync.shared.tick(app: app, hub: hub)
                 }
             #endif
+        }
+        .onChange(of: app.firstRunning) { _, active in
+            if !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
         .onChange(of: phase) { _, new in if new == .active { hub.refresh() } }
     }

@@ -104,6 +104,7 @@ extension WorkBridge {
     static let shared = WorkTabs()
     @Published var other: [WorkSession] = []
     @Published var selected: UUID?
+    let paneDrag = PaneDrag()
     @Published var split = WorkSplit()
     @Published var homeTeams: [UUID: WorkSession] = [:]
     var participants: [WorkSession] { all + homeTeams.values.filter { $0.memoryApp != nil } }
@@ -172,7 +173,7 @@ extension WorkSession {
         return lines.first(where: { $0.mine })?.text.components(separatedBy: "\n").first ?? folder?.lastPathComponent
             ?? agent.title
     }
-    var latest: WorkJournal? { lines.reversed().compactMap { journals[$0.id] }.first }
+    var latest: WorkJournal? { lines.reversed().lazy.compactMap { self.journals[$0.id] }.first }
 
     /// The sender is authenticated by the local turn, never parsed from the text.
     func receive(_ text: String, from source: WorkRoute, request: String = "") -> String {

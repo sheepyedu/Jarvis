@@ -15,9 +15,12 @@ struct ReplyDestination: Codable, Hashable {
         guard !app.firstRunning else { return false }
         if kind == .home {
             guard app.desk.chats.contains(where: { $0.id == id }) else { return false }
-            if app.chatID == nil { app.parkLandingDraft() }
-            app.openChat(id)
+            if app.chatID != id || app.mode != .chat || app.section != .jarvis {
+                if app.chatID == nil { app.parkLandingDraft() }
+                app.openChat(id)
+            }
         } else {
+            WorkHistory.shared.load(app.home)
             let tabs = WorkTabs.shared
             if kind == .desktop, let row=WorkHistory.shared.rows.first(where:{$0.desktop?.receipt==self}) {
                 return WorkHistory.shared.open(row.id,in:app) != nil
@@ -35,6 +38,14 @@ struct ReplyDestination: Codable, Hashable {
             }
             tabs.selected = work === WorkSession.shared ? nil : work.tab
             app.section = .work
+        }
+        app.showSearch = false
+        app.showSettings = false
+        app.reportArchive = false
+        app.weeklyPopup = nil
+        app.chatInput.panel = nil
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name:.revealJarvisReply,object:self)
         }
         return true
     }

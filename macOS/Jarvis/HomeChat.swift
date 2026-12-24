@@ -116,6 +116,10 @@ struct HomeChat: Sendable {
     var channelID: UUID?
     var recentContext = ""
     var workFeedback: String?
+    var goalRequest:GoalRequest?
+    var goalScope:String?
+    var scheduleSave:(@MainActor @Sendable (TodoSchedule)->Bool)?
+    var languageEnglish=false
     var workRound = 0
     var workClosed = false
     var memoryOnly = false
@@ -132,6 +136,8 @@ struct HomeChat: Sendable {
         let tools: [String]
         var activity: ChatActivity? = nil
         var team: WorkJournal?
+        var goal:WorkGoal?
+        var schedules:[UUID]?
     }
 
     // JSON string/array quoting is also valid TOML for these local path and option values.
@@ -353,7 +359,7 @@ struct HomeChat: Sendable {
             }
             onDriver?(client)
             _ = try await WorkBridge.invoke(
-                provider.command, args, at: cwd, input: input, timeout: 600, driver: client)
+                provider.command, args, at: cwd, input: input, timeout: nil, driver: client)
             try Task.checkCancellation()
             return Reply(text: try client.result(), tools: client.stream.snapshot.activity.completedTools, team: client.snapshot.homeActivity)
         }
@@ -366,20 +372,24 @@ struct HomeChat: Sendable {
                 agent: .codex, options: options, access: bridge.isolated ? .restricted : .full,
                 folder: cwd, prompt: body, images: files?.images ?? [], peers: team)
             driver.host = bridge
+            driver.goalRequest = bridge.isolated ? nil : goalRequest
+            driver.intentGoalScope = bridge.isolated ? nil : goalScope
             onDriver?(driver)
             driver.stream = stream
             driver.teamEnabled = team != nil
             driver.useInheritedAPI = useEnvironment
             do {
                 _ = try await WorkBridge.invoke(
-                    "codex", WorkRPC.arguments, at: cwd, timeout: 600,
+                    "codex", WorkRPC.arguments, at: cwd, timeout: nil,
                     driver: driver, assistantProvider: true, userModel: options.model, useEnvironment: useEnvironment)
                 try Task.checkCancellation()
-                return Reply(text: try driver.result(), tools: stream.snapshot.activity.completedTools, team: driver.snapshot.homeActivity)
+                let journal=driver.snapshot
+                let saved=driver.savedSchedules
+                return Reply(text:try driver.result(),tools:stream.snapshot.activity.completedTools,team:journal.homeActivity,goal:journal.goal,schedules:saved.isEmpty ? nil:saved)
             } catch {
                 // Compatibility is only safe before any prompt has been submitted.
                 try Task.checkCancellation()
-                guard driver.unsupportedBeforeSend else { throw error }
+                guard goalRequest==nil,goalScope==nil,driver.unsupportedBeforeSend else { throw error }
             }
         }
         // Legacy Codex exec uses the same per-turn stdio bridge as ACP and Claude.
@@ -398,7 +408,7 @@ struct HomeChat: Sendable {
             command = WorkLoginScope.workArgs(Array(command.dropLast()), endpoint: key) + ["-"]
         }
         let data = try await WorkBridge.invoke(
-            "codex", command, at: cwd, input: body + "\n", timeout: 600, assistantProvider: true,
+            "codex", command, at: cwd, input: body + "\n", timeout: nil, assistantProvider: true,
             userModel: settings?.model, useEnvironment: useEnvironment
         ) { line in
             if let stream, let row = WorkBridge.dict(Data(line.utf8)), let name = row["type"] as? String {

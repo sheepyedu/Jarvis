@@ -95,6 +95,9 @@ struct Entry: Codable, Identifiable {
     var workReceipts: [UUID]? = nil
     var guidance: Bool? = nil
     var team: WorkJournal?
+    var goal:WorkGoal?
+    var scheduleReceipts:[UUID]?
+    var failure: ChatFailure? = nil
     var peer: WorkPeerStamp?
 }
 struct ChatLog: Codable, Identifiable {
@@ -292,6 +295,7 @@ struct PersonalDesk: Codable {
     private var workChain: WorkChain?
     private var activeHomeTurn: UUID?
     private(set) weak var guideDriver: WorkRPC?
+    @Published private(set) var liveGoal:WorkGoal?
     @Published private(set) var liveTeam: WorkJournal?
     struct FollowUp: Identifiable {
         let id = UUID()
@@ -710,6 +714,11 @@ struct PersonalDesk: Codable {
     func cancel() {
         if let pending,followUps.contains(where: { $0.chat == pending }) { pausedChats.insert(pending) }
         waitingForWork = nil
+        if let goal=guideDriver?.snapshot.goal,let pending,
+           let index=desk.chats.firstIndex(where:{$0.id==pending}),
+           let row=desk.chats[index].entries.lastIndex(where:{$0.user}) {
+            desk.chats[index].entries[row].goal=goal
+        }
         sendTask?.cancel()
         guideDriver = nil
         for i in followUps.indices where followUps[i].guiding {
@@ -717,6 +726,7 @@ struct PersonalDesk: Codable {
             followUps[i].uncertain = true
         }
         liveChat = nil
+        liveGoal = nil
         liveTeam = nil
         workChain?.abandon()
         workChain = nil
@@ -789,6 +799,30 @@ struct PersonalDesk: Codable {
             flash(t("无法准备问题，请稍后重试。", "Could not prepare this question. Try again."))
             return
         }
+        client.languageEnglish=english
+        let goalCommand=ChatCommand.parts(text)
+        if goalCommand?.0=="goal" || (agent == .codex && access == .full && GoalRequest.requested(text)) {
+            guard access == .full,agent == .codex else {
+                flash(t("首页 Goal 需要 Codex 和完全访问权限。","Home goals require Codex and full access."))
+                return
+            }
+            let scope=WorkLaunch.digest([id.uuidString,client.directory.standardizedFileURL.path,selection.model,
+                client.useEnvironment ? "environment":ConnectorAI.enabled ? "custom":"openai",client.sources.sorted().joined(separator:",")])
+            let last=thread.entries.compactMap(\.goal).last
+            if let (name,argument)=goalCommand,name=="goal" {
+                let action=argument.lowercased()
+                let control=["resume","clear"].contains(action)
+                guard !argument.isEmpty,action != "pause",fileURLs.isEmpty,
+                      !control || (last?.scope==scope && last?.status != "cleared"),
+                      control || last==nil || ["complete","cleared"].contains(last?.status ?? "") else{
+                    flash(t("请检查目标、目录、模型和权限。新建目标前请移除未完成的目标和附件。","Check the goal, folder, model and permissions. Clear pending goals and attachments before starting another."))
+                    return
+                }
+                client.goalRequest=GoalRequest(objective:argument,scope:scope,history:control ? "":prompt,prior:control ? last:nil,clear:action=="clear",english:english)
+            } else if last==nil || ["complete","cleared"].contains(last?.status ?? "") {
+                client.goalScope=scope
+            }
+        }
         let question = Entry(
             user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
             model: selection.model,
@@ -841,7 +875,7 @@ struct PersonalDesk: Codable {
             do {
                 while true {
                     try Task.checkCancellation()
-                    let answer = try await homeTurn(next, input, library: liveLibrary, plan: plan, request: request)
+                    let answer = try await homeTurn(next, input, library: liveLibrary, plan: plan, request: request, questionID:question.id)
                     try Task.checkCancellation()
                     guard currentRequest == request,
                         let index = desk.chats.firstIndex(where: { $0.id == id })
@@ -852,7 +886,7 @@ struct PersonalDesk: Codable {
                         Entry(
                             user: false, text: answer.text, scope: access.rawValue, tools: tools,
                             provider: agent.rawValue, model: selection.model, activity: answer.activity,
-                            workReceipts:receiptsSeen.isEmpty ? nil : receiptsSeen, team:answer.team))
+                            workReceipts:receiptsSeen.isEmpty ? nil : receiptsSeen, team:answer.team,goal:answer.goal,scheduleReceipts:answer.schedules))
                     if !storageProblem {for ticket in receiptsSeen {WorkHandoff.remove(ticket,home)}}
                     guard let plan, plan.hasWork else { success = true; return }
                     runningTool = .workStatus
@@ -896,19 +930,30 @@ struct PersonalDesk: Codable {
                                 scope: access.rawValue, tools: tools))
                     }
                 } else {
+                    if let i = desk.chats.firstIndex(where: { $0.id == id }),
+                       let j = desk.chats[i].entries.lastIndex(where: { $0.id == question.id }) {
+                        desk.chats[i].entries[j].failure = ChatFailure(error)
+                    }
                     failed = id
                 }
             }
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: String, library: MemoryStore?, plan: WorkChain?, request: UUID
+        _ client: HomeChat, _ prompt: String, library: MemoryStore?, plan: WorkChain?, request: UUID, questionID:UUID
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
         activeHomeTurn = turn
         var client = client
         var endpoint: WorkSession?
         if client.workFeedback == nil, client.access == .full, !client.memoryOnly, let chat = pending {
+            client.scheduleSave={ [weak self] draft in
+                guard let self,self.currentRequest==request,self.activeHomeTurn==turn,
+                      self.effectiveHomeAccess == .full,self.pending==chat,!self.storageProblem else{return false}
+                var job=draft
+                job.homeChat=chat
+                return self.planner.save(job)
+            }
             let team = collaborationEndpoint(chat)
             if team.beginHomeTurn(turn) {
                 endpoint = team
@@ -938,7 +983,9 @@ struct PersonalDesk: Codable {
             self.liveChat = frame
             if let driver=self.guideDriver {
                 if self.chatID == self.pending { self.chatInput.applyCatalog(driver) }
-                self.liveTeam = driver.snapshot.homeActivity
+                let journal=driver.snapshot
+                self.liveGoal=journal.goal
+                self.liveTeam = journal.homeActivity
             }
         }
         defer {
@@ -946,6 +993,7 @@ struct PersonalDesk: Codable {
             if activeHomeTurn == turn {
                 activeHomeTurn = nil
                 guideDriver = nil
+                liveGoal = nil
                 liveChat = nil
                 liveTeam = nil
             }
@@ -978,6 +1026,14 @@ struct PersonalDesk: Codable {
                 text: t("已交给 Work，正在等待结果。", "Sent to Work. Waiting for results."),
                 tools: [HomeTool.workSend.rawValue], activity: stream.finish()
             )
+        } catch {
+            if currentRequest == request, let pending,
+               let i = desk.chats.firstIndex(where: { $0.id == pending }),
+               let j = desk.chats[i].entries.lastIndex(where: { $0.id == questionID }) {
+                desk.chats[i].entries[j].activity = stream.finish(.failed)
+                desk.chats[i].entries[j].goal=guideDriver?.snapshot.goal
+            }
+            throw error
         }
     }
     nonisolated static func context(_ r: MemoryRecord) -> String {

@@ -92,13 +92,19 @@ struct AgentQuestion: Equatable, Identifiable, Sendable {
         queue[index].drafts[question] = value
         queue[index].failed = false
     }
-    func submit(_ id: UUID) async {
+    func submit(_ id: UUID, returningTo app: JarvisStore? = nil) async {
         guard let item = queue.first, item.id == id, !item.sending,
             item.questions.allSatisfy({ $0.accepts(item.drafts[$0.id] ?? "") })
         else { return }
         queue[0].sending = true
         if await item.respond(item.drafts) {
             dismiss(id)
+            // A slow provider must not steal focus from a different question.
+            if let app, queue.isEmpty, !item.questions.contains(where: { $0.externalOnly }) {
+                if !item.destination.reveal(in: app) {
+                    app.flash(app.t("回答已提交，原会话暂时不可用。","Answer submitted. The conversation is unavailable."))
+                }
+            }
         } else if let i = queue.firstIndex(where: { $0.id == id }) {
             queue[i].failed = true
             queue[i].sending = false
@@ -148,7 +154,7 @@ struct AgentQuestionCard: View {
             target = next
             editing = next
         } else {
-            Task { await inbox.submit(current.id) }
+            Task { await inbox.submit(current.id, returningTo: app) }
         }
     }
     @EnvironmentObject private var app: JarvisStore
@@ -237,6 +243,9 @@ struct AgentQuestionCard: View {
                             var selected=q.multiple && !row.typed.contains(q.id) ? q.selected(row.drafts[q.id] ?? "").filter{!$0.isEmpty} : []
                             if on && q.multiple {selected.removeAll{$0==option.label}} else {selected.append(option.label)}
                             inbox.update(row.id,q.id,selected.joined(separator:AgentQuestion.separator),choice:true)
+                            if row.questions.count == 1 && !q.multiple && !q.externalOnly && !q.secret {
+                                advance(q.id)
+                            }
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: on ? "checkmark.circle.fill" : "circle")

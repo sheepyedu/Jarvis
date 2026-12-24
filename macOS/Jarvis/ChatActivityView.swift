@@ -13,12 +13,75 @@ struct ChatActivityView: View {
     let value: ChatActivity
     let en: Bool
     var writing = false
+
+    struct Segment: Identifiable {
+        let id: String
+        var steps: [ChatActivity.Step]
+        var progress: Bool { steps.first?.kind == .update }
+    }
+    static func segments(_ steps: [ChatActivity.Step]) -> [Segment] {
+        var groups = [Segment]()
+        for step in steps {
+            if step.kind == .update && step.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {continue}
+            if step.kind != .update && groups.last?.progress == false {
+                groups[groups.count - 1].steps.append(step)
+            } else {
+                groups.append(Segment(id:step.id,steps:[step]))
+            }
+        }
+        return groups
+    }
+
+    var body: some View {
+        let groups = Self.segments(value.steps)
+        VStack(alignment: .leading, spacing: 12) {
+            if groups.isEmpty {
+                ActivityDetails(value:value,en:en,writing:writing,steps:value.steps,compact:false)
+            } else {
+                ForEach(groups) { segment in
+                    if segment.progress, let update=segment.steps.first {
+                        if update.id.hasPrefix("image:") {
+                            GeneratedImageRow(step:update,en:en)
+                        } else {
+                            StreamText(text:update.text,compact:true,english:en)
+                                .equatable()
+                                .frame(maxWidth:.infinity,alignment:.leading)
+                                .accessibilityIdentifier("chat.progress")
+                        }
+                    } else {
+                        ActivityDetails(value:value,en:en,writing:writing,steps:segment.steps,compact:true)
+                    }
+                }
+                if value.ended == nil && groups.last?.progress == true {
+                    ActivityDetails(value:value,en:en,writing:writing,steps:[],compact:false)
+                }
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
+private struct ActivityDetails: View {
+    let value: ChatActivity
+    let en: Bool
+    var writing = false
+    let steps: [ChatActivity.Step]
+    let compact: Bool
+    @State private var groupOpen = false
     @ObservedObject private var disclosure = ChatDisclosure.shared
-    private var expanded: Bool { disclosure.open.contains(value.id) }
+    private var primary:Bool { (!compact && value.steps.isEmpty) || steps.first?.id == value.steps.first?.id }
+    private var expanded: Bool { primary ? disclosure.open.contains(value.id) : groupOpen }
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    private var running: Bool { value.ended == nil }
+    private var running: Bool { value.ended == nil && (!compact || value.steps.last?.id == steps.last?.id) }
     private var title: String {
+        if compact {
+            let tools = steps.filter { $0.kind == .tool }
+            let failed = tools.filter { $0.state == .failed }.count
+            let count = tools.count
+            if count == 0 {return en ? "Activity" : "执行记录"}
+            let label = en ? "\(count) tool call\(count == 1 ? "" : "s")" : "已调用 \(count) 次工具"
+            return failed == 0 ? label : label + (en ? " · \(failed) failed" : " · \(failed) 个失败")
+        }
         if running {
             if let reason = value.retry {
                 switch reason {
@@ -53,7 +116,7 @@ struct ChatActivityView: View {
     }
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 7) {
-            ForEach(value.steps) { step in
+            ForEach(steps) { step in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 7) {
                         Image(
@@ -87,7 +150,7 @@ struct ChatActivityView: View {
                     Text(en ? "First text after " + seconds(first) : seconds(first) + "后开始返回正文")
                 }.foregroundStyle(.secondary)
             }
-            if value.steps.isEmpty {
+            if steps.isEmpty {
                 Text(
                     running && !writing
                         ? (en ? "Waiting for a public update from the provider…" : "正在等待客户端返回进展…")
@@ -100,20 +163,22 @@ struct ChatActivityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Button {
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.14)) { disclosure.toggle(value.id) }
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.14)) {
+                    if primary { disclosure.toggle(value.id) } else { groupOpen.toggle() }
+                }
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: running ? "sparkles" : "clock.arrow.circlepath").foregroundStyle(
+                    Image(systemName: running ? "sparkles" : compact ? "terminal" : "clock.arrow.circlepath").foregroundStyle(
                         running ? Color.indigo : .secondary)
                     Text(title).fontWeight(.medium)
-                    if let ended = value.ended {
+                    if compact && !running { EmptyView() } else if let ended = value.ended {
                         Text(seconds(ended)).monospacedDigit().foregroundStyle(.tertiary)
                     } else {
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
                             Text(seconds(tick.date)).monospacedDigit().foregroundStyle(.tertiary)
                         }
                     }
-                    if !value.steps.isEmpty {
+                    if !compact && !value.steps.isEmpty {
                         Text("·").foregroundStyle(.tertiary)
                         Text(en ? "\(value.steps.count) steps" : "\(value.steps.count) 步").foregroundStyle(.secondary)
                     }
@@ -154,7 +219,7 @@ struct ChatLiveReply: View {
                 Text("Jarvis").font(.headline)
             }
             ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty).id(frame.activity.id)
-            if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable().id(frame.activity.id) }
+            if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

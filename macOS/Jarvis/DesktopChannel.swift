@@ -59,7 +59,7 @@ import AppKit
         var committed=false
         let args=DesktopCatalog.arguments(provider,access)
         let task=Task {
-            try await WorkBridge.invoke(provider.command,args,at:folder,timeout:3600,driver:driver)
+            try await WorkBridge.invoke(provider.command,args,at:folder,timeout:nil,driver:driver)
         }
         let monitor=Task { @MainActor in
             var revision:Int = -1

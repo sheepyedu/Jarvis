@@ -41,62 +41,63 @@ struct TranscriptFiles: View {
     let root: URL
     let english: Bool
     @State private var files: [TranscriptFile] = []
-    @State private var missing = false
-    private struct Key: Equatable { let source: String; let root: URL }
+    @State private var downloadable = Set<String>()
+    @Environment(\.chatProjectRoots) private var projects
+    private struct Key: Equatable { let source: String; let root:URL; let projects:[URL] }
 
-    var body: some View {
-        VStack(alignment:.leading,spacing:0) {
+    var body:some View {
+        VStack(alignment:.leading,spacing:8) {
+            ForEach(files.filter { $0.media && !source.contains("![") }) { item in
+                ChatMediaCard(file:item,root:item.base(root,projects:projects),english:english)
+            }
             if !files.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing:7) {
+                    HStack(spacing:9) {
                         ForEach(files) { item in
-                            Button { perform(item,copy:false) } label: {
-                                Label {
-                                    Text(verbatim:(item.path as NSString).lastPathComponent + item.location)
-                                        .lineLimit(1).truncationMode(.middle)
-                                } icon: { Image(systemName:"folder") }
-                                .padding(.horizontal,9).padding(.vertical,5)
-                                .background(.primary.opacity(0.05),in:.rect(cornerRadius:7))
-                            }.buttonStyle(.plain).font(.callout).foregroundStyle(.tint)
-                                .help((english ? "Show in Finder" : "在访达中显示") + "\n" + item.path)
-                                .contextMenu {
-                                    Button(english ? "Show in Finder" : "在访达中显示") { perform(item,copy:false) }
-                                    Button(english ? "Copy path" : "复制路径") { perform(item,copy:true) }
+                            let base=item.base(root,projects:projects)
+                            HStack(spacing:11) {
+                                Button {
+                                    ChatPreviewWindows.shared.show(item,in:base,en:english)
+                                } label:{
+                                    Label((item.path as NSString).lastPathComponent+item.location,systemImage:item.icon)
+                                        .lineLimit(1).truncationMode(.middle).frame(maxWidth:280)
+                                }.help(item.path)
+                                if downloadable.contains(item.id) { FileActions(file:item,root:base,en:english) }
+                            }
+                            .buttonStyle(.plain).font(.callout).foregroundStyle(.tint)
+                            .padding(.horizontal,10).padding(.vertical,7)
+                            .background(.primary.opacity(0.05),in:.rect(cornerRadius:8))
+                            .contextMenu {
+                                Button(english ? "Show in Finder":"在访达中显示") {
+                                    if let url=item.resolve(in:base) {NSWorkspace.shared.activateFileViewerSelecting([url])}
                                 }
+                                Button(english ? "Copy path":"复制路径") {
+                                    if let url=item.resolve(in:base) {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString(url.path,forType:.string)
+                                    }
+                                }
+                            }
                         }
                     }
                 }.scrollIndicators(.hidden)
             }
-            if missing {
-                Text(english ? "File moved or outside this workspace." : "文件已移动或超出了当前工作目录。")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
         }
-        .task(id:Key(source:source,root:root)) {
-            files = []
-            missing = false
-            let matches = await Task.detached(priority:.utility) { [source, root] in
-                var unique = Set<URL>()
-                var visible = [TranscriptFile]()
+        .task(id:Key(source:source,root:root,projects:projects)) {
+            files=[]
+            let matches=await Task.detached(priority:.utility) { [source,root,projects] in
+                var unique=Set<URL>(),visible=[TranscriptFile](),regular=Set<String>()
                 for candidate in TranscriptFile.candidates(in:source) {
-                    guard let file = candidate.resolve(in:root), unique.insert(file).inserted else { continue }
+                    let folder=candidate.base(root,projects:projects)
+                    guard let file=candidate.resolve(in:folder),unique.insert(file).inserted else{continue}
                     visible.append(candidate)
-                    if visible.count == 12 { break }
+                    if candidate.regular(in:folder) != nil {regular.insert(candidate.id)}
                 }
-                return visible
+                return (visible,regular)
             }.value
-            guard !Task.isCancelled else { return }
-            files = matches
+            guard !Task.isCancelled else{return}
+            (files,downloadable)=matches
         }
     }
 
-    private func perform(_ file:TranscriptFile, copy:Bool) {
-        guard let valid = file.resolve(in:root) else { missing = true; return }
-        if copy {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(valid.path,forType:.string)
-        } else {
-            NSWorkspace.shared.activateFileViewerSelecting([valid])
-        }
-    }
 }

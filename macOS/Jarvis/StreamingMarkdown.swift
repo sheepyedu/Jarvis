@@ -213,6 +213,10 @@ struct StreamingMarkdown {
     private var parser = StreamingMarkdown()
     private var queued: String?
     private var job: Task<Void, Never>?
+    func current(_ text:String)->[WorkMarkdown.Block] {
+        if !blocks.isEmpty,text.utf8.starts(with:parser.authored.utf8) {return blocks}
+        return text.utf8.count<8192 ? WorkMarkdown(text).blocks : []
+    }
     func submit(_ text: String) {
         queued = text
         guard job == nil else { return }
@@ -251,7 +255,7 @@ struct StreamText: View, Equatable {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 9) {
-            ForEach(document.blocks) { block in
+            ForEach(document.current(text)) { block in
                 WorkParagraph(block: block, english: english, preview: false, streaming: true).equatable()
             }
         }

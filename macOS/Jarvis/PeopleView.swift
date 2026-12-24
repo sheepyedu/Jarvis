@@ -58,19 +58,17 @@ struct PeopleView: View {
         }
         return Dictionary(grouping: matches, by: \.circle)
     }
-    private var matchingPeople: [MemoryRecord] { matchesByGroup[group] ?? [] }
-    private var people: [MemoryRecord] {
-        matchingPeople.sorted {
-            let lhs = $0.activity(recent, sample: preview).score ?? -1
-            let rhs = $1.activity(recent, sample: preview).score ?? -1
-            if lhs != rhs { return lhs > rhs }
-            if $0.activityDate != $1.activityDate { return $0.activityDate > $1.activityDate }
-            return $0.id.uuidString < $1.id.uuidString
-        }
+    private func sortedPeople(_ rows:[MemoryRecord],sample:Bool)->[MemoryRecord] {
+        // Compute scores once per row, not twice per comparison. Reading
+        // preview inside the comparison also rescans the whole library.
+        let scored=rows.map { (row:$0,score:$0.activity(recent,sample:sample).score ?? -1) }
+        return scored.sorted {
+            if $0.score != $1.score {return $0.score > $1.score}
+            if $0.row.activityDate != $1.row.activityDate {return $0.row.activityDate > $1.row.activityDate}
+            return $0.row.id.uuidString < $1.row.id.uuidString
+        }.map(\.row)
     }
-    private var focused: MemoryRecord? { matchingPeople.first { $0.id == selected } }
-    private var toolbar: some View {
-        let matches = matchesByGroup
+    private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
         return HStack(spacing: 10) {
             Picker(app.t("人物分组", "People group"), selection: $group) {
                 ForEach(PeopleGroup.allCases) { value in
@@ -169,8 +167,12 @@ struct PeopleView: View {
     var body: some View {
         let refresh = request
         let counts = refresh == nil ? [:] : recent
+        let matches = matchesByGroup
+        let matchingPeople=matches[group] ?? []
+        let people=sortedPeople(matchingPeople,sample:preview)
+        let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
-            toolbar
+            toolbar(matches)
             if people.isEmpty && !query.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else if people.isEmpty {
@@ -186,7 +188,7 @@ struct PeopleView: View {
                                     rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview
                                 ).id(group)
                             } else {
-                                list(counts)
+                                list(counts,people:people)
                             }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             .modifier(PeopleRegion(inset: reserved))
@@ -238,7 +240,7 @@ struct PeopleView: View {
         .environment(\.peopleCounts, counts)
         .task(id: refresh) {
             guard let request = refresh else {
-                recent = [:]
+                if !recent.isEmpty {recent = [:]}
                 return
             }
             recent = [:]
@@ -269,11 +271,11 @@ struct PeopleView: View {
         }
     }
 
-    private func list(_ counts: [String: Int]) -> some View {
+    private func list(_ counts: [String: Int], people:[MemoryRecord]) -> some View {
         ScrollView {
             LazyVStack(spacing: 7) {
                 ForEach(people) { person in
-                    let chosen = focused?.id == person.id
+                    let chosen = selected == person.id
                     Button {
                         selected = chosen ? nil : person.id
                     } label: {

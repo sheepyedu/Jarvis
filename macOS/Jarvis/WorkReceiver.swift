@@ -180,10 +180,9 @@ extension JarvisNode {
         text: String, run: String, target: String, ticket: UUID, scope: WorkMemoryScope, attachments: [String],
         authorized: @MainActor () -> Bool
     ) async throws -> String {
-        let until = ContinuousClock.now + .seconds(86400)
         func reliable(_ op: String, _ args: Object, _ token: String) async throws -> Object {
             var delay = 2
-            while ContinuousClock.now < until {
+            while true {
                 try Task.checkCancellation()
                 guard authorized() else { throw WorkIssue.authorization }
                 do { return try await call(op, args, request: token) } catch Failure.service(let code)
@@ -193,7 +192,6 @@ extension JarvisNode {
                     delay = min(30, delay * 2)
                 }
             }
-            throw WorkIssue.timeout
         }
         let task = try await reliable("task.create", ["run": run, "spec": text], "task-" + ticket.uuidString)
         guard let taskID = task["id"] as? String else { throw WorkIssue.noAnswer }
@@ -203,7 +201,7 @@ extension JarvisNode {
         guard let dispatch = launch["id"] as? String else { throw WorkIssue.noAnswer }
         let coords = ["run": run, "dispatch": dispatch]
         do {
-            while ContinuousClock.now < until {
+            while true {
                 try Task.checkCancellation()
                 let receipt = try await reliable("worker.show", coords, UUID().uuidString)
                 guard receipt["id"] as? String == dispatch, receipt["task"] as? String == taskID,
@@ -217,7 +215,6 @@ extension JarvisNode {
                 default: throw WorkIssue.failed
                 }
             }
-            throw WorkIssue.timeout
         } catch is CancellationError {
             _ = try? await call("worker.stop", coords, request: "stop-" + ticket.uuidString, host: true)
             throw CancellationError()

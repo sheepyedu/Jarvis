@@ -19,6 +19,8 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
     var prompt = ""
     var date = Date().addingTimeInterval(3600)
     var frequency = Repeat.daily
+    var work:WorkTimerTarget?
+    var homeChat:UUID?
     var enabled = true
     var web = false
     var todos = false
@@ -215,7 +217,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
         processing=true
         defer {processing=false}
         // Claim before invoking. A crash or repeated wake never replays a claimed run.
-        for id in jobs.filter({$0.enabled && !$0.running && $0.date<=now}).map(\.id) {
+        for id in jobs.filter({$0.work == nil && $0.enabled && !$0.running && $0.date<=now}).map(\.id) {
             guard !Task.isCancelled, var job=jobs.first(where:{$0.id==id}),job.enabled,job.date<=now else{continue}
             job.running=true
             job.lastRun=now
@@ -247,6 +249,7 @@ struct ScheduleEditor:View {
     @ObservedObject var planner:TodoPlanner
     @ObservedObject private var notices = DreamNotifications.shared
     @State var job:TodoSchedule
+    var source:WorkSession? = nil
     @Environment(\.dismiss) var dismiss
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
@@ -256,21 +259,32 @@ struct ScheduleEditor:View {
             Picker(app.t("重复","Repeat"),selection:$job.frequency) {
                 ForEach(TodoSchedule.Repeat.allCases,id:\.self){f in Text(f.title(app.english)).tag(f)}
             }
+            if let target=job.work {
+                Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal")
+                    .lineLimit(1).truncationMode(.middle).help(target.folder.path)
+                Text(app.t("在此会话中按所选权限执行，可能修改文件。更改权限后需重新设置。","Runs with this session’s permissions and may modify files. Reconfigure after permission changes."))
+                    .font(.callout).foregroundStyle(.secondary)
+                Text((WorkAccess(rawValue:target.access)?.label(target.agent,english:app.english) ?? target.access)+" · "+target.scope.mode.title(app.english)).font(.caption)
+            } else {
             Toggle(app.t("附上未完成待办（不含私密任务）","Include open non-private tasks"),isOn:$job.todos).onChange(of:job.todos){_,on in if on {job.web=false}}
             Toggle(app.t("允许搜索公开网页","Allow public web search"),isOn:$job.web).disabled(job.todos)
+            }
             if notices.optedOut || notices.access != .allowed {
                 Button(app.t("允许完成通知…","Allow completion notifications…")){Task{await notices.requestFromSettings()}}
             }
             Toggle(app.t("启用任务","Enable task"),isOn:$job.enabled)
-            Text(app.t("由本机 Codex 在 Jarvis 运行时执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。","Uses Codex while Jarvis is running and may consume quota. Missed runs are combined on reopen.")).font(.caption).foregroundStyle(.secondary)
+            Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。","Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen.")).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(app.t("取消","Cancel")){dismiss()}.keyboardShortcut(.cancelAction)
                 Button(app.t("保存","Save")){
                     if job.enabled && job.frequency == .weekdays && !(2...6).contains(Calendar.current.component(.weekday,from:job.date)),let date=job.next(after:job.date){job.date=date}
-                    if planner.save(job){planner.showScheduled=true;dismiss()
+                    if let source,job.work != WorkTimerTarget(source) {return}
+                    if planner.save(job){
+                        if let source {WorkHistory.shared.remember(source)} else {planner.showScheduled=true}
+                        dismiss()
                     }
-                }.disabled(job.prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (job.enabled && job.date<=Date())).keyboardShortcut(.defaultAction)
+                }.disabled((source != nil && job.work != source.flatMap{WorkTimerTarget($0)}) || job.prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (job.enabled && job.date<=Date())).keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(width:480)
     }
@@ -300,6 +314,7 @@ struct ScheduleRows:View {
                                     Button {removing=job} label:{Image(systemName:"trash")}
                                 }
                             }
+                            if let target=job.work {Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal").font(.caption).foregroundStyle(.secondary)}
                             Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).font(.caption).foregroundStyle(.secondary)
                             if let date=job.lastRun,!job.running {
                                 Button {

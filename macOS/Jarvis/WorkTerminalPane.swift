@@ -120,7 +120,15 @@ import Darwin
     }
     private func receive(_ data:Data) {
         buffer.append(data)
-        if buffer.count>4_194_304 {buffer.removeFirst(buffer.count-4_194_304)}
+        if buffer.count>4_194_304 {
+            // Skip a partial UTF-8 scalar or escape sequence at a dropped line.
+            let tail=buffer.suffix(4_194_304)
+            if let newline=tail.prefix(8192).firstIndex(of:10) {
+                buffer=Data(tail[tail.index(after:newline)...])
+            } else {
+                buffer=Data(tail.drop(while:{($0 & 0xc0)==0x80}))
+            }
+        }
         flush()
     }
     func focus() {

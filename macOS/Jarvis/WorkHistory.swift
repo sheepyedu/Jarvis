@@ -174,7 +174,7 @@ struct WorkRecent:Identifiable,Codable,Equatable {
 
     func remember(_ work:WorkSession, dispatch: WorkLaunch? = nil) {
         guard let app=work.memoryApp,!work.homeEditor,work.homeThread == nil,
-              !work.lines.isEmpty || work.peerGroup != nil || rows.contains(where: { $0.id == work.address }),
+              !work.lines.isEmpty || work.peerGroup != nil || app.planner.jobs.contains(where:{$0.work?.session==work.address}) || rows.contains(where: { $0.id == work.address }),
               (WorkTabs.shared.all.contains(where:{$0===work}) ||
                 (dispatch?.id == work.address && dispatch?.profile == WorkLaunch.profileID(app.home))),
               let directory,directory==location(app.home) else{return}
@@ -218,6 +218,24 @@ struct WorkRecent:Identifiable,Codable,Equatable {
         saveIndex()
     }
     func flush() {writer.sync{}}
+    /// Background delivery may restore only the exact local transcript. Never
+    /// navigate, change the front tab, or implicitly join a remote session.
+    func scheduled(_ id:UUID,in app:JarvisStore)->WorkSession? {
+        let tabs=WorkTabs.shared
+        if let live=tabs.all.first(where:{$0.address==id}) {return live.memoryApp === app ? live:nil}
+        guard let directory,directory==location(app.home),tabs.other.count<24,
+              !tabs.all.contains(where:{$0.containsSavedWork(id)}),
+              let item=rows.first(where:{$0.id==id}),item.desktop==nil else{return nil}
+        flush()
+        guard let data=try? Data(contentsOf:directory.appendingPathComponent(id.uuidString+".json")),
+              let saved=try? JSONDecoder().decode(WorkSession.UpdateSnapshot.self,from:data),
+              saved.current.address==id,saved.provider==item.agent.rawValue,saved.tabs==nil,saved.others.isEmpty else{return nil}
+        let work=WorkSession(defaults:.standard)
+        do {try work.resumeUpdate(saved)} catch {return nil}
+        work.memoryApp=app
+        tabs.other.append(work)
+        return work
+    }
     @discardableResult func open(_ id:UUID,in app:JarvisStore)->WorkSession? {
         guard !app.firstRunning,let directory,directory==location(app.home),let item=rows.first(where:{$0.id==id}) else{return nil}
         let tabs=WorkTabs.shared

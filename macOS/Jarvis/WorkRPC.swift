@@ -37,6 +37,43 @@ final class WorkRPC: @unchecked Sendable {
     var unsupportedBeforeSend: Bool { lock.withLock { incompatible && !ready } }
     private var processedCalls = Set<String>()
     private var rootTurn: String?
+    var goalRequest: GoalRequest?
+    var intentGoalScope:String?
+    private var goalScope:String? {goalRequest?.scope ?? intentGoalScope}
+    private var scheduleReceipts=[UUID]()
+    var savedSchedules:[UUID] {lock.withLock {scheduleReceipts}}
+    private var settledTurns=Set<String>()
+    private var goalTurnOpen=false
+    private var goalControlPending=false
+    private var previousAnswer=""
+    // User actions only. Goal activation schedules its own turn in app-server.
+    func controlGoal(clear:Bool) -> Bool {
+        lock.withLock {
+            guard !closed, ready, goalScope != nil, !goalControlPending,
+                  journal.goal?.status == "active" else { return false }
+            goalControlPending=true
+            if clear {request(14,"thread/goal/clear",["threadId":journal.root,"origin":"user"])}
+            else {request(13,"thread/goal/set",["threadId":journal.root,"origin":"user","status":"paused"])}
+            return true
+        }
+    }
+    private func applyGoal(_ payload:Obj?,cleared:Bool=false) {
+        guard let goalScope else {return}
+        if cleared {
+            guard var current=journal.goal ?? goalRequest?.prior else {end(.failed);return}
+            current.status="cleared"
+            journal.goal=current
+        } else {
+            guard let payload,let next=WorkGoal(payload,scope:goalScope),next.threadId==journal.root else {end(.failed);return}
+            journal.goal=next
+        }
+        finishGoalIfIdle()
+    }
+    private func finishGoalIfIdle() {
+        guard !goalTurnOpen,!goalControlPending,!waitingForAnswers,let goal=journal.goal,goal.status != "active" else {return}
+        if answer.isEmpty {answer=previousAnswer.isEmpty ? goal.label(goalRequest?.english == true) : previousAnswer}
+        end()
+    }
     var inputDestination: ReplyDestination?
     private var questions = [String:UUID]()
     private var asyncQuestions = [NativeQuestionContinuation]()
@@ -271,11 +308,13 @@ final class WorkRPC: @unchecked Sendable {
     private var updates = 0
     private var catalog: Bool { prompt.isEmpty }
     private(set) var models = [WorkModel]()
-    var snapshot: WorkJournal {
+    var snapshot:WorkJournal {presentation.journal}
+    var presentation:(journal:WorkJournal,text:String) {
         lock.withLock {
-            var current = journal
-            current.activity = stream.snapshot.activity
-            return current
+            let frame=stream.snapshot
+            var current=journal
+            current.activity=frame.activity
+            return (current,frame.text)
         }
     }
     var version: Int { lock.withLock { updates } }
@@ -302,14 +341,24 @@ final class WorkRPC: @unchecked Sendable {
             end(.failed)
             return
         }
-        transport.async { try? writer.write(contentsOf: bytes + Data([10])) }
+        transport.async { [weak self] in
+            do { try writer.write(contentsOf: bytes + Data([10])) }
+            catch {
+                guard let self else { return }
+                self.lock.withLock { self.end(.failed) }
+            }
+        }
     }
     private func request(_ id: Int, _ method: String, _ params: Obj) {
         var body=params
-        if (method=="thread/start" || (method=="thread/resume" && desktopMode != nil)),agent == .codex,inputDestination != nil {
+        if (method=="thread/start" || (method=="thread/resume" && (desktopMode != nil || goalRequest != nil))),agent == .codex,inputDestination != nil {
             var config=body["config"] as? Obj ?? [:]
             var features=config["features"] as? Obj ?? [:]
             features["default_mode_request_user_input"]=true
+            if goalScope != nil {
+                features["goals"]=true
+                if method=="thread/start" {body["ephemeral"]=false}
+            }
             config["features"]=features
             body["config"]=config
         }
@@ -518,6 +567,18 @@ final class WorkRPC: @unchecked Sendable {
                     config["threadSource"] = "jarvis_desktop"
                     request(3,"thread/start",config)
                 }
+            } else if let goalRequest {
+                if let previous=goalRequest.prior {
+                    config.removeValue(forKey:"ephemeral")
+                    config.removeValue(forKey:"dynamicTools")
+                    config["threadId"]=previous.threadId
+                    config["excludeTurns"]=true
+                    request(3,"thread/resume",config)
+                } else {
+                    config["ephemeral"]=false
+                    config["threadSource"]="jarvis_work"
+                    request(3,"thread/start",config)
+                }
             } else { request(3, "thread/start", config) }
         case 80 where desktopMode?.query != nil:
             desktopResponse = result
@@ -534,7 +595,14 @@ final class WorkRPC: @unchecked Sendable {
                 end(.failed)
                 return
             }
-            request(3, "thread/start", host.thread(options, directory: folder, inherited: config))
+            var body=host.thread(options,directory:folder,inherited:config)
+            if let prior=goalRequest?.prior {
+                body.removeValue(forKey:"ephemeral")
+                body.removeValue(forKey:"dynamicTools")
+                body["threadId"]=prior.threadId
+                body["excludeTurns"]=true
+                request(3,"thread/resume",body)
+            } else {request(3,"thread/start",body)}
         case 3:
             if let host {
                 guard result["modelProvider"] as? String == host.provider else {
@@ -566,10 +634,35 @@ final class WorkRPC: @unchecked Sendable {
                 end(.failed)
                 return
             }
+            if intentGoalScope != nil && thread["ephemeral"] as? Bool != false {end(.failed);return}
             ready = true
+            if let goalRequest {
+                guard thread["ephemeral"] as? Bool == false, (goalRequest.prior?.threadId ?? root) == root,
+                      (thread["status"] as? Obj)?["type"] as? String != "active" else { end(.failed);return }
+                goalControlPending=true
+                if !goalRequest.history.isEmpty && goalRequest.prior==nil {
+                    let content:Obj=["type":"input_text","text":goalRequest.history]
+                    let history:Obj=["type":"message","role":"user","content":[content]]
+                    request(15,"thread/inject_items",["threadId":root,"items":[history]])
+                } else if goalRequest.clear {
+                    request(14,"thread/goal/clear",["threadId":root,"origin":"user"])
+                } else {
+                    var args:Obj=["threadId":root,"origin":"user","status":"active"]
+                    if goalRequest.prior == nil {args["objective"]=goalRequest.objective}
+                    request(13,"thread/goal/set",args)
+                }
+                return
+            }
             var input: [Obj] = [["type": "text", "text": prompt]]
             for url in images { input.append(["type": "localImage", "path": url.path]) }
             startCodexTurn(4,root:root,input:input)
+        case 15 where goalRequest != nil:
+            guard let goalRequest,goalRequest.prior==nil,goalControlPending else {end(.failed);return}
+            request(13,"thread/goal/set",["threadId":journal.root,"origin":"user","status":"active","objective":goalRequest.objective])
+        case 13,14:
+            guard goalScope != nil,goalControlPending else{return}
+            goalControlPending=false
+            applyGoal(result["goal"] as? Obj,cleared:id==14 && result["cleared"] is Bool)
         case 4:
             if rootTurn==nil {rootTurn=(result["turn"] as? Obj)?["id"] as? String}
         case let id where id == resumeSequence:
@@ -590,6 +683,24 @@ final class WorkRPC: @unchecked Sendable {
     private func notification(_ method: String, _ p: Obj) {
         let thread = p["threadId"] as? String
         if ready, thread == journal.root {
+            if method.hasPrefix("turn/") || method.hasPrefix("item/"),
+               let turn=p["turnId"] as? String ?? (p["turn"] as? Obj)?["id"] as? String,
+               settledTurns.contains(turn) {return}
+            if goalScope != nil {
+                if method=="thread/goal/updated" || method=="thread/goal/cleared" {
+                    applyGoal(p["goal"] as? Obj,cleared:method=="thread/goal/cleared")
+                    return
+                }
+                if method=="turn/started" {
+                    if !goalTurnOpen && !answer.isEmpty {
+                        previousAnswer=answer
+                        stream.completedSegment(answer)
+                        stream.nextSegment()
+                        answer=""
+                    }
+                    goalTurnOpen=true
+                }
+            }
             if let turn = p["turn"] as? Obj, let id = turn["id"] as? String, method == "turn/started" {
                 if rootTurn != id {clearInputs()}
                 rootTurn = id
@@ -634,23 +745,46 @@ final class WorkRPC: @unchecked Sendable {
         guard ready, thread == journal.root else { return }
         if method == "item/completed", let item = p["item"] as? Obj, item["type"] as? String == "agentMessage" {
             if let form = NativeQuestionContinuation.codex(item) { receiveQuestion(form) }
-            if let text = item["text"] as? String, item["phase"] as? String != "commentary" { answer = text }
+            if let text = item["text"] as? String, !text.isEmpty,
+               item["phase"] as? String != "commentary", !stream.isCommentary(item["id"] as? String ?? "message") {
+                answer = text
+            }
 
         }
-        if desktopMode != nil && (method == "thread/closed" || method == "turn/aborted" || method == "turn/interrupted") {
+        if method == "thread/closed" || method == "turn/aborted" || method == "turn/interrupted" {
             interruptedDesktop=true
             end(.noAnswer)
             return
         }
         if method == "turn/completed", let turn = p["turn"] as? Obj {
+            if let id=turn["id"] as? String {settledTurns.insert(id)}
             if desktopMode != nil && ["interrupted","cancelled","canceled","stopped"].contains(turn["status"] as? String ?? "") {
                 interruptedDesktop=true
                 end(.noAnswer)
                 return
             }
             if turn["status"] as? String == "completed" {
+                // Some app-server versions send the last item only inside the turn.
+                // Prefer final content for this exact turn; never promote commentary.
+                if let items=turn["items"] as? [Obj] {
+                    for item in items where item["type"] as? String == "agentMessage" {
+                        if let form=NativeQuestionContinuation.codex(item) {receiveQuestion(form)}
+                        else if item["phase"] as? String != "commentary",
+                                !stream.isCommentary(item["id"] as? String ?? "message"),
+                                let text=item["text"] as? String,!text.isEmpty {answer=text}
+                    }
+                }
                 if continueQuestions() { return }
-                end()
+                // Some clients deliver only text deltas, followed by a successful
+                // completion. Never use a partial stream on cancellation or error.
+                if !stream.snapshot.text.isEmpty && (answer.isEmpty || stream.snapshot.text.hasPrefix(answer)) {answer=stream.snapshot.text}
+                if answer.isEmpty,stream.snapshot.activity.steps.contains(where:{$0.generatedImage != nil && $0.state == .done}) {
+                    answer=JarvisLanguage.text("图片已生成。","Image generated.")
+                }
+                if goalRequest != nil || (intentGoalScope != nil && journal.goal != nil) {
+                    goalTurnOpen=false
+                    finishGoalIfIdle()
+                } else { end() }
             } else {
                 let data =
                     (try? JSONSerialization.data(withJSONObject: [
@@ -675,6 +809,36 @@ final class WorkRPC: @unchecked Sendable {
                 "type": "object", "properties": props, "required": ["action"], "additionalProperties": false,
             ] as Obj,
         ]
+    }
+    private func confirmSchedule(_ wireID:Any,_ args:Obj,_ marker:Obj,_ host:ChatHost) {
+        guard let save=host.scheduleSave,let job=HomeSchedule.decode(args),
+              let destination=inputDestination,let key=Self.requestKey(wireID),
+              let turn=rootTurn,questions[key]==nil else {
+            stream.codex("item/completed",["item":marker.merging(["status":"failed"]){_,next in next}])
+            reply(wireID,"Use a non-empty prompt and one future time (minutes or ISO 8601 with offset).",success:false)
+            return
+        }
+        let id=UUID()
+        questions[key]=id
+        let field=HomeSchedule.confirmation(job,en:host.en)
+        Task { @MainActor [weak self] in
+            guard let self,self.lock.withLock({self.questions[key]==id && !self.closed}) else{return}
+            AgentQuestions.shared.show(.init(id:id,destination:destination,questions:[field],respond:{[weak self] values in
+                guard let self,let answer=values[field.id],field.accepts(answer) else{return false}
+                return self.lock.withLock {
+                    guard !self.closed,self.writer != nil,self.rootTurn==turn,self.questions[key]==id else{return false}
+                    self.questions[key]=nil
+                    let approved=answer==field.choices.first?.label
+                    let ok=approved && job.date>Date() && save(job)
+                    if ok {self.scheduleReceipts.append(job.id)}
+                    let text=ok ? "Saved in Jarvis \(job.id.uuidString), enabled, \(job.date.ISO8601Format()), \(job.frequency.rawValue)" :
+                        (approved ? "Not saved. Time expired or unable to save." : "User declined. Do not retry.")
+                    self.stream.codex("item/completed",["item":marker.merging(["status":ok ? "completed":"failed"]){_,next in next}])
+                    self.reply(wireID,text,success:ok)
+                    return true
+                }
+            }))
+        }
     }
     private func serverRequest(_ id: Any, _ method: String, _ p: Obj) {
         if method == "item/tool/requestUserInput" {
@@ -706,6 +870,10 @@ final class WorkRPC: @unchecked Sendable {
             }
             let marker: Obj = ["type": "dynamicToolCall", "id": call, "tool": name, "arguments": args]
             stream.codex("item/started", ["item": marker])
+            if name=="jarvis_schedule" {
+                confirmSchedule(id,args,marker,host)
+                return
+            }
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self, self.lock.withLock({ !self.closed }) else { return }
                 let (value, success) = host.invoke(name, args)
@@ -906,7 +1074,7 @@ final class WorkRPC: @unchecked Sendable {
                 end(.failed)
                 return
             }
-            answer = delta
+            answer = stream.snapshot.text.isEmpty ? delta : stream.snapshot.text
             end()
         default: break
         }

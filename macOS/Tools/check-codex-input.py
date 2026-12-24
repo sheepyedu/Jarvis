@@ -4,6 +4,15 @@ import json, os, subprocess, tempfile, threading, shutil, shlex, sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+home_mode = "--home" in sys.argv
+if home_mode:
+    sys.argv.remove("--home")
+    sys.argv.append("--goal")
+goal_mode = "--goal" in sys.argv
+if goal_mode:
+    sys.argv.remove("--goal")
+    assert len(sys.argv) == 2, "Supply the isolated check-work-chat.sh executable"
+
 class Model(BaseHTTPRequestHandler):
     rounds = 0
     def log_message(self,*args): pass
@@ -20,16 +29,41 @@ class Model(BaseHTTPRequestHandler):
             self.wfile.flush()
         one=dict(id="resp_"+str(Model.rounds),object="response",output=[],status="in_progress")
         emit("created",response=one)
-        if Model.rounds==1:
+        if Model.rounds==1 or (home_mode and Model.rounds in (2,3)):
             # The desktop build advertises tools inside the input, the standalone binary in tools.
-            assert "request_user_input" in str(data)
+            first_goal=home_mode and Model.rounds==1
+            if first_goal:
+                assert "jarvis_schedule" in str(data)
+            if home_mode and any(x.get("type")=="additional_tools" for x in data["input"]):
+                # Desktop CLI exposes lazy namespaces. The round trip below must
+                # still create a durable goal and produce a completion receipt.
+                assert "goals" in str(data)
+            else:
+                assert ("create_goal" if first_goal else "update_goal" if goal_mode else "request_user_input") in str(data)
+            if goal_mode:
+                assert "LOOPBACK_CONTEXT" in str(data["input"])
             question=dict(id="format",header="Format",question="Output format?",options=[
                 dict(label="PDF",description="Single file"),dict(label="Slides",description="Presentation")])
             part=dict(type="function_call",id="fc_local",call_id="call_local",name="request_user_input",
                       arguments=json.dumps(dict(questions=[question])),status="completed")
-            emit("output_item.added",output_index=0,item={**part,"arguments":"","status":"in_progress"})
+            if goal_mode:
+                desktop=any(x.get("type")=="additional_tools" for x in data["input"])
+                if desktop:
+                    part=dict(type="custom_tool_call",name="exec",namespace="functions",input='text(await tools.goals__update_goal({status:"complete"}))',call_id="call_local",id="ctc_test",status="completed")
+                else:part.update(name="update_goal",arguments=json.dumps(dict(status="complete")))
+                if first_goal:
+                    part.update(call_id="call_create",id="create_goal_test")
+                    if desktop:part.update(input='text(await tools.goals__create_goal({objective:"LOOPBACK_CONTEXT"}))')
+                    else:part.update(name="create_goal",arguments=json.dumps(dict(objective="LOOPBACK_CONTEXT")))
+                elif home_mode and Model.rounds==2:
+                    part=dict(type="function_call",name="jarvis_schedule",arguments=json.dumps(dict(prompt="LOCAL_TIMER",minutes=2,frequency="once")),call_id="call_schedule",id="fc_schedule",status="completed")
+                elif home_mode:
+                    assert "Saved in Jarvis" in str(data["input"])
+            emit("output_item.added",output_index=0,item={**part,("arguments" if "arguments" in part else "input"):"","status":"in_progress"})
         else:
-            assert Model.rounds == 2 and "PDF" in str([x for x in data["input"] if x.get("type")=="function_call_output"])
+            assert Model.rounds == (4 if home_mode else 2)
+            if not goal_mode:
+                assert "PDF" in str([x for x in data["input"] if x.get("type")=="function_call_output"])
             part=dict(type="message",role="assistant",id="msg_local",status="completed",
                       content=[dict(type="output_text",text="INPUT_OK",annotations=[])])
             emit("output_item.added",output_index=0,item={**part,"content":[],"status":"in_progress"})
@@ -66,8 +100,8 @@ supports_websockets = false
             stub.write_text("#!/bin/sh\nexec /usr/bin/env -i " + " ".join(shlex.quote(key+"="+value) for key,value in env.items())+
                             " "+shlex.quote(binary)+' "$@"\n')
             stub.chmod(0o700)
-            subprocess.run([entry,"--loopback-questions"],cwd=tmp,env={**env,"CFFIXED_USER_HOME":tmp},timeout=40,check=True)
-            assert Model.rounds==2
+            subprocess.run([entry,"--loopback-home" if home_mode else "--loopback-goal" if goal_mode else "--loopback-questions"],cwd=tmp,env={**env,"CFFIXED_USER_HOME":tmp},timeout=40,check=True)
+            assert Model.rounds==(4 if home_mode else 2)
             server.shutdown()
             return
         proc=subprocess.Popen([binary,"app-server","--listen","stdio://"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,

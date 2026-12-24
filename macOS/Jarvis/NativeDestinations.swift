@@ -186,8 +186,7 @@ import SwiftUI
         try await route.deliver(message) { [weak self] in self?.targets[id]?.desktop?.id == route.id }
         let cursor = route.track(key)
         progress?(nil)
-        let end = ContinuousClock.now.advanced(by:.seconds(3600))
-        while ContinuousClock.now < end {
+        while true {
             try await Task.sleep(for:.milliseconds(observer == nil ? 2000:650))
             guard targets[id]?.desktop?.id==route.id,Self.epoch(id,orca:false)==generation else { throw WorkIssue.authorization }
             guard !cursor.writing else { continue }
@@ -195,7 +194,6 @@ import SwiftUI
                 observer?.update(body,key:cursor.key,route:route,cursor:cursor)
             }) { return answer }
         }
-        throw WorkIssue.timeout
     }
     static func answer(_ route: WorkRoute, token: String) async throws -> String? {
         let lines = try await WorkBridge.history(route)

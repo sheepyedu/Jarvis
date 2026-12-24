@@ -78,7 +78,7 @@ struct PeopleFlowBackdrop: View {
     var body: some View {
         ZStack {
             PeopleWash(dark: dark).equatable()
-            Canvas { ctx, size in
+            Canvas(rendersAsynchronously: true) { ctx, size in
                 guard size.width > 0, size.height > 0 else { return }
                 let bends = PeopleRibbon.bends(size: size, time: time, waves: waves)
                 for top in [true, false] {

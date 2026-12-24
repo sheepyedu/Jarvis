@@ -8,6 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 out="${1:-$PWD/.build/work-rendering}"
 mkdir -p "$tmp/src" "$tmp/home" "$tmp/project/connectors" "$out"
 touch "$tmp/project/connectors/CONNECTORS.md"
+ln -s "$PWD/Resources/Math" "$tmp/Math"
 cp Jarvis/*.swift Tools/WorkRenderingChecks.swift "$tmp/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$tmp/src/JarvisApp.swift"
 xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -whole-module-optimization -Onone -swift-version 5 \

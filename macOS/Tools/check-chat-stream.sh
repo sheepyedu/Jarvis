@@ -7,6 +7,7 @@ area=$(mktemp -d "${TMPDIR:-/tmp/}/JarvisStream.XXXXXX")
 trap 'rm -rf "$area"' EXIT
 out="${1:-$PWD/.build/stream-check}"
 mkdir -p "$area"/{src,home} "$out"
+ln -s "$PWD/Resources/Math" "$area/Math"
 cp Jarvis/*.swift "$area/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$area/src/JarvisApp.swift"
 cp Tools/mock-assistant.py "$area/mock-assistant"

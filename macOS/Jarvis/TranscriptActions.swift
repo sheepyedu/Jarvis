@@ -56,7 +56,7 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
         var results = [TranscriptFile]()
         var seen = Set<String>()
         // Markdown, inline code and bounded plain paths beginning with / or ./.
-        let pattern = #"\]\(\s*(?:<([^>\r\n]{1,2048})>|([^)\r\n]{1,2048}))\)|(?<!\x60)\x60([^\x60\r\n]{1,2048})\x60(?!\x60)|(?:^|\s)((?:/|\./)[^\s<>\"'()\\\x60\[\]!?，。；]{1,2048})"#
+        let pattern = #"\]\(\s*(?:<([^>\r\n]{1,2048})>|((?:[^()\r\n]|\([^()\r\n]*\)){1,2048}))\)|(?<!\x60)\x60([^\x60\r\n]{1,2048})\x60(?!\x60)|(?:^|\s)((?:/|\./)[^\s<>\"'()\\\x60\[\]!?，。；]{1,2048})"#
         guard let expression = try? NSRegularExpression(pattern:pattern) else { return [] }
         expression.enumerateMatches(in:source,range:NSRange(source.startIndex...,in:source)) { match, _, stop in
             guard let match else { return }
@@ -72,6 +72,7 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
 
     static func parse(_ token:String) -> TranscriptFile? {
         var path = token.trimmingCharacters(in:.whitespacesAndNewlines)
+        if path.hasPrefix("sandbox:/mnt/data/") {path=String(path.dropFirst("sandbox:/mnt/data/".count))}
         if path.hasPrefix("file:///") {
             guard let url = URL(string:path), url.host?.isEmpty != false, url.query == nil else { return nil }
             path = url.path + (url.fragment.map { "#" + $0 } ?? "")
@@ -89,6 +90,12 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
               path.contains("/") || path.contains("."),
               path.split(separator:"/").allSatisfy({ $0.first != "." }) else { return nil }
         return Self(path:path, location:location)
+    }
+
+    // Relative paths stay relative to the message. Never search by filename.
+    func base(_ root:URL,projects:[URL]) -> URL {
+        guard path.hasPrefix("/"),!path.hasPrefix(root.standardizedFileURL.path+"/") else{return root}
+        return projects.first {path.hasPrefix($0.standardizedFileURL.path+"/")} ?? root
     }
 
     func resolve(in root:URL) -> URL? {
