@@ -222,13 +222,21 @@ import Foundation
         running = "scan"
         let priorRecording=history.recordingRevision
         let recordingID = "just-press-record"
-        // Old checkpoints only tracked the day. Infer its source once, then
-        // enqueueLate records exactly which days still need a recording.
+        // Old checkpoints only tracked the day. A recording stamp alone
+        // doesn't mean the outstanding work was caused by a recording.
         var recordingWork = history.pendingRecordings ?? [:]
         if history.pendingRecordings == nil, let pending = history.pendingDays, !pending.isEmpty {
-            for stamp in history.seen.values where stamp.source == recordingID {
-                let day = cal.startOfDay(for: stamp.at)
-                if pending.contains(day) { recordingWork[day] = .waiting }
+            let recorded = history.seen.values.lazy.filter { $0.source == recordingID }.map {
+                Calendar.current.startOfDay(for: $0.at)
+            }
+            for day in pending.intersection(recorded) {
+                let next = cal.date(byAdding: .day, value: 1, to: day)!
+                let changes = history.entries.reversed().prefix {
+                    !($0.stage == .daily && $0.start == day && $0.finalPage != false)
+                }.filter { $0.stage == .late && $0.start < next && $0.end > day }
+                guard changes.contains(where: { $0.sources[recordingID] != nil }) else { continue }
+                let other = changes.contains { $0.sources.keys.contains { $0 != recordingID } }
+                recordingWork[day] = other ? .otherChanges : .waiting
             }
         }
         let recordingDays = Set(recordingWork.keys)
@@ -237,13 +245,6 @@ import Foundation
             var batch=try DreamInputs.joined(
                 root: root, sources: sources, start: lookback, end: now, project: project, sessionRoot: sessionRoot)
             let calendar = Calendar.current
-            var inputs = [Date: Set<String>]()
-            if let first = recordingDays.min(), first < lookback {
-                for stamp in seen.values where stamp.at >= first && stamp.at < lookback {
-                    let day = calendar.startOfDay(for: stamp.at)
-                    if recordingDays.contains(day), let source = stamp.source { inputs[day, default: []].insert(source) }
-                }
-            }
             let file = root.appendingPathComponent(recordingID + "/events.sqlite3")
             guard sources.contains(recordingID), !batch.unavailable.contains(recordingID) else {
                 return (batch, priorRecording, recordingDays)
@@ -265,13 +266,30 @@ import Foundation
             do {
                 let changed = revision != nil && revision != priorRecording
                 var earlier = [DreamEvidence]()
-                if changed { earlier = try DreamInputs.earlierRecordings(root: root, before: lookback) }
-                // The cursor may have advanced while recording access was paused.
-                // Restore only already committed context from other sources.
-                for day in recordingDays.sorted() where day < lookback {
+                var days = recordingDays.filter { $0 < lookback }
+                if changed {
+                    earlier = try DreamInputs.earlierRecordings(root: root, before: lookback)
+                    // The first daily pass and a retry after a failed review
+                    // must see the same previously committed context.
+                    let firstDay = calendar.startOfDay(for: initial)
+                    for row in earlier where row.date >= firstDay && seen[row.ref]?.signature != DreamStamp.signature(row) {
+                        days.insert(calendar.startOfDay(for: row.date))
+                    }
+                }
+                var inputs = [Date: Set<String>]()
+                if let first = days.min() {
+                    for stamp in seen.values where stamp.at >= max(first, initial) && stamp.at < lookback {
+                        let day = calendar.startOfDay(for: stamp.at)
+                        if days.contains(day), let source = stamp.source, source != recordingID {
+                            inputs[day, default: []].insert(source)
+                        }
+                    }
+                }
+                for day in days.sorted() {
+                    if changed && inputs[day] == nil { continue }
                     let next = calendar.date(byAdding: .day, value: 1, to: day)!
                     var scope = sources.intersection(inputs[day] ?? [])
-                    if changed { scope.remove(recordingID) } else { scope.insert(recordingID) }
+                    if !changed { scope.insert(recordingID) }
                     let extra = try DreamInputs.joined(
                         root: root, sources: scope,
                         start: day, end: min(next, lookback), project: project, sessionRoot: sessionRoot)
@@ -280,7 +298,7 @@ import Foundation
                         $0.source == recordingID || ($0.date >= initial && seen[$0.ref]?.signature == DreamStamp.signature($0))
                     }
                 }
-                if changed && !recordingDays.isEmpty {
+                if changed && !inputs.isEmpty {
                     earlier.sort { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }
                 }
                 batch.rows.insert(contentsOf: earlier, at: 0)

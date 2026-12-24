@@ -102,6 +102,8 @@ enum RuntimeChecks {
         try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, change: .deleted)
         try await interruptedRecording(base.appendingPathComponent("new-recording"), age: 7, change: .added)
         try await interruptedRecording(base.appendingPathComponent("other-correction"), age: 3, change: .note)
+        try await interruptedRecording(base.appendingPathComponent("legacy-note"), age: 3, change: .legacyNote)
+        try await interruptedRecording(base.appendingPathComponent("failed-review"), age: 9, change: .review)
         print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
@@ -141,7 +143,7 @@ enum RuntimeChecks {
         }
     }
 
-    private enum RecordingChange { case unchanged, deleted, added, note }
+    private enum RecordingChange { case unchanged, deleted, added, note, legacyNote, review }
 
     private static func interruptedRecording(_ root: URL, age: Int, change: RecordingChange = .unchanged) async throws {
         let p = try Profile(root: root, cursor: time(8))
@@ -172,6 +174,10 @@ enum RuntimeChecks {
             INSERT INTO recordings VALUES ('r',1,'filename');
             INSERT INTO lines VALUES ('a','r',\(ms(1)),0,'我','闲聊','EARLY'),('b','r',\(ms(8)),1,'我','闲聊','BOUNDARY');
             """)
+        if change == .review {
+            try await retryRecordingReview(p, day: day)
+            return
+        }
         p.respond = { call in
             if call.stage == .daily { throw FixtureError.interrupted }
             return #"{"edits":[]}"#
@@ -192,8 +198,8 @@ enum RuntimeChecks {
             return
         }
         p.respond = { _ in #"{"edits":[]}"# }
-        if change == .note {
-            try await correctWhileDisabled(p, day: day)
+        if change == .note || change == .legacyNote {
+            try await correctWhileDisabled(p, day: day, legacy: change == .legacyNote)
             return
         }
         if change == .added {
@@ -252,7 +258,29 @@ enum RuntimeChecks {
         precondition(p.calls.map { $0.rows.map(\.text) } == [original, original] + retryRows)
     }
 
-    private static func correctWhileDisabled(_ p: Profile, day: Date) async throws {
+    private static func retryRecordingReview(_ p: Profile, day: Date) async throws {
+        p.app.desk.notes[String(Int(day.timeIntervalSince1970))] = "PRIOR_NOTE"
+        let input = try DreamInputs.read(root: p.root, sources: [], start: day, end: time(8))
+        var history = try DreamHistory.read(p.app.home)
+        history.log(DreamEntry(stage: .initial, start: day, end: time(8)), rows: input.rows)
+        try history.save(p.app.home)
+        p.failReview = true
+        do {
+            try await p.advance(time(10))
+            throw FixtureError.unexpectedlySucceeded
+        } catch DreamRuntime.RuntimeError.failed("review_failed") {}
+        let partial = try DreamHistory.read(p.app.home)
+        precondition(partial.entries.map(\.stage) == [.initial, .late, .daily] && partial.pendingDays == [day])
+        p.failReview = false
+        p.restart()
+        let done = try await p.advance(time(12))
+        precondition(done.entries.map(\.stage) == [.initial, .late, .daily, .review])
+        precondition(done.entries[2].id == partial.entries[2].id && done.pendingDays?.isEmpty == true)
+        precondition(p.calls.map(\.stage) == [.late, .daily] && p.reviews.count == 2)
+        precondition(p.calls[1].rows.map(\.text) == ["PRIOR_NOTE", "EARLY", "BOUNDARY"])
+    }
+
+    private static func correctWhileDisabled(_ p: Profile, day: Date, legacy: Bool) async throws {
         let key = String(Int(day.timeIntervalSince1970))
         p.sources = []
         p.app.desk.notes[key] = "NOTE"
@@ -281,6 +309,11 @@ enum RuntimeChecks {
             try await p.advance(time(16))
             throw FixtureError.unexpectedlySucceeded
         } catch FixtureError.interrupted {}
+        if legacy {
+            var old = try DreamHistory.read(p.app.home)
+            old.pendingRecordings = nil
+            try old.save(p.app.home)
+        }
         p.respond = { _ in #"{"edits":[]}"# }
         p.restart()
         let revised = try await p.advance(time(18))
