@@ -101,6 +101,8 @@ struct DreamStamp: Codable {
     var at: Date
     var signature: String
     var source: String? = nil
+    // Absent for the first version and checkpoints written before revision tracking.
+    var revision: Int?
     static func signature(_ r: DreamEvidence) -> String {
         let content = "\(r.date.timeIntervalSince1970)\u{0}\(r.title)\u{0}\(r.text)\u{0}\(String(describing:r.mine))"
         return DreamInputs.hex(SHA256.hash(data:Data(content.utf8)).prefix(10))
@@ -170,10 +172,19 @@ struct DreamHistory: Codable {
             try Data(contentsOf: tmp) == bytes, rename(tmp.path, url.path) == 0
         else { throw MemoryTools.Issue.unavailable }
     }
+    // A return to a previous value is a new revision. Derive it from the last
+    // commit so a retry before installation gets exactly the same ticket.
+    func stamp(for row: DreamEvidence) -> DreamStamp {
+        let signature = DreamStamp.signature(row)
+        let previous = seen[row.ref]
+        var revision = previous?.revision
+        if let previous, previous.signature != signature { revision = (revision ?? 0) + 1 }
+        return DreamStamp(at: row.date, signature: signature, source: row.source, revision: revision)
+    }
     mutating func log(_ receipt: DreamEntry, rows: [DreamEvidence]) {
         entries.append(receipt)
         for row in rows {
-            seen[row.ref] = DreamStamp(at: row.date, signature: DreamStamp.signature(row), source: row.source)
+            seen[row.ref] = stamp(for: row)
         }
         lastError = nil
     }

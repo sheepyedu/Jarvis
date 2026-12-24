@@ -96,8 +96,8 @@ struct DreamInputs {
         return input.batch
     }
 
-    static func earlierRecordings(root:URL,before cutoff:Date)throws->[DreamEvidence] {
-        var input=Self(root:root,start:.distantPast,end:cutoff)
+    static func earlierRecordings(root: URL, from start: Date = .distantPast, before cutoff: Date) throws -> [DreamEvidence] {
+        var input = Self(root: root, start: start, end: cutoff)
         try input.database("just-press-record",allowed:["just-press-record"])
         return input.batch.rows.sorted{$0.date==$1.date ? $0.ref<$1.ref:$0.date<$1.date}
     }

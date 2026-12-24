@@ -221,13 +221,14 @@ import Foundation
         guard now > lookback else { return }
         running = "scan"
         let priorRecording=history.recordingRevision
+        let recordingID = "just-press-record"
+        let pendingDays = (history.pendingDays ?? []).filter { $0 < lookback }
         let (batch,recordingRevision) = try await Task.detached(priority: .utility) {
             var batch=try DreamInputs.joined(
                 root: root, sources: sources, start: lookback, end: now, project: project, sessionRoot: sessionRoot)
-            let id="just-press-record"
-            let file=root.appendingPathComponent(id+"/events.sqlite3")
-            guard sources.contains(id),FileManager.default.fileExists(atPath:file.path),
-                  !batch.unavailable.contains(id) else{return (batch,priorRecording)}
+            let file = root.appendingPathComponent(recordingID + "/events.sqlite3")
+            guard sources.contains(recordingID), FileManager.default.fileExists(atPath: file.path),
+                  !batch.unavailable.contains(recordingID) else { return (batch, priorRecording) }
             // A first sync can finish recordings months behind the ordinary seven-day lookback.
             let revision=try? MemoryTools.withReadOnlyDatabase(path:file.path){db -> String in
                 var statement:OpaquePointer?
@@ -236,12 +237,25 @@ import Foundation
                     sqlite3_step(statement)==SQLITE_ROW else{throw MemoryTools.Issue.unavailable}
                 return String(sqlite3_column_int64(statement,0))+"."+String(sqlite3_column_int64(statement,1))
             }
-            if let revision,revision != priorRecording {
-                do {
-                    let earlier=try DreamInputs.earlierRecordings(root:root,before:lookback)
-                    batch.rows.insert(contentsOf:earlier,at:0)
-                    return (batch,Optional(revision))
-                } catch {batch.unavailable.append(id)}
+            do {
+                if let revision, revision != priorRecording {
+                    let earlier = try DreamInputs.earlierRecordings(root: root, before: lookback)
+                    batch.rows.insert(contentsOf: earlier, at: 0)
+                    return (batch, Optional(revision))
+                }
+                // A committed late page can outlive the scan that found it. Only
+                // reload the missing part of each pending day, without overlapping
+                // the regular window or extending it for unrelated sources.
+                var earlier = [DreamEvidence]()
+                for day in pendingDays.sorted() {
+                    let next = Calendar.current.date(byAdding: .day, value: 1, to: day)!
+                    earlier += try DreamInputs.earlierRecordings(root: root, from: day, before: min(next, lookback))
+                }
+                batch.rows.insert(contentsOf: earlier, at: 0)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                batch.unavailable.append(recordingID)
             }
             return (batch,priorRecording)
         }.value
@@ -249,14 +263,17 @@ import Foundation
         history = try DreamHistory.read(app.home)
         guard history.cursor == prior else { throw RuntimeError.failed("cursor_changed") }
         let home = app.home
-        let previous = history.seen
-        let snapshot = try await Task.detached(priority: .utility) {
-            try DreamManifest.sync(home: home, at: now, rows: batch.rows, seen: previous)
-        }.value
-        history = try DreamHistory.read(home)
+        func syncManifest(_ rows: [DreamEvidence]) async throws {
+            let committed = history.seen
+            let totals = try await Task.detached(priority: .utility) {
+                try DreamManifest.sync(home: home, at: now, rows: rows, seen: committed)
+            }.value
+            history = try DreamHistory.read(home)
+            history.indexedCount = totals.stored
+            history.pendingCount = totals.pending
+        }
+        try await syncManifest(batch.rows)
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
-        history.indexedCount = snapshot.stored
-        history.pendingCount = snapshot.pending
         history.lastScan = now
         history.scanCounts = Dictionary(grouping: batch.rows.filter { $0.date >= prior }, by: \.source).mapValues(
             \.count)
@@ -268,9 +285,12 @@ import Foundation
             try await process(
                 .late, from: late[0].date, to: prior, rows: late, sources: sources, app: app, library: library, contacts: recentContacts)
         }
-        if recordingRevision != priorRecording {
-            history = try DreamHistory.read(home)
-            history.recordingRevision=recordingRevision
+        // Once the last pending day is dequeued these older rows can fall
+        // outside every subsequent scan, even if the final refresh is interrupted.
+        let older = late.prefix { $0.date < lookback }
+        if !older.isEmpty { try await syncManifest(Array(older)) }
+        if recordingRevision != priorRecording || !older.isEmpty {
+            history.recordingRevision = recordingRevision
             try history.save(home)
         }
         // A delayed recording can belong to a day already closed, even after relaunch.
@@ -278,19 +298,24 @@ import Foundation
         for old in (history.pendingDays ?? []).sorted() where old < completedBefore {
             let next = cal.date(byAdding: .day, value: 1, to: old)!
             let rows = batch.rows.filter { $0.date >= old && $0.date < next }
-            if !rows.isEmpty || history.entries.contains(where: { $0.stage == .daily && $0.start == old }) {
-                let lastDaily = history.entries.last { $0.stage == .daily && $0.start == old }
-                if lastDaily?.finalPage == false
-                    || history.entries.contains(where: {
-                        $0.stage == .late && $0.saved > (lastDaily?.saved ?? .distantPast) && $0.start < next
-                            && $0.end > old
-                    })
-                {
-                    try await process(
-                        .daily, from: old, to: next, rows: rows, sources: sources, app: app, library: library, contacts: recentContacts)
-                }
-                try await writeReview(old, app, library, sources, through: now)
+            let lastDaily = history.entries.last { $0.stage == .daily && $0.start == old }
+            if lastDaily?.finalPage == false
+                || history.entries.contains(where: {
+                    $0.stage == .late && $0.saved > (lastDaily?.saved ?? .distantPast) && $0.start < next
+                        && $0.end > old
+                })
+            {
+                // Other sources can cover part of the boundary day even while
+                // the recording that reopened it is temporarily unavailable.
+                guard !rows.isEmpty else { continue }
+                if pendingDays.contains(old),
+                    batch.unavailable.contains(recordingID) || !rows.contains(where: { $0.source == recordingID }),
+                    history.seen.values.contains(where: { $0.source == recordingID && (old..<next).contains($0.at) })
+                { continue }
+                try await process(
+                    .daily, from: old, to: next, rows: rows, sources: sources, app: app, library: library, contacts: recentContacts)
             }
+            try await writeReview(old, app, library, sources, through: now)
             let week = ReportWeek.containing(old)
             if week.deadline <= now {
                 history.pendingWeeks = (history.pendingWeeks ?? []).union([week.sunday])
@@ -375,14 +400,7 @@ import Foundation
             try check(app,sources)
             if history.pendingWeeks?.remove(sunday) != nil { try history.save(home) }
         }
-        if snapshot.pending > 0 {
-            let committed = history.seen
-            let report = try await Task.detached(priority: .utility) {
-                try DreamManifest.sync(home: home, at: now, rows: batch.rows, seen: committed)
-            }.value
-            history = try DreamHistory.read(home)
-            history.pendingCount = report.pending
-        }
+        if (history.pendingCount ?? 0) > 0 { try await syncManifest(batch.rows) }
         try check(app, sources)
         history.lastError = nil
         let deliveredAt = engine.clock()

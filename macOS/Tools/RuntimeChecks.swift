@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 /// Exercises the real timeline reader, stores and scheduler with isolated
 /// profiles. All model calls are injected and replay mode suppresses alerts.
@@ -94,6 +95,11 @@ enum RuntimeChecks {
         try await intervals(base.appendingPathComponent("intervals"))
         try await increments(base.appendingPathComponent("increment"))
         try await recovery(base.appendingPathComponent("recovery"))
+        try await revertedNote(base.appendingPathComponent("reverted-note"))
+        for age in [1, 7, 9] {
+            try await interruptedRecording(base.appendingPathComponent("recording-\(age)"), age: age)
+        }
+        print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
         try await consolidation(base.appendingPathComponent("calendar"))
@@ -103,6 +109,90 @@ enum RuntimeChecks {
         print(
             "PASS: Dreaming runtime, two-hour boundaries, proactive questions, late corrections, daily/weekly/monthly, retry and scope."
         )
+    }
+
+    private static func revertedNote(_ root: URL) async throws {
+        let p = try Profile(root: root, cursor: time(20))
+        let day = String(Int(time(0).timeIntervalSince1970))
+        var expected = [String]()
+        for (i, note) in ["GO", "CANCEL", "GO", "GO", "CANCEL", "GO"].enumerated() {
+            if expected.last != note { expected.append(note) }
+            p.app.desk.notes[day] = note
+            p.restart()
+            let history = try await p.advance(time(22, i * 5))
+            let input = try DreamInputs.read(root: root, sources: [], start: time(0), end: p.now)
+            precondition(input.rows.count == 1 && input.rows[0].text == note && !history.isNew(input.rows[0]))
+            precondition(history.pendingCount == 0 && p.reviews.count == expected.count)
+            for stage in [DreamStage.late, .daily] {
+                let entries = history.entries.filter { $0.stage == stage }
+                precondition(p.calls.filter { $0.stage == stage }.flatMap(\.rows).map(\.text) == expected)
+                precondition(Set(entries.compactMap(\.pageKey)).count == expected.count)
+            }
+        }
+    }
+
+    private static func interruptedRecording(_ root: URL, age: Int) async throws {
+        let p = try Profile(root: root, cursor: time(8))
+        let source = "just-press-record"
+        p.sources = [source]
+        if age == 7 {
+            p.app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "CHAT", time: time(11, days: -age))])]
+        }
+        let folder = root.appendingPathComponent(source)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let day = time(0, days: -age)
+        func ms(_ hour: Int) -> Int { Int(time(hour, days: -age).timeIntervalSince1970 * 1000) }
+        func execute(_ sql: String) throws {
+            var db: OpaquePointer?
+            defer { sqlite3_close(db) }
+            guard sqlite3_open(folder.appendingPathComponent("events.sqlite3").path, &db) == SQLITE_OK,
+                sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw MemoryTools.Issue.unavailable }
+        }
+        // On day seven the second line falls exactly on the ordinary scan boundary.
+        try execute("""
+            CREATE TABLE recordings(id TEXT PRIMARY KEY,done INTEGER,basis TEXT);
+            CREATE TABLE lines(id TEXT PRIMARY KEY,recording TEXT,ts INTEGER,start REAL,speaker TEXT,kind TEXT,body TEXT);
+            INSERT INTO recordings VALUES ('r',1,'filename');
+            INSERT INTO lines VALUES ('a','r',\(ms(1)),0,'我','闲聊','EARLY'),('b','r',\(ms(8)),1,'我','闲聊','BOUNDARY');
+            """)
+        p.respond = { call in
+            if call.stage == .daily { throw FixtureError.interrupted }
+            return #"{"edits":[]}"#
+        }
+        do {
+            try await p.advance(time(8, 5))
+            throw FixtureError.unexpectedlySucceeded
+        } catch FixtureError.interrupted {}
+        let partial = try DreamHistory.read(p.app.home)
+        precondition(partial.entries.map(\.stage) == [.late] && partial.pendingDays == [day])
+        precondition(partial.recordingRevision == "1.1" && partial.cursor == time(8))
+        // Same recording revision. An unrelated older day must stay outside the scan.
+        let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
+        try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
+        p.respond = { _ in #"{"edits":[]}"# }
+        if age >= 7 {
+            // Simulate a restart with the pre-refresh manifest from an earlier build.
+            let stale = try DreamManifest.sync(home: p.app.home, at: p.now, rows: p.calls[0].rows, seen: [:])
+            precondition(stale.pending == p.calls[0].rows.count)
+            p.sources = []
+            p.restart()
+            let unavailable = try await p.advance(time(8, 15))
+            precondition(unavailable.pendingDays == [day] && unavailable.entries.map(\.stage) == [.late])
+            p.sources = [source]
+        }
+        p.restart()
+        let done = try await p.advance(time(10))
+        precondition(done.entries.map(\.stage) == [.late, .daily, .review])
+        precondition(done.entries[0].id == partial.entries[0].id && done.entries[1].start == day)
+        let expected = age == 7 ? ["EARLY", "BOUNDARY", "CHAT"] : ["EARLY", "BOUNDARY"]
+        precondition(done.pendingDays?.isEmpty == true && done.pendingCount == 0 && done.seen.count == expected.count)
+        let totals = try DreamManifest.totals(home: p.app.home)
+        precondition(totals.pending == 0 && totals.stored == expected.count)
+        p.restart()
+        let stable = try await p.advance(time(12))
+        precondition(stable.entries.map(\.id) == done.entries.map(\.id) && p.reviews.count == 1)
+        precondition(p.calls.map(\.stage) == [.late, .daily, .daily])
+        precondition(p.calls.allSatisfy { $0.rows.map(\.text) == expected })
     }
 
     // Exercise the real page assembler and scheduler, including crash recovery.
