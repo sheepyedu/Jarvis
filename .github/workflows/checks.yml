@@ -1,8 +1,9 @@
 name: Jarvis checks
 on:
   pull_request:
+  # Let contributors validate the runner and workflow on a fork before review.
   push:
-    branches: [main]
+    paths: [check, .github/workflows/checks.yml]
   workflow_dispatch:
 
 permissions:
