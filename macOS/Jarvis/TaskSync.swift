@@ -425,8 +425,11 @@ enum TaskSync {
             }
             var todo = desk.todos[ti]
             let original = todo
-            let renamed = TodoDiscovery.hash(todo.text) != pair.titleHash
-            if renamed {
+            // An exact action match can bind different spellings. Sync the text
+            // without invalidating an existing plan for that same action.
+            let titleDiffers = TodoDiscovery.hash(todo.text) != pair.titleHash
+            let changedAction = titleDiffers && actionKey(todo.text) != actionKey(row.title)
+            if titleDiffers {
                 row.title = todo.text
             } else {
                 todo.text = row.title
@@ -457,7 +460,7 @@ enum TaskSync {
                 changed = true
             }
             todo.taskDomain = row.taskDomain
-            if renamed || todo.text != original.text || todo.due != pair.due {
+            if changedAction || todo.text != original.text || todo.due != pair.due {
                 editedTodos.insert(todo.id)
                 todo.resolveProposal(completed: false)
                 todo.actionGroup = nil

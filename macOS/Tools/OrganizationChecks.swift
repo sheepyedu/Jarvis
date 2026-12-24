@@ -517,8 +517,21 @@ extension OrganizationChecks {
                       "completion stays within a project, shared project: \(shared)")
         }
 
-        for editTask in [false, true] {
-            let name = editTask ? "task-edit" : "todo-edit"
+        var planned = JournalTodo(text: "提交预算。")
+        planned.plan = TodoPlan(action: "发送预算表", importance: 1, progress: 80, sameAs: nil)
+        planned.suggestCompletion(at: now, reason: "已交付", evidence: ["记录"], sources: ["jarvis"])
+        var related = JournalTodo(text: "转交预算单")
+        related.plan = TodoPlan(action: "转交预算", importance: 1, progress: 80, sameAs: planned.id)
+        rows = [MemoryRecord(title: "提交预算", body: "", category: .tasks, state: 1)]
+        desk = PersonalDesk(todos: [planned, related])
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.count == 2 && desk.todos[0].plan == planned.plan &&
+                  desk.todos[0].proposedCompletion != nil && desk.todos[1].plan?.sameAs == planned.id,
+                  "matching a title with different punctuation preserves planning and pending completion")
+
+        for (editTask, dueOnly) in [(false, false), (true, false), (false, true), (true, true)] {
+            let name = (editTask ? "task" : "todo") + (dueOnly ? "-due" : "-rename")
             let (app, memory) = stores(name)
             var target = JournalTodo(text: "核实明天的集合地点")
             target.plan = TodoPlan(action: "确认明天在哪儿集合。", importance: 2, progress: 50, sameAs: nil)
@@ -528,27 +541,31 @@ extension OrganizationChecks {
             app.persist(peer)
             try DreamTransaction.syncTasks(app: app, library: memory, at: now)
             try check(TaskSync.actionRows(app.desk.todos).count == 1, "explicit same action is grouped")
+            let title = dueOnly ? target.text : "缴纳电费"
+            let deadline = dueOnly ? now.addingTimeInterval(86400) : nil
             if editTask {
                 var row = memory.records.first { $0.id == target.id }!
-                row.title = "缴纳电费"
-                try check(memory.save(row), "rename the referenced task")
+                row.title = title
+                row.deadline = deadline
+                try check(memory.save(row), "edit the referenced task: \(name)")
             } else {
                 target = app.desk.todos.first { $0.id == target.id }!
-                target.text = "缴纳电费"
+                target.text = title
+                target.due = deadline
                 app.persist(target)
             }
             let (loaded, library) = stores(name)
             try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
             var checkmark = loaded.desk.todos.first { $0.id == peer.id }!
             try check(TaskSync.actionRows(loaded.desk.todos).count == 2 && checkmark.plan?.sameAs == nil &&
-                      checkmark.displayAction == peer.displayAction, "rename removes only the stale reference: \(name)")
+                      checkmark.displayAction == peer.displayAction, "edit removes only the stale reference: \(name)")
             checkmark.finished = now
             loaded.persist(checkmark)
             try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
             let (_, saved) = stores(name)
             try check(saved.records.filter { $0.state == 4 }.map(\.id) == [peer.id] &&
-                      saved.records.contains { $0.id == target.id && $0.title == "缴纳电费" && $0.state == 1 },
-                      "checking the original action leaves the renamed task open: \(name)")
+                      saved.records.contains { $0.id == target.id && $0.title == title && $0.deadline == deadline && $0.state == 1 },
+                      "checking the original action leaves the edited task open: \(name)")
         }
 
         let (group, tasks) = stores("split")
