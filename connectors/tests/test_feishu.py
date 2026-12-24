@@ -3,6 +3,7 @@
 import io
 import json
 import sqlite3
+import time
 from contextlib import closing
 
 import pytest
@@ -120,6 +121,45 @@ def test_consent_replay_quotes_and_recall(tmp_path):
     assert c.search() == []
     c.sync()
     assert [r["id"] for r in c.chats()] == ["oc_a"]
+
+
+@pytest.mark.parametrize("full", [False, True], ids=["incremental", "full"])
+def test_sender_reconciliation(tmp_path, full):
+    class Replay(Fake):
+        def get(self, path, **params):
+            if path == "messages":
+                self.request = params
+                return {"items": [self.message]}
+            return super().get(path, **params)
+
+    api = Replay()
+    c = FeishuConnector(tmp_path, api)
+    c.bind(include=["oc_a"])
+    created = (int(time.time()) - 60) * 1000
+
+    def sync(version, **fields):
+        api.message = {
+            "message_id": "om_a",
+            "chat_id": "oc_a",
+            "msg_type": "text",
+            "create_time": str(created),
+            "update_time": str(created + version * 1000),
+            "body": {"content": json.dumps({"text": f"edit {version}"})},
+            **fields,
+        }
+        result = c.sync(full=full)
+        assert not result["errors"] and result["seen"] == result["total"] == 1
+        row = c.search(message_id="om_a")[0]
+        return row["sender_id"], row["mine"], row["text"]
+
+    assert sync(0) == ("unknown", False, "edit 0")
+    assert sync(1, sender={"id": api.user}) == (api.user, True, "edit 1")
+    assert ("start_time" in api.request) == (not full)
+    assert sync(2) == (api.user, True, "edit 2")
+    assert sync(3, sender=None) == (api.user, True, "edit 3")
+    assert sync(3, sender={"id": "ou_other"}) == ("ou_other", False, "edit 3")
+    assert sync(4, sender={"id": ""}) == ("ou_other", False, "edit 4")
+    assert sync(1, sender={"id": api.user}) == ("ou_other", False, "edit 4")
 
 
 def test_failure_identity_pause_and_lock(tmp_path):

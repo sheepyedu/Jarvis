@@ -98,7 +98,9 @@ def init(db, uid):
 def save(db, m, cid, uid):
     if m.get("chat_id") != cid:
         raise Problem("chat_mismatch")
-    sender = m.get("sender", {}).get("id", "")
+    info = m.get("sender")
+    sender = info.get("id") if isinstance(info, dict) else None
+    sender = sender.strip() if isinstance(sender, str) else ""
     if not sender and not m.get("deleted"):
         sender = "unknown"
     for mention in m.get("mentions") or []:
@@ -115,6 +117,10 @@ def save(db, m, cid, uid):
     db.execute(
         """INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,kind=excluded.kind,text=excluded.text,
+    sender=CASE WHEN excluded.deleted OR excluded.sender='unknown'
+                THEN messages.sender ELSE excluded.sender END,
+    mine=CASE WHEN excluded.deleted OR excluded.sender='unknown'
+              THEN messages.mine ELSE excluded.mine END,
     deleted=excluded.deleted,parent=excluded.parent,thread=excluded.thread
     WHERE messages.deleted=0 AND (excluded.deleted OR excluded.updated>=messages.updated)""",
         (
