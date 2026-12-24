@@ -99,6 +99,7 @@ enum RuntimeChecks {
         for age in [1, 7, 9] {
             try await interruptedRecording(base.appendingPathComponent("recording-\(age)"), age: age)
         }
+        try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, delete: true)
         print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
@@ -119,9 +120,16 @@ enum RuntimeChecks {
             if expected.last != note { expected.append(note) }
             p.app.desk.notes[day] = note
             p.restart()
-            let history = try await p.advance(time(22, i * 5))
+            let before = try DreamHistory.read(p.app.home)
             let input = try DreamInputs.read(root: root, sources: [], start: time(0), end: p.now)
+            func ticket(_ state: DreamHistory) -> String {
+                DreamPass(p.app, p.library, stage: .late, start: time(0), end: before.cursor!, replay: true,
+                          rows: input.rows, history: state, allowed: { true }).ticket.key
+            }
+            let key = ticket(before)
+            let history = try await p.advance(time(22, i * 5))
             precondition(input.rows.count == 1 && input.rows[0].text == note && !history.isNew(input.rows[0]))
+            precondition(ticket(history) == key && history.entries.last { $0.stage == .late }?.pageKey == key)
             precondition(history.pendingCount == 0 && p.reviews.count == expected.count)
             for stage in [DreamStage.late, .daily] {
                 let entries = history.entries.filter { $0.stage == stage }
@@ -131,7 +139,7 @@ enum RuntimeChecks {
         }
     }
 
-    private static func interruptedRecording(_ root: URL, age: Int) async throws {
+    private static func interruptedRecording(_ root: URL, age: Int, delete: Bool = false) async throws {
         let p = try Profile(root: root, cursor: time(8))
         let source = "just-press-record"
         p.sources = [source]
@@ -166,6 +174,14 @@ enum RuntimeChecks {
         let partial = try DreamHistory.read(p.app.home)
         precondition(partial.entries.map(\.stage) == [.late] && partial.pendingDays == [day])
         precondition(partial.recordingRevision == "1.1" && partial.cursor == time(8))
+        if delete {
+            try execute("DELETE FROM lines")
+            p.restart()
+            let removed = try await p.advance(time(10))
+            precondition(removed.pendingDays?.isEmpty == true && removed.entries.map(\.stage) == [.late])
+            precondition(removed.pendingCount == 0 && p.reviews.isEmpty)
+            return
+        }
         // Same recording revision. An unrelated older day must stay outside the scan.
         let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
         try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
@@ -174,14 +190,21 @@ enum RuntimeChecks {
             // Simulate a restart with the pre-refresh manifest from an earlier build.
             let stale = try DreamManifest.sync(home: p.app.home, at: p.now, rows: p.calls[0].rows, seen: [:])
             precondition(stale.pending == p.calls[0].rows.count)
-            p.sources = []
+            let paused = folder.appendingPathComponent("paused")
+            if age == 7 { try Data().write(to: paused) } else { p.sources = [] }
             p.restart()
-            let unavailable = try await p.advance(time(8, 15))
+            let unavailable = try await p.advance(time(14))
             precondition(unavailable.pendingDays == [day] && unavailable.entries.map(\.stage) == [.late])
+            if age == 7 {
+                // The chat at 11:00 has now fallen outside the ordinary lookback.
+                precondition(unavailable.cursor == time(14) && unavailable.scanMissing.contains(source))
+                try FileManager.default.removeItem(at: paused)
+                p.app.desk.chats[0].entries.append(Entry(user: true, text: "UNSEEN", time: time(9, days: -age)))
+            }
             p.sources = [source]
         }
         p.restart()
-        let done = try await p.advance(time(10))
+        let done = try await p.advance(time(16))
         precondition(done.entries.map(\.stage) == [.late, .daily, .review])
         precondition(done.entries[0].id == partial.entries[0].id && done.entries[1].start == day)
         let expected = age == 7 ? ["EARLY", "BOUNDARY", "CHAT"] : ["EARLY", "BOUNDARY"]
@@ -189,7 +212,7 @@ enum RuntimeChecks {
         let totals = try DreamManifest.totals(home: p.app.home)
         precondition(totals.pending == 0 && totals.stored == expected.count)
         p.restart()
-        let stable = try await p.advance(time(12))
+        let stable = try await p.advance(time(18))
         precondition(stable.entries.map(\.id) == done.entries.map(\.id) && p.reviews.count == 1)
         precondition(p.calls.map(\.stage) == [.late, .daily, .daily])
         precondition(p.calls.allSatisfy { $0.rows.map(\.text) == expected })
