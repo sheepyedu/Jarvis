@@ -1,6 +1,7 @@
 """Synthetic providers and independent connections to a shared snapshot cache."""
 
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import DEFAULT, Mock
@@ -140,6 +141,25 @@ def test_in_order_responses_keep_both_revisions(tmp_path):
     assert next(second.search(SOURCE))["body"] == "B"
 
 
+def test_cli_reports_superseded_sync(tmp_path, monkeypatch, capsys):
+    from jarvis_connectors import cli
+
+    def fetch(limit, previous):
+        Store(tmp_path).sync(SOURCE, snapshot(Item("page", "2", "", "B")))
+        return [Item("page", "1", "", "A")]
+
+    old = snapshot()
+    old.items.side_effect = fetch
+    monkeypatch.setattr(cli, "connect", lambda *args: old)
+    monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["jarvis-connect", "sync", "notion"])
+    assert cli.main() == 1
+    assert json.loads(capsys.readouterr().err) == {"error": "sync_superseded"}
+    store = Store(tmp_path)
+    assert store.status()[0]["last_error"] is None
+    assert next(store.search(SOURCE))["body"] == "B"
+
+
 def test_newer_write_failure_rolls_back_and_keeps_its_error(tmp_path):
     store = Store(tmp_path)
     store.sync(SOURCE, snapshot(Item("page", "1", "", "A")), options={"scope": "a"})
@@ -157,6 +177,9 @@ def test_newer_write_failure_rolls_back_and_keeps_its_error(tmp_path):
     assert next(store.search(SOURCE))["body"] == "A"
     assert store.options(SOURCE) == {"scope": "a"}
     assert not history(store)
+    store.sync(SOURCE, snapshot(Item("page", "2", "", "B")))
+    assert store.status()[0]["last_error"] is None
+    assert history(store) == [("1", "A")]
 
 
 def test_purge_invalidates_inflight_sync(tmp_path):

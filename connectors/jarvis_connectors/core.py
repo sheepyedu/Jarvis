@@ -286,7 +286,7 @@ class Store:
             raise
 
 
-# Persist only these known local failure categories. SQLite diagnostics can
+# Report only these known local failure categories. SQLite diagnostics can
 # include full paths, identifiers and SQL. Keep them out of receipts and the UI.
 LOCAL_SYNC_ERRORS = frozenset({
     "usage_permission", "usage_missing", "usage_busy", "usage_schema",
