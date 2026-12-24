@@ -4,23 +4,33 @@ import Foundation
 struct TaskPair: Codable, Equatable {
     var task: UUID
     var todo: UUID
+    // A native reminder survives changes in task eligibility. It may be bound
+    // to an independent task, so this alone never authorizes deleting the task.
     var fromTodo: Bool
+    var createdTask: Bool?
     var titleHash: String
     var important: Bool
     var due: Date?
     var done: Bool
     var domain: String?
     var muted: Bool?
-    init(_ row: MemoryRecord, todo: UUID, fromTodo: Bool, muted: Bool = false) {
+    init(_ row: MemoryRecord, todo: UUID, fromTodo: Bool, createdTask: Bool = false, muted: Bool = false) {
         task = row.id
         self.todo = todo
         self.fromTodo = fromTodo
+        self.createdTask = fromTodo ? createdTask : nil
         self.muted = muted ? true : nil
         titleHash = TodoDiscovery.hash(row.title)
         important = row.importance == 2
         due = row.taskDeadline
         done = row.state >= 4
         domain = row.taskDomain
+    }
+
+    func ownsMirror(_ row: MemoryRecord) -> Bool {
+        // Older pairs carried no provenance. Keep ambiguous matches, including
+        // mirrors with a different ID, rather than deleting an independent task.
+        fromTodo && (createdTask ?? (task == todo && row.source == "Jarvis · To-do"))
     }
 }
 
@@ -72,7 +82,18 @@ struct TodoPlan: Codable,Equatable,Sendable {
     let action:String
     let importance:Int
     let progress:Int
-    let sameAs:UUID?
+    var sameAs:UUID?
+}
+
+extension PersonalDesk {
+    mutating func removePlanReferences(to ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        for i in todos.indices {
+            if let target = todos[i].plan?.sameAs, ids.contains(target) {
+                todos[i].plan?.sameAs = nil
+            }
+        }
+    }
 }
 
 enum TaskSync {
@@ -94,18 +115,21 @@ enum TaskSync {
         let indices = Dictionary(uniqueKeysWithValues:current.indices.map { (current[$0].id,$0) })
         let taskIndex = Dictionary(uniqueKeysWithValues:rows.indices.map { (rows[$0].id,$0) })
         let linked = Dictionary((desk.taskPairs ?? []).filter { $0.muted != true }.map { ($0.todo,$0.task) },uniquingKeysWith:{ a,_ in a })
-        let projects = Set(rows.filter { $0.category == .projects }.map(\.id))
+        let projects = TopicIndex(rows.filter { $0.category == .projects || $0.category == .tasks })
         func project(_ index:Int) -> Set<UUID> {
             guard let task = linked[current[index].id],let ri = taskIndex[task] else { return [] }
-            return projects.intersection(rows[ri].links)
+            return Set(projects[rows[ri]].filter { $0.category == .projects }.map(\.id))
         }
+        let existingGroups = Set(current.compactMap(\.actionGroup))
         func join(_ set:[Int]) {
             guard set.count > 1, Set(set.compactMap({ current[$0].taskDomain })).count < 2,
                   Set(set.compactMap({ current[$0].due })).count < 2,
                   Set(set.flatMap(project)).count < 2 else { return }
             let groups = Set(set.compactMap { desk.todos[$0].actionGroup })
             guard groups.count < 2 else { return }
-            let key = groups.first ?? set.map { current[$0].id }.min(by:{ $0.uuidString < $1.uuidString })!
+            // An exited member's ID can still name its former group.
+            let key = groups.first ?? set.map { current[$0].id }.filter { !existingGroups.contains($0) }
+                .min(by: { $0.uuidString < $1.uuidString }) ?? UUID()
             for i in set where desk.todos[i].actionGroup != key {
                 desk.todos[i].actionGroup = key
                 changed = true
@@ -170,7 +194,8 @@ enum TaskSync {
         }
     }
     static func actionRows(_ items:[JournalTodo]) -> [JournalTodo] {
-        let grouped = Dictionary(grouping:items,by:{ $0.actionGroup ?? $0.id })
+        enum Key: Hashable { case group(UUID), todo(UUID) }
+        let grouped = Dictionary(grouping: items) { $0.actionGroup.map(Key.group) ?? .todo($0.id) }
         return grouped.values.compactMap { values in
             guard var first = values.sorted(by:{ left,right in
                 if (left.proposedCompletion != nil) != (right.proposedCompletion != nil) {return left.proposedCompletion != nil}
@@ -368,6 +393,7 @@ enum TaskSync {
         var usedTodos = Set<UUID>()
         var removedRows = Set<UUID>()
         var removedTodos = Set<UUID>()
+        var editedTodos = Set<UUID>()
         var changed = repaired
         let recordIndex = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($0.element.id, $0.offset) })
         let todoIndex = Dictionary(uniqueKeysWithValues: desk.todos.enumerated().map { ($0.element.id, $0.offset) })
@@ -384,15 +410,10 @@ enum TaskSync {
                 continue
             }
             guard let ti = todoIndex[pair.todo] else {
-                if pair.fromTodo {
-                    if row.body.isEmpty && row.fields.isEmpty && row.links.isEmpty && !row.pinned
-                        && !rows.contains(where: { $0.links.contains(row.id) })
-                    {
-                        removedRows.insert(row.id)
-                    } else {
-                        pairs.append(TaskPair(row, todo: pair.todo, fromTodo: false, muted: true))
-                        usedRows.insert(row.id)
-                    }
+                if pair.ownsMirror(row) && row.body.isEmpty && row.fields.isEmpty && row.links.isEmpty && !row.pinned
+                    && !rows.contains(where: { $0.links.contains(row.id) })
+                {
+                    removedRows.insert(row.id)
                 } else if pair.muted != true
                     || (row.taskDeadline == pair.due && (row.importance == 2) == pair.important
                         && (row.state >= 4) == pair.done)
@@ -404,7 +425,8 @@ enum TaskSync {
             }
             var todo = desk.todos[ti]
             let original = todo
-            if TodoDiscovery.hash(todo.text) != pair.titleHash {
+            let renamed = TodoDiscovery.hash(todo.text) != pair.titleHash
+            if renamed {
                 row.title = todo.text
             } else {
                 todo.text = row.title
@@ -435,11 +457,13 @@ enum TaskSync {
                 changed = true
             }
             todo.taskDomain = row.taskDomain
-            if todo.text != original.text || todo.due != original.due { todo.resolveProposal(completed:false); todo.actionGroup = nil; todo.plan = nil }
-            if todo.text != original.text || todo.priority != original.priority || todo.finished != original.finished
-                || todo.proposedCompletion != original.proposedCompletion
-                || todo.due != original.due || todo.taskDomain != original.taskDomain
-            {
+            if renamed || todo.text != original.text || todo.due != pair.due {
+                editedTodos.insert(todo.id)
+                todo.resolveProposal(completed: false)
+                todo.actionGroup = nil
+                todo.plan = nil
+            }
+            if todo != original {
                 if row.dreamManaged != true { todo.dreamManaged = nil }
                 desk.todos[ti] = todo
                 changed = true
@@ -453,8 +477,10 @@ enum TaskSync {
             pairs.append(
                 TaskPair(
                     row, todo: todo.id,
-                    fromTodo: pair.fromTodo || (pair.done && todo.finished == nil && !qualifies(row, at: now))))
+                    fromTodo: pair.fromTodo || (pair.done && todo.finished == nil && !qualifies(row, at: now)),
+                    createdTask: pair.ownsMirror(row)))
         }
+        desk.removePlanReferences(to: editedTodos)
         if !removedRows.isEmpty {
             rows.removeAll { removedRows.contains($0.id) }
             changed = true
@@ -492,7 +518,7 @@ enum TaskSync {
                 let item = mirror(todo, id: recordIndex[todo.id] == nil ? todo.id : UUID())
                 rows.append(item)
                 usedRows.insert(item.id)
-                pairs.append(TaskPair(item, todo: todo.id, fromTodo: true))
+                pairs.append(TaskPair(item, todo: todo.id, fromTodo: true, createdTask: true))
             }
             changed = true
         }
