@@ -197,13 +197,23 @@ The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.
 <details>
 <summary><strong>Run checks &amp; explore the source</strong></summary>
 
-From the repository root, after installing the dependencies above:
+From the repository root, prepare the Python dependencies once, then run the offline checks with `./check`. No sign-in or previous app build is required.
 
 ```sh
-(cd connectors && .venv/bin/python -m pytest -q)
-connectors/.venv/bin/python macOS/Tools/check-connector-guides.py
-(cd macOS && bash Tools/check-first-use-tour.sh)
+(cd connectors && uv sync --locked --python 3.12 --managed-python)
+./check
 ```
+
+| Command | Coverage |
+|---|---|
+| `./check python` | Connectors, interrupted SQLite writes, retries and guide examples. Creates a missing WeChat test ZIP and fails on a stale archive or Swift index. |
+| `./check swift` | Update feed, message actions, native connectors, account isolation, linked tasks, transaction recovery and Dreaming retries. |
+| `./check gui` | Transcript find, first-use tour layout and a to-do created, completed and reopened in three processes. Requires a logged-in macOS desktop session. |
+| `./check build` | A disposable Debug build with full Xcode and zstd, signature verification and an embedded Python runtime check. |
+
+The default runs `python swift`. Combine suites with `./check python swift gui`, or use `./check all` for all four [PR checks](.github/workflows/checks.yml). The summary distinguishes passes, failures and unselected checks. Any selected failure returns a nonzero exit code. Set `DEVELOPER_DIR` to choose a toolchain.
+
+Checks use temporary home directories and synthetic inputs. The network-disabled to-do test prefills a title, sends clicks only to its own windows and verifies IDs, counts and completion of both linked records after restart. It excludes typing, live services and production app startup. The separate interactive chat window test uses the system clipboard and stays outside these suites.
 
 | Area | Entry points |
 | :--- | :--- |

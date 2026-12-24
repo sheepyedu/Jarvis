@@ -1250,10 +1250,9 @@ struct WorkStage: View {
                 if !work.savedDrafts.isEmpty {
                     Menu {
                         ForEach(work.savedDrafts.values.sorted(by: { $0.id < $1.id })) { pending in
-                            Button(
-                                pending.agent.title + " · " + (pending.folder?.lastPathComponent ?? "—") + " · "
-                                    + String(pending.text.prefix(18))
-                            ) {
+                            let folderName = pending.folder?.lastPathComponent ?? "—"
+                            let label = [pending.agent.title, folderName, String(pending.text.prefix(18))]
+                            Button(label.joined(separator: " · ")) {
                                 work.update(agent: pending.agent, directory: pending.folder, editor: draft)
                             }
                         }

@@ -197,13 +197,23 @@ CONFIGURATION=Release ./build.sh
 <details>
 <summary><strong>运行检查，按模块阅读源码</strong></summary>
 
-安装上述依赖后，在仓库根目录运行：
+在仓库根目录准备一次 Python 依赖，之后用 `./check` 跑离线回归。无需登录账号或先构建应用。
 
 ```sh
-(cd connectors && .venv/bin/python -m pytest -q)
-connectors/.venv/bin/python macOS/Tools/check-connector-guides.py
-(cd macOS && bash Tools/check-first-use-tour.sh)
+(cd connectors && uv sync --locked --python 3.12 --managed-python)
+./check
 ```
+
+| 命令 | 检查内容 |
+|---|---|
+| `./check python` | 连接器、写库中断与重试、指南示例。自动补齐缺失的微信样本 ZIP，包或 Swift 索引过期会报错。 |
+| `./check swift` | 更新包、消息操作、原生连接器、多账号隔离、任务关联、事务恢复和整理重试。 |
+| `./check gui` | 在已登录的 macOS 桌面上检查聊天查找和首次引导布局，分三个进程新建、完成并重新打开待办。 |
+| `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境。 |
+
+默认执行 `python swift`。可组合运行，如 `./check python swift gui`。用 `./check all` 运行 [PR 自动检查](.github/workflows/checks.yml)的全部四组。每项标明通过、失败或未选择，任何选中项失败都会返回非零退出码。可按需设置 `DEVELOPER_DIR`。
+
+检查使用临时用户目录和合成数据。待办测试在断网沙箱内预填标题，只向测试窗口发送点击，重启后检查待办及关联任务的 ID、数量和状态。它不测试键盘输入、真实服务或正式应用启动。手动聊天窗口测试涉及系统剪贴板，未纳入上述命令。
 
 | 模块 | 源码入口 |
 | :--- | :--- |

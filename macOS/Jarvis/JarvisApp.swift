@@ -354,6 +354,9 @@ struct TopBar: View {
                 if app.section == .jarvis {
                     if app.mode == .tasks {
                         ToolGlyph("plus", app.t("添加待办", "Add to-do")) { app.tasks() }.tourTarget(.addTodo)
+                            #if JARVIS_TODO_WINDOW_TEST
+                            .windowTarget("add")
+                            #endif
                     } else {
                         Button {
                             app.openChat()

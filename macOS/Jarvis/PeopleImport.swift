@@ -42,8 +42,14 @@ enum PeopleActivity: Equatable {
     }
 }
 
+private enum PeopleCountsKey: EnvironmentKey {
+    static let defaultValue: [String: Int] = [:]
+}
 extension EnvironmentValues {
-    @Entry var peopleCounts: [String: Int] = [:]
+    var peopleCounts: [String: Int] {
+        get { self[PeopleCountsKey.self] }
+        set { self[PeopleCountsKey.self] = newValue }
+    }
 }
 
 extension MemoryRecord {

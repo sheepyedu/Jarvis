@@ -86,7 +86,7 @@ assert set(PAGES) == set(known)
 assert len(known) == 20 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
 subprocess.run(
-    [sys.executable, sources / "tools/package_wechat.py", "--check"], check=True
+    [sys.executable, sources / "tools/package_wechat.py", "--ensure"], check=True
 )
 with zipfile.ZipFile(sources / "packages/Jarvis-WeChat.zip") as z:
     assert z.testzip() is None

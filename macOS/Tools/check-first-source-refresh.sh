@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 umask 077
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
 dir=$(mktemp -d "$TMPDIR/JarvisFirstSources.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/home" "$dir/src" "$dir/project" "$dir/tmp"

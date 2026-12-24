@@ -74,9 +74,21 @@ struct TranscriptFind {
         let id = UUID()
     }
 }
+private enum FindJumpKey: EnvironmentKey {
+    static let defaultValue: TranscriptFind.Jump? = nil
+}
+private enum FindHighlightKey: EnvironmentKey {
+    static let defaultValue: TranscriptFind.Row? = nil
+}
 extension EnvironmentValues {
-    @Entry var findJump: TranscriptFind.Jump? = nil
-    @Entry var findHighlight: TranscriptFind.Row? = nil
+    var findJump: TranscriptFind.Jump? {
+        get { self[FindJumpKey.self] }
+        set { self[FindJumpKey.self] = newValue }
+    }
+    var findHighlight: TranscriptFind.Row? {
+        get { self[FindHighlightKey.self] }
+        set { self[FindHighlightKey.self] = newValue }
+    }
 }
 private struct TranscriptFindRow: ViewModifier {
     @Environment(\.findHighlight) private var current
