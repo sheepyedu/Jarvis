@@ -100,7 +100,7 @@ extension View {
         return nil
     }
 
-    static func click(_ id: String, in window: NSWindow) async throws {
+    static func click(_ id: String, in window: NSWindow, beforeClick: () throws -> Void = {}) async throws {
         // A newly attached hosting view can report nonempty bounds before
         // SwiftUI has moved the button to its final hit-testing location.
         var previous = NSRect.zero
@@ -117,6 +117,7 @@ extension View {
             }
             return stableSince.duration(to: .now) >= .milliseconds(350)
         }
+        try beforeClick()
         guard !NSApp.isActive, window.windowNumber > 0, let content = window.contentView,
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
         let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
@@ -193,9 +194,10 @@ extension View {
             }
             try verify(true)
         case "reload":
-            try await wait("cold open") { target("completed", window.contentView) != nil }
-            guard target("toggle", window.contentView) == nil else { throw Failure.failed("leaked into open") }
-            try await click("completed", in: window)
+            try await click("completed", in: window) {
+                // Check the default list after layout, immediately before changing filters.
+                guard target("toggle", window.contentView) == nil else { throw Failure.failed("leaked into open") }
+            }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
         default: throw Failure.failed("phase")

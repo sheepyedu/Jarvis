@@ -29,7 +29,9 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     }
 }
 
-@MainActor func checkLocalConnectors(at test: URL) throws {
+@MainActor func checkLocalConnectors(
+    at test: URL, archive: URL = URL(fileURLWithPath: "../connectors/packages/Jarvis-WeChat.zip")
+) throws {
     let root = test.appendingPathComponent("local-fixtures")
     let fm = FileManager.default
     try fm.createDirectory(at: root, withIntermediateDirectories: true)
@@ -78,7 +80,7 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     guard case .local = try LocalConnector.parse(guide) else { preconditionFailure() }
     try put(#"{"mcpServers":{"local-wx-reader":{"command":"ignore-me"}}}"#, pkg)
     precondition((try? LocalConnector.parse(pkg)) == nil)
-    let package = try WeChatPackage(URL(fileURLWithPath: "../connectors/packages/Jarvis-WeChat.zip"))
+    let package = try WeChatPackage(archive)
     try checkWeChatGuideVersions(latest: package)
     try package.install(root: root)
     try card.forget(root: root)

@@ -1,8 +1,9 @@
-"""The guide check can prepare missing data but must never repair stale inputs."""
+"""Concurrent checks must not depend on a ZIP left by another checkout."""
 
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -22,19 +23,27 @@ def test_prepare_package_in_clean_checkout(tmp_path):
         )
 
     invoke().check_returncode()
+    invoke("--check").check_returncode()
     original = package.read_bytes()
     package.unlink()
     assert invoke("--check").returncode != 0
+    fixtures = [tmp_path / name for name in ("python.zip", "swift.zip")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = pool.map(lambda path: invoke("--fixture", path), fixtures)
+        for result in results:
+            result.check_returncode()
+    assert all(path.read_bytes() == original for path in fixtures)
     assert not package.exists()
-    invoke("--ensure").check_returncode()
-    assert package.read_bytes() == original
-    invoke("--check").check_returncode()
 
+    # An old release ZIP must still fail --check but not affect testing.
     package.write_bytes(b"stale")
-    assert invoke("--ensure").returncode != 0
+    assert invoke("--check").returncode != 0
+    fresh = tmp_path / "fresh.zip"
+    invoke("--fixture", fresh).check_returncode()
+    assert fresh.read_bytes() == original
     assert package.read_bytes() == b"stale"
-    package.unlink()
     index.write_bytes(b"stale")
-    assert invoke("--ensure").returncode != 0
+    fresh.unlink()
+    assert invoke("--fixture", fresh).returncode != 0
     assert index.read_bytes() == b"stale"
-    assert not package.exists()
+    assert not fresh.exists()

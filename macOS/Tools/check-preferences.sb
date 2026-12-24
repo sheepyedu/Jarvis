@@ -1,0 +1,7 @@
+(version 1)
+; HOME alone does not isolate CFPreferences. Keep in-process defaults usable,
+; but block both the shared daemon and direct fallback to user preferences.
+(allow default)
+(deny mach-lookup (global-name "com.apple.cfprefsd.agent")
+                  (global-name "com.apple.cfprefsd.daemon"))
+(deny file-read* file-write* (regex #"^/.+/Library/Preferences(/|$)"))

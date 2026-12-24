@@ -71,21 +71,21 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--check", action="store_true")
     modes.add_argument(
-        "--ensure",
-        action="store_true",
-        help="Create a missing test ZIP only if the checked-in Swift index matches.",
+        "--fixture",
+        type=Path,
+        help="Write a fresh test ZIP without touching release files.",
     )
     args = parser.parse_args()
     blob, swift = assemble()
-    if args.check or args.ensure:
+    if args.check or args.fixture:
         if INDEX.read_text() != swift:
             raise SystemExit("WeChat client index is stale")
-        if args.ensure and not ZIP.exists():
-            with ZIP.open("xb") as output:
+        if args.fixture:
+            with args.fixture.open("xb") as output:
                 output.write(blob)
-        if not ZIP.is_file() or ZIP.read_bytes() != blob:
+        elif not ZIP.is_file() or ZIP.read_bytes() != blob:
             raise SystemExit("WeChat package is missing or stale")
     else:
         ZIP.write_bytes(blob)
         INDEX.write_text(swift)
-    print(ZIP.name, len(blob), hashlib.sha256(blob).hexdigest())
+    print((args.fixture or ZIP).name, len(blob), hashlib.sha256(blob).hexdigest())

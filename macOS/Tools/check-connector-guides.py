@@ -6,6 +6,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import tomllib
 import zipfile
 from importlib.metadata import EntryPoint
@@ -85,21 +86,23 @@ scopes = {"zoom": ZOOM_SCOPES, "feishu": FEISHU_SCOPES, "gmail": ["gmail.readonl
 assert set(PAGES) == set(known)
 assert len(known) == 20 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
-subprocess.run(
-    [sys.executable, sources / "tools/package_wechat.py", "--ensure"], check=True
-)
-with zipfile.ZipFile(sources / "packages/Jarvis-WeChat.zip") as z:
-    assert z.testzip() is None
-    assert json.loads(z.read("manifest.json"))["id"] == "wechat"
-    for lang in ["zh-Hans", "en"]:
-        for role in ["agent", "human"]:
-            body = z.read(f"{lang}-{role}.md").decode()
-            for token in (
-                ["## 用户操作", "## 需要的权限"]
-                if lang == "zh-Hans"
-                else ["## What to do", "## Permissions"]
-            ):
-                assert token in body
+with tempfile.TemporaryDirectory() as temp:
+    fixture = Path(temp) / "Jarvis-WeChat.zip"
+    subprocess.run(
+        [sys.executable, sources / "tools/package_wechat.py", "--fixture", fixture], check=True
+    )
+    with zipfile.ZipFile(fixture) as z:
+        assert z.testzip() is None
+        assert json.loads(z.read("manifest.json"))["id"] == "wechat"
+        for lang in ["zh-Hans", "en"]:
+            for role in ["agent", "human"]:
+                body = z.read(f"{lang}-{role}.md").decode()
+                for token in (
+                    ["## 用户操作", "## 需要的权限"]
+                    if lang == "zh-Hans"
+                    else ["## What to do", "## Permissions"]
+                ):
+                    assert token in body
 for path in docs:
     body = path.read_text()
     assert not re.search(r"Jarvis 连接器|内置连接器|内置来源|Jarvis Connector\b", body), path

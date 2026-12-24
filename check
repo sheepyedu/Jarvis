@@ -110,6 +110,8 @@ def window(tmp, env):
         run(
             "/usr/bin/sandbox-exec",
             "-D",
+            f"SCRATCH={tmp}",
+            "-D",
             f"BUNDLE={bundle}",
             "-D",
             f"TEST={binary}",
