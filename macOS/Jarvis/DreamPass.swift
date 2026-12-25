@@ -20,6 +20,7 @@ enum DreamPromptBudget {
     let replay: Bool
     let rows: [DreamEvidence]
     let omitted: Int
+    private let pageIdentity: String
     let history: DreamHistory
     let records: [String: MemoryRecord]
     let todos: [String: JournalTodo]
@@ -45,10 +46,20 @@ enum DreamPromptBudget {
         // deriving eligible memories, todo IDs and the signed context fingerprint.
         let rows = input.filter { !history.held($0) }
         self.omitted = input.count - rows.count
+        // Keep the original key for unchanged pages. Bind both pending drafts
+        // and installed receipts to the same revision, including local-only edits.
+        let page = input.compactMap { row -> String? in
+            let stamp = history.stamp(for: row)
+            if history.held(row) {
+                return stamp.revision.map { row.ref + "=held:\($0):" + stamp.signature }
+            }
+            return row.ref + "=" + stamp.signature + (stamp.revision.map { ":\($0)" } ?? "")
+        }.joined(separator: ",")
+        self.pageIdentity = page
         var end = requestedEnd
         if answer == nil && stage != .audit {
             let job = Self.job(
-                home: app.home, stage: stage, start: start, end: requestedEnd, rows: rows, guidance: "")
+                home: app.home, stage: stage, start: start, end: requestedEnd, page: page, guidance: "")
             if let state = try? job.read(), state.pending != nil, let bound = state.through,
                 start < bound, bound <= requestedEnd, rows.allSatisfy({ $0.date < bound })
             {
@@ -360,12 +371,11 @@ enum DreamPromptBudget {
 
     var ticket: DreamCompletion {
         if let discovery {return DreamCompletion(home:app.home,kind:.organize,identity:discovery.identity)}
-        return Self.job(home: app.home, stage: stage, start: start, end: end, rows: rows, guidance: guidance)
+        return Self.job(home: app.home, stage: stage, start: start, end: end, page: pageIdentity, guidance: guidance)
     }
     private static func job(
-        home: URL, stage: DreamStage, start: Date, end: Date, rows: [DreamEvidence], guidance: String
+        home: URL, stage: DreamStage, start: Date, end: Date, page: String, guidance: String
     ) -> DreamCompletion {
-        let page = rows.map { $0.ref + "=" + DreamStamp.signature($0) }.joined(separator: ",")
         let slot = stage.consolidates ? DreamHistory.stamp(start) : String(start.timeIntervalSince1970)
         let closed = stage == .daily && !Calendar.current.isDate(start, inSameDayAs: end)
         let label = "v993/" + stage.rawValue + "/" + slot + (closed ? "/closed/" : "/") + page + "/" + guidance
@@ -558,10 +568,7 @@ extension DreamPass {
             }
             if stage == .initial {current.initialStart=min(current.initialStart ?? start,start)}
             if stage == .increment && finalWindow { current.cursor = end }
-            if stage == .late {
-                current.pendingDays = (current.pendingDays ?? []).union(
-                    page.map { Calendar.current.startOfDay(for: $0.date) })
-            }
+            if stage == .late { current.enqueueLate(page) }
             try current.save(desk.home)
             return (current, receipt, oldCount)
         }

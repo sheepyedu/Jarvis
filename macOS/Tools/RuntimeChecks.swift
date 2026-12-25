@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 /// Exercises the real timeline reader, stores and scheduler with isolated
 /// profiles. All model calls are injected and replay mode suppresses alerts.
@@ -94,6 +95,16 @@ enum RuntimeChecks {
         try await intervals(base.appendingPathComponent("intervals"))
         try await increments(base.appendingPathComponent("increment"))
         try await recovery(base.appendingPathComponent("recovery"))
+        try await revertedNote(base.appendingPathComponent("reverted-note"))
+        for age in [1, 7, 9] {
+            try await interruptedRecording(base.appendingPathComponent("recording-\(age)"), age: age)
+        }
+        try await interruptedRecording(base.appendingPathComponent("deleted-recording"), age: 9, change: .deleted)
+        try await interruptedRecording(base.appendingPathComponent("new-recording"), age: 7, change: .added)
+        try await interruptedRecording(base.appendingPathComponent("other-correction"), age: 3, change: .note)
+        try await interruptedRecording(base.appendingPathComponent("legacy-note"), age: 3, change: .legacyNote)
+        try await interruptedRecording(base.appendingPathComponent("failed-review"), age: 9, change: .review)
+        print("PASS: Reverted notes and interrupted recording days across the seven-day lookback.")
         try await reviewPermission(base.appendingPathComponent("review-permission"))
         try await futureData(base.appendingPathComponent("future"))
         try await consolidation(base.appendingPathComponent("calendar"))
@@ -103,6 +114,211 @@ enum RuntimeChecks {
         print(
             "PASS: Dreaming runtime, two-hour boundaries, proactive questions, late corrections, daily/weekly/monthly, retry and scope."
         )
+    }
+
+    private static func revertedNote(_ root: URL) async throws {
+        let p = try Profile(root: root, cursor: time(20))
+        let day = String(Int(time(0).timeIntervalSince1970))
+        var expected = [String]()
+        for (i, note) in ["GO", "CANCEL", "GO", "GO", "CANCEL", "GO"].enumerated() {
+            if expected.last != note { expected.append(note) }
+            p.app.desk.notes[day] = note
+            p.restart()
+            let before = try DreamHistory.read(p.app.home)
+            let input = try DreamInputs.read(root: root, sources: [], start: time(0), end: p.now)
+            func ticket(_ state: DreamHistory) -> String {
+                DreamPass(p.app, p.library, stage: .late, start: time(0), end: before.cursor!, replay: true,
+                          rows: input.rows, history: state, allowed: { true }).ticket.key
+            }
+            let key = ticket(before)
+            let history = try await p.advance(time(22, i * 5))
+            precondition(input.rows.count == 1 && input.rows[0].text == note && !history.isNew(input.rows[0]))
+            precondition(ticket(history) == key && history.entries.last { $0.stage == .late }?.pageKey == key)
+            precondition(history.pendingCount == 0 && p.reviews.count == expected.count)
+            for stage in [DreamStage.late, .daily] {
+                let entries = history.entries.filter { $0.stage == stage }
+                precondition(p.calls.filter { $0.stage == stage }.flatMap(\.rows).map(\.text) == expected)
+                precondition(Set(entries.compactMap(\.pageKey)).count == expected.count)
+            }
+        }
+    }
+
+    private enum RecordingChange { case unchanged, deleted, added, note, legacyNote, review }
+
+    private static func interruptedRecording(_ root: URL, age: Int, change: RecordingChange = .unchanged) async throws {
+        let p = try Profile(root: root, cursor: time(8))
+        let source = "just-press-record"
+        p.sources = [source]
+        let folder = root.appendingPathComponent(source)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("events.sqlite3")
+        if change == .added {
+            let first = try await p.advance(time(8))
+            precondition(!first.scanMissing.contains(source))
+        }
+        if age == 7 {
+            p.app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "CHAT", time: time(11, days: -age))])]
+        }
+        let day = time(0, days: -age)
+        func ms(_ hour: Int) -> Int { Int(time(hour, days: -age).timeIntervalSince1970 * 1000) }
+        func execute(_ sql: String) throws {
+            var db: OpaquePointer?
+            defer { sqlite3_close(db) }
+            guard sqlite3_open(file.path, &db) == SQLITE_OK,
+                sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw MemoryTools.Issue.unavailable }
+        }
+        // On day seven the second line falls exactly on the ordinary scan boundary.
+        try execute("""
+            CREATE TABLE recordings(id TEXT PRIMARY KEY,done INTEGER,basis TEXT);
+            CREATE TABLE lines(id TEXT PRIMARY KEY,recording TEXT,ts INTEGER,start REAL,speaker TEXT,kind TEXT,body TEXT);
+            INSERT INTO recordings VALUES ('r',1,'filename');
+            INSERT INTO lines VALUES ('a','r',\(ms(1)),0,'我','闲聊','EARLY'),('b','r',\(ms(8)),1,'我','闲聊','BOUNDARY');
+            """)
+        if change == .review {
+            try await retryRecordingReview(p, day: day)
+            return
+        }
+        p.respond = { call in
+            if call.stage == .daily { throw FixtureError.interrupted }
+            return #"{"edits":[]}"#
+        }
+        do {
+            try await p.advance(time(8, 5))
+            throw FixtureError.unexpectedlySucceeded
+        } catch FixtureError.interrupted {}
+        let partial = try DreamHistory.read(p.app.home)
+        precondition(partial.entries.map(\.stage) == [.late] && partial.pendingDays == [day])
+        precondition(partial.recordingRevision == "1.1" && partial.cursor == time(8))
+        if change == .deleted {
+            try execute("DELETE FROM lines")
+            p.restart()
+            let removed = try await p.advance(time(10))
+            precondition(removed.pendingDays?.isEmpty == true && removed.entries.map(\.stage) == [.late])
+            precondition(removed.pendingCount == 0 && p.reviews.isEmpty)
+            return
+        }
+        p.respond = { _ in #"{"edits":[]}"# }
+        if change == .note || change == .legacyNote {
+            try await correctWhileDisabled(p, day: day, legacy: change == .legacyNote)
+            return
+        }
+        if change == .added {
+            // A missing database blocks recovery, unlike an empty first sync.
+            let backup = folder.appendingPathComponent("backup")
+            try FileManager.default.moveItem(at: file, to: backup)
+            p.restart()
+            let missing = try await p.advance(time(14))
+            precondition(missing.pendingDays == [day] && missing.scanMissing.contains(source))
+            try FileManager.default.moveItem(at: backup, to: file)
+            try execute("""
+                INSERT INTO recordings VALUES ('s',1,'filename');
+                INSERT INTO lines VALUES ('c','s',\(ms(12)),0,'我','闲聊','NEW');
+                """)
+        } else if age >= 7 {
+            // Same recording revision. An unrelated older day must stay outside the scan.
+            let other = Int(time(1, days: -8).timeIntervalSince1970 * 1000)
+            try execute("INSERT INTO lines VALUES ('c','r',\(other),2,'我','闲聊','OUTSIDE')")
+            // Simulate a restart with the pre-refresh manifest from an earlier build.
+            if age == 9 {
+                var legacy = partial
+                legacy.pendingRecordings = nil
+                try legacy.save(p.app.home)
+            }
+            let stale = try DreamManifest.sync(home: p.app.home, at: p.now, rows: p.calls[0].rows, seen: [:])
+            precondition(stale.pending == p.calls[0].rows.count)
+            let paused = folder.appendingPathComponent("paused")
+            if age == 7 { try Data().write(to: paused) } else { p.sources = [] }
+            p.restart()
+            let unavailable = try await p.advance(time(14))
+            precondition(unavailable.pendingDays == [day] && unavailable.entries.map(\.stage) == [.late])
+            if age == 7 {
+                // The chat at 11:00 has now fallen outside the ordinary lookback.
+                precondition(unavailable.cursor == time(14) && unavailable.scanMissing.contains(source))
+                try FileManager.default.removeItem(at: paused)
+                p.app.desk.chats[0].entries.append(Entry(user: true, text: "UNSEEN", time: time(9, days: -age)))
+            }
+            p.sources = [source]
+        }
+        p.restart()
+        let done = try await p.advance(time(16))
+        let late: [DreamStage] = change == .added ? [.late, .late] : [.late]
+        precondition(done.entries.map(\.stage) == late + [.daily, .review] && done.scanMissing.isEmpty)
+        precondition(done.entries[0].id == partial.entries[0].id && done.entries[late.count].start == day)
+        let original = age == 7 ? ["EARLY", "BOUNDARY", "CHAT"] : ["EARLY", "BOUNDARY"]
+        let expected = change == .added ? original + ["NEW"] : original
+        precondition(done.pendingDays?.isEmpty == true && done.pendingCount == 0 && done.seen.count == expected.count)
+        let totals = try DreamManifest.totals(home: p.app.home)
+        precondition(totals.pending == 0 && totals.stored == expected.count)
+        p.restart()
+        let stable = try await p.advance(time(18))
+        precondition(stable.entries.map(\.id) == done.entries.map(\.id) && p.reviews.count == 1)
+        let retries: [DreamStage] = change == .added ? [.late, .daily] : [.daily]
+        precondition(p.calls.map(\.stage) == [.late, .daily] + retries)
+        let retryRows = change == .added ? [["NEW"], expected] : [expected]
+        precondition(p.calls.map { $0.rows.map(\.text) } == [original, original] + retryRows)
+    }
+
+    private static func retryRecordingReview(_ p: Profile, day: Date) async throws {
+        p.app.desk.notes[String(Int(day.timeIntervalSince1970))] = "PRIOR_NOTE"
+        let input = try DreamInputs.read(root: p.root, sources: [], start: day, end: time(8))
+        var history = try DreamHistory.read(p.app.home)
+        history.log(DreamEntry(stage: .initial, start: day, end: time(8)), rows: input.rows)
+        try history.save(p.app.home)
+        p.failReview = true
+        do {
+            try await p.advance(time(10))
+            throw FixtureError.unexpectedlySucceeded
+        } catch DreamRuntime.RuntimeError.failed("review_failed") {}
+        let partial = try DreamHistory.read(p.app.home)
+        precondition(partial.entries.map(\.stage) == [.initial, .late, .daily] && partial.pendingDays == [day])
+        p.failReview = false
+        p.restart()
+        let done = try await p.advance(time(12))
+        precondition(done.entries.map(\.stage) == [.initial, .late, .daily, .review])
+        precondition(done.entries[2].id == partial.entries[2].id && done.pendingDays?.isEmpty == true)
+        precondition(p.calls.map(\.stage) == [.late, .daily] && p.reviews.count == 2)
+        precondition(p.calls[1].rows.map(\.text) == ["PRIOR_NOTE", "EARLY", "BOUNDARY"])
+    }
+
+    private static func correctWhileDisabled(_ p: Profile, day: Date, legacy: Bool) async throws {
+        let key = String(Int(day.timeIntervalSince1970))
+        p.sources = []
+        p.app.desk.notes[key] = "NOTE"
+        p.restart()
+        let note = try await p.advance(time(10))
+        precondition(note.entries.map(\.stage) == [.late, .late, .daily, .review] && note.pendingDays == [day])
+        precondition(p.calls.last?.rows.map(\.text) == ["NOTE"] && p.reviews.count == 1)
+        p.restart()
+        let retry = try await p.advance(time(12))
+        precondition(retry.entries.map(\.id) == note.entries.map(\.id) && retry.pendingDays == [day])
+        p.sources = ["just-press-record"]
+        p.restart()
+        let restored = try await p.advance(time(14))
+        precondition(restored.entries.dropFirst(note.entries.count).map(\.stage) == [.daily, .review])
+        precondition(p.calls.last?.rows.map(\.text) == ["NOTE", "EARLY", "BOUNDARY"] && p.reviews.count == 2)
+        precondition(restored.pendingDays?.isEmpty == true && restored.pendingCount == 0)
+
+        // A past recording alone must not hold up an unrelated note on restart.
+        p.sources = []
+        p.app.desk.notes[key] = "REVISED"
+        p.respond = { call in
+            if call.stage == .daily { throw FixtureError.interrupted }
+            return #"{"edits":[]}"#
+        }
+        do {
+            try await p.advance(time(16))
+            throw FixtureError.unexpectedlySucceeded
+        } catch FixtureError.interrupted {}
+        if legacy {
+            var old = try DreamHistory.read(p.app.home)
+            old.pendingRecordings = nil
+            try old.save(p.app.home)
+        }
+        p.respond = { _ in #"{"edits":[]}"# }
+        p.restart()
+        let revised = try await p.advance(time(18))
+        precondition(revised.entries.dropFirst(restored.entries.count).map(\.stage) == [.late, .daily, .review])
+        precondition(revised.pendingDays?.isEmpty == true && p.calls.last?.rows.map(\.text) == ["REVISED"])
     }
 
     // Exercise the real page assembler and scheduler, including crash recovery.
