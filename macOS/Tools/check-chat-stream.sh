@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 umask 077
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
 area=$(mktemp -d "${TMPDIR:-/tmp/}/JarvisStream.XXXXXX")
 trap 'rm -rf "$area"' EXIT
 out="${1:-$PWD/.build/stream-check}"

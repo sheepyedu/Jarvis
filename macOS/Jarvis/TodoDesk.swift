@@ -89,7 +89,11 @@ private struct TodoWorkspace: View {
                     metric(completed, app.t("今日完成", "Done today"), symbol: "checkmark.circle.fill", tint: .teal)
                     Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.tertiary)
                 }.padding(.vertical, 5).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(app.t("查看全部已完成的待办", "View all completed tasks"))
+            }.buttonStyle(.plain)
+                #if JARVIS_TODO_WINDOW_TEST
+                .windowTarget("completed")
+                #endif
+                .help(app.t("查看全部已完成的待办", "View all completed tasks"))
         }.padding(.horizontal, 10).frame(height: 72)
     }
 
@@ -170,7 +174,11 @@ private struct TodoWorkspace: View {
                 Image(systemName: item.finished == nil ? "circle" : "checkmark.circle.fill")
                     .font(.system(size: 19, weight: .regular)).frame(width: 24, height: 30)
                     .foregroundStyle(item.finished == nil ? Color.secondary : Color.teal)
-            }.buttonStyle(.plain).help(item.proposedCompletion == nil ? app.t("切换完成状态", "Toggle completion") : app.t("确认已完成", "Confirm completion"))
+            }.buttonStyle(.plain)
+                #if JARVIS_TODO_WINDOW_TEST
+                .windowTarget("toggle")
+                #endif
+                .help(item.proposedCompletion == nil ? app.t("切换完成状态", "Toggle completion") : app.t("确认已完成", "Confirm completion"))
             TodoSourceButton(item:item)
             Button {
                 app.editTodo = app.desk.todos.first(where:{ $0.id == item.id }) ?? item
@@ -247,7 +255,11 @@ struct TodoEditor: View {
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save")) {
                     save()
-                }.keyboardShortcut(.defaultAction).disabled(
+                }
+                    #if JARVIS_TODO_WINDOW_TEST
+                    .windowTarget("save")
+                    #endif
+                    .keyboardShortcut(.defaultAction).disabled(
                     item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }.padding(25).frame(width: 446)

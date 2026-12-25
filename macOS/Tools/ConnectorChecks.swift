@@ -141,7 +141,8 @@ import SQLite3
         precondition(hub.items.filter { $0.group == .connected }.map(\.id) == ["messages"])
         hub.setSelected("browser", false)
         precondition(hub.items.filter { $0.group == .connected }.count == 2 && !hub.items.contains(where: \.enabled))
-        let archive = URL(fileURLWithPath: "../connectors/packages/Jarvis-WeChat.zip")
+        let archive = Bundle.main.executableURL!.deletingLastPathComponent()
+            .appendingPathComponent("Jarvis-WeChat.zip")
         let bad = test.appendingPathComponent("broken.zip")
         var bytes = try Data(contentsOf: archive)
         bytes[0] ^= 1
@@ -202,7 +203,7 @@ import SQLite3
             try content.write(to: invalid, atomically: true, encoding: .utf8)
             precondition((try? WeChatQuery.searchArchive(invalid, keyword: "展览")) == nil)
         }
-        try checkLocalConnectors(at: test)
+        try checkLocalConnectors(at: test, archive: archive)
 
         // Exercise a real due local snapshot refresh, including its persisted receipt.
         // No other fixture at this root can launch an external provider.

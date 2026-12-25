@@ -201,19 +201,19 @@ struct RecordingControls<Leading: View>: View {
                 worker.run(hub: hub, app: app, connect: true, folder: folder, fullMemory: full)
             }
         } message: {
-            Text(
-                (ready
-                    ? ""
-                    : app.t(
-                        "现在只连接目录。首次 Dreaming 启动后，转写与整理可以并行。\n",
-                        "Only the folder is connected now. Transcription can run alongside First Dream once it starts.\n"
-                    ))
-                    + (full ? accessInfo + "\n" : "")
-                    + (folder?.path ?? "iCloud Drive / Just Press Record") + "\n"
-                    + app.t(
-                        "读取此目录已有和新增的录音，保留本地原件，通过已登录的 Codex 将音频发送至 Astra 6.3。可能消耗额度。请确认有权处理这些录音。更换目录会保留历史归档。",
-                        "Keep local copies and send existing and new recordings to Astra 6.3 via your signed-in Codex account. Usage may apply. Confirm permission to process these recordings. Changing folders keeps prior archives."
-                    ))
+            let lead: String = ready
+                ? ""
+                : app.t(
+                    "现在只连接目录。首次 Dreaming 启动后，转写与整理可以并行。\n",
+                    "Only the folder is connected now. Transcription can run alongside First Dream once it starts.\n"
+                )
+            let access = full ? accessInfo + "\n" : ""
+            let path = folder?.path ?? "iCloud Drive / Just Press Record"
+            let message = app.t(
+                "读取此目录已有和新增的录音，保留本地原件，通过已登录的 Codex 将音频发送至 Astra 6.3。可能消耗额度。请确认有权处理这些录音。更换目录会保留历史归档。",
+                "Keep local copies and send existing and new recordings to Astra 6.3 via your signed-in Codex account. Usage may apply. Confirm permission to process these recordings. Changing folders keeps prior archives."
+            )
+            Text(lead + access + path + "\n" + message)
         }
     }
 

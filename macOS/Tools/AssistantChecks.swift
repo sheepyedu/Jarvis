@@ -21,6 +21,12 @@ import Foundation
         #if JARVIS_ASSISTANT_FIXTURE
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
+        if CommandLine.arguments.contains("--recovery-only") {
+            try TransactionChecks.run(root: root)
+            try await RecoveryBoundaryChecks.run(root: root)
+            try await RuntimeChecks.run(root: root)
+            return
+        }
         if CommandLine.arguments.contains("--regional-inputs") {
             try DreamInputChecks.run(root:root)
             print("PASS regional inputs",TimeZone.current.identifier)
