@@ -54,6 +54,7 @@ import UserNotifications
             return cal.date(byAdding: .day, value: offset, to: d)!
         }
         var now = time(10)
+        try taskLinks(in: folder.appendingPathComponent("task-links"), at: now)
         let project = MemoryRecord(title: "桌面体验升级", body: "整理功能，完成体验评审和验收。", category: .projects, state: 1)
         func task(_ title: String, _ domain: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
             -> MemoryRecord
@@ -428,5 +429,198 @@ import UserNotifications
             !afterDelete.contains { $0.text.contains("先确认发布清单") || $0.text.contains("周末工作安排") },
             "deleted chat content not retained in index")
         print("PASS organization")
+    }
+}
+
+// Task link checks use separate stores so each restart reads the actual synchronized files.
+extension OrganizationChecks {
+    static func taskLinks(in folder: URL, at now: Date) throws {
+        func stores(_ name: String) -> (JarvisStore, MemoryStore) {
+            let root = folder.appendingPathComponent(name)
+            let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+            let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
+            app.assistantLibrary = memory
+            return (app, memory)
+        }
+        let task = MemoryRecord(title: "提交季度预算", body: "", category: .tasks, source: "原始来源",
+                                state: 2, importance: 1, taskDomain: "work", deadline: now.addingTimeInterval(86400))
+        let (app, memory) = stores("delete")
+        try check(memory.save(task), "create an independent task")
+        let reminder = JournalTodo(text: task.title)
+        app.persist(reminder)
+        try DreamTransaction.syncTasks(app: app, library: memory, at: now)
+        let (loaded, library) = stores("delete")
+        try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
+        try check(loaded.desk.taskPairs?.first?.task == task.id && loaded.desk.todos.first?.id == reminder.id,
+                  "a matched manual reminder survives restart even when the task is not due")
+        loaded.discardTodo(reminder)
+        try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
+        let (again, saved) = stores("delete")
+        try check(again.desk.todos.isEmpty && again.desk.taskPairs?.first?.muted == true &&
+                  saved.allRecords.first?.id == task.id && saved.allRecords.first?.state == 2 &&
+                  saved.allRecords.first?.source == task.source && saved.allRecords.first?.deadline == task.deadline,
+                  "deleting the reminder preserves the independent task and its metadata on disk")
+
+        // Legacy pairs predate the optional createdTask field.
+        let mirror = JournalTodo(text: "临时事项")
+        var rows = [task, TaskSync.mirror(mirror, id: mirror.id)]
+        var desk = PersonalDesk()
+        desk.taskPairs = try zip(rows, [reminder, mirror]).map { row, item in
+            let data = try JSONEncoder().encode(TaskPair(row, todo: item.id, fromTodo: true))
+            var old = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+            old["createdTask"] = nil
+            return try JSONDecoder().decode(TaskPair.self, from: JSONSerialization.data(withJSONObject: old))
+        }
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows == [task], "legacy deletion only removes the identifiable blank mirror")
+
+        let unrelated = MemoryRecord(id: mirror.id, title: "已有笔记", body: "", category: .knowledge)
+        rows = [unrelated]
+        desk = PersonalDesk(todos: [mirror])
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.count == 2 && !TaskSync.reconcile(&rows, &desk, at: now),
+                  "a new mirror with a different ID has a stable binding")
+        desk.todos = []
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows == [unrelated], "only the generated mirror is deleted after an ID collision")
+
+        rows = [task]
+        rows[0].importance = 2
+        desk = PersonalDesk()
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        desk.todos[0].finished = now
+        desk.todos[0].priority = false
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        desk.todos[0].finished = nil
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(desk.todos.first?.id == task.id, "reopening keeps a reminder even after lowering priority")
+        desk.todos = []
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.first?.id == task.id, "a reopened reminder does not own the underlying task")
+
+        for shared in [false, true] {
+            var a = MemoryRecord(title: "提交预算表", body: "甲", category: .tasks, state: 1, importance: 2)
+            let b = MemoryRecord(title: a.title, body: "乙", category: .tasks, state: 1, importance: 2)
+            let project = MemoryRecord(title: "项目", body: "", category: .projects, links: [b.id])
+            let other = MemoryRecord(title: "其他项目", body: "", category: .projects, links: [a.id])
+            if shared { a.links = [project.id] }
+            rows = [a, b]
+            desk = PersonalDesk()
+            _ = TaskSync.reconcile(&rows, &desk, at: now)
+            rows += shared ? [project] : [project, other]
+            _ = TaskSync.reconcile(&rows, &desk, at: now)
+            try check(TaskSync.visible(rows, desk, at: now, finished: false).count == (shared ? 1 : 2),
+                      "existing groups respect links from either side, shared project: \(shared)")
+            desk.todos[0].finished = now
+            _ = TaskSync.reconcile(&rows, &desk, at: now)
+            try check(rows.filter { $0.state == 4 }.count == (shared ? 2 : 1),
+                      "completion stays within a project, shared project: \(shared)")
+        }
+
+        var planned = JournalTodo(text: "提交预算。")
+        planned.plan = TodoPlan(action: "发送预算表", importance: 1, progress: 80, sameAs: nil)
+        planned.suggestCompletion(at: now, reason: "已交付", evidence: ["记录"], sources: ["jarvis"])
+        var related = JournalTodo(text: "转交预算单")
+        related.plan = TodoPlan(action: "转交预算", importance: 1, progress: 80, sameAs: planned.id)
+        rows = [MemoryRecord(title: "提交预算", body: "", category: .tasks, state: 1)]
+        desk = PersonalDesk(todos: [planned, related])
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.count == 2 && desk.todos[0].plan == planned.plan &&
+                  desk.todos[0].proposedCompletion != nil && desk.todos[1].plan?.sameAs == planned.id,
+                  "matching a title with different punctuation preserves planning and pending completion")
+
+        let promoted = MemoryRecord(title: "提交报告", body: "", category: .tasks, state: 1, importance: 2)
+        rows = [promoted]
+        desk = PersonalDesk()
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        var report = JournalTodo(text: "发送报告")
+        report.plan = TodoPlan(action: "发送报告", importance: 1, progress: 50, sameAs: promoted.id)
+        desk.todos.append(report)
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.actionRows(desk.todos).count == 1, "plan can refer to a generated reminder")
+        rows[0].importance = 1
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(desk.todos.map(\.id) == [report.id] && desk.todos[0].plan?.sameAs == nil,
+                  "a removed reminder leaves no incoming plan reference")
+        rows[0].title = "缴纳电费"
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        rows[0].importance = 2
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.actionRows(desk.todos).count == 2, "a returning task does not inherit the old group")
+        desk.todos[0].finished = now
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(rows.filter { $0.state == 4 }.map(\.id) == [report.id], "only the original action completes")
+
+        for (editTask, dueOnly) in [(false, false), (true, false), (false, true), (true, true)] {
+            let name = (editTask ? "task" : "todo") + (dueOnly ? "-due" : "-rename")
+            let (app, memory) = stores(name)
+            var target = JournalTodo(text: "核实明天的集合地点")
+            target.plan = TodoPlan(action: "确认明天在哪儿集合。", importance: 2, progress: 50, sameAs: nil)
+            var peer = JournalTodo(text: "确认集合地点")
+            peer.plan = TodoPlan(action: "问组织方在哪儿集合。", importance: 2, progress: 50, sameAs: target.id)
+            app.persist(target)
+            app.persist(peer)
+            try DreamTransaction.syncTasks(app: app, library: memory, at: now)
+            try check(TaskSync.actionRows(app.desk.todos).count == 1, "explicit same action is grouped")
+            func edit(title: String, due: Date?) throws {
+                if editTask {
+                    var row = memory.records.first { $0.id == target.id }!
+                    row.title = title
+                    row.deadline = due
+                    try check(memory.save(row), "edit the referenced task: \(name)")
+                } else {
+                    var item = app.desk.todos.first { $0.id == target.id }!
+                    item.text = title
+                    item.due = due
+                    app.persist(item)
+                }
+            }
+            let punctuated = target.text + "。"
+            try edit(title: punctuated, due: nil)
+            try DreamTransaction.syncTasks(app: app, library: memory, at: now)
+            try check(TaskSync.actionRows(app.desk.todos).count == 1, "punctuation preserves the same action: \(name)")
+            let title = dueOnly ? punctuated : "缴纳电费"
+            let deadline = dueOnly ? now.addingTimeInterval(86400) : nil
+            try edit(title: title, due: deadline)
+            let (loaded, library) = stores(name)
+            try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
+            var checkmark = loaded.desk.todos.first { $0.id == peer.id }!
+            try check(TaskSync.actionRows(loaded.desk.todos).count == 2 && checkmark.plan?.sameAs == nil &&
+                      checkmark.displayAction == peer.displayAction, "edit removes only the stale reference: \(name)")
+            checkmark.finished = now
+            loaded.persist(checkmark)
+            try DreamTransaction.syncTasks(app: loaded, library: library, at: now)
+            let (_, saved) = stores(name)
+            try check(saved.records.filter { $0.state == 4 }.map(\.id) == [peer.id] &&
+                      saved.records.contains { $0.id == target.id && $0.title == title && $0.deadline == deadline && $0.state == 1 },
+                      "checking the original action leaves the edited task open: \(name)")
+        }
+
+        let (group, tasks) = stores("split")
+        func sync() throws { try DreamTransaction.syncTasks(app: group, library: tasks, at: now) }
+        for i in 1...3 {
+            let id = UUID(uuidString: "00000000-0000-4000-8000-00000000000\(i)")!
+            try check(tasks.save(MemoryRecord(id: id, title: "核对地点", body: "", category: .tasks,
+                                              state: 1, importance: 2)), "create group member \(i)")
+            try sync()
+        }
+        var leaving = group.desk.todos.first { $0.actionGroup == $0.id }!
+        leaving.text = "缴纳电费并索取收据"
+        group.persist(leaving)
+        try sync()
+        let (split, remaining) = stores("split")
+        try check(TaskSync.visible(remaining.records, split.desk, at: now, finished: false).count == 2 &&
+                  TaskSync.taskRows(remaining.records, desk: split.desk, highlight: nil).count == 2,
+                  "both lists show the remaining group and its former representative after restart")
+        try check(tasks.save(MemoryRecord(title: leaving.text, body: "", category: .tasks, state: 1, importance: 2)),
+                  "create another task for the new action")
+        try sync()
+        var member = group.desk.todos.first { $0.id == leaving.id }!
+        member.finished = now
+        group.persist(member)
+        try sync()
+        try check(tasks.records.filter { $0.state == 4 }.map(\.title) == [leaving.text, leaving.text],
+                  "the former representative can join a new group without closing its old group")
     }
 }
