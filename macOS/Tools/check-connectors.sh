@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/..
-export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/JarvisConnectors.XXXXXX")
 trap 'rm -rf "$snapshot"' EXIT
 /usr/bin/python3 ../connectors/tools/package_wechat.py --fixture "$snapshot/Jarvis-WeChat.zip"

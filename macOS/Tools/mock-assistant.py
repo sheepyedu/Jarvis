@@ -473,6 +473,15 @@ elif "read-only" in args:
     if "ALWAYS_MISSING" in prompt or "FIRST_MISSING" in prompt and ("尝试 1/3" in prompt or "attempt 1/3" in prompt):
         reply('{"edits":[],"summary":"A text response must never count as a receipt"}')
         sys.exit(0)
+    if "NO_QUOTA_FIXTURE" in prompt:
+        emit("turn.failed", error={"code":"usage_limit_reached","message":"quota exceeded"})
+        sys.exit(1)
+    if "OFFLINE_FIXTURE" in prompt:
+        print("error sending request: connection refused", file=sys.stderr)
+        sys.exit(1)
+    if "BUSY_FIXTURE" in prompt:
+        emit("turn.failed", error={"status":429})
+        sys.exit(0)
     if "LOGIN_NEEDED" in prompt:
         emit("turn.failed",error={"status":401,"message":"Unauthorized"})
         sys.exit(1)

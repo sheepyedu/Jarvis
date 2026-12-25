@@ -211,7 +211,7 @@ CONFIGURATION=Release ./build.sh
 | `./check gui` | 在已登录的 macOS 桌面上检查聊天查找和首次引导布局，分三个进程新建、完成并重新打开待办。 |
 | `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境。 |
 
-默认执行 `python swift`。可组合运行，如 `./check python swift gui`。用 `./check all` 运行 [PR 自动检查](.github/workflows/checks.yml)的全部四组。每项标明通过、失败或未选择，任何选中项失败都会返回非零退出码。可按需设置 `DEVELOPER_DIR`。
+默认执行 `python swift`。可组合运行，如 `./check python swift gui`。用 `./check all` 运行 [PR 自动检查](.github/workflows/checks.yml)的全部四组。每项标明通过、失败或未选择，任何选中项失败都会返回非零退出码。当系统选择 Command Line Tools 时，检查会自动使用 /Applications 中的完整 Xcode。其他安装路径可通过 `DEVELOPER_DIR` 指定。
 
 检查使用临时用户目录和合成数据。Swift 和 GUI 测试程序隔离用户偏好设置。助手回归只运行多账号、事务、恢复和调度检查，完整助手套件可单独运行 `bash macOS/Tools/check-assistant.sh`。待办测试在断网沙箱内预填标题，只向测试窗口发送点击，重启后检查待办及关联任务的 ID、数量和状态。它不测试键盘输入、真实服务或正式应用启动。手动聊天窗口测试涉及系统剪贴板，未纳入上述命令。
 

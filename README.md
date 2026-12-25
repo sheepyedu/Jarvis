@@ -211,7 +211,7 @@ From the repository root, prepare the Python dependencies once, then run the off
 | `./check gui` | Transcript find, first-use tour layout and a to-do created, completed and reopened in three processes. Requires a logged-in macOS desktop session. |
 | `./check build` | A disposable Debug build with full Xcode and zstd, signature verification and an embedded Python runtime check. |
 
-The default runs `python swift`. Combine suites with `./check python swift gui`, or use `./check all` for all four [PR checks](.github/workflows/checks.yml). The summary distinguishes passes, failures and unselected checks. Any selected failure returns a nonzero exit code. Set `DEVELOPER_DIR` to choose a toolchain.
+The default runs `python swift`. Combine suites with `./check python swift gui`, or use `./check all` for all four [PR checks](.github/workflows/checks.yml). The summary distinguishes passes, failures and unselected checks. Any selected failure returns a nonzero exit code. When Command Line Tools is selected, checks fall back to the full Xcode in /Applications. Set `DEVELOPER_DIR` to select another full Xcode installation.
 
 Checks use temporary home directories and synthetic inputs. Swift and GUI test executables isolate user preferences. The assistant subset covers accounts, transactions, recovery and scheduling. Run `bash macOS/Tools/check-assistant.sh` separately for the full assistant suite. The network-disabled to-do test prefills a title, sends clicks only to its own windows and verifies IDs, counts and completion of both linked records after restart. It excludes typing, live services and production app startup. The separate interactive chat window test uses the system clipboard and stays outside these suites.
 

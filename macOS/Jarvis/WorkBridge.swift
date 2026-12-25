@@ -138,7 +138,9 @@ private final class WorkChild: @unchecked Sendable {
         process.currentDirectoryURL = directory
         process.standardInput = stdin
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
+        let dreamErrors = arguments.contains { $0.hasPrefix("mcp_servers.jarvis_dream.command=") } ? DreamErrorPipe() : nil
+        if let dreamErrors { process.standardError = dreamErrors.pipe }
+        else { process.standardError = FileHandle.nullDevice }
         let env = ProcessInfo.processInfo.environment
         var clean = env.filter {
             [
@@ -180,6 +182,7 @@ private final class WorkChild: @unchecked Sendable {
             throw WorkIssue.launch
         }
         lock.unlock()
+        dreamErrors?.drain()
         // Interactive turns, including time spent waiting for input, end on
         // provider completion, explicit cancellation or transport failure.
         if let timeout {
@@ -279,6 +282,10 @@ private final class WorkChild: @unchecked Sendable {
         guard process.terminationStatus == 0 else {
             if WorkBridge.flagsRestrictedContent(aggregate) { throw WorkIssue.contentRestricted }
             if WorkBridge.needsLogin(aggregate) { throw WorkIssue.authorization }
+            if let dreamErrors {
+                if let cause = DreamInterruption.detect(aggregate) { throw cause }
+                if let cause = dreamErrors.failure() { throw cause }
+            }
             if let record = WorkBridge.dict(aggregate), let failure = WorkBridge.providerFailure(record) {
                 throw failure
             }
@@ -504,7 +511,7 @@ enum WorkBridge {
         return try response(data, agent: agent, finalOnly: assistant)
     }
 
-    private static func diagnostics(_ data: Data) -> [String] {
+    static func diagnostics(_ data: Data) -> [String] {
         data.split(separator: 10).compactMap { line in
             guard let event = dict(Data(line)), let type = event["type"] as? String else { return nil }
             let kind = (event["item"] as? Dict)?["type"] as? String

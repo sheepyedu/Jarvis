@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/..
-export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 umask 077
 ulimit -c 0
 dir=$(mktemp -d "${TMPDIR:-/tmp}/JarvisTourCheck.XXXXXXXX")

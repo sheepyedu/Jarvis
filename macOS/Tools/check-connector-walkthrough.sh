@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 component=0
 online=0
 for arg in "$@"; do

@@ -569,6 +569,12 @@ extension DreamPass {
             if stage == .initial {current.initialStart=min(current.initialStart ?? start,start)}
             if stage == .increment && finalWindow { current.cursor = end }
             if stage == .late { current.enqueueLate(page) }
+            if stage == .increment {
+                // An on-time transcript may also go offline between the
+                // incremental commit and the evening pass.
+                let recordings = page.filter { $0.source == "just-press-record" }
+                if !recordings.isEmpty { current.enqueueLate(recordings) }
+            }
             try current.save(desk.home)
             return (current, receipt, oldCount)
         }

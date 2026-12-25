@@ -3,7 +3,8 @@
 # With --inspect, Electron may temporarily expose a dormant web tree during the scan.
 set -euo pipefail
 cd "$(dirname "$0")"/..
-export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 umask 077
 mkdir -p .build
 d=$(mktemp -d "$PWD/.build/AXAvailability.XXXXXXXX")

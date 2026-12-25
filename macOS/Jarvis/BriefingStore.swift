@@ -70,10 +70,12 @@ struct BriefingRequest: Identifiable {
     private var jobs = [BriefingKey: Task<Void, Never>]()
     private let answer: (String) async throws -> String
 
-    enum Failure {
+    enum Failure: Equatable {
+        case interrupted(DreamInterruption)
         case read, write, generation, authorization, attemptLimit, restricted, changed
         var dreamReason: String? {
             switch self {
+            case .interrupted(let cause): return cause.rawValue
             case .authorization: return "authorization"
             case .attemptLimit: return "attempt_limit"
             case .restricted: return "content_restricted"
@@ -83,6 +85,7 @@ struct BriefingRequest: Identifiable {
         }
         static func from(_ error: Error) -> Self {
             switch error {
+            case let cause as DreamInterruption: return .interrupted(cause)
             case WorkIssue.authorization: return .authorization
             case WorkIssue.contentRestricted: return .restricted
             case DreamCompletion.Problem.attempt_limit: return .attemptLimit
@@ -92,10 +95,11 @@ struct BriefingRequest: Identifiable {
         }
         func text(_ en: Bool) -> String {
             switch self {
+            case .interrupted(let cause): return cause.message(en)
             case .authorization:
                 return en ? "Sign in to Codex again and refresh account status." : "请重新登录 Codex，然后刷新账户状态。"
             case .attemptLimit:
-                return en ? "Three attempts used. Previous data is preserved." : "本次任务已尝试三次，已停止自动重试并保留原有资料。"
+                return en ? "Three attempts produced no valid submission. Progress is preserved. Use Check & resume in Dreaming to try again." : "已尝试三次，仍未收到有效提交。进度已保留，可在 Dreaming 中点「检查并继续」。"
             case .restricted:
                 return en ? "The provider declined this material. No automatic resubmission." : "服务未接受这批资料，已停止自动提交。"
             case .changed: return en ? "The input changed. The stale result was not applied." : "资料已变更，旧结果未写入。"

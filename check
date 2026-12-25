@@ -171,10 +171,13 @@ def main():
         tmp = Path(folder).resolve()
         env = environment(tmp / "home")
         if sys.platform == "darwin":
-            if "DEVELOPER_DIR" not in env:
-                env["DEVELOPER_DIR"] = subprocess.check_output(
-                    ["xcode-select", "-p"], env=env, text=True
-                ).strip()
+            if selected != {"python"}:
+                try:
+                    env["DEVELOPER_DIR"] = subprocess.check_output(
+                        ["bash", TOOLS / "developer-dir.sh"], env=env, text=True
+                    ).strip()
+                except subprocess.CalledProcessError:
+                    return 1
             env["CLANG_MODULE_CACHE_PATH"] = env["SWIFT_MODULECACHE_PATH"] = str(tmp / "modules")
 
         def script(name, *argv):

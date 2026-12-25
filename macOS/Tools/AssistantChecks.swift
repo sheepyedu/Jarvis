@@ -25,6 +25,7 @@ import Foundation
             try TransactionChecks.run(root: root)
             try await RecoveryBoundaryChecks.run(root: root)
             try await RuntimeChecks.run(root: root)
+            try await CompletionChecks.run(root: root)
             return
         }
         if CommandLine.arguments.contains("--regional-inputs") {

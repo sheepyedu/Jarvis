@@ -59,7 +59,7 @@ def test_notion_completed_retry_survives_edit(tmp_path, monkeypatch):
     assert history(store) == [("1", "A-complete")]
     # A later full refresh can see a truncated copy of a known revision.
     sync("1", "A", partial=True, full=True)
-    assert next(store.search(SOURCE))["body"] == "A"
+    assert next(store.search(SOURCE))["body"] == "A-complete"
     sync("3", "C")
     assert history(store) == [("1", "A-complete"), ("2", "B")]
 
@@ -230,3 +230,59 @@ def test_other_profile_does_not_invalidate_sync(tmp_path):
     store.sync(SOURCE, old)
     assert next(store.search(SOURCE))["body"] == "default"
     assert next(store.search("notion:other"))["body"] == "other"
+
+
+def test_same_stamp_full_and_overlapping_truncation(tmp_path):
+    first, second = Store(tmp_path), Store(tmp_path)
+    short = Item("p", "1", "", "cut", meta={"partial": True})
+    complete = Item("p", "1", "", "complete")
+    first.sync(SOURCE, snapshot(short))
+    ready, release = Event(), Event()
+
+    def paused(limit, previous):
+        ready.set()
+        assert release.wait(10)
+        return [complete]
+
+    def finish_second(limit, previous):
+        assert previous["p"].meta["partial"]
+        release.set()
+        pending.result(timeout=10)
+        return [short]
+
+    a, b = snapshot(), snapshot()
+    a.items.side_effect = paused
+    b.items.side_effect = finish_second
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(first.sync, SOURCE, a)
+        assert ready.wait(10)
+        assert second.sync(SOURCE, b)["partial"] == 0
+    assert next(first.search(SOURCE))["body"] == "complete"
+    assert first.sync(SOURCE, snapshot(short), full=True)["partial"] == 0
+    assert next(first.search(SOURCE))["body"] == "complete"
+    first.sync(SOURCE, snapshot(Item("p", "2", "", "later", meta={"partial": True})))
+    assert next(first.search(SOURCE))["body"] == "later"
+    assert history(first) == [("1", "complete")]
+
+
+@pytest.mark.parametrize("flag", ["private", "unknown_blocks"])
+def test_not_recovering_hidden_content_from_same_stamp(tmp_path, flag):
+    store = Store(tmp_path)
+    store.sync(SOURCE, snapshot(Item("p", "1", "", "secret")))
+    redacted = Item("p", "1", "", "", meta={"partial": True, flag: True})
+    store.sync(SOURCE, snapshot(redacted), full=True)
+    assert not history(store)
+    assert not list(store.search(SOURCE, keyword="secret"))
+    store.sync(SOURCE, snapshot(Item("p", "1", "", "cut", meta={"partial": True})))
+    assert not list(store.search(SOURCE, keyword="secret"))
+    assert not history(store)
+
+def test_notion_scope_change_does_not_revive_full_text(tmp_path):
+    store = Store(tmp_path)
+    store.sync(SOURCE, snapshot(Item("p", "1", "", "old")), options={"scope": "before"})
+    limited = snapshot(Item("p", "1", "", "cut", meta={"partial": True}))
+    store.sync(SOURCE, limited, options={"scope": "after"})
+    limited.items.assert_called_once_with(20, {})
+    store.sync(SOURCE, limited)
+    assert next(store.search(SOURCE))["body"] == "cut"
+    assert history(store) == [("1", "cut")]

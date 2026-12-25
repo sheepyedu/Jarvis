@@ -133,18 +133,29 @@ struct DreamHistory: Codable {
 
     mutating func enqueueLate(_ rows: [DreamEvidence]) {
         let calendar = Calendar.current
-        let days = Set(rows.map { calendar.startOfDay(for: $0.date) })
-        let recordings = Set(rows.filter { $0.source == "just-press-record" }.map { calendar.startOfDay(for: $0.date) })
-        pendingDays = (pendingDays ?? []).union(days)
+        let groups = Dictionary(grouping: rows) { calendar.startOfDay(for: $0.date) }
         if pendingRecordings == nil { pendingRecordings = [:] }
-        for day in days {
-            if recordings.contains(day) { pendingRecordings?[day] = .waiting }
-            else if pendingRecordings?[day] != nil { pendingRecordings?[day] = .otherChanges }
+        for (day, events) in groups {
+            let outstanding = pendingRecordings?[day]
+            let hasRecording = outstanding != nil || events.contains { $0.source == "just-press-record" }
+            if hasRecording {
+                // A note may precede, follow or share a page with the recording.
+                let separate = outstanding == .otherChanges ||
+                    (outstanding == nil && pendingDays?.contains(day) == true) ||
+                    events.contains { $0.source != "just-press-record" }
+                pendingRecordings?[day] = separate ? .otherChanges : .waiting
+            }
         }
+        pendingDays = (pendingDays ?? []).union(groups.keys)
     }
-    mutating func finishDay(_ day: Date) {
-        pendingDays?.remove(day)
-        pendingRecordings?.removeValue(forKey: day)
+
+    mutating func finishDay(_ day: Date, deferringRecording: Bool) {
+        if deferringRecording {
+            pendingRecordings?[day] = .waiting
+        } else {
+            pendingDays?.remove(day)
+            pendingRecordings?.removeValue(forKey: day)
+        }
     }
     var pendingWeeks: Set<Date>?
     var heldRefs: Set<String>?
@@ -162,6 +173,7 @@ struct DreamHistory: Codable {
     }
     var feedback = [String: String]()
     var lastError: String?
+    var retry: DreamRetry?
     var pendingCount: Int?
     var indexedCount: Int?
     static func file(_ home: URL) -> URL {

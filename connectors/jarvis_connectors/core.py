@@ -206,6 +206,35 @@ class Store:
         )
         return result.rowcount == 1
 
+    @staticmethod
+    def _retain_complete_notion(db, name, account, items):
+        # Called under the publication lock. Another writer may have completed
+        # this exact revision since the fetch began, including during --full.
+        for key, item in items.items():
+            if not item.meta.get("partial") or item.meta.get("private") or item.meta.get("unknown_blocks"):
+                continue
+            row = db.execute(
+                """SELECT r.payload,e.payload FROM records r JOIN state s USING(source)
+                   LEFT JOIN notion_edits e ON r.source=e.source AND r.id=e.id AND e.stamp=?
+                   WHERE r.source=? AND r.id=? AND s.account=?""",
+                (item.updated, name, key, account),
+            ).fetchone()
+            if not row:
+                continue
+            current = json.loads(row[0])
+            if current["meta"].get("private") or current["meta"].get("unknown_blocks"):
+                continue
+            for raw in row:
+                if not raw:
+                    continue
+                prior = Item(**json.loads(raw))
+                if prior.updated != item.updated or prior.meta.get("parent") != item.meta.get("parent"):
+                    continue
+                if any(prior.meta.get(flag) for flag in ("private", "partial", "unknown_blocks")):
+                    continue
+                items[key] = prior
+                break
+
     def sync(self, name, provider: Source, limit=20, full=False, *, options=None):
         if not 1 <= limit <= (100000 if name.startswith("usage:") else 10000):
             raise ValueError("limit")
@@ -218,7 +247,7 @@ class Store:
                 # pass the new account's cached items to the old provider.
                 previous = (
                     {}
-                    if full
+                    if full or (name.startswith("notion:") and options is not None and options != self.options(name))
                     else {
                         i: Item(**json.loads(p))
                         for i, p in db.execute(
@@ -234,16 +263,28 @@ class Store:
                     raise RuntimeError("sync_superseded")
                 self.check_account(name, identity)
                 if name.startswith("notion:"):
+                    changed_options = options is not None and options != self.options(name)
+                    if not changed_options:
+                        self._retain_complete_notion(db, name, account, items)
                     # Retries can complete a previously truncated revision.
                     db.execute(
                         """INSERT INTO notion_edits
                         SELECT source,id,stamp,payload FROM records WHERE source=?
                         AND COALESCE(json_extract(payload,'$.meta.private'),0)=0
+                        AND COALESCE(json_extract(payload,'$.meta.unknown_blocks'),0)=0
                         ON CONFLICT(source,id,stamp) DO UPDATE SET payload=excluded.payload
                         WHERE json_extract(notion_edits.payload,'$.meta.partial')=1
                         AND COALESCE(json_extract(excluded.payload,'$.meta.partial'),0)=0""",
                         (name,),
                     )
+                    # A change of options alone does not revoke every page.
+                    # Do not let an older full copy shadow a limited revision
+                    # after the next refresh with the new options.
+                    if changed_options:
+                        db.executemany(
+                            "DELETE FROM notion_edits WHERE source=? AND id=? AND stamp=?",
+                            [(name, i.id, i.updated) for i in items.values() if i.meta.get("partial")],
+                        )
                 db.execute("DELETE FROM records WHERE source=?", (name,))
                 db.executemany(
                     "INSERT INTO records VALUES(?,?,?,?)",
@@ -260,7 +301,8 @@ class Store:
                 if name.startswith("notion:"):
                     db.execute("""DELETE FROM notion_edits AS e WHERE source=? AND NOT EXISTS
                         (SELECT 1 FROM records r WHERE r.source=e.source AND r.id=e.id
-                         AND COALESCE(json_extract(r.payload,'$.meta.private'),0)=0)""",(name,))
+                         AND COALESCE(json_extract(r.payload,'$.meta.private'),0)=0
+                         AND COALESCE(json_extract(r.payload,'$.meta.unknown_blocks'),0)=0)""",(name,))
                 if options is not None:
                     db.execute(
                         "REPLACE INTO snapshot_options VALUES(?,?)",

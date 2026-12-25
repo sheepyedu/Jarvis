@@ -83,6 +83,7 @@ class Notion(Http):
                             "created": p["created_time"],
                             "parent": p["parent"],
                             "properties": properties(p),
+                            **({"unknown_blocks": True} if data.get("unknown_block_ids") else {}),
                             "partial": bool(
                                 data.get("truncated") or data.get("unknown_block_ids")
                             ),
