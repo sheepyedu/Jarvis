@@ -6,6 +6,7 @@ struct ChatHost: Sendable {
     typealias Object = WorkBridge.Dict
     let isolated: Bool
     let tools: MemoryTools?
+    var events: JarvisEventSink = .noop
     var provider: String
     let heading: String
     let teamEnabled: Bool
@@ -86,10 +87,17 @@ struct ChatHost: Sendable {
         guard let tools, let request = try? JSONSerialization.data(withJSONObject: args),
             request.count <= (tools.channel == nil ? 65536 : 524288)
         else { return ("Tool unavailable", false) }
+        // WorkRPC has verified the turn and deduplicated the call. Only expose declared tool names.
+        let declared = events.emit != nil && tools.definitions.contains { $0["name"] as? String == name }
+        let call = declared ? UUID() : nil
+        var success = false
+        if let call { events.emit?(.homeToolStarted(id: call, name: name)) }
+        defer { if let call { events.emit?(.homeToolFinished(id: call, success: success)) } }
         let response = tools.invoke(["name": name, "arguments": args])
         guard let data = try? JSONSerialization.data(withJSONObject: response) else {
             return ("Result unavailable", false)
         }
-        return (String(decoding: data, as: UTF8.self), response["error"] == nil)
+        success = response["error"] == nil
+        return (String(decoding: data, as: UTF8.self), success)
     }
 }

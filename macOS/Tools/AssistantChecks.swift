@@ -22,6 +22,7 @@ import Foundation
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
         if CommandLine.arguments.contains("--recovery-only") {
+            try await LifecycleHookChecks.run(root)
             try TransactionChecks.run(root: root)
             try await RecoveryBoundaryChecks.run(root: root)
             try await RuntimeChecks.run(root: root)
@@ -59,6 +60,7 @@ import Foundation
             try await ChannelChecks.singleWindow(root:root,provider:selected)
             return
         }
+        try await LifecycleHookChecks.run(root)
         let base = root.appendingPathComponent("manifest/desktop")
         let time = Date()
         let row = DreamEvidence(ref: "sample", source: "notes", date: time, title: "title", text: "body", mine: true)

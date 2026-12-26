@@ -521,6 +521,7 @@ extension DreamPass {
                  initialStamps:[String:DreamStamp]? = nil) throws
         -> (DreamHistory, DreamEntry, Int)
     {
+        var newlyCommitted = false
         let output = try DreamTransaction.commit(app: app, library: library) { desk, store in
             var current = try DreamHistory.read(desk.home)
             let oldCount = current.messages.count
@@ -576,7 +577,11 @@ extension DreamPass {
                 if !recordings.isEmpty { current.enqueueLate(recordings) }
             }
             try current.save(desk.home)
+            newlyCommitted = true
             return (current, receipt, oldCount)
+        }
+        if newlyCommitted && !replay {
+            app.events.emit?(.dreamBatchCommitted(id: output.1.id, stage: output.1.stage.rawValue))
         }
         if draft.entry.trace.task != nil { try? ticket.clearPending() }
         return output

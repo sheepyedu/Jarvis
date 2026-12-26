@@ -222,6 +222,7 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 | Agent tools | [MCP](macOS/Jarvis/JarvisMCP.swift) · [Memory tools](macOS/Jarvis/MemoryTools.swift) · [Work access](macOS/Jarvis/WorkMemory.swift) |
 | Sources | [Python adapters](connectors/jarvis_connectors/) · [Extra sources](macOS/Resources/JarvisID/connector_sources.py) · [Directory service](macOS/Tools/Exchange/) |
 | Tests | [Connector tests](connectors/tests/) · [macOS tools](macOS/Tools/) |
+| Lifecycle hooks | [Observe Home, memory, Dreaming and tool events](docs/lifecycle-hooks.md) |
 
 </details>
 
