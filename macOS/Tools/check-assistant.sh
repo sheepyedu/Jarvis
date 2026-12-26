@@ -15,6 +15,7 @@ export JARVIS_PROJECT_ROOT="$dir"
 cp Tools/mock-assistant.py "$dir/mock-assistant"
 chmod 700 "$dir/mock-assistant"
 mkdir "$dir/tests" "$dir/profile"
+cp Tools/ModelInputHookChecks.swift "$dir/tests/"
 cp Tools/{WorkScope,MultiAccount,Consolidation,DreamInput,Edit,Dispatch,Channel,Notification,Question,Runtime,Completion,Transaction,RecoveryBoundary,Setup,FirstDream,Assistant}Checks.swift "$dir/tests/"
 xcrun swiftc -parse-as-library -D JARVIS_ASSISTANT_FIXTURE -D JARVIS_MEMORY_TEST -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir"/sources/*.swift "$dir"/tests/*.swift -o "$dir/Test Assistant"
 if [[ -n "${JARVIS_TEST_COPY:-}" ]]; then cp "$dir/Test Assistant" "$JARVIS_TEST_COPY/"; fi

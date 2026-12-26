@@ -218,6 +218,7 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 | Area | Entry points |
 | :--- | :--- |
 | Native app | [SwiftUI shell](macOS/Jarvis/JarvisApp.swift) · [Store](macOS/Jarvis/JarvisStore.swift) |
+| Model input hooks | [Inspect, replace or reject outgoing text](docs/model-input-hooks.md) |
 | Dreaming | [Scheduler](macOS/Jarvis/DreamRuntime.swift) · [First-pass index](macOS/Jarvis/FirstDreamIndex.swift) · [Batch receipts](macOS/Jarvis/FirstDreamBatches.swift) |
 | Agent tools | [MCP](macOS/Jarvis/JarvisMCP.swift) · [Memory tools](macOS/Jarvis/MemoryTools.swift) · [Work access](macOS/Jarvis/WorkMemory.swift) |
 | Sources | [Python adapters](connectors/jarvis_connectors/) · [Extra sources](macOS/Resources/JarvisID/connector_sources.py) · [Directory service](macOS/Tools/Exchange/) |

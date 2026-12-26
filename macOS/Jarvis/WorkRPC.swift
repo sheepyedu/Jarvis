@@ -32,6 +32,7 @@ final class WorkRPC: @unchecked Sendable {
     var protectedRoot: URL?
     var memoryPolicy = "off"
     var host: ChatHost?
+    var inputHooks: ModelInputHooks?
     var stream = ChatStream()
     private var incompatible = false
     var unsupportedBeforeSend: Bool { lock.withLock { incompatible && !ready } }
@@ -876,7 +877,11 @@ final class WorkRPC: @unchecked Sendable {
             }
             Task.detached(priority: .userInitiated) { [weak self] in
                 guard let self, self.lock.withLock({ !self.closed }) else { return }
-                let (value, success) = host.invoke(name, args)
+                var (value, success) = host.invoke(name, args)
+                if let hooks = self.inputHooks {
+                    do { value = try await hooks.apply(value, field: .toolResult) }
+                    catch { (value, success) = ("Tool result unavailable", false) }
+                }
                 self.lock.withLock {
                     self.stream.codex(
                         "item/completed",

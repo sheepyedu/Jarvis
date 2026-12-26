@@ -218,6 +218,7 @@ CONFIGURATION=Release ./build.sh
 | 模块 | 源码入口 |
 | :--- | :--- |
 | 原生应用 | [SwiftUI 窗口](macOS/Jarvis/JarvisApp.swift) · [状态管理](macOS/Jarvis/JarvisStore.swift) |
+| 模型输入钩子 | [发送前检查、替换或拒绝文本](docs/model-input-hooks.zh-CN.md) |
 | Dreaming | [运行调度](macOS/Jarvis/DreamRuntime.swift) · [首次索引](macOS/Jarvis/FirstDreamIndex.swift) · [批次回执](macOS/Jarvis/FirstDreamBatches.swift) |
 | 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [Work 权限](macOS/Jarvis/WorkMemory.swift) |
 | 数据来源 | [Python 适配器](connectors/jarvis_connectors/) · [扩展来源](macOS/Resources/JarvisID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |

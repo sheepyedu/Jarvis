@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 enum WorkAgent: String, CaseIterable, Identifiable, Sendable, Codable {
     case codex, antigravity, claude
@@ -93,6 +94,80 @@ struct WorkAccount: Sendable {
 
 enum WorkIssue: Error {
     case notInstalled, launch, failed, tooLarge, timeout, noAnswer, contentRestricted, authorization
+}
+
+/// A trusted, in-process policy gets only the outgoing text and read-only context.
+/// Capture one chain per turn. Never hold the configuration lock across a callback.
+struct ModelInputHooks: Sendable {
+    enum Source: Sendable { case home, memory, workFeedback, work, desktop, dream, assistant }
+    enum Field: Sendable { case prompt, goalObjective, goalHistory, toolResult }
+    struct Context: Sendable {
+        let source: Source
+        let provider: WorkAgent
+        let field: Field
+        let hasImages: Bool
+    }
+    struct Blocked: Error {}
+    typealias Hook = @Sendable (Context, String) async throws -> String?
+    private struct Chain: Sendable {
+        let hooks: [Hook]
+        let timeout: Duration
+    }
+    private static let registered = OSAllocatedUnfairLock(initialState: Chain(hooks: [], timeout: .zero))
+
+    static func install(_ hooks: [Hook], timeout: Duration = .seconds(5)) {
+        registered.withLock { $0 = Chain(hooks: hooks, timeout: timeout) }
+    }
+
+    private let chain = registered.withLock { $0 }
+    private let source: Source
+    private let provider: WorkAgent
+    private let hasImages: Bool
+
+    init(_ source: Source, _ provider: WorkAgent, hasImages: Bool = false) {
+        self.source = source
+        self.provider = provider
+        self.hasImages = hasImages
+    }
+
+    func apply(_ text: String, field: Field = .prompt, limit: Int = 512_000) async throws -> String {
+        guard !chain.hooks.isEmpty else { return text }
+        guard chain.timeout > .zero else { throw Blocked() }
+        let context = Context(source: source, provider: provider, field: field, hasImages: hasImages)
+        // The deadline covers the whole chain for this field. Hooks must cooperate with cancellation.
+        return try await withThrowingTaskGroup(of: String.self) { group in
+            defer { group.cancelAll() }
+            group.addTask {
+                try await Task.sleep(for: chain.timeout)
+                throw Blocked()
+            }
+            group.addTask {
+                var value = text
+                for hook in chain.hooks {
+                    try Task.checkCancellation()
+                    // Discard potentially sensitive hook errors. Never retry with raw text.
+                    let next = try? await hook(context, value)
+                    try Task.checkCancellation()
+                    guard let next, !next.isEmpty else { throw Blocked() }
+                    guard next.utf8.count <= limit else { throw WorkIssue.tooLarge }
+                    value = next
+                }
+                return value
+            }
+            guard let result = try await group.next() else { throw Blocked() }
+            try Task.checkCancellation()
+            return result
+        }
+    }
+
+    // Codex sends these fields independently of the ordinary turn prompt.
+    func prepare(_ goal: GoalRequest?) async throws -> GoalRequest? {
+        guard !chain.hooks.isEmpty, let goal, goal.prior == nil else { return goal }
+        let objective = try await apply(goal.objective, field: .goalObjective)
+        let history = goal.history.isEmpty ? "" : try await apply(goal.history, field: .goalHistory)
+        return GoalRequest(objective: objective, scope: goal.scope, history: history,
+                           clear: goal.clear, english: goal.english)
+    }
 }
 
 /// Only fixed CLI names resolve here. No user prompts are interpolated in a shell command.
@@ -491,6 +566,7 @@ enum WorkBridge {
         event: (@Sendable (String) -> Void)? = nil
     ) async throws -> String {
         guard !prompt.isEmpty, prompt.utf8.count <= 512_000 else { throw WorkIssue.tooLarge }
+        let prompt = try await ModelInputHooks(assistant ? .assistant : .work, agent).apply(prompt)
         var command = arguments(agent, access: access, assistant: assistant)
         if assistant && web && agent == .codex, let i=command.firstIndex(of:"web_search=\"disabled\"") {
             command[i]="web_search=\"live\""

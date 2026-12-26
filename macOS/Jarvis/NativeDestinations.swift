@@ -138,6 +138,9 @@ import SwiftUI
         try Task.checkCancellation()
         let id = target.id
         let generation = Self.epoch(id, orca: target.orca != nil)
+        let text = try await ModelInputHooks(.desktop, target.provider).apply(text)
+        guard targets[id]?.available == true, Self.epoch(id, orca: target.orca != nil) == generation
+        else { throw WorkIssue.authorization }
         if let channel=target.channel {
             return try await channel.send(text,observer:observer,progress:progress) { [weak self] in
                 self?.targets[id]?.channel === channel && Self.epoch(id,orca:false) == generation

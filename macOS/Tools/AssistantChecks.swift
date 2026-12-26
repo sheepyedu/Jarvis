@@ -21,6 +21,9 @@ import Foundation
         #if JARVIS_ASSISTANT_FIXTURE
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
+        if CommandLine.arguments.count == 1 || CommandLine.arguments.contains("--recovery-only") {
+            try await ModelInputHookChecks.run(root)
+        }
         if CommandLine.arguments.contains("--recovery-only") {
             try TransactionChecks.run(root: root)
             try await RecoveryBoundaryChecks.run(root: root)
