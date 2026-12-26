@@ -308,10 +308,13 @@ extension DispatchChecks {
             app.assistantLibrary = library
             let work = WorkSession.shared
             work.update(agent: .codex, directory: area)
+            let recorder = LifecycleHookChecks.Recorder()
+            app.events = recorder.sink
             for question in [
                 "FLOW_TEST", "FLOW_TEST_NO_REPLY", "FLOW_TEST_FAIL", "FLOW_TEST_CANCEL", "FLOW_TEST_CANCEL_REVOKE",
                 "FLOW_TEST_CANCEL_DELETE",
             ] {
+                let before = recorder.events.count
                 app.openChat()
                 app.draft = question
                 app.homeAccess = .full
@@ -350,6 +353,9 @@ extension DispatchChecks {
                 precondition(result?.entries.last?.text == marker, question)
                 precondition(result?.entries.filter { $0.user }.count == 1)
                 if marker == "CHAIN_DONE" {
+                    let events = Array(recorder.events.dropFirst(before))
+                    guard case .homeRequestStarted(let request) = events.first else { preconditionFailure() }
+                    precondition(events == [.homeRequestStarted(id: request), .homeRequestFinished(id: request, status: .succeeded)])
                     let jobs = work.launches.filter { $0.chat == id }
                     precondition(jobs.map(\.provider) == ["codex", "claude", "antigravity"])
                     precondition(jobs.map(\.round) == [1, 1, 2])

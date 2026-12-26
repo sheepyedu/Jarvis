@@ -222,6 +222,7 @@ CONFIGURATION=Release ./build.sh
 | 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [Work 权限](macOS/Jarvis/WorkMemory.swift) |
 | 数据来源 | [Python 适配器](connectors/jarvis_connectors/) · [扩展来源](macOS/Resources/JarvisID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |
 | 自动化检查 | [连接器测试](connectors/tests/) · [macOS 工具](macOS/Tools/) |
+| 生命周期钩子 | [订阅首页、记忆、Dreaming 和工具事件](docs/lifecycle-hooks.zh-CN.md) |
 
 </details>
 

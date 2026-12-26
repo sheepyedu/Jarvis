@@ -179,7 +179,26 @@ struct PersonalDesk: Codable {
     var activity: [JarvisChange]?
 }
 
+/// In-process metadata only. The optional observer implementation lives outside the stores.
+enum JarvisEvent: Sendable, Equatable {
+    enum RequestStatus: String, Sendable { case succeeded, cancelled, incomplete }
+    case homeRequestStarted(id: UUID)
+    case homeRequestFinished(id: UUID, status: RequestStatus)
+    case memoryChanged
+    case dreamBatchCommitted(id: UUID, stage: String)
+    case homeToolStarted(id: UUID, name: String)
+    case homeToolFinished(id: UUID, success: Bool)
+}
+
+struct JarvisEventSink: Sendable {
+    let emit: (@Sendable (JarvisEvent) -> Void)?
+    static let noop = Self(emit: nil)
+}
+
 @MainActor final class JarvisStore: ObservableObject {
+    static var eventSink: @MainActor (MemoryStore) -> JarvisEventSink = { _ in .noop }
+    var events: JarvisEventSink = .noop
+
     let tour: TourFlow
     @Published var section: SectionID = .jarvis
     @Published var memoryCategory: MemoryCategory?
@@ -850,9 +869,14 @@ struct PersonalDesk: Codable {
         let plan = channel == nil ? nil : WorkChain(chat: id, question: question.id, app: self, session: .shared)
         workChain = plan
         let language = english
+        let sink = events
+        sink.emit?(.homeRequestStarted(id: request))
         sendTask = Task { [self] in
             var success = false
             defer {
+                let completed = success && currentRequest == request && !storageProblem
+                sink.emit?(.homeRequestFinished(id: request,
+                    status: Task.isCancelled ? .cancelled : completed ? .succeeded : .incomplete))
                 for url in temp { try? FileManager.default.removeItem(at: url) }
                 plan?.abandon()
                 if currentRequest == request {
@@ -878,7 +902,8 @@ struct PersonalDesk: Codable {
             do {
                 while true {
                     try Task.checkCancellation()
-                    let answer = try await homeTurn(next, input, library: liveLibrary, plan: plan, request: request, questionID:question.id)
+                    let answer = try await homeTurn(next, input, library: liveLibrary, plan: plan,
+                                                    request: request, questionID: question.id, events: sink)
                     try Task.checkCancellation()
                     guard currentRequest == request,
                         let index = desk.chats.firstIndex(where: { $0.id == id })
@@ -943,7 +968,8 @@ struct PersonalDesk: Codable {
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: String, library: MemoryStore?, plan: WorkChain?, request: UUID, questionID:UUID
+        _ client: HomeChat, _ prompt: String, library: MemoryStore?, plan: WorkChain?, request: UUID,
+        questionID: UUID, events: JarvisEventSink
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
         activeHomeTurn = turn
@@ -972,12 +998,15 @@ struct PersonalDesk: Codable {
         if client.workFeedback == nil {
             let destination = pending.map { ReplyDestination.home($0) }
             client.onDriver = { [weak self] driver in
+                driver.host?.events = events
                 driver.inputDestination = destination
                 Task { @MainActor in
                     guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
                     self.guideDriver = driver
                 }
             }
+        } else {
+            client.onDriver = { $0.host?.events = events }
         }
         let stream = ChatStream()
         liveChat = stream.snapshot

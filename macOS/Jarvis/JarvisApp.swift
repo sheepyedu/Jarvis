@@ -34,6 +34,7 @@ private struct DesktopUI: App {
                 .onAppear {
                     app.assistantLibrary = memories
                     app.bindTaskSync(memories)
+                    app.events = JarvisStore.eventSink(memories)
                     if let week = ReportWeek.history(home: app.home).first { app.offerReport(week, at: Date()) }
                     app.prepareFirstDream()
                     if app.dreamDay == nil, let receipt = DreamShowcase.load(app.home),
