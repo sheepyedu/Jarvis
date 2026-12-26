@@ -126,6 +126,17 @@ if args[0] in ("app-server", "acp"):
         elif method=="turn/start":
             assert p["threadId"]==session and p["summary"]=="auto"
             body = p["input"][0]["text"].strip()
+            if home and "HOOK_INPUT" in body:
+                assert "SECOND_PASS" in body and "ATTACHED_TOKEN" not in body and "FIRST_PASS" not in body
+                respond(req,dict(turn=dict(id="turn")))
+                notify("turn/started",threadId=session,turn=dict(id="turn"))
+                line(id=610,method="item/tool/call",params=dict(threadId=session,turnId="turn",
+                     callId="hook",tool="memory_catalog",arguments={}))
+                result=json.loads(sys.stdin.readline())["result"]
+                assert result["success"] and result["contentItems"][0]["text"]=="HOOK_TOOL_OK"
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="HOOK_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
             if body=="ASYNC_CASE_22":
                 respond(req,dict(turn=dict(id="first")))
                 notify("turn/started",threadId=session,turn=dict(id="first"))

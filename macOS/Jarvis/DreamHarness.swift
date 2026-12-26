@@ -531,6 +531,7 @@ enum DreamHarness {
         -> Reply
     {
         guard prompt.utf8.count < DreamPromptBudget.hardLimit, let binary = Bundle.main.executableURL else { throw WorkIssue.tooLarge }
+        let prompt = try await ModelInputHooks(.dream, .codex).apply(prompt, limit: DreamPromptBudget.hardLimit - 1)
         let id = UUID()
         let fm = FileManager.default
         let dir = folder(id)
