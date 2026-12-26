@@ -279,6 +279,8 @@ enum JarvisModel {
                 failure = "content_restricted"
             } catch WorkIssue.authorization {
                 failure = "authorization"
+            } catch let interruption as DreamInterruption {
+                failure = interruption.rawValue
             } catch let e as DreamCompletion.Problem { failure = e.rawValue } catch let e as AssistantEdits.Failure {
                 failure = e.rawValue
             } catch let e as MemoryTools.Issue {

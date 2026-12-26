@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 (cd ../connectors && .venv/bin/python -B -m jarvis_connectors.jarvis.pack ../macOS/.build/Connector)
 /usr/bin/python3 Tools/project.py
 /usr/bin/xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration "${CONFIGURATION:-Debug}" -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$PWD/.build/Derived" -quiet build

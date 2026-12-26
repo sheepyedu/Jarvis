@@ -43,19 +43,23 @@ struct DreamDesk: View {
         if runtime.paused { return t("已暂停", "Paused") }
         if let s = runtime.running, let stage = DreamStage(rawValue: s) { return stage.label(app.english) + "…" }
         if runtime.running != nil { return t("检查来源中…", "Checking sources…") }
+        if h.retry != nil { return t("等待接续", "Waiting to resume") }
         if runtime.issue != nil { return t("需要处理", "Needs attention") }
         if app.homeAccess != .full { return t("需要完全访问", "Full access required") }
         if app.account?.signedIn != true { return t("等待登录", "Sign in") }
         return h.intervalLabel(app.english)
     }
     private func issueLabel(_ code: String) -> String {
+        if let problem = DreamInterruption(rawValue: code) { return problem.message(app.english) }
         switch code {
         case "authorization": return BriefingStore.Failure.authorization.text(app.english)
         case "attempt_limit": return BriefingStore.Failure.attemptLimit.text(app.english)
         case "content_restricted": return BriefingStore.Failure.restricted.text(app.english)
         case "task_changed": return BriefingStore.Failure.changed.text(app.english)
         case "already_running", "busy": return t("另一个整理任务正在执行。", "Another pass is running.")
-        default: return code
+        case "storage_error", "history_unreadable", "checkpoint_unavailable":
+            return t("无法读取或保存整理进度，请检查磁盘空间和访问权限。", "Could not read or save progress. Check storage and access.")
+        default: return t("本轮未完成，进度已保留。请检查账号、连接和可用空间。", "This pass did not finish. Check your account, connection and storage.")
         }
     }
     var body: some View {
@@ -155,11 +159,14 @@ struct DreamDesk: View {
         runtime.markRead(value.id, app: app)
     }
     private var requiresSetup: Bool { app.firstDream.map { $0.stage != .authorized } == true }
+    private var resuming: Bool {
+        h.retry != nil || runtime.issue == "attempt_limit" || runtime.issue == "authorization"
+    }
     private var blocked: Bool {
         runtime.running != nil || runtime.paused
             || (!requiresSetup
                 && (hub.lastRefresh == nil || hub.refreshing || app.homeAccess != .full
-                    || app.account?.signedIn != true || app.pending != nil))
+                    || (!resuming && app.account?.signedIn != true) || app.pending != nil))
     }
     private func startNow() {
         setup = false
@@ -196,7 +203,7 @@ struct DreamDesk: View {
                     runtime.setPaused(!runtime.paused, app: app)
                 }
                 Spacer()
-                Button(t("立即整理", "Run now")) {
+                Button(resuming ? t("检查并继续", "Check & resume") : t("立即整理", "Run now")) {
                     setup = false
                     if app.firstDream.map({ $0.stage != .authorized }) == true {
                         app.returnToFirstDream()
@@ -205,7 +212,7 @@ struct DreamDesk: View {
                     }
                 }.disabled(
                     runtime.paused || runtime.running != nil || app.homeAccess != .full
-                        || app.account?.signedIn != true || app.pending != nil)
+                        || (!resuming && app.account?.signedIn != true) || app.pending != nil)
             }
             Divider()
             DreamNotificationSettings(english: app.english)
@@ -327,12 +334,27 @@ struct DreamDesk: View {
                 if let focus = h.attention?.last(where: { $0.visible && Calendar.current.isDate(day, inSameDayAs:$0.at) }) {
                     attentionCard(focus)
                 }
-                if let issue = runtime.issue {
-                    Button {
-                        setup = true
-                    } label: {
-                        Label(issueLabel(issue), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
-                    }.buttonStyle(.plain)
+                if let issue = runtime.issue, runtime.running == nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(issueLabel(issue), systemImage: h.retry == nil ? "exclamationmark.circle" : "clock.arrow.circlepath")
+                            .foregroundStyle(h.retry == nil ? Color.orange : Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let retry = h.retry {
+                            let next = retry.next.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
+                            Text(runtime.paused ? t("已暂停，恢复后继续。", "Paused. Resume to continue.") :
+                                t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Jarvis will resume when ready."))
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack {
+                            if resuming {
+                                Button(t("检查并继续", "Check & resume")) { startNow() }
+                                    .disabled(blocked).buttonStyle(.borderedProminent)
+                            }
+                            Button(t("整理设置", "Dream settings")) { setup = true }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
                 }
                 DreamOverview(
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },

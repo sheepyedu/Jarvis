@@ -6,7 +6,8 @@ test "$1" = --snapshot
 test -f "$2/records.json" && test -f "$2/desk.json"
 temp=$(mktemp -d /private/tmp/jarvis-identity.XXXXXXXX)
 trap 'rm -rf "$temp"' EXIT
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 cp Jarvis/*.swift Tools/IdentityAudit.swift "$temp/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift >"$temp/JarvisApp.swift"
 if [[ "$3" == xhigh ]]; then

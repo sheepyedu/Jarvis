@@ -15,8 +15,10 @@ from bs4 import BeautifulSoup
 from .core import Item, utc
 
 
-def parse(raw, uid, login="", timestamp=None, **meta):
+def parse(raw, uid, login="", timestamp=None, *, require_headers=False, **meta):
     msg = BytesParser(policy=email.policy.default).parsebytes(raw)
+    if require_headers and not msg.keys():
+        raise RuntimeError("invalid_message")
     body = msg.get_body(preferencelist=("plain", "html"))
     text = ""
     if body:
@@ -80,9 +82,7 @@ class Eml:
             if p.suffix.lower() != ".eml" or p.is_symlink():
                 raise ValueError()
             raw = p.read_bytes()
-            if b":" not in raw.split(b"\n\n")[0]:
-                raise RuntimeError("invalid_message")
-            yield parse(raw, hashlib.sha256(raw).hexdigest())
+            yield parse(raw, hashlib.sha256(raw).hexdigest(), require_headers=True)
 
 
 def ok(response):

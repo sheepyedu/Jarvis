@@ -601,7 +601,11 @@ enum DreamHarness {
                 saved.tools=[DreamCompletion.name]
                 return Reply(text:receipt.text,trace:saved)
             }
-            if contract != nil, let issue = error as? WorkIssue, [.failed, .noAnswer, .timeout].contains(issue) {
+            if let issue = error as? WorkIssue {
+                if issue == .launch || issue == .notInstalled { throw DreamInterruption.startup }
+                if issue == .timeout { throw DreamInterruption.offline }
+            }
+            if contract != nil, let issue = error as? WorkIssue, [.failed, .noAnswer].contains(issue) {
                 throw DreamCompletion.Problem.missing_receipt
             }
             throw error
@@ -625,8 +629,13 @@ enum DreamHarness {
             }
         }
         if let contract {
-            let receipt = try DreamCompletion.receive(dir, contract)
-            return Reply(text: receipt.text, trace: trace)
+            do {
+                let receipt = try DreamCompletion.receive(dir, contract)
+                return Reply(text: receipt.text, trace: trace)
+            } catch DreamCompletion.Problem.missing_receipt {
+                if let cause = DreamInterruption.detect(payload) { throw cause }
+                throw DreamCompletion.Problem.missing_receipt
+            }
         }
         return Reply(text: try WorkBridge.response(payload, agent: .codex, finalOnly: true), trace: trace)
     }

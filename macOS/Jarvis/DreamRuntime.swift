@@ -12,7 +12,7 @@ import Foundation
     @Published private(set) var paused = false
     private var task: Task<Void, Never>?
     @Published private(set) var manualRequest: Date?
-    var nextTrigger: Date? { manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
+    var nextTrigger: Date? { history.retry?.next ?? manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
     @discardableResult func markRead(_ id: String, app: JarvisStore, dismiss: Bool = false) -> Bool {
         do {
             var current = try DreamHistory.read(app.home)
@@ -38,7 +38,7 @@ import Foundation
             history = try DreamHistory.read(app.home)
             profile = app.home
             paused = FileManager.default.fileExists(atPath: pauseURL(app).path)
-            issue = history.lastError
+            issue = history.retry?.code ?? history.lastError
         } catch { issue = "history_unreadable" }
     }
     private func pauseURL(_ app: JarvisStore) -> URL {
@@ -100,11 +100,10 @@ import Foundation
             load(app)
             lastTick = .distantPast
         }
-        guard profile == app.home, !paused, task == nil, app.homeAccess == .full, app.account?.signedIn == true,
-            app.pending == nil, ConnectorHub.shared.lastRefresh != nil, !ConnectorHub.shared.refreshing,
-            manual || Date().timeIntervalSince(lastTick) > 50
-                || (history.nextTrigger.map { $0 <= Date() && lastTick < $0 } ?? false)
-        else { return }
+        let now = engine.clock()
+        guard profile == app.home, !paused, task == nil, engine.job == nil, app.homeAccess == .full,
+              app.pending == nil, ConnectorHub.shared.lastRefresh != nil, !ConnectorHub.shared.refreshing,
+              canStart(at: now, manual: manual) else { return }
         if history.cursor == nil {
             do {
                 guard try engine.selection(app.home).stage == .authorized else { return }
@@ -113,78 +112,136 @@ import Foundation
                 return
             }
         }
-        lastTick = Date()
+        lastTick = now
         let wasInitialized = history.cursor != nil
-        let requested = manual && wasInitialized ? engine.clock() : nil
+        let recovering = history.retry != nil || history.lastError != nil
+        // Keep the original schedule and cursor when resuming a failed run.
+        let requested = manual && wasInitialized && !recovering ? now : nil
         manualRequest = requested
         if manual { running = wasInitialized ? "scan" : "initial" }
         task = Task {
-            defer {
-                running = nil
-                manualRequest = nil
-                task = nil
-                load(app)
-                if !wasInitialized && app.firstRunning && history.cursor == nil {app.firstRunning=false;app.mode = .dream}
+            await DreamResume.$manual.withValue(manual && recovering) {
+                await self.runTick(app: app, memories: memories, manual: manual, requested: requested,
+                                   wasInitialized: wasInitialized, recovering: recovering)
             }
-            do {
-                if !wasInitialized {
-                    running = "initial"
-                    if engine === DreamingEngine.shared, app.firstDream?.runID != nil, manual || engine.clock() >= engine.retryAfter {
-                        app.openFirstProgress()
-                    }
-                }
-                if manual {
-                    _ = try engine.command("dream_first", args: [:], app: app, memories: memories)
-                } else {
-                    engine.startIfReady(app: app, memories: memories)
-                }
-                await engine.job?.value
-                try Task.checkCancellation()
-                let result = try engine.command("dream_status", args: [:], app: app, memories: memories)
-                guard result["status"] as? String == "completed" else {
-                    if let code = result["error"] as? String { throw RuntimeError.failed(code) }
-                    return
-                }
-                load(app)
-                if history.cursor == nil, let raw = result["end_exclusive"] as? String,
-                    let end = ISO8601DateFormatter().date(from: raw)
-                {
-                    history.cursor = end
-                    history.nextDaily = cal.startOfDay(for: end)
-                    guard let days = result["days"] as? Int, [7, 30].contains(days) else {
-                        throw RuntimeError.failed("invalid_initial_window")
-                    }
-                    history.initialStart = end.addingTimeInterval(-DreamSetup.span(days))
-                    try history.save(app.home)
-                }
-                if !wasInitialized && history.cursor != nil && engine === DreamingEngine.shared {
-                    app.finishFirstNotice()
-                }
-                // A first pass chooses its end *after* this tick began. Never advance to an
-                // earlier instant or synthesize a seconds-long extra pass on completion.
-                let now = requested ?? engine.clock()
-                let due = history.cursor.map { $0 < history.cutoff(at: now) } ?? false
-                let minutes = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
-                let scheduled =
-                    minutes >= 1290 && !history.has(.daily, day: now)
-                    || minutes >= 1320 && !history.has(.review, day: now)
-                let crossedDay = history.nextDaily.map{$0 < cal.startOfDay(for:now)} ?? false
-                let scheduledCheck = scheduled && (!cal.isDate(lastSweep,inSameDayAs:now) ||
-                    cal.component(.hour,from:lastSweep)*60+cal.component(.minute,from:lastSweep)<(minutes>=1320 ? 1320:1290))
-                guard manual || due || scheduledCheck || crossedDay || history.lastError != nil else { return }
-                try await advance(to: now, app: app, library: memories, manual: manual && wasInitialized)
-                lastSweep = now
-            } catch is CancellationError {} catch {
-                let code =
-                    (error is WorkIssue && (error as? WorkIssue) == .authorization ? "authorization" : nil)
-                    ?? (error as? RuntimeError)?.code ?? (error as? DreamCompletion.Problem)?.rawValue
-                    ?? (error as? MemoryTools.Issue)?.rawValue ?? "model_or_storage_error"
-                if var current = try? DreamHistory.read(app.home) {
-                    current.lastError = code
-                    try? current.save(app.home)
-                }
-                lastTick = Date().addingTimeInterval(550)
+        }
+    }
+
+    func canStart(at now: Date, manual: Bool) -> Bool {
+        if manual { return true }
+        if let wait = history.retry { return now >= wait.next }
+        return now.timeIntervalSince(lastTick) > 50 || (history.nextTrigger.map { $0 <= now && lastTick < $0 } ?? false)
+    }
+
+    func recordFailure(_ code: String, app: JarvisStore) {
+        do {
+            var current = try DreamHistory.read(app.home)
+            current.lastError = code
+            current.retry = DreamRetry.scheduled(code, previous: current.retry, now: engine.clock(), account: app.account)
+            try current.save(app.home)
+            history = current
+            issue = code
+            if current.retry == nil { lastTick = engine.clock().addingTimeInterval(550) }
+            if current.retry?.count == 2 {
+                let hint = DreamInterruption(rawValue: code)?.message(app.english)
+                    ?? BriefingStore.Failure.authorization.text(app.english)
+                app.flash("Dreaming · " + hint + app.t(" 已保留进度，将自动重试。", " Progress saved. Jarvis will retry."))
             }
+        } catch { issue = "storage_error" }
+    }
+
+    private func runTick(app: JarvisStore, memories: MemoryStore, manual: Bool, requested: Date?,
+                         wasInitialized: Bool, recovering: Bool) async {
+        defer {
+            running = nil
+            manualRequest = nil
+            task = nil
+            load(app)
+            if !wasInitialized && app.firstRunning && history.cursor == nil {app.firstRunning=false;app.mode = .dream}
+        }
+        // At login the app may start before Codex. Probe again on the
+        // minute clock, even when the first account snapshot was nil.
+        if app.account?.signedIn != true || history.retry != nil || issue == "authorization" {
+            await app.loadAccount()
+        }
+        guard !Task.isCancelled, !paused, app.homeAccess == .full, app.pending == nil else { return }
+        guard app.account?.signedIn == true else {
+            let unavailable = app.account?.signedIn == nil || WorkBridge.resolve("codex") == nil
+            recordFailure(unavailable ? DreamInterruption.startup.rawValue : "authorization", app: app)
+            return
+        }
+        if !manual, history.retry?.code == DreamInterruption.quota.rawValue,
+           let account = app.account, !account.unlimited, !account.apiLogin,
+           account.limits.contains(where: { $0.remaining == 0 && ($0.reset ?? .distantPast) > engine.clock() }) {
+            recordFailure(DreamInterruption.quota.rawValue, app: app)
+            return
+        }
+        await DreamResume.$authorizedProbe.withValue(true) {
+            await self.runReady(app: app, memories: memories, manual: manual, requested: requested,
+                                wasInitialized: wasInitialized, recovering: recovering)
+        }
+    }
+    private func runReady(app: JarvisStore, memories: MemoryStore, manual: Bool, requested: Date?,
+                          wasInitialized: Bool, recovering: Bool) async {
+        do {
+            if !wasInitialized {
+                running = "initial"
+                if engine === DreamingEngine.shared, app.firstDream?.runID != nil, manual || engine.clock() >= engine.retryAfter {
+                    app.openFirstProgress()
+                }
+            }
+            if manual || history.retry != nil {
+                _ = try engine.command("dream_first", args: [:], app: app, memories: memories)
+            } else {
+                engine.startIfReady(app: app, memories: memories)
+            }
+            await engine.job?.value
+            try Task.checkCancellation()
+            let result = try engine.command("dream_status", args: [:], app: app, memories: memories)
+            guard result["status"] as? String == "completed" else {
+                if let code = result["error"] as? String { throw RuntimeError.failed(code) }
+                return
+            }
+            load(app)
+            if history.cursor == nil, let raw = result["end_exclusive"] as? String,
+                let end = ISO8601DateFormatter().date(from: raw)
+            {
+                history.cursor = end
+                history.nextDaily = cal.startOfDay(for: end)
+                guard let days = result["days"] as? Int, [7, 30].contains(days) else {
+                    throw RuntimeError.failed("invalid_initial_window")
+                }
+                history.initialStart = end.addingTimeInterval(-DreamSetup.span(days))
+                try history.save(app.home)
+            }
+            if !wasInitialized && history.cursor != nil && engine === DreamingEngine.shared {
+                app.finishFirstNotice()
+            }
+            // A first pass chooses its end *after* this tick began. Never advance to an
+            // earlier instant or synthesize a seconds-long extra pass on completion.
+            let now = requested ?? engine.clock()
+            let due = history.cursor.map { $0 < history.cutoff(at: now) } ?? false
+            let minutes = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
+            let scheduled =
+                minutes >= 1290 && !history.has(.daily, day: now)
+                || minutes >= 1320 && !history.has(.review, day: now)
+            let crossedDay = history.nextDaily.map{$0 < cal.startOfDay(for:now)} ?? false
+            let scheduledCheck = scheduled && (!cal.isDate(lastSweep,inSameDayAs:now) ||
+                cal.component(.hour,from:lastSweep)*60+cal.component(.minute,from:lastSweep)<(minutes>=1320 ? 1320:1290))
+            guard manual || due || scheduledCheck || crossedDay || recovering || history.lastError != nil else { return }
+            try await advance(to: now, app: app, library: memories, manual: requested != nil)
+            lastSweep = now
+        } catch is CancellationError {} catch {
+            let code: String
+            switch error {
+            case WorkIssue.authorization: code = "authorization"
+            case let interruption as DreamInterruption: code = interruption.rawValue
+            case let problem as RuntimeError: code = problem.code
+            case let problem as DreamCompletion.Problem: code = problem.rawValue
+            case let problem as MemoryTools.Issue: code = problem.rawValue
+            default: code = "model_or_storage_error"
+            }
+            recordFailure(code, app: app)
         }
     }
     enum RuntimeError: Error {
@@ -221,42 +278,111 @@ import Foundation
         guard now > lookback else { return }
         running = "scan"
         let priorRecording=history.recordingRevision
-        let (batch,recordingRevision) = try await Task.detached(priority: .utility) {
+        let recordingID = "just-press-record"
+        // Old checkpoints only tracked the day. A recording stamp alone
+        // doesn't mean the outstanding work was caused by a recording.
+        var recordingWork = history.pendingRecordings ?? [:]
+        if history.pendingRecordings == nil, let pending = history.pendingDays, !pending.isEmpty {
+            let recorded = history.seen.values.lazy.filter { $0.source == recordingID }.map {
+                Calendar.current.startOfDay(for: $0.at)
+            }
+            for day in pending.intersection(recorded) {
+                let next = cal.date(byAdding: .day, value: 1, to: day)!
+                let changes = history.entries.reversed().prefix {
+                    !($0.stage == .daily && $0.start == day && $0.finalPage != false)
+                }.filter { $0.stage == .late && $0.start < next && $0.end > day }
+                guard changes.contains(where: { $0.sources[recordingID] != nil }) else { continue }
+                let other = changes.contains { $0.sources.keys.contains { $0 != recordingID } }
+                recordingWork[day] = other ? .otherChanges : .waiting
+            }
+        }
+        let recordingDays = Set(recordingWork.keys)
+        let seen = history.seen
+        let (batch, recordingRevision, deferredDays) = try await Task.detached(priority: .utility) {
             var batch=try DreamInputs.joined(
                 root: root, sources: sources, start: lookback, end: now, project: project, sessionRoot: sessionRoot)
-            let id="just-press-record"
-            let file=root.appendingPathComponent(id+"/events.sqlite3")
-            guard sources.contains(id),FileManager.default.fileExists(atPath:file.path),
-                  !batch.unavailable.contains(id) else{return (batch,priorRecording)}
+            let calendar = Calendar.current
+            let file = root.appendingPathComponent(recordingID + "/events.sqlite3")
+            guard sources.contains(recordingID), !batch.unavailable.contains(recordingID) else {
+                return (batch, priorRecording, recordingDays)
+            }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                // An empty first sync is normal, but a missing database now
+                // prevents recovery if we already committed a recording day.
+                if !recordingDays.isEmpty { batch.unavailable.append(recordingID) }
+                return (batch, priorRecording, recordingDays)
+            }
             // A first sync can finish recordings months behind the ordinary seven-day lookback.
-            let revision=try? MemoryTools.withReadOnlyDatabase(path:file.path){db -> String in
+            let revision = try? MemoryTools.withCache(root: root, file: recordingID + "/events") { db -> String in
                 var statement:OpaquePointer?
                 defer{sqlite3_finalize(statement)}
                 guard sqlite3_prepare_v2(db,"SELECT count(*),max(rowid) FROM recordings WHERE done=1",-1,&statement,nil)==SQLITE_OK,
                     sqlite3_step(statement)==SQLITE_ROW else{throw MemoryTools.Issue.unavailable}
                 return String(sqlite3_column_int64(statement,0))+"."+String(sqlite3_column_int64(statement,1))
             }
-            if let revision,revision != priorRecording {
-                do {
-                    let earlier=try DreamInputs.earlierRecordings(root:root,before:lookback)
-                    batch.rows.insert(contentsOf:earlier,at:0)
-                    return (batch,Optional(revision))
-                } catch {batch.unavailable.append(id)}
+            do {
+                let changed = revision != nil && revision != priorRecording
+                var earlier = [DreamEvidence]()
+                var days = recordingDays.filter { $0 < lookback }
+                if changed {
+                    earlier = try DreamInputs.earlierRecordings(root: root, before: lookback)
+                    // The first daily pass and a retry after a failed review
+                    // must see the same previously committed context.
+                    let firstDay = calendar.startOfDay(for: initial)
+                    for row in earlier where row.date >= firstDay && seen[row.ref]?.signature != DreamStamp.signature(row) {
+                        days.insert(calendar.startOfDay(for: row.date))
+                    }
+                }
+                var inputs = [Date: Set<String>]()
+                if let first = days.min() {
+                    for stamp in seen.values where stamp.at >= max(first, initial) && stamp.at < lookback {
+                        let day = calendar.startOfDay(for: stamp.at)
+                        if days.contains(day), let source = stamp.source, source != recordingID {
+                            inputs[day, default: []].insert(source)
+                        }
+                    }
+                }
+                for day in days.sorted() {
+                    if changed && inputs[day] == nil { continue }
+                    let next = calendar.date(byAdding: .day, value: 1, to: day)!
+                    var scope = sources.intersection(inputs[day] ?? [])
+                    if !changed { scope.insert(recordingID) }
+                    let extra = try DreamInputs.joined(
+                        root: root, sources: scope,
+                        start: day, end: min(next, lookback), project: project, sessionRoot: sessionRoot)
+                    batch.unavailable = Array(Set(batch.unavailable + extra.unavailable)).sorted()
+                    earlier += extra.rows.filter {
+                        $0.source == recordingID || ($0.date >= initial && seen[$0.ref]?.signature == DreamStamp.signature($0))
+                    }
+                }
+                if changed && !inputs.isEmpty {
+                    earlier.sort { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }
+                }
+                batch.rows.insert(contentsOf: earlier, at: 0)
+                return (batch, revision ?? priorRecording, batch.unavailable.contains(recordingID) ? recordingDays : [])
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                batch.unavailable.append(recordingID)
             }
-            return (batch,priorRecording)
+            return (batch, priorRecording, recordingDays)
         }.value
         try check(app, sources)
         history = try DreamHistory.read(app.home)
         guard history.cursor == prior else { throw RuntimeError.failed("cursor_changed") }
         let home = app.home
-        let previous = history.seen
-        let snapshot = try await Task.detached(priority: .utility) {
-            try DreamManifest.sync(home: home, at: now, rows: batch.rows, seen: previous)
-        }.value
-        history = try DreamHistory.read(home)
+        func syncManifest(_ rows: [DreamEvidence]) async throws {
+            let committed = history.seen
+            let totals = try await Task.detached(priority: .utility) {
+                try DreamManifest.sync(home: home, at: now, rows: rows, seen: committed)
+            }.value
+            history = try DreamHistory.read(home)
+            history.indexedCount = totals.stored
+            history.pendingCount = totals.pending
+        }
+        try await syncManifest(batch.rows)
+        history.pendingRecordings = recordingWork
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
-        history.indexedCount = snapshot.stored
-        history.pendingCount = snapshot.pending
         history.lastScan = now
         history.scanCounts = Dictionary(grouping: batch.rows.filter { $0.date >= prior }, by: \.source).mapValues(
             \.count)
@@ -268,9 +394,12 @@ import Foundation
             try await process(
                 .late, from: late[0].date, to: prior, rows: late, sources: sources, app: app, library: library, contacts: recentContacts)
         }
-        if recordingRevision != priorRecording {
-            history = try DreamHistory.read(home)
-            history.recordingRevision=recordingRevision
+        // Once the last pending day is dequeued these older rows can fall
+        // outside every subsequent scan, even if the final refresh is interrupted.
+        let older = late.prefix { $0.date < lookback }
+        if !older.isEmpty { try await syncManifest(Array(older)) }
+        if recordingRevision != priorRecording || !older.isEmpty {
+            history.recordingRevision = recordingRevision
             try history.save(home)
         }
         // A delayed recording can belong to a day already closed, even after relaunch.
@@ -278,9 +407,13 @@ import Foundation
         for old in (history.pendingDays ?? []).sorted() where old < completedBefore {
             let next = cal.date(byAdding: .day, value: 1, to: old)!
             let rows = batch.rows.filter { $0.date >= old && $0.date < next }
-            if !rows.isEmpty || history.entries.contains(where: { $0.stage == .daily && $0.start == old }) {
-                let lastDaily = history.entries.last { $0.stage == .daily && $0.start == old }
-                if lastDaily?.finalPage == false
+            let lastDaily = history.entries.last { $0.stage == .daily && $0.start == old }
+            // Retain a recording day across a temporary outage. A successful
+            // read with no remaining lines, however, can mean a deletion.
+            let deferred = deferredDays.contains(old)
+            if deferred && history.pendingRecordings?[old] != .otherChanges { continue }
+            if !rows.isEmpty || lastDaily != nil {
+                if history.pendingRecordings?[old] != nil || lastDaily?.finalPage == false
                     || history.entries.contains(where: {
                         $0.stage == .late && $0.saved > (lastDaily?.saved ?? .distantPast) && $0.start < next
                             && $0.end > old
@@ -295,7 +428,7 @@ import Foundation
             if week.deadline <= now {
                 history.pendingWeeks = (history.pendingWeeks ?? []).union([week.sunday])
             }
-            history.pendingDays?.remove(old)
+            history.finishDay(old, deferringRecording: deferred)
             try history.save(app.home)
         }
         // A wake-up owns a single contiguous, half-open incremental window.
@@ -319,7 +452,9 @@ import Foundation
             let tomorrow = cal.date(byAdding: .day, value: 1, to: day)!
             let trim = cal.date(bySettingHour: 21, minute: 30, second: 0, of: day)!
             let review = cal.date(bySettingHour: 22, minute: 0, second: 0, of: day)!
-            let changes = history.pendingDays?.contains(day) == true
+            let deferred = deferredDays.contains(day)
+            let changes = history.pendingDays?.contains(day) == true &&
+                (!deferred || history.pendingRecordings?[day] == .otherChanges)
             let latestDaily=history.entries.last{$0.stage == .daily && $0.start==day}
             let dailyHasData=batch.rows.contains{$0.date>=day && $0.date<tomorrow} ||
                 history.entries.contains{($0.stage == .increment || $0.stage == .late) && $0.count>0 && $0.end>day && $0.start<tomorrow}
@@ -329,12 +464,17 @@ import Foundation
             if now>=trim && (changes || revised || (dailyHasData && (latestDaily==nil || latestDaily?.finalPage==false))) {
                 let end = min(now, tomorrow)
                 let rows = batch.rows.filter { $0.date >= day && $0.date < end }
-                try await process(
-                    .daily, from: day, to: end, rows: rows, sources: sources, app: app, library: library, contacts: recentContacts)
-                history.pendingDays?.remove(day)
-                try history.save(app.home)
+                // A temporary outage is not a deletion. Never publish an empty
+                // day in place of the recording or consume its recovery marker.
+                if !deferred || !rows.isEmpty {
+                    try await process(
+                        .daily, from: day, to: end, rows: rows, sources: sources, app: app, library: library, contacts: recentContacts)
+                    history.finishDay(day, deferringRecording: deferred)
+                    try history.save(app.home)
+                }
             }
-            if now >= review, history.has(.daily, day: day) {
+            if now >= review, history.has(.daily, day: day),
+               !deferred || history.entries.last(where: { $0.stage == .daily && $0.start == day })?.finalPage != false {
                 try await writeReview(day, app, library, sources, through: now)
             }
             if let week = ReportWeek.due(day, at:now) {
@@ -375,16 +515,11 @@ import Foundation
             try check(app,sources)
             if history.pendingWeeks?.remove(sunday) != nil { try history.save(home) }
         }
-        if snapshot.pending > 0 {
-            let committed = history.seen
-            let report = try await Task.detached(priority: .utility) {
-                try DreamManifest.sync(home: home, at: now, rows: batch.rows, seen: committed)
-            }.value
-            history = try DreamHistory.read(home)
-            history.pendingCount = report.pending
-        }
+        if (history.pendingCount ?? 0) > 0 { try await syncManifest(batch.rows) }
         try check(app, sources)
         history.lastError = nil
+        history.retry = nil
+        issue = nil
         let deliveredAt = engine.clock()
         let digest = history.recordAttention(todos: app.desk.todos, now: deliveredAt, replay: engine.replay)
         try history.save(home)

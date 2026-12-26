@@ -320,9 +320,9 @@ struct ReviewLandscape: View, Equatable {
             if night || sky == .dusk {
                 let stars = night ? 38 : 14
                 for i in 0..<min(stars, Int(w * 0.16)) {
-                    let p = CGPoint(
-                        x: Double((i * 59 + 29) % 113) / 113 * w,
-                        y: Double((i * i * 19 + i * 7 + 9) % 41 + 5) * h / 100)
+                    let sx = (i * 59 + 29) % 113
+                    let sy = (i * i * 19 + i * 7 + 9) % 41 + 5
+                    let p = CGPoint(x: Double(sx) / 113 * w, y: Double(sy) * h / 100)
                     guard hypot(p.x - center.x, p.y - center.y) > radius + 4 else { continue }
                     let r = i % 4 == 0 ? 0.99 : 0.57
                     ctx.fill(

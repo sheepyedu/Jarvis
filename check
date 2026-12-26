@@ -1,0 +1,232 @@
+#!/usr/bin/python3 -I
+"""Run Jarvis checks with synthetic data. Default: python and swift."""
+
+import argparse
+import os
+import plistlib
+import resource
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+MAC = ROOT / "macOS"
+TOOLS = MAC / "Tools"
+CON = ROOT / "connectors"
+PYTHON = CON / ".venv/bin/python"
+
+
+def environment(home):
+    home.mkdir(mode=0o700)
+    (home / "tmp").mkdir()
+    env = {
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "HOME": str(home),
+        "CFFIXED_USER_HOME": str(home),
+        "TMPDIR": str(home / "tmp") + "/",
+        "LC_ALL": "en_US.UTF-8",
+        "TZ": "Asia/Shanghai",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
+    }
+    if "DEVELOPER_DIR" in os.environ:
+        env["DEVELOPER_DIR"] = os.environ["DEVELOPER_DIR"]
+    return env
+
+
+def run(*args, cwd=ROOT, env, timeout=900):
+    # A timed-out shell must not leave a compiler or test process running.
+    with subprocess.Popen(
+        args, env=env, cwd=cwd, stdin=subprocess.DEVNULL, start_new_session=True
+    ) as process:
+        try:
+            status = process.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+        if status:
+            raise subprocess.CalledProcessError(status, args)
+
+
+def window(tmp, env):
+    # Same alternate entry point convention as the existing Swift checks.
+    sources = tmp / "src"
+    shutil.copytree(MAC / "Jarvis", sources)
+    shutil.copy2(TOOLS / "TodoWindowChecks.swift", sources)
+    entry = sources / "JarvisApp.swift"
+    with entry.open("wb") as output:
+        subprocess.run(
+            ["sed", "/@main struct JarvisDesktop/,/^}/d", MAC / "Jarvis/JarvisApp.swift"],
+            stdout=output,
+            env=env,
+            check=True,
+        )
+    bundle = tmp / "TodoWindow.app"
+    binary = bundle / "Contents/MacOS/TodoWindow"
+    binary.parent.mkdir(parents=True)
+    (bundle / "Contents/Info.plist").write_bytes(
+        plistlib.dumps(
+            {
+                "CFBundleExecutable": binary.name,
+                "CFBundleIdentifier": "local.jarvis.tests.todo",
+                "CFBundlePackageType": "APPL",
+                "LSUIElement": True,
+            }
+        )
+    )
+    run(
+        "xcrun",
+        "swiftc",
+        "-parse-as-library",
+        "-swift-version",
+        "5",
+        "-Onone",
+        "-whole-module-optimization",
+        "-target",
+        os.uname().machine + "-apple-macos26.0",
+        "-D",
+        "JARVIS_TODO_WINDOW_TEST",
+        "-D",
+        "JARVIS_MEMORY_TEST",
+        "-D",
+        "JARVIS_ASSISTANT_FIXTURE",
+        *sorted(sources.glob("*.swift")),
+        "-o",
+        binary,
+        env=env,
+    )
+    run("codesign", "--force", "--sign", "-", bundle, env=env)
+    profile = tmp / "profile"
+    private = environment(profile)
+    (tmp / "outside").touch()
+    for phase in ("create", "complete", "reload"):
+        run(
+            "/usr/bin/sandbox-exec",
+            "-D",
+            f"SCRATCH={tmp}",
+            "-D",
+            f"BUNDLE={bundle}",
+            "-D",
+            f"TEST={binary}",
+            "-D",
+            f"PROFILE={profile}",
+            "-D",
+            f"LAUNCH_AGENTS={profile}/Library/LaunchAgents",
+            "-f",
+            TOOLS / "todo-window.sb",
+            binary,
+            phase,
+            env=private,
+            cwd=profile,
+            timeout=45,
+        )
+
+
+def build(tmp, env):
+    # build.sh regenerates project.pbxproj. Keep both it and DerivedData disposable.
+    run("xcodebuild", "-version", env=env)
+    copy = tmp / "macOS"
+    shutil.copytree(
+        MAC, copy, ignore=shutil.ignore_patterns(".build", "Previews", "*.xcodeproj", "xcuserdata")
+    )
+    # pack.py resolves ../macOS relative to the physical connectors directory.
+    connectors = tmp / "connectors"
+    connectors.mkdir()
+    shutil.copytree(
+        CON / "jarvis_connectors",
+        connectors / "jarvis_connectors",
+        ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
+    )
+    (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
+    run("bash", copy / "build.sh", env=dict(env, CONFIGURATION="Debug"), timeout=1500)
+    app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
+    run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "suites",
+        nargs="*",
+        metavar="SUITE",
+        help="python, swift, gui, build, or all. Multiple suites may be combined.",
+    )
+    args = parser.parse_args()
+    selected = set(args.suites or ["python", "swift"])
+    if selected - {"python", "swift", "gui", "build", "all"}:
+        parser.error("unknown suite")
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    results = []
+    scratch = ROOT / ".build"
+    scratch.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="JarvisChecks.", dir=scratch) as folder:
+        tmp = Path(folder).resolve()
+        env = environment(tmp / "home")
+        if sys.platform == "darwin":
+            if selected != {"python"}:
+                try:
+                    env["DEVELOPER_DIR"] = subprocess.check_output(
+                        ["bash", TOOLS / "developer-dir.sh"], env=env, text=True
+                    ).strip()
+                except subprocess.CalledProcessError:
+                    return 1
+            env["CLANG_MODULE_CACHE_PATH"] = env["SWIFT_MODULECACHE_PATH"] = str(tmp / "modules")
+
+        def script(name, *argv):
+            return lambda: run("bash", TOOLS / name, *argv, env=env)
+
+        steps = [
+            (
+                "python",
+                "connectors",
+                lambda: run(
+                    PYTHON, "-m", "pytest", "-q", "-ra", "-p", "no:cacheprovider", cwd=CON, env=env
+                ),
+            ),
+            ("python", "guides", lambda: run(PYTHON, TOOLS / "check-connector-guides.py", env=env)),
+            ("swift", "feed", script("feed-check.sh")),
+            ("swift", "messages", script("check-message-actions.sh", tmp / "messages")),
+            ("swift", "native sources", script("check-connectors.sh", "--swift-only")),
+            ("swift", "recovery", script("check-assistant.sh", "--recovery-only")),
+            ("swift", "organization", script("check-organization.sh", tmp / "organization")),
+            ("gui", "find", script("check-transcript-find.sh")),
+            ("gui", "todo", lambda: window(tmp, env)),
+            ("gui", "tour", script("check-first-use-tour.sh", tmp / "tour")),
+            ("build", "debug", lambda: build(tmp, env)),
+        ]
+        for suite, name, action in steps:
+            if "all" not in selected and suite not in selected:
+                results.append(("SKIP", name, "not selected"))
+                continue
+            print(f"\nRUN  {name}", flush=True)
+            start = time.monotonic()
+            try:
+                if suite in ("python", "build") and not PYTHON.is_file():
+                    raise OSError("Run (cd connectors && uv sync --locked --python 3.12 --managed-python)")
+                action()
+            except (OSError, subprocess.SubprocessError) as exc:
+                if isinstance(exc, subprocess.CalledProcessError):
+                    detail = f"{exc.cmd[0]} exited with {exc.returncode}"
+                else:
+                    detail = str(exc)
+                print(f"FAIL {name}: {detail}", file=sys.stderr, flush=True)
+                status = "FAIL"
+            else:
+                status = "PASS"
+            results.append((status, name, f"{time.monotonic() - start:.1f}s"))
+    print("\nJarvis checks")
+    for status, name, note in results:
+        print(f"{status:4} {name:16} {note}")
+    return int(any(status == "FAIL" for status, _, _ in results))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

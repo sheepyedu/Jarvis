@@ -60,7 +60,32 @@ import Foundation
         let untouched = try locked.read()
         precondition(untouched.used == 0)
         let count = try job("login").read().used
-        precondition(count == 1)
+        precondition(count == 0)
+        let login = try await DreamResume.$authorizedProbe.withValue(true) {
+            try await call(job("login"), "SIGNED_IN_AGAIN")
+        }
+        precondition(login.completion != nil && login.retries == 0)
+        let failures: [(String, DreamInterruption)] = [
+            ("NO_QUOTA_FIXTURE", .quota), ("OFFLINE_FIXTURE", .offline), ("BUSY_FIXTURE", .busy)
+        ]
+        for (trigger, waiting) in failures {
+            for _ in 0..<4 {
+                do {
+                    _ = try await call(job(trigger), trigger)
+                    preconditionFailure("Transport failure advanced the pass")
+                } catch let cause as DreamInterruption { precondition(cause == waiting) }
+                let interrupted = try job(trigger).read()
+                precondition(interrupted.used == 0 && interrupted.pending == nil && interrupted.issue == waiting.rawValue)
+            }
+            let recovered = try await call(job(trigger), "READY_AGAIN")
+            let receipt = try job(trigger).read()
+            precondition(recovered.completion != nil && receipt.used == 1 && receipt.issue == nil)
+            let replay = try await call(job(trigger), "READY_AGAIN")
+            precondition(replay.completion == recovered.completion)
+        }
+        let ordinary = Data(#"{"type":"item.completed","item":{"text":"quota exceeded 429"}}"#.utf8)
+        precondition(DreamInterruption.detect(ordinary) == nil)
+        print("PASS provider quota, stderr connection failure, zero-exit busy response, login recovery and receipt reuse")
         let attempts = try fixed.read().used
         precondition(attempts == 3)
         for _ in 0..<2 {
@@ -71,6 +96,10 @@ import Foundation
             let count = try job("stop").read().used
             precondition(count == 3)
         }
+        let resumed = try await DreamResume.$manual.withValue(true) {
+            try await call(job("stop"), "VALID_SUBMISSION")
+        }
+        precondition(resumed.completion != nil)
         let crash = try await call(job("crash"), "AFTER_RECEIPT_EXIT")
         precondition(crash.retries == 0 && crash.completion != nil)
         for _ in 0..<2 {

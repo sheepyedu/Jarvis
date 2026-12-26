@@ -263,12 +263,11 @@ struct DailyRhythm: View {
             HStack(spacing: 4) {
                 ForEach(row.hours.indices, id: \.self) { h in
                     let count = row.hours[h]
+                    let fill: Color = count == 0
+                        ? Color.primary.opacity(scheme == .dark ? 0.065 : 0.045)
+                        : tint.opacity(0.21 + 0.79 * sqrt(Double(count) / Double(peak)))
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(
-                            count == 0
-                                ? Color.primary.opacity(scheme == .dark ? 0.065 : 0.045)
-                                : tint.opacity(0.21 + 0.79 * sqrt(Double(count) / Double(peak)))
-                        )
+                        .fill(fill)
                         .frame(height: 20)
                         .overlay(
                             RoundedRectangle(cornerRadius: 4).strokeBorder(tint.opacity(hoverHour == h ? 0.85 : 0))

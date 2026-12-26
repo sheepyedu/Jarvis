@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/..
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 umask 077
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/JarvisMessageChecks.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -14,4 +15,4 @@ ln -s "$PWD/Resources/Math" "$tmp/Math"
 xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_ASSISTANT_FIXTURE \
     -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
     "$tmp/src/"*.swift Tools/MessageActionsChecks.swift -o "$tmp/check"
-HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" "$tmp/check" "$out"
+HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" /usr/bin/sandbox-exec -f Tools/check-preferences.sb "$tmp/check" "$out"

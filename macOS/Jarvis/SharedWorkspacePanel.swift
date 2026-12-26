@@ -185,10 +185,9 @@ struct SharedWorkspacePanel: View {
     private var shareReview: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(t("为成员选择共享范围", "Choose what to share")).font(.title3.bold())
-            Text(
-                (people.first { $0["id"] as? String == target }?["title"] as? String ?? "") + " · "
-                    + String(target.suffix(6)) + " · "
-                    + (offerRole == "read" ? t("只读", "Read only") : t("可编辑", "Can edit")))
+            let name = people.first { $0["id"] as? String == target }?["title"] as? String ?? ""
+            let role = offerRole == "read" ? t("只读", "Read only") : t("可编辑", "Can edit")
+            Text([name, String(target.suffix(6)), role].joined(separator: " · "))
             Text(
                 t(
                     "新副本只包含下面填写的内容，独立记录后续版本。原文档的文件、标题、修订历史和成员信息不会带过去。",

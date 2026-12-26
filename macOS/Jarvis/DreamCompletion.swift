@@ -305,8 +305,16 @@ struct DreamCompletion {
             return try validate(pending.text, trace)
         }
         if state.issue == "content_restricted" { throw WorkIssue.contentRestricted }
-        if state.issue == "authorization", state.authorizationVersion == generation {
+        if state.issue == "authorization", state.authorizationVersion == generation, !DreamResume.authorizedProbe {
             throw WorkIssue.authorization
+        }
+        // Older builds charged unavailable providers to the three-receipt
+        // budget. Only an explicit resume may rearm the current failed job.
+        if DreamResume.manual, state.used >= Self.limit, state.accepted == nil,
+           let issue = state.issue, ["missing_receipt", "invalid_receipt", "interrupted", "authorization",
+                                     "invalid_arguments", "invalidArguments", "invalid"].contains(issue) {
+            state.used = 0
+            state.interruptions = (state.interruptions ?? 0) + 1
         }
         while state.used < Self.limit {
             try Task.checkCancellation()
@@ -410,20 +418,26 @@ struct DreamCompletion {
                 state.issue = "content_restricted"
                 try save(state)
                 throw WorkIssue.contentRestricted
+            } catch let interruption as DreamInterruption {
+                mark(interruption.rawValue)
+                state.used -= 1
+                state.issue = interruption.rawValue
+                state.interruptions = (state.interruptions ?? 0) + 1
+                try save(state)
+                throw interruption
             } catch WorkIssue.authorization {
                 mark("authorization")
+                state.used -= 1
                 state.issue = "authorization"
                 state.authorizationVersion = generation
                 try save(state)
                 throw WorkIssue.authorization
             } catch is CancellationError {
-                if discovery?.plan != nil {
-                    mark("paused")
-                    state.used=max(0,state.used-1)
-                    state.issue="paused"
-                    state.interruptions=(state.interruptions ?? 0)+1
-                    try save(state)
-                }
+                mark("paused")
+                state.used = max(0, state.used - 1)
+                state.issue = "paused"
+                state.interruptions = (state.interruptions ?? 0) + 1
+                try save(state)
                 throw CancellationError()
             } catch {
                 guard allowed() else { throw MemoryTools.Issue.unavailable }

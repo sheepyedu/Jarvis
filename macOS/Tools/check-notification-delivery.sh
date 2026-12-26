@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 umask 077
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
+export DEVELOPER_DIR
 # A system temporary bundle may be invisible to Launch Services and usernoted.
 root=$(mktemp -d "$PWD/Tools/jarvis-alert.XXXXXXXX")
 bundle="$root/NotificationCheck.app"
