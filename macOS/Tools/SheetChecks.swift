@@ -363,6 +363,22 @@ import SwiftUI
                 try await render("memory", MemoryEditor(initial: record, fixedTopic: true) { _ in })
                 try await render("remote", RemoteProfileEditor(host: .init(id: UUID().uuidString)))
                 try await render("settings", PreferencePane())
+                // Offscreen pairing from a disposable profile. No listener or relay connection.
+                let gateway = MobileGateway(root: home.appendingPathComponent("mobile" + suffix), loopback: true)
+                gateway.store.onConfigurationChanged = nil
+                gateway.store.onInvitationChanged = nil
+                func mobilePanel() -> some View {
+                    MobileSettingsView(gateway: gateway)
+                        .frame(width: en ? 604 : 538, height: 568).padding(12).sheetTint(state.accent)
+                }
+                try await render("mobile", mobilePanel())
+                try gateway.store.configure(relayURL: "https://relay.example.invalid", accessToken: "")
+                try gateway.store.setEnabled(true)
+                let invitation = try gateway.store.pairing(lan: "", name: "Demo Mac")
+                try await render("pairing", mobilePanel())
+                precondition(gateway.store.qrImage != nil && gateway.store.invitation?.rid == invitation.rid)
+                precondition(gateway.port == nil && !gateway.relayConnected)
+                try gateway.store.setEnabled(false)
                 try await render("sidebar", SidebarEditor(layout: state.sidebar))
                 try await render("work", WorkTeamPanel(work: state.chatInput, draft: .constant("")))
                 try await render("sources", ReviewSourcesSheet(items: ConnectorInfo.catalog, initial: .init(ReviewActivitySelection.standard)) { _ in })
