@@ -11,6 +11,14 @@ import uuid
 import zipfile
 
 
+def mcp_tempdir():
+    # Keep all other test files in the caller's isolated profile. The signed
+    # child resolves this one 0700 UUID directory via NSTemporaryDirectory.
+    if os.uname().sysname == "Darwin":
+        return subprocess.check_output(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip()
+    return tempfile.gettempdir()
+
+
 def check(t, app):
     (t / "profile").mkdir()
     (t / "connectors").mkdir()
@@ -20,10 +28,11 @@ def check(t, app):
         HOME=str(t / "profile"),
         CFFIXED_USER_HOME=str(t / "profile"),
         JARVIS_PROJECT_ROOT=str(t),
+        TMPDIR=mcp_tempdir(),
     )
     for phase in [False, True]:
         u = str(uuid.uuid4()).upper()
-        local = pathlib.Path(tempfile.gettempdir()) / ("Jarvis-Dream-" + u)
+        local = pathlib.Path(env["TMPDIR"]) / ("Jarvis-Dream-" + u)
         local.mkdir(mode=0o700)
         try:
             cards = (

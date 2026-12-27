@@ -74,6 +74,7 @@ import SwiftUI
 
         // The folder indicator uses its normal scan against empty placeholder files inside the isolated home.
         for (id,files) in ["just-press-record":["sample1.m4a","sample2.m4a","sample3.m4a"],
+                           "jarvis-pulse":["14-05-00.m4a","16-20-00.m4a"],
                            "zoom":["sample.mp4","sample.vtt"],"tencent-meeting":["sample1.mp4","sample2.mp4"]] {
             let folder = RecordingFolder.standard(id)!
             precondition(folder.path.hasPrefix(home.path+"/"))
@@ -105,6 +106,7 @@ import SwiftUI
         cloud.zoomDays=7
         try await render("zoom","cloud",ConnectorSetup(item:cloud),580,top:388)
         try await render("tencent-meeting","directory",ConnectorSetup(item:source("tencent-meeting")),580,top:227)
+        try await render("jarvis-pulse","recordings",ConnectorPanel(id:"jarvis-pulse"),680)
         try await render("just-press-record","recordings",ConnectorPanel(id:"just-press-record"),680)
         let xRows = ["post","reply","like","bookmark"].map {row($0)}
         try await render("x","archive",range("x",xRows,[0,3],user:"sample_user",path:"x-archive.zip"),580)

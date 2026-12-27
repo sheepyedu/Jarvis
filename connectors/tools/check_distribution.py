@@ -39,7 +39,7 @@ TOKENS = re.compile(
 
 
 BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gmail "
-                "imap jarvis just-press-record messages notion orca tencent-meeting "
+                "imap jarvis jarvis-pulse just-press-record messages notion orca tencent-meeting "
                 "usage whatsapp x zoom").split())
 EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
               "linear ms-teams slack wechat-export wecom").split())

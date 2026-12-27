@@ -14,6 +14,19 @@ struct ChatActivityView: View {
     let en: Bool
     var writing = false
     var voice = false
+    var replyText: String? = nil
+
+    // Some providers echo their final answer in the last progress event.
+    // Only coalesce adjacent, finished, identical text in the presentation.
+    static func displayed(_ activity: ChatActivity, reply: String?) -> [ChatActivity.Step] {
+        guard activity.ended != nil, activity.phase == .done, let reply,
+              let last = activity.steps.last, last.kind == .update, last.state == .done,
+              last.generatedImage == nil, !last.id.hasPrefix("image:"),
+              !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              last.text.trimmingCharacters(in: .whitespacesAndNewlines) ==
+                  reply.trimmingCharacters(in: .whitespacesAndNewlines) else { return activity.steps }
+        return Array(activity.steps.dropLast())
+    }
 
     struct Segment: Identifiable {
         let id: String
@@ -34,10 +47,13 @@ struct ChatActivityView: View {
     }
 
     var body: some View {
-        let groups = Self.segments(value.steps)
+        let steps = Self.displayed(value,reply:replyText)
+        let groups = Self.segments(steps)
         VStack(alignment: .leading, spacing: 12) {
             if groups.isEmpty {
-                ActivityDetails(value:value,en:en,writing:writing,steps:value.steps,compact:false)
+                if value.steps.isEmpty || !steps.isEmpty {
+                    ActivityDetails(value:value,en:en,writing:writing,steps:steps,compact:false)
+                }
             } else {
                 ForEach(groups) { segment in
                     if segment.progress, let update=segment.steps.first {
@@ -225,7 +241,7 @@ struct ChatLiveReply: View {
                 Prism(moving: true, engaged: true).frame(width: 25, height: 25)
                 Text("Jarvis").font(.headline)
             }
-            ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice).id(frame.activity.id)
+            ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice, replyText:frame.text).id(frame.activity.id)
             if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

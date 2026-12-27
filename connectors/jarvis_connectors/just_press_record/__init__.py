@@ -27,6 +27,7 @@ DEFAULT = (
     / "Library/Mobile Documents/iCloud~com~openplanetsoftware~just-press-record/Documents"
 )
 TYPES = {".m4a", ".wav", ".aif", ".aiff", ".caf", ".mp3"}
+WATCH_SIDECAR_SUFFIX = ".jarvis-audio.json"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,source TEXT,archive TEXT,stamp INTEGER,basis TEXT,duration REAL,progress REAL DEFAULT 0,scene TEXT DEFAULT 'unknown',done INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS chunks(recording TEXT,start REAL,end REAL,scene TEXT,rate REAL,model TEXT,PRIMARY KEY(recording,start));
@@ -93,6 +94,58 @@ def clock(path, meta):
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def watch_sidecar_path(audio_path):
+    return audio_path.with_name(audio_path.stem + WATCH_SIDECAR_SUFFIX)
+
+
+def read_watch_sidecar(audio_path):
+    sidecar = watch_sidecar_path(audio_path)
+    if not sidecar.is_file() or sidecar.is_symlink():
+        return None
+    try:
+        if sidecar.stat().st_size > 2 * 1024 * 1024:
+            return None
+        obj = json.loads(sidecar.read_bytes())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(obj, dict) or obj.get("version") != 1:
+        return None
+    if not isinstance(obj.get("startedAtMs"), (int, float)):
+        return None
+    return obj
+
+
+def map_audio_offset_to_wall_ms(sidecar, stamp_ms, offset_sec):
+    """Map an audio offset inside a speech-filtered Watch clip back to exact wall-clock ms."""
+    clamped = max(0.0, float(offset_sec))
+    segments = sidecar.get("segments") if isinstance(sidecar, dict) else None
+    if isinstance(segments, list) and segments:
+        for seg in segments:
+            if not isinstance(seg, dict):
+                continue
+            try:
+                a_start = float(seg["audioStart"])
+                a_end = float(seg["audioEnd"])
+                w_start = int(seg["wallStartMs"])
+                w_end = int(seg["wallEndMs"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if clamped <= a_end + 0.001:
+                span = max(0.001, a_end - a_start)
+                ratio = min(1.0, max(0.0, clamped - a_start) / span)
+                return w_start + round(ratio * max(0, w_end - w_start))
+        last = segments[-1]
+        if isinstance(last, dict) and "audioEnd" in last and "wallEndMs" in last:
+            try:
+                extra = max(0.0, clamped - float(last["audioEnd"]))
+                return int(last["wallEndMs"]) + round(extra * 1000.0)
+            except (TypeError, ValueError):
+                pass
+    if stamp_ms is None:
+        return None
+    return int(stamp_ms) + round(1000.0 * clamped)
 
 
 def files(folder):
@@ -252,7 +305,16 @@ def stage(db, home, src, media):
         media("download", src.with_name(src.stem[1:]))
         return "waiting"
     st = src.stat()
-    if st.st_size <= 0 or time.time() - st.st_mtime < 120:
+    sidecar_file = watch_sidecar_path(src)
+    sidecar_stub = sidecar_file.with_name("." + sidecar_file.name + ".icloud")
+    if not sidecar_file.is_file() and sidecar_stub.is_file():
+        media("download", sidecar_file)
+        return "waiting"
+    sidecar = read_watch_sidecar(src)
+    # Watch clips are atomically finalized before moving into iCloud Drive, so a valid
+    # sidecar + intact M4A container only needs a brief settle window instead of 120s.
+    settle_seconds = 5 if (sidecar is not None and not incomplete_container(src)) else 120
+    if st.st_size <= 0 or time.time() - st.st_mtime < settle_seconds:
         return "waiting"
     previous = db.execute(
         "SELECT sha FROM origins WHERE path=? AND size=? AND mtime=?",
@@ -291,12 +353,19 @@ def stage(db, home, src, media):
         duration = float(meta["duration"])
         if not 0 < duration < 86400 * 7:
             raise RuntimeError("bad_duration")
-        start, basis = clock(src, meta)
+        if sidecar is not None and float(sidecar["startedAtMs"]) > 946684800_000:
+            start = float(sidecar["startedAtMs"]) / 1000.0
+            basis = "watch_manifest"
+        else:
+            start, basis = clock(src, meta)
         dst = archive / (sha + src.suffix.lower())
         if not dst.exists():
             os.link(copy, dst)
         if dst.is_symlink() or digest(dst) != sha:
             raise RuntimeError("archive_mismatch")
+        if sidecar is not None:
+            dst_sidecar = archive / (sha + WATCH_SIDECAR_SUFFIX)
+            write(dst_sidecar, sidecar)
         with db:
             db.execute(
                 "INSERT INTO recordings(id,source,archive,stamp,basis,duration) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET archive=excluded.archive",
@@ -320,17 +389,17 @@ def norm(text):
     return re.sub(r"[^\w]", "", text.casefold())
 
 
-def stopped(home, automatic=False):
+def stopped(home, automatic=False, name=NAME):
     if automatic:
         from ..jarvis.timing import DEFAULT_MINUTES, preference
 
-        cfg = preference(home.parent, NAME)
+        cfg = preference(home.parent, name)
         if not cfg.get("enabled", True) or cfg.get("minutes", DEFAULT_MINUTES) == 0:
             return True
     return (home / "paused").exists() or (home / "disabled").exists()
 
 
-def update_counts(db, state):
+def update_counts(db, state, home=None):
     state.update(
         files=db.execute("SELECT count(*) FROM recordings").fetchone()[0],
         completed=db.execute(
@@ -342,11 +411,31 @@ def update_counts(db, state):
             "SELECT count(*) FROM recordings WHERE stamp IS NULL"
         ).fetchone()[0],
     )
+    if home is not None:
+        archive = home / "originals"
+        if archive.is_dir():
+            watch_clips = 0
+            watch_monitored = 0.0
+            watch_kept = 0.0
+            for meta_file in archive.glob("*" + WATCH_SIDECAR_SUFFIX):
+                try:
+                    obj = json.loads(meta_file.read_bytes())
+                except (OSError, ValueError):
+                    continue
+                filt = obj.get("filter") if isinstance(obj, dict) else None
+                if isinstance(filt, dict):
+                    watch_clips += 1
+                    watch_monitored += float(filt.get("monitoredDurationSec") or obj.get("audioDurationSec") or 0.0)
+                    watch_kept += float(filt.get("keptDurationSec") or obj.get("audioDurationSec") or 0.0)
+            if watch_clips:
+                state["watch_clips"] = watch_clips
+                state["watch_monitored_sec"] = round(watch_monitored, 2)
+                state["watch_kept_sec"] = round(watch_kept, 2)
 
 
-def approve_lines(home, uid, rows):
+def approve_lines(home, uid, rows, name=NAME):
     return filter_gate.filter_tuples(
-        home, NAME, rows, "id recording ts end_ts start end speaker kind body",
+        home, name, rows, "id recording ts end_ts start end speaker kind body",
         scope=uid, record_type="line", rev=3,
     )
 
@@ -356,14 +445,14 @@ def withdraw_lines(db, keys):
     db.executemany("DELETE FROM lines WHERE id=?", ((k,) for k in keys))
 
 
-def review_transcripts(home, db):
+def review_transcripts(home, db, name=NAME, title="Just Press Record"):
     # Completed recordings aren't transcribed twice. Recheck stored lines before
     # replaying the memory outbox or rebuilding a missing Markdown transcript.
-    if not filter_gate.enabled(filter_gate.root_for(home), NAME):
+    if not filter_gate.enabled(filter_gate.root_for(home), name):
         return
     for (uid,) in db.execute("SELECT DISTINCT recording FROM lines").fetchall():
         rows = db.execute("SELECT * FROM lines WHERE recording=?", (uid,)).fetchall()
-        kept, dropped = approve_lines(home, uid, rows)
+        kept, dropped = approve_lines(home, uid, rows, name=name)
         if not dropped and kept == rows:
             continue
         with db:
@@ -371,18 +460,20 @@ def review_transcripts(home, db):
             db.executemany("INSERT OR REPLACE INTO lines VALUES(?,?,?,?,?,?,?,?,?)", kept)
             # Remove a stale copy before committing. A missing file is recoverable.
             (home / "transcripts" / (uid + ".md")).unlink(missing_ok=True)
-        transcript(home, db, uid)
+        transcript(home, db, uid, title=title)
 
 
 def process(
-    db, home, row, media, listener, config, automatic=False, service=None, state=None
+    db, home, row, media, listener, config, automatic=False, service=None, state=None,
+    name=NAME, title="Just Press Record",
 ):
     uid, file, stamp, duration, progress, scene = row
     file = Path(file)
     if not file.is_file() or file.is_symlink() or digest(file) != uid:
         raise RuntimeError("archive_mismatch")
+    sidecar = read_watch_sidecar(file)
     while progress < duration:
-        if stopped(home, automatic):
+        if stopped(home, automatic, name=name):
             raise RuntimeError("paused")
         start = max(0, progress - 60)
         end = min(duration, start + (WINDOWS[scene] if progress else 600))
@@ -402,7 +493,7 @@ def process(
             if abs(rendered - (end - start) / speed) > 0.3:
                 raise RuntimeError("render_range")
             for attempt in range(3):
-                if stopped(home, automatic):
+                if stopped(home, automatic, name=name):
                     raise RuntimeError("paused")
                 try:
                     extra = {}
@@ -431,7 +522,7 @@ def process(
                         "memory_revoked",
                     }:
                         raise
-        if stopped(home, automatic):
+        if stopped(home, automatic, name=name):
             raise RuntimeError("paused")
         if service is not None and not service.allowed():
             raise RuntimeError("memory_revoked")
@@ -454,14 +545,16 @@ def process(
                 key = hashlib.sha256(
                     f"{uid}/{a}/{b}/{text}/{line['speaker']}".encode()
                 ).hexdigest()
+                wall_ts = map_audio_offset_to_wall_ms(sidecar, stamp, a) if (sidecar or stamp) else None
+                wall_end_ts = map_audio_offset_to_wall_ms(sidecar, stamp, b) if (sidecar or stamp) else None
                 candidates.append((
                     key, uid,
-                    stamp + round(1000 * a) if stamp else None,
-                    stamp + round(1000 * b) if stamp else None,
+                    wall_ts,
+                    wall_end_ts,
                     a, b, line["speaker"], line["kind"], text,
                 ))
-            kept, dropped = approve_lines(home, uid, candidates)
-            if stopped(home, automatic):
+            kept, dropped = approve_lines(home, uid, candidates, name=name)
+            if stopped(home, automatic, name=name):
                 raise RuntimeError("paused")
             if service is not None and not service.allowed():
                 raise RuntimeError("memory_revoked")
@@ -490,13 +583,13 @@ def process(
             service.deliver(db, state)
         if state is not None:
             # Publish committed work only, even during long recordings.
-            update_counts(db, state)
+            update_counts(db, state, home=home)
             write(home / "status.json", state)
         progress, scene = end, next_scene
-    transcript(home, db, uid)
+    transcript(home, db, uid, title=title)
 
 
-def transcript(home, db, uid):
+def transcript(home, db, uid, title="Just Press Record"):
     name, stamp, basis, duration = db.execute(
         "SELECT source,stamp,basis,duration FROM recordings WHERE id=?", (uid,)
     ).fetchone()
@@ -509,7 +602,7 @@ def transcript(home, db, uid):
         )
 
     rows = [
-        f"# Just Press Record · {fmt(stamp)}",
+        f"# {title} · {fmt(stamp)}",
         f"来源 {Path(name).name} · {duration:.1f} 秒 · {basis}",
         f"本地原件 [打开录音](../originals/{uid}{Path(name).suffix.lower()})",
         "逐句时间为模型估计。暂停录音期间的时间可能无法还原。",
@@ -531,7 +624,10 @@ def transcript(home, db, uid):
         os.replace(f, out / (uid + ".md"))
 
 
-def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None):
+def sync(
+    home=HOME, media=native, listener=listen, automatic=False, bridge=None,
+    name=NAME, title="Just Press Record",
+):
     config = read(home / "settings.json")
     if not config:
         raise RuntimeError("not_bound")
@@ -578,20 +674,20 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
             state["errors"][code] = state["errors"].get(code, 0) + 1
 
         try:
-            if stopped(home, automatic):
+            if stopped(home, automatic, name=name):
                 raise RuntimeError("paused")
             with contextlib.closing(
                 sqlite3.connect(home / "events.sqlite3", timeout=15)
             ) as db:
                 db.execute("PRAGMA secure_delete=ON")
                 db.executescript(SCHEMA)
-                review_transcripts(home, db)
+                review_transcripts(home, db, name=name, title=title)
                 service = None
                 if full:
 
                     def allowed():
                         return (
-                            not stopped(home, automatic)
+                            not stopped(home, automatic, name=name)
                             and read(home / "settings.json") == config
                         )
 
@@ -604,7 +700,7 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                     with db:
                         db.execute("DELETE FROM memory_queue")
                 for f in files(Path(config["folder"])):
-                    if stopped(home, automatic):
+                    if stopped(home, automatic, name=name):
                         raise RuntimeError("paused")
                     try:
                         state["scanned"] += 1
@@ -644,7 +740,7 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                 pending = db.execute(
                     "SELECT id,archive,stamp,duration,progress,scene FROM recordings WHERE done=0 ORDER BY stamp"
                 ).fetchall()
-                update_counts(db, state)
+                update_counts(db, state, home=home)
                 write(home / "status.json", state)
                 for row in pending:
                     if db.execute(
@@ -663,6 +759,8 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                             automatic,
                             service,
                             state,
+                            name=name,
+                            title=title,
                         )
                     except filter_gate.FilterUnavailableError:
                         raise
@@ -700,8 +798,8 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                             break
                 for (uid,) in db.execute("SELECT id FROM recordings WHERE done=1"):
                     if not (home / "transcripts" / (uid + ".md")).exists():
-                        transcript(home, db, uid)
-                update_counts(db, state)
+                        transcript(home, db, uid, title=title)
+                update_counts(db, state, home=home)
         except filter_gate.FilterUnavailableError as exc:
             error(exc)
             raise
@@ -723,12 +821,14 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                     state.pop("last_partial", None)
             write(home / "status.json", state)
         if not state["errors"] and not state["paused"]:
-            filter_gate.after_sync(NAME, records=state.get("lines", 0))
+            filter_gate.after_sync(name, records=state.get("lines", 0))
         return state
 
 
-def main(argv):
-    parser = argparse.ArgumentParser(prog="jarvis-connect just-press-record")
+def main(argv, *, name=NAME, home=None, default_folder=None, title="Just Press Record"):
+    home = HOME if home is None else home
+    default_folder = DEFAULT if default_folder is None else default_folder
+    parser = argparse.ArgumentParser(prog=f"jarvis-connect {name}")
     parser.add_argument("action", choices=["probe", "status", "sync", "connect"])
     parser.add_argument("--folder", type=Path)
     parser.add_argument("--confirm-audio", action="store_true")
@@ -741,11 +841,11 @@ def main(argv):
     a = parser.parse_args(argv)
     try:
         if a.action == "status":
-            obj = read(HOME / "status.json")
+            obj = read(home / "status.json")
         elif a.action == "probe":
-            binding = HOME / "settings.json"
+            binding = home / "settings.json"
             target = a.folder or (
-                Path(read(binding)["folder"]) if binding.exists() else DEFAULT
+                Path(read(binding)["folder"]) if binding.exists() else default_folder
             )
             obj = {"available": sum(1 for _ in files(target))}
         elif a.action == "connect":
@@ -753,16 +853,21 @@ def main(argv):
                 raise RuntimeError("confirmation_required")
             notes = a.speaker_notes
             if notes is None:
-                notes = read(HOME / "settings.json").get("notes", "")
+                notes = read(home / "settings.json").get("notes", "")
             obj = configure(
-                a.folder or DEFAULT,
+                a.folder or default_folder,
+                home=home,
                 notes=notes,
                 memory=a.memory_hints,
                 full_memory=a.full_memory,
             )
         else:
             obj = sync(
-                automatic=a.automatic, bridge=desktop if a.memory_service else None
+                home=home,
+                automatic=a.automatic,
+                bridge=desktop if a.memory_service else None,
+                name=name,
+                title=title,
             )
         print(json.dumps(obj))
         return int(bool(obj.get("errors")))

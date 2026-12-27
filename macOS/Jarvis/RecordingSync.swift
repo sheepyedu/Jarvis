@@ -3,13 +3,28 @@ import SwiftUI
 
 /// Separate from the fast source refresh. One long recording must not block other sources.
 @MainActor final class RecordingSync: ObservableObject {
-    static let shared = RecordingSync()
-    static let id = "just-press-record"
+    static let shared = RecordingSync(sourceID: id)
+    static let pulse = RecordingSync(sourceID: pulseID)
+    nonisolated static let id = "just-press-record"
+    nonisolated static let pulseID = "jarvis-pulse"
+    nonisolated static let allIDs: Set<String> = [id, pulseID]
+    nonisolated static func isRecordingSource(_ sourceID: String) -> Bool { allIDs.contains(sourceID) }
+    static func worker(for sourceID: String) -> RecordingSync {
+        sourceID == pulseID ? pulse : shared
+    }
+
+    let sourceID: String
+    var directory: URL { ConnectorBridge.home.appendingPathComponent(sourceID) }
     static let directory = ConnectorBridge.home.appendingPathComponent(id)
     @Published private(set) var busy = false
     @Published private(set) var failed = false
     @Published private(set) var missingClient = false
     private var started = Date.distantPast
+
+    init(sourceID: String = RecordingSync.id) {
+        self.sourceID = sourceID
+    }
+
     static func hasStarted(_ root: URL = ConnectorBridge.home) -> Bool {
         let file = root.appendingPathComponent("dreaming/initial-v1.json")
         struct Progress: Decodable { let status: String }
@@ -22,17 +37,17 @@ import SwiftUI
     }
 
     var status: [String: Any] {
-        ConnectorBridge.statusFile(Self.directory.appendingPathComponent("status.json"))
+        ConnectorBridge.statusFile(directory.appendingPathComponent("status.json"))
     }
-    static func fullMemory(_ root: URL = ConnectorBridge.home) -> Bool {
-        ConnectorBridge.statusFile(root.appendingPathComponent(id + "/settings.json"))["memoryAccess"] as? String
+    static func fullMemory(_ root: URL = ConnectorBridge.home, sourceID: String = id) -> Bool {
+        ConnectorBridge.statusFile(root.appendingPathComponent(sourceID + "/settings.json"))["memoryAccess"] as? String
             == "full"
     }
 
     /// A previous spelling-only grant never becomes an edit grant on upgrade.
     func setMemory(_ enabled: Bool, hub: ConnectorHub) {
         do {
-            let url = hub.root.appendingPathComponent(Self.id + "/settings.json")
+            let url = hub.root.appendingPathComponent(sourceID + "/settings.json")
             let data = try LocalConnector.read(url, max: 64 * 1024)
             guard var config = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                 config["folder"] is String
@@ -47,12 +62,12 @@ import SwiftUI
         } catch { failed = true }
     }
     func tick(hub: ConnectorHub, app: JarvisStore) {
-        guard let item = hub.items.first(where: { $0.id == Self.id }), item.timed, !busy,
-            Self.fullMemory(hub.root) || Self.hasStarted(hub.root)
+        guard let item = hub.items.first(where: { $0.id == sourceID }), item.timed, !busy,
+            Self.fullMemory(hub.root, sourceID: sourceID) || Self.hasStarted(hub.root)
         else { return }
         let report = status
-        let receipt = RecordingReceipt(report, folder: Self.directory)
-        guard !receipt.running, !FileManager.default.fileExists(atPath: Self.directory.appendingPathComponent("disabled").path)
+        let receipt = RecordingReceipt(report, folder: directory)
+        guard !receipt.running, !FileManager.default.fileExists(atPath: directory.appendingPathComponent("disabled").path)
         else { return }
         let saved = ConnectorBridge.timestamp(report["time"]) ?? .distantPast
         let last = max(saved, started)
@@ -67,10 +82,10 @@ import SwiftUI
         fullMemory: Bool = false
     ) {
         guard !busy, let executable = Bundle.main.executableURL, ConnectorRuntime.installed,
-            let item = hub.items.first(where: { $0.id == Self.id }), item.selected, !item.paused,
+            let item = hub.items.first(where: { $0.id == sourceID }), item.selected, !item.paused,
             item.connected || connect
         else { return }
-        let useMemory = connect ? fullMemory : Self.fullMemory(hub.root)
+        let useMemory = connect ? fullMemory : Self.fullMemory(hub.root, sourceID: sourceID)
         let canListen = useMemory || Self.hasStarted(hub.root)
         guard connect || canListen else { return }
         missingClient = canListen && WorkBridge.resolve("codex") == nil
@@ -81,12 +96,13 @@ import SwiftUI
         busy = true
         failed = false
         started = canListen ? Date() : .distantPast
+        let cliSource = sourceID
         Task {
             func command(_ args: [String], memory: RecordingMemory? = nil) async -> Bool {
                 await Task.detached(priority: .utility) {
                     let proc = Process()
                     proc.executableURL = executable
-                    proc.arguments = ["--connector", "--cli", "just-press-record"] + args
+                    proc.arguments = ["--connector", "--cli", cliSource] + args
                     proc.standardError = FileHandle.nullDevice
                     if let memory { return await memory.run(proc) }
                     proc.standardInput = FileHandle.nullDevice
@@ -103,7 +119,7 @@ import SwiftUI
             if result && canListen {
                 let args = ["sync"] + (automatic ? ["--automatic"] : [])
                 if useMemory {
-                    if let service = try? RecordingMemory(app: app) {
+                    if let service = try? RecordingMemory(app: app, sourceID: cliSource) {
                         result = await command(args + ["--memory-service"], memory: service)
                     } else {
                         result = false
@@ -121,7 +137,7 @@ import SwiftUI
 
 struct RecordingControls<Leading: View>: View {
     @EnvironmentObject var app: JarvisStore
-    @ObservedObject private var worker = RecordingSync.shared
+    @ObservedObject private var worker: RecordingSync
     let hub: ConnectorHub
     let item: ConnectorInfo
     @ViewBuilder let leading: () -> Leading
@@ -129,7 +145,13 @@ struct RecordingControls<Leading: View>: View {
     @State private var folder: URL?
     @State private var newConnectionMemory = true
     @State private var confirmMemory = false
-    private var full: Bool { item.connected ? RecordingSync.fullMemory(hub.root) : newConnectionMemory }
+    init(hub: ConnectorHub, item: ConnectorInfo, @ViewBuilder leading: @escaping () -> Leading) {
+        self.hub = hub
+        self.item = item
+        self.leading = leading
+        _worker = ObservedObject(wrappedValue: RecordingSync.worker(for: item.id))
+    }
+    private var full: Bool { item.connected ? RecordingSync.fullMemory(hub.root, sourceID: item.id) : newConnectionMemory }
     private var ready: Bool { full || RecordingSync.hasStarted(hub.root) }
     private var accessInfo: String {
         app.t(
@@ -160,7 +182,7 @@ struct RecordingControls<Leading: View>: View {
                             horizontal: false, vertical: true)
                     } else if item.connected
                         && ConnectorBridge.statusFile(
-                            hub.root.appendingPathComponent(RecordingSync.id + "/settings.json"))["memoryHints"]
+                            hub.root.appendingPathComponent(item.id + "/settings.json"))["memoryHints"]
                             as? Bool == true
                     {
                         Text(app.t("保留此前的非私密术语辅助授权。", "Your earlier non-private spelling grant remains active."))
@@ -208,7 +230,10 @@ struct RecordingControls<Leading: View>: View {
                     "Only the folder is connected now. Transcription can run alongside First Dream once it starts.\n"
                 )
             let access = full ? accessInfo + "\n" : ""
-            let path = folder?.path ?? "iCloud Drive / Just Press Record"
+            let defaultLabel = item.id == RecordingSync.pulseID
+                ? "iCloud Drive / Jarvis Pulse / Recordings"
+                : "iCloud Drive / Just Press Record"
+            let path = folder?.path ?? defaultLabel
             let message = app.t(
                 "读取此目录已有和新增的录音，保留本地原件，通过已登录的 Codex 将音频发送至 Astra 6.3。可能消耗额度。请确认有权处理这些录音。更换目录会保留历史归档。",
                 "Keep local copies and send existing and new recordings to Astra 6.3 via your signed-in Codex account. Usage may apply. Confirm permission to process these recordings. Changing folders keeps prior archives."
@@ -264,14 +289,17 @@ struct RecordingControls<Leading: View>: View {
 
 struct RecordingSummary: View {
     @EnvironmentObject var app: JarvisStore
-    @ObservedObject private var worker = RecordingSync.shared
+    @ObservedObject private var worker: RecordingSync
+    init(sourceID: String = RecordingSync.id) {
+        _worker = ObservedObject(wrappedValue: RecordingSync.worker(for: sourceID))
+    }
     var body: some View {
         TimelineView(.periodic(from: .now, by: worker.busy ? 5 : 60)) { _ in
             summary(worker.status)
         }
     }
     @ViewBuilder private func summary(_ info: [String: Any]) -> some View {
-        let receipt = RecordingReceipt(info, folder: RecordingSync.directory)
+        let receipt = RecordingReceipt(info, folder: worker.directory)
         let total = info["files"] as? Int ?? 0
         let count = info["completed"] as? Int ?? 0
         let lines = info["lines"] as? Int ?? 0
@@ -284,52 +312,67 @@ struct RecordingSummary: View {
         let segments = info["segments"] as? Int ?? 0
         let progress = receipt.running || worker.busy ? app.t("转写中", "Transcribing")
             : receipt.interrupted ? app.t("进度已保存", "Progress saved") : app.t("已听取", "Processed")
-        HStack {
-            Text(
-                app.t(
-                    "\(progress) · \(count)/\(total) 份 · \(segments) 段 · \(lines) 句",
-                    "\(progress) · \(count)/\(total) files · \(segments) clips · \(lines) lines")
-            )
-            .monospacedDigit()
-            Spacer()
-            Button(app.t("逐字稿", "Transcripts")) { open("transcripts") }
-            Button(app.t("原始录音", "Originals")) { open("originals") }
-        }.font(.caption).buttonStyle(.link)
-        if waiting + undated > 0 {
-            Text(app.t("等待下载或写入 \(waiting) 份 · 时间未知 \(undated) 份",
-                       "Waiting for download or save \(waiting) · Undated \(undated)"))
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        if created + updated + skipped > 0 {
-            Text(
-                app.t(
-                    "本次录音记忆 · 新增 \(created) · 修改 \(updated) · 未采用 \(skipped)",
-                    "Recording memories · \(created) added · \(updated) updated · \(skipped) skipped")
-            ).font(.caption).foregroundStyle(.secondary)
-            if let unmatched = info["memory_quote_mismatch"] as? Int, unmatched > 0 {
-                Text(app.t(
-                    "其中 \(unmatched) 条未在本段逐字稿中匹配到原话，已保留逐字稿。",
-                    "\(unmatched) proposed changes had no matching quote. The transcript is saved."
-                )).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(
+                    app.t(
+                        "\(progress) · \(count)/\(total) 份 · \(segments) 段 · \(lines) 句",
+                        "\(progress) · \(count)/\(total) files · \(segments) clips · \(lines) lines")
+                )
+                .monospacedDigit()
+                Spacer()
+                Button(app.t("逐字稿", "Transcripts")) { open("transcripts") }
+                Button(app.t("原始录音", "Originals")) { open("originals") }
+            }.font(.caption).buttonStyle(.link)
+            if waiting + undated > 0 {
+                Text(app.t("等待下载或写入 \(waiting) 份 · 时间未知 \(undated) 份",
+                           "Waiting for download or save \(waiting) · Undated \(undated)"))
+                    .font(.caption).foregroundStyle(.secondary)
             }
-        }
-        Text(
-            app.t(
-                "暂停后保留原件和逐字稿，停止发送新片段。",
-                "Switching off stops new segments and keeps originals and transcripts.")
-        )
-        .font(.caption).foregroundStyle(.secondary)
-        if let skipped = info["incomplete"] as? Int, skipped > 0 {
-            Label(
+            if let monitored = info["watch_monitored_sec"] as? Double,
+               let kept = info["watch_kept_sec"] as? Double,
+               monitored > 1 {
+                let saved = Int((max(0, min(1, 1.0 - kept / monitored)) * 100.0).rounded())
+                let watchClips = info["watch_clips"] as? Int ?? 0
+                Text(
+                    app.t(
+                        "Jarvis Pulse 人声过滤 · \(watchClips) 段 · 监听 \(Int((monitored / 60).rounded())) 分钟 → 仅处理 \(Int((kept / 60).rounded())) 分钟（省 \(saved)%）",
+                        "Jarvis Pulse speech filter · \(watchClips) clips · \(Int((monitored / 60).rounded()))m → \(Int((kept / 60).rounded()))m (-\(saved)%)"
+                    )
+                )
+                .font(.caption).foregroundStyle(.teal)
+            }
+            if created + updated + skipped > 0 {
+                Text(
+                    app.t(
+                        "本次录音记忆 · 新增 \(created) · 修改 \(updated) · 未采用 \(skipped)",
+                        "Recording memories · \(created) added · \(updated) updated · \(skipped) skipped")
+                ).font(.caption).foregroundStyle(.secondary)
+                if let unmatched = info["memory_quote_mismatch"] as? Int, unmatched > 0 {
+                    Text(app.t(
+                        "其中 \(unmatched) 条未在本段逐字稿中匹配到原话，已保留逐字稿。",
+                        "\(unmatched) proposed changes had no matching quote. The transcript is saved."
+                    )).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(
                 app.t(
-                    "\(skipped) 份录音文件不完整，已保留原件。文件更新后会自动复查，也可点「立即同步」重试。",
-                    "Skipped \(skipped) incomplete recordings. Originals are intact. Changed files will be checked again."
-                ), systemImage: "exclamationmark.triangle"
+                    "暂停后保留原件和逐字稿，停止发送新片段。",
+                    "Switching off stops new segments and keeps originals and transcripts.")
             )
-            .font(.caption).foregroundStyle(.orange)
-        }
-        if !errors.isEmpty {
-            Text(diagnosis(errors) + " · " + errors).font(.caption).foregroundStyle(.orange)
+            .font(.caption).foregroundStyle(.secondary)
+            if let skipped = info["incomplete"] as? Int, skipped > 0 {
+                Label(
+                    app.t(
+                        "\(skipped) 份录音文件不完整，已保留原件。文件更新后会自动复查，也可点「立即同步」重试。",
+                        "Skipped \(skipped) incomplete recordings. Originals are intact. Changed files will be checked again."
+                    ), systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption).foregroundStyle(.orange)
+            }
+            if !errors.isEmpty {
+                Text(diagnosis(errors) + " · " + errors).font(.caption).foregroundStyle(.orange)
+            }
         }
     }
     private func diagnosis(_ errors: String) -> String {
@@ -356,7 +399,7 @@ struct RecordingSummary: View {
         return app.t("部分录音未完成，请检查后重试。", "Some recordings were not processed. Check and retry.")
     }
     private func open(_ name: String) {
-        let url = RecordingSync.directory.appendingPathComponent(name)
-        NSWorkspace.shared.open(FileManager.default.fileExists(atPath: url.path) ? url : RecordingSync.directory)
+        let url = worker.directory.appendingPathComponent(name)
+        NSWorkspace.shared.open(FileManager.default.fileExists(atPath: url.path) ? url : worker.directory)
     }
 }

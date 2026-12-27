@@ -7,11 +7,11 @@
 
 ## What to do
 
-1. In Jarvis, open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint, set CODEX_HOME, enable Allow SSH connections to this host and save.
+1. In Jarvis, open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint and enable Sync remote Codex.
 
-2. In Jarvis, open Connectors → Remote Codex, find the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`).
+2. In Jarvis, open Connectors → Remote Codex, select the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`).
 
-3. In Jarvis, click Probe next to the host to enable this source and check the directory, then click Sync. When the local privacy filter is enabled, content is filtered before storage.
+3. In Jarvis, click Probe folder to verify the resolved directory and readable session count, then click Sync now. When the local privacy filter is enabled, content is filtered before storage.
 
 4. In Jarvis, return to Home and search remote discussions by project, date or topic. Fetch referenced remote files only when you explicitly request them.
 

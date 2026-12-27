@@ -106,6 +106,7 @@ struct VoiceOptionLabels: PreferenceKey {
                 fflush(stdout)
             }
         }
+        try await localHandoff(root)
         try await continuation(root)
         if let path = ProcessInfo.processInfo.environment["JARVIS_VOICE_REPLAY"] {
             try await replayBarge(root, URL(fileURLWithPath: path))
@@ -247,7 +248,8 @@ struct VoiceOptionLabels: PreferenceKey {
                     voice.receiveFixture(["type": "final", "text": "嗯"])
                     try require(voice.turnChatID == id && voice.liveChat != nil, "local noise does not interrupt")
                     // Explicit user interrupt (hand button or vocal stop) interrupts cleanly.
-                    voice.receiveFixture(["type": "final", "text": "停一下"])
+                    voice.receiveFixture(["type": "pcm", "id": token, "pcm": "AAA="])
+                    voice.receiveFixture(["type": "final", "text": "请停一下。"])
                     voice.receiveFixture(["type": "finished", "id": token])
                 } else {
                     voice.receiveFixture(["type": "speech"])
@@ -338,6 +340,96 @@ struct VoiceOptionLabels: PreferenceKey {
             app.cancel()
             try require(voice.turnChatID == nil && !voice.finishingInChat, "explicit stop still cancels")
         }
+    }
+
+    static func localHandoff(_ root: URL) async throws {
+        for command in ["停", "请停止", "停止。", "请停一下", "请暂停", "等等", "Please hold on!", "STOP"] {
+            try require(HomeVoiceController.fixtureStopCommand(command), "missing stop command")
+        }
+        for other in ["听", "听一下", "请停止同步", "等等我再说", "stopwatch", "stop the server", "嗯"] {
+            try require(!HomeVoiceController.fixtureStopCommand(other), "overbroad stop command")
+        }
+        let folder = root.appendingPathComponent("VoiceHandoff")
+        let app = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
+        try require(memory.add(title: "本周进度", body: "SYNTHETIC_MEMORY LIME76"), "fixture memory")
+        app.assistantLibrary = memory
+        app.account = WorkAccount(signedIn: true)
+        app.homeAccess = .memory
+        let voice = app.voice
+        try voice.openFixture(app: app, memory: memory, engine: .local)
+        defer { voice.cancel() }
+        for (index, result) in ["", "嗯", "请暂停", "mute"].enumerated() {
+            let other = UUID()
+            if index == 3 { app.pending = other }
+            voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
+            try await wait("completed answer before local barge-in") { voice.fixtureReplyReady }
+            let token = voice.fixtureTurn
+            let packet: WorkBridge.Dict = ["type":"pcm","id":token,"pcm":"AAA="]
+            voice.receiveFixture(packet)
+            voice.receiveFixture(["type":"finished","id":token])
+            let earlier = UUID().uuidString
+            voice.receiveFixture(["type":"partial","text":"请停止","playback_id":earlier])
+            voice.receiveFixture(["type":"final","text":"请停止","playback_id":earlier,"interruption":true])
+            try require(voice.phase == .speaking && voice.fixtureTurn == token &&
+                        voice.liveUserTranscript.isEmpty, "late stop cancelled the next turn")
+            for word in ["请", "听。", "uh"] {
+                voice.receiveFixture(["type":"partial","text":word])
+                try require(voice.phase == .speaking && voice.fixtureTurn == token, "single syllable stopped playback")
+            }
+            voice.receiveFixture(["type":"partial","text":"请暂"])
+            try require(voice.liveUserTranscript == "请暂" && voice.phase == .listening &&
+                        voice.turnChatID == nil && voice.fixtureTurn != token, "partial depends on missing drain")
+            voice.receiveFixture(packet)
+            voice.receiveFixture(["type":"finished","id":token])
+            if result == "mute" {
+                voice.toggleMute()
+                voice.receiveFixture(["type":"final", "text":"muted final"])
+                voice.toggleMute()
+            } else {
+                voice.receiveFixture(["type":result.isEmpty ? "partial":"final", "text":result])
+            }
+            voice.receiveFixture(["type":"final","text":"请停止。","playback_id":token,"interruption":true])
+            try require(voice.active && voice.phase == .listening && voice.liveChat == nil &&
+                        voice.liveUserTranscript.isEmpty && app.activeChat?.entries.count == (index + 1) * 2,
+                        "late reply, recognition withdrawal or mute reopened a completed turn")
+            try require(index == 3 ? app.pending == other : app.pending == nil, "wrong pending owner")
+        }
+        app.pending = nil
+        voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
+        try require(voice.phase == .thinking && app.pending == app.chatID, "thinking without audio")
+        voice.receiveFixture(["type":"final", "text":"请停止。"])
+        try require(app.pending == nil && voice.active && voice.turnChatID == nil &&
+                    app.activeChat?.entries.last?.interrupted == true, "explicit stop before playback")
+        let settings = VoiceSettings.shared
+        let original = settings.inputDeviceUID
+        let originalOutput = settings.outputDeviceUID
+        defer {
+            settings.inputDeviceUID = original
+            settings.outputDeviceUID = originalOutput
+            settings.refreshDevices()
+        }
+        voice.observeFixtureDevices()
+        func fake(_ id: UInt32, _ isDefault: Bool) -> VoiceAudioDevice {
+            VoiceAudioDevice(id: "test-\(id)", deviceID: id, name: "Test", isDefault: isDefault)
+        }
+        settings.inputDeviceUID = "test-101"
+        settings.outputDeviceUID = "test-102"
+        settings.applyDevices(inputs: [fake(101,true),fake(201,false)], outputs: [fake(102,true),fake(202,false)])
+        try require(voice.fixtureRouteIDs == [101,102,101,102], "initial explicit default pair")
+        settings.applyDevices(inputs: [fake(101,false),fake(201,true)], outputs: [fake(102,false),fake(202,true)])
+        try require(voice.fixtureRouteIDs == [101,102,201,202], "explicit pair retained when default moves")
+        settings.outputDeviceUID = ""
+        settings.inputDeviceUID = "synthetic-missing-input"
+        try await wait("missing explicit device suspended") { voice.fixtureWaitingForDevice }
+        settings.inputDeviceUID = ""
+        try await wait("transient recovery") { !voice.fixtureWaitingForDevice }
+        try require(voice.active, "temporary device loss ended a call")
+        settings.inputDeviceUID = "synthetic-missing-input"
+        try await wait("persistent device loss") { !voice.active }
+        guard case .error = voice.phase else { throw Failure.check("missing device did not fail closed") }
+        voice.stop()
+        print("PASS local playback handoff, recognition withdrawal, muted and stale packets, ownership and device loss")
     }
 
     static func continuation(_ root: URL) async throws {

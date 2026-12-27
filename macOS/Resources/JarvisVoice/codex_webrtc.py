@@ -1,6 +1,7 @@
 """Jarvis Home Codex v3 bridge. No local sockets, transcripts on disk or credential logging."""
 import argparse
 from array import array
+from collections import deque, OrderedDict
 import asyncio
 import base64
 import contextlib
@@ -32,6 +33,44 @@ def loud(pcm, threshold):
     return sum(v*v for v in array("h", pcm)) > threshold * threshold * (len(pcm) // 2)
 
 
+def speech_frame(samples, energy):
+    """Reject narrow beeps, impulses and broadband noise in a 20 ms window.
+
+    A gate for *local playback only*. Never modify the upstream microphone.
+    A sinusoid satisfies x[n-4]+x[n+4] = k*x[n] even when its phase changes
+    between windows. Measure the prediction residual instead of assuming pitch.
+    """
+    if energy < 135**2 * len(samples):
+        return False
+    # Voice has correlated adjacent samples. Reject DC, uncorrelated noise and
+    # ultrasonic interference before spending time on the narrow-band check.
+    diff = sum((a-b)*(a-b) for a,b in zip(samples, samples[1:]))
+    if not .0003 * energy < diff < .85 * energy:
+        return False
+    if max(sum(x*x for x in samples[i:i+120]) for i in range(0, 480, 120)) > energy * .72:
+        return False
+    cross = power = mid = 0
+    for x, y, z in zip(samples, samples[4:], samples[8:]):
+        pair = x + z
+        cross += pair*y
+        power += pair*pair
+        mid += y*y
+    return mid > 0 and power - cross*cross/mid > energy * .0005
+
+
+class RecentIDs(OrderedDict):
+    """Per-call replay window. Retain opaque identifiers, never text."""
+
+    def add(self, key):
+        self[key] = None
+        if len(self) > 4096:
+            self.popitem(last=False)
+
+
+def identifier(value):
+    return isinstance(value, str) and 0 < len(value) <= 256
+
+
 class DuplexGate:
     """24 kHz mono after echo removal. Gate playback only; never gate outgoing RTP."""
     def __init__(self):
@@ -41,12 +80,34 @@ class DuplexGate:
         self.speaking = self.playing = self.closed = self.new_input = False
         self.resume_after = 0
         self.turns = self.fresh_audio = False
+        self.seen = RecentIDs()
+        self.assistant_ids = False
+        self.latest_user = self.paired_user = self.early_assistant = None
+        self.pending_user = False
+        self.pending_answer = False
+        self.held = deque()
+        self.held_bytes = self.held_voice = 0
 
-    def silence(self, now):
-        self.playing = self.new_input = self.fresh_audio = False
-        self.closed = True
-        self.last_audio = now
-        self.resume_after = now + .22
+    def clear_held(self):
+        self.held.clear()
+        self.held_bytes = self.held_voice = 0
+
+    def silence(self, now, media_turn_id=None):
+        if not self.closed:
+            self.playing = self.fresh_audio = self.pending_answer = False
+            self.new_input = self.pending_user and self.assistant_ids
+            self.closed = True
+            self.last_audio = now
+            self.resume_after = now + .22
+            self.overlap = 0
+            self.clear_held()
+        # Swift may observe user/done *after* both new IDs have arrived.
+        # Only the latest user ID can claim a pre-existing pair. A duplicate
+        # hush may supply the missing ID but must not reset a valid boundary.
+        if identifier(media_turn_id) and media_turn_id == self.latest_user:
+            self.new_input = True
+            if media_turn_id == self.paired_user:
+                self.pending_answer = self.fresh_audio = True
 
     def mute(self):
         self.partial.clear()
@@ -55,24 +116,31 @@ class DuplexGate:
         self.last_voice = float("-inf")
 
     def listen(self, pcm, now):
-        # CoreAudio callback sizes vary with the device. Count 20 ms windows,
-        # not callbacks, and allow gaps between syllables but reject short clicks.
-        if now - self.last_voice > .30:
-            self.hot = self.overlap = 0
-            self.speaking = False
+        # Count 20 ms windows, not device callbacks. Keep the end of each
+        # window on the capture timeline when a callback bundles many frames.
         self.partial.extend(pcm)
         while len(self.partial) >= 960:
-            chunk = self.partial[:960]
+            chunk = array("h", self.partial[:960])
             del self.partial[:960]
-            self.hot = ((self.hot << 1) | int(loud(chunk, 380))) & 0x1ff
-            if self.hot & 1 or (self.speaking and loud(chunk, 230)):
-                self.last_voice = now
+            at = now - len(self.partial)/48000
+            if at - self.last_voice > .30:
+                self.hot = self.overlap = 0
+                self.speaking = False
+            energy = sum(x*x for x in chunk)
+            speech = speech_frame(chunk, energy)
+            # Hold soft syllables only after two speech-like packets.
+            voiced = speech and ((self.hot & 3) == 3 or energy > 230**2 * len(chunk))
+            self.hot = ((self.hot << 1) | voiced) & 0x1ff
+            if voiced or (self.speaking and speech):
+                self.last_voice = at
             if not self.speaking and self.hot.bit_count() >= 6:
                 self.speaking = True
                 emit("speech")
-            # Either side may have started first. Check overlap on every packet.
-            if not self.closed and (self.playing or now - self.last_audio < .42):
-                self.overlap = ((self.overlap << 1) | (self.hot & 1)) & 0x1ff
+            # Before the first playback acknowledgement (or without one),
+            # recent *audible* RTP is evidence of overlap. Do not count the
+            # entire end-of-utterance hangover as playback.
+            if not self.closed and (self.playing or at - self.last_audio < .080):
+                self.overlap = ((self.overlap << 1) | voiced) & 0x1ff
                 if self.overlap.bit_count() >= 6:
                     self.silence(now)
                     emit("barge")
@@ -80,38 +148,109 @@ class DuplexGate:
                 self.overlap = 0
 
     def remote(self, packet):
-        # The v3 data channel can confirm a new turn before stdio transcript/done.
-        # Never interpret an assistant transcript as a request to cancel an RPC.
+        # Audio and data are independent streams. Pair two *new* identities
+        # even if the assistant arrives first. Never accept a replayed ID.
         kind = packet.get("type")
-        if kind == "turn.created":
+        if kind in ("turn.created", "turn.done"):
+            turn = packet.get("turn") or {}
+            if not isinstance(turn, dict):
+                return
+            role, key = turn.get("role"), turn.get("id")
+            if role not in ("user", "assistant") or not identifier(key) or key in self.seen:
+                return
+            self.seen.add(key)
             self.turns = True
-            if self.closed and (packet.get("turn") or {}).get("role") == "user":
-                self.new_input = True
-        if self.new_input and (kind == "output_transcript.added" or (
-                kind == "turn.created" and (packet.get("turn") or {}).get("role") == "assistant")):
+            if role == "user":
+                self.latest_user = key
+                self.paired_user = self.early_assistant = None
+                self.pending_user = True
+                if self.closed:
+                    self.new_input = True
+            else:
+                if self.pending_user:
+                    self.paired_user = self.latest_user
+                    self.early_assistant = (key if self.assistant_ids and kind == "turn.created"
+                                            and not turn.get("transcript") else None)
+                self.assistant_ids = True
+                self.pending_user = False
+                if self.closed:
+                    self.pending_answer = True
+        elif kind == "output_transcript.added":
+            # Unnumbered hints are only authoritative on transports without
+            # assistant turn IDs, after a confirmed new user.
+            key = packet.get("turn_id")
+            if key is not None:
+                if not identifier(key) or key in self.seen:
+                    return
+                self.seen.add(key)
+            elif self.assistant_ids or not self.new_input:
+                return
+            self.pending_answer = self.closed
+            self.pending_user = False
+        if self.closed and self.new_input and self.pending_answer:
             self.fresh_audio = True
+            self.pending_user = False
 
     def discard(self, audible, now):
         if self.closed:
-            # Discard jitter-buffer tail, not the start of the next answer. A
-            # quiet boundary also works if the optional data events never arrive.
+            # A quiet gap alone is never permission to replay an old turn on
+            # an identified stream. Older transports may have user IDs only.
             gap = now - self.last_audio
-            boundary = self.fresh_audio or (gap >= .28 and (not self.turns or self.new_input))
-            # Recover from an unrecognized syllable without opening on a short
-            # pause in the old answer. Never bypass the minimum tail guard.
-            # A long continuously speaking *old* turn is never a new reply.
-            # Keep a bounded timeout only for transports without turn events.
-            legacy_timeout = not self.turns and now >= self.resume_after + 3
-            if now < self.resume_after or now - self.last_voice < .22 or (
-                    not boundary and gap < .85 and not legacy_timeout):
+            boundary = self.fresh_audio or (not self.assistant_ids and gap >= .28
+                                             and (not self.turns or self.new_input or not audible))
+            # Compare deadlines with a sub-sample tolerance for monotonic
+            # clocks with a large epoch. Never unmute continuous stale RTP.
+            if (not boundary or now + 1e-6 < self.resume_after
+                    or now + 1e-6 < self.last_voice + .22):
                 if audible:
                     self.last_audio = now
                 return True
-            self.closed = False
+            self.closed = self.speaking = False
+            self.hot = self.overlap = 0
+            self.new_input = self.pending_answer = self.pending_user = False
             emit("resumed")
         if audible:
             self.last_audio = now
         return False
+
+    def receive(self, pcm, audible, now):
+        """Quarantine a new burst while waiting for its turn IDs (up to 1 s).
+
+        Return None to drop/hold this frame. Never retain the original
+        continuous tail, or flush held audio on a mere timeout.
+        """
+        gap = now - self.last_audio
+        if self.held and now - self.held[0][0] > 1:
+            self.clear_held()
+        # A solitary late RTP packet followed by a long gap is a stray
+        # tail, not the onset of a later answer. Silence padding is not
+        # counted as more speech.
+        if self.held and gap >= (.10 if audible else .18) and self.held_voice < 1920:
+            self.clear_held()
+        if audible and gap >= .28:
+            self.clear_held()
+        if self.discard(audible, now):
+            # Keep brief internal pauses intact. The first 80 ms of an old
+            # continuous tail must not seed the buffer. Never buffer silence
+            # on its own, or a live mic and a speaker talking over one another.
+            start = (audible and gap + 1e-6 >= .04 and now + 1e-6 >= self.resume_after - .14
+                     and now + 1e-6 >= self.last_voice + .08)
+            if pcm and (start or self.held and gap < .28):
+                self.held.append((now, pcm))
+                self.held_bytes += len(pcm)
+                if audible:
+                    self.held_voice += len(pcm)
+                if self.held_bytes > 48000 or len(self.held) > 200:
+                    # Do not resurrect the last second of an unconfirmed
+                    # continuous old answer when a much later ID arrives.
+                    self.clear_held()
+            return None
+        if self.held:
+            if self.fresh_audio:
+                pcm = b"".join(part for _, part in self.held) + pcm
+                self.last_audio = now
+            self.clear_held()
+        return pcm
 
 
 class ProtocolError(Exception):
@@ -147,11 +286,15 @@ class Bridge:
         self.transcripts = None
         self.deferred = []
         self.transcript_timer = None
-        self.media_turn = None
-        self.completed_media = []
+        self.media_turns = {}
+        self.completed_media = RecentIDs()
+        self.delta_ids = {}
+        self.quiet = b""
+        self.resume_timer = None
+        self.hush_hint = None
         self.last_output = 0
         self.talking = False
-        self.detached = False
+        self.detached = self.muted = False
 
     def fail(self, code, detail=""):
         if not self.end.is_set():
@@ -191,32 +334,58 @@ class Bridge:
         if self.transcripts == "stdio" or kind not in ("turn.created", "turn.delta", "turn.done"):
             return
         if kind == "turn.delta":
-            if not self.media_turn or self.media_turn[0] != packet.get("turn_id"):
+            key, text = packet.get("turn_id"), packet.get("delta")
+            if not identifier(key) or not isinstance(text, str) or not text:
                 return
-            key, role = self.media_turn
-            text = packet.get("delta")
-        else:
-            turn = packet.get("turn") or {}
-            key, role, text = turn.get("id"), turn.get("role"), turn.get("transcript")
-            if not key or role not in ("user", "assistant") or key in self.completed_media:
+            role = next((r for r, active in self.media_turns.items() if active == key), None)
+            if not role:
                 return
-            if not isinstance(text, str):
-                return
-            self.transcripts = "media"
-            if self.transcript_timer:
-                self.transcript_timer.cancel()
-                self.transcript_timer = None
-                self.deferred.clear()
-            if kind == "turn.created":
-                if self.media_turn == (key, role):
+            # Repeated words are legitimate. Only deduplicate deltas when
+            # the transport actually provides an event ID or sequence.
+            seq = packet.get("event_id", packet.get("sequence_number"))
+            if identifier(seq) or isinstance(seq, int):
+                seen = self.delta_ids.setdefault(key, RecentIDs())
+                if seq in seen:
                     return
-                self.media_turn = key, role
+                seen.add(seq)
+        else:
+            turn = packet.get("turn")
+            if not isinstance(turn, dict):
+                return
+            key, role = turn.get("id"), turn.get("role")
+            if (not identifier(key) or role not in ("user", "assistant")
+                    or key in self.completed_media):
+                return
+            if role == "user" and (self.muted or self.detached):
+                self.completed_media.add(key)
+                return
+            current = self.media_turns.get(role)
+            if self.media_turns.get("user" if role == "assistant" else "assistant") == key:
+                return
+            text = turn.get("transcript")
+            if kind == "turn.created":
+                if current == key:
+                    return
+                if current:
+                    # The other role may still finalize out of order. Only
+                    # supersede the previous stream for this same role.
+                    self.completed_media.add(current)
+                    self.delta_ids.pop(current, None)
+                self.media_turns[role] = key
             else:
-                self.completed_media = self.completed_media[-15:] + [key]
-                if self.media_turn == (key, role):
-                    self.media_turn = None
+                if not isinstance(text, str):
+                    return
+                self.completed_media.add(key)
+                self.delta_ids.pop(key, None)
+                if current == key:
+                    del self.media_turns[role]
         if not isinstance(text, str):
             return
+        self.transcripts = "media"
+        if self.transcript_timer:
+            self.transcript_timer.cancel()
+            self.transcript_timer = None
+            self.deferred.clear()
         done = kind == "turn.done"
         params = dict(threadId=self.thread, role=role, mediaTurnId=key)
         params["text" if done else "delta"] = text.strip() if done else text
@@ -256,11 +425,17 @@ class Bridge:
                     detail = error_message(p) or method
                     self.fail(realtime_code(detail), detail)
                 elif method.startswith(RT + "transcript/"):
+                    if (self.muted or self.detached) and p.get("role") == "user":
+                        continue
                     if self.transcripts == "stdio":
                         emit("rpc", method=method, params=p)
                     elif self.transcripts is None:
                         self.deferred.append((method, p))
-                        if not self.transcript_timer:
+                        if len(self.deferred) >= 128:
+                            if self.transcript_timer:
+                                self.transcript_timer.cancel()
+                            self.stdio_fallback()
+                        elif not self.transcript_timer:
                             self.transcript_timer = asyncio.get_running_loop().call_later(.4, self.stdio_fallback)
                 elif method.startswith(("turn/", "item/", RT + "item/")) or method in (
                         "error", "bemItemPromoted", RT + "bemItemPromoted"):
@@ -318,9 +493,10 @@ class Bridge:
         def event(data):
             with contextlib.suppress(ValueError):
                 packet = json.loads(data)
+                if not isinstance(packet, dict):
+                    return
                 kind = packet.get("type")
-                self.gate.remote(packet)
-                self.transcript(packet)
+                self.media_event(packet)
                 if kind == "session.started":
                     self.ready.set()
                 elif kind == "error":
@@ -329,42 +505,100 @@ class Bridge:
                 elif kind == "delegation.created":
                     emit("delegation")
 
+    def media_event(self, packet):
+        turn = packet.get("turn")
+        if not isinstance(turn, dict):
+            turn = {}
+        key = turn.get("id")
+        if self.muted and turn.get("role") == "user":
+            # An in-flight transcript can arrive after mute. Quarantine
+            # that ID before it reaches either the gate or the transcript.
+            if identifier(key):
+                self.gate.seen.add(key)
+                self.completed_media.add(key)
+            return
+        if self.muted and self.gate.closed and not self.gate.new_input:
+            # An assistant placeholder from the muted interval must not be
+            # paired with the first user utterance after unmute.
+            if turn.get("role") == "assistant" and identifier(key):
+                self.gate.seen.add(key)
+            self.gate.clear_held()
+        elif not self.detached:
+            self.gate.remote(packet)
+        # Compatibility with older hosts which only send {"op":"hush"}.
+        # The sole ambiguous case we infer is an empty assistant placeholder
+        # for a follow-up, immediately followed by that user's first final.
+        if (packet.get("type") == "turn.done" and turn.get("role") == "user"
+                and identifier(key) and key == self.gate.paired_user
+                and self.gate.early_assistant and self.gate.early_assistant == self.media_turns.get("assistant")
+                and key not in self.completed_media and turn.get("transcript")):
+            self.hush_hint = (monotonic(), key)
+        elif turn.get("role") == "assistant" and turn.get("transcript"):
+            self.hush_hint = None
+        self.transcript(packet)
+        # A short answer can end before its identity arrives. Don't require
+        # another RTP packet to deliver a fully buffered reply.
+        if self.gate.held and self.gate.fresh_audio and not self.detached:
+            self.resume_held()
+
+    def resume_held(self):
+        if self.resume_timer:
+            self.resume_timer.cancel()
+            self.resume_timer = None
+        if self.detached or not self.gate.held or not self.gate.fresh_audio:
+            return
+        now = monotonic()
+        wait = max(self.gate.resume_after, self.gate.last_voice + .22) - now
+        if wait > 1e-6:
+            self.resume_timer = asyncio.get_running_loop().call_later(wait, self.resume_held)
+            return
+        self.output_pcm(b"", now)
+
+    def output_pcm(self, pcm, now):
+        if (self.detached or not self.ready.is_set()
+                or (self.muted and self.gate.closed and not self.gate.new_input)):
+            self.quiet = b""
+            return
+        audible = loud(pcm, 100)
+        original = pcm
+        pcm = self.gate.receive(pcm, audible, now)
+        if pcm is None:
+            self.quiet = b""
+            return
+        if audible or len(pcm) > len(original):
+            self.talking = True
+            self.last_output = now
+            pcm, self.quiet = self.quiet + pcm, b""
+        elif self.talking and now - self.last_output > .42:
+            self.talking = False
+            emit("finished")
+        if self.talking:
+            emit("pcm", pcm=base64.b64encode(pcm).decode())
+        else:
+            self.quiet = pcm
+
     async def decode(self, track):
         import av
         resampler = av.AudioResampler(format="s16", layout="mono", rate=24000)
-        quiet = b""
         try:
             while True:
                 for frame in resampler.resample(await track.recv()):
-                    if self.detached or not self.ready.is_set():
-                        quiet = b""
-                        continue
-                    pcm = bytes(frame.planes[0])[:2*frame.samples]
-                    audible = loud(pcm, 100)
-                    if self.gate.discard(audible, monotonic()):
-                        quiet = b""
-                        continue
-                    if audible:
-                        self.talking = True
-                        self.last_output = monotonic()
-                        pcm, quiet = quiet + pcm, b""
-                    elif self.talking and monotonic() - self.last_output > 0.42:
-                        self.talking = False
-                        emit("finished")
-                    if self.talking:
-                        emit("pcm", pcm=base64.b64encode(pcm).decode())
-                    else:
-                        quiet = pcm
+                    self.output_pcm(bytes(frame.planes[0])[:2*frame.samples], monotonic())
         except Exception:
             self.fail("media")
 
     def input_pcm(self, pcm):
+        if self.detached or not pcm:
+            return
+        # The host does not send an unmute command. It resumes mic packets.
+        self.muted = False
         self.mic.extend(pcm)
         if len(self.mic) > 72000:
             del self.mic[:-72000]
         self.gate.listen(pcm, monotonic())
         if self.gate.closed:
             self.talking = False
+            self.quiet = b""
 
     async def interrupt_turn(self, turn):
         with contextlib.suppress(ProtocolError, TimeoutError, EOFError, BrokenPipeError):
@@ -376,6 +610,9 @@ class Bridge:
                 msg = json.loads(line)
                 op = msg["op"]
                 if op == "stop":
+                    self.detached = True
+                    self.gate.clear_held()
+                    self.mic.clear()
                     break
                 if op == "start" and not self.requested.is_set():
                     self.config = msg
@@ -384,6 +621,8 @@ class Bridge:
                     # End media immediately. Keep the existing backing turn, tool calls
                     # and credentials in this process until Swift has saved its result.
                     self.detached = True
+                    self.gate.clear_held()
+                    self.quiet = b""
                     self.mic.clear()
                     self.talking = False
                     self.gate.mute()
@@ -392,11 +631,22 @@ class Bridge:
                 elif op == "playback":
                     self.gate.playing = bool(msg.get("active")) and not self.gate.closed
                 elif op == "hush":
-                    self.gate.silence(monotonic())
+                    self.quiet = b""
+                    now = monotonic()
+                    hint = msg.get("mediaTurnId")
+                    if (hint is None and self.hush_hint and not self.muted
+                            and 0 <= now - self.hush_hint[0] <= .25):
+                        hint = self.hush_hint[1]
+                    self.hush_hint = None
+                    self.gate.silence(now, hint)
                     self.talking = False
+                    if self.gate.held and self.gate.fresh_audio:
+                        self.resume_held()
                 elif op == "cancel":
                     # No v3 media cancel RPC. Keep sending RTP to let the server hear the interruption.
+                    self.gate.closed = self.gate.pending_user = False
                     self.gate.silence(monotonic())
+                    self.quiet = b""
                     self.talking = False
                     for key in list(self.tools):
                         del self.tools[key]
@@ -405,8 +655,15 @@ class Bridge:
                     if self.turn and (not self.interrupt or self.interrupt.done()):
                         self.interrupt = asyncio.create_task(self.interrupt_turn(self.turn))
                 elif op == "mute":
+                    self.muted = True
+                    self.hush_hint = None
                     self.mic.clear()
                     self.gate.mute()
+                    self.deferred = [(method, p) for method, p in self.deferred if p.get("role") != "user"]
+                    pending = self.media_turns.pop("user", None)
+                    if pending:
+                        self.completed_media.add(pending)
+                        self.delta_ids.pop(pending, None)
                 elif op == "result" and msg["id"] in self.tools:
                     del self.tools[msg["id"]]
                     await self.send(id=msg["id"], result=dict(success=msg["success"],
@@ -487,6 +744,10 @@ class Bridge:
         emit("ready", thread=self.thread, initialItems=len(params.get("initialItems", [])))
 
     async def close(self):
+        self.detached = True
+        self.gate.clear_held()
+        if self.resume_timer:
+            self.resume_timer.cancel()
         if self.transcript_timer:
             self.transcript_timer.cancel()
         if self.interrupt:

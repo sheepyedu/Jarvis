@@ -11,13 +11,21 @@ import tempfile
 import uuid
 
 
+def mcp_tempdir():
+    # Keep all other test files in the caller's isolated profile. The signed
+    # child resolves this one 0700 UUID directory via NSTemporaryDirectory.
+    if os.uname().sysname == "Darwin":
+        return subprocess.check_output(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip()
+    return tempfile.gettempdir()
+
+
 @contextlib.contextmanager
 def session(kind="organize", stage="increment"):
     suffix = str(uuid.uuid4()).upper()
     # DreamHarness resolves the caller's unique directory under NSTemporaryDirectory().
     with tempfile.TemporaryDirectory() as sandbox, contextlib.ExitStack() as cleanup:
         home = Path(sandbox)
-        directory = Path(tempfile.gettempdir()) / ("Jarvis-Dream-" + suffix)
+        directory = Path(mcp_tempdir()) / ("Jarvis-Dream-" + suffix)
         directory.mkdir(mode=0o700)
         cleanup.callback(shutil.rmtree,directory)
         rows = [dict(collection="event", id=f"e{i}", ref=f"ref{i}", source="mock",
@@ -27,7 +35,7 @@ def session(kind="organize", stage="increment"):
         contract = dict(key="test", kind=kind, attempt=1, stage=stage)
         (directory / "corpus.json").write_text(json.dumps(rows if kind=="organize" else []))
         (directory / "contract.json").write_text(json.dumps(contract))
-        env=dict(os.environ,HOME=sandbox,CFFIXED_USER_HOME=sandbox)
+        env=dict(os.environ,HOME=sandbox,CFFIXED_USER_HOME=sandbox,TMPDIR=str(directory.parent))
         with subprocess.Popen([sys.argv[1], "--dream-mcp", suffix], env=env, text=True,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             def rpc(method, **params):

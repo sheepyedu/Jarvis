@@ -72,9 +72,9 @@ extension MemoryTools {
                     AND m.deleted=0 AND m.sender NOT IN ('','unknown')
                 """
             )
-        case "just-press-record":
+        case "just-press-record", "jarvis-pulse":
             return (
-                "just-press-record/events",
+                source + "/events",
                 """
                 SELECT l.id,l.ts,CASE WHEN l.speaker IN ('我','本人') THEN 1 ELSE NULL END,
                   l.speaker || ' · ' || l.kind || ' · ' || r.id || ' +' || printf('%.2f',l.start) || 's · ' || r.basis,l.body

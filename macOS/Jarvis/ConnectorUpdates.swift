@@ -148,7 +148,7 @@ extension ConnectorBridge {
                         "近 24 小时，\(data[1]) 个会话有 \(data[0]) 条消息。",
                         "Last 24h · \(data[0]) messages across \(data[1]) chats.")
                 }
-            case "just-press-record":
+            case "just-press-record", "jarvis-pulse":
                 let completed = statusInt("completed"), lines = statusInt("lines")
                 if completed > 0 {
                     add("已听取 \(completed) 份录音，保留 \(lines) 句对话。", "Processed \(completed) recordings · \(lines) utterances.")

@@ -10,7 +10,7 @@ import SwiftUI
         "app.notion.com","www.notion.com","notion.so","www.notion.so","developers.notion.com",
         "open.feishu.cn","marketplace.zoom.us","support.zoom.com","meeting.tencent.com","x.com",
         "help.x.com","developer.chrome.com","mail.qq.com","email.163.com","help.mail.126.com"]
-    static let sources: Set<String> = ["feishu","notion","gmail","calendar","github","just-press-record","whatsapp",
+    static let sources: Set<String> = ["feishu","notion","gmail","calendar","github","jarvis-pulse","just-press-record","whatsapp",
         "messages","browser","x","zoom","tencent-meeting","usage","codex","claude","antigravity","orca","imap","eml","jarvis"]
     static var errors = [String]()
     static func check(_ ok:Bool,_ explanation:String) {
@@ -68,6 +68,7 @@ import SwiftUI
             "zoom/local":(["录制","目录","Zoom"],["recording","folder","zoom"]),
             "zoom/cloud":(["云端","Client ID"],["cloud","client id"]),
             "tencent-meeting/directory":(["目录","文件夹"],["folder","location"]),
+            "jarvis-pulse/recordings":(["目录","待办","文件数量","片段"],["folder","to-do","clip","count"]),
             "just-press-record/recordings":(["目录","文件数量"],["folder","count"]),
             "eml/import":(["导入 EML"],["import eml"]),
             "eml/reread":(["按需同步","重读","再次读取","定时同步","同一"],["import result","reread","same file","sync"]),

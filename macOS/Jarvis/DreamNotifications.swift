@@ -16,6 +16,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         var activate: () -> Void
         var wallClock: (() -> Date)? = nil
         var remove: ((String) -> Void)? = nil
+        var mobile: (@MainActor (String, UNNotificationContent, String) -> Void)? = nil
 
         @MainActor static var native: Client {
             // Accessing .current() in an unbundled tool can abort the process.
@@ -47,6 +48,9 @@ final class DreamNotifications: NSObject, ObservableObject {
                 wallClock: { Date() }, remove: { key in
                     center.removePendingNotificationRequests(withIdentifiers:[key])
                     center.removeDeliveredNotifications(withIdentifiers:[key])
+                }, mobile: { kind, note, route in
+                    // The gateway queues encrypted posts per paired device without blocking delivery.
+                    MobileGateway.shared.notifyMobile(kind: kind, title: note.title, body: note.body, route: route)
                 })
         }
     }
@@ -371,6 +375,7 @@ final class DreamNotifications: NSObject, ObservableObject {
             deferredDaytimeIDs.subtract(coveredIDs ?? [id])
             record(.sent,at:deliveryTime)
             failed = false
+            if !optedOut { client.mobile?("dream_reminder", request.content, "dream") }
         } catch {
             record(.failed,at:deliveryTime)
             deliveries = previous
@@ -385,7 +390,9 @@ final class DreamNotifications: NSObject, ObservableObject {
         let content=UNMutableNotificationContent()
         content.title=app.t("Jarvis 准备就绪","Jarvis is ready")
         content.body=app.t("首次整理完成，点击查看记忆。","First Dream is complete. Open your memories.")
-        try? await client.send(UNNotificationRequest(identifier:"first."+id.uuidString,content:content,trigger:nil))
+        let request = UNNotificationRequest(identifier:"first."+id.uuidString,content:content,trigger:nil)
+        guard (try? await client.send(request)) != nil, !optedOut else { return }
+        client.mobile?("dream_reminder", request.content, "memory")
     }
     func completed(_ destination:ReplyDestination, turn:UUID) {
         guard let app, ReplyInbox.shared.complete(destination,turn) else{return}
@@ -398,7 +405,10 @@ final class DreamNotifications: NSObject, ObservableObject {
             let note=UNMutableNotificationContent()
             note.title=app.t("Jarvis · 回复已就绪","Jarvis · Reply ready")
             note.body=app.t("点击返回会话，查看完整回复。","Open the conversation to read the reply.")
-            try? await client.send(UNNotificationRequest(identifier:"reply."+turn.uuidString,content:note,trigger:nil))
+            let request = UNNotificationRequest(identifier:"reply."+turn.uuidString,content:note,trigger:nil)
+            guard (try? await client.send(request)) != nil, !optedOut,
+                  [.work, .cli].contains(destination.kind), ReplyInbox.shared.latest(destination) == turn else { return }
+            client.mobile?("work_done", request.content, "work/" + destination.id.uuidString)
         }
     }
     func question(_ id:UUID) async {
@@ -411,7 +421,14 @@ final class DreamNotifications: NSObject, ObservableObject {
         note.body=app.t("点击查看问题并回复。","Open Jarvis to review the question and reply.")
         do {
             try await client.send(UNNotificationRequest(identifier:"input."+id.uuidString,content:note,trigger:nil))
-            if !AgentQuestions.shared.queue.contains(where:{$0.id==id}) {dismissQuestion(id)}
+            guard let pending = AgentQuestions.shared.queue.first(where: { $0.id == id }) else {
+                dismissQuestion(id)
+                return
+            }
+            if !optedOut, !pending.sending, [.work, .cli].contains(pending.destination.kind),
+               pending.questions.contains(where: { !$0.secret && !$0.externalOnly }) {
+                client.mobile?("work_question", note, "work/" + pending.destination.id.uuidString)
+            }
         } catch {failed=true}
     }
     func dismissQuestion(_ id:UUID) { client.remove?("input."+id.uuidString) }

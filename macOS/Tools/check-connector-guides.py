@@ -90,7 +90,7 @@ references = {
 }
 scopes = {"zoom": ZOOM_SCOPES, "feishu": FEISHU_SCOPES, "gmail": ["gmail.readonly"]}
 assert set(PAGES) == set(known)
-assert len(known) == 21 and {"ncepu", "wechat"}.isdisjoint(known)
+assert len(known) == 22 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
 with tempfile.TemporaryDirectory() as temp:
     fixture = Path(temp) / "Jarvis-WeChat.zip"

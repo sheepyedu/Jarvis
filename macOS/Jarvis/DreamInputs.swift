@@ -76,11 +76,11 @@ struct DreamInputs {
                         input.batch.rows.removeSubrange(first...)
                         throw error
                     }
-                } else if id == "just-press-record",
+                } else if id == "just-press-record" || id == "jarvis-pulse",
                     !fm.fileExists(atPath: root.appendingPathComponent(id + "/events.sqlite3").path),
                     !fm.fileExists(atPath: root.appendingPathComponent(id + "/status.json").path),
                     !fm.fileExists(atPath: root.appendingPathComponent(id + "/paused").path),
-                    try !hasPriorRecordings(root: root) {
+                    try !hasPriorRecordings(root: root, source: id) {
                     // A newly bound folder can precede the first sync.
                     continue
                 } else if id == "audio" {
@@ -114,12 +114,12 @@ struct DreamInputs {
         return input.batch
     }
 
-    private static func hasPriorRecordings(root: URL) throws -> Bool {
+    private static func hasPriorRecordings(root: URL, source: String = "just-press-record") throws -> Bool {
         guard FileManager.default.fileExists(atPath: root.appendingPathComponent("dreaming/manifest-v1.sqlite3").path)
         else { return false }
         return try MemoryTools.withCache(root: root, file: "dreaming/manifest-v1") { db in
             var known = false
-            try scan(db, sql: "SELECT 1 FROM events WHERE source='just-press-record' LIMIT 1") { _ in known = true }
+            try scan(db, sql: "SELECT 1 FROM events WHERE source=? LIMIT 1", bindings: [source]) { _ in known = true }
             return known
         }
     }
@@ -153,9 +153,19 @@ struct DreamInputs {
     }
 
     static func recordingSignature(root: URL) -> String? {
-        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("just-press-record/paused").path)
+        let sources = ["just-press-record", "jarvis-pulse"]
+        let sigs = sources.compactMap { singleRecordingSignature(root: root, source: $0) }
+        guard !sigs.isEmpty else { return nil }
+        return sigs.count == 1 && FileManager.default.fileExists(atPath: root.appendingPathComponent("just-press-record/events.sqlite3").path)
+            && !FileManager.default.fileExists(atPath: root.appendingPathComponent("jarvis-pulse/events.sqlite3").path)
+            ? sigs[0]
+            : sigs.joined(separator: "|")
+    }
+
+    private static func singleRecordingSignature(root: URL, source: String) -> String? {
+        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent(source + "/paused").path)
         else { return nil }
-        return try? MemoryTools.withCache(root: root, file: "just-press-record/events") { db in
+        return try? MemoryTools.withCache(root: root, file: source + "/events") { db in
             try scan(db, sql: "BEGIN") { _ in }
             // The connector calls the transcript body "body". Older fixtures use "text".
             var body = "text"
@@ -193,7 +203,11 @@ struct DreamInputs {
 
     static func earlierRecordings(root:URL,before cutoff:Date)throws->[DreamEvidence] {
         var input=Self(root:root,start:.distantPast,end:cutoff)
-        try input.database("just-press-record",allowed:["just-press-record"])
+        for source in ["just-press-record", "jarvis-pulse"] {
+            if FileManager.default.fileExists(atPath: root.appendingPathComponent(source + "/events.sqlite3").path) {
+                try input.database(source, allowed: [source])
+            }
+        }
         return input.batch.rows.sorted{$0.date==$1.date ? $0.ref<$1.ref:$0.date<$1.date}
     }
 

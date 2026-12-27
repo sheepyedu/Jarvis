@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02"><strong>Download 1.02 ↗</strong></a>　·　
-  <a href="#new-in-102">New in 1.02</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03"><strong>Download 1.03 ↗</strong></a>　·　
+  <a href="#new-in-103">New in 1.03</a>　·　
   <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
   <a href="#native-audio--video">Native Audio</a>　·　
@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 > [!IMPORTANT]
-> **Apple Silicon Mac (macOS 26+) only.** Jarvis uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
+> **The host requires an Apple Silicon Mac running macOS 26 or later.** Jarvis uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
 
 ## Why Jarvis
 
@@ -39,6 +39,19 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **Background Dreaming &amp; living memory** | Every 2 hours, Jarvis quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
 | **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
 | **Daily &amp; weekly review** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
+
+## New in 1.03
+
+Use chat, tasks, Work and memory on iPhone through your own relay. Jarvis Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.
+
+| Platform | Download | Guide |
+| --- | --- | --- |
+| Mac | [Apple Silicon app](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Install and pair](macOS/RELEASE-1.03.md) |
+| iPhone | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/ios-v1.03) | [Launch and sync](ios/RELEASE-1.03.md) |
+| Apple Watch | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/watchos-v1.03) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
+| Relay | [Self-hosted relay](https://github.com/sheepyedu/Jarvis/releases/tag/relay-v1.03) | [Deploy and configure push](relay/RELEASE-1.03.md) |
+
+The mobile binaries run in Xcode simulators. Physical devices require your own Apple team signing. The default queue does not deliver Apple lock screen alerts.
 
 ## New in 1.02
 
@@ -164,15 +177,15 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 ### 1. Download and move to Applications
 
-Download [**Jarvis-1.02-71-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.02/Jarvis-1.02-71-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
+Download [**Jarvis-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.03/Jarvis-1.03-72-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
 
-**1.02 (build 71)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
+**1.03 (build 72)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
 
 ```sh
-shasum -a 256 Jarvis-1.02-71-macOS-arm64.zip
+shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
 ```
 
-`89a139bd22c6620c7836443bf2786844a37f0b68d92cc8128defbd21dc3d9377`
+`09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
 
 ### 2. First launch (unnotarized macOS app)
 
@@ -256,4 +269,4 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>

@@ -9,7 +9,7 @@ struct ReviewActivitySelection: Equatable, Sendable {
     static let ids = [
         "browser", "messages", "whatsapp", "github", "feishu", "wechat", "x",
         "gmail", "imap", "eml", "calendar", "notion", "usage",
-        "zoom", "tencent-meeting", "codex", "claude", "antigravity", "orca", "just-press-record",
+        "zoom", "tencent-meeting", "codex", "claude", "antigravity", "orca", "jarvis-pulse", "just-press-record",
     ] + ExtraSource.all.map(\.id)
     var sources: Set<String>
 
@@ -56,6 +56,7 @@ struct DaySignal: Identifiable, Sendable, Equatable {
         if let provider = ExtraSource.info(id) { return en ? provider.en:provider.zh }
         return switch id {
         case "browser": en ? "Web visits" : "浏览器访问"
+        case "jarvis-pulse": en ? "Jarvis Pulse dialogue" : "Jarvis Pulse 对话"
         case "just-press-record": en ? "Recorded dialogue" : "录音对话"
         case "messages": en ? "Messages" : "信息收发"
         case "whatsapp": en ? "WhatsApp" : "WhatsApp收发"
@@ -85,6 +86,7 @@ struct DaySignal: Identifiable, Sendable, Equatable {
         if let provider = ExtraSource.info(id) { return en ? provider.english:provider.scope }
         return switch id {
         case "browser": en ? "Visits on this Mac" : "本机浏览记录"
+        case "jarvis-pulse": en ? "Timestamped utterances from Jarvis Pulse speech clips" : "Jarvis Pulse 人声交流片段中的带时间对话句数"
         case "just-press-record": en ? "Timestamped utterances from completed recordings" : "已完成录音中的带时间对话句数"
         case "messages", "whatsapp": en ? "Sent and received text messages" : "收发的文字消息"
         case "wechat": en ? "Sent and received private and group texts" : "私聊和群聊中收发的文字消息"

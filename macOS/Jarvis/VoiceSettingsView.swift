@@ -382,19 +382,36 @@ struct VoiceSettingsView: View {
         }
     }
 
-    private func devicePicker(_ title: String, selection: Binding<String>, devices: [VoiceAudioDevice]) -> some View {
-        HStack {
+    private func devicePicker(_ title: String, selection: Binding<String>, input: Bool) -> some View {
+        let devices = input ? settings.inputDevices : settings.outputDevices
+        let uid = selection.wrappedValue
+        let system = app.t("跟随系统默认", "System default")
+        let label = uid.isEmpty ? system :
+            (devices.first { $0.id == uid }?.name ?? app.t("设备未连接", "Device disconnected"))
+        return HStack {
             Text(title)
             Spacer()
-            Picker(title, selection: selection) {
-                Text(app.t("跟随系统默认", "System default")).tag("")
+            // Bind only explicit user actions. A device-list reorder or a disappearing
+            // Bluetooth endpoint must never write a different device into preferences.
+            Menu {
+                Button { selection.wrappedValue = "" } label: {
+                    if uid.isEmpty { Label(system, systemImage: "checkmark") }
+                    else { Text(system) }
+                }
                 ForEach(devices.filter { !$0.id.isEmpty }) { device in
-                    Text(verbatim: device.name).tag(device.id)
+                    Button {
+                        let current = input ? settings.inputDevices : settings.outputDevices
+                        if current.contains(where: { $0.id == device.id }) { selection.wrappedValue = device.id }
+                    } label: {
+                        if uid == device.id { Label(device.name, systemImage: "checkmark") }
+                        else { Text(verbatim: device.name) }
+                    }
                 }
-                if !selection.wrappedValue.isEmpty && !devices.contains(where: { $0.id == selection.wrappedValue }) {
-                    Text(app.t("设备未连接", "Device disconnected")).tag(selection.wrappedValue)
-                }
-            }.labelsHidden().frame(width: 285, alignment: .trailing)
+            } label: {
+                Text(verbatim: label).lineLimit(1).truncationMode(.middle)
+            }
+            .frame(maxWidth: 285, alignment: .trailing)
+            .accessibilityLabel(title).accessibilityValue(label)
         }
     }
 
@@ -405,12 +422,18 @@ struct VoiceSettingsView: View {
                 Spacer()
                 ToolGlyph("arrow.clockwise", app.t("刷新设备", "Refresh devices")) { settings.refreshDevices() }
             }
-            devicePicker(app.t("麦克风", "Microphone"), selection: $settings.inputDeviceUID, devices: settings.inputDevices)
-            devicePicker(app.t("扬声器", "Speaker"), selection: $settings.outputDeviceUID, devices: settings.outputDevices)
+            devicePicker(app.t("麦克风", "Microphone"), selection: $settings.inputDeviceUID, input: true)
+            devicePicker(app.t("扬声器", "Speaker"), selection: $settings.outputDeviceUID, input: false)
             permission
             Divider()
-            Label(app.t("通话时启用 macOS 硬件回声消除（VoiceProcessing AEC），使用扬声器也能随时打断。",
-                        "macOS VoiceProcessing echo cancellation lets you interrupt even on speakerphone."),
+            if settings.selectedDeviceMissing {
+                Label(app.t("所选设备未连接。请重新连接或选择其他设备，Jarvis 不会自动改用其他麦克风或扬声器。",
+                            "Selected device disconnected. Reconnect it or choose another. Jarvis won’t switch to a different microphone or speaker automatically."),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            Label(app.t("设备支持时使用 macOS 回声消除，其他情况下使用软件过滤。分开使用麦克风和扬声器可能影响插话识别，建议使用耳机。",
+                        "Jarvis uses macOS echo cancellation when available and software filtering otherwise. Separate input and output devices can affect interruptions. Headphones are recommended."),
                   systemImage: "waveform.badge.mic")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

@@ -22,6 +22,43 @@ import SwiftUI
         guard case .prose(let body,_) = WorkMarkdown(plain).blocks.first?.content else { preconditionFailure() }
         precondition(body.runs.compactMap(\.link).map(\.absoluteString) == ["https://example.org/page"])
         print("PASS explicit web address detection, inline code, credentials and file scheme guarded")
+        // The same paragraph previously dropped KaTeX as soon as a local file was present.
+        let mixed = "圆 $x^2+y^2=25$ [预览](audit.pdf) 与 [图纸](图纸.pdf) [网站](https://example.org)"
+        guard case .prose(let paragraph,_) = WorkMarkdown(mixed).blocks.first?.content else { preconditionFailure() }
+        let (linked, files) = ChatRichParagraph.linkedText(paragraph)
+        precondition(files.count == 2 && files[0].path == "audit.pdf" && InlineMath.contains(linked))
+        let rendered = await MathTypesetter.shared.html(InlineMath.parts(linked, inlineFiles:files.count))
+        guard let rendered else { preconditionFailure("Missing bundled KaTeX") }
+        precondition(rendered.contains("<math") && rendered.contains("jarvis-file://inline/0")
+                     && rendered.contains("jarvis-file://inline/1") && rendered.contains("https://example.org"))
+        precondition(!rendered.contains("audit.pdf") && !rendered.contains("$x^2"))
+        for uri in ["jarvis-file://inline/2","jarvis-file://other/0","jarvis-file://inline/00",
+                    "jarvis-file://inline/-1","jarvis-file://inline/0?a","jarvis-file://inline/0#b",
+                    "file:///0","javascript:alert(1)"] {
+            precondition(InlineMath.fileIndex(URL(string:uri)!,count:files.count) == nil)
+        }
+        var forged = AttributedString("<img src=x>")
+        forged.link = URL(string:"jarvis-file://inline/0")
+        precondition(InlineMath.parts(forged,inlineFiles:1).first?.text == "&lt;img src=x&gt;")
+        precondition(!InlineMath.parts(linked).contains { $0.text.contains("jarvis-file:") })
+        print("PASS mixed inline formula, local/remote links, forged links, no paths in markup")
+
+        let goal = ChatActivity.Step(id:"g",kind:.update,text:"OK 🧪",state:.done)
+        var turn = ChatActivity(steps:[goal])
+        precondition(ChatActivityView.displayed(turn,reply:goal.text).count == 1)
+        turn.finish(.done)
+        precondition(ChatActivityView.displayed(turn,reply:goal.text + "\n").isEmpty)
+        precondition(turn.steps == [goal] && ChatActivityView.displayed(turn,reply:"OK").count == 1)
+        let tool = ChatActivity.Step(id:"t",kind:.tool,text:"OK 🧪",state:.done)
+        turn.steps = [goal,tool,goal]
+        precondition(ChatActivityView.displayed(turn,reply:goal.text) == [goal,tool])
+        turn.steps = [goal,tool]
+        precondition(ChatActivityView.displayed(turn,reply:goal.text) == turn.steps)
+        turn.steps = [.init(id:"image:1",kind:.update,text:goal.text,state:.done)]
+        precondition(ChatActivityView.displayed(turn,reply:goal.text) == turn.steps)
+        turn.steps = [goal]; turn.phase = .failed
+        precondition(ChatActivityView.displayed(turn,reply:goal.text) == turn.steps)
+        print("PASS completed text dedup only, no history mutation, tools, images and errors preserved")
         let fs = FileManager.default
         let fixture = fs.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         let base = fixture.appendingPathComponent("scope",isDirectory:true)
@@ -29,6 +66,22 @@ import SwiftUI
         try fs.createDirectory(at:base,withIntermediateDirectories:true)
         defer { try? fs.removeItem(at:fixture) }
         try fs.createDirectory(at:neighbor,withIntermediateDirectories:true)
+        let reminder = ExtraSource.info("apple-reminders")!
+        let marker = reminder.file(fixture,"failure")
+        try fs.createDirectory(at:reminder.location(fixture),withIntermediateDirectories:true)
+        for invalid in ["", "bad message", String(repeating:"x",count:129)] {
+            try Data(invalid.utf8).write(to:marker)
+            precondition(reminder.failureCode(fixture) == nil)
+        }
+        try Data("permission\n".utf8).write(to:marker)
+        let problem = reminder.failureCode(fixture)
+        precondition(problem == "permission")
+        precondition(ExtraSourcePanel.message(problem,source:reminder.id,english:false).contains("隐私与安全性 → 提醒事项"))
+        precondition(ExtraSourcePanel.message(problem,source:reminder.id,english:true).contains("Privacy & Security → Reminders"))
+        precondition(!ExtraSourcePanel.message("reminders_read",source:reminder.id,english:true).contains("Privacy"))
+        try fs.removeItem(at:marker)
+        precondition(reminder.failureCode(fixture) == nil)
+        print("PASS persisted permission, bounded failure marker, read failure and recovery")
         let sample = base.appendingPathComponent("示例 文档.swift")
         let other = neighbor.appendingPathComponent("test.swift")
         try Data().write(to:sample)

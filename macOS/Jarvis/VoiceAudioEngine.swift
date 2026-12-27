@@ -37,8 +37,10 @@ final class VoiceAudioEngine: @unchecked Sendable {
                 var size = UInt32(MemoryLayout.size(ofValue: uid))
                 if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr,
                    let uid { mic = AVCaptureDevice(uniqueID: uid.takeRetainedValue() as String) }
+            } else {
+                mic = AVCaptureDevice.default(for: .audio)
             }
-            guard let mic = mic ?? AVCaptureDevice.default(for: .audio) else { throw Failure("No microphone") }
+            guard let mic else { throw Failure("No microphone") }
             let input = try AVCaptureDeviceInput(device: mic)
             guard session.canAddInput(input) else { throw Failure("Cannot open microphone") }
             session.addInput(input)
@@ -170,6 +172,17 @@ final class VoiceAudioEngine: @unchecked Sendable {
     func stopAsync() { queue.async { [self] in stop() } }
     func muteAsync(_ muted: Bool) { queue.async { [self] in setMuted(muted) } }
     func flushAsync() { queue.async { [self] in flushPlayback() } }
+    // Keep the configuration during brief Bluetooth profile changes. Stop
+    // both directions before another device can become the system route.
+    func suspendForRouteChange() {
+        queue.async { [self] in
+            recovery?.cancel()
+            let wasPlaying = (graph?.pending ?? 0) > 0
+            graph?.close()
+            graph = nil
+            if wasPlaying { playback?(0); drained?() }
+        }
+    }
 
     func reconfigureAsync(inputDevice: AudioDeviceID?, outputDevice: AudioDeviceID?) {
         queue.async { [self] in
@@ -228,22 +241,24 @@ final class VoiceAudioEngine: @unchecked Sendable {
         guard status == noErr else { throw Failure("Cannot select audio device (\(status))") }
     }
 
-    private static func defaultDevice(input: Bool) -> AudioDeviceID? {
-        var property = AudioObjectPropertyAddress(
-            mSelector: input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var id: AudioDeviceID = 0, size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &id) == noErr ? id : nil
+    private static func isSystemPair(_ settings: Configuration) -> Bool {
+        func matches(_ selected: AudioDeviceID?, _ selector: AudioObjectPropertySelector) -> Bool {
+            guard let selected else { return true }
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            var current: AudioDeviceID = 0, size = UInt32(MemoryLayout<AudioDeviceID>.size)
+            return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size,
+                                              &current) == noErr && current == selected
+        }
+        return matches(settings.inputDevice, kAudioHardwarePropertyDefaultInputDevice)
+            && matches(settings.outputDevice, kAudioHardwarePropertyDefaultOutputDevice)
     }
 
-    private func open(_ requested: Configuration) throws {
-        var settings = requested
-        settings.inputDevice = Self.validDevice(requested.inputDevice, scope: kAudioDevicePropertyScopeInput)
-        settings.outputDevice = Self.validDevice(requested.outputDevice, scope: kAudioDevicePropertyScopeOutput)
-        if settings.inputDevice == Self.defaultDevice(input: true) { settings.inputDevice = nil }
-        if settings.outputDevice == Self.defaultDevice(input: false) { settings.outputDevice = nil }
-        // A non-default split pair cannot be selected on the single VoiceIO unit.
-        if settings.inputDevice != settings.outputDevice {
+    private func open(_ settings: Configuration) throws {
+        // VoiceIO supports the system pair (even across different devices)
+        // or a single explicitly selected duplex device. Keep the requested
+        // IDs so any subsequent default change rebinds the original route.
+        if settings.inputDevice != settings.outputDevice && !Self.isSystemPair(settings) {
             return try openGraph(settings, processing: false)
         }
         do { return try openGraph(settings, processing: true) }
@@ -256,15 +271,24 @@ final class VoiceAudioEngine: @unchecked Sendable {
     }
 
     private func openGraph(_ settings: Configuration, processing: Bool) throws {
+        // Missing explicit IDs must never be silently converted to "follow system".
+        guard Self.validDevice(settings.inputDevice, scope: kAudioDevicePropertyScopeInput) == settings.inputDevice,
+              Self.validDevice(settings.outputDevice, scope: kAudioDevicePropertyScopeOutput) == settings.outputDevice else {
+            throw Failure("Selected audio device unavailable")
+        }
         let next = try Graph(outputRate: settings.outputRate, inputRate: settings.inputRate, processing: processing)
         let engine = next.engine
+        let sharedDefaults = processing && settings.inputDevice != settings.outputDevice
+        if sharedDefaults && !Self.isSystemPair(settings) { throw Failure("Audio route changed") }
         do {
             if processing {
                 let input = engine.inputNode, output = engine.outputNode
                 try input.setVoiceProcessingEnabled(true)
                 try output.setVoiceProcessingEnabled(true)
-                try Self.select(Self.validDevice(settings.inputDevice, scope: kAudioDevicePropertyScopeInput), on: input)
-                try Self.select(Self.validDevice(settings.outputDevice, scope: kAudioDevicePropertyScopeOutput), on: output)
+                if !sharedDefaults {
+                    try Self.select(settings.inputDevice, on: input)
+                    try Self.select(settings.outputDevice, on: output)
+                }
                 let format = input.outputFormat(forBus: 0)
                 let destination = output.outputFormat(forBus: 0)
                 guard format.channelCount > 0, format.sampleRate > 0,
@@ -287,7 +311,7 @@ final class VoiceAudioEngine: @unchecked Sendable {
                 }
             } else {
                 let output = engine.outputNode
-                try Self.select(Self.validDevice(settings.outputDevice, scope: kAudioDevicePropertyScopeOutput), on: output)
+                try Self.select(settings.outputDevice, on: output)
                 let destination = output.outputFormat(forBus: 0)
                 guard destination.channelCount > 0, destination.sampleRate > 0 else { throw Failure("No speaker output") }
                 var converter: AVAudioConverter?
@@ -315,6 +339,7 @@ final class VoiceAudioEngine: @unchecked Sendable {
             next.tapped = true
             engine.prepare()
             try engine.start()
+            if sharedDefaults && !Self.isSystemPair(settings) { throw Failure("Audio route changed") }
             next.player.play()
             if let session = next.separate?.session {
                 session.startRunning()
@@ -344,16 +369,14 @@ final class VoiceAudioEngine: @unchecked Sendable {
     }
 
     // Rebuild the converter and both taps after a hardware format change. A
-    // disconnected explicit device falls back to the current system route.
+    // disconnected explicit device must not fall back to the system route.
     private func recover(after old: Graph) {
         recovery?.cancel()
         let work = DispatchWorkItem { [weak self, weak old] in
-            guard let self, let old, self.graph === old, var settings = self.config else { return }
+            guard let self, let old, self.graph === old, let settings = self.config else { return }
             let wasPlaying = old.pending > 0
             old.close()
             self.graph = nil
-            if !Self.alive(settings.inputDevice) { settings.inputDevice = nil }
-            if !Self.alive(settings.outputDevice) { settings.outputDevice = nil }
             do {
                 try self.open(settings)
                 if wasPlaying { self.playback?(0); self.drained?() }
@@ -511,17 +534,16 @@ final class VoiceAudioEngine: @unchecked Sendable {
 }
 
 /// The separate AVCaptureSession has no VoiceProcessing echo canceller. A user
-/// speaking over a reply must still reach WebRTC. Use the exact mono render PCM
-/// as a short, delay-independent echo reference. Only the *output* is retained.
+/// speaking over a reply must still reach WebRTC or the local recognizer. Match
+/// the mono render PCM to the microphone clock. Only *output* is retained.
 /// All calls run on the graph's serial queue, never on the hardware tap.
 final class VoiceDuplexFilter {
-    private let processing: Bool
-    private let native: Bool
-    private static let window = 18_000   // 750 ms at the native wire rate
-    private static let packet = 480      // 20 ms
-    private static let tail = 8_400       // 350 ms after playback ends
-    private static let lead = 4_800       // allow for delayed Core Audio completions
-    private static let queued = 48_000    // cap extra jitter backlog at two seconds
+    private let enabled: Bool
+    private let local: Bool
+    private let window, packet, tail: Int   // capture-clock frames
+    private static let lead = 4_800         // render clock: 200 ms at 24 kHz
+    private var renderPhase = 0
+    private var previous: Float = 0
     private var ahead = [Float]()
     private var reference = [Float]()
     private var scheduled = 0
@@ -536,11 +558,15 @@ final class VoiceDuplexFilter {
     private var scores = [Float]()
 
     init(inputRate: Double, outputRate: Double, processing: Bool) {
-        self.processing = processing
-        native = !processing && inputRate == 24_000 && outputRate == 24_000
-        if native {
-            reference.reserveCapacity(Self.window)
-            squares = [Float](repeating: 0, count: Self.window)
+        local = inputRate == 16_000
+        enabled = !processing && (local || inputRate == 24_000) && outputRate == 24_000
+        let rate = local ? 16_000 : 24_000
+        window = rate * 3 / 4
+        packet = rate / 50
+        tail = rate * 35 / 100
+        if enabled {
+            reference.reserveCapacity(window)
+            squares = [Float](repeating: 0, count: window)
             dots = squares
             powers = squares
             scores = squares
@@ -558,28 +584,49 @@ final class VoiceDuplexFilter {
 
     private func appendRender(_ samples: UnsafeBufferPointer<Float>) {
         guard !samples.isEmpty else { return }
-        if reference.isEmpty { reference.append(contentsOf: repeatElement(0, count: Self.packet)) }
-        let recent = samples.suffix(Self.window)
-        let overflow = reference.count + recent.count - Self.window
+        if !local { appendReference(samples); return }
+        // 24 kHz speaker -> 16 kHz microphone. Positions are 0, 1.5, 3, 4.5...
+        // Carry the interpolation phase across arbitrary render packet sizes.
+        var converted = [Float]()
+        converted.reserveCapacity(samples.count * 2 / 3 + 1)
+        for sample in samples {
+            switch renderPhase {
+            case 0: converted.append(sample)
+            case 1: previous = sample
+            default: converted.append((previous + sample) * 0.5)
+            }
+            renderPhase = (renderPhase + 1) % 3
+        }
+        converted.withUnsafeBufferPointer { appendReference($0) }
+    }
+
+    private func appendReference(_ samples: UnsafeBufferPointer<Float>) {
+        guard !samples.isEmpty else { return }
+        if reference.isEmpty { reference.append(contentsOf: repeatElement(0, count: packet)) }
+        let recent = samples.suffix(window)
+        let overflow = reference.count + recent.count - window
         if overflow > 0 { reference.removeFirst(overflow) }
         reference.append(contentsOf: recent)
         samplesAdded += samples.count
     }
 
     func enqueue(_ samples: UnsafeBufferPointer<Float>) {
-        guard native, !samples.isEmpty else { return }
+        guard enabled, !samples.isEmpty else { return }
         expireIfNeeded()
         expiry = nil
         // Packets can arrive in a burst. Keep the search window at the playback
         // cursor so a queued sentence cannot displace the audible one.
         let early = min(samples.count, max(0, Self.lead - scheduled))
         appendRender(.init(rebasing: samples.prefix(early)))
-        ahead.append(contentsOf: samples.dropFirst(early).prefix(Self.queued - ahead.count))
+        // Local synthesis can enqueue a whole sentence at once. Keep a bounded
+        // render backlog (under 3 MiB) rather than dropping it after two seconds.
+        let limit = (local ? 30 : 2) * 24_000
+        ahead.append(contentsOf: samples.dropFirst(early).prefix(limit - ahead.count))
         scheduled += samples.count
     }
 
     func played(_ count: Int) {
-        guard native else { return }
+        guard enabled else { return }
         let ready = min(ahead.count, count)
         if ready > 0 {
             ahead.withUnsafeBufferPointer { appendRender(.init(rebasing: $0.prefix(ready))) }
@@ -592,15 +639,18 @@ final class VoiceDuplexFilter {
     /// Do not match against the whole unsounded queue after a flush. A small
     /// amount may already be in the device or on its way back through the room.
     func finish() {
-        guard native else { return }
+        guard enabled else { return }
         if scheduled > 0 {
-            let drop = min(reference.count, max(0, min(Self.lead, scheduled) - 2_400))
+            let unused = max(0, min(Self.lead, scheduled) - 2_400)
+            let drop = min(reference.count, local ? unused * 2 / 3 : unused)
             reference.removeLast(drop)
             samplesAdded -= drop
         }
         ahead.removeAll(keepingCapacity: true)
+        renderPhase = 0
+        previous = 0
         scheduled = 0
-        tailRemaining = Self.tail
+        tailRemaining = tail
         expiry = .now() + .milliseconds(350)
     }
 
@@ -608,7 +658,7 @@ final class VoiceDuplexFilter {
     /// Only its power orthogonal to the first path counts as additional echo.
     /// Reuses the main search buffers once their winning delay has been read.
     private func reflectedPower(_ mic: [Float], frames: vDSP_Length, direct: Int, residual: Float) -> Float {
-        let start = max(0, direct - 1_920)
+        let start = max(0, direct - 4 * packet)
         let paths = vDSP_Length(direct - start)
         guard paths > 0 else { return 0 }
         reference.withUnsafeBufferPointer { source in
@@ -632,16 +682,11 @@ final class VoiceDuplexFilter {
     }
 
     func process(_ samples: UnsafeMutableBufferPointer<Int16>, playing: Bool) {
-        guard !processing, !samples.isEmpty else { return }
-        guard native else {
-            // Local 16 kHz ASR keeps its existing conservative split-route policy.
-            if playing { samples.update(repeating: 0) }
-            return
-        }
+        guard enabled, !samples.isEmpty else { return }
         expireIfNeeded()
         guard !reference.isEmpty else { return }
         if !playing { tailRemaining -= samples.count }
-        let packets = (samples.count + Self.packet - 1) / Self.packet
+        let packets = (samples.count + packet - 1) / packet
         let length = (samples.count + packets - 1) / packets
         let frames = vDSP_Length(reference.count)
         vDSP_vsq(reference, 1, &squares, 1, frames)
@@ -674,7 +719,7 @@ final class VoiceDuplexFilter {
             vDSP_maxvi(scores, 1, &score, &shift, shifts)
             // A reflected copy may win a single packet by a narrow margin.
             // Prefer the established speaker path to an unrelated vowel.
-            if let prediction, count > 240 {
+            if let prediction, count > packet / 2 {
                 let aligned = prediction - (samplesAdded - reference.count)
                 let a = max(0, aligned - 3)
                 let b = min(Int(shifts), aligned + 4)
@@ -688,8 +733,22 @@ final class VoiceDuplexFilter {
                     }
                 }
             }
+            // In local double-talk, a newly arriving voice can be louder
+            // than the direct echo. Keep subtracting only if the delay,
+            // polarity and gain still match the previously established path.
+            if local, let prediction, count > packet / 2, score < 0.52 * energy {
+                let aligned = prediction - (samplesAdded - reference.count)
+                if aligned >= 0, aligned < Int(shifts), scores[aligned] >= 0.08 * energy {
+                    let direct = -dots[aligned] / powers[aligned]
+                    if abs(direct - lastGain) < abs(lastGain) * 0.35 {
+                        shift = vDSP_Length(aligned)
+                        score = scores[aligned]
+                    }
+                }
+            }
             let fraction = score / energy
-            guard fraction > (count < 240 ? 0.68 : 0.52) else { continue }
+            let strong = fraction > (count < packet / 2 ? 0.68 : 0.52)
+            guard strong || (local && fraction >= 0.08) else { continue }
             let index = Int(shift)
             let position = samplesAdded - reference.count + index
             var gain = -dots[index] / powers[index]
@@ -697,10 +756,11 @@ final class VoiceDuplexFilter {
             let aligned = prediction.map { abs(position - $0) <= 5 } == true
             let consistent = aligned && gain * lastGain > 0
             let stable = consistent && abs(gain - lastGain) < abs(lastGain) * 0.35
+            guard strong || stable else { continue }
             // Similar vowels can have high correlation for a single packet.
             // Require a stable delay for weaker matches, and a stable polarity
             // and gain to subtract echo during double-talk.
-            if fraction > (count <= 240 ? 0.90 : 0.80) || consistent {
+            if fraction > (count <= packet / 2 ? 0.90 : 0.80) || (strong && consistent) {
                 expected = position + count
                 lastGain = gain
             }

@@ -22,7 +22,7 @@ extension ConnectorInfo {
     fileprivate func cadence(_ en: Bool) -> String {
         if paused { return en ? "Paused" : "已暂停" }
         if !selected { return en ? "Disabled" : "已停用" }
-        if issue { return id == "just-press-record" ? (en ? "Sync issue":"同步异常") : (en ? "Check access" : "需检查") }
+        if issue { return RecordingSync.isRecordingSource(id) ? (en ? "Sync issue":"同步异常") : (en ? "Check access" : "需检查") }
         if recordingRunning { return en ? "Transcribing" : "转写中" }
         if recordingInterrupted { return en ? "Ready to resume" : "等待续转" }
         if skippedRecordings>0 {return en ? "Connected · \(skippedRecordings) skipped":"已连接 · 跳过 \(skippedRecordings) 份"}
@@ -87,6 +87,19 @@ struct ConnectorLogo: View {
                             style: StrokeStyle(lineWidth: sz.width * 0.135, lineCap: .round))
                     }
                 }
+            }
+        } else if id == "jarvis-pulse" {
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.23).fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.96, green: 0.29, blue: 0.42), Color(red: 0.42, green: 0.24, blue: 0.89)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                Image(systemName: "applewatch.radiowaves.left.and.right")
+                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .foregroundStyle(.white)
             }
         } else if id == "x" {
             RoundedRectangle(cornerRadius: size * 0.23).fill(Color.black)
@@ -771,8 +784,10 @@ struct ConnectorPanel: View {
     }
     private var scopeLabel: String {
         switch id {
-        case "just-press-record" where item.skippedRecordings > 0:
-            return app.t("上次同步", "Last sync")
+        case "just-press-record", "jarvis-pulse":
+            return item.skippedRecordings > 0
+                ? app.t("上次同步", "Last sync")
+                : app.t("最近成功同步", "Last successful sync")
         case "x": return app.t("上次导入", "Last import")
         case "zoom": return app.t("最近同步 · 本地或云端", "Latest local or cloud sync")
         default: return app.t("最近成功同步", "Last successful sync")
@@ -912,11 +927,13 @@ struct ConnectorPanel: View {
     }
 
     @ViewBuilder private var folderPreview: some View {
+        let isRec = RecordingSync.isRecordingSource(id)
+        let recWorker = RecordingSync.worker(for: id)
         if item.selected,!item.paused,(id != "zoom" || item.zoomDays==nil),
            let location=item.recordingLocation {
             RecordingFolderPreview(location:location,
-                skips:id==RecordingSync.id ? (recording.status["incomplete_files"] as? [String] ?? []):[],
-                refresh:id==RecordingSync.id ? ConnectorBridge.timestamp(recording.status["time"]):item.lastSync)
+                skips:isRec ? (recWorker.status["incomplete_files"] as? [String] ?? []):[],
+                refresh:isRec ? ConnectorBridge.timestamp(recWorker.status["time"]):item.lastSync)
         }
     }
 
@@ -978,7 +995,7 @@ struct ConnectorPanel: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 folderPreview
-                if id == RecordingSync.id {RecordingSummary()} else if id == "wechat", let counts = item.wechatCounts {
+                if RecordingSync.isRecordingSource(id) {RecordingSummary(sourceID: id)} else if id == "wechat", let counts = item.wechatCounts {
                     HStack(spacing: 15) {
                         Label(
                             app.t("\(counts.chats.formatted()) 个会话", "\(counts.chats.formatted()) chats"),
@@ -998,8 +1015,12 @@ struct ConnectorPanel: View {
     }
 
     @ViewBuilder private var warnings: some View {
-        if id == RecordingSync.id && recording.failed && !item.connected {
-            Text(app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。","Check iCloud downloads or choose your Just Press Record folder.")).font(.caption).foregroundStyle(.orange)
+        if RecordingSync.isRecordingSource(id) && RecordingSync.worker(for: id).failed && !item.connected {
+            Text(
+                id == RecordingSync.pulseID
+                    ? app.t("请确认 Apple Watch 已通过 iCloud 同步 Jarvis Pulse，或手动选择录音目录。", "Check that Jarvis Pulse has synced via iCloud Drive, or choose the recordings folder.")
+                    : app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。", "Check iCloud downloads or choose your Just Press Record folder.")
+            ).font(.caption).foregroundStyle(.orange)
         }
         if let reason = item.backgroundFailure {
             Label(
@@ -1060,6 +1081,9 @@ struct ConnectorPanel: View {
                 if id == "codex-remote" {
                     RemoteCodexConnectorCard(servers: item.remoteCodexServers)
                 }
+                if id == RecordingSync.pulseID {
+                    WatchSyncSettingsCard(inConnectorPanel: true)
+                }
                 if !item.connected && id != "jarvis" && id != "wechat" && id != "eml" {
                     folderPreview
                     TimingControl(hub:hub,item:item)
@@ -1078,7 +1102,7 @@ struct ConnectorPanel: View {
     }
 
     @ViewBuilder private var footer: some View {
-        if id == RecordingSync.id {
+        if RecordingSync.isRecordingSource(id) {
             RecordingControls(hub: hub, item: item) { footerLeading }
         } else {
             HStack {

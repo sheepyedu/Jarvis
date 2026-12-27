@@ -8,6 +8,12 @@ export DEVELOPER_DIR
 /usr/bin/xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration "${CONFIGURATION:-Debug}" -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$PWD/.build/Derived" -quiet build
 app="$PWD/.build/Derived/Build/Products/${CONFIGURATION:-Debug}/Jarvis.app"
 /usr/bin/codesign --verify --strict "$app"
+# SwiftUI's overlay alone can fail during player metadata initialization in Release.
+linked="$(xcrun otool -L "$app/Contents/MacOS/Jarvis")"
+if ! grep -Fq '/AVKit.framework/' <<< "$linked"; then
+  echo 'Missing native AVKit dependency in Jarvis' >&2
+  exit 1
+fi
 test -d "$app/Contents/Resources/Guides"
 if [[ "${CONFIGURATION:-Debug}" = Release ]]; then
   /usr/bin/python3 ../connectors/tools/check_distribution.py "$app"
