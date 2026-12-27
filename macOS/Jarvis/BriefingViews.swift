@@ -185,7 +185,7 @@ private struct BriefingPreview: View {
                     BriefingStore.shared.start(request)
                 }.buttonStyle(.borderedProminent)
             }
-        }.padding(24).frame(width: 560, height: 506)
+        }.padding(24).sheetBounds(width: 560, height: 506).sheetTint(.indigo)
     }
 }
 

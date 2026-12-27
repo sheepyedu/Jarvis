@@ -116,6 +116,15 @@ struct DreamHistory: Codable {
     var cursor: Date?
     var manualAnchor: Date?
     var intervalMinutes: Int?
+    var softDeadlineMinutes: Int?
+    var verifiedCards: [String: String]?
+    var reviewCoverage: [String: DailyReviewCoverage]?
+    var backgroundQueue: [DreamDeferredItem]?
+    var backgroundRuns: [Date]?
+    var lastScanStartPending: Int?
+    var lastScanEndPending: Int?
+    var deltaModeEnabled: Bool?
+    var usesDeltaMode: Bool { deltaModeEnabled ?? true }
     var attentionCursor: UUID?
     var attention: [DreamAttention]?
     var initialStart: Date?

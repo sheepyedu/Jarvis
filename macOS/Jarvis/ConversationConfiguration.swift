@@ -9,10 +9,11 @@ struct ConversationConfiguration: Codable, Equatable {
         self.options = options
     }
     var agent: WorkAgent? { WorkAgent(rawValue: provider) }
-    var valid: Bool {
+    var valid: Bool { isValid(remote:false) }
+    func isValid(remote:Bool) -> Bool {
         guard let agent else { return false }
         return [options.model, options.effort, options.tier].allSatisfy { $0.isEmpty || WorkOptions.valid($0) }
-            && (agent == .codex ? !options.model.isEmpty : options.tier.isEmpty)
+            && (agent == .codex ? remote || !options.model.isEmpty : options.tier.isEmpty)
     }
 }
 extension ChatLog {

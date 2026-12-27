@@ -110,14 +110,11 @@ struct PersonNameLabel: View {
         let width = lines.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         let inset = diameter * (lines.count == 1 ? 0.85 : 0.77)
         let size = target * min(1, inset / max(width, 1))
-        VStack(spacing: 0) {
-            ForEach(lines.indices, id: \.self) { i in
-                Text(verbatim: lines[i]).lineLimit(1).minimumScaleFactor(0.1)
-                    .font(.system(size: size, weight: .semibold))
-                    .frame(width: inset)
-            }
-        }
-        .frame(width: diameter, height: diameter)
+        Text(verbatim: lines.joined(separator: "\n"))
+            .lineLimit(lines.count).multilineTextAlignment(.center).minimumScaleFactor(0.1)
+            .font(.system(size: size, weight: .semibold))
+            .frame(width: inset + 0.5)
+            .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore).accessibilityLabel(row.personName)
     }
 }

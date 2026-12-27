@@ -89,18 +89,125 @@ extension MemoryCategory {
     var displaysGraph: Bool { self == .people }
 }
 
+/// An inactive board keeps its native controls, but does not resize with the
+/// visible chat. The outer SwiftUI layers still own the original crossfade.
+private struct VisualBoard: NSViewRepresentable {
+    let front: Bool
+    let parked: Bool
+    let traits: HomeTranscriptHost.Traits
+    let reduce: Bool
+    let content: AnyView
+    class Container: NSView {
+        var active = false
+        var traits:HomeTranscriptHost.Traits?
+        var parked = false
+        var visibilityRevision = 0
+        var host: NSHostingView<AnyView>?
+        override func layout() {
+            super.layout()
+            if active, host?.frame != bounds { host?.frame = bounds }
+        }
+        override func accessibilityChildren() -> [Any]? {
+            active ? super.accessibilityChildren() : []
+        }
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            active ? super.hitTest(point) : nil
+        }
+    }
+    func makeNSView(context: Context) -> Container {
+        let container = Container()
+        let view = NSHostingView(rootView: content)
+        view.sizingOptions = []
+        container.traits = traits
+        container.host = view
+        container.addSubview(view)
+        return container
+    }
+    func updateNSView(_ view: Container, context: Context) {
+        if front != view.active || parked != view.parked {
+            view.active = front
+            view.parked = parked
+            view.visibilityRevision &+= 1
+            let ticket = view.visibilityRevision
+            if front {
+                if let host = view.host, host.superview == nil { view.addSubview(host) }
+                view.host?.isHidden = false
+                view.needsLayout = true
+            } else {
+                if let first = view.window?.firstResponder as? NSView, first.isDescendant(of:view) {
+                    view.window?.makeFirstResponder(nil)
+                }
+                // SwiftUI can keep a represented view in the accessibility tree
+                // after its opacity reaches zero. Hide it natively once the fade
+                // settles. A rapid return invalidates that pending operation.
+                DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.28)) { [weak view] in
+                    guard let view, !view.active, view.visibilityRevision == ticket else { return }
+                    view.host?.isHidden = true
+                }
+            }
+        }
+        if front, view.traits != traits {
+            view.traits = traits
+            view.host?.rootView = content
+        }
+    }
+}
+
 struct MemoryView: View {
+    @Environment(\.scenePhase) private var boardPhase
+    @Environment(\.controlActiveState) private var boardActivity
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.accessibilityReduceMotion) private var reduce
-    var sample = false
+    @State private var sample: Bool
+    let active: Bool
 
+    init(sample: Bool = false, active: Bool = true) {
+        self.active = active
+        _sample = State(initialValue: sample)
+    }
+
+    // Retain at most the two most recently visited visual boards while
+    // alternating between them. Editors, overview and text search use the
+    // regular route. Never prefetch data or run a hidden animation clock.
+    @State private var visited: Set<MemoryCategory> = []
+    @EnvironmentObject private var store: MemoryStore
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let topic = app.focusedTopic
-        // Switching pages resets search, active filters and scroll position. Updating
-        // an existing page keeps the map and its in-flight details animation intact.
+        // focusedTopic intentionally becomes nil outside Memory. Retain the
+        // original shortcut layout while the board is parked behind a chat.
+        let shortcut = app.memoryShortcut.map { app.memoryCategory == $0 && app.sidebar.visible.contains(.topic($0)) } ?? false
+        let topic = shortcut ? app.memoryCategory : nil
+        let warm = app.memoryCategory == .people || app.memoryCategory == .projects
+        let current = warm ? app.memoryCategory : nil
         ZStack {
-            MemoryPage(topic: topic, sample: sample).id(topic).transition(.opacity)
+            if let current {
+                ForEach([MemoryCategory.people, .projects].filter { $0 == current || visited.contains($0) }, id:\.self) { board in
+                    let front = active && board == current
+                    VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
+                        MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
+                            .environmentObject(app).environmentObject(store)
+                            .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
+                            .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
+                            .accessibilityHidden(!front)
+                    ))
+                        .id(shortcut)
+                        .allowsHitTesting(front)
+                        .accessibilityHidden(!front)
+                        .opacity(board == current ? 1 : 0)
+                }
+            } else {
+                MemoryPage(topic: topic, sample: $sample).id(topic).transition(.opacity)
+            }
         }
+        .onChange(of: active) { _, shown in
+            if !shown { sample = false }
+        }
+        .onChange(of: current, initial: true) { _, next in
+            if let next {
+                if !visited.contains(next) { visited.insert(next) }
+            } else if !visited.isEmpty { visited.removeAll() }
+        }
+        .animation(reduce ? nil : .smooth(duration: 0.25), value: current)
         .animation(reduce ? nil : .easeInOut(duration: 0.19), value: topic)
     }
 }
@@ -110,11 +217,16 @@ private struct MemoryPage: View {
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
     let topic: MemoryCategory?
-    @State private var preview = false
+    let fixedCategory: MemoryCategory?
+    private var foreground: Bool {
+        guard let fixedCategory else { return true }
+        return app.section == .memory && app.memoryCategory == fixedCategory
+    }
+    @Binding private var preview: Bool
     @State private var search = ""
     private var term: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var category: MemoryCategory? {
-        get { topic ?? app.memoryCategory }
+        get { fixedCategory ?? topic ?? app.memoryCategory }
         nonmutating set { app.filterLibrary(newValue) }
     }
     @State private var showPrivate = false
@@ -128,9 +240,10 @@ private struct MemoryPage: View {
     @State private var jump: TaskDestination?
     @State private var highlighted: UUID?
     @State private var create: MemoryRecord?
-    init(topic: MemoryCategory?, sample: Bool) {
+    init(topic: MemoryCategory?, sample: Binding<Bool>, fixedCategory: MemoryCategory? = nil) {
         self.topic = topic
-        _preview = State(initialValue: sample)
+        self.fixedCategory = fixedCategory
+        _preview = sample
     }
 
     private var library: [MemoryRecord] {
@@ -176,12 +289,12 @@ private struct MemoryPage: View {
             if topic == .people {
                 // This is the entire pane, without an outer scroll view or a second list.
                 PeopleView(
-                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search)
+                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil)
             } else {
                 libraryPage
             }
         }
-        .alert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: $store.error) {
+        .alert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: Binding(get: { store.error && foreground }, set: { if foreground { store.error = $0 } })) {
             Button(app.t("知道了", "OK")) {}
         } message: {
             Text(
@@ -192,9 +305,9 @@ private struct MemoryPage: View {
     }
     private var libraryPage: some View {
         let pool = library
-        let results = filtered(pool)
+        let results = category == .people ? [] : filtered(pool)
         let matches = stateFilter.map { state in results.filter { $0.topicFilterState == state } } ?? results
-        let summary = MemorySummary.index(pool)
+        let summary = MemorySummary.index(pool, includeLinks: category != .people && (board == nil || compactTopic))
         return VStack(spacing: 14) {
             if topic == nil {
                 let faces = Array(pool.lazy.filter(\.hasPortrait).prefix(2))
@@ -219,7 +332,7 @@ private struct MemoryPage: View {
             }
             if category == .people {
                 PeopleView(
-                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search
+                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity).id("memory-people")
             } else {
@@ -310,6 +423,12 @@ private struct MemoryPage: View {
         .onChange(of: category) { _, _ in
             clearFilters()
             compactTopic = false
+        }
+        .onDisappear {
+            if fixedCategory != nil {
+                if !search.isEmpty || stateFilter != nil || showPrivate || refinement.active { clearFilters() }
+                if compactTopic { compactTopic = false }
+            }
         }
         .onChange(of: preview) { _, _ in clearFilters() }
         .sheet(item: $create) { item in
@@ -674,8 +793,12 @@ struct MemoryTile: View {
 struct MemorySummary {
     var counts: [MemoryCategory: Int] = [:]
     var links: [UUID: Int] = [:]
-    static func index(_ rows: [MemoryRecord]) -> Self {
+    static func index(_ rows: [MemoryRecord], includeLinks: Bool = true) -> Self {
         var result = Self()
+        if !includeLinks {
+            for row in rows { result.counts[row.category, default: 0] += 1 }
+            return result
+        }
         let valid = Set(rows.map(\.id))
         var pairs = [UUID: Set<UUID>]()
         for row in rows {

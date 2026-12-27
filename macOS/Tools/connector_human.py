@@ -346,6 +346,21 @@ PAGES = {
         "同步记录本机对话的位置和更新时间。若想向 Antigravity 发消息，请在 Work 的 Desktop 中选择目标会话。|Sync records local conversation locations and update times. To send a message, choose the target conversation in Work → Desktop.",
         "在 Antigravity 里，切回原工作区，等会话出现在本机历史中。回 Jarvis 点「立即同步」，核对时间。|In Antigravity, switch back to the original workspace and wait for the conversation to appear in local history. Click Sync now in Jarvis and check the time.",
     ),
+    "codex-remote": page(
+        "通过 SSH 增量同步远程服务器上的 Codex 对话纯文本，附件与大文件仅保存远端位置引用，断网后仍可在本机搜索和参与整理。|Incrementally sync plain-text Codex conversations from remote SSH servers while keeping attachments and large files as remote references for offline search and reviews.",
+        [
+            app("先在「设置 → 远程服务器」导入 SSH 别名或填写主机信息，核对主机指纹，填写 CODEX_HOME，开启「允许通过 SSH 连接此服务器」并保存。|open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint, set CODEX_HOME, enable Allow SSH connections to this host and save."),
+            app("打开「连接器 → 远程 Codex」，找到对应服务器并确认远端 Codex 数据目录（默认 `~/.codex`，或填写自定义路径如 `/data/dev/codex-profile`）。|open Connectors → Remote Codex, find the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`)."),
+            app("点服务器旁的「探测」启用此来源并核对目录，确认无误后点「同步」。启用本地隐私过滤器时，内容会先经过滤再入库。|click Probe next to the host to enable this source and check the directory, then click Sync. When the local privacy filter is enabled, content is filtered before storage."),
+            app("回到首页，按项目名、日期或讨论内容检索远程对话。需要查看远端文件时再按需点击获取。|return to Home and search remote discussions by project, date or topic. Fetch referenced remote files only when you explicitly request them."),
+        ],
+        [
+            at("远程服务器上", "On the remote server", "确保当前 SSH 账号具备无交互登录权限和所选 Codex 目录的只读权限，并已安装 Python 3 与 SQLite。|ensure your SSH account supports noninteractive sign-in, can read the selected Codex directory, and has Python 3 and SQLite installed."),
+            app("远程历史同步不会上传 Mac 上的登录凭据、密钥或本机记忆；如需在服务器上执行任务，请在 Work 左下角单独切换目标主机。|remote history sync never uploads Mac credentials, keys or local memory. To run tasks on the server, switch the host separately in Work."),
+        ],
+        "只增量拉取用户与助手的可见纯文本对话并保存远端文件地址引用，不自动下载大文件、图片或模型凭据。服务器离线时保留上次同步成功的本机缓存。|Syncs visible user and assistant text incrementally and stores remote file references without downloading large files, images or credentials automatically. Local cache remains readable when the server is offline.",
+        "在 Jarvis 里，服务器离线或更改目录后会保留上次成功记录并提示复核。确认网络、SSH 别名和远端路径后再点「立即同步」。|In Jarvis, previous synced records stay intact if the server goes offline or the path changes. Verify network, SSH alias and remote path, then click Sync now.",
+    ),
     "orca": page(
         "把 Orca 的本地会话加入工作记录，也可以在 Work 中选择 Orca 聊天继续对话。远程会话需要先在 Orca 里配对对应设备。|Use Orca’s local session history in reviews or continue an Orca chat in Work. Remote conversations require a paired device in Orca.",
         [

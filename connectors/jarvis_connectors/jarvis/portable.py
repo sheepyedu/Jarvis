@@ -129,8 +129,11 @@ def main():
         from jarvis_connectors import (
             cli,
             codex,
+            codex_remote,
             feishu,
+            filter_gate,
             github,
+            hooks,
             local_agents,
             tencent_meeting,
             zoom,
@@ -152,6 +155,9 @@ def main():
                     feishu,
                     zoom,
                     codex,
+                    codex_remote,
+                    hooks,
+                    filter_gate,
                     local_agents,
                     tencent_meeting,
                 )

@@ -1,8 +1,10 @@
 """Build a relocatable Apple Silicon macOS app from the locked virtual environment."""
 
+import hashlib
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from importlib import metadata
 from pathlib import Path
@@ -108,6 +110,27 @@ def copy_runtime(resources):
             )
 
 
+def copy_wecom(resources):
+    """Extract only the signed-in-place macOS helper and MIT notice. No npm at build/run time."""
+    vendor = HERE.parent / "wecom/vendor"
+    archive = vendor / "wecom-cli-darwin-arm64-1.3.6.tgz"
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != "2c35b1e143c8e42d40d081ab095aa8d0e3ea23a8c6edc618eccfad05e405b99a":
+        raise RuntimeError("wecom_distribution_changed")
+    with tarfile.open(archive, "r:gz") as package:
+        binary = package.extractfile("package/bin/wecom-cli").read()
+        license_text = package.extractfile("package/LICENSE").read()
+    if (hashlib.sha256(binary).hexdigest() != "9cf61b1cae96dc4eb27d83321bcdad7c02fa56f94dc22b1789dbdddfe33f6d86"
+            or license_text != (vendor / "LICENSE").read_bytes()):
+        raise RuntimeError("wecom_payload_changed")
+    destination = resources / "wecom"
+    destination.mkdir(mode=0o755)
+    cli = destination / "wecom-cli"
+    cli.write_bytes(binary)
+    cli.chmod(0o755)
+    (destination / "LICENSE").write_bytes(license_text)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", cli], check=True)
+
+
 def stage(path):
     """Produce only the private resources for the Jarvis.app target."""
     if path.name != "Connector" or path.parent.name != ".build":
@@ -117,6 +140,7 @@ def stage(path):
         resources = Path(tmp) / "Connector"
         resources.mkdir()
         copy_runtime(resources)
+        copy_wecom(resources)
         dest = resources / "modules/jarvis_connectors"
         for source in HERE.parent.rglob("*"):
             rel = source.relative_to(HERE.parent)

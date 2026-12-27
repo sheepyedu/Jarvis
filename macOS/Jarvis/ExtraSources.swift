@@ -11,6 +11,7 @@ struct ExtraSource:Identifiable,Sendable {
     let scope:String
     let english:String
     static let native = [
+        Self(id:"wecom",zh:"企业微信",en:"WeCom",scope:"待办、日程、会议、文档索引与机器人会话",english:"To-dos, calendar, meetings, document index and bot sessions"),
         Self(id:"apple-reminders",zh:"提醒事项",en:"Reminders",scope:"Apple · 所选列表",english:"Apple · Selected lists"),
         Self(id:"apple-notes",zh:"备忘录",en:"Notes",scope:"Apple · 所选文件夹",english:"Apple · Selected folders"),
         Self(id:"apple-weather",zh:"天气",en:"Weather",scope:"城市天气直连或快捷指令",english:"Direct city weather or Shortcuts")]
@@ -186,6 +187,15 @@ struct ExtraSource:Identifiable,Sendable {
                 request["rows"]=[["id":"forecast","time":now.timeIntervalSince1970,"title":"Apple Weather","body":text] as [String:Any]]
             }
         }
+        if JarvisHookRegistry.shared.hasHandlers(.connectorBeforeStore) {
+            let body = try JSONSerialization.data(withJSONObject: request)
+            let hooked = try await JarvisHookRegistry.shared.run(
+                point: .connectorBeforeStore,
+                payload: JarvisHookPayload(source: id, scope: scope, metadata: ["kind": id], body: body))
+            if let replaced = try? JSONSerialization.jsonObject(with: hooked.body) as? [String: Any] {
+                request = replaced
+            }
+        }
         let data=try Self.execute(ConnectorRuntime.resources.appendingPathComponent("python/bin/python3.12").path,
             ["-I","-S","-B",resources.appendingPathComponent("JarvisID/connector_sources.py").path],
             input:try JSONSerialization.data(withJSONObject:request),seconds:180)
@@ -198,12 +208,21 @@ struct ExtraSource:Identifiable,Sendable {
         guard rename(source.path,file(root,"snapshot.sqlite3").path)==0 else{throw Failure("save")}
         try JSONEncoder().encode(Receipt(scope:scope,count:count,date:Date())).write(to:file(root,"receipt.json"),options:.atomic)
         try? fm.removeItem(at:file(root,"failure"))
+        await JarvisHookRegistry.shared.emit(
+            point: .connectorAfterSync,
+            payload: JarvisHookPayload(source: id, scope: scope, metadata: ["count": String(count)]))
     }
 }
 @MainActor final class SourceRefresh:ObservableObject {
     static let shared=SourceRefresh()
     @Published private(set) var active=Set<String>()
     @Published var errors=[String:String]()
+    func authorizeWeCom(root:URL,display:@escaping (NSImage)->Void) async throws {
+        guard active.insert("wecom").inserted else {throw ExtraSource.Failure("wecom_busy")}
+        defer {active.remove("wecom")}
+        try await WeComConnection.authorize(root:root,display:display)
+        errors["wecom"]=nil
+    }
     @discardableResult func refresh(_ source:ExtraSource,root:URL,selection:String?=nil,secret:String="") async ->Bool {
         let id=source.id
         guard active.insert(id).inserted else{return false}

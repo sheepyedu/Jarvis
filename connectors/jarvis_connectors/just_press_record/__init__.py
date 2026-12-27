@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from .. import filter_gate
 from .listener import MODEL, WINDOWS, listen
 from .memory import RecordingMemory, desktop
 
@@ -343,6 +344,36 @@ def update_counts(db, state):
     )
 
 
+def approve_lines(home, uid, rows):
+    return filter_gate.filter_tuples(
+        home, NAME, rows, "id recording ts end_ts start end speaker kind body",
+        scope=uid, record_type="line", rev=3,
+    )
+
+
+def withdraw_lines(db, keys):
+    db.executemany("DELETE FROM memory_queue WHERE line=?", ((k,) for k in keys))
+    db.executemany("DELETE FROM lines WHERE id=?", ((k,) for k in keys))
+
+
+def review_transcripts(home, db):
+    # Completed recordings aren't transcribed twice. Recheck stored lines before
+    # replaying the memory outbox or rebuilding a missing Markdown transcript.
+    if not filter_gate.enabled(filter_gate.root_for(home), NAME):
+        return
+    for (uid,) in db.execute("SELECT DISTINCT recording FROM lines").fetchall():
+        rows = db.execute("SELECT * FROM lines WHERE recording=?", (uid,)).fetchall()
+        kept, dropped = approve_lines(home, uid, rows)
+        if not dropped and kept == rows:
+            continue
+        with db:
+            withdraw_lines(db, dropped)
+            db.executemany("INSERT OR REPLACE INTO lines VALUES(?,?,?,?,?,?,?,?,?)", kept)
+            # Remove a stale copy before committing. A missing file is recoverable.
+            (home / "transcripts" / (uid + ".md")).unlink(missing_ok=True)
+        transcript(home, db, uid)
+
+
 def process(
     db, home, row, media, listener, config, automatic=False, service=None, state=None
 ):
@@ -405,6 +436,7 @@ def process(
         if service is not None and not service.allowed():
             raise RuntimeError("memory_revoked")
         accepted = []
+        candidates = []
         with db:
             for line in rows:
                 a = start + line["s"] * speed
@@ -422,22 +454,26 @@ def process(
                 key = hashlib.sha256(
                     f"{uid}/{a}/{b}/{text}/{line['speaker']}".encode()
                 ).hexdigest()
+                candidates.append((
+                    key, uid,
+                    stamp + round(1000 * a) if stamp else None,
+                    stamp + round(1000 * b) if stamp else None,
+                    a, b, line["speaker"], line["kind"], text,
+                ))
+            kept, dropped = approve_lines(home, uid, candidates)
+            if stopped(home, automatic):
+                raise RuntimeError("paused")
+            if service is not None and not service.allowed():
+                raise RuntimeError("memory_revoked")
+            if dropped:
+                withdraw_lines(db, dropped)
+                (home / "transcripts" / (uid + ".md")).unlink(missing_ok=True)
+            for item in kept:
                 inserted = db.execute(
-                    "INSERT OR IGNORE INTO lines VALUES(?,?,?,?,?,?,?,?,?)",
-                    (
-                        key,
-                        uid,
-                        stamp + round(1000 * a) if stamp else None,
-                        stamp + round(1000 * b) if stamp else None,
-                        a,
-                        b,
-                        line["speaker"],
-                        line["kind"],
-                        text,
-                    ),
+                    "INSERT OR IGNORE INTO lines VALUES(?,?,?,?,?,?,?,?,?)", item,
                 )
                 if inserted.rowcount:
-                    accepted.append((key, text))
+                    accepted.append((item[0], item[-1]))
             if service is not None:
                 skipped = service.enqueue(db, accepted)
                 state["memory_quote_mismatch"] = state.get("memory_quote_mismatch", 0) + skipped
@@ -533,7 +569,7 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
         def error(exc):
             code = (
                 str(exc)
-                if type(exc) is RuntimeError and re.fullmatch("[a-z_]{1,48}", str(exc))
+                if type(exc) in (RuntimeError, filter_gate.FilterUnavailableError) and re.fullmatch("[a-z_]{1,48}", str(exc))
                 else type(exc).__name__
             )
             if code == "paused":
@@ -547,7 +583,9 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
             with contextlib.closing(
                 sqlite3.connect(home / "events.sqlite3", timeout=15)
             ) as db:
+                db.execute("PRAGMA secure_delete=ON")
                 db.executescript(SCHEMA)
+                review_transcripts(home, db)
                 service = None
                 if full:
 
@@ -626,6 +664,8 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                             service,
                             state,
                         )
+                    except filter_gate.FilterUnavailableError:
+                        raise
                     except (
                         OSError,
                         RuntimeError,
@@ -662,6 +702,9 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                     if not (home / "transcripts" / (uid + ".md")).exists():
                         transcript(home, db, uid)
                 update_counts(db, state)
+        except filter_gate.FilterUnavailableError as exc:
+            error(exc)
+            raise
         except Exception as exc:  # noqa: BLE001 - only a sanitized category is returned.
             error(exc)
         finally:
@@ -679,6 +722,8 @@ def sync(home=HOME, media=native, listener=listen, automatic=False, bridge=None)
                     state["last_ok"] = state["time"]
                     state.pop("last_partial", None)
             write(home / "status.json", state)
+        if not state["errors"] and not state["paused"]:
+            filter_gate.after_sync(NAME, records=state.get("lines", 0))
         return state
 
 

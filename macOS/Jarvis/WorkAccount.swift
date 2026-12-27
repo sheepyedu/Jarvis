@@ -15,6 +15,7 @@ extension WorkAgent {
             case .codex: names = ["Codex", "ChatGPT"]
             case .antigravity: names = ["Antigravity"]
             case .claude: names = ["Claude"]
+            case .dsh: names = ["DeepSeek Harness"]
             }
             let paths = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
                 .flatMap { dir in names.map { dir.appendingPathComponent($0 + ".app") } }
@@ -80,11 +81,11 @@ struct WorkBadge: View {
                     ).foregroundStyle(.white)
                 }.padding(size * 0.08)
             } else {
-                Image(systemName: agent == .claude ? "sunburst.fill" : "triangle.fill")
+                Image(systemName: agent == .dsh ? "water.waves" : agent == .claude ? "sunburst.fill" : "triangle.fill")
                     .font(.system(size: size * 0.43, weight: .semibold))
                     .foregroundStyle(.white).frame(width: size * 0.85, height: size * 0.85)
                     .background(
-                        (agent == .claude ? Color.orange : Color.teal).gradient,
+                        (agent == .dsh ? Color.blue : agent == .claude ? Color.orange : Color.teal).gradient,
                         in: RoundedRectangle(cornerRadius: size * 0.2))
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
@@ -96,6 +97,11 @@ enum WorkTerminal {
     static func open(
         _ agent: WorkAgent, directory: URL, login: Bool, access: WorkAccess = .restricted, options: WorkOptions? = nil
     ) throws {
+        if agent == .dsh && login {
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier:agent.applicationIdentifier) else { throw WorkIssue.notInstalled }
+            NSWorkspace.shared.openApplication(at:app,configuration:.init())
+            return
+        }
         guard let binary = WorkBridge.resolve(agent.command) else { throw WorkIssue.notInstalled }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-" + UUID().uuidString)
         try FileManager.default.createDirectory(
@@ -103,11 +109,12 @@ enum WorkTerminal {
         let url = folder.appendingPathComponent(agent.title + ".command")
         func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         let args = login ? agent.loginArguments : access.flags(for: agent) + (options?.flags(agent) ?? [])
+        let command = agent == .dsh ? try DSHRuntime.terminal(binary,access,options ?? .standard(agent)) : ([binary]+args)
         let script = """
             #!/bin/zsh -f
             export PATH=\(quoted(WorkBridge.childPath(for:binary)))
             cd -- \(quoted(directory.path)) || exit 1
-            exec \(([binary]+args).map(quoted).joined(separator:" "))
+            exec \(command.map(quoted).joined(separator:" "))
             """
         guard
             FileManager.default.createFile(
@@ -127,6 +134,8 @@ struct WorkLoginView: View {
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.dismiss) private var dismiss
     let agent: WorkAgent
+    var selectedModel: String = ""
+    var selectedName: String? = nil
     @State private var snapshot: WorkAccount?
     @State private var busy = false
     @State private var message = false
@@ -157,35 +166,46 @@ struct WorkLoginView: View {
                 )
                 .foregroundStyle(snapshot?.signedIn == true ? Color.green : Color.secondary)
                 Spacer()
-                if let plan = snapshot?.plan { Text(plan).fontWeight(.semibold) }
+                if agent == .dsh, let channel = DSHRuntime.channel(for:selectedModel,name:selectedName ?? snapshot?.plan,english:app.english) {
+                    Text(channel).fontWeight(.semibold).lineLimit(2)
+                } else if let plan = snapshot?.plan { Text(plan).fontWeight(.semibold) }
             }
             Divider()
             if let account = snapshot {
-                if !account.limits.isEmpty {
-                    ForEach(account.limits) { item in
-                        VStack(spacing: 7) {
-                            HStack {
-                                Text(window(item)).fontWeight(.medium).lineLimit(1)
-                                Spacer()
-                                Text(item.remaining, format: .percent.precision(.fractionLength(0))).monospacedDigit()
-                                    .foregroundStyle(app.accent)
+                let limits=account.limits.filter { ($0.reset ?? .distantFuture) > Date() }
+                if !limits.isEmpty {
+                    ScrollView {
+                        LazyVStack(alignment:.leading,spacing:12) {
+                            ForEach(limits.indices,id:\.self) { index in
+                                let item=limits[index]
+                                if let heading=WorkLimit.heading(limits,at:index) {
+                                    Text(verbatim:heading).font(.headline).fixedSize(horizontal:false,vertical:true)
+                                }
+                                VStack(spacing: 7) {
+                                    HStack {
+                                        Text(verbatim:window(item)).fontWeight(.medium).fixedSize(horizontal:false,vertical:true)
+                                        Spacer()
+                                        Text(item.remaining, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                                            .foregroundStyle(app.accent)
+                                    }
+                                    ProgressView(value: item.remaining).tint(app.accent)
+                                    if let reset = item.reset {
+                                        HStack {
+                                            Text(app.t("重置", "Resets"))
+                                            Text(reset, format: .dateTime.month().day().hour().minute())
+                                            Spacer()
+                                        }.font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                             }
-                            ProgressView(value: item.remaining).tint(app.accent)
-                            if let reset = item.reset {
-                                HStack {
-                                    Text(app.t("重置", "Resets"))
-                                    Text(reset, format: .dateTime.month().day().hour().minute())
-                                    Spacer()
-                                }.font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                        }.padding(.trailing,8)
+                    }.frame(maxHeight:300).scrollBounceBehavior(.basedOnSize)
                 }
                 if account.credits != nil || account.unlimited {
                     LabeledContent(
                         app.t("可用积分", "Credits"),
                         value: account.unlimited ? app.t("不限", "Unlimited") : account.credits ?? "—")
-                } else if account.limits.isEmpty {
+                } else if limits.isEmpty {
                     Text(
                         app.t(
                             "CLI 未提供可用额度，可在官方客户端查看。",
@@ -195,7 +215,7 @@ struct WorkLoginView: View {
                 }
             }
             Text(
-                didOpen
+                agent == .dsh ? app.t("模型来自本机 DSH 的 ACP 配置。请在 DeepSeek Harness 中管理订阅或 API 密钥。此处仅展示渠道，登录状态与额度请在官方客户端核对。", "Uses your local DSH profile. Manage your subscription or API keys in DeepSeek Harness. Provider settings do not verify authentication.") : didOpen
                     ? app.t("请在终端或浏览器中完成授权，然后刷新状态。", "Finish signing in via Terminal or your browser, then refresh.")
                     : app.t(
                         "沿用本机 CLI 配置。Claude Code 会读取你在本机设置的 API 地址和模型。选择登录后，请在终端完成授权。",
@@ -213,18 +233,19 @@ struct WorkLoginView: View {
                     Label(app.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
                 }.disabled(busy).buttonStyle(.glass)
                 Spacer()
-                Button(snapshot?.signedIn == true ? app.t("重新登录", "Sign in again") : app.t("登录", "Sign in")) {
+                Button(agent == .dsh ? app.t("打开 DSH", "Open DSH") : snapshot?.signedIn == true ? app.t("重新登录", "Sign in again") : app.t("登录", "Sign in")) {
                     do {
                         try WorkTerminal.open(agent, directory: WorkBridge.home, login: true)
                         didOpen = true
                     } catch { message = true }
                 }.buttonStyle(.glassProminent).tint(app.accent)
             }
-        }.padding(26).frame(width: 420)
+        }.padding(26).frame(width: 420).sheetTint(.indigo)
             .task { await refresh() }
     }
     private var status: String {
         if WorkBridge.resolve(agent.command) == nil { return app.t("未安装 CLI", "CLI not installed") }
+        if agent == .dsh && snapshot?.plan != nil {return app.t("本机 DSH 配置","Local DSH profile")}
         switch snapshot?.signedIn {
         case true: return app.t("已登录", "Signed in")
         case false: return app.t("未登录", "Signed out")
@@ -233,7 +254,7 @@ struct WorkLoginView: View {
     }
     private func window(_ item: WorkLimit) -> String {
         let prefix =
-            agent == .antigravity ? (item.id.components(separatedBy: "-").first?.capitalized ?? "") + " · " : ""
+            agent == .antigravity && item.group?.isEmpty != false ? item.id + " · " : ""
         switch item.minutes {
         case 10080: return prefix + app.t("每周剩余", "Weekly remaining")
         case 1440: return prefix + app.t("每日剩余", "Daily remaining")

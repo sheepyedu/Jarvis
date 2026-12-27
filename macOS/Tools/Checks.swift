@@ -58,6 +58,7 @@ import SwiftUI
     let work = WorkSession(defaults: scratch)
     for agent in WorkAgent.allCases {
         work.update(agent: agent, directory: nil)
+        if agent == .dsh { precondition(work.access == .restricted); work.access = .full }
         precondition(work.access == .full)
         let args = WorkBridge.arguments(agent, access: work.access)
         let safe = WorkBridge.arguments(agent, access: .restricted)
@@ -69,6 +70,9 @@ import SwiftUI
             precondition(args.contains("approval_policy=\"never\"") && safe.contains("read-only"))
             precondition(assistant.contains("read-only") && assistant.contains("--ignore-user-config"))
             precondition(WorkBridge.arguments(.codex, access: .workspace).contains("workspace-write"))
+        case .dsh:
+            marker = "danger-full-access"
+            precondition(safe.contains("read-only") && assistant.contains("read-only"))
         case .antigravity:
             marker = "--dangerously-skip-permissions"
             precondition(args.contains("auto") && !args.contains("--sandbox") && safe.contains("--sandbox"))
@@ -92,5 +96,5 @@ import SwiftUI
         reloaded.update(agent: agent, directory: nil)
         precondition(reloaded.access == .restricted)
     }
-    print("Work access and isolation passed for all three providers")
+    print("Work access and isolation passed for all providers")
 }

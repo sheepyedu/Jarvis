@@ -10,5 +10,6 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSDocumentsFolderUsageDescription</key><string>Jarvis needs access to the documents and work folders you select.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Jarvis needs access to the files and work folders you select on your desktop.</string>
+<key>NSMicrophoneUsageDescription</key><string>Jarvis uses your microphone for real-time voice conversations in Home chat.</string>
 </dict>
 </plist>

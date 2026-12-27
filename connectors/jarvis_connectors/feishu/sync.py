@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from .. import filter_gate
 from .extra import supplement
 from .query import Reader
 from .transport import DEFAULT_HOME, OfficialCLI, Problem, Transport
@@ -85,6 +86,8 @@ def init(db, uid):
     CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,name TEXT,mode TEXT,external INTEGER,active INTEGER,synced INTEGER DEFAULT 0,members INTEGER DEFAULT 0,error TEXT);
     CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,name TEXT);
     CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,chat TEXT,ts INTEGER,updated INTEGER,sender TEXT,mine INTEGER,kind TEXT,text TEXT,deleted INTEGER,parent TEXT,thread TEXT);
+    CREATE TABLE IF NOT EXISTS checked(id TEXT PRIMARY KEY,at INTEGER);
+    CREATE TABLE IF NOT EXISTS quotes(wrapper TEXT, ref TEXT, ts INTEGER, sender TEXT, kind TEXT, text TEXT, PRIMARY KEY(wrapper,ref));
     CREATE INDEX IF NOT EXISTS by_chat ON messages(chat,ts);
     CREATE INDEX IF NOT EXISTS by_time ON messages(ts);
     """)
@@ -216,13 +219,14 @@ class FeishuConnector(Reader):
             try:
                 result = self._sync(full)
             except Exception as exc:
-                code = str(exc) if isinstance(exc, Problem) else type(exc).__name__
+                code = str(exc) if isinstance(exc, (Problem, filter_gate.FilterUnavailableError)) else type(exc).__name__
                 atomic(
                     self.home / "status.json",
                     {"time": int(time.time()), "errors": [code]},
                 )
                 raise
             atomic(self.home / "status.json", dict(time=int(time.time()), **result))
+            filter_gate.after_sync("feishu", records=result["total"])
             return result
 
     def _sync(self, full):
@@ -292,22 +296,30 @@ class FeishuConnector(Reader):
                 if row:
                     audit_id = row[0]
             before = db.execute("SELECT count(*) FROM messages").fetchone()[0]
-            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-                result = list(
-                    pool.map(
-                        lambda c: self.pull(
-                            c, uid, end, full or c["chat_id"] == audit_id
-                        ),
-                        chats.values(),
+            gated = filter_gate.enabled(filter_gate.root_for(self.home), "feishu")
+            if gated:
+                # One publication transaction across chat pages, replies and forwards.
+                db.execute("BEGIN IMMEDIATE")
+                result = [self.pull(c, uid, end, full or c["chat_id"] == audit_id, db)
+                          for c in chats.values()]
+            else:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+                    result = list(
+                        pool.map(
+                            lambda c: self.pull(
+                                c, uid, end, full or c["chat_id"] == audit_id
+                            ),
+                            chats.values(),
+                        )
                     )
-                )
+            extra = supplement(
+                db, uid, end, full, self.transport.get, self.pages, self.save_batch,
+                body, Problem, self.home, gated,
+            )
             for cid, (_, errs) in zip(chats, result):
                 if (full or cid == audit_id) and not errs:
                     db.execute("INSERT OR REPLACE INTO audits VALUES(?,?)", (cid, end))
             db.commit()
-            extra = supplement(
-                db, uid, end, full, self.transport.get, self.pages, save, body, Problem
-            )
             total = db.execute("SELECT count(*) FROM messages").fetchone()[0]
             return {
                 "chats": len(chats),
@@ -317,9 +329,39 @@ class FeishuConnector(Reader):
                 "total": total,
             }
 
-    def pull(self, c, uid, end, full):
+    def save_batch(self, db, rows, cid, uid):
+        if any(m.get("chat_id") != cid for m in rows):
+            raise Problem("chat_mismatch")
+        kept, dropped = filter_gate.apply_filter(
+            filter_gate.root_for(self.home), "feishu", rows, scope=uid, record_type="message",
+            record_id=lambda m: m["message_id"],
+            revision=lambda m: m.get("update_time") or m["create_time"],
+            payload=lambda m: {**m, "body": body(m)},
+        )
+        if dropped:
+            # A withdrawn parent is no longer discovered by the thread poll.
+            # Purge the now-unreachable cached replies and their forwarded quotes.
+            db.execute("CREATE TEMP TABLE IF NOT EXISTS revoked(id TEXT PRIMARY KEY)")
+            db.execute("DELETE FROM revoked")
+            db.executemany("INSERT INTO revoked VALUES(?)", ((key,) for key in dropped))
+            dropped = {key for (key,) in db.execute("""
+                WITH RECURSIVE removed(id) AS (
+                    SELECT id FROM revoked UNION
+                    SELECT m.id FROM messages m JOIN removed r ON m.parent=r.id
+                ) SELECT id FROM removed
+            """)}
+            db.executemany("DELETE FROM messages WHERE id=?", ((key,) for key in dropped))
+            db.executemany("DELETE FROM quotes WHERE wrapper=? OR ref=?",
+                           ((key, key) for key in dropped))
+            db.executemany("DELETE FROM checked WHERE id=?", ((key,) for key in dropped))
+        for m in kept:
+            save(db, m, cid, uid)
+
+    def pull(self, c, uid, end, full, shared=None):
         cid = c["chat_id"]
-        with contextlib.closing(sqlite3.connect(self.db, timeout=30)) as db:
+        connection = (contextlib.nullcontext(shared) if shared is not None else
+                      contextlib.closing(sqlite3.connect(self.db, timeout=30)))
+        with connection as db:
             last, members = db.execute(
                 "SELECT synced,members FROM chats WHERE id=?", (cid,)
             ).fetchone()
@@ -338,7 +380,8 @@ class FeishuConnector(Reader):
                     ]
                     db.executemany("INSERT OR REPLACE INTO people VALUES(?,?)", people)
                     db.execute("UPDATE chats SET members=? WHERE id=?", (end, cid))
-                    db.commit()
+                    if shared is None:
+                        db.commit()
                 except Problem as exc:
                     issues.append("members:" + str(exc))
             kw = {
@@ -351,14 +394,15 @@ class FeishuConnector(Reader):
             if last and not full:
                 kw["start_time"] = str(max(0, last - 7200))
             try:
-                for m in self.pages("messages", **kw):
-                    save(db, m, cid, uid)
-                    count += 1
-                    if count % 50 == 0:
+                for batch in filter_gate.chunks(self.pages("messages", **kw), 50):
+                    self.save_batch(db, batch, cid, uid)
+                    count += len(batch)
+                    if shared is None:
                         db.commit()
                 db.execute("UPDATE chats SET synced=? WHERE id=?", (end, cid))
             except Problem as exc:
                 issues.append("messages:" + str(exc))
             db.execute("UPDATE chats SET error=? WHERE id=?", (",".join(issues), cid))
-            db.commit()
+            if shared is None:
+                db.commit()
             return count, issues

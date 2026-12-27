@@ -76,15 +76,33 @@ struct DreamInputs {
                         input.batch.rows.removeSubrange(first...)
                         throw error
                     }
-                } else if id == "just-press-record" && !fm.fileExists(atPath:root.appendingPathComponent("just-press-record/events.sqlite3").path) {
-                    // Binding a folder does not imply a completed transcript.
+                } else if id == "just-press-record",
+                    !fm.fileExists(atPath: root.appendingPathComponent(id + "/events.sqlite3").path),
+                    !fm.fileExists(atPath: root.appendingPathComponent(id + "/status.json").path),
+                    !fm.fileExists(atPath: root.appendingPathComponent(id + "/paused").path),
+                    try !hasPriorRecordings(root: root) {
+                    // A newly bound folder can precede the first sync.
                     continue
                 } else if id == "audio" {
                     if let project { try input.transcripts(project: project) }
                 } else if id.hasPrefix("local-") {
                     try input.snapshot(id)
                 } else {
-                    try input.database(id, allowed: sources)
+                    let first = input.batch.rows.count
+                    let clipped = input.batch.clipped
+                    let meetings = input.meetingCopies
+                    do {
+                        try input.database(id, allowed: sources)
+                    } catch {
+                        // A failed step can follow successful rows. Never publish that prefix
+                        // or let it suppress mirrors from another, healthy connector.
+                        for row in input.batch.rows[first...] { input.seen.remove(row.ref) }
+                        input.batch.rows.removeSubrange(first...)
+                        input.batch.undated[id] = nil
+                        input.batch.clipped = clipped
+                        input.meetingCopies = meetings
+                        throw error
+                    }
                 }
             } catch is CancellationError {
                 throw CancellationError()
@@ -94,6 +112,83 @@ struct DreamInputs {
         }
         input.batch.rows.sort { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }
         return input.batch
+    }
+
+    private static func hasPriorRecordings(root: URL) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: root.appendingPathComponent("dreaming/manifest-v1.sqlite3").path)
+        else { return false }
+        return try MemoryTools.withCache(root: root, file: "dreaming/manifest-v1") { db in
+            var known = false
+            try scan(db, sql: "SELECT 1 FROM events WHERE source='just-press-record' LIMIT 1") { _ in known = true }
+            return known
+        }
+    }
+
+    static func fetchByRefs(
+        root: URL, sources: Set<String>, refs: Set<String>, earliestHint: Date?, end: Date,
+        project: URL, sessionRoot: URL? = nil
+    ) throws -> [DreamEvidence] {
+        guard !refs.isEmpty else { return [] }
+        try Task.checkCancellation()
+        var start = earliestHint ?? Date(timeIntervalSince1970: 0)
+        if earliestHint == nil {
+            // The manifest maps opaque refs to times, never to text. Only narrow the
+            // fallback when every requested ref has been indexed. Recheck live grants
+            // and read the actual evidence through the normal joined projection.
+            let first = try? MemoryTools.withCache(root: root, file: "dreaming/manifest-v1") { db -> Date? in
+                var date: Date?
+                let sql = "SELECT count(*),min(event_ms) FROM events WHERE ref IN (SELECT value FROM json_each(?))"
+                try scan(db, sql: sql, bindings: [try DreamHarness.json(Array(refs))]) { s in
+                    if sqlite3_column_int64(s, 0) == refs.count, sqlite3_column_type(s, 1) == SQLITE_INTEGER {
+                        date = Date(timeIntervalSince1970: sqlite3_column_double(s, 1) / 1000 - 0.001)
+                    }
+                }
+                return date
+            }
+            if let first { start = max(start, first) }
+        }
+        guard start < end else { return [] }
+        return try joined(root: root, sources: sources, start: start, end: end, project: project,
+                          sessionRoot: sessionRoot).rows.filter { refs.contains($0.ref) }
+    }
+
+    static func recordingSignature(root: URL) -> String? {
+        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("just-press-record/paused").path)
+        else { return nil }
+        return try? MemoryTools.withCache(root: root, file: "just-press-record/events") { db in
+            try scan(db, sql: "BEGIN") { _ in }
+            // The connector calls the transcript body "body". Older fixtures use "text".
+            var body = "text"
+            try scan(db, sql: "SELECT 1 FROM pragma_table_info('lines') WHERE name='body'") { _ in body = "body" }
+            let sql = """
+                SELECT count(*),coalesce(max(rowid),0),
+                    (SELECT count(*) FROM lines),(SELECT coalesce(max(rowid),0) FROM lines),
+                    (SELECT coalesce(sum(length(\(body))),0) FROM lines)
+                FROM recordings WHERE done=1
+                """
+            var parts = [String]()
+            try scan(db, sql: sql) { s in
+                parts = (0..<5).map { String(sqlite3_column_int64(s, Int32($0))) }
+            }
+            // Counts and lengths alone miss equal-length edits, speaker changes and
+            // timestamp corrections. Hash framed fields in the same read transaction.
+            var hash = SHA256()
+            try scan(db, sql: "SELECT rowid,* FROM lines ORDER BY rowid") { s in
+                var row = Data()
+                for i in 0..<sqlite3_column_count(s) {
+                    row.append(UInt8(sqlite3_column_type(s, i)))
+                    let bytes = sqlite3_column_blob(s, i)
+                    var size = sqlite3_column_bytes(s, i).bigEndian
+                    withUnsafeBytes(of: &size) { row.append(contentsOf: $0) }
+                    if let bytes {
+                        row.append(bytes.assumingMemoryBound(to: UInt8.self), count: Int(sqlite3_column_bytes(s, i)))
+                    }
+                }
+                hash.update(data: row)
+            }
+            parts.append(hex(hash.finalize()))
+            return parts.joined(separator: ".")
+        }
     }
 
     static func earlierRecordings(root:URL,before cutoff:Date)throws->[DreamEvidence] {
@@ -204,7 +299,42 @@ struct DreamInputs {
         return aliases
     }
 
+    /// A failed browser sync leaves the last visits in place, but the projection
+    /// hides that profile via JOIN progress ... WHERE error IS NULL. Check the
+    /// receipt in the same snapshot so an empty result cannot hide the failure.
+    private func browserReady(_ db: OpaquePointer) throws -> Bool {
+        struct Settings: Decodable { let profiles: [String] }
+        let file = root.appendingPathComponent("browser/settings.json")
+        var selected: Set<String>?
+        if FileManager.default.fileExists(atPath: file.path) {
+            let settings = try JSONDecoder().decode(Settings.self, from: LocalConnector.read(file, max: 131072))
+            selected = Set(settings.profiles)
+        }
+        var predicate = "error IS NULL"
+        try Self.scan(db, sql: "SELECT 1 FROM pragma_table_info('progress') WHERE name='last_ok'") { _ in
+            predicate += " AND last_ok IS NOT NULL"
+        }
+        var profiles = Set<String>(), healthy = Set<String>()
+        try Self.scan(db, sql: "SELECT profile,\(predicate),error IS NULL FROM progress") { s in
+            let profile = Self.text(s, 0)
+            profiles.insert(profile)
+            if sqlite3_column_int(s, 2) == 1 {
+                // The projection admits these rows. Require a successful receipt
+                // before allowing any of their content into this batch.
+                guard sqlite3_column_int(s, 1) == 1 else { throw MemoryTools.Issue.unavailable }
+                healthy.insert(profile)
+            }
+        }
+        // Never expose stale profiles removed from the configured selection.
+        if let selected, !profiles.isSubset(of: selected) { throw MemoryTools.Issue.unavailable }
+        guard !healthy.isEmpty else { throw MemoryTools.Issue.unavailable }
+        return healthy == (selected ?? profiles)
+    }
+
     private mutating func database(_ source: String, allowed: Set<String>) throws {
+        if source == "wecom", FileManager.default.fileExists(atPath: root.appendingPathComponent("wecom/failure").path) {
+            throw MemoryTools.Issue.unavailable
+        }
         guard ConnectorAccount(source)?.readable(root) != false,
               let projection = MemoryTools.projection(source, scopeStart: 3, allowed: allowed) else {
             throw MemoryTools.Issue.unavailable
@@ -219,6 +349,18 @@ struct DreamInputs {
         ]
         bindings += try MemoryTools.scopeValues(source, root: root)
         try MemoryTools.withCache(root: root, file: projection.file) { db in
+            // Pin state checks and the projection to one read transaction. The
+            // dedicated read-only connection is closed immediately after this call.
+            try Self.scan(db, sql: "BEGIN") { _ in }
+            var degraded = false
+            if source == "browser" {
+                degraded = try !browserReady(db)
+            } else if ConnectorAccount.provider(source) == "github" || ConnectorAccount.provider(source) == "feishu" {
+                let table = ConnectorAccount.provider(source) == "github" ? "repos" : "chats"
+                try Self.scan(db, sql: "SELECT 1 FROM \(table) WHERE active=1 AND coalesce(error,'')<>'' LIMIT 1") { _ in
+                    degraded = true
+                }
+            }
             if projection.file.hasSuffix("connectors/records") {
                 let source = ConnectorAccount.provider(source)
                 let other = ["zoom": "zoom-local", "tencent-meeting": "tencent-report"][source] ?? source
@@ -244,6 +386,7 @@ struct DreamInputs {
                 SELECT key,ms,mine,substr(title,1,201),substr(body,1,1601),\(contact)
                 FROM data WHERE typeof(ms)!='integer' OR (ms>=CAST(?1 AS REAL) AND ms<CAST(?2 AS REAL))
                 """
+            let first = batch.rows.count
             try Self.scan(db, sql: query, bindings: bindings) { stmt in
                 let key = Self.text(stmt, 0)
                 guard !duplicates.contains(key) else { return }
@@ -255,6 +398,16 @@ struct DreamInputs {
                 append(source, key: key, date: date, title: Self.text(stmt, 3), text: Self.text(stmt, 4), mine: mine,
                        directKey: chat.isEmpty ? nil : PeopleReader.key(chat, source: source))
             }
+            if source == "browser", !degraded, first == batch.rows.count {
+                // Legacy snapshots can lack settings.json. A missing progress
+                // row also makes the inner join silently discard a local visit.
+                try Self.scan(db, sql: """
+                    SELECT 1 FROM visits v WHERE ts>=CAST(?1 AS REAL) AND ts<CAST(?2 AS REAL)
+                    AND coalesce(remote,0)=0 AND NOT EXISTS (SELECT 1 FROM progress p WHERE p.profile=v.profile)
+                    LIMIT 1
+                    """, bindings: bindings) { _ in degraded = true }
+            }
+            if degraded { batch.unavailable.append(source) }
         }
     }
 
@@ -578,6 +731,19 @@ extension DreamInputs {
                 throw CancellationError()
             } catch {
                 input.batch.unavailable.append(source)
+            }
+        }
+        if sources.contains(DreamRemoteCodexInputs.source) {
+            try Task.checkCancellation()
+            do {
+                let remote = try DreamRemoteCodexInputs.read(root: root, start: start, end: end, refs: refs)
+                input.batch.rows.append(contentsOf: remote.rows)
+                input.batch.clipped += remote.clipped
+                for (k, v) in remote.undated { input.batch.undated[k, default: 0] += v }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                input.batch.unavailable.append(DreamRemoteCodexInputs.source)
             }
         }
         // Antigravity's text index has offsets but no individual timestamps.

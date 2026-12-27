@@ -1,0 +1,434 @@
+import SwiftUI
+
+struct VoiceSettingsView: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ObservedObject private var settings = VoiceSettings.shared
+    @State private var wantsLocal = false
+    @State private var confirmRemoval = false
+    @State private var refreshingVoices = false
+    @State private var detailEngine: VoiceEngineKind?
+    @State private var retryDownload = false
+
+    private var showLocalPanel: Bool {
+        settings.engine == .local || wantsLocal || settings.installing
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    engines(proxy)
+                    if showLocalPanel {
+                        installer
+                            .id("voice.install")
+                            .transition(reduce ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    }
+                    options
+                    devices
+                }
+                .padding(.horizontal, 2).padding(.vertical, 3)
+                .animation(reduce ? nil : .smooth(duration: 0.25), value: showLocalPanel)
+            }
+            #if JARVIS_VOICE_CHECKS
+            .frame(height: showLocalPanel ? 712 : 476) // Full scroll content for the offscreen settings capture.
+            #else
+            .frame(maxHeight: .infinity)
+            #endif
+        }
+        .onAppear {
+            settings.refreshDevices()
+            if settings.installing || settings.installError != nil {
+                retryDownload = !settings.installStage.isEmpty
+            } else if settings.engine == .local {
+                checkEnvironment()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            settings.refreshDevices()
+        }
+        .onChange(of: settings.localReady) { _, ready in
+            if ready && wantsLocal {
+                settings.engine = .local
+                wantsLocal = false
+            }
+        }
+    }
+
+    private func engines(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(app.t("语音方案", "Voice engine")).font(.headline)
+            HStack(alignment: .top, spacing: 10) {
+                engineCard(.codex) {
+                    withAnimation(reduce ? nil : .smooth(duration: 0.25)) {
+                        wantsLocal = false
+                        settings.engine = .codex
+                    }
+                }
+                engineCard(.local) {
+                    withAnimation(reduce ? nil : .smooth(duration: 0.25)) {
+                        wantsLocal = !settings.localReady
+                        if settings.localReady {
+                            settings.engine = .local
+                        }
+                    }
+                    if !settings.installing && !settings.checkingLocal {
+                        checkEnvironment()
+                    }
+                    DispatchQueue.main.async {
+                        withAnimation(reduce ? nil : .smooth(duration: 0.28)) {
+                            proxy.scrollTo("voice.install", anchor: .top)
+                        }
+                    }
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func engineCard(_ engine: VoiceEngineKind, select: @escaping () -> Void) -> some View {
+        let selected = settings.engine == engine
+        let title = engine.title(app.english)
+        let badge = engine.recommended ? app.t("推荐", "Recommended")
+            : settings.localReady ? app.t("已就绪", "Ready") : app.t("开源离线", "Open-source local")
+        let tint = engine.recommended ? app.accent : settings.localReady ? Color.green : Color.secondary
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        return Button(action: select) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(selected ? app.accent : Color.secondary.opacity(0.5))
+                        .accessibilityHidden(true)
+                    Text(title).font(.headline)
+                }.padding(.trailing, 26)
+                Text(badge).font(.caption.weight(.semibold))
+                    .foregroundStyle(tint).padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(tint.opacity(0.10), in: Capsule())
+                Text(engine.summary(app.english)).font(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background((selected ? app.accent : Color.primary).opacity(selected ? 0.065 : 0.025), in: shape)
+            .overlay(shape.strokeBorder(selected ? app.accent : Color.primary.opacity(0.12),
+                                        lineWidth: selected ? 2 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .overlay(alignment: .topTrailing) {
+            ToolGlyph("info.circle", app.t("了解\(title)", "About \(title)")) { detailEngine = engine }
+                .popover(isPresented: Binding(
+                    get: { detailEngine == engine },
+                    set: { if !$0 && detailEngine == engine { detailEngine = nil } }
+                )) { Self.engineDetails(engine, app: app) }
+                .padding(6)
+        }
+        .animation(reduce ? nil : .smooth(duration: 0.2), value: selected)
+    }
+
+    static func engineDetails(_ engine: VoiceEngineKind, app: JarvisStore) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(engine.title(app.english)).font(.title3.weight(.semibold))
+            Text(engine.stackDetail(app.english)).font(.callout).foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            Divider()
+            Text(engine.recommended ? app.t("为什么推荐", "Why we recommend it") : app.t("主要优势", "Advantages"))
+                .font(.headline)
+            ForEach(engine.advantages(app.english), id: \.self) { advantage in
+                Label(advantage, systemImage: "checkmark.circle")
+                    .labelStyle(.titleAndIcon).tint(app.accent)
+            }
+            if engine == .local {
+                Text(app.t("约 373 MB，支持多种推理后端。离线处理仅限语音识别与合成。",
+                           "About 373 MB. Works with multiple backends. Only speech recognition and synthesis run offline."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).padding(18).frame(width: 315)
+    }
+
+    private func panel<Content: View>(highlight: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(alignment: .leading, spacing: 10, content: content)
+            .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+            .background((highlight ? app.accent : Color.primary).opacity(highlight ? 0.055 : 0.023), in: shape)
+            .overlay(shape.strokeBorder(highlight ? app.accent : Color.primary.opacity(0.085),
+                                        lineWidth: highlight ? 1.5 : 1))
+    }
+
+    private var installer: some View {
+        panel(highlight: wantsLocal) {
+            HStack {
+                Text(app.t("本地环境与模型", "Local runtime and models")).font(.headline)
+                Spacer(minLength: 4)
+                Link(destination: URL(string: "https://github.com/k2-fsa/sherpa-onnx/releases")!) {
+                    Label("k2-fsa/sherpa-onnx", systemImage: "arrow.up.right.square")
+                }
+                .font(.caption).help(app.t("查看 GitHub 发布版本", "View releases on GitHub"))
+            }
+            if !settings.localReady {
+                Text(app.t("开源语音模型约 373 MB，运行环境另计。", "Open-source speech models take about 373 MB, plus the runtime."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if wantsLocal {
+                Text(app.t("安装完成后将启用本地语音。", "Local voice will be selected after installation."))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            checklist
+            Divider()
+            installActions
+        }
+    }
+
+    private func sizeLabel(_ bytes: Int64) -> String {
+        let mb = Double(bytes) / 1_000_000
+        return mb.formatted(.number.precision(.fractionLength(0...2))) + " MB"
+    }
+
+    private func componentName(_ id: String, fallback: String) -> String {
+        switch id {
+        case "runtime": return app.t("Python / ONNX 运行时", "Python / ONNX runtime")
+        case "silero": return "Silero VAD"
+        case "zipformer": return app.t("Zipformer 双语流式识别", "Zipformer bilingual streaming ASR")
+        case "melo": return app.t("MeloTTS 中英合成", "MeloTTS Chinese / English speech")
+        default: return fallback
+        }
+    }
+
+    private var checklist: some View {
+        VStack(spacing: 7) {
+            if settings.checkingLocal {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(app.t("正在检查环境…", "Checking environment…")).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ForEach(settings.localComponents) { item in
+                HStack(spacing: 8) {
+                    Image(systemName: item.ready ? "checkmark.circle.fill" : "circle.dashed")
+                        .foregroundStyle(item.ready ? Color.green : Color.secondary)
+                    Text(componentName(item.id, fallback: app.t(item.titleZh, item.titleEn)))
+                    Spacer(minLength: 4)
+                    Text(item.ready ? app.t("已安装", "Installed")
+                         : settings.installing && settings.installStage == item.id ? app.t("安装中", "Installing")
+                         : app.t("缺失", "Missing"))
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: sizeLabel(item.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
+                        .frame(minWidth: 68, alignment: .trailing)
+                }
+                .font(.callout).accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private var installDetail: String {
+        let step = componentName(settings.installStage, fallback: app.t("正在安装…", "Installing…"))
+        let message = settings.installMessage
+        return message.contains(".") || message.contains(" · ") ? step + " · " + message : step
+    }
+
+    private func checkEnvironment() {
+        retryDownload = false
+        Task { await settings.refreshLocalStatus() }
+    }
+
+    private func install() {
+        retryDownload = true
+        settings.startLocalInstall()
+    }
+
+    @ViewBuilder private var installActions: some View {
+        if settings.installing {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        let detail = installDetail
+                        Text(verbatim: detail).lineLimit(1).truncationMode(.middle).help(detail)
+                        Spacer(minLength: 4)
+                        Text(settings.installProgress, format: .percent.precision(.fractionLength(0)))
+                            .monospacedDigit()
+                    }.font(.caption).foregroundStyle(.secondary)
+                    ProgressView(value: settings.installProgress).progressViewStyle(.linear)
+                        .accessibilityLabel(app.t("安装进度", "Installation progress"))
+                }
+                Button(app.t("取消", "Cancel")) { settings.cancelLocalInstall() }.buttonStyle(QuietPill(compact: true))
+            }
+        } else {
+            if let error = settings.installError {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(verbatim: error).font(.callout).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 2)
+                    Button(app.t("重试", "Retry"), action: retryDownload ? install : checkEnvironment)
+                        .buttonStyle(QuietPill(compact: true))
+                }
+                .padding(9).background(.orange.opacity(0.09), in: .rect(cornerRadius: 10))
+            }
+            HStack {
+                Button(app.t("检查环境", "Check Environment"), action: checkEnvironment)
+                    .buttonStyle(QuietPill(compact: true))
+                Spacer(minLength: 4)
+                if !settings.localReady {
+                    Button(action: install) {
+                        Label(app.t("一键下载安装", "Download & Install"), systemImage: "arrow.down.circle")
+                            .font(.callout.weight(.medium)).foregroundStyle(.primary)
+                            .padding(.horizontal, 12).frame(height: 30)
+                            .background {
+                                Capsule().fill(app.accent.opacity(0.18))
+                                    .glassEffect(.regular.tint(app.accent.opacity(0.14)).interactive(), in: Capsule())
+                            }.contentShape(Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }
+            .disabled(settings.checkingLocal)
+            if settings.localTotalBytes > 0 {
+                HStack {
+                    Button(app.t("清理本地模型", "Remove Models"), role: .destructive) { confirmRemoval = true }
+                        .buttonStyle(.borderless).foregroundStyle(.red)
+                    Spacer(minLength: 4)
+                    let size = sizeLabel(settings.localTotalBytes)
+                    Text(app.t("可释放 \(size)", "Reclaim \(size)")).font(.caption).foregroundStyle(.secondary)
+                }
+                .disabled(settings.checkingLocal)
+                .confirmationDialog(app.t("清理本地语音模型？", "Remove local voice models?"),
+                                    isPresented: $confirmRemoval, titleVisibility: .visible) {
+                    Button(app.t("清理", "Remove"), role: .destructive) {
+                        retryDownload = false
+                        Task { await settings.uninstallLocalModels() }
+                    }
+                    Button(app.t("取消", "Cancel"), role: .cancel) {}
+                } message: {
+                    Text(app.t("运行环境和模型都会移除，下次使用时需要重新下载。",
+                               "The local runtime and models will be removed. You’ll need to download them again to use local voice."))
+                }
+            }
+        }
+    }
+
+    private func optionLabel(_ title: String) -> some View {
+        Text(title)
+            #if JARVIS_VOICE_CHECKS
+            .preference(key: VoiceOptionLabels.self, value: [title])
+            #endif
+    }
+
+    @ViewBuilder private var options: some View {
+        if settings.engine == .codex && !wantsLocal {
+            codexOptions
+        } else if settings.engine == .local || (showLocalPanel && settings.localReady) {
+            localOptions
+        }
+    }
+
+    private var codexOptions: some View {
+        panel {
+            HStack {
+                optionLabel(app.t("Codex 语音设置", "Codex voice options")).font(.headline)
+                Spacer()
+                if refreshingVoices {
+                    ProgressView().controlSize(.small).frame(width: 30, height: 30)
+                } else {
+                    ToolGlyph("arrow.clockwise", app.t("刷新音色", "Refresh voices")) {
+                        refreshingVoices = true
+                        Task {
+                            await settings.refreshCodexVoices()
+                            refreshingVoices = false
+                        }
+                    }
+                }
+            }
+            HStack {
+                optionLabel(app.t("Codex 音色", "Voice"))
+                Spacer()
+                Picker(app.t("Codex 音色", "Voice"), selection: $settings.codexVoice) {
+                    if !settings.availableCodexVoices.contains(settings.codexVoice) {
+                        Text(verbatim: settings.codexVoice).tag(settings.codexVoice)
+                    }
+                    ForEach(settings.availableCodexVoices, id: \.self) { name in
+                        Text(verbatim: name).tag(name)
+                    }
+                }.labelsHidden().frame(width: 255, alignment: .trailing)
+            }
+            HStack {
+                optionLabel(app.t("后脑推理模型", "Backing model"))
+                Spacer()
+                Picker(app.t("后脑推理模型", "Backing model"), selection: $settings.codexBackingModel) {
+                    Text(app.t("gpt-6.3-astra · 默认", "gpt-6.3-astra · Default")).tag("gpt-6.3-astra")
+                    Text(app.t("gpt-6.2-sol · 低延迟", "gpt-6.2-sol · Low latency")).tag("gpt-6.2-sol")
+                    Text(app.t("跟随首页模型", "Use Home model")).tag(settings.codexBackingModel == "home" ? "home" : "")
+                }.labelsHidden().frame(width: 255, alignment: .trailing)
+            }
+        }
+    }
+
+    private var localOptions: some View {
+        panel {
+            optionLabel(app.t("本地语音设置", "Local voice options")).font(.headline)
+            HStack {
+                optionLabel(app.t("Melo 语速", "Melo speed"))
+                Spacer()
+                Slider(value: $settings.meloSpeed, in: 0.85...1.25, step: 0.05)
+                    .frame(width: 190).accessibilityLabel(app.t("Melo 语速", "Melo speed"))
+                Text(verbatim: String(format: "%.2f×", settings.meloSpeed)).monospacedDigit()
+                    .frame(width: 54, alignment: .trailing)
+            }
+        }
+    }
+
+    private func devicePicker(_ title: String, selection: Binding<String>, devices: [VoiceAudioDevice]) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: selection) {
+                Text(app.t("跟随系统默认", "System default")).tag("")
+                ForEach(devices.filter { !$0.id.isEmpty }) { device in
+                    Text(verbatim: device.name).tag(device.id)
+                }
+                if !selection.wrappedValue.isEmpty && !devices.contains(where: { $0.id == selection.wrappedValue }) {
+                    Text(app.t("设备未连接", "Device disconnected")).tag(selection.wrappedValue)
+                }
+            }.labelsHidden().frame(width: 285, alignment: .trailing)
+        }
+    }
+
+    private var devices: some View {
+        panel {
+            HStack {
+                Text(app.t("音频设备", "Audio devices")).font(.headline)
+                Spacer()
+                ToolGlyph("arrow.clockwise", app.t("刷新设备", "Refresh devices")) { settings.refreshDevices() }
+            }
+            devicePicker(app.t("麦克风", "Microphone"), selection: $settings.inputDeviceUID, devices: settings.inputDevices)
+            devicePicker(app.t("扬声器", "Speaker"), selection: $settings.outputDeviceUID, devices: settings.outputDevices)
+            permission
+            Divider()
+            Label(app.t("通话时启用 macOS 硬件回声消除（VoiceProcessing AEC），使用扬声器也能随时打断。",
+                        "macOS VoiceProcessing echo cancellation lets you interrupt even on speakerphone."),
+                  systemImage: "waveform.badge.mic")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var permission: some View {
+        let granted = settings.micPermission == .authorized
+        let request = settings.micPermission == .notDetermined
+        let title = granted ? app.t("麦克风已授权", "Microphone allowed")
+            : request ? app.t("麦克风未授权", "Permission needed") : app.t("麦克风访问受限", "Microphone blocked")
+        return HStack {
+            Label(title, systemImage: granted ? "checkmark.circle.fill" : "mic.slash.fill")
+                .font(.caption.weight(.medium))
+                .padding(.vertical, 4).padding(.horizontal, 8)
+                .background((granted ? Color.green : Color.orange).opacity(0.12), in: Capsule())
+            Spacer(minLength: 4)
+            if !granted {
+                Button(request ? app.t("请求麦克风权限", "Request microphone access") : app.t("打开系统设置", "Open System Settings")) {
+                    if request { Task { _ = await settings.requestMicPermission() } }
+                    else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }.buttonStyle(QuietPill(compact: true)).controlSize(.small)
+            }
+        }
+    }
+}

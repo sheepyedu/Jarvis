@@ -16,6 +16,8 @@ from collections import Counter
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from .. import filter_gate
+
 HOME = Path.home() / "Library/Application Support/Jarvis/messages"
 SOURCE = Path.home() / "Library/Messages/chat.db"
 APPLE_EPOCH_MS = 978307200000
@@ -294,6 +296,8 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS events(
 
 
 class MessagesConnector:
+    source_name = "messages"
+
     def __init__(self, home=HOME, source=SOURCE):
         self.home = Path(home).expanduser().absolute()
         self.source = Path(source).expanduser().absolute()
@@ -397,12 +401,13 @@ class MessagesConnector:
             except Exception as e:
                 state.update(
                     last_attempt=now,
-                    error=str(e) if isinstance(e, Problem) else type(e).__name__,
+                    error=str(e) if isinstance(e, (Problem, filter_gate.FilterUnavailableError)) else type(e).__name__,
                 )
                 write_json(self.state, state)
                 raise
             state = dict(result, last_attempt=now, last_ok=now, error=None)
             write_json(self.state, state)
+            filter_gate.after_sync(self.source_name, **result)
             return state
 
     def _sync(self, cfg):
@@ -433,6 +438,10 @@ class MessagesConnector:
                         "INSERT OR REPLACE INTO snapshot VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         event,
                     )
+                stats["filtered"] += filter_gate.filter_stage(
+                    db, "snapshot", self.home, "messages", cfg["source"],
+                    lambda r: r[0] + ":" + r[1], 5, "message",
+                )
                 if self.identity() != cfg["source"]:
                     raise Problem("source_changed")
                 stats["removed"] = db.execute(

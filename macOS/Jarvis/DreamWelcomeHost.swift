@@ -85,8 +85,8 @@ struct DreamFirstProgress: View {
                     ProgressView(value: Double(min(info.processed, info.total)), total: Double(info.total))
                     Text(
                         app.t(
-                            "已提交 \(info.processed) / \(info.total) 条资料 · \(info.pages) 批 · 涉及 \(info.created) 条记忆",
-                            "\(info.processed) of \(info.total) events · \(info.pages) batches saved · \(info.created) memories affected"
+                            "已提交 \(info.processed) / \(info.total) 条资料 · 涉及 \(info.created) 条记忆",
+                            "\(info.processed) of \(info.total) events · \(info.created) memories affected"
                         )
                     )
                     .monospacedDigit().foregroundStyle(.secondary)

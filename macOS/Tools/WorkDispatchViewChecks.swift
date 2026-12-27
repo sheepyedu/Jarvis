@@ -53,15 +53,15 @@ import SwiftUI
                 english
                 ? [
                     "Check the exhibition checklist against the gallery layout", "Review the draft for readability",
-                    "Combine open items and identify next steps",
-                ] : ["核对展览清单与现场动线", "复核海报文案和表格可读性", "整理尚待确认的事项，给出下一步建议"]
+                    "Combine open items and identify next steps", "Double-check the exhibition signage",
+                ] : ["核对展览清单与现场动线", "复核海报文案和表格可读性", "整理尚待确认的事项，给出下一步建议", "再次核对展厅标牌"]
             for (i, agent) in WorkAgent.allCases.enumerated() {
                 let phase: WorkLaunch.Status = i == 0 ? .succeeded : (i == 1 ? .failed : .running)
                 let item = WorkLaunch(
                     id: UUID(), parent: workflow, chat: chat.id, profile: WorkLaunch.profileID(app.home),
                     question: chat.entries[0].id,
                     round: i == 2 ? 2 : 1, request: nil, signature: "mock", provider: agent.rawValue,
-                    directory: URL(fileURLWithPath: "/Demo/Exhibition/Mock"), level: "restricted", text: sample[i],
+                    directory: URL(fileURLWithPath: "/Demo/Exhibition/Mock"), level: "restricted", text: sample.indices.contains(i) ? sample[i] : agent.title,
                     status: phase, failure: i == 1 ? "timeout" : nil)
                 work.launches.append(item)
             }
@@ -83,7 +83,7 @@ import SwiftUI
                 ? "## Open items\n\n- **Lighting** — verify glare at noon.\n- **Labels** — confirm final print size."
                 : "## 待确认的事项\n\n- **灯光**　中午复核玻璃处的反光。\n- **说明牌**　确认最终印刷尺寸。"
             entry.finished = Date()
-            work.launches[2] = entry
+            work.launches[work.launches.count - 1] = entry
             child.active = false
             child.lines.append(WorkLine(mine: false, text: entry.result!))
             try await render(
@@ -174,6 +174,9 @@ import SwiftUI
         precondition(!lane.tty.stage("/theme\n/exit",for:.codex))
         precondition(!lane.tty.stage("/theme",for:.antigravity))
         precondition(lane.tty.stage("/theme",for:.codex) && lane.tty.showing && !lane.tty.running)
+        precondition(!lane.tty.canInput)
+        lane.tty.insertCommand()
+        precondition(lane.tty.pendingCommand == "/theme") // Do not consume it while the PTY is unavailable.
         precondition(!lane.tty.stage("/config",for:.codex) && lane.tty.pendingCommand == "/theme")
         lane.tty.discard()
         precondition(lane.tty.pendingCommand == nil)

@@ -302,16 +302,18 @@ private struct ProjectShelf: View {
 
     var body: some View {
         let sections = ProjectSections(rows)
-        LazyVStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             if !sections.active.isEmpty {
                 let visible = ProjectSections.page(sections.active, expanded: expanded)
                 if compact {
-                    ForEach(visible) { row in
-                        MemoryTile(
-                            item: row, grid: false, links: index[row].count, focused: true,
-                            topicPreview: actions.preview
-                        ) {
-                            actions.open(row)
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(visible) { row in
+                            MemoryTile(
+                                item: row, grid: false, links: index[row].count, focused: true,
+                                topicPreview: actions.preview
+                            ) {
+                                actions.open(row)
+                            }
                         }
                     }
                 } else {

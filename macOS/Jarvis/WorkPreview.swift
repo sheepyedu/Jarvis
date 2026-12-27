@@ -43,6 +43,7 @@ struct WorkPreview: NSViewRepresentable {
         }()
         var open: ((URL) -> Void)?
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard !paused else {return}
             if let diagram {
                 guard let script=Self.diagramJS else{return}
                 webView.callAsyncJavaScript(script+"\nreturn await JarvisDiagram.draw(source)",
@@ -75,8 +76,26 @@ struct WorkPreview: NSViewRepresentable {
             config.mediaTypesRequiringUserActionForPlayback = .all
             return config
         }
+        private var reloads=[Date]()
+        private var paused=false
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            guard !paused, let source=previous, webView.navigationDelegate === self else { return }
+            generation=UUID()
+            let now=Date()
+            reloads.removeAll { now.timeIntervalSince($0)>60 }
+            guard reloads.count < 2 else {
+                paused=true
+                opening = true
+                webView.loadHTMLString(JarvisLanguage.text("<p>预览已暂停，请查看源文或重新打开。</p>", "<p>Preview paused. View the source or reopen this preview.</p>"), baseURL:nil)
+                return
+            }
+            reloads.append(now)
+            previous=nil
+            render(source, in:webView)
+        }
         func render(_ source: String, in view: WKWebView) {
             guard previous != source else { return }
+            paused=false
             previous = source
             let next = UUID()
             generation = next

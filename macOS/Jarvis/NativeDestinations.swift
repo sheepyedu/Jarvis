@@ -138,6 +138,10 @@ import SwiftUI
         try Task.checkCancellation()
         let id = target.id
         let generation = Self.epoch(id, orca: target.orca != nil)
+        let text = try await ModelInputHooks(.desktop, target.provider)?.apply(text) ?? text
+        try Task.checkCancellation()
+        guard targets[id]?.available == true, Self.epoch(id, orca: target.orca != nil) == generation
+        else { throw WorkIssue.authorization }
         if let channel=target.channel {
             return try await channel.send(text,observer:observer,progress:progress) { [weak self] in
                 self?.targets[id]?.channel === channel && Self.epoch(id,orca:false) == generation
@@ -1213,7 +1217,7 @@ struct NativeTargetPicker: View {
             }
             HStack {
                 Picker("", selection: $agent) {
-                    ForEach(WorkAgent.allCases) { p in Text(p.title).tag(p) }
+                    ForEach(WorkAgent.allCases.filter { $0 != .dsh }) { p in Text(p.title).tag(p) }
                 }.labelsHidden().onChange(of: agent) { _, _ in
                     routes = []
                     inspection = nil
@@ -1262,7 +1266,7 @@ struct NativeTargetPicker: View {
                 }
             }
             Spacer()
-        }.padding(22).frame(width: 540, height: 410)
+        }.padding(22).sheetBounds(width: 540, height: 410).sheetTint(.indigo)
     }
 }
 

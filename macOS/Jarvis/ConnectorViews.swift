@@ -57,6 +57,7 @@ struct ConnectorLogo: View {
         paths["apple-notes"]="/System/Applications/Notes.app"
         paths["apple-weather"]="/System/Applications/Weather.app"
         paths["wechat-export"]="/Applications/WeChat.app"
+        paths["wecom"]="/Applications/WeCom.app"
         paths["slack"]="/Applications/Slack.app"
         paths["ms-teams"]="/Applications/Microsoft Teams.app"
         paths["calendar"] = "/System/Applications/Calendar.app"
@@ -100,11 +101,13 @@ struct ConnectorLogo: View {
                     "google-workspace":"square.grid.2x2.fill","ms-teams":"person.2.fill",
                     "linear":"chart.bar.fill","slack":"number","wechat-export":"bubble.left.and.bubble.right.fill",
                     "apple-notes":"note.text","apple-reminders":"list.bullet","apple-weather":"cloud.sun.fill",
+                    "wecom":"bubble.left.and.bubble.right.fill",
                 ][id] ?? "square.stack.3d.up.fill"
             let fallback:Color = switch id {
             case "wechat","wechat-export": .green
             case "linear": Color(red:0.18,green:0.20,blue:0.39)
             case "slack": Color(red:0.43,green:0.14,blue:0.43)
+            case "wecom": Color(red:0.12,green:0.49,blue:0.99)
             case "ms-teams","eml": .indigo
             case "apple-notes": .orange
             default: id.hasPrefix("local-") ? .indigo : .blue
@@ -117,6 +120,15 @@ struct ConnectorLogo: View {
         Group {
             if id == "codex" {
                 WorkBadge(agent: .codex, size: size)
+            } else if id == "codex-remote" {
+                ZStack(alignment: .bottomTrailing) {
+                    WorkBadge(agent: .codex, size: size)
+                    Image(systemName: "server.rack")
+                        .font(.system(size: size * 0.28, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(size * 0.08)
+                        .background(Color.blue, in: Circle())
+                }
             } else if let icon = Self.icons[id] {
                 Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().scaleEffect(1.2)
             } else {
@@ -127,7 +139,7 @@ struct ConnectorLogo: View {
 }
 
 enum ConnectorGroup: CaseIterable, Hashable {
-    case active, connected, available, imports
+    case active, connected, available, imports, filter
 
     func title(_ english: Bool) -> String {
         switch self {
@@ -135,6 +147,7 @@ enum ConnectorGroup: CaseIterable, Hashable {
         case .connected: english ? "Connected" : "已连接"
         case .available: english ? "Available" : "可使用"
         case .imports: english ? "Import" : "导入连接器"
+        case .filter: "Hook"
         }
     }
 }
@@ -182,7 +195,7 @@ struct ConnectorsView: View {
             Picker(app.t("连接状态", "Connection state"), selection: $group) {
                 ForEach(ConnectorGroup.allCases, id: \.self) { option in
                     let count = hub.items.filter { $0.group == option }.count + (option == .active ? 1:0)
-                    if option == .imports {
+                    if option == .imports || option == .filter {
                         Text(option.title(app.english)).tag(option)
                     } else {
                         Text("\(option.title(app.english))  \(count)").tag(option)
@@ -356,13 +369,15 @@ struct ConnectorsView: View {
             toolbar
             if group == .imports && term.isEmpty {
                 ConnectorImport(open: open)
+            } else if group == .filter && term.isEmpty {
+                ConnectorHookView()
             } else {
                 results
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: group)
-        .modifier(TourLayer(app, space:.connectors, ready: !pausedTour && selected == nil && term.isEmpty && group != .imports &&
+        .modifier(TourLayer(app, space:.connectors, ready: !pausedTour && selected == nil && term.isEmpty && group != .imports && group != .filter &&
             app.tour.needsConnectorTour(hub.items, refreshed:hub.lastRefresh != nil, scanning:hub.refreshing), navigate: { target in
             if target.panel, let item = hub.items.first(where: { $0.id == "codex" }) { selected = item }
         }))
@@ -637,6 +652,7 @@ struct ConnectorPanel: View {
     @State private var raw = false
     @State private var copied = false
     @State private var confirm = false
+    @State private var showNotice = false
     @State private var register = false
     @State private var configuring = false
     @ObservedObject private var recording = RecordingSync.shared
@@ -687,6 +703,7 @@ struct ConnectorPanel: View {
             return ConnectorInfo.helperInstalled ? ["jarvis", id, "sync"] : nil
         case "orca", "antigravity", "claude": return [id, "sync"]
         case "codex", "calendar": return [id, "sync"]
+        case "codex-remote": return ["codex-remote", "sync-all"]
         case "zoom":
             if item.zoomDays==nil,let location=item.recordingLocation {return item.localZoomArguments(location.url.path)}
             guard let days = item.zoomDays else { return nil }
@@ -715,6 +732,10 @@ struct ConnectorPanel: View {
             brief = app.t(
                 "只更新本机 \(item.zh) 的会话索引。",
                 "Update only the local \(item.en) session index.")
+        case "codex-remote":
+            brief = app.t(
+                "通过 SSH 增量拉取已启用服务器上的 Codex 纯文本对话并保留文件引用。服务器离线时保留已有缓存。",
+                "Incrementally sync plain-text Codex transcripts and file references from enabled SSH servers. Offline hosts keep existing cache.")
         case "calendar":
             brief = app.t(
                 "按已选日历同步前后 30 天，首次未限定时会覆盖全部可见日历。",
@@ -798,7 +819,19 @@ struct ConnectorPanel: View {
                 confirmRemoval = true
             }.disabled(hub.busyID != nil).buttonStyle(.plain).foregroundStyle(.secondary)
         }
-        Spacer()
+        Spacer(minLength: 0).frame(height: 24).overlay {
+            if let notice = panelNotice {
+                Button { showNotice.toggle() } label: {
+                    Text(notice).font(.caption).lineLimit(1)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(.quaternary.opacity(0.5), in: Capsule())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help(notice)
+                .popover(isPresented: $showNotice) {
+                    Text(notice).textSelection(.enabled).frame(maxWidth: 320, alignment: .leading).padding(12)
+                }
+            }
+        }
         Button(app.t("完成", "Done")) {
             if id == "codex", app.tour.step == .connected { app.tour.end(skipped:false) }
             dismiss()
@@ -887,161 +920,195 @@ struct ConnectorPanel: View {
         }
     }
 
+    private var panelNotice: String? {
+        guard hub.noticeID == instanceID, !(id == "wechat" && item.selected && item.issue) else { return nil }
+        return hub.notice
+    }
+
+    @ViewBuilder private var connectionStatus: some View {
+        if id == "jarvis" {
+            if !ConnectorInfo.helperInstalled {
+                Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
+                    .font(.callout).foregroundStyle(.orange)
+            }
+        } else if id == "wechat" && !item.selected {
+            Text(
+                app.t(
+                    "先打开「用于 Jarvis」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
+                    "Turn on Use in Jarvis and open Search chats to choose an archive or snapshot. Import does not read chats."
+                )
+            )
+            .font(.callout).foregroundStyle(.secondary)
+        } else if item.connected {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 6) {
+                    Circle().fill(item.color).frame(width: 7, height: 7)
+                    Text(item.cadence(app.english)).fontWeight(.medium)
+                    Spacer()
+                    Text(scopeLabel).foregroundStyle(.secondary)
+                    Text(item.stamp(app.english, detailed: true)).monospacedDigit()
+                }.font(.system(size: 12))
+                if id == "wechat" && item.selected {
+                    Toggle(
+                        app.t("加入整理与首页检索", "Include in Dreaming and Home search"),
+                        isOn: Binding(
+                            get: { item.wechatDreaming },
+                            set: { value in
+                                do { try hub.setWeChatDreaming(value) } catch {
+                                    hub.notice = app.t("请检查已授权的微信快照。", "Check the authorized WeChat snapshot.")
+                                }
+                            })
+                    )
+                    .toggleStyle(.switch).tint(app.accent)
+                    .disabled(!item.wechatDreaming && item.issue)
+                    .accessibilityIdentifier("wechat.dreaming")
+                    if item.wechatDreaming, let latest = item.wechatLatest {
+                        LabeledContent(
+                            app.t("快照最新文字", "Latest text"),
+                            value: latest.formatted(date: .abbreviated, time: .shortened)
+                        )
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Text(
+                        app.t(
+                            "开启后，已登录的 Codex 可读取快照中的单聊和群聊文字。仅统计单聊频率。关闭不删除已生成的记忆。",
+                            "Codex may read direct and group text in the snapshot. Only direct chats count toward contact frequency. Turning off keeps existing memories."
+                        )
+                    )
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                folderPreview
+                if id == RecordingSync.id {RecordingSummary()} else if id == "wechat", let counts = item.wechatCounts {
+                    HStack(spacing: 15) {
+                        Label(
+                            app.t("\(counts.chats.formatted()) 个会话", "\(counts.chats.formatted()) chats"),
+                            systemImage: "bubble.left.and.bubble.right")
+                        Label(
+                            app.t(
+                                "\(counts.messages.formatted()) 条消息", "\(counts.messages.formatted()) messages"),
+                            systemImage: "text.bubble")
+                        Spacer()
+                        Label(app.t("本机快照 · 只读", "Local snapshot · Read only"), systemImage: "lock")
+                    }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Divider()
+                TimingControl(hub:hub,item:item)
+            }.padding(14).background(.quaternary.opacity(0.44), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    @ViewBuilder private var warnings: some View {
+        if id == RecordingSync.id && recording.failed && !item.connected {
+            Text(app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。","Check iCloud downloads or choose your Just Press Record folder.")).font(.caption).foregroundStyle(.orange)
+        }
+        if let reason = item.backgroundFailure {
+            Label(
+                reason == "authorization"
+                    ? app.t("后台授权失败。请在「设置连接」检查授权并重试。", "Background authorization failed. Check access in Set up.")
+                    : app.t("上次后台刷新未完成", "Last background refresh failed") + " · " + reason,
+                systemImage: "exclamationmark.triangle"
+            ).font(.callout).foregroundStyle(.orange)
+        }
+        if id == "wechat" && item.selected && item.issue {
+            let error = WeChatQuery.Failure(rawValue: item.wechatError ?? "") ?? .sync_failed
+            Text(error.hint(app.english)).font(.callout).foregroundStyle(.orange)
+        } else if panelNotice == nil, let hint = hub.failureHint(for: item, english: app.english) {
+            Text(hint).font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let url = hub.errorSettingsURL(for: instanceID) {
+            Link(app.t("打开系统设置", "Open System Settings"), destination: url)
+                .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var guideToolbar: some View {
+        HStack {
+            Picker("", selection: $agent) {
+                Text(app.t("用户指南", "User guide")).tag(false)
+                Text("Agent").tag(true)
+            }.labelsHidden().pickerStyle(.segmented).frame(width: 210)
+                .accessibilityLabel(app.t("阅读模式", "Audience"))
+            Spacer()
+            Button {
+                raw.toggle()
+            } label: {
+                Image(systemName: raw ? "doc.richtext" : "chevron.left.forwardslash.chevron.right")
+            }.buttonStyle(QuietPill(compact: true)).help(
+                raw ? app.t("预览", "Preview") : app.t("查看 Markdown 源文件", "Show Markdown source"))
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(guide, forType: .string)
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.4))
+                    copied = false
+                }
+            } label: {
+                Label(
+                    copied ? app.t("已复制", "Copied") : app.t("复制 Markdown", "Copy Markdown"),
+                    systemImage: copied ? "checkmark" : "doc.on.doc")
+            }.buttonStyle(QuietPill(compact: true))
+        }
+        .padding(.top, guideAnchor == .manual || guideAnchor == .interval ? 180 : 0)
+    }
+
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                connectionStatus
+                warnings
+                if id == "codex-remote" {
+                    RemoteCodexConnectorCard(servers: item.remoteCodexServers)
+                }
+                if !item.connected && id != "jarvis" && id != "wechat" && id != "eml" {
+                    folderPreview
+                    TimingControl(hub:hub,item:item)
+                }
+                guideToolbar
+                if item.thirdParty { SourceWarning() }
+                ConnectorGuide(text: guide, raw: raw, source: agent ? nil : id)
+                    .id("\(id)-\(raw)-\(agent)-\(app.english)")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, guideAnchor == .connect || guideAnchor == .refresh || guideAnchor == .connected ? 200 : 0)
+            }
+            .padding(.horizontal, 24).padding(.vertical, 18)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    @ViewBuilder private var footer: some View {
+        if id == RecordingSync.id {
+            RecordingControls(hub: hub, item: item) { footerLeading }
+        } else {
+            HStack {
+                footerLeading
+                if [
+                    "jarvis", "messages", "whatsapp", "calendar", "browser", "github", "feishu", "notion", "zoom",
+                    "gmail", "tencent-meeting", "x", "imap",
+                ].contains(id) && (id != "calendar" || calendarGranted) && (id != "imap" || item.connected) {
+                    Button(id == "jarvis" ? app.t("后台同步", "Background sync") : app.t("设置连接", "Set up")) {
+                        configuring = true
+                    }
+                    .buttonStyle(.borderedProminent).disabled(hub.busyID == instanceID)
+                }
+                operationButton.disabled(hub.busyID != nil)
+            }
+        }
+    }
+
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 0) {
             header
                 .tourTarget(.connect,.refresh,when:id == "codex" && (!item.selected || item.paused || hub.busyID == instanceID))
-            if id == "jarvis" {
-                if !ConnectorInfo.helperInstalled {
-                    Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
-                        .font(.callout).foregroundStyle(.orange)
-                }
-            } else if id == "wechat" && !item.selected {
-                Text(
-                    app.t(
-                        "先打开「用于 Jarvis」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
-                        "Turn on Use in Jarvis and open Search chats to choose an archive or snapshot. Import does not read chats."
-                    )
-                )
-                .font(.callout).foregroundStyle(.secondary)
-            } else if item.connected {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 6) {
-                        Circle().fill(item.color).frame(width: 7, height: 7)
-                        Text(item.cadence(app.english)).fontWeight(.medium)
-                        Spacer()
-                        Text(scopeLabel).foregroundStyle(.secondary)
-                        Text(item.stamp(app.english, detailed: true)).monospacedDigit()
-                    }.font(.system(size: 12))
-                    if id == "wechat" && item.selected {
-                        Toggle(
-                            app.t("加入整理与首页检索", "Include in Dreaming and Home search"),
-                            isOn: Binding(
-                                get: { item.wechatDreaming },
-                                set: { value in
-                                    do { try hub.setWeChatDreaming(value) } catch {
-                                        hub.notice = app.t("请检查已授权的微信快照。", "Check the authorized WeChat snapshot.")
-                                    }
-                                })
-                        )
-                        .toggleStyle(.switch).tint(app.accent)
-                        .disabled(!item.wechatDreaming && item.issue)
-                        .accessibilityIdentifier("wechat.dreaming")
-                        if item.wechatDreaming, let latest = item.wechatLatest {
-                            LabeledContent(
-                                app.t("快照最新文字", "Latest text"),
-                                value: latest.formatted(date: .abbreviated, time: .shortened)
-                            )
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        Text(
-                            app.t(
-                                "开启后，已登录的 Codex 可读取快照中的单聊和群聊文字。仅统计单聊频率。关闭不删除已生成的记忆。",
-                                "Codex may read direct and group text in the snapshot. Only direct chats count toward contact frequency. Turning off keeps existing memories."
-                            )
-                        )
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    folderPreview
-                    if id == RecordingSync.id {RecordingSummary()} else if id == "wechat", let counts = item.wechatCounts {
-                        HStack(spacing: 15) {
-                            Label(
-                                app.t("\(counts.chats.formatted()) 个会话", "\(counts.chats.formatted()) chats"),
-                                systemImage: "bubble.left.and.bubble.right")
-                            Label(
-                                app.t(
-                                    "\(counts.messages.formatted()) 条消息", "\(counts.messages.formatted()) messages"),
-                                systemImage: "text.bubble")
-                            Spacer()
-                            Label(app.t("本机快照 · 只读", "Local snapshot · Read only"), systemImage: "lock")
-                        }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                    Divider()
-                    TimingControl(hub:hub,item:item)
-                }.padding(14).background(.quaternary.opacity(0.44), in: RoundedRectangle(cornerRadius: 16))
-            }
-            if !item.connected && id != "jarvis" && id != "wechat" && id != "eml" {
-                folderPreview
-                TimingControl(hub:hub,item:item)
-            }
-            HStack {
-                Picker("", selection: $agent) {
-                    Text(app.t("用户指南", "User guide")).tag(false)
-                    Text("Agent").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 210)
-                    .accessibilityLabel(app.t("阅读模式", "Audience"))
-                Spacer()
-                Button {
-                    raw.toggle()
-                } label: {
-                    Image(systemName: raw ? "doc.richtext" : "chevron.left.forwardslash.chevron.right")
-                }.buttonStyle(QuietPill(compact: true)).help(
-                    raw ? app.t("预览", "Preview") : app.t("查看 Markdown 源文件", "Show Markdown source"))
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(guide, forType: .string)
-                    copied = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.4))
-                        copied = false
-                    }
-                } label: {
-                    Label(
-                        copied ? app.t("已复制", "Copied") : app.t("复制 Markdown", "Copy Markdown"),
-                        systemImage: copied ? "checkmark" : "doc.on.doc")
-                }.buttonStyle(QuietPill(compact: true))
-            }
-            .padding(.top, guideAnchor == .manual || guideAnchor == .interval ? 180 : 0)
-            ScrollView {
-                if item.thirdParty {SourceWarning()}
-                ConnectorGuide(text: guide, raw: raw, source: agent ? nil : id)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4).padding(.bottom, 8)
-            }.id("\(id)-\(raw)-\(agent)-\(app.english)").frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, guideAnchor == .connect || guideAnchor == .refresh || guideAnchor == .connected ? 200 : 0)
-            if id == RecordingSync.id && recording.failed && !item.connected {
-                Text(app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。","Check iCloud downloads or choose your Just Press Record folder.")).font(.caption).foregroundStyle(.orange)
-            }
-            if let reason = item.backgroundFailure {
-                Label(
-                    reason == "authorization"
-                        ? app.t("后台授权失败。请在「设置连接」检查授权并重试。", "Background authorization failed. Check access in Set up.")
-                        : app.t("上次后台刷新未完成", "Last background refresh failed") + " · " + reason,
-                    systemImage: "exclamationmark.triangle"
-                ).font(.callout).foregroundStyle(.orange)
-            }
-            if id == "wechat" && item.selected && item.issue {
-                let error = WeChatQuery.Failure(rawValue: item.wechatError ?? "") ?? .sync_failed
-                Text(error.hint(app.english)).font(.callout).foregroundStyle(.orange)
-            } else if let notice = hub.notice, hub.noticeID == instanceID {
-                Text(notice).font(.callout).foregroundStyle(.secondary).frame(
-                    maxWidth: .infinity, alignment: .leading)
-            } else if let hint = hub.failureHint(for: item, english: app.english) {
-                Text(hint).font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let url = hub.errorSettingsURL(for: instanceID) {
-                Link(app.t("打开系统设置", "Open System Settings"), destination: url)
-                    .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            }
+                .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 16)
             Divider()
-            if id == RecordingSync.id {
-                RecordingControls(hub: hub, item: item) { footerLeading }
-            } else {
-                HStack {
-                    footerLeading
-                    if [
-                        "jarvis", "messages", "whatsapp", "calendar", "browser", "github", "feishu", "notion", "zoom",
-                        "gmail", "tencent-meeting", "x", "imap",
-                    ].contains(id) && (id != "calendar" || calendarGranted) && (id != "imap" || item.connected) {
-                        Button(id == "jarvis" ? app.t("后台同步", "Background sync") : app.t("设置连接", "Set up")) {
-                            configuring = true
-                        }
-                        .buttonStyle(.borderedProminent).disabled(hub.busyID == instanceID)
-                    }
-                    operationButton.disabled(hub.busyID != nil)
-                }
-            }
-        }.padding(24).frame(width: 720, height: 660)
+            content
+            Divider()
+            footer
+                .frame(minHeight: 32)
+                .padding(.horizontal, 24).padding(.vertical, 16)
+        }.sheetBounds(width: 720, height: 660).sheetTint(.teal)
             .tint(app.accent)
             .onExitCommand { dismiss() }
             .onReceive(app.tour.$step) { step in
@@ -1313,7 +1380,7 @@ struct ConnectorIMAP: View {
                     }.buttonStyle(.glassProminent).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
                 }
             }
-        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(24).frame(width:420)
+        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(24).frame(width:420).sheetTint(.teal)
             .alert(t("确认邮箱和收件服务器","Confirm account and server"),isPresented:$confirming,presenting:review) { value in
                 Button(t("返回核对","Go back"),role:.cancel) { review=nil }
                 Button(t("确认连接","Confirm connection")) {

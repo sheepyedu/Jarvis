@@ -14,7 +14,8 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0"><strong>下载 1.0 ↗</strong></a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02"><strong>下载 1.02 ↗</strong></a>　·　
+  <a href="#102-新功能">1.02 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
@@ -39,6 +40,16 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **AI 规划待办 + 一键派给 Work** | 自动按轻重缓急排好今天清单；点一下纸飞机直接交给多智能体分屏协作、边做边核验、交付成品。 |
 | **每日与每周工作复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
 
+## 1.02 新功能
+
+| 想做什么 | 从这里开始 |
+| :--- | :--- |
+| **在服务器上工作** | 到「设置 → 远程服务器」添加 SSH 主机。在 Work 的聊天或终端选择主机和项目目录。远端会话不使用本机记忆，可以通过协作组和公告板交换任务进展。 |
+| **查找服务器上的讨论** | 单独连接[远程 Codex](macOS/Resources/Guides/codex-remote/zh-Hans-human.md)，指定远端的 `~/.codex` 或自定义目录。增量同步对话文本，附件只保留远端引用。 |
+| **接入企业微信** | 在手机上[扫码授权企业微信机器人](macOS/Resources/SourceGuides/wecom/zh-Hans-human.md)。初始只选待办，也可按权限同步日历、会议安排、文档索引和机器人会话信息。员工聊天正文不在读取范围内。 |
+| **用语音继续聊天** | 到「设置 → 语音」选择 Codex 实时语音或本地语音，再从首页开始对话。你可以在播报时打断并追问。本地方案在 Mac 上识别和合成语音，回答仍由所选模型生成。 |
+| **管理隐私与测试 Hook** | 打开「连接器 → Hook」。在「隐私过滤」中配对可信的本机程序，对所选来源先过滤再保存。「Hook 测试」可分项观察事件或运行模型输入样例，默认关闭，退出应用后自动重置。 |
+
 ## 未开口，已理清
 
 你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
@@ -61,10 +72,10 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | 类别 | 支持来源举例 |
 | :--- | :--- |
 | 邮件与日程 | Gmail、IMAP 邮箱、EML 文件、日历、提醒事项 |
-| 笔记与协作 | Apple 备忘录、Notion、飞书、GitHub |
+| 笔记与协作 | Apple 备忘录、Notion、飞书、企业微信、GitHub |
 | 消息与会议 | 信息、WhatsApp、Just Press Record、Zoom、腾讯会议 |
 | 本地活动 | 浏览器历史、应用使用记录、X 导出文件 |
-| 智能体会话 | Codex、Claude、Antigravity、Orca |
+| 智能体会话 | Codex、远程 Codex、Claude、Antigravity、Orca |
 | 天气 | 通过快捷指令接入 Apple 天气，或配置预报源 |
 
 [查看全部中英文接入指南 →](connectors/CONNECTORS.md)　·　[阅读清单模板示例](macOS/Examples/reading-log.json)
@@ -89,7 +100,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | :--- | :--- |
 | **首次整理** | 按时间线索引已授权范围内的记录，自动标出近期活动，沿着人物、项目与事件建立关联。 |
 | **初稿与复核** | 分批生成记忆卡片，随后自动核对依据、去重合并、补正冲突细节。 |
-| **日常整理** | 默认每两小时后台运行一次（可在「整理」中调整间隔），离开一段时间后错过的时段会自动合并补齐。 |
+| **日常整理** | 默认每两小时检查新增和修订的记录，可在「整理」中调整间隔。长时间离线后优先整理最近 48 小时。 |
 | **日报与周报** | 自动汇总今天推进了什么、完成了什么、还有哪些需要跟进，随时回看历史周报。 |
 
 ### 它记住的不是文件夹，是人与事
@@ -126,6 +137,8 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 - **双栏 / 三栏分屏**：并排运行多个智能体与终端，拖动分隔线自由调整比例。
 - **协作组与公告板**：多个会话互发消息、实时同步进度与核验结果，避免单模型自说自话。
 - **按会话隔离记忆范围**：支持自由切换「工作」「工作与生活」「指定连接器」或「不使用记忆」，文件与终端权限独立控制。
+- **远端协作** · 可以在首页请 Jarvis 创建协作组、命名成员，并通过公告板分工。仅将允许共享的内容写入公告板。
+- **本机客户端** · Work 也可以使用已配置的 DeepSeek Harness（DSH）。
 
 ## 每日复盘与周报
 
@@ -145,12 +158,21 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 - **按来源精细控制范围**，自由决定每个连接器读取哪些账号、文件夹或记录。
 - **Work 记忆默认隔离**，私密与冷冻卡片不会出现在 Work 的记忆检索工具中。
 - **权限透明可控**，文件、终端与连接器授权彼此独立，随用随开、随时断开。
+- **模型与过滤程序** · 任务所需内容可能发送给所选模型。配对的过滤程序能读取所选来源的待处理原文。模型输入 Hook 只处理支持路径的文本，图片、文件直读和实时音频不在覆盖范围内。
 
 ## 如何安装 Jarvis
 
 ### 1. 下载并放入「应用程序」
 
-前往 Releases 下载 [**Jarvis-1.0-65-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.0/Jarvis-1.0-65-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
+前往 Releases 下载 [**Jarvis-1.02-71-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.02/Jarvis-1.02-71-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
+
+**1.02（构建 71）** · 解压前可在下载目录运行以下命令，核对 ZIP 文件的 SHA-256。
+
+```sh
+shasum -a 256 Jarvis-1.02-71-macOS-arm64.zip
+```
+
+`89a139bd22c6620c7836443bf2786844a37f0b68d92cc8128defbd21dc3d9377`
 
 ### 2. 首次打开（未公证应用引导）
 
@@ -206,10 +228,10 @@ CONFIGURATION=Release ./build.sh
 
 | 命令 | 检查内容 |
 |---|---|
-| `./check python` | 连接器、写库中断与重试、指南示例。每次从源码生成临时微信样本 ZIP 并核对 Swift 索引，不依赖本地发布包。 |
-| `./check swift` | 更新包、消息操作、原生连接器、多账号隔离、任务关联、事务恢复和整理重试。 |
+| `./check python` | 连接器、写库中断与重试、指南示例及远程协议检查。每次从源码生成临时微信样本 ZIP 并核对 Swift 索引，不依赖本地发布包。 |
+| `./check swift` | 更新包、消息操作、原生连接器、多账号隔离、任务关联、事务恢复、Dreaming 2.0 和本地过滤。 |
 | `./check gui` | 在已登录的 macOS 桌面上检查聊天查找和首次引导布局，分三个进程新建、完成并重新打开待办。 |
-| `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境。 |
+| `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境，同时检查远程协作、媒体与语音。 |
 
 默认执行 `python swift`。可组合运行，如 `./check python swift gui`。用 `./check all` 运行 [PR 自动检查](.github/workflows/checks.yml)的全部四组。每项标明通过、失败或未选择，任何选中项失败都会返回非零退出码。当系统选择 Command Line Tools 时，检查会自动使用 /Applications 中的完整 Xcode。其他安装路径可通过 `DEVELOPER_DIR` 指定。
 
@@ -221,6 +243,7 @@ CONFIGURATION=Release ./build.sh
 | Dreaming | [运行调度](macOS/Jarvis/DreamRuntime.swift) · [首次索引](macOS/Jarvis/FirstDreamIndex.swift) · [批次回执](macOS/Jarvis/FirstDreamBatches.swift) |
 | 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [Work 权限](macOS/Jarvis/WorkMemory.swift) |
 | 数据来源 | [Python 适配器](connectors/jarvis_connectors/) · [扩展来源](macOS/Resources/JarvisID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |
+| 远端与 Hook | [远端运行服务](macOS/Resources/JarvisRemote/) · [Hook 注册](macOS/Jarvis/JarvisHooks.swift) · [隐私过滤](connectors/jarvis_connectors/filter_gate.py) |
 | 自动化检查 | [连接器测试](connectors/tests/) · [macOS 工具](macOS/Tools/) |
 
 </details>
@@ -229,4 +252,4 @@ CONFIGURATION=Release ./build.sh
 
 Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>

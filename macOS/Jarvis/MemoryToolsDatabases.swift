@@ -113,6 +113,8 @@ extension MemoryTools {
                 WHERE host='local' AND subagent=0 AND cwd IS NOT NULL AND history IS NOT NULL
                 """
             )
+        case "codex-remote":
+            return DreamRemoteCodexInputs.projection
         case "claude", "antigravity", "orca":
             return (
                 "local_agents/refs",
@@ -163,6 +165,9 @@ extension MemoryTools {
             let disabled = Set(UserDefaults.standard.stringArray(forKey: "jarvis.connector.disabled.v1") ?? [])
         #endif
         return sources.subtracting(disabled).filter { source in
+            if source == "wecom", FileManager.default.fileExists(atPath: root.appendingPathComponent("wecom/failure").path) {
+                return false
+            }
             if ExtraSource.ids.contains(source) {
                 guard includePrivate, !memoryOnly, let feed=ExtraSource.info(source),feed.installed(root),feed.receipt(root) != nil,
                     (try? ConnectorTiming.load(root)[source]?.enabled) != false else {return false}
@@ -216,6 +221,9 @@ extension MemoryTools {
 
     /// Both interactive search and Dreaming use the same fixed paths, SQLite flags and projection.
     static func withCache<T>(root: URL, file: String, body: (OpaquePointer) throws -> T) throws -> T {
+        if file == DreamRemoteCodexInputs.file {
+            return try DreamRemoteCodexInputs.withStore(root: root, body: body)
+        }
         // Foundation shortens /private/var to /var. SQLite NOFOLLOW correctly rejects
         // that alias, so resolve the root once and append only our fixed relative name.
         guard let absolute = realpath(root.path, nil) else { throw Issue.unavailable }

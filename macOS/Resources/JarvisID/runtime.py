@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS eventlog(seq INTEGER PRIMARY KEY, actor TEXT, scope T
  action TEXT, stamp INTEGER, ref TEXT);
 """
 READ = {
+    "team.list",
+    "team.show",
     "session.list",
     "session.show",
     "session.read",
@@ -225,6 +227,8 @@ class Runtime:
                     return dict(json.loads(former[1]), replayed=True)
             if act.startswith("session."):
                 out = self.session()
+            elif act.startswith("team."):
+                out = self.team()
             elif act.startswith(("doc.", "attachment.")):
                 out = self.document()
             elif act.startswith("run.") or act in ("history", "reset"):
@@ -326,6 +330,146 @@ class Runtime:
                     "DELETE FROM cursors WHERE doc=? AND actor=?", (key, reader)
                 )
 
+    def team_member(self, fields):
+        if isinstance(fields, str):
+            fields = {"member": fields}
+        require(type(fields) is dict)
+        who = text(fields.get("member", fields.get("id")), 220)
+        identity = self.get("session", who)
+        require(not identity.get("revoked"), "session_expired")
+        host = text(fields.get("host", identity.get("host", "local")), 240)
+        kind = fields.get("kind", identity.get("kind")) or (
+            "remote_ssh" if host.startswith("remote:") else
+            "orca" if host.startswith("orca:") else "local_work")
+        require(kind in ("local_work", "remote_ssh", "orca", "desktop", "home"))
+        if kind in ("remote_ssh", "orca"):
+            prefix = "remote:" if kind == "remote_ssh" else "orca:"
+            require(host.startswith(prefix) and host[len(prefix):].strip(), "invalid_host")
+        else:
+            require(host == "local", "invalid_host")
+        scope = fields.get("memory_scope", identity.get("memory_scope", "work"))
+        if kind in ("remote_ssh", "orca", "desktop"):
+            scope = "off"
+        require(scope in ("work", "combined", "selected", "off"))
+        result = dict(id=who, display_name=text(fields.get("display_name", identity["title"]), 260),
+                      provider=text(fields.get("provider", identity["provider"]), 60),
+                      host=host, kind=kind, memory_scope=scope, directory="",
+                      generation=identity["generation"])
+        if fields.get("directory"):
+            result["directory"] = text(fields["directory"], 4096)
+        if fields.get("target_id"):
+            require(kind in ("orca", "desktop"))
+            result["target_id"] = text(fields["target_id"], 1024)
+        return result
+
+    def team_info(self, team):
+        members = []
+        for item in team["members"]:
+            identity = self.get("session", item["id"])
+            if not identity.get("revoked"):
+                members.append(dict(item, status="registered"))
+        boards = []
+        for key in team["boards"]:
+            doc = self.get("doc", key)
+            boards.append({k: doc[k] for k in ("id", "title", "rev")})
+        return dict(team, members=members, boards=boards)
+
+    def make_board(self, title, roles, sections, team=None):
+        require(type(sections) is list and len(sections) <= 64, "invalid_sections")
+        doc = dict(id=fresh("doc"), title=text(title, 220), owner=self.actor,
+                   roles=roles, rev=0)
+        if team:
+            doc["team"] = team["id"]
+            team["boards"].append(doc["id"])
+            self.save("team", team)
+        used = set()
+        for field in sections:
+            if isinstance(field, str):
+                field = {"section": field}
+            require(type(field) is dict)
+            section = text(field.get("section", field.get("title")), 160)
+            require(section not in used and not section.startswith("attachment:"))
+            used.add(section)
+            body = field.get("body", "")
+            if body != "":
+                text(body, 64000)
+            doc["rev"] += 1
+            self.db.execute("INSERT INTO revisions VALUES(?,?,?,?,?,?)",
+                            (doc["id"], doc["rev"], section, self.actor, body, timestamp()))
+        return self.save("doc", doc)
+
+    def team(self):
+        op, a, me = self.op, self.a, self.actor
+        if op == "team.list":
+            return {"items": [self.team_info(t) for t in self.rows("team")
+                              if any(m["id"] == me for m in t["members"])]}
+        if op == "team.create":
+            require(self.trusted)
+            name = text(a["name"], 160)
+            raw = a.get("members", [])
+            require(type(raw) is list and len(raw) <= 25)
+            members = {me: self.team_member(a.get("owner", me))}
+            require(members[me]["id"] == me)
+            for fields in raw:
+                member = self.team_member(fields)
+                members[member["id"]] = member
+            require(len(members) <= 25)
+            team = dict(id=fresh("team"), name=name, owner=me,
+                        authority=self.identity["device"], members=list(members.values()),
+                        boards=[], created=timestamp())
+            if "plan" in a:
+                team["plan"] = text(a["plan"], 128)
+            roles = dict.fromkeys(members, "write")
+            roles[me] = "owner"
+            self.make_board(a.get("board_title") or name, roles, a.get("sections", []), team)
+            return self.team_info(team)
+        team = self.get("team", text(a["team"], 128))
+        members = {m["id"]: m for m in team["members"]}
+        require(me in members)
+        if op == "team.show":
+            return self.team_info(team)
+        require(self.trusted and team["owner"] == me)
+        if op == "team.transfer":
+            successor = text(a["member"], 220)
+            require(successor in members and successor != me)
+            team["owner"] = successor
+            for key in team["boards"]:
+                doc = self.get("doc", key)
+                doc["owner"] = successor
+                doc["roles"][successor] = "owner"
+                doc["roles"][me] = "write"
+                self.save("doc", doc)
+        elif op == "team.rename":
+            team["name"] = text(a["name"], 160)
+        elif op == "team.member.add":
+            member = self.team_member(a)
+            who = member["id"]
+            require(who not in members and len(members) < 25, "already_member_or_full")
+            members[who] = member
+            for key in team["boards"]:
+                doc = self.get("doc", key)
+                doc["roles"][who] = "write"
+                self.save("doc", doc)
+        elif op == "team.member.rename":
+            who = text(a["member"], 220)
+            require(who in members)
+            members[who]["display_name"] = text(a["display_name"], 260)
+        elif op == "team.member.remove":
+            who = text(a["member"], 220)
+            require(who in members and who != me)
+            del members[who]
+            for key in team["boards"]:
+                doc = self.get("doc", key)
+                self.remove_document_member(doc, who)
+                self.save("doc", doc)
+        else:
+            raise ValueError("unknown_operation")
+        team["members"] = list(members.values())
+        result = self.team_info(self.save("team", team))
+        if op == "team.member.add" and a.get("request_plan"):
+            result["request_plan"] = text(a["request_plan"], 128)
+        return result
+
     def boards(self):
         """Atomically replace a host-verified local group's automatic board grants.
 
@@ -335,6 +479,13 @@ class Runtime:
         require(self.trusted)
         members = self.peers(self.a.get("members", []))
         require(len(members) <= 25)
+        teams = [t for t in self.rows("team")
+                 if set(members) <= {m["id"] for m in t["members"]}]
+        if self.a.get("team"):
+            teams = [t for t in teams if t["id"] == self.a["team"]]
+            require(teams)
+        if teams and (self.a.get("team") or len(members) > 1):
+            return {"boards": [key for t in teams for key in t["boards"]]}
         for who in members:
             require(self.get("session", who)["device"] == self.identity["device"])
         targets = set(members)
@@ -394,6 +545,11 @@ class Runtime:
                 capabilities=a.get("capabilities", []),
                 lastSeen=timestamp(),
             )
+            for key in ("host", "kind", "memory_scope"):
+                if key in a:
+                    current[key] = text(a[key], 240)
+            if current.get("kind") in ("remote_ssh", "orca", "desktop"):
+                current["memory_scope"] = "off"
             return self.save("session", current)
         if op == "session.revoke":
             require(self.trusted)
@@ -1005,6 +1161,7 @@ class Runtime:
                     self.summary(d)
                     for d in self.rows("doc")
                     if me in d["roles"]
+                    and (not a.get("team") or a["team"] == d.get("team"))
                     and (not self.partner or self.partner in d["roles"])
                 ]
             }
@@ -1015,18 +1172,17 @@ class Runtime:
                 require(p in roles)
                 roles[p] = "read"
             roles[me] = "owner"
-            return self.save(
-                "doc",
-                {
-                    "id": fresh("doc"),
-                    "title": text(a["title"], 220),
-                    "owner": me,
-                    "roles": roles,
-                    "rev": 0,
-                },
-            )
+            team = None
+            if a.get("team"):
+                team = self.get("team", a["team"])
+                require(team["owner"] == me)
+                roles = {m["id"]: "write" for m in team["members"]
+                         if not self.get("session", m["id"]).get("revoked")}
+                roles[me] = "owner"
+            return self.make_board(a["title"], roles, a.get("sections", []), team)
         key = a["doc"]
         doc = self.get("doc", key)
+        require(not a.get("team") or doc.get("team") == a["team"])
         role = doc["roles"].get(me)
         require(role)
         if op == "doc.publish":
@@ -1063,7 +1219,7 @@ class Runtime:
             )
             return self.save("doc", published)
         if op == "doc.member":
-            require(role == "owner" and self.trusted and not doc.get("autoBoard"))
+            require(role == "owner" and self.trusted and not doc.get("autoBoard") and not doc.get("team"))
             member = text(a["member"], 220)
             require(member != me)
             if a.get("role") == "removed":

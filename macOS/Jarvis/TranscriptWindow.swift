@@ -17,6 +17,21 @@ struct TranscriptWindow {
         }
         return offset
     }
+    /// Window by estimated display height as well as byte count. A table or a
+    /// paragraph with many lines can fill the screen with very few bytes.
+    func homeStart(_ rows: [Entry], in id: UUID?, viewport: CGFloat) -> Int {
+        let lower = start(rows, in: id, text: \.text)
+        if session == id, first != nil { return lower }
+        var remaining = max(520, viewport) + 90
+        var i = rows.count
+        while i > lower && (remaining > 0 || rows.count - i < 2) {
+            i -= 1
+            let text = rows[i].text
+            let breaks = text.utf8.prefix(4096).reduce(0) { $1 == 10 ? $0 + 1 : $0 }
+            remaining -= CGFloat(100 + min(32,breaks) * 21 + (rows[i].user ? 0 : 28))
+        }
+        return i
+    }
     mutating func show(_ start:Int, in id:UUID?) {
         first = max(0,start)
         session = id

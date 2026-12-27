@@ -179,7 +179,7 @@ struct JarvisActivityHistory: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(22).frame(width: 650, height: 515)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(22).sheetBounds(width: 650, height: 515).sheetTint(app.accent)
             .task {
                 let root = app.home.deletingLastPathComponent()
                 let end = Date()

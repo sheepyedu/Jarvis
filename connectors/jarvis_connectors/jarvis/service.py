@@ -23,6 +23,8 @@ def archive(path):
         "__init__.py",
         "accounts.py",
         "core.py",
+        "hooks.py",
+        "filter_gate.py",
         "mac/__init__.py",
         "mac/native.py",
         "mac/commands.py",

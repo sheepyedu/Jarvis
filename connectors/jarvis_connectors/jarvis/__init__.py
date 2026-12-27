@@ -7,7 +7,7 @@ from .. import accounts
 
 SOURCES = ("messages", "whatsapp", "browser", "usage", "calendar")
 LOCAL_PROVIDERS = ("orca", "claude", "antigravity")
-JOBS = (*SOURCES, "github", "codex", "local_agents", "feishu", *LOCAL_PROVIDERS)
+JOBS = (*SOURCES, "github", "codex", "codex-remote", "local_agents", "feishu", *LOCAL_PROVIDERS)
 NAME = "Jarvis 连接器"
 APP = next(
     (
@@ -34,6 +34,7 @@ DESCRIPTOR = {
         "github",
         "x",
         "codex",
+        "codex-remote",
         "orca",
         "claude",
         "antigravity",

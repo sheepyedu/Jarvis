@@ -130,7 +130,7 @@ struct DreamComparison: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(22).frame(width: 824, height: 566)
+        .padding(22).frame(width: 824, height: 566).sheetTint(.indigo)
         .task(id: url) {
             let file = url
             data = nil
@@ -174,8 +174,8 @@ struct DreamComparisonPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Text(
                 t(
-                    "未整理的事件只在本地建了索引。页数表示分批次数，实际用量以 Codex 账户为准。",
-                    "Unprocessed events remain indexed locally. Pages count input batches. Check Codex for actual usage."
+                    "未整理的事件只在本地建了索引。实际用量请查看 Codex 账户。",
+                    "Unprocessed events remain indexed locally. Check Codex for actual usage."
                 )
             ).font(.caption).foregroundStyle(.secondary)
         }
@@ -203,7 +203,6 @@ struct DreamComparisonPanel: View {
                     metric(report.records.count, t("记忆", "Memories"))
                     metric(report.links, t("关联", "Links"))
                     metric(report.todos.count, t("待办", "To-dos"))
-                    metric(report.pages, t("页数", "Pages"))
                     metric(report.held, t("未整理", "Held"), alert: report.held > 0)
                 }
             }

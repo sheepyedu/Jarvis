@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import SQLite3
+import Synchronization
 
 /// The original source keeps its ID, database and Keychain bindings. Additional IDs
 /// are stable across restarts and never depend on email addresses or display names.
@@ -86,6 +87,11 @@ struct ConnectorInfo: Identifiable, Sendable {
     var timing = ConnectorTiming()
     var legacySchedule = false
     var lastSync: Date?
+    struct RemoteCodexStatus: Sendable {
+        let lastSync: Date?
+        let failed: Bool
+    }
+    var remoteCodexServers: [String: RemoteCodexStatus] = [:]
     var wechatPackage: WeChatPackage?
     var wechatCounts: (chats: Int, messages: Int)?
     var wechatError: String?
@@ -139,6 +145,7 @@ struct ConnectorInfo: Identifiable, Sendable {
         .init("tencent-meeting", "腾讯会议", "Tencent Meeting", "录制与参会报表", "Recordings & reports"),
         .init("usage", "应用使用", "App Usage", "前台使用时段", "Foreground intervals"),
         .init("codex", "Codex", "Codex", "本机线程索引", "Local thread index"),
+        .init("codex-remote", "远程 Codex", "Remote Codex", "远端对话文本与文件引用", "Remote transcripts & file references"),
         .init("claude", "Claude", "Claude", "桌面与代码会话", "Desktop & Code sessions"),
         .init("antigravity", "Antigravity", "Antigravity", "本地工作记录", "Local work sessions"),
         .init("orca", "Orca", "Orca", "多智能体会话", "Agent sessions"),
@@ -214,10 +221,19 @@ enum ConnectorBridge {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 
+    // Receipt scans can run concurrently. Keep the non-Sendable formatters behind one lock.
+    private static let iso8601 = Mutex({
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        return (fractional: fractional, standard: standard)
+    }())
+
     static func timestamp(_ value: Any?) -> Date? {
         if let s = value as? String {
             if let epoch = Double(s) { return timestamp(epoch as NSNumber) }
-            return ISO8601DateFormatter().date(from: s)
+            return iso8601.withLock { $0.fractional.date(from: s) ?? $0.standard.date(from: s) }
         }
         guard let num = (value as? NSNumber)?.doubleValue, num > 0 else { return nil }
         return Date(timeIntervalSince1970: num > 10_000_000_000 ? num / 1000 : num)
@@ -315,6 +331,23 @@ enum ConnectorBridge {
                 item.lastSync = timestamp(marks.first?.first)
                 item.connected = item.lastSync != nil
                 item.issue = errors(statusFile(base.appendingPathComponent("background.json")))
+            case "codex-remote":
+                // Derive both the card and each row from the same read. Compare dates, not ISO strings.
+                let servers = rows(
+                    base.appendingPathComponent("store.sqlite3"),
+                    "SELECT server_id, last_ok, COALESCE(last_error, '') != '' FROM servers WHERE enabled=1"
+                )
+                for row in servers {
+                    item.remoteCodexServers[row[0]] = .init(lastSync: timestamp(row[1]), failed: row[2] == "1")
+                }
+                let count = item.remoteCodexServers.count
+                item.connected = count > 0
+                item.lastSync = item.remoteCodexServers.values.compactMap(\.lastSync).max()
+                item.issue = item.remoteCodexServers.values.contains(where: \.failed)
+                if count > 0 {
+                    item.zhScope = "已绑定 \(count) 台服务器 · 纯文本与文件引用"
+                    item.enScope = "\(count) server\(count == 1 ? "" : "s") · Text & file references"
+                }
             case "claude", "antigravity", "orca":
                 item.lastSync = timestamp(local.first { $0.first == id }?.last)
                 item.connected = item.lastSync != nil
@@ -594,6 +627,7 @@ final class ConnectorHub: ObservableObject {
     private var revision = 0
     @Published private(set) var refreshing = false
     @Published private(set) var busyID: String?
+    @Published private(set) var busyRemoteServerID: String?
     @Published private(set) var lastRefresh: Date?
     @Published var notice: String?
     private(set) var noticeID: String?
@@ -794,7 +828,7 @@ final class ConnectorHub: ObservableObject {
         for i in next.indices {
             next[i].timing = rules[next[i].id] ?? next[i].timing
             next[i].selected = !disabled.contains(next[i].id) && next[i].timing.enabled && (next[i].id != "orca" || next[i].timing.orcaLink == true)
-            if next[i].issue && next[i].lastSync == nil && next[i].connected {
+            if next[i].id != "codex-remote" && next[i].issue && next[i].lastSync == nil && next[i].connected {
                 next[i].lastSync = items.first(where: { $0.id == next[i].id })?.lastSync
             }
         }
@@ -963,6 +997,7 @@ enum ConnectorReadFailure: Equatable, Sendable {
 /// Only these user-initiated operations are allowed. Never execute Markdown or a shell.
 enum ConnectorAction: Sendable {
     case refresh([String])
+    case remoteCodex(RemoteServerProfile, probe: Bool)
     case scheduled(String)
     case checkArchive(URL)
     case eml(URL)
@@ -987,6 +1022,11 @@ enum ConnectorAction: Sendable {
         task.standardInput = FileHandle.nullDevice
         var input: Data?
         switch self {
+        case .remoteCodex(let profile, let probe):
+            // A failed registration must never run against an older binding for this ID.
+            let register = ConnectorAction.refresh(RemoteCodexSyncBridge.registerArgs(for: profile))
+            guard register.run(project: project, diagnose: "codex-remote") else { return false }
+            task.arguments = ["--connector", "--cli", "codex-remote", probe ? "probe" : "sync", "--server-id", profile.id]
         case .scheduled(let id):
             guard ConnectorTiming.batch.contains(id) else {return false}
             task.arguments = ["--connector","timed",id]
@@ -1046,6 +1086,7 @@ extension ConnectorHub {
         if id == "wechat" {
             guard showsWeChat, items.contains(where: { $0.id == id && $0.selected }) else { return }
         }
+        if case .remoteCodex(let profile, _) = action { busyRemoteServerID = profile.id }
         busyID = id
         notice = nil
         noticeID = id
@@ -1068,6 +1109,8 @@ extension ConnectorHub {
                 ok = result.0
                 lastReadFailure = result.1
             }
+            // Both single-server and bulk commands must publish the new SQLite snapshot before completion.
+            if id == "codex-remote" { await refreshAndWait() }
             if ok {
                 if case .refresh(let args) = action, id != "jarvis" {
                     if ["zoom","tencent-meeting"].contains(id), let index = args.firstIndex(of:"--folder"),
@@ -1091,9 +1134,29 @@ extension ConnectorHub {
                     notice = english ? "Readable archive. No data was imported." : "归档可读。本次仅检查，未导入内容。"
                 } else if id == "wechat" {
                     notice = english ? "WeChat snapshot refreshed on this Mac." : "已刷新本机微信快照。"
+                } else if case .remoteCodex(let profile, true) = action {
+                    notice = english ? "Probe succeeded: \(profile.label)" : "目录探测通过：\(profile.label)"
+                } else if id == "codex-remote" {
+                    let servers = items.first(where: { $0.id == id })?.remoteCodexServers ?? [:]
+                    // sync-all can exit successfully even if one or more servers failed.
+                    let results: [ConnectorInfo.RemoteCodexStatus]
+                    if case .remoteCodex(let profile, _) = action {
+                        results = [servers[profile.id]].compactMap { $0 }
+                    } else {
+                        results = Array(servers.values)
+                    }
+                    if results.isEmpty {
+                        notice = english ? "No enabled servers found." : "未找到已启用的服务器。"
+                    } else if results.contains(where: { $0.failed || $0.lastSync == nil }) {
+                        notice = english ? "Sync incomplete. Check server status above." : "同步未全部完成，请检查上方服务器状态。"
+                    } else {
+                        notice = english ? "Sync finished. Status updated above." : "同步已完成，上方已更新同步状态。"
+                    }
                 } else {
-                    notice = english ? "Command finished. Check the latest sync below." : "命令已完成，请核对下方的同步状态。"
+                    notice = english ? "Sync finished. Status updated above." : "同步已完成，上方已更新同步状态。"
                 }
+            } else if id == "codex-remote" {
+                notice = english ? "Check SSH access, Codex path and filter status." : "操作未完成，请检查 SSH 连接、Codex 目录和过滤器状态。"
             } else if ConnectorReadFailure.supports(id),
                       let source = items.first(where: { $0.id == id }) {
                 lastReadFailure = lastReadFailure ?? source.readFailure ?? (ConnectorReadFailure.isMail(id) ? .mailOther : .unknown)
@@ -1104,8 +1167,9 @@ extension ConnectorHub {
                     ? "Could not complete this action. Check the local connector, source and permissions."
                     : "未能完成操作，请检查本机连接器、数据来源和权限。"
             }
+            busyRemoteServerID = nil
             busyID = nil
-            refresh()
+            if id != "codex-remote" { refresh() }
         }
     }
 }

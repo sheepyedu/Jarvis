@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .. import filter_gate
 from . import sources
 
 HOME = Path.home() / "Library/Application Support/Jarvis/local_agents"
@@ -65,11 +66,35 @@ class LocalAgents:
                 os.open(self.path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
             )
             db = sqlite3.connect(self.path, timeout=8)
+            db.execute("PRAGMA secure_delete=ON")
             db.executescript(SCHEMA)
         else:
             db = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
         db.row_factory = sqlite3.Row
         return closing(db)
+
+    def _approve(self, rows):
+        root = filter_gate.root_for(self.home)
+
+        def approve(source, batch):
+            return filter_gate.apply_filter(
+                root, source, batch, scope=str(self.root), record_type="ref",
+                record_id=lambda r: r["kind"] + ":" + r["id"],
+                payload=lambda r: {k: r[k] for k in FIELDS},
+            )
+
+        # The desktop can grant individual agent providers or the entire group.
+        if filter_gate.configured(root, "local_agents"):
+            return approve("local_agents", rows)
+        selected = {kind for kind in sources.PROVIDERS if filter_gate.configured(root, kind)}
+        if not selected:
+            return approve("local_agents", rows)
+        kept, dropped = [], set()
+        for kind in {r["kind"] for r in rows}:
+            approved, rejected = approve(kind, [r for r in rows if r["kind"] == kind])
+            kept.extend(approved)
+            dropped.update(rejected)
+        return kept, dropped
 
     def sync(self, provider=None):
         with self.open(True) as db, db, (self.home / "sync.lock").open("a") as lock:
@@ -95,6 +120,10 @@ class LocalAgents:
                 if r[2] in ("antigravity", "antigravity-cli", "claude-code")
             } - {r[2] for r in current.values()}:
                 raise ValueError("missing_native_root")
+            # Run source availability checks on raw counts, before intentional drops.
+            kept, dropped = self._approve(rows)
+            if kept is not rows:
+                current = {(r["kind"], r["id"]): tuple(r[k] for k in FIELDS) for r in kept}
             changed = [v for k, v in current.items() if previous.get(k) != v]
             db.executemany(
                 "INSERT OR REPLACE INTO refs VALUES(?,?,?,?,?,?,?,?,?,?)", changed
@@ -110,6 +139,11 @@ class LocalAgents:
                 or (provider == "claude" and r["label"] == "desktop")
             }
             new_links = set(links)
+            if dropped:
+                new_links = {r for r in new_links if r[2] + ":" + r[3] not in dropped
+                             and r[0] + ":" + r[1] not in dropped}
+                db.executemany("DELETE FROM links WHERE kind=? AND id=? OR label=? AND alias=?",
+                               (key.split(":", 1) * 2 for key in dropped))
             db.executemany(
                 "delete from links where label=? and alias=? and kind=? and id=?",
                 old_links - new_links,
@@ -124,6 +158,7 @@ class LocalAgents:
                 ],
             )
             db.commit()
+            filter_gate.after_sync("local_agents", records=len(current))
             return {
                 "at": now,
                 "upserted": len(changed),

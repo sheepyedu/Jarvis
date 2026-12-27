@@ -21,6 +21,7 @@ enum JarvisModel {
     let initialDays: Int?
     private(set) var retryAfter = Date.distantPast
     private var reviews = Set<BriefingKey>()
+    private var unchangedReviews = [BriefingKey: UUID]()
     var reviewTraces = [BriefingKey: DreamTrace]()
     private(set) var job: Task<Void, Never>?
     private(set) var failure: String?
@@ -108,10 +109,11 @@ enum JarvisModel {
             guard let d=distribution,d.pageCount>0 else{return nil}
             if pages>=d.pageCount {
                 if !missing.isEmpty {return en ? "Waiting for sources":"等待资料来源恢复"}
-                return d.pageCount>1 ? (en ? "Reconciling across batches":"正在跨批核对与汇总"):(en ? "Finishing":"正在收尾")
+                return en ? "Finishing" : "正在核对与汇总"
             }
-            let phase = pages<d.recentThrough ? (en ? "Last \(d.days) days":"近 \(d.days) 天"):(en ? "Earlier history":"更早历史")
-            return phase+" · "+(en ? "Batch \(pages+1) of \(d.pageCount)":"第 \(pages+1) / \(d.pageCount) 批")
+            return pages < d.recentThrough
+                ? (en ? "Organizing recent activity" : "正在整理近期资料")
+                : (en ? "Organizing earlier history" : "正在整理更早的资料")
         }
     }
     func firstProgress(_ home: URL, supplement:Bool=false) throws -> FirstProgress? {
@@ -275,6 +277,8 @@ enum JarvisModel {
                 try await organize(&state, file, selection, app, memories)
             } catch is CancellationError {
                 failure = nil
+            } catch is ModelInputHooks.Blocked {
+                failure = "hook_blocked"
             } catch WorkIssue.contentRestricted {
                 failure = "content_restricted"
             } catch WorkIssue.authorization {
@@ -733,6 +737,132 @@ enum JarvisModel {
         return pages
     }
 
+    /// The input sections describe evidence presented to the writer, not an inferred
+    /// sentence-by-sentence attribution of the generated Markdown.
+    private struct ReviewInput {
+        var text: String
+        var coverage: DailyReviewCoverage
+        var digests: [String]
+        var keepPrevious: Bool
+    }
+
+    private func reviewInput(day: Date, end: Date, stamp: String, sources: Set<String>,
+                             batch: DreamInputBatch?, previous: BriefingPage?, history: DreamHistory,
+                             app: JarvisStore, library: MemoryStore) -> ReviewInput {
+        let interval = day..<end
+        let old = previous?.coverage
+        var input = batch ?? DreamInputBatch()
+        if batch == nil { input.unavailable = Array(sources.union(["jarvis", "notes", "todos"])).sorted() }
+        let held = input.rows.filter(history.held).count
+        input.rows.removeAll(where: history.held)
+        let snapshots = DreamCoverageBuilder.summarize(
+            sources: sources.union(["jarvis", "notes", "todos"]), batch: input,
+            start: day, end: end, previous: old?.sources)
+        var degraded = Set(DreamCoverageBuilder.hasDegradation(current: snapshots, previous: old))
+        for item in snapshots {
+            if item.status == .unavailable || item.status == .revoked { degraded.insert(item.source) }
+            if let before = old?.sources[item.source], before.windowStart == day, before.windowEnd <= end,
+               item.count < before.count, item.status != .deleted { degraded.insert(item.source) }
+        }
+        var coverage = DailyReviewCoverage(sources: Dictionary(uniqueKeysWithValues: snapshots.map { ($0.source, $0) }),
+                                           sections: [], asOf: end)
+        var header = ["\(stamp) · \(TimeZone.current.identifier) · < \(end.formatted(.iso8601))",
+                      DreamCoverageBuilder.formatForPrompt(snapshots)]
+        if !degraded.isEmpty { header.append("Unavailable or reduced: " + degraded.sorted().joined(separator: ", ")) }
+        if held > 0 {
+            header.append("Partial day. Explicitly disclose that \(held) events were not available for model review. Do not infer their contents.")
+        }
+        if let previous {
+            header.append(app.t(
+                "以下为旧版自动日报。只根据新确认的事实修订或补充。暂不可用、记录减少或资料受限时，保留原来已确认的事实，严禁因缺源删减。明确更正以新证据为准。",
+                "Revise the previous automatic report only for newly confirmed facts. Preserve confirmed facts when a source is unavailable, reduced or partial. Correct only with evidence."))
+            header.append(previous.body)
+        }
+        let known = Set(previous?.reviewFactDigests ?? [])
+        var observed = Set<String>()
+        func changed(_ value: String) -> Bool {
+            let digest = String(DreamCompletion.digest(Data(value.utf8)).prefix(32))
+            observed.insert(digest)
+            return !known.contains(digest)
+        }
+        // Avoid dropping later high-value facts when one detail will not fit.
+        // Leave framing room for the report prompt, truncation notice and receipt.
+        var remaining = DreamPromptBudget.pageTarget - header.joined(separator: "\n").utf8.count - 4096
+        var lines = [String]()
+        var omitted = 0
+        func append(_ line: String) -> Bool {
+            let bytes = line.utf8.count + 1
+            guard bytes <= remaining else { omitted += 1; return false }
+            lines.append(line)
+            remaining -= bytes
+            return true
+        }
+        var momentRefs = Set<String>(), momentSources = Set<String>()
+        let receipts = history.entries.reversed().filter {
+            $0.end > day && $0.start < end && ($0.end <= end || $0.stage == .increment)
+                && $0.stage != .initial && $0.stage != .review && $0.synthesisDeclined != true
+        }
+        for receipt in receipts {
+            for moment in receipt.moments where interval.contains(moment.at)
+                && Set(moment.refs).isDisjoint(with: history.heldRefs ?? []) {
+                let line = "\(moment.at.formatted(.iso8601)) \(moment.title) \(moment.detail)"
+                _ = changed(line)
+                if append(line) {
+                    momentRefs.formUnion(moment.refs)
+                    momentSources.formUnion(moment.sources)
+                }
+            }
+            if receipt.end <= end, !receipt.summary.isEmpty && receipt.held == nil {
+                _ = append("\(receipt.stage.rawValue) \(receipt.summary)")
+            }
+        }
+        if !momentRefs.isEmpty {
+            coverage.sections.append(.init(heading: "moments", sources: momentSources.sorted(),
+                                           refs: momentRefs.sorted(), verifiedAt: end))
+        }
+        for row in library.records where (interval.contains(row.occurred ?? row.updated) || interval.contains(row.updated))
+            && Set(row.evidenceIDs).isDisjoint(with: history.heldRefs ?? []) {
+            let line = "\(row.category.rawValue) \(row.title) \(row.body.prefix(1400))"
+            _ = changed(line)
+            _ = append(line)
+        }
+        for t in app.desk.todos where !history.excludesTodo(t.id) && t.created < end
+            && [t.created, t.finished, t.due].compactMap({ $0 }).contains(where: interval.contains) {
+            let line = "Todo \(t.text) created \(t.created.formatted(.iso8601)) finished \(t.finished.flatMap{$0<end ? $0.formatted(.iso8601):nil} ?? "-") due \(t.due?.formatted(.iso8601) ?? "-")"
+            _ = changed(line)
+            _ = append(line)
+        }
+        var fresh = [DreamEvidence](), prior = [DreamEvidence]()
+        for row in input.rows {
+            if changed(row.ref + "/" + DreamStamp.signature(row)) { fresh.append(row) } else { prior.append(row) }
+        }
+        var included = [String](), usedSources = Set<String>()
+        for group in [fresh, prior] {
+            for row in group.reversed() {
+                if append("\(row.date.formatted(.iso8601)) \(row.source) \(row.title) \(row.text)") {
+                    included.append(row.ref)
+                    usedSources.insert(row.source)
+                }
+            }
+        }
+        if !included.isEmpty {
+            coverage.sections.append(.init(heading: "events", sources: usedSources.sorted(), refs: included, verifiedAt: end))
+        }
+        if omitted > 0 { header.insert("Partial coverage. Disclose truncation. Omitted items: \(omitted).", at: 2) }
+        let reduced = !degraded.isEmpty || held > 0 || batch == nil
+        let newFacts: Bool
+        if let previous, previous.reviewFactDigests == nil {
+            // A v1 report has no evidence inventory. Only provably later facts justify replacing it during an outage.
+            newFacts = input.rows.contains { $0.date >= (previous.autoThrough ?? end) }
+                || snapshots.contains { item in old?.sources[item.source].map { item.count > $0.count } ?? false }
+        } else {
+            newFacts = !observed.isSubset(of: known)
+        }
+        return ReviewInput(text: (header + lines).joined(separator: "\n"), coverage: coverage,
+            digests: (reduced ? observed.union(known) : observed).sorted(),
+            keepPrevious: previous != nil && reduced && !newFacts)
+    }
+
     private func review(_ name: String, _ args: Object, _ app: JarvisStore, _ library: MemoryStore, through: Date?)
         throws -> Object
     {
@@ -760,7 +890,15 @@ enum JarvisModel {
             let root = sourceRoot ?? app.home.deletingLastPathComponent()
             let project = app.evidenceProject
             let sessionRoot = self.sessionRoot
-            let oldPage = book.pages[key]?.id
+            let prior = book.pages[key]
+            let oldPage = prior?.id
+            if through != nil, let prior, prior.autoThrough == nil {
+                response["status"] = "saved"
+                response["unchanged"] = true
+                unchangedReviews[key] = prior.id
+                return response
+            }
+            unchangedReviews[key] = nil
             reviews.insert(key)
             Task {
                 defer { reviews.remove(key) }
@@ -772,52 +910,19 @@ enum JarvisModel {
                 guard app.homeAccess == .full, loadSources() == sources, book.pages[key]?.id == oldPage else {
                     return
                 }
-                var facts = ["\(stamp) · \(TimeZone.current.identifier)"]
                 guard let history = try? DreamHistory.read(app.home) else { return }
-                let held = (batch?.rows ?? []).filter(history.held).count
-                if held > 0 {
-                    facts.append(
-                        "Partial day. Explicitly disclose that \(held) events were not available for model review. Do not infer their contents."
-                    )
+                let base = prior?.autoThrough == nil ? nil : prior
+                let input = reviewInput(day: day, end: end, stamp: stamp, sources: sources, batch: batch,
+                                        previous: base, history: history, app: app, library: library)
+                if input.keepPrevious, let oldPage {
+                    unchangedReviews[key] = oldPage
+                    return
                 }
-                do {
-                    for receipt in history.entries
-                    where receipt.end > day && receipt.start < end && receipt.stage != .initial
-                        && receipt.stage != .review && receipt.end <= end
-                    {
-                        facts.append("\(receipt.stage.rawValue) \(receipt.summary)")
-                        facts += receipt.moments.filter { (day..<end).contains($0.at) }.map {
-                            "\($0.at.formatted(.iso8601)) \($0.title) \($0.detail)"
-                        }
-                    }
-                }
-                for row in library.records where (day..<end).contains(row.occurred ?? row.updated) {
-                    facts.append("\(row.category.rawValue) \(row.title) \(row.body.prefix(1400))")
-                }
-                for t in app.desk.todos
-                where !history.excludesTodo(t.id) && t.created < end
-                    && [t.created, t.finished, t.due].compactMap({ $0 }).contains(where: (day..<end).contains)
-                {
-                    facts.append(
-                        "Todo \(t.text) created \(t.created.formatted(.iso8601)) finished \(t.finished.flatMap{$0<end ? $0.formatted(.iso8601):nil} ?? "-") due \(t.due?.formatted(.iso8601) ?? "-")"
-                    )
-                }
-                facts.append("Unavailable: \(batch?.unavailable.joined(separator:",") ?? "all sources")")
-                for row in batch?.rows ?? [] where !history.held(row) {
-                    facts.append("\(row.date.formatted(.iso8601)) \(row.source) \(row.title) \(row.text)")
-                }
-                var text = ""
-                var clipped = false
-                for fact in facts {
-                    if text.utf8.count + fact.utf8.count > 220000 {
-                        clipped = true
-                        break
-                    }
-                    text += fact + "\n"
-                }
-                if clipped { text = "Partial coverage. Disclose truncation.\n" + text }
+                let firstEdition = prior == nil
+                let revisionCount = firstEdition ? 0 : (prior?.revisionCount ?? 0) + 1
+                let text = input.text
                 let permission: @MainActor () -> Bool = {
-                    app.homeAccess == .full && self.loadSources() == sources
+                    app.homeAccess == .full && self.loadSources() == sources && self.book.pages[key]?.id == oldPage
                         && (through == nil
                             || !FileManager.default.fileExists(
                                 atPath: DreamHistory.file(app.home).deletingLastPathComponent()
@@ -826,7 +931,9 @@ enum JarvisModel {
                 let prompt = BriefingKind.review.prompt(text, english: app.english)
                 guard self.answer == nil else {
                     self.book.start(
-                        BriefingRequest(key: key, prompt: prompt), autoThrough: through, canSave: permission)
+                        BriefingRequest(key: key, prompt: prompt), autoThrough: through,
+                        coverage: input.coverage, isFirstEdition: firstEdition, revisionCount: revisionCount,
+                        reviewFactDigests: input.digests, canSave: permission)
                     return
                 }
                 let task = DreamCompletion(
@@ -851,9 +958,14 @@ enum JarvisModel {
                             return body
                         }
                     }, autoThrough: through, autoTrace: { through != nil ? self.reviewTraces[key] : nil },
-                    afterSave: { try? task.clearPending() }, canSave: permission)
+                    afterSave: { try? task.clearPending() }, coverage: input.coverage,
+                    isFirstEdition: firstEdition, revisionCount: revisionCount,
+                    reviewFactDigests: input.digests, canSave: permission)
             }
             response["status"] = "running"
+        } else if let id = unchangedReviews[key], id == book.pages[key]?.id {
+            response["status"] = "saved"
+            response["unchanged"] = true
         } else if let issue = book.issues[key] {
             response["status"] = "failed"
             response["issue"] = issue.text(app.english)

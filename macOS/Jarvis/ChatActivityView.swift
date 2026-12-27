@@ -13,6 +13,7 @@ struct ChatActivityView: View {
     let value: ChatActivity
     let en: Bool
     var writing = false
+    var voice = false
 
     struct Segment: Identifiable {
         let id: String
@@ -49,7 +50,7 @@ struct ChatActivityView: View {
                                 .accessibilityIdentifier("chat.progress")
                         }
                     } else {
-                        ActivityDetails(value:value,en:en,writing:writing,steps:segment.steps,compact:true)
+                        ActivityDetails(value:value,en:en,writing:writing,steps:segment.steps,compact:true,voice:voice)
                     }
                 }
                 if value.ended == nil && groups.last?.progress == true {
@@ -66,7 +67,9 @@ private struct ActivityDetails: View {
     var writing = false
     let steps: [ChatActivity.Step]
     let compact: Bool
+    var voice = false
     @State private var groupOpen = false
+    @State private var timelineHeight:CGFloat = 260
     @ObservedObject private var disclosure = ChatDisclosure.shared
     private var primary:Bool { (!compact && value.steps.isEmpty) || steps.first?.id == value.steps.first?.id }
     private var expanded: Bool { primary ? disclosure.open.contains(value.id) : groupOpen }
@@ -80,7 +83,8 @@ private struct ActivityDetails: View {
             let count = tools.count
             if count == 0 {return en ? "Activity" : "执行记录"}
             let label = en ? "\(count) tool call\(count == 1 ? "" : "s")" : "已调用 \(count) 次工具"
-            return failed == 0 ? label : label + (en ? " · \(failed) failed" : " · \(failed) 个失败")
+            let prefix = voice && primary ? (en ? "Thinking & activity · " : "思考与执行 · ") : ""
+            return prefix + label + (failed == 0 ? "" : (en ? " · \(failed) failed" : " · \(failed) 个失败"))
         }
         if running {
             if let reason = value.retry {
@@ -199,10 +203,12 @@ private struct ActivityDetails: View {
                 }
             }
             if expanded {
-                ViewThatFits(in: .vertical) {
-                    timeline.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { timeline }
-                }.frame(maxHeight: 260, alignment: .topLeading)
+                ScrollView {
+                    timeline.onGeometryChange(for:CGFloat.self) { geometry in
+                        min(260,max(1,ceil(geometry.size.height)))
+                    } action: { timelineHeight = $0 }
+                }.frame(height:timelineHeight,alignment:.topLeading)
+                    .scrollBounceBehavior(.basedOnSize)
                     .background(.primary.opacity(0.034), in: .rect(cornerRadius: 13))
             }
         }
@@ -212,13 +218,14 @@ private struct ActivityDetails: View {
 struct ChatLiveReply: View {
     let frame: ChatFrame
     let en: Bool
+    var voice = false
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 9) {
                 Prism(moving: true, engaged: true).frame(width: 25, height: 25)
                 Text("Jarvis").font(.headline)
             }
-            ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty).id(frame.activity.id)
+            ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice).id(frame.activity.id)
             if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

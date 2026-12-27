@@ -274,7 +274,7 @@ private struct MemoryChatPanel: View {
         .overlay(shape.stroke(app.accent.opacity(0.12)))
         .sheet(isPresented: $large) {
             MemoryChatPanel(session: session, enlarged: true).frame(
-                minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565)
+                minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565).sheetTint(app.accent)
         }
         .alert(t("清空本模式的记忆对话？", "Clear this memory chat?"), isPresented: $clear) {
             Button(t("取消", "Cancel"), role: .cancel) {}

@@ -51,7 +51,10 @@ enum TourStep: String, CaseIterable {
     func focusRect(_ bounds: CGRect) -> CGRect {
         let index: Int, count: Int
         switch self {
-        case .available: (index,count) = (2,4)
+        case .available:
+            let groups = ConnectorGroup.allCases
+            guard let available = groups.firstIndex(of: .available) else { return bounds }
+            (index,count) = (available,groups.count)
         case .scheduled: (index,count) = (3,4)
         case .manual: (index,count) = (0,2)
         case .interval: (index,count) = (1,2)
@@ -203,18 +206,84 @@ enum TourStep: String, CaseIterable {
     }
 }
 
-private struct TourAnchors: PreferenceKey {
-    static let defaultValue: [TourStep: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [TourStep: Anchor<CGRect>], nextValue: () -> [TourStep: Anchor<CGRect>]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+// A preference reader forces SwiftUI to walk lazy rows even when no writer is
+// active. Instead, only the current target and its fallback report geometry.
+// Each window/sheet owns its coordinate space. Only the tip observes changes.
+@MainActor private final class TourAnchors: ObservableObject {
+    struct Target: Equatable {
+        let step: TourStep
+        let owner: UUID
+        let primary: Bool
+        let frame: CGRect
+    }
+    @Published private var targets: [Target] = []
+
+    func update(_ target: Target) {
+        if let index = targets.firstIndex(where: { $0.owner == target.owner }) {
+            if targets[index] != target { targets[index] = target }
+        } else {
+            targets.append(target)
+        }
+    }
+    func remove(_ owner: UUID) {
+        if let i = targets.firstIndex(where: { $0.owner == owner }) { targets.remove(at: i) }
+    }
+    func frame(for step: TourStep, in bounds: CGRect) -> CGRect? {
+        // During a crossfade the departing control may still report geometry.
+        // Prefer the newest mounted primary and ignore offscreen/empty targets.
+        var fallback: CGRect?
+        for item in targets.reversed() where item.step == step {
+            let frame = step.focusRect(item.frame).intersection(bounds)
+            guard frame.width > 8, frame.height > 8 else { continue }
+            if item.primary { return frame }
+            if fallback == nil { fallback = frame }
+        }
+        return fallback
+    }
+}
+
+private struct TourCapture {
+    let step: TourStep
+    let anchors: TourAnchors
+}
+private struct TourCaptureKey: EnvironmentKey {
+    static let defaultValue: TourCapture? = nil
+}
+
+private struct TourMeasuredTarget: View {
+    let capture: TourCapture
+    let primary: Bool
+    @State private var owner = UUID()
+    var body: some View {
+        let space = ObjectIdentifier(capture.anchors)
+        Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { frame in
+                capture.anchors.update(.init(step: capture.step, owner: owner, primary: primary, frame: frame))
+            }
+            .onDisappear { capture.anchors.remove(owner) }
+    }
+}
+
+private struct TourAnchorWriter: View {
+    @Environment(\.tourCapture) var capture
+    let targets: [TourStep]
+    var body: some View {
+        if let capture, targets.contains(capture.step) || capture.step.fallback.map(targets.contains) == true {
+            TourMeasuredTarget(capture: capture, primary: targets.contains(capture.step))
+                .id(capture.step)
+        }
+    }
+}
+private extension EnvironmentValues {
+    var tourCapture: TourCapture? {
+        get { self[TourCaptureKey.self] }
+        set { self[TourCaptureKey.self] = newValue }
     }
 }
 
 extension View {
     func tourTarget(_ targets: TourStep..., when enabled: Bool = true) -> some View {
-        anchorPreference(key: TourAnchors.self, value:.bounds) { anchor in
-            enabled ? Dictionary(uniqueKeysWithValues: targets.map { ($0,anchor) }) : [:]
-        }
+        overlay { if enabled { TourAnchorWriter(targets: targets) } }
     }
 }
 
@@ -363,12 +432,31 @@ private struct TourTip: View {
                     #endif
                 }
             }
+            #if JARVIS_MEMORY_TEST
+            .onChange(of:target) { _,rect in
+                if ready { app.tour.placementProbe?(step,rect,place.card) }
+            }
+            #endif
+    }
+}
+
+private struct TourOverlay: View {
+    @ObservedObject var anchors: TourAnchors
+    let step: TourStep
+    let advance: () -> Void
+    var body: some View {
+        GeometryReader { proxy in
+            if let rect = anchors.frame(for: step, in: CGRect(origin: .zero, size: proxy.size)) {
+                TourTip(step: step, target: rect, size: proxy.size, advance: advance)
+            }
+        }
     }
 }
 
 struct TourLayer: ViewModifier {
     @ObservedObject var app: JarvisStore
     @ObservedObject var tour: TourFlow
+    @State private var anchors = TourAnchors()
     let space: TourSpace?
     let ready: Bool
     let inPanel: Bool
@@ -393,20 +481,22 @@ struct TourLayer: ViewModifier {
     }
     func body(content:Content) -> some View {
         let eligible = available && ready && !inPanel && (space != .jarvis || app.mode == .chat || tour.pending(.jarvis)?.mode == app.mode)
-        return content.overlayPreferenceValue(TourAnchors.self) { anchors in
-            if available, let step=tour.step, step.space == space, step.panel == inPanel,
-               step.mode == nil || step.mode == app.mode,
-               let anchor=anchors[step] ?? step.fallback.flatMap({anchors[$0]}) {
-                GeometryReader { proxy in
-                    let rect=step.focusRect(proxy[anchor]).intersection(CGRect(origin:.zero,size:proxy.size))
-                    if rect.width > 8 && rect.height > 8 {
-                        TourTip(step:step,target:rect,size:proxy.size,advance:{
-                            guard tour.step == step else {return}
-                            tour.advance(from:step,in:app,navigate:navigate)
-                            if step == .connected { finishPanel() }
-                        }).id(step)
-                    }
-                }
+        let capture: TourCapture? = tour.step.flatMap { step in
+            guard available, step.space == space, step.panel == inPanel,
+                  step.mode == nil || step.mode == app.mode else { return nil }
+            return TourCapture(step: step, anchors: anchors)
+        }
+        // Never conditionally wrap content. Changing steps must preserve focus,
+        // drafts, scroll positions and the underlying view's lifecycle.
+        return content.environment(\.tourCapture, capture)
+        .coordinateSpace(name: ObjectIdentifier(anchors))
+        .overlay {
+            if let step = capture?.step {
+                TourOverlay(anchors: anchors, step: step) {
+                    guard tour.step == step else {return}
+                    tour.advance(from:step,in:app,navigate:navigate)
+                    if step == .connected { finishPanel() }
+                }.id(step)
             }
         }
         .task(id:eligible ? space:nil) {

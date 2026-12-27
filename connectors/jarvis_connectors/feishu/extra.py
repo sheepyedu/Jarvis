@@ -1,12 +1,13 @@
 """Supplement chat history with thread replies and explicitly attributed forwarded quotes."""
 
 
-def supplement(db, uid, end, full, get, pages, save, body, Problem):
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS checked(id TEXT PRIMARY KEY,at INTEGER);
-    CREATE TABLE IF NOT EXISTS quotes(wrapper TEXT, ref TEXT, ts INTEGER, sender TEXT, kind TEXT, text TEXT, PRIMARY KEY(wrapper,ref));
-    DELETE FROM quotes WHERE wrapper IN (SELECT id FROM messages WHERE deleted=1);
-    """)
+from contextlib import nullcontext
+
+from .. import filter_gate
+
+
+def supplement(db, uid, end, full, get, pages, save_batch, body, Problem, home, gated):
+    db.execute("DELETE FROM quotes WHERE wrapper IN (SELECT id FROM messages WHERE deleted=1)")
     errors = []
     # Parent and reply rows can share a thread. Poll only once per thread.
     threads = db.execute("""SELECT m.thread,m.chat,max(m.ts),coalesce(c.at,0) FROM messages m
@@ -16,16 +17,14 @@ def supplement(db, uid, end, full, get, pages, save, body, Problem):
         if not full and end - at < (1100 if ts > 1000 * (end - 86400) else 86400):
             continue
         try:
-            for m in pages(
-                "messages",
-                container_id_type="thread",
-                container_id=thread,
-                page_size=50,
-            ):
-                save(db, m, cid, uid)
-                db.commit()
+            replies = pages(
+                "messages", container_id_type="thread", container_id=thread, page_size=50,
+            )
+            for batch in filter_gate.chunks(replies, 50):
+                save_batch(db, batch, cid, uid)
             db.execute("INSERT OR REPLACE INTO checked VALUES(?,?)", (thread, end))
-            db.commit()
+            if not gated:
+                db.commit()
         except Problem as e:
             errors.append("thread:" + str(e))
     wrappers = db.execute(
@@ -39,21 +38,18 @@ def supplement(db, uid, end, full, get, pages, save, body, Problem):
             items = get("messages/" + mid)["items"]
             if not items or items[0]["message_id"] != mid:
                 raise Problem("forward_mismatch")
-            with db:
+            rows = [
+                (mid, m["message_id"], int(m["create_time"]), m.get("sender", {}).get("id", ""),
+                 m["msg_type"], body(m))
+                for m in items[1:] if not m.get("deleted") and m.get("upper_message_id")
+            ]
+            kept, _ = filter_gate.filter_tuples(
+                home, "feishu", rows, "wrapper ref ts sender kind text",
+                scope=(uid, mid), record_type="quote", key=1, rev=2,
+            )
+            with nullcontext() if gated else db:
                 db.execute("DELETE FROM quotes WHERE wrapper=?", (mid,))
-                for m in items[1:]:
-                    if not m.get("deleted") and m.get("upper_message_id"):
-                        db.execute(
-                            "INSERT OR REPLACE INTO quotes VALUES(?,?,?,?,?,?)",
-                            (
-                                mid,
-                                m["message_id"],
-                                int(m["create_time"]),
-                                m.get("sender", {}).get("id", ""),
-                                m["msg_type"],
-                                body(m),
-                            ),
-                        )
+                db.executemany("INSERT OR REPLACE INTO quotes VALUES(?,?,?,?,?,?)", kept)
                 db.execute("INSERT OR REPLACE INTO checked VALUES(?,?)", (mid, end))
         except Problem as e:
             errors.append("quote:" + str(e))

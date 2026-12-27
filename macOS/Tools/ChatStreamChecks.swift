@@ -25,6 +25,45 @@ import SwiftUI
         fflush(stdout)
     }
     static func wait(_ ms: Int = 140) async throws { try await Task.sleep(for: .milliseconds(ms)) }
+    static func agyLaunchChecks() throws {
+        let rpc = WorkRPC(agent: .antigravity, options: .standard(.antigravity), prompt: "public fixture")
+        rpc.remoteOpen(replay: true, continuation: "parent")
+        func update(_ event: WorkBridge.Dict) {
+            rpc.accept(["method": "session/update", "params": ["sessionId": "parent", "update": event]])
+        }
+        let launch: WorkBridge.Dict = [
+            "sessionUpdate": "tool_call", "toolCallId": "spawn", "title": "Run invoke_subagent",
+            "rawInput": ["Role": "Reviewer", "TypeName": "Research", "Prompt": "Inspect layout\napi_key=redactme"]
+        ]
+        update(launch)
+        update(launch)
+        update(["sessionUpdate": "tool_call_update", "toolCallId": "spawn", "status": "completed"])
+        var children = rpc.snapshot.children
+        let initialSelection = children.first?.id ?? ""
+        try check(children.count == 1 && children[0].name == "Reviewer" && children[0].phase == .running
+                  && children[0].task.contains("Inspect layout") && !children[0].task.contains("redactme"),
+                  "agy ACP launch is idempotent, redacted and remains open after tool completion")
+        update(["sessionUpdate":"tool_call","parentToolCallId":"spawn","toolCallId":"trace","title":"Read"])
+        update(["sessionUpdate":"agent_message_chunk","_meta":["antigravity":["subagentId":"real"]],
+                "content":["text":"child response"]])
+        update(["sessionUpdate":"tool_call_update","toolCallId":"spawn","status":"completed",
+                "_meta":["antigravity":["childAgentId":"real"]]])
+        update(["sessionUpdate":"tool_call_update","toolCallId":"trace","parentToolCallId":"spawn","status":"completed"])
+        children = rpc.snapshot.children
+        try check(children.count == 1 && children[0].id == "real" && children[0].parent == "parent"
+                  && children[0].entries.count == 2 && children[0].entries.first?.phase == .done
+                  && children[0].name == "Reviewer" && children[0].phase == .running && rpc.preview.isEmpty
+                  && rpc.snapshot.memberID(initialSelection) == "real",
+                  "agy ACP merges early and late child activity without polluting the parent")
+        update(["sessionUpdate":"tool_call","toolCallId":"b","name":"invoke_subagent","rawInput":
+                ["Subagents": #"[{"Role":"Survey","Prompt":"First"},{"TypeName":"Edit","Prompt":"Second"}]"#]])
+        update(["sessionUpdate":"tool_call_update","toolCallId":"b","status":"failed"])
+        var restored = try JSONDecoder().decode(WorkJournal.self, from: JSONEncoder().encode(rpc.snapshot))
+        restored.finish(.done)
+        try check(restored.children.map(\.phase) == [.unknown, .failed, .failed]
+                  && restored.children.map(\.name) == ["Reviewer", "Survey", "Edit"],
+                  "agy ACP batch, failed launch and unresolved worker status survive persistence")
+    }
     static func capture(_ w: NSWindow, _ url: URL) throws {
         guard let v = w.contentView else { throw Check.failed("window") }
         v.layoutSubtreeIfNeeded()
@@ -38,6 +77,7 @@ import SwiftUI
         try rep.representation(using: .png, properties: [:])!.write(to: url)
     }
     static func run() async throws {
+        try agyLaunchChecks()
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
         let home = folder.appendingPathComponent("desktop")

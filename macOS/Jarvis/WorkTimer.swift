@@ -48,7 +48,7 @@ extension TodoPlanner {
                 guard let i=value.firstIndex(where:{$0.id==id && $0.running}) else{return}
                 value[i].running=false
                 value[i].failed=result==nil
-                value[i].result=error ?? result.map {String($0.prefix(30000))}
+                value[i].result=(error ?? result).map {String($0.prefix(30000))}
                 if self.commit(value),result==nil {
                     let final=value[i]
                     Task {await DreamNotifications.shared.scheduleFinished(final,app:app)}

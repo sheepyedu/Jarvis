@@ -2,9 +2,33 @@ import SwiftUI
 
 /// A single presentation owner per composer. Compact and full layouts never compete for the same popover.
 extension WorkSession {
-    var availableModels: [WorkModel] { catalogs[agent] ?? WorkModel.defaults(agent) }
-    var currentModel: WorkModel? { availableModels.first { $0.id == options.model } }
+    var modelScope:WorkCatalogScope {
+        WorkCatalogScope(agent:agent, server:remoteServerID,
+                         instance:remoteServerID == nil ? nil : remoteProfile?.serverInstanceID,
+                         directory:remoteServerID == nil ? folder?.path : remoteDirectory)
+    }
+    var availableModels: [WorkModel] {
+        if let items=catalogs[agent], catalogScopes[agent].map({ $0 == modelScope }) ?? (remoteServerID == nil) { return items }
+        if remoteServerID != nil { return [WorkModel(id:"",name:"CLI")] }
+        return WorkModel.defaults(agent)
+    }
+    var currentModel: WorkModel? {
+        let selected = options.model
+        return availableModels.first { $0.id == selected }
+    }
+    func imageInputIssue(_ files:[URL], english:Bool) -> String? {
+        guard agent == .codex, files.contains(where:WorkFiles.inlineImage) else { return nil }
+        // A custom Responses endpoint can reuse a CLI model name with different capabilities.
+        if remoteServerID == nil, (homeEditor && ConnectorAI.enabled) || WorkDiscovery.shared.accounts[agent]?.inheritedAPI == true {
+            return nil
+        }
+        guard currentModel?.explicitlyTextOnly == true else { return nil }
+        return english ? "This model does not accept images. Remove the images or choose a vision model. Your draft was kept."
+            : "当前模型不支持图片输入。请移除图片或选择支持图片的模型，草稿已保留。"
+    }
     var modelName: String {
+        if agent == .dsh, let currentModel {return currentModel.name}
+        if agent == .claude,configurationLocked,let actual=confirmedClaudeModel { return actual }
         if homeEditor, !configurationLocked, agent == .codex, ConnectorAI.enabled, choices[agent] == nil,
             let value = UserDefaults.standard.string(forKey: "jarvis.assistant.model")
         {
@@ -16,20 +40,35 @@ extension WorkSession {
     func choose(_ model: WorkModel) {
         let old = options
         let value = WorkOptions(
-            model: model.id,
+            model: agent == .dsh && !homeEditor ? DSHRuntime.explicitID(model) : model.id,
             effort: agent != .antigravity && model.efforts.contains(old.effort) ? old.effort : model.normal,
             tier: model.tiers.contains(where: { $0.id == old.tier }) ? old.tier : "")
         options = value
+        if agent == .dsh, !homeEditor {account=DSHRuntime.account(for:model)}
     }
-    func refreshModels(_ provider: WorkAgent) async {
-        if provider != .claude { loadingModels = true }
-        defer { if !Task.isCancelled { loadingModels = false } }
+    func refreshModels(_ provider: WorkAgent, load: (@MainActor (WorkCatalogScope) async throws -> [WorkModel])? = nil) async {
+        guard provider == agent, !Task.isCancelled else { return }
+        let scope = modelScope, ticket = UUID()
+        catalogRefresh = ticket
+        loadingModels = true
+        catalogFailure = nil
+        defer {
+            if catalogRefresh == ticket { loadingModels = false; catalogRefresh = nil }
+        }
         do {
-            let result = try await WorkModel.catalog(provider)
-            guard !Task.isCancelled, provider == agent else { return }
+            let result:[WorkModel]
+            if let load { result = try await load(scope) }
+            else if scope.server != nil {
+                guard let host=remoteProfile, let directory=remoteDirectory else { throw WorkIssue.authorization }
+                result = try await RemoteRuntimeClient.shared.models(host,agent:provider,cwd:directory)
+            } else { result = try await WorkModel.catalog(provider,directory:folder) }
+            guard !Task.isCancelled, catalogRefresh == ticket, modelScope == scope else { return }
+            guard !result.isEmpty else { throw WorkIssue.noAnswer }
+            catalogScopes[provider] = scope
             catalogs[provider] = result
-            catalogProblem = false
-        } catch { if !Task.isCancelled && agent == provider { catalogProblem = true } }
+        } catch {
+            if !Task.isCancelled && catalogRefresh == ticket && modelScope == scope { catalogFailure = WorkCatalogFailure(error) }
+        }
     }
     func pickEngine(_ provider: WorkAgent, editor: Binding<String>) {
         guard !configurationLocked, agent != provider, !active, !sending, pendingTransfers == 0 else { return }
@@ -46,7 +85,7 @@ extension WorkSession {
 func effortName(_ level: String, _ en: Bool) -> String {
     if en { return level.isEmpty ? "Default" : level.capitalized }
     return [
-        "": "默认", "none": "无", "low": "低", "medium": "中", "high": "高", "xhigh": "极高", "max": "最大", "ultra": "Ultra",
+        "": "默认", "none": "无", "off": "关闭", "low": "低", "medium": "中", "high": "高", "xhigh": "极高", "max": "最大", "ultra": "Ultra",
         "persistent": "持续",
     ][level] ?? level
 }
@@ -73,7 +112,8 @@ struct WorkModelMenu: View {
         }.padding(.horizontal, 6).frame(minHeight: 30).contentShape(Rectangle())
     }
     private var modelButton: some View {
-        let detail = [work.agent.title, work.modelName, effortName(work.options.effort, en)].joined(separator: " · ")
+        let names = work.modelName == work.agent.title ? [work.agent.title] : [work.agent.title, work.modelName]
+        let detail = (names + [effortName(work.options.effort, en)]).joined(separator: " · ")
         let change = en ? "Provider, model and effort" : "切换客户端、模型与思考强度"
         let lock = en ? "View locked settings" : "查看已锁定的配置"
         let hint = work.configurationLocked ? (en ? "New chat to switch" : "新建对话可更换配置") : change
@@ -144,6 +184,7 @@ struct WorkModelMenu: View {
 }
 
 struct ChatModelPicker: View {
+    private struct Refresh: Equatable { let scope:WorkCatalogScope; let revision:Int }
     @ObservedObject var work: WorkSession
     @Binding var editor: String
     let en: Bool
@@ -166,6 +207,7 @@ struct ChatModelPicker: View {
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityValue(on ? "1" : "0")
     }
     var body: some View {
+        let currentID=work.options.model
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text(t("聊天模型", "Chat model")).font(.headline)
@@ -179,7 +221,7 @@ struct ChatModelPicker: View {
                 Button(t("完成", "Done")) { work.panel = nil }.keyboardShortcut(.cancelAction)
             }
             HStack(spacing: 5) {
-                ForEach(WorkAgent.allCases) { a in
+                ForEach(work.remoteServerID == nil ? WorkAgent.allCases : WorkAgent.remoteCases) { a in
                     Button {
                         work.pickEngine(a, editor: $editor)
                         query = ""
@@ -197,6 +239,12 @@ struct ChatModelPicker: View {
                         .accessibilityValue(work.agent == a ? "1" : "0")
                 }
             }
+            if work.agent == .dsh {
+                Text(!work.homeEditor && currentID.isEmpty && DSHRuntime.needsSelection(work.availableModels)
+                    ? t("请先选择接收本次对话的渠道。选好后返回发送，草稿会保留。","Choose a provider before sending. Your draft will be kept.")
+                    : "DeepSeek Harness · " + (work.currentModel?.name ?? work.modelName))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
             if work.homeEditor {
                 Text(
                     t(
@@ -211,15 +259,25 @@ struct ChatModelPicker: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(listed) { model in
-                        let selected = work.options.model == model.id
+                        let selected = currentID == model.id && !(work.agent == .dsh && !work.homeEditor &&
+                            currentID.isEmpty && DSHRuntime.needsSelection(work.availableModels))
                         Button {
                             work.choose(model)
                         } label: {
                             HStack {
                                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(
                                     selected ? Color.indigo : Color.secondary)
-                                Text(verbatim: model.id.isEmpty ? t("客户端默认", "CLI default") : model.name)
-                                    .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                VStack(alignment:.leading,spacing:2) {
+                                    Text(verbatim: model.id.isEmpty ? t("客户端默认", "CLI default") + (work.agent == .dsh ? " · " + model.name : "") : model.name)
+                                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                                    if model.dshDesktopChoice {
+                                        Label(t("DSH 桌面端首选","DSH Desktop preference"),systemImage:"desktopcomputer")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if !model.detail.isEmpty {
+                                        Text(verbatim:model.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    }
+                                }
                                 Spacer()
                                 if model.images {
                                     Image(systemName: "photo").font(.caption).foregroundStyle(.secondary)
@@ -229,8 +287,10 @@ struct ChatModelPicker: View {
                                     selected ? Color.primary.opacity(0.055) : .clear, in: .rect(cornerRadius: 7)
                                 ).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("chat.model." + model.id).help(model.id)
+                            .disabled(work.agent == .dsh && !work.homeEditor && DSHRuntime.explicitID(model).isEmpty)
                     }
-                    if WorkOptions.valid(query) && !work.availableModels.contains(where: { $0.id == query }) {
+                    if work.agent != .dsh && !(work.agent == .claude && work.catalogFailure == .unsupported)
+                        && WorkOptions.valid(query) && !work.availableModels.contains(where: { $0.id == query }) {
                         Button(t("使用模型 ", "Use model ") + query) {
                             work.options = .init(model: query, effort: "", tier: "")
                             query = ""
@@ -240,11 +300,13 @@ struct ChatModelPicker: View {
                 }
             }.frame(height: min(156, CGFloat(max(1, work.availableModels.count)) * 31)).scrollBounceBehavior(
                 .basedOnSize)
-            if work.catalogProblem {
-                Text(t("无法刷新在线列表，可重试或输入模型 ID。", "Refresh failed. Retry or enter an ID.")).foregroundStyle(.orange)
+            if let problem=work.catalogFailure {
+                Text(problem.text(en) + (work.remoteServerID != nil
+                    ? t("可重试或使用远端默认模型。"," Retry or use the remote default.")
+                    : t("可刷新后重试。"," Try refreshing."))).foregroundStyle(.orange)
                     .font(.caption)
             }
-            let levels = work.currentModel?.efforts ?? WorkModel.defaults(work.agent)[0].efforts
+            let levels = work.currentModel?.efforts ?? (work.remoteServerID == nil ? WorkModel.defaults(work.agent)[0].efforts : [])
             if !levels.isEmpty {
                 Divider()
                 Text(t("思考强度", "Reasoning effort")).font(.subheadline.weight(.semibold))
@@ -292,9 +354,11 @@ struct ChatModelPicker: View {
                     .foregroundStyle(
                         .secondary)
                 Spacer()
-                Button(t("账号与用量", "Account & usage")) { work.panel = .usage }.buttonStyle(.borderless)
+                if work.remoteServerID == nil {
+                    Button(t("账号与用量", "Account & usage")) { work.panel = .usage }.buttonStyle(.borderless)
+                } else { Text(verbatim:work.hostLabel).font(.caption).foregroundStyle(.secondary) }
             }
-        }.padding(16).frame(width: 410).background(Color(nsColor: .windowBackgroundColor))
-            .task(id: work.agent.rawValue + String(refresh)) { await work.refreshModels(work.agent) }
+        }.padding(16).frame(width: 486).background(Color(nsColor: .windowBackgroundColor))
+            .task(id: Refresh(scope:work.modelScope,revision:refresh)) { await work.refreshModels(work.agent) }
     }
 }

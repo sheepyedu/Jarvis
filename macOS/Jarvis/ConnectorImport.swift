@@ -359,7 +359,7 @@ struct LocalConnectorPanel: View {
                     }
                 }
             }
-        }.padding(24).frame(width: 600, height: 486)
+        }.padding(24).sheetBounds(width: 600, height: 486).sheetTint(.teal)
             .alert(app.t("移除这个连接器？", "Remove this connector?"), isPresented: $removing) {
                 Button(app.t("取消", "Cancel"), role: .cancel) {}
                 Button(app.t("移除", "Remove"), role: .destructive) {

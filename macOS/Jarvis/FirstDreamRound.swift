@@ -36,7 +36,7 @@ struct FirstDreamProgress: Codable, Sendable {
         let suffix = queries.map { en ? " · \($0) queries" : " · 检索 \($0) 次" } ?? ""
         let latest=attempt ?? 1
         let retry=latest>1 ? (en ? " · Attempt \(latest), +\(thisAttempt ?? 0) new":" · 第 \(latest) 次尝试，新增查阅 \(thisAttempt ?? 0) 条") : ""
-        let writes=written.map{en ? " · \($0) saved in \(batches ?? 0) batches":" · 已写入 \($0) 条（\(batches ?? 0) 批）"} ?? ""
+        let writes = written.map { en ? " · \($0) saved" : " · 已写入 \($0) 条" } ?? ""
         let proposed=currentProposals.map{en ? " · \($0) saved to draft":" · 暂存 \($0) 项"} ?? ""
         return
             (en

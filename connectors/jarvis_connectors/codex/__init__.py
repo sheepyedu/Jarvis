@@ -10,6 +10,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .. import filter_gate
 from . import reader
 
 HOME = Path.home() / "Library/Application Support/Jarvis/codex"
@@ -111,6 +112,7 @@ class CodexConnector:
                 raise PermissionError("private_dir_required")
             os.close(os.open(self.dbpath, os.O_CREAT | os.O_WRONLY, 0o600))
             db = sqlite3.connect(self.dbpath, timeout=10)
+            db.execute("PRAGMA secure_delete=ON")
             db.executescript(SCHEMA)
         else:
             db = sqlite3.connect(self.dbpath.as_uri() + "?mode=ro", uri=True)
@@ -139,6 +141,8 @@ class CodexConnector:
                     for k in ("has_state", "has_orca", "has_history")
                 ):
                     raise RuntimeError("source_unavailable")
+                rejected_threads = set()
+                rejected_sessions = set()
                 for table, fields in TABLES.items():
                     cols = fields.split()
                     previous = {
@@ -154,6 +158,29 @@ class CodexConnector:
                         raise RuntimeError("duplicate_key")
                     if previous and not current and table == "threads":
                         raise RuntimeError("empty_source")
+                    candidates = data[table]
+                    if table == "links" and rejected_threads:
+                        candidates = [row for row in candidates if row["id"] not in rejected_threads]
+                    if table == "files" and (rejected_threads or rejected_sessions):
+                        candidates = [
+                            row for row in candidates
+                            if Path(row["path"]).parent.name not in (
+                                rejected_threads if row["provider"] == "codex" else rejected_sessions
+                            )
+                        ]
+                    kept, dropped = filter_gate.apply_filter(
+                        filter_gate.root_for(self.home), "codex", candidates,
+                        scope=host, record_type=table[:-1],
+                        record_id=lambda r, key=cols[0]: r[key],
+                        revision=lambda r: r.get("updated", r.get("bytes", "")),
+                        payload=lambda r, names=cols: {k: r[k] for k in names},
+                    )
+                    if table == "threads":
+                        rejected_threads = dropped
+                    elif table == "links":
+                        rejected_sessions = {r["session"] for r in data[table]} - {r["session"] for r in kept}
+                    if kept is not data[table]:
+                        current = {r[cols[0]]: tuple(r[k] for k in cols) for r in kept}
                     removed = previous.keys() - current.keys()
                     changed = [
                         (host, *v) for k, v in current.items() if previous.get(k) != v
@@ -178,6 +205,7 @@ class CodexConnector:
                         data["has_history"],
                     ),
                 )
+            filter_gate.after_sync("codex", changes=counts)
             return {"host": host, "changes": counts, "status": self.status(host)}
 
     def status(self, host="local"):

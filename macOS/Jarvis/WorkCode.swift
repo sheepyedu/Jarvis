@@ -111,6 +111,63 @@ struct WorkCopy: View {
     }
 }
 
+/// A byte cursor keeps forward paging independent of the total number of lines.
+/// Advance by whole Characters so CRLF, emoji and combining marks survive page boundaries.
+struct CodeSlice {
+    let text:String
+    let next:Int?
+
+    init(_ source:String, start:Int) {
+        let bytes=source.utf8
+        let cursor=bytes.index(bytes.startIndex,offsetBy:max(0,start),limitedBy:bytes.endIndex)
+        let first=cursor.flatMap { String.Index($0,within:source) } ?? source.startIndex
+        var end=first, lastBreak=first, lines=0
+        while end != source.endIndex && lines < 96 {
+            let after=source.index(after:end)
+            if bytes.distance(from:first,to:after) > 8192 && end != first {
+                if lastBreak != first { end=lastBreak }
+                break
+            }
+            if source[end].isNewline { lastBreak=after; lines += 1 }
+            end=after
+        }
+        text=String(source[first..<end])
+        next=end == source.endIndex ? nil : bytes.distance(from:bytes.startIndex,to:end)
+    }
+}
+
+struct PagedCode:View {
+    let source:String
+    let language:String
+    let english:Bool
+    let textSize:CGFloat
+    let wrapped:Bool
+    @Environment(\.colorScheme) private var scheme
+    @State private var starts=[0]
+
+    var body:some View {
+        let slice=CodeSlice(source,start:starts.last ?? 0)
+        VStack(alignment:.leading,spacing:0) {
+            if starts.count > 1 || slice.next != nil {
+                HStack(spacing:10) {
+                    Text(english ? "Page \(starts.count)" : "第 \(starts.count) 页").monospacedDigit()
+                    Spacer()
+                    Button(english ? "Previous" : "上一页") { if starts.count > 1 { starts.removeLast() } }
+                        .disabled(starts.count == 1)
+                    Button(english ? "Next" : "下一页") { if let next=slice.next { starts.append(next) } }
+                        .disabled(slice.next == nil)
+                }.font(.caption).padding(.horizontal,12).padding(.top,8)
+            }
+            let sourceText=Text(WorkCodeColors.colorize(slice.text,language:language,dark:scheme == .dark))
+                .font(.system(size:textSize,design:.monospaced)).lineSpacing(4)
+                .fixedSize(horizontal:!wrapped,vertical:true)
+                .textSelection(.enabled).padding(14)
+            if wrapped { sourceText.frame(maxWidth:.infinity,alignment:.leading) }
+            else { ScrollView(.horizontal) { sourceText } }
+        }.onChange(of:source) { _,_ in if starts.count > 1 { starts=[0] } }
+    }
+}
+
 struct WorkCodePanel: View {
     let snippet: WorkMarkdown.Snippet
     let english: Bool
@@ -200,22 +257,14 @@ struct WorkCodePanel: View {
                 Text(WorkPreview.note(english))
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 9)
             } else {
-                let lines = raw.split(separator: "\n", maxSplits: 24, omittingEmptySubsequences: false)
+                let lines = raw.split(maxSplits: 24, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
                 let fold =
                     (!streaming || raw.utf8.count > 32768) && lines.count > 24 && !(lines.last?.isEmpty ?? true)
                 let display =
                     fold && !expanded
                     ? lines.prefix(24).joined(separator: "\n")
                     : (raw.last == "\n" ? String(raw.dropLast()) : raw)
-                let source = Text(WorkCodeColors.colorize(display, language: snippet.language, dark: scheme == .dark))
-                    .font(.system(size: textSize, design: .monospaced)).lineSpacing(4)
-                    .fixedSize(horizontal: !wrapped, vertical: true)
-                    .textSelection(.enabled).padding(14)
-                if wrapped {
-                    source.frame(maxWidth:.infinity,alignment:.leading)
-                } else {
-                    ScrollView(.horizontal) { source }
-                }
+                PagedCode(source:display,language:snippet.language,english:english,textSize:textSize,wrapped:wrapped)
                 if fold {
                     Divider()
                     Button {

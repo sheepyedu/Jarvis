@@ -252,7 +252,7 @@ struct ShareDefinition:View {
                     }
                 }.buttonStyle(.borderedProminent).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
             }
-        }.padding(24).frame(width:530).onAppear{
+        }.padding(24).frame(width:530).sheetTint(.teal).onAppear{
             name=String((item.title(app.english)+(item.local == nil ? app.t(" · 快照"," · Snapshot"):"")).prefix(50))
             scope=item.scope(app.english)
             guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 Jarvis 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in Jarvis and sync.")

@@ -70,7 +70,7 @@ struct DreamArchiveReader: View {
                 }
             }
         }
-        .frame(width: 680, height: 510)
+        .sheetBounds(width: 680, height: 510).sheetTint(.indigo)
         .task {
             document = (try? doc.read(home, day: day)) ?? (english ? "This snapshot is unavailable." : "无法读取此快照。")
         }

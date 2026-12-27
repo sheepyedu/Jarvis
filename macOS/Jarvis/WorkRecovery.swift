@@ -141,6 +141,9 @@ struct WorkHandoff: Codable {
         guard app.pending == nil, app.homeAccess == .full, !app.storageProblem else { return }
         for packet in WorkHandoff.saved(app.home) {
             let item = packet.item
+            // A speech acknowledgement can end while the original restricted
+            // callback is still preparing its answer. Do not publish twice.
+            if app.voice.workCallbacks.owns(parent: item.parent) { continue }
             guard let thread = app.desk.chats.first(where: { $0.id == item.chat }),
                 thread.entries.contains(where: {
                     $0.id == item.question && $0.user && $0.scope == HomeAccess.full.rawValue

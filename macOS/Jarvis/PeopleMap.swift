@@ -29,6 +29,18 @@ struct ActivityTag: View {
 
 /// Angular spacing keeps even ten equally active contacts apart. Fit a single
 /// radial scale to all bearings so clipping cannot invert the order of activity.
+/// Geometry only, never contact records. Reuse the expensive point packing
+/// across unrelated application state updates, including focus changes.
+private final class ContactLayoutCache {
+    private var saved: (CGSize, [Double?], CGFloat, ContactLayout)?
+    func get(size: CGSize, scores: [Double?], zoom: CGFloat) -> ContactLayout {
+        if let saved, saved.0 == size, saved.1 == scores, saved.2 == zoom { return saved.3 }
+        let layout = ContactLayout(size:size, scores:scores, zoom:zoom)
+        saved = (size, scores, zoom, layout)
+        return layout
+    }
+}
+
 struct ContactLayout {
     let size: CGSize
     let diameter: CGFloat
@@ -227,6 +239,8 @@ struct PeopleMap: View {
     let selected: UUID?
     let select: (UUID?) -> Void
     var preview = false
+    var managedVisibility = false
+    @State private var layouts = ContactLayoutCache()
     @State private var feedback = PeopleFeedback()
     @State private var flow = PeopleFlowInput()
     @State private var step = PeopleZoom.defaultStep
@@ -234,6 +248,8 @@ struct PeopleMap: View {
     private var visible: [MemoryRecord] { Array(rows.prefix(PeopleZoom.levels[step])) }
     @GestureState private var transient: CGFloat = 1
     @State private var help = false
+    @State private var editingPerson: MemoryRecord?
+    @State private var removingPerson: MemoryRecord?
     private var dark: Bool { scheme == .dark }
     private func clampedZoom(_ scale: CGFloat) -> CGFloat { max(0.78, min(scale, 1.38)) }
 
@@ -242,11 +258,11 @@ struct PeopleMap: View {
             let rows = visible
             let ids = rows.map(\.id)
             let activities = rows.map { $0.activity(counts, sample: preview) }
-            let layout = ContactLayout(
+            let layout = layouts.get(
                 size: geometry.size, scores: activities.map(\.score),
                 zoom: clampedZoom(zoom * transient))
             ZStack {
-                PeopleFlow(dark: dark, input: flow).allowsHitTesting(false)
+                PeopleFlow(dark: dark, input: flow, managedVisibility: managedVisibility).allowsHitTesting(false)
                 ScrollView([.horizontal, .vertical], showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
                         Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
@@ -291,6 +307,14 @@ struct PeopleMap: View {
             if let selected, !ids.contains(selected) { select(nil) }
         }
         .onAppear { step = PeopleZoom.defaultStep }
+        .sheet(item: $editingPerson) { PersonNameEditor(row: $0) }
+        .background {
+            if let row = removingPerson {
+                Color.clear.allowsHitTesting(false)
+                    .modifier(PersonRemoval(row: row, confirm: Binding(
+                        get: { removingPerson != nil }, set: { if !$0 { removingPerson = nil } })))
+            }
+        }
         .onChange(of: reduce) { _, reduced in if reduced { flow.reset() } }
     }
 
@@ -317,7 +341,16 @@ struct PeopleMap: View {
         .accessibilityLabel(row.personName)
         .accessibilityValue(details)
         .accessibilityAddTraits(chosen ? .isSelected : [])
-        .modifier(PersonActions(row:row,preview:preview))
+        .contextMenu {
+            if !preview {
+                Button { editingPerson = row } label: {
+                    Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
+                }
+                Button(role: .destructive) { removingPerson = row } label: {
+                    Label(app.t("删除人物", "Delete person"), systemImage: "trash")
+                }
+            }
+        }
         .help(row.title + "  ·  " + details + "\n" + activity.basis(app.english))
         .buttonStyle(.plain)
     }

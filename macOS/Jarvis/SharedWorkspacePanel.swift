@@ -8,10 +8,10 @@ struct SharedWorkspacePanel: View {
     @ObservedObject var work: WorkSession
     @ObservedObject private var exports = SharedDirectory.shared
     @State private var showGuide=false
-    @State private var proposedHost = ""
+    @ObservedObject private var servers = RemoteHostStore.shared
     @State private var manualDocument = false
     private var automatic: Bool { selectedDoc?["autoBoard"] as? Bool == true }
-    @State private var host = ""
+    private var host: String { work.collaborationHost }
     @State private var busy = false
     private var canMessage:Bool {
         !busy && !run.isEmpty && !(recipient.isEmpty && replying.isEmpty) && !note.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
@@ -93,11 +93,20 @@ struct SharedWorkspacePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Image(systemName: "rectangle.3.group.bubble.left.fill").foregroundStyle(app.accent)
-                Text(t("公告板", "Bulletin board")).font(.title3.bold())
+                SheetHeading(t("公告板", "Bulletin board"), "rectangle.3.group.bubble.left.fill", tone: app.accent)
                 Button { showGuide.toggle() } label:{Image(systemName:"info.circle")}
-                    .buttonStyle(.borderless).help(t("共享原理、权限与 SSH 配置","Sharing, roles and SSH setup"))
-                    .popover(isPresented:$showGuide) { SharingGuide() }
+                    .buttonStyle(.borderless).help(t("共享原理、权限与跨设备协作","Sharing, roles and cross-device collaboration"))
+                    .popover(isPresented:$showGuide) {
+                        VStack(alignment:.leading,spacing:12) {
+                            Label(t("组内共享公告板", "Group boards"),systemImage:"person.2").font(.headline)
+                            Text(t("在「多智能体」中加入本机或远程会话。同组成员可以共同读写公告板，也能查看历史和附件。加入前请核对成员。",
+                                   "Add local or remote chats in Multi-agent. Members can edit group boards and see their history and attachments. Check who joins."))
+                            Text(t("静默保存会记录一个版本。需要对方立即处理时，请给组员发消息。如遇同时编辑，请刷新后核对差异。",
+                                   "Saving quietly records a revision. Message a teammate for an immediate response. If edits overlap, refresh and compare the changes."))
+                            Text(t("退出后将失去组内共享权限。单独授权的文档仍按各自权限共享。远程成员无法读取本机记忆。",
+                                   "Leaving ends group access. Separate documents keep their individual permissions. Remote members cannot read local memory."))
+                        }.font(.callout).lineSpacing(3).fixedSize(horizontal:false,vertical:true).padding(20).frame(width:400)
+                    }
                 if busy { ProgressView().controlSize(.small) }
                 Spacer()
                 if work.sharing {
@@ -130,7 +139,7 @@ struct SharedWorkspacePanel: View {
             }
             if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
         }
-        .padding(22).frame(width: 820, height: 605).disabled(busy)
+        .padding(22).frame(width: 820, height: 605).sheetTint(app.accent).disabled(busy)
         .onChange(of: work.documentUnread) { _, _ in
             guard work.sharing, !busy, !offline, page == 0 else { return }
             perform { try await reload() }
@@ -151,8 +160,6 @@ struct SharedWorkspacePanel: View {
             }
         }
         .onAppear {
-            host = work.collaborationHost
-            proposedHost = host
             perform {
                 try await work.ensureBoard()
                 try await reload()
@@ -184,7 +191,7 @@ struct SharedWorkspacePanel: View {
     }
     private var shareReview: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(t("为成员选择共享范围", "Choose what to share")).font(.title3.bold())
+            SheetHeading(t("为成员选择共享范围", "Choose what to share"), "lock.shield", tone: app.accent)
             let name = people.first { $0["id"] as? String == target }?["title"] as? String ?? ""
             let role = offerRole == "read" ? t("只读", "Read only") : t("可编辑", "Can edit")
             Text([name, String(target.suffix(6)), role].joined(separator: " · "))
@@ -195,7 +202,8 @@ struct SharedWorkspacePanel: View {
                 )
             ).font(.callout)
             TextField(t("新副本的标题", "New copy title"), text: $shareName).textFieldStyle(.roundedBorder)
-            TextEditor(text: $shareBody).font(.body).border(.quaternary)
+            TextEditor(text: $shareBody).font(.body).scrollContentBackground(.hidden).sheetInset(10)
+                .accessibilityLabel(t("共享内容", "Shared content"))
             HStack {
                 Button(t("取消", "Cancel")) { offerRole = "" }.keyboardShortcut(.cancelAction)
                 Spacer()
@@ -231,58 +239,47 @@ struct SharedWorkspacePanel: View {
                     try await reload()
                 }
             }
-        }.padding(24).frame(width: 490, height: 460)
+        }.padding(24).sheetBounds(width: 490, height: 460).sheetTint(app.accent)
     }
     private var settings: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Label(t("当前会话", "This session"), systemImage: "person.crop.circle").font(.headline)
                 Text(endpoint.actorID).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                if work.peerGroup == nil {
-                    Text(t("默认存在这台 Mac 上。跨设备时填入同一台服务器的 SSH 配置名，切换后会看到该主机上的公告板。本地资料留在原处。",
-                           "Boards live on this Mac by default. Use the same SSH alias to work on another host. Switching opens that host's boards and leaves existing data in place."))
-                    TextField(t("SSH 配置名称，留空使用本机", "SSH alias, empty for local"), text: $proposedHost)
-                        .textFieldStyle(.roundedBorder)
-                    Text(
-                        t(
-                            "先在终端确认能通过 SSH 登录，远端需要 Python 3。",
-                            "Check SSH access in Terminal first. The host needs Python 3.")
-                    )
-                    .font(.caption).foregroundStyle(.secondary)
-                    Button(t("打开此主机的公告板", "Open host boards")) {
-                        perform {
-                            try await work.startSharing(proposedHost)
-                            host = work.collaborationHost
-                            clearEdit()
-                            docs = []; changes = []; files = []; people = []; run = ""; selected = ""
-                            try await work.ensureBoard()
-                            try await reload()
-                            page = 0
-                        }
-                    }.buttonStyle(.borderedProminent)
-                        .disabled(work.active || work.sending || !bodyDraft.isEmpty || work.authorizedSender != nil)
-                    if !availableIdentities.isEmpty {
-                        Divider()
-                        Text(t("继续之前的协作身份", "Continue an existing workspace identity")).font(.headline)
-                        ForEach(availableIdentities, id: \.self) { key in
-                            Button((work.savedParticipants[key] ?? "") + " · " + key.prefix(8)) {
-                                guard let id = UUID(uuidString: key), !work.active, work.lines.isEmpty else { return }
-                                work.disconnect()
-                                work.address = id
-                                host = work.collaborationHost
-                                proposedHost = host
-                                clearEdit()
-                                docs = []; changes = []; files = []; people = []; run = ""; selected = ""
-                                perform {
-                                    try await work.ensureBoard()
-                                    try await reload()
-                                    page = 0
-                                }
-                            }.disabled(work.active || !work.lines.isEmpty)
+                Label(t("自动跨设备协作", "Automatic cross-device collaboration"), systemImage:"network").font(.headline)
+                Text(t("公告板保存在这台 Mac 上。本机和已连接服务器上的智能体加入同一协作组后，会自动共享组内公告板。只有组员可以访问，无需填写 SSH 别名。",
+                       "Boards stay on this Mac. Agents on this Mac and connected servers automatically share their group’s boards. Only group members have access. No SSH alias is needed."))
+                    .foregroundStyle(.secondary)
+                ForEach(servers.profiles.filter { $0.sshEnabled && $0.contact != .refused }) { server in
+                    HStack {
+                        Label(server.label,systemImage:"server.rack")
+                        Spacer()
+                        if servers.runtimeState(server.id).phase == .reconnecting {
+                            Text(t("重连中", "Reconnecting")).foregroundStyle(.orange)
+                        } else if server.contact == .live {
+                            Text(t("已连接", "Connected")).foregroundStyle(.green)
+                        } else {
+                            Text(t("未连接", "Offline")).foregroundStyle(.secondary)
                         }
                     }
-                } else {
-                    Text(t("如需切换主机，请先退出协作组。", "Leave the group before switching hosts."))
+                }
+                if work.peerGroup == nil && !availableIdentities.isEmpty {
+                    Divider()
+                    Text(t("继续之前的协作身份", "Continue an existing workspace identity")).font(.headline)
+                    ForEach(availableIdentities, id: \.self) { key in
+                        Button((work.savedParticipants[key] ?? "") + " · " + key.prefix(8)) {
+                            guard let id = UUID(uuidString: key), !work.active, work.lines.isEmpty else { return }
+                            work.disconnect()
+                            work.address = id
+                            clearEdit()
+                            docs = []; changes = []; files = []; people = []; run = ""; selected = ""
+                            perform {
+                                try await work.ensureBoard()
+                                try await reload()
+                                page = 0
+                            }
+                        }.disabled(work.active || !work.lines.isEmpty)
+                    }
                 }
                 if work.sharing {
                     Text(t("协作节点", "Workspace host") + " · " + (host.isEmpty ? "Mac" : host))

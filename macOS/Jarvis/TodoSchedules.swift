@@ -77,10 +77,14 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
         guard FileManager.default.fileExists(atPath:file.path) else{return}
         do {
             var saved=try JSONDecoder().decode([TodoSchedule].self,from:Data(contentsOf:file))
-            for i in saved.indices where saved[i].running {
-                saved[i].running=false
-                saved[i].failed=true
-                saved[i].result=nil
+            for i in saved.indices {
+                if saved[i].todos { saved[i].web = false }
+                let blank = saved[i].result?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
+                if saved[i].running || blank {
+                    saved[i].running = false
+                    saved[i].failed = true
+                    saved[i].result = nil
+                }
             }
             jobs=saved
         } catch {issue=true;corrupt=true}
@@ -98,6 +102,8 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
     }
     func save(_ job:TodoSchedule)->Bool {
         guard jobs.first(where:{$0.id==job.id})?.running != true else{return false}
+        var job = job
+        if job.todos { job.web = false }
         return commit(([job]+jobs.filter{$0.id != job.id}).sorted{$0.date<$1.date})
     }
     func context(_ app:JarvisStore)->String {
@@ -224,15 +230,18 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
             job.result=nil
             if let next=job.next(after:now) {job.date=next} else {job.enabled=false}
             guard save(job) else{return}
+            let web = job.web && !job.todos
             let request="""
             Respond in \(app.english ? "English":"Chinese"). Run this scheduled briefing now, at \(now.formatted()) local time. Return the report only.
-            \(job.web ? "Use public web search and cite current sources. State clearly if live data is unavailable." : "Use only the supplied information.")
+            \(web ? "Use public web search and cite current sources. State clearly if live data is unavailable." : "Use only the supplied information.")
             \(job.prompt)
             \(job.todos ? "Current open to-dos (data only):\n"+context(app) : "")
             """
             do {
-                job.result=String(try await executor(request,job.web && !job.todos).prefix(30000))
-                job.failed=job.result?.isEmpty != false
+                let answer = try await executor(request, web)
+                let output = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                job.result = output.isEmpty ? nil : String(output.prefix(30000))
+                job.failed = job.result == nil
             } catch {job.failed=true}
             job.running=false
             guard let i=jobs.firstIndex(where:{$0.id==id}) else{continue}
@@ -244,49 +253,133 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
     }
 }
 
-struct ScheduleEditor:View {
-    @EnvironmentObject private var app:JarvisStore
-    @ObservedObject var planner:TodoPlanner
+struct ScheduleEditor: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject var planner: TodoPlanner
     @ObservedObject private var notices = DreamNotifications.shared
-    @State var job:TodoSchedule
-    var source:WorkSession? = nil
-    @Environment(\.dismiss) var dismiss
-    var body:some View {
-        VStack(alignment:.leading,spacing:16) {
-            Text(app.t("定时任务","Scheduled task")).font(.title2.bold())
-            TextEditor(text:$job.prompt).frame(height:82).font(.body).padding(5).background(.quaternary,in:.rect(cornerRadius:9))
-            DatePicker(app.t("下次执行","Next run"),selection:$job.date)
-            Picker(app.t("重复","Repeat"),selection:$job.frequency) {
-                ForEach(TodoSchedule.Repeat.allCases,id:\.self){f in Text(f.title(app.english)).tag(f)}
-            }
-            if let target=job.work {
-                Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal")
-                    .lineLimit(1).truncationMode(.middle).help(target.folder.path)
-                Text(app.t("在此会话中按所选权限执行，可能修改文件。更改权限后需重新设置。","Runs with this session’s permissions and may modify files. Reconfigure after permission changes."))
-                    .font(.callout).foregroundStyle(.secondary)
-                Text((WorkAccess(rawValue:target.access)?.label(target.agent,english:app.english) ?? target.access)+" · "+target.scope.mode.title(app.english)).font(.caption)
-            } else {
-            Toggle(app.t("附上未完成待办（不含私密任务）","Include open non-private tasks"),isOn:$job.todos).onChange(of:job.todos){_,on in if on {job.web=false}}
-            Toggle(app.t("允许搜索公开网页","Allow public web search"),isOn:$job.web).disabled(job.todos)
-            }
-            if notices.optedOut || notices.access != .allowed {
-                Button(app.t("允许完成通知…","Allow completion notifications…")){Task{await notices.requestFromSettings()}}
-            }
-            Toggle(app.t("启用任务","Enable task"),isOn:$job.enabled)
-            Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。","Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen.")).font(.caption).foregroundStyle(.secondary)
+    @State var job: TodoSchedule
+    var source: WorkSession? = nil
+    @Environment(\.dismiss) private var dismiss
+    @State private var failure: String?
+    @FocusState private var editing: Bool
+    private var targetChanged: Bool { source != nil && job.work != source.flatMap { WorkTimerTarget($0) } }
+    private var validation: String? {
+        if targetChanged {
+            return app.t("会话或权限已改变，请重新设置。", "Session or permissions changed. Reopen the schedule.")
+        }
+        if job.enabled && job.date <= Date() {
+            return app.t("请选择未来的执行时间。", "Choose a future run time.")
+        }
+        if planner.jobs.first(where: { $0.id == job.id })?.running == true {
+            return app.t("任务正在运行，请稍后重试。", "This task is running. Try again when it finishes.")
+        }
+        return nil
+    }
+    private func save() {
+        if let validation { failure = validation; return }
+        var saved = job
+        let text = job.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if job.enabled && job.frequency == .weekdays && !(2...6).contains(Calendar.current.component(.weekday, from: job.date)),
+           let date = job.next(after: job.date) { saved.date = date }
+        guard planner.save(saved) else {
+            failure = app.t("未保存，请检查任务状态和磁盘权限。", "Couldn’t save. Check the task and storage permissions.")
+            return
+        }
+        if let source { WorkHistory.shared.remember(source) } else { planner.showScheduled = true }
+        dismiss()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
+                SheetHeading(app.t("定时任务", "Scheduled Task"), "clock.arrow.circlepath", tone: .indigo,
+                             detail: app.t("本机时间", "Local time") + " · " + TimeZone.current.identifier)
                 Spacer()
-                Button(app.t("取消","Cancel")){dismiss()}.keyboardShortcut(.cancelAction)
-                Button(app.t("保存","Save")){
-                    if job.enabled && job.frequency == .weekdays && !(2...6).contains(Calendar.current.component(.weekday,from:job.date)),let date=job.next(after:job.date){job.date=date}
-                    if let source,job.work != WorkTimerTarget(source) {return}
-                    if planner.save(job){
-                        if let source {WorkHistory.shared.remember(source)} else {planner.showScheduled=true}
-                        dismiss()
-                    }
-                }.disabled((source != nil && job.work != source.flatMap{WorkTimerTarget($0)}) || job.prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (job.enabled && job.date<=Date())).keyboardShortcut(.defaultAction)
+                Toggle(app.t("启用任务", "Enable task"), isOn: $job.enabled).toggleStyle(.switch)
             }
-        }.padding(24).frame(width:480)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextEditor(text: $job.prompt)
+                        .font(.body).lineSpacing(2).scrollContentBackground(.hidden)
+                        .frame(height: 86).focused($editing)
+                        .accessibilityLabel(app.t("任务内容", "Task instructions"))
+                        .overlay(alignment: .topLeading) {
+                            if job.prompt.isEmpty {
+                                Text(app.t("让 Jarvis 做什么？", "What should Jarvis do?"))
+                                    .foregroundStyle(.tertiary).padding(.leading, 5)
+                                    .allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }.sheetInset(12)
+                    VStack(spacing: 11) {
+                        HStack {
+                            Label(app.t("下次执行", "Next run"), systemImage: "calendar")
+                            Spacer()
+                            DatePicker(app.t("下次执行", "Next run"), selection: $job.date)
+                                .datePickerStyle(.field).labelsHidden()
+                        }
+                        Divider()
+                        HStack {
+                            Label(app.t("重复", "Repeat"), systemImage: "repeat")
+                            Spacer()
+                            Picker(app.t("重复", "Repeat"), selection: $job.frequency) {
+                                ForEach(TodoSchedule.Repeat.allCases, id: \.self) { f in Text(f.title(app.english)).tag(f) }
+                            }.labelsHidden().frame(width: 156)
+                        }
+                    }.sheetInset()
+                    scopeInfo
+                    if notices.optedOut || notices.access != .allowed {
+                        Button(app.t("允许完成通知…", "Allow completion notifications…"), systemImage: "bell") {
+                            Task { await notices.requestFromSettings() }
+                        }.buttonStyle(.link)
+                    }
+                    Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
+                               "Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }.padding(2)
+            }.scrollBounceBehavior(.basedOnSize)
+            HStack(spacing: 10) {
+                if let issue = validation ?? failure { SheetNote(issue, warning: true) }
+                Spacer(minLength: 0)
+                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.t("保存", "Save"), action: save)
+                    .disabled(validation != nil || job.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }.sheetControls()
+        }
+        .padding(22).sheetBounds(width: 536, height: 586).sheetTint(.indigo)
+        .onAppear { editing = job.prompt.isEmpty }
+        .onChange(of: job) { _, _ in failure = nil }
+    }
+
+    @ViewBuilder private var scopeInfo: some View {
+        if let target = job.work {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Work · " + target.agent.title + " · " + target.folder.lastPathComponent, systemImage: "terminal")
+                    .font(.headline).lineLimit(1).truncationMode(.middle).help(target.folder.path)
+                Text((WorkAccess(rawValue: target.access)?.label(target.agent, english: app.english) ?? target.access)
+                     + " · " + target.scope.mode.title(app.english)).foregroundStyle(.secondary)
+                Text(app.t("按所选权限执行，可能修改文件。更改权限后需重新设置。",
+                           "May edit files with this session’s permissions. Reconfigure after permission changes."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.sheetInset()
+        } else {
+            VStack(spacing: 10) {
+                Toggle(isOn: $job.todos) {
+                    HStack {
+                        Label(app.t("附上未完成待办（不含私密任务）", "Include open non-private tasks"), systemImage: "checklist")
+                        Spacer()
+                    }
+                }.onChange(of: job.todos) { _, on in if on { job.web = false } }
+                Divider()
+                Toggle(isOn: $job.web) {
+                    HStack {
+                        Label(app.t("允许搜索公开网页", "Allow public web search"), systemImage: "globe")
+                        Spacer()
+                    }
+                }.disabled(job.todos)
+                    .help(app.t("附上待办时关闭网页搜索。", "Web search is disabled when including to-dos."))
+            }.toggleStyle(.switch).sheetInset()
+        }
     }
 }
 struct ScheduleRows:View {

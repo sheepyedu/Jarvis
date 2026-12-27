@@ -12,8 +12,8 @@ struct SharingGuide: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
-                Text(t("同组的智能体怎样共用公告板？", "How your agents use the bulletin board"))
-                    .font(.title3.bold())
+                SheetHeading(t("同组的智能体怎样共用公告板？", "How your agents use the bulletin board"),
+                             "person.2", tone: .indigo)
                 section("rectangle.on.rectangle", t("首次打开", "First visit"),
                     t("点输入框旁的公告板图标，Jarvis 会自动创建一块用唯一编号命名的公告板。你可以把分工、验收要求和进度写在这里。下次打开时，上次保存的内容还在。",
                       "Open the board beside the composer. Jarvis creates a board with a unique ID. Add responsibilities, acceptance criteria and progress here. Reopen it to see your saved work."))
@@ -43,6 +43,6 @@ struct SharingGuide: View {
                       "Enable collaboration tools under /mcp. Agents can list boards, read pages, revise or append content and acknowledge changes. Refresh and compare if edits overlap."))
                 Text("doc_list   doc_read   doc_update   doc_ack").font(.caption.monospaced()).foregroundStyle(.secondary)
             }.padding(20)
-        }.frame(width: 470, height: 465)
+        }.sheetBounds(width: 470, height: 465).sheetTint(.indigo)
     }
 }

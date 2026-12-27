@@ -50,6 +50,10 @@ def run(args):
         from ..codex.service import local_run
 
         return local_run()
+    if args.source == "codex-remote":
+        from ..codex_remote import RemoteCodexConnector
+
+        return RemoteCodexConnector().sync_all()
     if args.source in LOCAL_PROVIDERS:
         from ..local_agents import LocalAgents
 

@@ -1,13 +1,14 @@
 import CryptoKit
 import Darwin
 import Foundation
+import os
 
 /// The model must explicitly submit the job. An ordinary final chat message cannot advance a cursor.
 struct DreamCompletion {
     typealias Object = [String: Any]
     enum Kind: String, Codable { case organize, report }
     enum Problem: String, Error {
-        case missing_receipt, invalid_receipt, attempt_limit, task_changed, conflicting_receipt, busy
+        case missing_receipt, invalid_receipt, attempt_limit, task_changed, conflicting_receipt, busy, provider_failed
     }
     struct Contract: Codable {
         let key: String
@@ -21,6 +22,10 @@ struct DreamCompletion {
         var prior:DreamAudit?
         var previousIDs:[String:String]?
         var plan:FirstDreamReviewPlan?
+        var deltaMode: Bool? = nil
+        var softDeadlineSeconds: Int? = nil
+        var deltaRefs: [String]? = nil
+        var verifiedCardVersions: [String: String]? = nil
     }
     struct Receipt: Codable {
         let key: String
@@ -36,11 +41,15 @@ struct DreamCompletion {
         var acceptedAt: Date?
         var context: String?
         var pending: Receipt?
-        struct Attempt:Codable {
+        struct Attempt: Codable, Sendable {
             let number:Int
             let step:String
             let result:String
             let seconds:Double
+            var startedAt: Date? = nil
+            var exitCode: Int32? = nil
+            var receiptStatus: String? = nil
+            var softNudges: Int? = nil
         }
         var outcomes:[Attempt]?
         var interruptions:Int?
@@ -67,6 +76,29 @@ struct DreamCompletion {
         do { return try JSONDecoder().decode(Ticket.self, from: Data(contentsOf: file)) } catch let e as CocoaError
             where e.code == .fileReadNoSuchFile
         { return Ticket() }
+    }
+    /// Only inspect the newest ticket, and decode no model text or private evidence for the UI.
+    static func latestAttempt(home: URL, issue: String) -> Ticket.Attempt? {
+        struct Diagnostics: Decodable {
+            let issue: String?
+            let outcomes: [Ticket.Attempt]?
+        }
+        let folder = DreamHistory.file(home).deletingLastPathComponent().appendingPathComponent("tickets")
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
+        else { return nil }
+        var latest: (file: URL, modified: Date)?
+        for file in files where file.pathExtension == "json" {
+            guard let info = try? file.resourceValues(forKeys: keys), info.isRegularFile == true,
+                  info.isSymbolicLink == false, let date = info.contentModificationDate,
+                  date > (latest?.modified ?? .distantPast) else { continue }
+            latest = (file, date)
+        }
+        guard let latest, let data = try? LocalConnector.read(latest.file, max: 8 * 1024 * 1024),
+              let ticket = try? JSONDecoder().decode(Diagnostics.self, from: data),
+              let attempt = ticket.outcomes?.last, attempt.result != "accepted", ticket.issue == attempt.result,
+              issue == ticket.issue || issue == "attempt_limit" || issue == "review_failed" else { return nil }
+        return attempt
     }
     func save(_ ticket: Ticket) throws {
         let fm = FileManager.default
@@ -258,28 +290,52 @@ struct DreamCompletion {
             "status": "staged_for_app_validation",
         ]
     }
+    // Preserve the public error cases while carrying finer diagnostics across the harness call.
+    // A separate slot per task avoids mixing concurrent profiles or persisting receipt content.
+    @TaskLocal private static var receiptDiagnostic: OSAllocatedUnfairLock<String?>?
     static func receive(_ folder: URL, _ contract: Contract) throws -> Receipt {
-        guard let data = try? LocalConnector.read(folder.appendingPathComponent("submitted.json"), max: 1_048_576)
-        else { throw Problem.missing_receipt }
-        let result = try JSONDecoder().decode(Receipt.self, from: data)
-        guard result.key == contract.key, result.attempt == contract.attempt,
-            result.digest == digest(Data(result.text.utf8))
-        else { throw Problem.invalid_receipt }
+        func reject(_ status: String, _ problem: Problem = .invalid_receipt) -> Problem {
+            receiptDiagnostic?.withLock { $0 = status }
+            return problem
+        }
+        let file = folder.appendingPathComponent("submitted.json")
+        let data: Data
+        do { data = try LocalConnector.read(file, max: 1_048_576) }
+        catch {
+            var info = stat()
+            if lstat(file.path, &info) != 0 && errno == ENOENT {
+                throw reject("missing_file", .missing_receipt)
+            }
+            throw reject("unreadable_or_corrupt")
+        }
+        guard let result = try? JSONDecoder().decode(Receipt.self, from: data) else { throw reject("invalid_json") }
+        guard result.key == contract.key, result.attempt == contract.attempt else { throw reject("invalid_receipt") }
+        guard result.digest == digest(Data(result.text.utf8)) else { throw reject("digest_mismatch") }
         return result
     }
 
     /// Persist the attempt before launching the CLI. A crash, relaunch or a periodic tick
     /// cannot reset the retry budget. A staged result can be reused only for the same context.
     @MainActor func perform<T>(
-        _ prompt: String, corpus: [DreamRow], bindings: [String] = [], through: Date? = nil, deepReview:Bool = false, stage:DreamStage? = nil, discovery:FirstDreamRound? = nil, allowed: () -> Bool,
+        _ prompt: String, corpus: [DreamRow], bindings: [String] = [], through: Date? = nil,
+        deepReview: Bool = false, stage: DreamStage? = nil, discovery: FirstDreamRound? = nil,
+        deltaMode: Bool? = nil, softDeadlineSeconds: Int? = nil, deltaRefs: [String]? = nil,
+        verifiedCardVersions: [String: String]? = nil, deltaIndex: DreamDeltaIndex? = nil, allowed: () -> Bool,
         validate: (String, DreamTrace) throws -> T
     ) async throws -> T {
         let fd = try lockTicket()
         defer { close(fd) }
         let generation = UserDefaults.standard.string(forKey: Self.loginKey)
         var state = try read()
-        let fingerprint = Self.digest(
-            Data(prompt.utf8) + (try DreamHarness.data(corpus)) + (try DreamHarness.data(bindings)))
+        var context = Data(prompt.utf8) + (try DreamHarness.data(corpus)) + (try DreamHarness.data(bindings))
+        // Legacy tickets retain their original fingerprint. A reminder changes no evidence.
+        if deltaMode == true || deltaRefs != nil || verifiedCardVersions != nil {
+            context += try DreamHarness.data(deltaMode)
+            context += try DreamHarness.data(deltaRefs)
+            context += try DreamHarness.data(verifiedCardVersions)
+        }
+        if let digest = deltaIndex?.digest { context += try DreamHarness.data(digest) }
+        let fingerprint = Self.digest(context)
         var trace = DreamTrace()
         if let pending = state.pending {
             guard pending.key == key, pending.attempt == state.used,
@@ -311,7 +367,7 @@ struct DreamCompletion {
         // Older builds charged unavailable providers to the three-receipt
         // budget. Only an explicit resume may rearm the current failed job.
         if DreamResume.manual, state.used >= Self.limit, state.accepted == nil,
-           let issue = state.issue, ["missing_receipt", "invalid_receipt", "interrupted", "authorization",
+           let issue = state.issue, ["missing_receipt", "invalid_receipt", "provider_failed", "interrupted", "authorization",
                                      "invalid_arguments", "invalidArguments", "invalid"].contains(issue) {
             state.used = 0
             state.interruptions = (state.interruptions ?? 0) + 1
@@ -329,6 +385,10 @@ struct DreamCompletion {
             var contract = Contract(key:key,attempt:state.used,kind:kind,stage:stage,indexed:discovery != nil,
                 inherited:discovery?.inherited,total:discovery?.index.rows.count,sources:discovery?.index.sourceCount)
             contract.plan=discovery?.plan
+            contract.deltaMode = deltaMode
+            contract.softDeadlineSeconds = softDeadlineSeconds
+            contract.deltaRefs = deltaRefs
+            contract.verifiedCardVersions = verifiedCardVersions
             if let writer=discovery?.writer {
                 contract.plan?.written=writer.catalog.map(\.id)
                 contract.plan?.batches=writer.batches.count
@@ -388,13 +448,23 @@ struct DreamCompletion {
             try save(state)
             let started=Date()
             var step="provider_or_receipt"
+            let diagnostic = OSAllocatedUnfairLock<String?>(initialState: nil)
             func mark(_ result:String) {
-                guard contract.plan != nil else{return}
-                let outcome=Ticket.Attempt(number:state.used,step:step,result:result,seconds:Date().timeIntervalSince(started))
+                let status: String
+                if result == "accepted" { status = "accepted" }
+                else if step == "app_validation" { status = "validation_rejected" }
+                else if result == "missing_receipt" || result == "invalid_receipt" {
+                    status = diagnostic.withLock { $0 } ?? (result == "missing_receipt" ? "missing_file" : result)
+                } else { status = result }
+                let outcome = Ticket.Attempt(number: state.used, step: step, result: result,
+                    seconds: Date().timeIntervalSince(started), startedAt: started, receiptStatus: status)
                 state.outcomes=Array(((state.outcomes ?? [])+[outcome]).suffix(24))
             }
             do {
-                let answer = try await DreamHarness.run(request, corpus: corpus, contract: contract,deepReview:deepReview,discovery:discovery,carry:carry,carryFile:carryFile)
+                let answer = try await Self.$receiptDiagnostic.withValue(diagnostic) {
+                    try await DreamHarness.run(request, corpus: corpus, contract: contract, deepReview: deepReview,
+                        discovery: discovery, carry: carry, carryFile: carryFile, deltaIndex: deltaIndex)
+                }
                 try Task.checkCancellation()
                 guard allowed() else { throw MemoryTools.Issue.unavailable }
                 trace.add(answer.trace)
@@ -408,10 +478,17 @@ struct DreamCompletion {
                 state.issue = nil
                 state.accepted = digest
                 state.acceptedAt = Date()
-                state.pendingTrace = discovery == nil ? nil : trace
+                state.pendingTrace = discovery != nil || deltaMode == true ? trace : nil
                 state.pending = Receipt(key: key, attempt: state.used, digest: digest, text: answer.text)
+                step = "save"
                 try save(state)
                 return output
+            } catch is ModelInputHooks.Blocked {
+                // Local hook rejection precedes the CLI launch. Leave all attempts available.
+                state.used -= 1
+                state.issue = "hook_blocked"
+                try save(state)
+                throw ModelInputHooks.Blocked()
             } catch WorkIssue.contentRestricted {
                 try? FileManager.default.removeItem(at:carryFile)
                 mark("content_restricted")
@@ -440,18 +517,20 @@ struct DreamCompletion {
                 try save(state)
                 throw CancellationError()
             } catch {
+                // A storage failure after acceptance is not another provider or validation result.
+                if step == "save" { throw error }
                 guard allowed() else { throw MemoryTools.Issue.unavailable }
                 let invalid = error as? Problem
                 let retryable =
-                    invalid == .missing_receipt || invalid == .invalid_receipt
+                    invalid == .missing_receipt || invalid == .invalid_receipt || invalid == .provider_failed
                     || (error as? MemoryTools.Issue) == .invalidArguments
                     || (error as? AssistantEdits.Failure) == .invalid
-                guard retryable else { throw error }
                 state.issue =
                     (error as? Problem)?.rawValue ?? (error as? MemoryTools.Issue)?.rawValue
                     ?? (error as? AssistantEdits.Failure)?.rawValue ?? "model_error"
                 mark(state.issue ?? "unknown")
                 try save(state)
+                guard retryable else { throw error }
                 if state.used == Self.limit { throw Problem.attempt_limit }
                 try await Task.sleep(for: .milliseconds(450 * state.used))
             }

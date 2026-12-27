@@ -11,7 +11,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from .. import accounts
+from .. import accounts, filter_gate
 from .api import API, CHILDREN, CONNECTIONS, Problem
 
 HOME = accounts.root() / "github"
@@ -62,7 +62,7 @@ def write(path, obj):
 
 
 def code(exc):
-    return str(exc) if isinstance(exc, Problem) else type(exc).__name__
+    return str(exc) if isinstance(exc, (Problem, filter_gate.FilterUnavailableError)) else type(exc).__name__
 
 
 def record(
@@ -309,6 +309,15 @@ class Engine:
         for kind in groups:
             for x in self.api.nodes(kind, rid, first=overview[kind]):
                 rows.extend(conversation(self.api, uid, rid, kind, x))
+        gated = filter_gate.enabled(filter_gate.root_for(self.home), "github")
+        if gated and not refresh:
+            # Cached commits skipped by the daily API check still need a new policy.
+            rows.extend(db.execute("SELECT * FROM events WHERE repo=? AND kind='commit'", (rid,)))
+        rows, _ = filter_gate.filter_tuples(
+            self.home, "github", rows,
+            "repo id kind ts updated actor actor_id mine number parent title body url state partial",
+            scope=(uid, rid), key=1, rev=4,
+        )
         with db:
             db.execute("DROP TABLE IF EXISTS temp.stage")
             db.execute("CREATE TEMP TABLE stage AS SELECT * FROM events LIMIT 0")
@@ -319,7 +328,7 @@ class Engine:
             removed = db.execute(
                 """DELETE FROM events WHERE repo=? AND (? OR kind!='commit')
              AND NOT EXISTS(SELECT 1 FROM stage WHERE id=events.id)""",
-                (rid, refresh),
+                (rid, refresh or gated),
             ).rowcount
             changed = db.execute(
                 "INSERT OR REPLACE INTO events SELECT * FROM stage EXCEPT SELECT * FROM events WHERE repo=?",
@@ -329,6 +338,7 @@ class Engine:
                 """UPDATE repos SET branch=?,tip=?,last_ok=?,last_attempt=?,error=NULL,commit_check=?,active=1 WHERE id=?""",
                 (ref.get("name"), tip, now, now, now if refresh else old[1], rid),
             )
+        filter_gate.after_sync("github", records=len(rows))
         return changed, removed
 
     def _sync(self, full):
@@ -409,6 +419,8 @@ class Engine:
                 return {"paused": True}
             try:
                 result = self._sync(full)
+            except filter_gate.FilterUnavailableError:
+                raise
             except Exception as exc:  # noqa: BLE001 - avoid persisting sensitive failures
                 result = {"errors": {"sync": code(exc)}}
             result.update(time=int(time.time()), background=background)

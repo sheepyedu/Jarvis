@@ -5,6 +5,7 @@ struct PeopleView: View {
     var query = ""
     var resetSearch: () -> Void = {}
     var standaloneSearch: Binding<String>?
+    var managedVisibility = false
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -13,34 +14,72 @@ struct PeopleView: View {
         librarySample || (!hideSample && !store.records.contains { $0.category == .people })
     }
     @ObservedObject private var hub = ConnectorHub.shared
-    @State private var recent: [String: Int] = [:]
-
-    private struct ActivityRequest: Equatable {
-        let keys: Set<String>
-        let chatNames: [String: String]
-        let feishuSync: [String: Date]
-        let chatSync: Date?
+    // Keep one successful result per authorized account in this view only.
+    // Changing an unrelated source must not make everyone on the map move.
+    private struct ActivitySource: Equatable, Sendable {
+        let sync: Date?
+        let latest: Date?
+        let package: String?
         let hour: Int
     }
-    private var request: ActivityRequest? {
-        guard !preview else { return nil }
-        let items = hub.items.filter { $0.enabled && !$0.issue }
-        let feishu = items.filter { $0.provider == "feishu" }
-        let chat = items.first { $0.id == "wechat" && $0.wechatDreaming }
+    private struct ActivityRequest: Equatable, Sendable {
+        let source: ActivitySource
+        let keys: Set<String>
+        let chatNames: [String: String]
+    }
+    // Only the refresh task observes route visibility. Re-evaluating all
+    // 50–100 buttons when a board fades out defeats the point of reusing it.
+    private struct ActivityRefresh: View {
+        @EnvironmentObject private var app: JarvisStore
+        let managed: Bool
+        let requests: [String: ActivityRequest]
+        let load: @MainActor ([String: ActivityRequest]) async -> Void
+        var body: some View {
+            let active = !managed || (app.section == .memory && app.memoryCategory == .people)
+            Color.clear.frame(width: 0, height: 0).accessibilityHidden(true).allowsHitTesting(false)
+                .task(id: active ? requests : nil) {
+                    if active && !Task.isCancelled { await load(requests) }
+                }
+        }
+    }
+    private struct ActivityResult: Sendable {
+        let request: ActivityRequest
+        let counts: [String: Int]
+    }
+    @State private var activityCache: [String: ActivityResult] = [:]
+
+    private var activitySources: [String: ActivitySource] {
+        var sources: [String: ActivitySource] = [:]
+        let hour = Int(Date().timeIntervalSince1970 / 3600)
+        for item in hub.items where item.dreamEnabled && !item.issue && item.readFailure == nil {
+            guard item.provider == "feishu" || item.id == "wechat" else { continue }
+            sources[item.id] = ActivitySource(sync: item.lastSync, latest: item.wechatLatest,
+                                              package: item.wechatPackage?.digest, hour: hour)
+        }
+        return sources
+    }
+    private func requests(for sources: [String: ActivitySource]) -> [String: ActivityRequest] {
+        guard !preview, !sources.isEmpty else { return [:] }
         let people = store.records.filter { $0.category == .people && $0.heatOverride == nil }
-        let keys = feishu.isEmpty ? [] : Set(people.compactMap(\.contactKey))
-        var names = [String: String]()
-        if chat != nil {
+        var requests: [String: ActivityRequest] = [:]
+        let keys = Set(people.compactMap(\.contactKey))
+        if !keys.isEmpty {
+            for (id, stamp) in sources where id != "wechat" {
+                requests[id] = ActivityRequest(source: stamp, keys: keys, chatNames: [:])
+            }
+        }
+        if let chat = sources["wechat"] {
+            var names = [String: String]()
             let byName = Dictionary(grouping: people, by: { WeChatSnapshot.identityLabel($0.contactLabel) })
             for row in people
             where row.usesWeChatFrequency && byName[WeChatSnapshot.identityLabel(row.contactLabel)]?.count == 1 {
                 names[row.id.uuidString] = row.contactLabel
             }
+            if !names.isEmpty {
+                requests["wechat"] = ActivityRequest(source: chat, keys: [], chatNames: names)
+            }
         }
-        guard !keys.isEmpty || !names.isEmpty else { return nil }
-        return ActivityRequest(
-            keys: keys, chatNames: names, feishuSync: Dictionary(uniqueKeysWithValues: feishu.map { ($0.id, $0.lastSync ?? .distantPast) }), chatSync: chat?.wechatLatest ?? chat?.lastSync,
-            hour: Int(Date().timeIntervalSince1970 / 3600))
+        return requests
     }
     @State private var group: PeopleGroup = .friends
     @State private var graph = true
@@ -58,10 +97,10 @@ struct PeopleView: View {
         }
         return Dictionary(grouping: matches, by: \.circle)
     }
-    private func sortedPeople(_ rows:[MemoryRecord],sample:Bool)->[MemoryRecord] {
+    private func sortedPeople(_ rows:[MemoryRecord],counts:[String:Int],sample:Bool)->[MemoryRecord] {
         // Compute scores once per row, not twice per comparison. Reading
         // preview inside the comparison also rescans the whole library.
-        let scored=rows.map { (row:$0,score:$0.activity(recent,sample:sample).score ?? -1) }
+        let scored=rows.map { (row:$0,score:$0.activity(counts,sample:sample).score ?? -1) }
         return scored.sorted {
             if $0.score != $1.score {return $0.score > $1.score}
             if $0.row.activityDate != $1.row.activityDate {return $0.row.activityDate > $1.row.activityDate}
@@ -165,11 +204,17 @@ struct PeopleView: View {
     }
 
     var body: some View {
-        let refresh = request
-        let counts = refresh == nil ? [:] : recent
+        let sources = activitySources
+        let refresh = requests(for: sources)
+        let counts = activityCache.reduce(into: [String:Int]()) { values, entry in
+            let (id, result) = entry
+            guard sources[id] == result.request.source,
+                  refresh[id] == result.request else { return }
+            values.merge(result.counts) { _, fresh in fresh }
+        }
         let matches = matchesByGroup
         let matchingPeople=matches[group] ?? []
-        let people=sortedPeople(matchingPeople,sample:preview)
+        let people=sortedPeople(matchingPeople,counts:counts,sample:preview)
         let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
             toolbar(matches)
@@ -185,7 +230,7 @@ struct PeopleView: View {
                         VStack(spacing: 10) {
                             if graph {
                                 PeopleMap(
-                                    rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview
+                                    rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview, managedVisibility: managedVisibility
                                 ).id(group)
                             } else {
                                 list(counts,people:people)
@@ -238,37 +283,49 @@ struct PeopleView: View {
         ) { value in MemoryDetail(initial: value, preview: preview) }
         .sheet(isPresented: $importing) { PeopleImport(group: group) }
         .environment(\.peopleCounts, counts)
-        .task(id: refresh) {
-            guard let request = refresh else {
-                if !recent.isEmpty {recent = [:]}
-                return
-            }
-            recent = [:]
-            let worker = Task.detached(priority: .utility) {
-                var counts: [String: Int] = [:]
-                for source in request.feishuSync.keys where !request.keys.isEmpty {
-                    guard ConnectorAccount(source)?.readable(ConnectorBridge.home) != false else { continue }
-                    let folder = ConnectorBridge.home.appendingPathComponent(ConnectorAccount.folder(source))
-                    if let recent = try? PeopleReader.recent(keys: request.keys, root: folder, source: source) {
-                        counts.merge(recent) { _, fresh in fresh }
-                    }
-                }
-                if !request.chatNames.isEmpty,
-                    let values = try? WeChatSnapshot.recent(
-                        root: ConnectorBridge.home, names: request.chatNames, at: Date())
-                {
-                    counts.merge(values) { _, fresh in fresh }
-                }
-                return counts
-            }
-            let result = await withTaskCancellationHandler {
-                await worker.value
-            } onCancel: {
-                worker.cancel()
-            }
-            guard !Task.isCancelled else { return }
-            recent = result
+        .onChange(of: sources) { _, allowed in
+            // Also purge while parked behind a chat. Reauthorizing the same
+            // account later cannot resurrect statistics from a revoked grant.
+            let valid = activityCache.filter { allowed[$0.key] == $0.value.request.source }
+            if valid.count != activityCache.count { activityCache = valid }
         }
+        .background {
+            ActivityRefresh(managed: managedVisibility, requests: refresh, load: refreshActivity)
+        }
+    }
+
+    @MainActor private func refreshActivity(_ refresh: [String: ActivityRequest]) async {
+        guard !Task.isCancelled else { return }
+        let valid = activityCache.filter { refresh[$0.key] == $0.value.request }
+        if valid.count != activityCache.count { activityCache = valid }
+        let missing = refresh.filter { valid[$0.key] == nil }
+        guard !missing.isEmpty else { return }
+        let worker = Task.detached(priority: .utility) {
+            var fresh: [String: ActivityResult] = [:]
+            let root = ConnectorBridge.home
+            for (source, request) in missing {
+                guard !Task.isCancelled else { break }
+                let counts: [String:Int]?
+                if source == "wechat" {
+                    counts = try? WeChatSnapshot.recent(root: root, names: request.chatNames, at: Date())
+                } else {
+                    guard ConnectorAccount(source)?.readable(root) != false else { continue }
+                    let folder = root.appendingPathComponent(ConnectorAccount.folder(source))
+                    counts = try? PeopleReader.recent(keys: request.keys, root: folder, source: source)
+                }
+                if let counts {
+                    fresh[source] = ActivityResult(request: request, counts: counts)
+                }
+            }
+            return fresh
+        }
+        let result = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        guard !Task.isCancelled, !result.isEmpty, requests(for: activitySources) == refresh else { return }
+        activityCache.merge(result) { _, fresh in fresh }
     }
 
     private func list(_ counts: [String: Int], people:[MemoryRecord]) -> some View {
@@ -418,7 +475,7 @@ struct PeopleRegion: AnimatableModifier {
     }
 }
 
-private struct PersonRemoval: ViewModifier {
+struct PersonRemoval: ViewModifier {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
     @AppStorage("jarvis.people.hideSample") private var hideSample = false
@@ -487,7 +544,7 @@ private struct PersonEditActions: View {
     }
 }
 
-private struct PersonNameEditor: View {
+struct PersonNameEditor: View {
     let row: MemoryRecord
     @EnvironmentObject private var store: MemoryStore
     @EnvironmentObject private var app: JarvisStore

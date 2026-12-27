@@ -143,7 +143,7 @@ struct WorkOrcaPanel: View {
             }
             if !error.isEmpty { Text(error).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
             if let selected { conversation(selected) } else if launch { launchView } else { browse }
-        }.padding(21).frame(width: 732, height: 552)
+        }.padding(21).sheetBounds(width: 732, height: 552).sheetTint(.indigo)
             .task { if let list = try? await WorkBridge.environments() { hosts = list } }
             .task(id: host.id + "|" + String(launch) + "|" + String(revision) + "|" + (selected?.id ?? "")) {
                 loading = true

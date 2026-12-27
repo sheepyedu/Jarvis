@@ -100,7 +100,7 @@ struct ReviewSourcesSheet: View {
                 }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22).frame(width: 676, height: 524)
+        .padding(22).sheetBounds(width: 676, height: 524).sheetTint(.indigo)
     }
 
     @ViewBuilder

@@ -1,15 +1,5 @@
 import SwiftUI
 
-struct DreamUnreadDot: View {
-    @ObservedObject private var runtime = DreamRuntime.shared
-    var body: some View {
-        if runtime.history.messages.contains(where: { !$0.replay && $0.resolved == nil }) {
-            Circle().fill(.blue).frame(width:7,height:7).padding(3)
-                .accessibilityLabel(JarvisLanguage.text("有未读整理消息","Unread Dreaming messages"))
-        }
-    }
-}
-
 struct DreamDesk: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memories: MemoryStore
@@ -41,21 +31,25 @@ struct DreamDesk: View {
     private var status: String {
         if let choice = app.firstDream, choice.stage != .authorized { return t("尚未首次追溯", "First pass not started") }
         if runtime.paused { return t("已暂停", "Paused") }
-        if let s = runtime.running, let stage = DreamStage(rawValue: s) { return stage.label(app.english) + "…" }
-        if runtime.running != nil { return t("检查来源中…", "Checking sources…") }
+        if runtime.running != nil, let progress = runtime.displayProgress {
+            return progress.summaryText(app.english)
+        }
         if h.retry != nil { return t("等待接续", "Waiting to resume") }
         if runtime.issue != nil { return t("需要处理", "Needs attention") }
         if app.homeAccess != .full { return t("需要完全访问", "Full access required") }
         if app.account?.signedIn != true { return t("等待登录", "Sign in") }
+        if let progress = runtime.displayProgress { return progress.summaryText(app.english) }
         return h.intervalLabel(app.english)
     }
     private func issueLabel(_ code: String) -> String {
         if let problem = DreamInterruption(rawValue: code) { return problem.message(app.english) }
         switch code {
+        case "hook_blocked": return ChatFailure.hookBlocked.message(app.english)
         case "authorization": return BriefingStore.Failure.authorization.text(app.english)
         case "attempt_limit": return BriefingStore.Failure.attemptLimit.text(app.english)
         case "content_restricted": return BriefingStore.Failure.restricted.text(app.english)
         case "task_changed": return BriefingStore.Failure.changed.text(app.english)
+        case "provider_failed": return t("模型进程运行失败，进度已保留。", "The model process failed. Progress was saved.")
         case "already_running", "busy": return t("另一个整理任务正在执行。", "Another pass is running.")
         case "storage_error", "history_unreadable", "checkpoint_unavailable":
             return t("无法读取或保存整理进度，请检查磁盘空间和访问权限。", "Could not read or save progress. Check storage and access.")
@@ -86,14 +80,14 @@ struct DreamDesk: View {
             if let test = showcase {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Label(t("回放档案", "Replay archive"), systemImage: "archivebox").font(.title3.bold())
+                        SheetHeading(t("回放档案", "Replay archive"), "archivebox", tone: .indigo)
                         Spacer()
                         Button(t("完成", "Done")) { showArchive = false }.keyboardShortcut(.defaultAction)
                     }
                     ScrollView {
                         testPanel(test)
                     }
-                }.padding(22).frame(width: 690, height: 420)
+                }.padding(22).sheetBounds(width: 690, height: 420).sheetTint(.indigo)
             }
         }
         .sheet(isPresented: $comparison) {
@@ -225,15 +219,11 @@ struct DreamDesk: View {
             Text("Dreaming").font(.system(size: 22, weight: .semibold, design: .rounded))
             if runtime.running != nil {
                 ProgressView().controlSize(.small)
-            } else {
-                Circle().fill(
-                    runtime.paused
-                        ? Color.secondary
-                        : (runtime.issue != nil || app.account?.signedIn != true || app.homeAccess != .full
-                            ? .orange : .teal)
-                ).frame(width: 6, height: 6).padding(.leading, 5)
+            } else if !runtime.paused && (runtime.issue != nil || app.account?.signedIn != true || app.homeAccess != .full) {
+                Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                    .accessibilityHidden(true)
             }
-            Text(status).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(status).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(status)
             Spacer(minLength: 6)
             DreamStartControl(
                 next: runtime.nextTrigger, disabled: blocked, paused: runtime.paused, running: runtime.running != nil,
@@ -494,11 +484,12 @@ struct DreamDesk: View {
                 Button(t("发送给 Jarvis", "Reply to Jarvis")) {sendReply(msg)}
                     .keyboardShortcut(.defaultAction).disabled(!canReply)
             }
-        }.padding(26).frame(width: 480)
+        }.padding(26).frame(width: 480).sheetTint(.indigo)
     }
     private var audit: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
+                DreamProgressDetails()
                 if let count = h.indexedCount, let pending = h.pendingCount {
                     Text(t("本地索引 \(count) 条，等待整理 \(pending) 条", "\(count) indexed events, \(pending) pending")).font(
                         .callout

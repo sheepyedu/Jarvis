@@ -29,7 +29,7 @@ struct ChatCommand: Identifiable, Hashable {
     // Orca distinguishes composer actions from terminal-only commands.
     // Cross-checked with the installed Codex 0.179.0 picker and Claude's catalog.
     static func terminalCommands(_ agent: WorkAgent) -> [Self] {
-        guard agent != .antigravity else { return [] }
+        guard !agent.usesACP else { return [] }
         var names = [("config", "配置客户端", "Open client settings")]
         if agent == .codex {
             names += [
@@ -164,13 +164,16 @@ struct ChatCommand: Identifiable, Hashable {
             switch agent {
             case .codex: paths = [".agents/skills", ".codex/skills"]
             case .claude: paths = [".claude/skills"]
+            case .dsh: paths = [".dsh/skills"]
             case .antigravity: paths = [".agents/skills", ".gemini/skills", ".gemini/antigravity/skills"]
             }
             var rows = [Self]()
             var used = Set(palette(home: false, agent: agent).map(\.id) + palette(home: true, agent: agent).map(\.id))
             for root in [folder, WorkBridge.home].compactMap({ $0 }) {
                 for path in paths {
-                    let url = root.appendingPathComponent(path)
+                    let url = agent == .dsh && root == WorkBridge.home
+                        ? DSHRuntime.home.appendingPathComponent("skills")
+                        : root.appendingPathComponent(path)
                     let dirs =
                         (try? FileManager.default.contentsOfDirectory(
                             at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
@@ -254,7 +257,8 @@ extension WorkSession {
     var catalog: [ChatCommand] {
         var used=Set<String>()
         let current=providerFolder==folder && providerCatalogAgent==agent ? providerCatalog : []
-        return (ChatCommand.palette(home:homeEditor,agent:agent)+current+installedSkills)
+        let localSkills = remoteServerID == nil ? installedSkills : []
+        return (ChatCommand.palette(home:homeEditor,agent:agent)+current+localSkills)
             .filter{used.insert($0.id.lowercased()).inserted}
     }
     var skillCatalog: [ChatCommand] { catalog.filter(\.skill) }

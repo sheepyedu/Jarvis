@@ -99,12 +99,29 @@ struct DesktopAwareDrop: ViewModifier {
     }
     @Published var access:WorkAccess = .restricted
     @Published var options=WorkOptions.load(.codex,.standard)
+    @Published var showingDSHChoice=false
+    private static let dshModelKey="jarvis.desktop.dsh.model"
+    private static func dshChoice() -> WorkOptions {
+        guard let model=UserDefaults.standard.string(forKey:dshModelKey),model.contains("/"),WorkOptions.valid(model)
+        else{return .standard(.dsh)}
+        return WorkOptions(model:model,effort:"",tier:"")
+    }
+    func chooseModel(_ model:WorkModel) {
+        guard !locked, models.contains(model) else{return}
+        let id=agent == .dsh ? DSHRuntime.explicitID(model) : model.id
+        if agent == .dsh {
+            guard target?.channel?.record == nil,!id.isEmpty else{return}
+            UserDefaults.standard.set(id,forKey:Self.dshModelKey)
+            showingDSHChoice=false
+        }
+        options=WorkOptions(model:id,effort:model.normal,tier:"")
+    }
     @Published var folder=ConnectorBridge.home.appendingPathComponent("Workspace",isDirectory:true)
     private var registry=[String:DesktopChannel]()
     private var inflightTarget:Target?
     private var historicalRequest=UUID()
     var workspacePath:URL {target?.channel?.folder ?? target?.indexed?.folder ?? folder}
-    var nativeProtocol:Bool {canToggleWindow && !windowMode}
+    var nativeProtocol:Bool {agent == .dsh || (canToggleWindow && !windowMode)}
     var busyElsewhere:Bool {pending != nil && flight != selected}
     var recentRequest: DesktopBookmark?
     var recentTitle:String? {target.map { $0.channel?.name ?? $0.name }}
@@ -121,7 +138,7 @@ struct DesktopAwareDrop: ViewModifier {
         state = .loading
         targets=[]
         if let provider {
-            options=WorkOptions.load(provider,.standard)
+            options=provider == .dsh ? Self.dshChoice() : WorkOptions.load(provider,.standard)
             access = .restricted
         }
     }
@@ -245,9 +262,25 @@ struct DesktopAwareDrop: ViewModifier {
         recentRequest=nil
         guard !opening else{return}
         selected=""
+        if agent == .dsh {options=Self.dshChoice()}
         lostTarget=false
         openingError=nil
         issue=false
+    }
+    /// The original native session and its drafts survive. Changing providers
+    /// is a separate, explicit action and never forwards the failed request.
+    func recoverDSH(_ turn:Turn, model:WorkModel) -> Bool {
+        guard !locked, agent == .dsh, turn.state == .unconfirmed,
+              let issue=turn.failure, ChatFailure(issue).canReselectDSH,
+              turns[selected]?.contains(where:{$0.id==turn.id}) == true,
+              models.contains(model), !DSHRuntime.explicitID(model).isEmpty,
+              drafts["new:dsh:"+host.id]?.isEmpty != false else{return false}
+        let location=workspacePath
+        composeNew()
+        folder=location
+        chooseModel(model)
+        draft=turn.text
+        return true
     }
     func insertTextFile(_ url:URL) -> Bool {
         guard !opening, let bytes=try? LocalConnector.read(url,max:28_000),
@@ -302,6 +335,7 @@ struct DesktopAwareDrop: ViewModifier {
                     try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
                 }
                 let route=DesktopChannel(agent,folder:folder)
+                if agent == .dsh {route.options=options;route.access=access}
                 registry[route.id]=route
                 targets.insert(route.entry,at:0)
                 selected=route.id
@@ -483,6 +517,11 @@ struct DesktopAwareDrop: ViewModifier {
 
     func send(now: Bool = false) {
         guard canSend else{return}
+        if agent == .dsh, target?.channel?.record == nil, !locked, options.model.isEmpty,
+           DSHRuntime.needsSelection(models) {
+            showingDSHChoice=true
+            return
+        }
         if selected.isEmpty {
             guard !now,!locked else{return}
             let original=draftID, text=message, identity=key
@@ -588,7 +627,7 @@ struct DesktopAwareDrop: ViewModifier {
     }
     private func start(_ target: Target,_ card: Card,now: Bool) {
         let text = card.text, route = target.id, ticket = card.id
-        target.channel?.options=options
+        if target.channel?.provider != .dsh || target.channel?.record == nil {target.channel?.options=options}
         target.channel?.access=access
         pending = ticket
         inflightTarget=target
@@ -676,6 +715,9 @@ struct DesktopWorkView: View {
     @Environment(\.scenePhase) private var phase
     @FocusState private var focused: Bool
     @State private var fileError=false
+    @State private var dshSearch=""
+    @State private var modelRefresh=0
+    @State private var dshCatalogError:ChatFailure?
     @State private var firstVisibleLine:UUID?
     private func t(_ zh: String, _ en: String) -> String { app.t(zh,en) }
 
@@ -709,7 +751,10 @@ struct DesktopWorkView: View {
             } else { empty }
             if !session.enqueued.isEmpty { queueView }
             draftsMenu
-            if session.agent == .antigravity && session.nativeProtocol {
+            if session.agent == .dsh {
+                Text(t("DSH 通过原生协议创建和续聊。已有会话沿用原权限，请选择匹配的权限后发送。","Native DSH sessions keep their original permissions. Select matching access to resume."))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if session.agent == .antigravity && session.nativeProtocol {
                 Text(t("使用 Antigravity 桌面会话。原应用的侧边栏可能在下次启动时才显示新对话。","Using Antigravity desktop history. Its sidebar may show new conversations after the next launch."))
                     .font(.caption).foregroundStyle(.secondary)
             } else if let provider=session.agent,!session.nativeProtocol {
@@ -722,13 +767,49 @@ struct DesktopWorkView: View {
             footer
         }
         .frame(maxWidth:790,maxHeight:.infinity)
+        .sheet(isPresented:$session.showingDSHChoice,onDismiss:{dshSearch=""}) {
+            VStack(alignment:.leading,spacing:12) {
+                Text(t("选择 DSH 渠道和模型","Choose a DSH provider and model")).font(.headline)
+                Text(t("选择后返回发送。此偏好仅用于新建的 DSH 桌面会话。","Return to send after choosing. This preference applies to new DSH Desktop conversations only."))
+                    .font(.callout).foregroundStyle(.secondary)
+                if session.models.contains(where:{!DSHRuntime.explicitID($0).isEmpty}) {
+                    TextField(t("搜索渠道或模型","Search providers and models"),text:$dshSearch)
+                        .textFieldStyle(.roundedBorder)
+                    List(session.models.filter {dshSearch.isEmpty || modelTitle($0).localizedCaseInsensitiveContains(dshSearch) ||
+                        $0.id.localizedCaseInsensitiveContains(dshSearch)}) { model in
+                        Button {
+                            session.chooseModel(model)
+                            focused=true
+                        } label: {
+                            Text(verbatim:modelTitle(model)).frame(maxWidth:.infinity,alignment:.leading)
+                                .padding(.vertical,5).contentShape(Rectangle())
+                        }.buttonStyle(.plain).disabled(DSHRuntime.explicitID(model).isEmpty)
+                    }.frame(height:305)
+                } else if let problem=dshCatalogError {
+                    Text(problem.message(app.english)).foregroundStyle(.orange)
+                } else {
+                    ProgressView(t("正在查找模型…","Looking for models…")).controlSize(.small)
+                }
+                HStack {
+                    Button(t("刷新模型","Refresh models")){modelRefresh+=1}
+                    Spacer()
+                    Button(t("取消","Cancel")){session.showingDSHChoice=false}.keyboardShortcut(.cancelAction)
+                }
+            }.padding(20).frame(width:500)
+        }
         .task(id:session.key) { await session.reload() }
         .task(id:(session.target?.id ?? "") + "|" + String(session.revision)) { await session.readHistory() }
-        .task(id:session.agent) {
+        .task(id:(session.agent?.rawValue ?? "")+"|"+String(modelRefresh)) {
             guard let provider=session.agent,provider != .claude else{return}
             session.models=WorkModel.defaults(provider)
-            if let list=try? await WorkModel.catalog(provider),!Task.isCancelled,session.agent==provider,!list.isEmpty {
+            dshCatalogError=nil
+            do {
+                let list=try await WorkModel.catalog(provider)
+                guard !Task.isCancelled,session.agent==provider,!list.isEmpty else{return}
                 session.models=list
+                if provider == .dsh,!list.contains(where:{!DSHRuntime.explicitID($0).isEmpty}) {dshCatalogError = .dshModel}
+            } catch {
+                if !Task.isCancelled,provider == .dsh,session.agent == provider {dshCatalogError=ChatFailure(error)}
             }
         }
         .onChange(of:session.host.id) {_,_ in
@@ -971,6 +1052,28 @@ struct DesktopWorkView: View {
         }.buttonStyle(.borderless).font(.callout)
           .padding(11).background(.primary.opacity(0.04),in:.rect(cornerRadius:14))
     }
+    @ViewBuilder private func failedTurn(_ item:WorkDesktopSession.Turn, target:WorkDesktopSession.Target) -> some View {
+        let failure = target.provider == .dsh && item.state == .unconfirmed ? item.failure.map(ChatFailure.init) : nil
+        let message = item.state == .stopped
+            ? t("已停止等待。原客户端可能仍在运行。","Stopped waiting. The app may still be working.")
+            : failure?.message(app.english) ?? t("未能确认送达或回复，请先检查原会话和草稿。","Delivery or reply unconfirmed. Check the original conversation and its draft.")
+        HStack {
+            Text(message).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+            Spacer()
+            if failure?.canReselectDSH == true, session.models.count>1 {
+                Menu(t("新对话换模型","New chat with model")) {
+                    ForEach(session.models) { model in
+                        Button(modelTitle(model)) {
+                            if session.recoverDSH(item,model:model) {focused=true}
+                            else {app.flash(t("请先保存新对话中的草稿。","Save the draft in your new chat first."))}
+                        }
+                    }
+                }.fixedSize().disabled(session.locked).accessibilityIdentifier("desktop.dsh.recover")
+            }
+            Button(t("恢复草稿","Restore draft")) { session.draft = item.text }
+                .disabled(!session.draft.isEmpty || session.busy)
+        }.font(.callout)
+    }
 
     private func choice(_ agent: WorkAgent?) -> some View {
         let active = session.agent == agent
@@ -1120,15 +1223,7 @@ struct DesktopWorkView: View {
                                 Text(item.started,style:.timer).monospacedDigit().foregroundStyle(.secondary)
                             }
                         } else {
-                            HStack {
-                                Text(item.state == .stopped
-                                     ? t("已停止等待。原客户端可能仍在运行。","Stopped waiting. The app may still be working.")
-                                     : t("未能确认送达或回复，请先检查原会话和草稿。","Delivery or reply unconfirmed. Check the original conversation and its draft."))
-                                    .foregroundStyle(.orange)
-                                Spacer()
-                                Button(t("恢复草稿","Restore draft")) { session.draft = item.text }
-                                    .disabled(!session.draft.isEmpty || session.busy)
-                            }.font(.callout)
+                            failedTurn(item,target:target)
                         }
                         ForEach(session.nativeFollowups[item.id] ?? []) { line in
                             WorkBubble(row:line,agent:target.provider,showFooter:true,folder:target.channel?.folder ?? target.indexed?.folder,quote:quoteAction(target,mine:line.mine))
@@ -1140,15 +1235,15 @@ struct DesktopWorkView: View {
             .onScrollTargetVisibilityChange(idType:UUID.self,threshold:0.01) { ids in
                 firstVisibleLine=ids.first
             }
-            .onChange(of:rows.count * 2 + (session.busy ? 1 : 0)) { _,_ in proxy.scrollTo("desktop-end") }
-            .onChange(of:rows.last?.partial) { _,_ in proxy.scrollTo("desktop-end") }
+            .modifier(WorkScrollFollow(proxy:proxy, target:"desktop-end",
+                revision: rows.count &+ (rows.last?.partial.utf8.count ?? 0)
+                    &+ (rows.last.flatMap {session.nativeFollowups[$0.id]?.count} ?? 0),
+                en: app.english, destination:.desktop(address,target.id)))
             .onChange(of:session.history[target.id]?.count) { _,_ in
                 if let anchor=session.consumeScrollAnchor(target.id) {
                     proxy.scrollTo(anchor,anchor:.top)
-                } else {proxy.scrollTo("desktop-end")}
+                }
             }
-            .onChange(of:rows.last.flatMap {session.nativeFollowups[$0.id]?.count}) {_,_ in proxy.scrollTo("desktop-end")}
-            .onAppear{proxy.scrollTo("desktop-end")}
         }
     }
     private func identifier(_ label:String,_ value:String)->some View {
@@ -1157,13 +1252,27 @@ struct DesktopWorkView: View {
             NSPasteboard.general.setString(value,forType:.string)
         } label: { Label(label+" "+value.suffix(8),systemImage:"link") }.buttonStyle(.plain).help(value)
     }
+    private func modelTitle(_ model:WorkModel) -> String {
+        if model.dshDesktopChoice {return t("桌面端首选 · ","Desktop preference · ")+model.name}
+        if model.id.isEmpty {return t("自动","Automatic")+(session.agent == .dsh ? " · " + model.name : "")}
+        return model.name
+    }
     private var modelMenu:some View {
         let current=session.models.first{$0.id==session.options.model}
+        let automatic=t("自动","Automatic")
+        let emptyLabel=session.agent == .dsh && DSHRuntime.needsSelection(session.models)
+            ? t("选择渠道和模型","Choose provider and model")
+            : automatic + (session.agent == .dsh ? " · " + (current?.name ?? "DSH") : "")
+        let label=session.options.model.isEmpty ? emptyLabel : (current?.name ?? session.options.model)
         return Menu {
+            if session.agent == .dsh {
+                Button(t("搜索渠道和模型…","Search providers and models…")) {session.showingDSHChoice=true}
+                Button(t("刷新模型","Refresh models")) {modelRefresh+=1}
+                Divider()
+            }
             ForEach(session.models) { model in
-                Button(model.id.isEmpty ? t("自动","Automatic"):model.name) {
-                    session.options=WorkOptions(model:model.id,effort:model.normal,tier:"")
-                }
+                Button(modelTitle(model)) {session.chooseModel(model)}
+                    .disabled(session.agent == .dsh && DSHRuntime.explicitID(model).isEmpty)
             }
             if let current,!current.efforts.isEmpty {
                 Divider()
@@ -1180,9 +1289,8 @@ struct DesktopWorkView: View {
                 }
             }
         } label:{
-            Text((session.options.model.isEmpty ? t("自动","Automatic"):(current?.name ?? session.options.model))+" "+session.options.effort)
-                .lineLimit(1)
-        }.menuStyle(.borderlessButton).frame(maxWidth:180).disabled(session.locked)
+            Text(label+" "+session.options.effort).lineLimit(session.agent == .dsh ? 2 : 1)
+        }.menuStyle(.borderlessButton).frame(maxWidth:session.agent == .dsh ? 250 : 180).disabled(session.locked).help(label)
     }
     private var composer: some View {
         VStack(alignment:.leading,spacing:10) {
@@ -1214,7 +1322,9 @@ struct DesktopWorkView: View {
                 Label(t("记忆未共享","Memory off"),systemImage:"brain")
                 Spacer(minLength:3)
                 if session.agent==nil && session.selected.isEmpty && session.workspace != nil { Text(session.orcaProvider.title) }
-                if session.nativeProtocol {modelMenu}
+                if session.agent == .dsh, session.target?.channel?.record != nil {
+                    Label(t("沿用会话配置","Session settings"),systemImage:"lock").fixedSize()
+                } else if session.nativeProtocol {modelMenu}
                 else {Label(t("客户端设置","Client settings"),systemImage:"speedometer").fixedSize()}
             if session.canGuide && session.canSend {
                 Button(t("立即引导","Steer now")) { session.send(now:true) }.buttonStyle(.borderless)

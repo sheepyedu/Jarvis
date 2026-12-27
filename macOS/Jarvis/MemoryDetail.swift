@@ -23,7 +23,7 @@ struct MemoryDetail: View {
                 Label(app.t("这条记忆已不在当前记忆库中", "This memory is no longer available"), systemImage: "archivebox")
             } actions: {
                 Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
-            }.frame(width: 515, height: 535)
+            }.sheetBounds(width: 515, height: 535).sheetTint(app.accent)
         }
     }
     private func detail(_ item: MemoryRecord) -> some View {
@@ -234,7 +234,7 @@ struct MemoryDetail: View {
                 }
             }
         }
-        .padding(24).frame(width: 515, height: 535)
+        .padding(24).sheetBounds(width: 515, height: 535).sheetTint(app.accent)
         .sheet(item: $summarizing) { person in PeopleSummary(personID: person.id) }
         .sheet(item: $editing) { record in MemoryEditor(initial: record, editingExisting: true) { _ in } }
         .sheet(item: $linkedDraft) { record in MemoryEditor(initial: record, fixedTopic: true) { _ in } }
@@ -368,24 +368,22 @@ struct MemoryEditor: View {
     var body: some View {
         VStack(spacing: 15) {
             HStack {
-                Text(
-                    exists
-                        ? app.t("编辑记忆", "Edit memory")
-                        : forcePeople ? app.t("添加人物", "New person") : app.t("新建记忆", "New memory")
-                )
-                .font(.system(size: 19, weight: .semibold))
+                SheetHeading(
+                    exists ? app.t("编辑记忆", "Edit Memory") : forcePeople ? app.t("添加人物", "New Person") : app.t("新建记忆", "New Memory"),
+                    draft.category.icon, tone: draft.category.illustrationTint)
                 Spacer()
                 Button {
                     draft.pinned.toggle()
                 } label: {
                     Image(systemName: draft.pinned ? "pin.fill" : "pin")
-                }.buttonStyle(.glass)
+                }.buttonStyle(.bordered)
+                    .accessibilityLabel(app.t("置顶", "Pin")).accessibilityAddTraits(draft.pinned ? .isSelected : [])
                     .help(app.t("置顶", "Pin"))
                 Button {
                     draft.isPrivate.toggle()
                 } label: {
                     Label(app.t("私密", "Private"), systemImage: draft.isPrivate ? "lock.fill" : "lock.open")
-                }.buttonStyle(.glass).foregroundStyle(draft.isPrivate ? app.accent : .secondary)
+                }.buttonStyle(.bordered).labelStyle(.titleAndIcon).accessibilityAddTraits(draft.isPrivate ? .isSelected : []).foregroundStyle(draft.isPrivate ? app.accent : .secondary)
                     .help(
                         app.t(
                             "私密内容不进入建议。完全访问模式可按需检索。", "Hidden from suggestions. Full access can retrieve this entry.")
@@ -394,12 +392,12 @@ struct MemoryEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 10) {
-                        Picker("", selection: $draft.category) {
+                        Picker(app.t("分类", "Category"), selection: $draft.category) {
                             ForEach(MemoryCategory.allCases) { c in
                                 Label(c.name(app.english), systemImage: c.icon).tag(c)
                             }
                         }.labelsHidden().disabled(exists || forcePeople || fixedTopic)
-                        Picker("", selection: $draft.state) {
+                        Picker(app.t("状态", "Status"), selection: $draft.state) {
                             ForEach(draft.category.states.indices, id: \.self) { i in
                                 let pair = draft.category.states[i]
                                 Text(app.t(pair.0, pair.1)).tag(i)
@@ -421,11 +419,16 @@ struct MemoryEditor: View {
                                 draft.photo = nil
                             }
                         }
-                    TextField(
-                        draft.category == .people ? app.t("姓名或昵称", "Name or alias") : app.t("标题", "Title"),
-                        text: $draft.title
-                    )
-                    .textFieldStyle(.plain).font(.system(size: 18, weight: .medium)).focused($focused)
+                    VStack(alignment: .leading, spacing: 9) {
+                        TextField(
+                            draft.category == .people ? app.t("姓名或昵称", "Name or alias") : app.t("标题", "Title"),
+                            text: $draft.title
+                        )
+                        .textFieldStyle(.plain).font(.system(size: 18, weight: .medium)).focused($focused)
+                        Divider()
+                        TextField(app.t("记下值得保留的内容…", "What should you remember?"), text: $draft.body, axis: .vertical)
+                            .textFieldStyle(.plain).lineLimit(4...8)
+                    }.sheetInset()
                     if draft.category == .people {
                         PortraitChooser(draft: $draft, loading: $photoLoading)
                         PersonOptions(draft: $draft)
@@ -449,52 +452,52 @@ struct MemoryEditor: View {
                     if draft.category == .tasks || draft.category == .knowledge {
                         TopicClassificationEditor(row: $draft)
                     }
-                    TextField(app.t("记下值得保留的内容…", "What should you remember?"), text: $draft.body, axis: .vertical)
-                        .textFieldStyle(.plain).lineLimit(4...8).padding(12)
-                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 13))
-                    HStack {
-                        Toggle(app.t("发生时间", "Event time"), isOn: $dateEnabled)
-                        if dateEnabled { DatePicker("", selection: $date).labelsHidden() }
-                        Spacer()
-                    }
-                    TextField(app.t("来源或证据（可选）", "Source or evidence (optional)"), text: $draft.source)
-                        .textFieldStyle(.roundedBorder)
-                    DisclosureGroup(app.t("补充细节", "Additional details"), isExpanded: $showDetails) {
-                        VStack(spacing: 9) {
-                            ForEach(draft.category.prompts.indices, id: \.self) { i in
-                                let pair = draft.category.prompts[i]
-                                TextField(
-                                    app.t(pair.0, pair.1),
-                                    text: Binding(
-                                        get: { draft.fields[String(i)] ?? "" }, set: { draft.fields[String(i)] = $0 }),
-                                    axis: .vertical
-                                )
-                                .textFieldStyle(.roundedBorder).lineLimit(1...4)
-                            }
-                        }.padding(.top, 6)
-                    }
-                    if store.records.count > (exists ? 1 : 0) {
-                        DisclosureGroup(
-                            app.t("关联记忆", "Link memories") + "  ·  \(draft.links.count)", isExpanded: $showLinks
-                        ) {
-                            VStack(spacing: 6) {
-                                MemorySearch(text: $filter, hint: app.t("按标题查找", "Search by title"))
-                                ForEach(other) { row in
-                                    Toggle(
-                                        isOn: Binding(
-                                            get: { draft.links.contains(row.id) },
-                                            set: { yes in
-                                                draft.links.removeAll { $0 == row.id }
-                                                if yes { draft.links.append(row.id) }
-                                            })
-                                    ) {
-                                        Label(row.title, systemImage: row.category.icon).lineLimit(1).frame(
-                                            maxWidth: .infinity, alignment: .leading)
-                                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Toggle(app.t("发生时间", "Event time"), isOn: $dateEnabled)
+                            if dateEnabled { DatePicker(app.t("发生时间", "Event time"), selection: $date).labelsHidden() }
+                            Spacer()
+                        }
+                        TextField(app.t("来源或证据（可选）", "Source or evidence (optional)"), text: $draft.source)
+                            .textFieldStyle(.roundedBorder)
+                        Divider()
+                        DisclosureGroup(app.t("补充细节", "Additional details"), isExpanded: $showDetails) {
+                            VStack(spacing: 9) {
+                                ForEach(draft.category.prompts.indices, id: \.self) { i in
+                                    let pair = draft.category.prompts[i]
+                                    TextField(
+                                        app.t(pair.0, pair.1),
+                                        text: Binding(
+                                            get: { draft.fields[String(i)] ?? "" }, set: { draft.fields[String(i)] = $0 }),
+                                        axis: .vertical
+                                    )
+                                    .textFieldStyle(.roundedBorder).lineLimit(1...4)
                                 }
                             }.padding(.top, 6)
                         }
-                    }
+                        if store.records.count > (exists ? 1 : 0) {
+                            DisclosureGroup(
+                                app.t("关联记忆", "Link memories") + "  ·  \(draft.links.count)", isExpanded: $showLinks
+                            ) {
+                                LazyVStack(spacing: 6) {
+                                    MemorySearch(text: $filter, hint: app.t("按标题查找", "Search by title"))
+                                    ForEach(other) { row in
+                                        Toggle(
+                                            isOn: Binding(
+                                                get: { draft.links.contains(row.id) },
+                                                set: { yes in
+                                                    draft.links.removeAll { $0 == row.id }
+                                                    if yes { draft.links.append(row.id) }
+                                                })
+                                        ) {
+                                            Label(row.title, systemImage: row.category.icon).lineLimit(1).frame(
+                                                maxWidth: .infinity, alignment: .leading)
+                                        }
+                                    }
+                                }.padding(.top, 6)
+                            }
+                        }
+                    }.sheetInset()
                 }.padding(5)
             }
             HStack {
@@ -505,7 +508,7 @@ struct MemoryEditor: View {
                     Text(app.t("未保存，请检查文件权限。", "Could not save. Check permissions.")).foregroundStyle(.red)
                 }
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save")) {
                     guard !conflict else { return }
                     draft.occurred = dateEnabled ? date : nil
@@ -516,13 +519,13 @@ struct MemoryEditor: View {
                         failed = true
                     }
                 }
-                .buttonStyle(QuietPill())
+                .buttonStyle(.borderedProminent)
                 .disabled(
                     conflict || photoLoading || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
                 .keyboardShortcut(.defaultAction)
             }.controlSize(.large)
-        }.padding(24).frame(width: 524, height: 530)
+        }.padding(22).sheetBounds(width: 542, height: 624).sheetTint(draft.category.illustrationTint)
             .onAppear { focused = true }
     }
 }
@@ -659,7 +662,7 @@ private struct PeopleSummary: View {
                 Button(app.t("取消", "Cancel")) {
                     running?.cancel()
                     dismiss()
-                }.keyboardShortcut(.cancelAction).buttonStyle(.glass)
+                }.keyboardShortcut(.cancelAction).buttonStyle(.bordered)
                 if approvedPrompt == nil {
                     Button(app.t("确认并发送", "Confirm and send")) { submit() }.keyboardShortcut(.defaultAction)
                         .buttonStyle(QuietPill())
@@ -681,7 +684,7 @@ private struct PeopleSummary: View {
                         .disabled(response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.controlSize(.large)
-        }.padding(24).frame(width: 510, height: 490)
+        }.padding(24).sheetBounds(width: 510, height: 490).sheetTint(app.accent)
             .onDisappear { running?.cancel() }
     }
     private func submit() {

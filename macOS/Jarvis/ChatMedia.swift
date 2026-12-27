@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import ImageIO
+import UniformTypeIdentifiers
 
 enum ChatImageSource:AttributedStringKey {
     typealias Value=String
@@ -41,12 +42,14 @@ extension EnvironmentValues {
 }
 
 /// Like Orca's deferred images, keep a label if media is missing and
-/// decode a bounded thumbnail only for a mounted row. Never probe remote
-/// URLs, profile directories or absolute paths outside eligible projects.
+/// decode a bounded thumbnail only for a mounted row. Remote files are
+/// resolved exclusively through the authenticated server context.
 struct ChatRichParagraph:View {
     let value:AttributedString
     let english:Bool
     @Environment(\.chatMediaRoot) private var root
+    @Environment(\.chatRemoteContext) private var remote
+    private var mediaRoot:URL? { remote.map { WorkSession.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
     @Environment(\.chatProjectRoots) private var projects
     @Environment(\.openURL) private var open
     private struct Part:Identifiable {
@@ -89,7 +92,7 @@ struct ChatRichParagraph:View {
             .environment(\.openURL,OpenURLAction { url in
                 if url.scheme=="jarvis-file",let index=Int(url.lastPathComponent),links.indices.contains(index) {
                     let file=links[index]
-                    ChatPreviewWindows.shared.show(file,in:file.base(root,projects:projects),en:english)
+                    ChatPreviewWindows.shared.show(file,in:remote == nil ? file.base(root,projects:projects) : root,en:english,remote:remote)
                     return .handled
                 }
                 if WorkMarkdown.permitted(url) {open(url);return .handled}
@@ -100,12 +103,12 @@ struct ChatRichParagraph:View {
         VStack(alignment:.leading,spacing:8) {
             ForEach(parts) { part in
                 if let path=part.path {
-                    if let root,let item=TranscriptFile.parse(path),item.previewable {
-                        ChatMediaCard(file:item,root:item.base(root,projects:projects),english:english)
+                    if let root=mediaRoot,let item=TranscriptFile.parse(path),item.previewable {
+                        ChatMediaCard(file:item,root:remote == nil ? item.base(root,projects:projects) : root,english:english,remote:remote)
                     } else if let url=URL(string:path),WorkMarkdown.permitted(url) {
                         Link(destination:url) { Label(String(part.body.characters),systemImage:"photo") }
                     } else {Text(part.body).foregroundStyle(.secondary)}
-                } else if let root,part.body.runs.contains(where:{$0[ChatFileSource.self] != nil}) {
+                } else if let root=mediaRoot,part.body.runs.contains(where:{$0[ChatFileSource.self] != nil}) {
                     linked(part.body,root:root)
                 } else if InlineMath.contains(part.body) {
                     FormulaParagraph(value:part.body,size:14)
@@ -121,6 +124,8 @@ struct GeneratedImageRow:View {
     let step:ChatActivity.Step
     let en:Bool
     @Environment(\.chatMediaRoot) private var root
+    @Environment(\.chatRemoteContext) private var remote
+    private var mediaRoot:URL? { remote.map { WorkSession.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
     @Environment(\.chatProjectRoots) private var projects
     static func reference(_ path:String,root:URL,projects:[URL])->(TranscriptFile,URL)? {
         let outputs=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/generated_images",isDirectory:true)
@@ -134,7 +139,12 @@ struct GeneratedImageRow:View {
     var body:some View {
         if step.state == .failed {
             Label(en ? "Image generation failed":"图片生成失败",systemImage:"photo.badge.exclamationmark")
-        } else if let path=step.generatedImage,let root,let (file,base)=Self.reference(path,root:root,projects:projects) {
+        } else if let remote,let root=mediaRoot,let path=step.generatedImage {
+            let file=TranscriptFile(path:path,location:"")
+            if file.image,(try? RemoteFilePreviewReader.resolve(context:remote,path:path)) != nil {
+                ChatMediaCard(file:file,root:root,english:en,remote:remote)
+            } else { Label(en ? "Image unavailable":"无法获取图片",systemImage:"photo") }
+        } else if remote == nil,let path=step.generatedImage,let root,let (file,base)=Self.reference(path,root:root,projects:projects) {
             ChatMediaCard(file:file,root:base,english:en)
         } else if step.state == .running {
             HStack {ProgressView().controlSize(.small);Text(en ? "Generating image…":"正在生成图片…")}
@@ -199,6 +209,10 @@ struct ChatMediaCard:View {
     let file:TranscriptFile
     let root:URL
     let english:Bool
+    var remote:ChatRemoteContext? = nil
+    private struct LoadKey:Equatable {
+        let root:URL, file:TranscriptFile, remote:ChatRemoteContext?, retry:Int, visible:Bool
+    }
     @State private var bitmap:CGImage?
     @State private var ratio:CGFloat=1.78
     @State private var retry=0
@@ -206,7 +220,7 @@ struct ChatMediaCard:View {
     @State private var missing=false
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
-        Button {ChatPreviewWindows.shared.show(file,in:root,en:english)} label:{
+        Button {ChatPreviewWindows.shared.show(file,in:root,en:english,remote:remote)} label:{
             VStack(alignment:.leading,spacing:7) {
                 if file.image || file.video {
                     ZStack {
@@ -230,21 +244,20 @@ struct ChatMediaCard:View {
             }
         }.buttonStyle(.plain).help(english ? "Preview":"预览")
         HStack(spacing:12) {
-            Button {ChatPreviewWindows.shared.show(file,in:root,en:english)} label:{
+            Button {ChatPreviewWindows.shared.show(file,in:root,en:english,remote:remote)} label:{
                 Label((file.path as NSString).lastPathComponent,systemImage:file.icon)
                     .font(.callout).lineLimit(1).truncationMode(.middle)
             }
             if missing {
                 Button(english ? "Retry":"重新加载") {retry+=1}
-            } else {
-                FileActions(file:file,root:root,en:english)
             }
+            if !missing || remote != nil {FileActions(file:file,root:root,en:english,remote:remote)}
         }.buttonStyle(.plain).foregroundStyle(.tint)
         }
         .onScrollVisibilityChange(threshold:0.01) {visible=$0}
         .onAppear {visible=true}
         .onDisappear {visible=false;bitmap=nil}
-        .task(id:visible ? root.path+"/"+file.id+String(retry):"") {
+        .task(id:LoadKey(root:root,file:file,remote:remote,retry:retry,visible:visible)) {
             guard visible else {
                 try? await Task.sleep(for:.seconds(2))
                 if !Task.isCancelled {bitmap=nil}
@@ -252,6 +265,17 @@ struct ChatMediaCard:View {
             }
             guard file.image || file.video else{return}
             missing=false
+            if let remote {
+                bitmap=nil
+                do {
+                    let cache=RemoteThumbnailCache.shared
+                    let value = try await (file.image ? cache.loadImage(file:file,context:remote) : cache.poster(file:file,context:remote))
+                    try Task.checkCancellation()
+                    ratio=CGFloat(value.width)/CGFloat(max(1,value.height))
+                    bitmap=value
+                } catch { if !Task.isCancelled {missing=true} }
+                return
+            }
             for delay in [0,250,750,1500,3000] {
                 if delay>0 {try? await Task.sleep(for:.milliseconds(delay))}
                 guard !Task.isCancelled else{return}
@@ -269,14 +293,58 @@ struct ChatMediaCard:View {
     }
 }
 
+/// Keep compressed GIF data and decode a single bounded frame on demand.
+/// The total pixel budget also caps the cost of a decoder retaining intermediate frames.
+actor ChatGIF {
+    let source:CGImageSource
+    let count:Int
+    init?(_ data:Data) {
+        guard data.count <= RemoteMediaLimits.maxImageBytes,
+              let source=CGImageSourceCreateWithData(data as CFData,[kCGImageSourceShouldCache:false] as CFDictionary),
+              CGImageSourceGetType(source) as String? == UTType.gif.identifier else { return nil }
+        self.source=source
+        count=CGImageSourceGetCount(source)
+    }
+    static func safe(width:Int,height:Int,frames:Int) -> Bool {
+        (2...240).contains(frames) && (1...4096).contains(width) && (1...4096).contains(height)
+            && width * height <= 4_194_304 && width * height * frames <= 32_000_000
+    }
+    private func properties(_ index:Int) -> [CFString:Any]? {
+        CGImageSourceCopyPropertiesAtIndex(source,index,[kCGImageSourceShouldCache:false] as CFDictionary) as? [CFString:Any]
+    }
+    func frame(_ index:Int) -> (CGImage,Double)? {
+        guard (0..<count).contains(index),
+              let header=properties(index),
+              let width=header[kCGImagePropertyPixelWidth] as? Int,
+              let height=header[kCGImagePropertyPixelHeight] as? Int,
+              Self.safe(width:width,height:height,frames:count) else { return nil }
+        let settings:[CFString:Any]=[kCGImageSourceCreateThumbnailFromImageAlways:true,
+                                     kCGImageSourceCreateThumbnailWithTransform:true,
+                                     kCGImageSourceThumbnailMaxPixelSize:2048,
+                                     kCGImageSourceShouldCache:false]
+        guard let image=CGImageSourceCreateThumbnailAtIndex(source,index,settings as CFDictionary) else { return nil }
+        let gif=header[kCGImagePropertyGIFDictionary] as? [CFString:Any]
+        let delay=(gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double)
+            ?? (gif?[kCGImagePropertyGIFDelayTime] as? Double) ?? 0.1
+        return (image,delay.isFinite && delay >= 0.02 ? min(delay,60) : 0.1)
+    }
+}
+
 struct ChatMediaPlayer:View {
     let url:URL
     let image:Bool
     let en:Bool
+    var remote:ChatRemoteContext? = nil
+    var remoteImageData:Data? = nil
     @State private var player:AVPlayer?
     @State private var full:NSImage?
     @State private var zoom:CGFloat=1
     @State private var failed=false
+    @State private var gif:ChatGIF?
+    @State private var stillOnly=false
+    @State private var playing=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.controlActiveState) private var activity
     var body:some View {
         Group {
             if let player {
@@ -295,10 +363,17 @@ struct ChatMediaPlayer:View {
                         Button {zoom=max(1,zoom/1.5)} label:{Image(systemName:"minus.magnifyingglass")}
                         Button(en ? "Fit":"适应窗口"){zoom=1}
                         Button {zoom=min(12,zoom*1.5)} label:{Image(systemName:"plus.magnifyingglass")}
-                        Button(en ? "Copy image":"复制图片"){
+                        if gif != nil {
+                            Button(playing ? (en ? "Pause" : "暂停") : (en ? "Play" : "播放")) { playing.toggle() }
+                        }
+                        Button(gif == nil ? (en ? "Copy image":"复制图片") : (en ? "Copy frame":"复制当前帧")){
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.writeObjects([full])
                         }
+                    }
+                    if stillOnly {
+                        Text(en ? "Static GIF preview. Save the original to view the animation." : "此 GIF 仅预览静态帧。可另存原文件查看动画。")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             } else if failed {
@@ -306,17 +381,58 @@ struct ChatMediaPlayer:View {
             } else {ProgressView()}
         }
         .task(id:url) {
-            guard url.isFileURL else {failed=true;return}
+            let loopback = url.scheme == "http" && url.host == "127.0.0.1"
+            guard remote == nil ? url.isFileURL : (image ? remoteImageData != nil : loopback) else {failed=true;return}
             if image {
-                let pixels=await Task.detached(priority:.userInitiated) { [url] in ChatThumbnail.image(url,limit:6144) }.value
+                gif=nil; stillOnly=false; playing=false
+                if remote == nil ? url.pathExtension.lowercased() == "gif" : remoteImageData?.starts(with:[71,73,70,56]) == true {
+                    let animation=await Task.detached(priority:.userInitiated) { [url,remoteImageData] in
+                        if let remoteImageData { return ChatGIF(remoteImageData) }
+                        guard let bytes=try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize,
+                              bytes <= RemoteMediaLimits.maxImageBytes, let data=try? Data(contentsOf:url,options:.mappedIfSafe)
+                        else { return nil as ChatGIF? }
+                        return ChatGIF(data)
+                    }.value
+                    guard !Task.isCancelled else { return }
+                    if let animation,animation.count > 1, let (first,_)=await animation.frame(0) {
+                        guard !Task.isCancelled else {return}
+                        full=NSImage(cgImage:first,size:.zero)
+                        gif=animation; playing = !reduced
+                        return
+                    }
+                    stillOnly=animation?.count != 1
+                }
+                let pixels=await Task.detached(priority:.userInitiated) { [url,remote,remoteImageData] in
+                    if remote != nil {
+                        guard let data=remoteImageData else {return nil as CGImage?}
+                        return try? ImageBombGuard.decodeSafeThumbnail(data:data,maxPixelSize:6144)
+                    }
+                    return ChatThumbnail.image(url,limit:6144)
+                }.value
+                guard !Task.isCancelled else {return}
                 if let pixels {full=NSImage(cgImage:pixels,size:.zero)}
                 else {failed=true}
             } else {
-                let asset=ChatThumbnail.asset(url)
+                let asset=loopback ? AVURLAsset(url:url) : ChatThumbnail.asset(url)
                 guard (try? await asset.load(.isPlayable))==true else{failed=true;return}
                 if !Task.isCancelled {player=AVPlayer(playerItem:AVPlayerItem(asset:asset))}
             }
         }
-        .onDisappear {player?.pause();player=nil}
+        .task(id:playing && activity != .inactive ? gif.map(ObjectIdentifier.init) : nil) {
+            guard playing, activity != .inactive, let gif else { return }
+            var index=0
+            while !Task.isCancelled {
+                guard let (pixels,delay)=await gif.frame(index) else {
+                    if !Task.isCancelled { self.gif=nil; playing=false; stillOnly=true }
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                full=NSImage(cgImage:pixels,size:.zero)
+                do { try await Task.sleep(for:.seconds(delay)) } catch { return }
+                index=(index+1)%gif.count
+            }
+        }
+        .onChange(of:reduced) { _,value in if value { playing=false } }
+        .onDisappear {player?.pause();player=nil;playing=false;gif=nil;full=nil}
     }
 }

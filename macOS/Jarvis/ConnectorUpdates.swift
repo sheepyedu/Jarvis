@@ -201,6 +201,15 @@ extension ConnectorBridge {
                 {
                     add("近 24 小时有 \(data[0]) 个本地对话线程更新。", "Last 24h · \(data[0]) local conversation threads updated.")
                 }
+            case "codex-remote":
+                if let activity = try? DreamRemoteCodexInputs.activity(
+                    root: root, since: now.addingTimeInterval(-86_400), now: now),
+                    activity.messages > 0
+                {
+                    add(
+                        "近 24 小时同步 \(activity.threads) 个远端线程、\(activity.messages) 条已过滤消息。",
+                        "Last 24h · \(activity.messages) filtered messages across \(activity.threads) remote threads.")
+                }
             case "orca", "claude", "antigravity":
                 if let data = totals(
                     "local_agents/refs", "SELECT COUNT(*) FROM refs WHERE kind='\(item.id)' AND updated \(window)"),

@@ -28,7 +28,7 @@ enum DesktopProtocolMode {
         }
     }
     func agentQuery(_ agent:WorkAgent)->(method:String,params:WorkBridge.Dict)? {
-        if agent == .antigravity, case .list(let cursor)=self {
+        if agent.usesACP, case .list(let cursor)=self {
             return ("session/list", cursor.map{["cursor":$0]} ?? [:])
         }
         return query
@@ -56,6 +56,7 @@ enum DesktopCatalog {
             // agy normally uses an unrelated antigravity-cli profile.
             return ["acp","--stdio","--disable-telemetry","--app-data-dir","antigravity",
                     access == .full ? "--dangerously-skip-permissions":"--sandbox"]
+        case .dsh: return ["acp"]
         case .claude: return []
         }
     }
@@ -102,6 +103,7 @@ enum DesktopCatalog {
             archived=Set(ConnectorBridge.rows(path,
                 "SELECT conversation_id FROM conversations_fts WHERE chunk_index=-1 AND archived=1").compactMap(\.first))
         } else {archived=[]}
+        let dshFiles: [String:URL] = agent == .dsh ? (try await Task.detached(priority:.utility){try DSHHistory.files()}.value) : [:]
         var cursor:String?,seen=Set<String>(),ids=Set<String>(),rows=[DesktopRecord]()
         while true {
             try Task.checkCancellation()
@@ -109,7 +111,7 @@ enum DesktopCatalog {
             let codex=agent == .codex
             guard let list=data[codex ? "data":"sessions"] as? [Obj] else{throw WorkIssue.failed}
             for item in list {
-                guard let id=item[codex ? "id":"sessionId"] as? String,UUID(uuidString:id) != nil,
+                guard let id=item[codex ? "id":"sessionId"] as? String,(agent == .dsh ? DSHRuntime.validSession(id) : UUID(uuidString:id) != nil),
                       !archived.contains(id),ids.insert(id).inserted else{continue}
                 if codex {
                     guard item["ephemeral"] as? Bool != true, item["canAcceptDirectInput"] as? Bool != false,
@@ -121,9 +123,11 @@ enum DesktopCatalog {
                 }
                 let path=item["cwd"] as? String ?? ""
                 let title=(item[codex ? "name":"title"] as? String) ?? (item["preview"] as? String ?? "")
-                rows.append(.init(provider:agent,native:id,title:name(title,fallback:agent.title),
+                let fallback = agent == .dsh ? (path as NSString).lastPathComponent + " · " + String(id.prefix(8)) : agent.title
+                let changed = dshFiles[id].flatMap {try? $0.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate}
+                rows.append(.init(provider:agent,native:id,title:name(title,fallback:fallback),
                         folder:path.hasPrefix("/") ? URL(fileURLWithPath:path,isDirectory:true):WorkBridge.home,
-                        updated:date(item["updatedAt"]) ?? .distantPast))
+                        updated:date(item["updatedAt"]) ?? changed ?? .distantPast))
             }
             guard let next=data["nextCursor"] as? String,!next.isEmpty,seen.insert(next).inserted,seen.count<20 else{break}
             cursor=next
@@ -141,6 +145,7 @@ enum DesktopCatalog {
             let data=try await query(.antigravity,mode:.replay(row.native,row.folder))
             if let lines=data["history"] as? [WorkLine], !lines.isEmpty { return lines }
             return try await Task.detached(priority:.utility){try agyHistory(row.native)}.value
+        case .dsh: return try await Task.detached(priority:.utility){try DSHHistory.lines(row)}.value
         case .claude: return try await Task.detached(priority:.utility){try claudeHistory(row)}.value
         }
     }

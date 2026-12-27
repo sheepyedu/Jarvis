@@ -59,7 +59,8 @@ enum DreamManifest {
         try open(home, create: false) { try totals($0) }
     }
     @discardableResult
-    static func sync(home: URL, at now: Date, rows: [DreamEvidence], seen: [String: DreamStamp]) throws -> Totals {
+    static func sync(home: URL, at now: Date, rows: [DreamEvidence], seen: [String: DreamStamp],
+                     phase: String = "start") throws -> Totals {
         try open(home, create: true) { db in
             func run(_ sql: String) throws {
                 guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw Problem.statement }
@@ -74,6 +75,9 @@ enum DreamManifest {
                 CREATE INDEX IF NOT EXISTS events_due ON events(pending,event_ms);
                 CREATE TABLE IF NOT EXISTS scans(
                    at INTEGER PRIMARY KEY, observed INTEGER, pending INTEGER);
+                CREATE TABLE IF NOT EXISTS scan_phases(
+                   at INTEGER NOT NULL, phase TEXT NOT NULL, observed INTEGER NOT NULL,
+                   pending INTEGER NOT NULL, PRIMARY KEY(at, phase));
                 """)
             defer { sqlite3_exec(db, "ROLLBACK", nil, nil, nil) }
             var ptr: OpaquePointer?
@@ -107,7 +111,20 @@ enum DreamManifest {
                 else { throw Problem.statement }
             }
             let report = try totals(db)
-            try run("INSERT OR REPLACE INTO scans VALUES(\(ms),\(rows.count),\(report.pending)); COMMIT;")
+            var scan: OpaquePointer?
+            defer { sqlite3_finalize(scan) }
+            // Legacy callers may sync twice without specifying a phase. Preserve the first snapshot.
+            let sqlPhase = phase == "start" ? "INSERT OR IGNORE" : "INSERT OR REPLACE"
+            guard sqlite3_prepare_v2(db, "\(sqlPhase) INTO scan_phases VALUES(?1,?2,?3,?4)", -1, &scan, nil) == SQLITE_OK,
+                  sqlite3_bind_int64(scan, 1, ms) == SQLITE_OK,
+                  sqlite3_bind_text(scan, 2, phase, -1, copy) == SQLITE_OK,
+                  sqlite3_bind_int64(scan, 3, Int64(rows.count)) == SQLITE_OK,
+                  sqlite3_bind_int64(scan, 4, Int64(report.pending)) == SQLITE_OK,
+                  sqlite3_step(scan) == SQLITE_DONE else { throw Problem.statement }
+            if phase == "start" {
+                try run("INSERT OR IGNORE INTO scans VALUES(\(ms),\(rows.count),\(report.pending))")
+            }
+            try run("COMMIT;")
             return report
         }
     }

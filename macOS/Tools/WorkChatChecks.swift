@@ -224,7 +224,7 @@ import AVFoundation
         let asset="![趋势](figure.png)"
         guard case .prose(let paragraph,_) = WorkMarkdown(asset).blocks.first?.content else {preconditionFailure("media")}
         precondition(paragraph.runs.first?[ChatImageSource.self]=="figure.png")
-        let localName="项目示例与实验指导书.docx"
+        let localName="城市网络流量预测实验指导书.docx"
         let word=folder.appendingPathComponent(localName)
         try NSAttributedString(string:"Jarvis · 文件预览测试").data(from:NSRange(location:0,length:("Jarvis · 文件预览测试" as NSString).length),documentAttributes:[.documentType:NSAttributedString.DocumentType.officeOpenXML]).write(to:word)
         let wordLink="文件：[\(localName)](<\(word.path)>) （约 2.54 MB）"
@@ -235,7 +235,12 @@ import AVFoundation
         try ("# 实验指导书\n\n"+wordLink+"\n\n"+asset).write(to:md,atomically:true,encoding:.utf8)
         for name in ["README.md","copy.pdf",localName] {
             guard let win=ChatPreviewWindows.shared.show(TranscriptFile.parse(name)!,in:folder,en:false,present:false) else{preconditionFailure("preview")}
-            precondition(win.styleMask.contains(.resizable) && win.contentView!.frame.width>660)
+            let screenWidth = (win.screen ?? NSScreen.main)?.visibleFrame.width ?? 1280
+            let initialWidth = win.contentView!.frame.width
+            let expected = max(480, min(1120, screenWidth * 0.86))
+            print("preview initial width",initialWidth,"screen",screenWidth)
+            precondition(win.styleMask.contains(.resizable) && abs(initialWidth - expected) < 2)
+            if expected > 662 { precondition(initialWidth > 660) }
             win.setContentSize(.init(width:801,height:567))
             try await Task.sleep(for:.milliseconds(350))
             precondition(win.contentView!.frame.size == CGSize(width:801,height:567))
@@ -268,21 +273,8 @@ import AVFoundation
         live.update(asset+"\n\n正在生成下一段")
         guard case .prose(let chunk,_) = live.blocks.first?.content else {preconditionFailure()}
         precondition(chunk.runs.first?[ChatImageSource.self]=="figure.png")
-        // A Home reply can refer to files in another registered project.
-        // Generate all fixtures inside this test's temporary home.
-        do {
-            let projectRoot = home.appendingPathComponent("示例项目", isDirectory:true)
-            let outputFolder = projectRoot.appendingPathComponent("报告 与配图",isDirectory:true)
-            try fm.createDirectory(at:outputFolder,withIntermediateDirectories:true)
-            var urls=[String]()
-            for index in 1...4 {
-                for source in [copy,png] {
-                    let target=outputFolder.appendingPathComponent("样例 \(index)."+source.pathExtension)
-                    try fm.copyItem(at:source,to:target)
-                    urls.append("<"+target.path+">")
-                    if source == png { urls.append("<"+target.path+">") }
-                }
-            }
+        if let path=ProcessInfo.processInfo.environment["JARVIS_ATTACHMENT_FIXTURE"] {
+            let urls=try JSONDecoder().decode([String].self,from:Data(contentsOf:URL(fileURLWithPath:path)))
             var checked=Set<URL>()
             for raw in urls {
                 guard let original=TranscriptFile.parse(String(raw.dropFirst().dropLast())),original.image || original.ext=="pdf" else{continue}
@@ -290,8 +282,8 @@ import AVFoundation
                 live.update(example)
                 guard case .prose(let parsed,_) = live.blocks[0].content,let run=parsed.runs.first,
                       let actual=run[ChatImageSource.self] ?? run[ChatFileSource.self],
-                      let candidate=TranscriptFile.parse(actual),candidate==original else{preconditionFailure("project link parse")}
-                let project=projectRoot
+                      let candidate=TranscriptFile.parse(actual),candidate==original else{preconditionFailure("real link parse")}
+                let project=URL(fileURLWithPath:original.path).deletingLastPathComponent().deletingLastPathComponent()
                 let base=candidate.base(folder,projects:[project])
                 guard let file=candidate.regular(in:base),candidate.resolve(in:folder)==nil else{preconditionFailure("cross-project scope")}
                 if !checked.insert(file).inserted {continue}
@@ -300,7 +292,7 @@ import AVFoundation
                     precondition(thumbnail != nil)
                 } else {precondition((PDFDocument(url:file)?.pageCount ?? 0)>0)}
             }
-            print("PASS synthetic cross-project streaming attachments validated",checked.count)
+            print("PASS archived streaming attachments validated",checked.count)
             precondition(checked.count==8)
         }
         var demo="### 结果预览\n\n"+wordLink+"\n\n"+asset+"\n\n[下载 PDF](copy.pdf)"

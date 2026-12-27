@@ -22,7 +22,7 @@ import AppKit
         self.id=record?.managedID ?? ("jarvis_session_id:"+UUID().uuidString.replacingOccurrences(of:"-",with:"").lowercased())
         self.name=record?.title ?? provider.title
         self.updated=record?.updated ?? Date()
-        self.options=WorkOptions.load(provider,.standard)
+        self.options=(provider == .dsh && record != nil) ? .standard(.dsh) : WorkOptions.load(provider,.standard)
     }
     func refresh(_ item:DesktopRecord) {
         guard item.native==record?.native, item.provider==provider else{return}
@@ -43,12 +43,17 @@ import AppKit
               allowed:@escaping @MainActor ()->Bool) async throws -> String {
         try Task.checkCancellation()
         guard provider != .claude,allowed(),available,live==nil else {throw WorkIssue.authorization}
+        var originalModel:String?
+        if provider == .dsh,let record {originalModel = try await DSHHistory.validateResume(record,access:access)}
+        guard allowed(),live==nil else {throw WorkIssue.authorization}
         var isDir:ObjCBool=false
         guard FileManager.default.fileExists(atPath:folder.path,isDirectory:&isDir),isDir.boolValue else{throw WorkIssue.launch}
         let claim=record?.managedID ?? id
         guard Self.inUse.insert(claim).inserted else{throw WorkIssue.authorization}
         defer { Self.inUse.remove(claim) }
-        let driver=WorkRPC(agent:provider,options:options,access:access,folder:folder,prompt:text)
+        let optionsForTurn:WorkOptions = provider == .dsh && record != nil ? .standard(.dsh) : options
+        let driver=WorkRPC(agent:provider,options:optionsForTurn,access:access,folder:folder,prompt:text)
+        driver.dshResumeModel=originalModel
         driver.desktopMode = .chat(record?.native)
         driver.inputDestination=observer?.destination
         driver.protectedRoot=ConnectorBridge.home
@@ -78,6 +83,9 @@ import AppKit
         defer {
             monitor.cancel()
             note(driver,text)
+            // DSH cannot transmit a prompt until session/new has supplied its ID.
+            // Keep preflight failures visible and the draft recoverable for retry.
+            if provider == .dsh, record == nil { submitted=false }
             var journal=driver.snapshot
             journal.finish(committed ? .done : (Task.isCancelled || driver.wasInterrupted ? .stopped : .failed))
             observer?.receive(driver.preview,journal:journal)

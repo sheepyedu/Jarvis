@@ -126,13 +126,11 @@ struct AutoArchiveSheet: View {
     var body: some View {
         let rows = ArchiveSuggestion.pending(memory.records, app.desk)
         VStack(alignment: .leading, spacing: 14) {
-            Label(app.t("自动归档", "Auto-archive") + "  \(rows.count)", systemImage: "checkmark.seal")
-                .font(.title2.weight(.semibold)).monospacedDigit()
-                .frame(maxWidth: .infinity, minHeight: 30)
-                .overlay(alignment: .trailing) {
-                    Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
-                        .font(.body)
-                }
+            HStack {
+                SheetHeading(app.t("自动归档", "Auto-archive") + "  \(rows.count)", "checkmark.seal", tone: .indigo)
+                Spacer()
+                Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
             Text(app.t("Jarvis 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
                        "Review work Jarvis thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -156,7 +154,7 @@ struct AutoArchiveSheet: View {
                     .buttonStyle(.borderedProminent).disabled(rows.isEmpty)
                     .accessibilityIdentifier("archive.acceptAll")
             }
-        }.padding(24).frame(width: 590, height: 520)
+        }.padding(24).sheetBounds(width: 590, height: 520).sheetTint(.indigo)
     }
     private func suggestion(_ entry: ArchiveSuggestion) -> some View {
         let candidate = entry.proposal
