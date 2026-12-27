@@ -76,7 +76,11 @@ enum DSHRuntime {
         guard input == ["acp"], let driver else { return (input, nil) }
         // DSH persists even a new, empty session. Isolate chat and catalog work
         // from the user's real desktop while leaving the provider profile intact.
+        #if JARVIS_SANDBOX
+        let dir = SandboxRuntime.scratchDirectory.appendingPathComponent("Jarvis-DSH-" + UUID().uuidString)
+        #else
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-DSH-" + UUID().uuidString)
+        #endif
         try FileManager.default.createDirectory(at:dir, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])
         do {
             let patch = dir.appendingPathComponent("scope.yml")

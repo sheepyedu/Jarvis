@@ -86,6 +86,10 @@ enum DreamActivity {
     }
     /// Only query elapsed time. A foreground process that has simply been left open does not count.
     @MainActor static func active(at now: Date, lastInteraction: Date?) -> Bool {
+        #if JARVIS_SANDBOX
+        // A host user's clicks are not evidence of activity in a synthetic world.
+        return recent(lastInteraction, now: now)
+        #else
         guard let front = NSWorkspace.shared.frontmostApplication, front.activationPolicy == .regular,
             front.bundleIdentifier != "com.apple.loginwindow"
         else { return false }
@@ -94,6 +98,7 @@ enum DreamActivity {
         }.filter { $0.isFinite && $0 >= 0 }.min()
         if let idle, idle < 5 * 60 { return true }
         return recent(lastInteraction, now: now)
+        #endif
     }
 }
 

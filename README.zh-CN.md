@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02"><strong>下载 1.02 ↗</strong></a>　·　
-  <a href="#102-新功能">1.02 新功能</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03"><strong>下载 1.03 ↗</strong></a>　·　
+  <a href="#103-新功能">1.03 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 </p>
 
 > [!IMPORTANT]
-> **仅支持 Apple 芯片 Mac（macOS 26 及以上）。** 本项目由 **Codex CLI** 驱动智能体，建议具备 **Codex 订阅**，以获得完整的首页对话、后台 Dreaming 与自动化体验。
+> **主机需要 Apple 芯片 Mac 和 macOS 26 或更高版本。** 本项目由 **Codex CLI** 驱动智能体，建议具备 **Codex 订阅**，以获得完整的首页对话、后台 Dreaming 与自动化体验。
 
 ## 核心亮点
 
@@ -39,6 +39,19 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **后台 Dreaming 与活记忆** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
 | **AI 规划待办 + 一键派给 Work** | 自动按轻重缓急排好今天清单；点一下纸飞机直接交给多智能体分屏协作、边做边核验、交付成品。 |
 | **每日与每周工作复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
+
+## 1.03 新功能
+
+一台 Mac，两个随身入口。手机可通过远程中继使用聊天、待办、Work 和记忆。手表通过 iCloud 交换待办和录音。配对信息留在自己的设备上。
+
+| 端 | 下载 | 使用说明 |
+| --- | --- | --- |
+| Mac | [Apple 芯片安装包](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [安装、配对与权限](macOS/RELEASE-1.03.md) |
+| iPhone | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [启动、缓存和实时同步](ios/RELEASE-1.03.md) |
+| Apple Watch | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [小组件、待办与录音](watchOS/RELEASE-1.03.md) |
+| Relay | [自托管中继](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [部署和推送](relay/RELEASE-1.03.md) |
+
+iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实体设备需用自己的 Apple 开发团队签名。默认队列模式与 Apple 锁屏推送分开配置。
 
 ## 1.02 新功能
 
@@ -164,15 +177,15 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 ### 1. 下载并放入「应用程序」
 
-前往 Releases 下载 [**Jarvis-1.02-71-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.02/Jarvis-1.02-71-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
+前往 Releases 下载 [**Jarvis-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.03/Jarvis-1.03-72-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
 
-**1.02（构建 71）** · 解压前可在下载目录运行以下命令，核对 ZIP 文件的 SHA-256。
+**1.03（构建 72）** · 解压前可在下载目录运行以下命令，核对 ZIP 文件的 SHA-256。
 
 ```sh
-shasum -a 256 Jarvis-1.02-71-macOS-arm64.zip
+shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
 ```
 
-`89a139bd22c6620c7836443bf2786844a37f0b68d92cc8128defbd21dc3d9377`
+`09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
 
 ### 2. 首次打开（未公证应用引导）
 
@@ -248,8 +261,12 @@ CONFIGURATION=Release ./build.sh
 
 </details>
 
+## 端到端测试
+
+[查看 E2E 沙盒使用说明](e2e-sandbox/README.md)。测试应用使用独立的应用标识、合成数据、虚拟权限和本机模拟服务。十个场景覆盖 Dreaming、聊天、全双工语音、连接器隐私、远程协作和发布包检查。正式构建不包含沙盒控制接口。
+
 ## 开源许可
 
 Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>

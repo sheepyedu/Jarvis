@@ -54,6 +54,7 @@ enum ConnectorWalkthrough {
         add("zoom",2,"local","核对本地录制目录","Review the recording folder")
         add("zoom",5,"cloud","设置云端会议范围","Choose the cloud date range")
         add("tencent-meeting",4,"directory","核对腾讯会议的录制位置","Check the recording folder")
+        add("jarvis-pulse",4,"recordings","核对奇异点 Pulse 的 iCloud 目录与待办状态","Review Oddot Pulse iCloud folder and to-do sync")
         add("just-press-record",4,"recordings","核对 iCloud 目录和文件数","Review the iCloud folder and file count")
         add("eml",3,"import","导入一封原始邮件","Import an EML file")
         add("eml",5,"reread","检查后续同步设置","Check the sync interval")
@@ -163,6 +164,7 @@ struct ConnectorGuideLinks: View {
         "tencent-meeting":[.init("腾讯会议帮助","Tencent Meeting help","https://meeting.tencent.com/support/topic/1548/")],
         "x":[.init("申请数据存档","Request archive","https://x.com/settings/download_your_data")],
         "just-press-record":[.init("iCloud 云盘设置","iCloud Drive setup","https://support.apple.com/zh-cn/118443")],
+        "jarvis-pulse":[.init("iCloud 云盘设置","iCloud Drive setup","https://support.apple.com/zh-cn/118443")],
         "usage":[.init("完全磁盘访问","Full Disk Access","x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")],
         "jarvis":[.init("隐私与安全性","Privacy & Security","x-apple.systempreferences:com.apple.preference.security")],
         "whatsapp":[.init("完全磁盘访问","Full Disk Access","x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")],

@@ -14,7 +14,7 @@ struct PreferencePane: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 SheetHeading(app.t("设置", "Settings"),
-                             ["gearshape", "waveform", "server.rack", "arrow.down.circle"][page],
+                             ["gearshape", "waveform", "server.rack", "iphone", "arrow.down.circle"][page],
                              tone: app.accent)
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }
@@ -24,16 +24,19 @@ struct PreferencePane: View {
                 Text(app.t("通用", "General")).tag(0)
                 Text(app.t("语音", "Voice")).tag(1)
                 Text(app.t("远程服务器", "Remote Servers")).tag(2)
-                Text(app.t("软件更新", "Software Update")).tag(3)
+                Text(app.t("手机端", "Mobile")).tag(3)
+                Text(app.t("软件更新", "Software Update")).tag(4)
             }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: .infinity)
             if page == 1 {
                 VoiceSettingsView()
             } else if page == 2 {
                 RemoteSettingsView()
+            } else if page == 3 {
+                MobileSettingsView()
             } else {
                 ScrollView {
                     Group {
-                        if page == 3 { UpdateControls(inSettings: true) }
+                        if page == 4 { UpdateControls(inSettings: true) }
                         else { general }
                     }.padding(3).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -144,9 +147,10 @@ struct PreferencePane: View {
                 Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(.bordered)
                 Button(app.t("账户与额度", "Account & usage")) { account = true }.buttonStyle(.bordered)
             }.sheetInset()
+            WatchSyncSettingsCard()
             HStack {
                 Button {
-                    page = 3
+                    page = 4
                 } label: {
                     HStack(spacing: 5) {
                         Text(app.t("奇异点", "Oddot") + "  ·  " + UpdateControls.version)

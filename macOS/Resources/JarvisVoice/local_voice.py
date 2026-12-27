@@ -11,6 +11,7 @@ import re
 import sys
 import threading
 from time import monotonic
+import unicodedata
 
 ZIP = "sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-int8-2026-06-05"
 FILLER = "我帮你查一下。"
@@ -33,6 +34,22 @@ def normalize(text):
 
 FRAME_SECONDS = 512 / 16000
 BREATH_FRAMES = 22  # ~700 ms
+COMMAND_FRAMES = 34  # up to 1.09 s of voiced frames
+COMMAND_PLAY_GAP = 14  # 448 ms
+COMMAND_IDLE_GAP = 44  # 1.41 s; allow a mid-sentence pause
+COMMAND_PREROLL = 6
+
+
+def interrupt_command(text):
+    """Whole utterances only. Never rewrite a homophone or a longer request."""
+    # Follow VoiceSession.normalizedSpeech: ignore punctuation and whitespace,
+    # but retain other symbols rather than silently turning "st+op" into "stop".
+    word = "".join(c for c in text.lower() if not c.isspace() and
+                   not unicodedata.category(c).startswith("P"))
+    return (word.removeprefix("请") in {
+        "停", "停下", "停一下", "停止", "等等", "等一下", "等一等", "暂停",
+        "别说了", "先别说了", "打住", "先停一下",
+    } or word.removeprefix("please") in {"stop", "holdon", "cancel"})
 
 
 def hold_frames(text, resumed=False, late=False):
@@ -84,17 +101,30 @@ class Listener:
             self.asr = self.load_asr(root)
             self.vad = vad.result()
         self.playing = False
-        self.play_end = 0.0
+        self.playback_id = None
+        self.play_end = float("-inf")
         self.reset()
 
-    def set_playback(self, active):
+    def set_playback(self, active, playback_id=None):
         active = bool(active)
         if self.playing and not active:
             self.play_end = monotonic()
-        if active and not self.playing and self.stream is None:
-            # Pending evidence belongs to the old echo policy.
-            self.hits = 0
-            self.pre.clear()
+            # Preserve an utterance already heard during playback until its
+            # silence gate closes. Echo arriving only after the drain must
+            # never be enough to start a new short-command retry.
+            eligible = sum(p >= .78 and level >= .007 for _, p, level in self.short_audio)
+            self.drain_frames = COMMAND_PLAY_GAP if eligible >= 4 else 0
+            if not self.drain_frames:
+                self.short_audio.clear()
+                self.short_gap = 0
+        if active and (not self.playing or self.playback_id != playback_id):
+            self.playback_id = playback_id
+            if self.stream is None:
+                self.hits = 0
+                self.pre.clear()
+            self.drain_frames = 0
+            self.short_audio.clear()
+            self.short_gap = 0
         self.playing = active
 
     @staticmethod
@@ -119,6 +149,11 @@ class Listener:
         self.stream = None
         self.hits = 0
         self.announced = False
+        self.short_audio = deque(maxlen=COMMAND_PREROLL + COMMAND_FRAMES + COMMAND_IDLE_GAP)
+        self.short_gap = 0
+        self.drain_frames = 0
+        self.interrupting = False
+        self.stream_playback_id = None
 
     def feed(self, data):
         self.buffer.extend(data)
@@ -135,6 +170,69 @@ class Listener:
             self.asr.decode_stream(self.stream)
         return self.asr.get_result(self.stream).strip()
 
+    def short_final(self, x, probability, rms, continuing, guarded):
+        # Do not relax the main onset gate. A single word can end before it
+        # opens, or get no tokens at all from the streaming decoder. Retry
+        # once on a bounded utterance after real silence, never on a prefix
+        # of a recognized turn. No partial or speech events for a failed retry.
+        draining = self.drain_frames > 0
+        if draining:
+            self.drain_frames -= 1
+        gap = COMMAND_PLAY_GAP if self.playing or draining else COMMAND_IDLE_GAP
+        ordinary_turn = self.stream is not None and (self.announced or self.frames >= COMMAND_FRAMES + gap)
+        if ordinary_turn or (guarded and not self.playing and not draining):
+            self.short_audio.clear()
+            self.short_gap = 0
+            return ""
+        self.short_audio.append((x, probability, rms))
+        # Background noise can keep the VAD high after the actual syllable.
+        # Use a relative energy drop only on this independent short path.
+        loudest = max((level for _, p, level in self.short_audio if p > .78), default=0.)
+        self.short_gap = 0 if continuing and rms > loudest * .25 else self.short_gap + 1
+        if self.short_gap != gap or len(self.short_audio) < gap + 4:
+            return ""
+        window = list(self.short_audio)
+        parts = window[:-gap]
+        self.short_audio.clear()
+        # Skip continuous or already truncated speech. Require multiple
+        # strong VAD decisions, not just a peak or one energetic frame.
+        noise = sorted(level for _, _, level in window[-gap:])[gap // 2]
+        floor = max(.007 if guarded or draining else .004, noise * 2.5)
+        hits = [i for i, (_, p, level) in enumerate(parts)
+                if p >= .78 and level >= floor]
+        if (len(hits) < 4 or hits[-1] - hits[0] >= COMMAND_FRAMES or
+                max(parts[i][2] for i in hits) < floor * 1.5):
+            return ""
+        start = max(0, hits[0] - COMMAND_PREROLL)
+        clip = np.concatenate([frame for frame, _, _ in window[start:len(parts)+2]])
+        peak = np.max(np.abs(clip))
+        sound = np.flatnonzero(np.abs(clip) > max(peak * .02, noise * 4.5))
+        if not sound.size:
+            return ""
+        # Keep 40 ms around the sound. When speech starts with packet zero,
+        # supply the missing margin so the same word has the same alignment.
+        left = max(0, 640 - int(sound[0])) if start == 0 else 0
+        right = max(0, int(sound[-1]) + 641 - len(clip))
+        clip = clip[max(0, sound[0]-640):sound[-1]+641]
+        # This extra context belongs to the isolated retry, never the live clock.
+        retry = self.asr.create_stream()
+        clip *= min(8., .30 / float(peak))
+        retry.accept_waveform(16000, np.pad(clip, (8960 + left, 12800 + right)))
+        retry.input_finished()
+        while self.asr.is_ready(retry):
+            self.asr.decode_stream(retry)
+        result = self.asr.get_result(retry).strip()
+        return result if interrupt_command(result) else ""
+
+    @staticmethod
+    def emit_final(text, interrupting, playback_id):
+        fields = {}
+        if interrupting and interrupt_command(text):
+            fields["interruption"] = True
+            if playback_id:
+                fields["playback_id"] = playback_id
+        emit("final", text=text, **fields)
+
     def frame(self, x):
         prob, self.h, self.c = self.vad.run(None, dict(x=x[None], h=self.h, c=self.c))
         rms = float(np.sqrt(np.mean(x * x)))
@@ -143,6 +241,19 @@ class Listener:
         rms_threshold = 0.025 if echo_guard else 0.010
         required_hits = 6 if echo_guard else 4
         voiced = prob.item() > prob_threshold and rms > rms_threshold
+        continuing = (prob.item() >= 0.32 and rms > 0.004) or (prob.item() >= 0.68 and rms > 0.002)
+        retry_playback = self.playing or self.drain_frames > 0
+        command = self.short_final(x, prob.item(), rms, continuing, echo_guard)
+        if command:
+            was_playing = self.interrupting if self.stream is not None else retry_playback
+            origin = self.stream_playback_id if self.stream is not None else self.playback_id
+            self.stream = None
+            self.pre.clear()
+            self.hits = 0
+            self.drain_frames = 0
+            emit("speech")
+            self.emit_final(command, was_playing, origin)
+            return
         if self.stream is None:
             self.pre.append((x, voiced if echo_guard else prob.item() > 0.55 and rms > 0.006))
             self.hits = self.hits + 1 if voiced else 0
@@ -152,6 +263,8 @@ class Listener:
             self.partial = ""
             self.announced = False
             self.stream = self.asr.create_stream()
+            self.interrupting = echo_guard
+            self.stream_playback_id = self.playback_id if echo_guard else None
             self.resumed = False
             # Normally consume just 384 ms. Extend back over *pairs* of
             # speech frames only when separated by short gaps. Never replay
@@ -171,14 +284,13 @@ class Listener:
         self.frames += 1
         # Use hysteresis: once speech starts, quieter syllables should hold the
         # floor. A click or a high VAD score on zero-padded echo is insufficient.
-        continuing = (prob.item() >= 0.32 and rms > 0.004) or (prob.item() >= 0.68 and rms > 0.002)
         if continuing and self.silence >= BREATH_FRAMES:
             self.resumed = True
         self.silence = 0 if continuing else self.silence + 1
         self.stable += 1
         # Keep a blocked initial syllable near its continuation in ASR.
         # Never drop a voiced frame or skip time on the VAD clock.
-        padding = (not echo_guard and not self.announced and self.silence > 9
+        padding = (not self.interrupting and not echo_guard and not self.announced and self.silence > 9
                    and self.frames - self.silence <= 6 and np.max(np.abs(x)) < .003)
         text = self.partial if padding else self.decode(x)
         if text and text != self.partial:
@@ -187,7 +299,10 @@ class Listener:
                 emit("speech")
             self.partial = text
             self.stable = 0
-            emit("partial", text=text)
+            if self.stream_playback_id:
+                emit("partial", text=text, playback_id=self.stream_playback_id)
+            else:
+                emit("partial", text=text)
         # The recognizer can revise its text well after acoustic silence.
         # Long turns prefer a natural gap, with a hard bound on stream state.
         quiet = False
@@ -195,15 +310,18 @@ class Listener:
             # A transcript still changing after a breath suggests a block.
             # Grant extra time on the first such gap, without adding that
             # delay to a normal sentence or to a follow-through after a pause.
-            target = hold_frames(self.partial, self.resumed, self.silence - self.stable >= BREATH_FRAMES)
+            target = (13 if self.interrupting and interrupt_command(self.partial) else
+                      hold_frames(self.partial, self.resumed, self.silence - self.stable >= BREATH_FRAMES))
             quiet = self.silence >= target
         long_gap = self.frames >= 1406 and self.silence >= 30 and self.stable >= 8
         if quiet or long_gap or self.frames >= 2812:
             text = self.decode(np.zeros(9600, np.float32), final=True)
             self.stream = None
+            if text and not self.announced:
+                emit("speech")
             self.announced = False
             if text:
-                emit("final", text=text)
+                self.emit_final(text, self.interrupting, self.stream_playback_id)
             elif self.partial:
                 emit("partial", text="")
 
@@ -332,7 +450,7 @@ def run(args):
             listener.reset()
             emit("partial", text="")
         elif op == "playback":
-            listener.set_playback(msg.get("active", False))
+            listener.set_playback(msg.get("active", False), msg.get("id"))
         elif op == "cancel":
             speaker.current = None
             listener.set_playback(False)
@@ -362,6 +480,8 @@ if __name__ == "__main__":
         assert hold_frames("take take", resumed=True) == 70
         assert hold_frames("继续研究本次问题", late=True) == 68
         assert hold_frames("停一下", late=True) == 13
+        assert all(interrupt_command(x) for x in ("停。", "请停止", "等等", "Stop!", "please hold on"))
+        assert not any(interrupt_command(x) for x in ("听", "听一下", "停止后继续", "Please stop talking", "st+op"))
         emit("self-check", ok=True)
     else:
         try:

@@ -24,7 +24,7 @@ struct Rail: View {
                     HStack(spacing: 8) {
                         Prism().frame(width: 32, height: 32)
                         Text(app.t("奇异点", "Oddot")).font(.system(size: 21, weight: .semibold))
-                            .tracking(-0.6).lineLimit(1).foregroundStyle(Aizuri.ink)
+                            .tracking(-0.6).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Aizuri.ink)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("rail.newChat")
                     .help(app.t("回到首页并新建对话", "Home and new chat"))
@@ -70,6 +70,7 @@ struct Rail: View {
                                     Image(systemName: page.symbol).font(.system(size: 16, weight: .medium))
                                         .frame(width: 20).foregroundStyle(
                                             isActive ? Aizuri.onAction : (page.tint ?? Aizuri.secondary))
+                                        .accessibilityHidden(true)
                                     Text(page.name(app.english)).font(
                                         .system(size: 14, weight: isActive ? .semibold : .regular))
                                     Spacer()
@@ -87,6 +88,10 @@ struct Rail: View {
                                 }.contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(page.name(app.english)))
+                            .accessibilityAddTraits(isActive ? .isSelected : [])
+                            .accessibilityRemoveTraits(isActive ? [] : .isSelected)
                             .onHover { hover = $0 ? page : nil }
                             .contextMenu {
                                 Button(app.t("编辑侧边栏…", "Edit sidebar…")) { app.editSidebar = true }

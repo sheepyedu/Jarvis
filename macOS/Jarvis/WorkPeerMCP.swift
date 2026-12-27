@@ -6,8 +6,13 @@ struct WorkPeerMCP: Sendable {
     typealias Obj = WorkBridge.Dict
     let id: UUID
     var directory: URL {
+        #if JARVIS_SANDBOX
+        SandboxRuntime.scratchDirectory.appendingPathComponent(
+            "Jarvis-Peer-" + id.uuidString, isDirectory: true)
+        #else
         FileManager.default.temporaryDirectory.appendingPathComponent(
             "Jarvis-Peer-" + id.uuidString, isDirectory: true)
+        #endif
     }
     var executable: String { Bundle.main.executableURL?.path ?? "" }
     var arguments: [String] { ["--work-peer-mcp", id.uuidString] }

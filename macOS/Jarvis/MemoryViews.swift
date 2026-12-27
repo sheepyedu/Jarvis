@@ -7,6 +7,7 @@ struct MemorySearch: View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
             TextField(hint, text: $text).textFieldStyle(.plain)
+                .onExitCommand { text = "" }
             if !text.isEmpty {
                 Button {
                     text = ""
@@ -14,6 +15,7 @@ struct MemorySearch: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(JarvisLanguage.text("清除搜索", "Clear search"))
             }
         }
         .padding(.horizontal, 12).frame(height: 32)

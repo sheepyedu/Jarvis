@@ -136,6 +136,10 @@ struct BriefingRequest: Identifiable {
     }
 
     private func save(_ item: BriefingPage, to key: BriefingKey) throws {
+        #if JARVIS_SANDBOX
+        var item = item
+        item.generated = SandboxRuntime.shared.now()
+        #endif
         let fm = FileManager.default
         let folder = key.url.deletingLastPathComponent()
         try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

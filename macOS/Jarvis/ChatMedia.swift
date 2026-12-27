@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import Combine
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -68,7 +69,7 @@ struct ChatRichParagraph:View {
         return rows
     }
     // Use short, per-paragraph indices, never deliver assistant URLs to NSWorkspace.
-    private func linked(_ value:AttributedString,root:URL)->some View {
+    static func linkedText(_ value:AttributedString)->(AttributedString,[TranscriptFile]) {
         var text=AttributedString()
         var files=[TranscriptFile]()
         var previous:String?
@@ -80,17 +81,28 @@ struct ChatRichParagraph:View {
                     files.append(file)
                     span=AttributedString("▤ ")+span
                 }
+                span[ChatFileSource.self]=path
                 span.link=URL(string:"jarvis-file://inline/\(files.count-1)")
                 span.foregroundColor = .accentColor
             }
             previous=path
             text.append(span)
         }
-        let links=files
-        return Text(text).font(.system(size:14)).lineSpacing(4).textSelection(.enabled)
-            .fixedSize(horizontal:false,vertical:true)
+        return (text,files)
+    }
+    private func linked(_ value:AttributedString,root:URL)->some View {
+        let (text,links)=Self.linkedText(value)
+        return Group {
+            if InlineMath.contains(text) {
+                FormulaParagraph(value:text,size:14,inlineFiles:links.count)
+                    .id(links.map(\.id))
+            } else {
+                Text(text).font(.system(size:14)).lineSpacing(4).textSelection(.enabled)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+        }
             .environment(\.openURL,OpenURLAction { url in
-                if url.scheme=="jarvis-file",let index=Int(url.lastPathComponent),links.indices.contains(index) {
+                if let index=InlineMath.fileIndex(url,count:links.count) {
                     let file=links[index]
                     ChatPreviewWindows.shared.show(file,in:remote == nil ? file.base(root,projects:projects) : root,en:english,remote:remote)
                     return .handled
@@ -166,6 +178,7 @@ enum ChatThumbnail {
         AVURLAsset(url:url,options:[AVURLAssetReferenceRestrictionsKey:AVAssetReferenceRestrictions.forbidAll.rawValue])
     }
     static func poster(_ url:URL) async ->CGImage? {
+        guard await MediaIntegrity.mayOpen(url) else { return nil }
         let generator=AVAssetImageGenerator(asset:asset(url))
         generator.appliesPreferredTrackTransform=true
         generator.maximumSize=CGSize(width:960,height:600)
@@ -218,6 +231,7 @@ struct ChatMediaCard:View {
     @State private var retry=0
     @State private var visible=false
     @State private var missing=false
+    @State private var needsSelection=false
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
         Button {ChatPreviewWindows.shared.show(file,in:root,en:english,remote:remote)} label:{
@@ -249,10 +263,21 @@ struct ChatMediaCard:View {
                     .font(.callout).lineLimit(1).truncationMode(.middle)
             }
             if missing {
+                if needsSelection {
+                    Button(english ? "Choose original…" : "选择原文件…") {
+                        ChatPreviewWindows.shared.show(file, in: root, en: english)
+                    }
+                }
                 Button(english ? "Retry":"重新加载") {retry+=1}
             }
             if !missing || remote != nil {FileActions(file:file,root:root,en:english,remote:remote)}
         }.buttonStyle(.plain).foregroundStyle(.tint)
+        if missing {
+            Text(needsSelection
+                 ? (english ? "File moved or outside this workspace. Choose the original to preview it." : "文件可能已移动或在当前工作目录外。请选择原文件预览。")
+                 : (english ? "Preview unavailable. Check the connection or wait for the file to finish downloading." : "预览不可用，请检查连接或等待文件下载完成后重试。"))
+                .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
+        }
         }
         .onScrollVisibilityChange(threshold:0.01) {visible=$0}
         .onAppear {visible=true}
@@ -265,6 +290,8 @@ struct ChatMediaCard:View {
             }
             guard file.image || file.video else{return}
             missing=false
+            needsSelection=false
+            bitmap=nil
             if let remote {
                 bitmap=nil
                 do {
@@ -287,6 +314,7 @@ struct ChatMediaCard:View {
                     return
                 }
             }
+            needsSelection = file.regular(in:root) == nil
             bitmap=nil
             missing=true
         }
@@ -336,7 +364,20 @@ struct ChatMediaPlayer:View {
     let en:Bool
     var remote:ChatRemoteContext? = nil
     var remoteImageData:Data? = nil
+    var localSource: (() -> URL?)? = nil
     @State private var player:AVPlayer?
+    @State private var attempt=0
+    private struct Request: Equatable { let url:URL; let attempt:Int }
+    private func releasePlayer() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player=nil
+    }
+    private func playbackError(_ current:AVPlayerItem) {
+        guard player?.currentItem === current else {return}
+        releasePlayer()
+        failed=true
+    }
     @State private var full:NSImage?
     @State private var zoom:CGFloat=1
     @State private var failed=false
@@ -347,8 +388,13 @@ struct ChatMediaPlayer:View {
     @Environment(\.controlActiveState) private var activity
     var body:some View {
         Group {
-            if let player {
-                VideoPlayer(player:player)
+            if let player, let item = player.currentItem {
+                ChatPlayerSurface(player:player)
+                    .onReceive(item.publisher(for: \.status).receive(on: DispatchQueue.main)) {
+                        if $0 == .failed { playbackError(item) }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object:item)
+                        .receive(on: DispatchQueue.main)) { _ in playbackError(item) }
             } else if let full {
                 VStack {
                     GeometryReader { proxy in
@@ -377,10 +423,22 @@ struct ChatMediaPlayer:View {
                     }
                 }
             } else if failed {
-                ContentUnavailableView(en ? "Unsupported media":"此媒体无法播放或显示",systemImage:"exclamationmark.triangle")
+                ContentUnavailableView {
+                    Label(en ? "Preview unavailable" : "无法预览此文件", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Aizuri.ink)
+                } description: {
+                    Text(en ? "The file may still be downloading, incomplete, or unsupported." : "文件可能还在下载、内容不完整或格式不受支持。")
+                        .foregroundStyle(Aizuri.secondary)
+                } actions: {
+                    Button(en ? "Retry" : "重试") { attempt += 1 }
+                        .buttonStyle(QuietPill(compact: true))
+                }
             } else {ProgressView()}
         }
-        .task(id:url) {
+        .task(id: Request(url:url,attempt:attempt)) {
+            releasePlayer()
+            failed=false; full=nil; gif=nil; playing=false
+            if remote == nil, let localSource, localSource() != url { failed=true; return }
             let loopback = url.scheme == "http" && url.host == "127.0.0.1"
             guard remote == nil ? url.isFileURL : (image ? remoteImageData != nil : loopback) else {failed=true;return}
             if image {
@@ -413,9 +471,16 @@ struct ChatMediaPlayer:View {
                 if let pixels {full=NSImage(cgImage:pixels,size:.zero)}
                 else {failed=true}
             } else {
+                if !loopback, !(await MediaIntegrity.mayOpen(url)) {
+                    if !Task.isCancelled { failed=true }
+                    return
+                }
+                guard !Task.isCancelled else {return}
                 let asset=loopback ? AVURLAsset(url:url) : ChatThumbnail.asset(url)
-                guard (try? await asset.load(.isPlayable))==true else{failed=true;return}
-                if !Task.isCancelled {player=AVPlayer(playerItem:AVPlayerItem(asset:asset))}
+                let playable = try? await asset.load(.isPlayable)
+                guard !Task.isCancelled else {return}
+                guard playable == true else {failed=true;return}
+                player=AVPlayer(playerItem:AVPlayerItem(asset:asset))
             }
         }
         .task(id:playing && activity != .inactive ? gif.map(ObjectIdentifier.init) : nil) {
@@ -433,6 +498,6 @@ struct ChatMediaPlayer:View {
             }
         }
         .onChange(of:reduced) { _,value in if value { playing=false } }
-        .onDisappear {player?.pause();player=nil;playing=false;gif=nil;full=nil}
+        .onDisappear {releasePlayer();playing=false;gif=nil;full=nil}
     }
 }

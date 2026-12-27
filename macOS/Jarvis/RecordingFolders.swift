@@ -11,6 +11,7 @@ struct RecordingFolder: Equatable, Sendable {
         let path:String
         switch id {
         case "just-press-record": path="Library/Mobile Documents/iCloud~com~openplanetsoftware~just-press-record/Documents"
+        case "jarvis-pulse": path="Library/Mobile Documents/iCloud~com~jarvis~pulse/Documents/Recordings"
         case "tencent-meeting": path="Documents/TencentMeeting"
         case "zoom": path="Documents/Zoom"
         default: return nil
@@ -44,7 +45,7 @@ struct RecordingFolder: Equatable, Sendable {
         let fm=FileManager.default
         let keys:Set<URLResourceKey>=[.isDirectoryKey,.isSymbolicLinkKey,.isRegularFileKey]
         var result=Inventory(),stack=[url],visited=0
-        let recorder=source=="just-press-record"
+        let recorder = source == "just-press-record" || source == "jarvis-pulse"
         while let dir=stack.popLast() {
             guard let entries=try? fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys)) else {
                 result.unreadable=true
@@ -100,7 +101,7 @@ extension ConnectorInfo {
             + (zoomLocalActivity ? ["--usage"] : [])
     }
     var recordingLocation:RecordingFolder? {
-        if id=="just-press-record" {
+        if id=="just-press-record" || id=="jarvis-pulse" {
             let file=ConnectorBridge.home.appendingPathComponent(id+"/settings.json")
             if FileManager.default.fileExists(atPath:file.path) {
                 guard let path=ConnectorBridge.statusFile(file)["folder"] as? String else{return nil}
@@ -140,7 +141,9 @@ struct RecordingFolderPreview:View {
                 }
                 Text(verbatim:location.source=="just-press-record" && !location.custom
                     ? app.t("iCloud 云盘 › Just Press Record","iCloud Drive › Just Press Record")
-                    : (location.url.path as NSString).abbreviatingWithTildeInPath)
+                    : location.source=="jarvis-pulse" && !location.custom
+                        ? app.t("iCloud 云盘 › Jarvis Pulse › Recordings","iCloud Drive › Jarvis Pulse › Recordings")
+                        : (location.url.path as NSString).abbreviatingWithTildeInPath)
                     .lineLimit(1).truncationMode(.middle).foregroundStyle(Aizuri.secondary).help(location.url.path)
                     .textSelection(.enabled)
             }

@@ -1,0 +1,9 @@
+// Copy this file to Signing.local.xcconfig (ignored by git) and fill in your paid Apple Developer Team ID
+// before deploying JarvisWatch to a physical Apple Watch with iCloud Drive enabled.
+//
+// After editing, run: python3 watchOS/Tools/project.py
+// Then open watchOS/JarvisWatch.xcodeproj in Xcode and select your paired Apple Watch.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID_HERE
+PRODUCT_BUNDLE_IDENTIFIER[sdk=watchos*] = com.yourname.jarvis.pulse
+JARVIS_ICLOUD_CONTAINER = iCloud.com.yourname.jarvis.pulse

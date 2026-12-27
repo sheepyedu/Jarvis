@@ -16,13 +16,13 @@ struct PeopleView: View {
     @ObservedObject private var hub = ConnectorHub.shared
     // Keep one successful result per authorized account in this view only.
     // Changing an unrelated source must not make everyone on the map move.
-    private struct ActivitySource: Equatable, Sendable {
+    struct ActivitySource: Equatable, Sendable {
         let sync: Date?
         let latest: Date?
         let package: String?
         let hour: Int
     }
-    private struct ActivityRequest: Equatable, Sendable {
+    struct ActivityRequest: Equatable, Sendable {
         let source: ActivitySource
         let keys: Set<String>
         let chatNames: [String: String]
@@ -42,13 +42,14 @@ struct PeopleView: View {
                 }
         }
     }
-    private struct ActivityResult: Sendable {
+    struct ActivityResult: Sendable {
         let request: ActivityRequest
         let counts: [String: Int]
     }
     @State private var activityCache: [String: ActivityResult] = [:]
 
-    private var activitySources: [String: ActivitySource] {
+    private var activitySources: [String: ActivitySource] { Self.sources(in: hub) }
+    static func sources(in hub: ConnectorHub) -> [String: ActivitySource] {
         var sources: [String: ActivitySource] = [:]
         let hour = Int(Date().timeIntervalSince1970 / 3600)
         for item in hub.items where item.dreamEnabled && !item.issue && item.readFailure == nil {
@@ -59,8 +60,12 @@ struct PeopleView: View {
         return sources
     }
     private func requests(for sources: [String: ActivitySource]) -> [String: ActivityRequest] {
-        guard !preview, !sources.isEmpty else { return [:] }
-        let people = store.records.filter { $0.category == .people && $0.heatOverride == nil }
+        guard !preview else { return [:] }
+        return Self.activityRequests(sources, records: store.records)
+    }
+    static func activityRequests(_ sources: [String: ActivitySource], records: [MemoryRecord]) -> [String: ActivityRequest] {
+        guard !sources.isEmpty else { return [:] }
+        let people = records.filter { $0.category == .people && $0.heatOverride == nil }
         var requests: [String: ActivityRequest] = [:]
         let keys = Set(people.compactMap(\.contactKey))
         if !keys.isEmpty {
@@ -219,7 +224,12 @@ struct PeopleView: View {
         VStack(spacing: 10) {
             toolbar(matches)
             if people.isEmpty && !query.isEmpty {
-                ContentUnavailableView.search(text: query)
+                ContentUnavailableView {
+                    Label(app.t("没有找到匹配的人物", "No matching people"), systemImage: "magnifyingglass")
+                } description: {
+                    Text(app.t("请换个关键词，或清除搜索。", "Try a different name or clear the search."))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if people.isEmpty {
                 empty
             } else {
@@ -253,10 +263,11 @@ struct PeopleView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: group) { _, _ in
             if !matchingPeople.contains(where: { $0.id == selected }) { selected = nil }
         }
-        .onChange(of: store.records.map { $0.circle }) { _, _ in
+        .onChange(of: selected == nil ? [] : store.records.map { $0.circle }) { _, _ in
             if let id = selected, !matchingPeople.contains(where: { $0.id == id }) { selected = nil }
         }
         .onChange(of: query) { _, _ in selected = nil }
@@ -300,9 +311,15 @@ struct PeopleView: View {
         if valid.count != activityCache.count { activityCache = valid }
         let missing = refresh.filter { valid[$0.key] == nil }
         guard !missing.isEmpty else { return }
+        let result = await Self.loadActivity(missing, root: ConnectorBridge.home)
+        guard !Task.isCancelled, !result.isEmpty, requests(for: activitySources) == refresh else { return }
+        activityCache.merge(result) { _, fresh in fresh }
+    }
+
+    // Only computed counts cross the view boundary. No message text or images.
+    static func loadActivity(_ missing: [String: ActivityRequest], root: URL) async -> [String: ActivityResult] {
         let worker = Task.detached(priority: .utility) {
             var fresh: [String: ActivityResult] = [:]
-            let root = ConnectorBridge.home
             for (source, request) in missing {
                 guard !Task.isCancelled else { break }
                 let counts: [String:Int]?
@@ -319,13 +336,11 @@ struct PeopleView: View {
             }
             return fresh
         }
-        let result = await withTaskCancellationHandler {
+        return await withTaskCancellationHandler {
             await worker.value
         } onCancel: {
             worker.cancel()
         }
-        guard !Task.isCancelled, !result.isEmpty, requests(for: activitySources) == refresh else { return }
-        activityCache.merge(result) { _, fresh in fresh }
     }
 
     private func list(_ counts: [String: Int], people:[MemoryRecord]) -> some View {

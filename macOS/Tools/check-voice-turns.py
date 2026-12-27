@@ -2,12 +2,16 @@
 from array import array
 import importlib.util
 from pathlib import Path
+from math import pi, sin
+import runpy
 
 src = Path(__file__).resolve().parents[1] / "Resources/JarvisVoice/codex_webrtc.py"
 spec = importlib.util.spec_from_file_location("bridge", src)
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
-pcm = array("h", [600, -610] * 240).tobytes()
+# A repeatable voiced packet at 24 kHz. An alternating +/- sample is a
+# Nyquist-frequency tone, now explicitly tested as a negative control.
+pcm = array("h", (round(1500*sin(i*pi/60) + 700*sin(i*pi/20)) for i in range(480))).tobytes()
 events = []
 bridge.emit = lambda kind, **fields: events.append((kind, fields))
 
@@ -91,3 +95,4 @@ def run():
 
 if __name__ == "__main__":
     run()
+    runpy.run_path(str(Path(__file__).with_name("check-voice-gate.py")), run_name="__main__")

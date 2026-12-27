@@ -37,6 +37,10 @@ extension DreamEntry {
     @Published private(set) var issue: String?
     @Published private(set) var paused = false
     private var task: Task<Void, Never>?
+    #if JARVIS_SANDBOX
+    // A scheduled tick queues its task before it publishes a visible stage.
+    var sandboxTickActive: Bool { task != nil || running != nil || engine.job != nil }
+    #endif
     @Published private(set) var manualRequest: Date?
     var nextTrigger: Date? { history.retry?.next ?? manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
     @discardableResult func markRead(_ id: String, app: JarvisStore, dismiss: Bool = false) -> Bool {
@@ -1119,6 +1123,9 @@ extension DreamEntry {
             liveStatus?.todayFirstReviewDelivered = true
         }
         var entry = DreamEntry(stage: .review, start: day, end: through, replay: engine.replay)
+        #if JARVIS_SANDBOX
+        entry.saved = engine.clock()
+        #endif
         entry.summary = String(page.body.prefix(400))
         entry.trace = page.autoTrace ?? engine.reviewTraces[key] ?? DreamTrace()
         history.log(entry, rows: [])

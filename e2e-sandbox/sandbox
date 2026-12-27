@@ -1,0 +1,638 @@
+#!/usr/bin/env python3
+"""Build and drive JarvisSandbox on macOS using an isolated, disposable profile."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import http.client
+import json
+import math
+import os
+import re
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from simulators import (
+    bounded_read,
+    local_request,
+    loopback_port,
+    private_write,
+    strict_json,
+)
+from worlds import builder
+from worlds.launch import SYSTEM_PATH, app_command, lease
+
+ROOT = Path(__file__).resolve().parent
+APP = ROOT / ".build/JarvisSandbox.app/Contents/MacOS/JarvisSandbox"
+BUILD = ROOT / "app/build_sandbox_app.sh"
+CERT = ROOT / "cert/ensure_dev_cert.sh"
+SIM = ROOT / "simulators/control.py"
+RUNNER = ROOT / "e2e/runner.py"
+SERVICES = {
+    "app": ("app-control.json", "/v1/sandbox/state", "/v1/sandbox/quit"),
+    "sandboxd": ("sandboxd.json", "/v1/status", "/v1/shutdown"),
+}
+ERRORS = (ValueError, OSError, RuntimeError, http.client.HTTPException, sqlite3.Error, shutil.Error)
+JSON = "--json" in sys.argv[1:]
+
+
+def emit(data, human=None):
+    if JSON or human is None:
+        print(json.dumps(data, ensure_ascii=False, indent=None if JSON else 2), flush=True)
+    else:
+        print(human, flush=True)
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        if JSON:
+            emit({"error": message})
+            self.exit(2)
+        super().error(message)
+
+
+def boolean(value):
+    if value.casefold() not in ("true", "false"):
+        raise argparse.ArgumentTypeError("use true or false")
+    return value.casefold() == "true"
+
+
+def number(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise argparse.ArgumentTypeError("use a finite number")
+    return result
+
+
+def parse():
+    cli = Parser(description=__doc__, epilog="Add --json anywhere for machine-readable output.")
+    cli.add_argument("--json", action="store_true", help="Emit JSON on stdout")
+    commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("setup-cert", help="Set up the local development signing identity")
+    commands.add_parser("build", help="Build and sign JarvisSandbox.app").add_argument(
+        "--force", action="store_true"
+    )
+    builder.add_commands(commands.add_parser("world", help="Create, list, clone, reset or delete profiles"))
+    launch = commands.add_parser("open", help="Run the app until it quits or you press Ctrl+C")
+    launch.add_argument("--world", help="World name (default: default)")
+    launch.add_argument(
+        "--preset", choices=builder.PRESETS, help="Preset for a new world (default: daily-rich)"
+    )
+    launch.add_argument(
+        "--real-agent", action="store_true", help="Use real CLI agents in the isolated home"
+    )
+    launch.add_argument("--headless", action="store_true", help="Avoid activating the window")
+    launch.add_argument(
+        "--no-sim", action="store_true", help="Skip sandboxd, keep standalone agent shims by default"
+    )
+    status = commands.add_parser("status", help="Read live app and simulator state")
+    status.add_argument("--world", help="Select a world (otherwise the only active one)")
+    inject = commands.add_parser("inject", help="Inject an event into the running world")
+    inject.add_argument("--world", help="Select a running world")
+    kinds = inject.add_subparsers(dest="kind", required=True)
+
+    def event(name, help_text):
+        sub = kinds.add_parser(name, help=help_text)
+        sub.add_argument("--world", default=argparse.SUPPRESS, help="Select a running world")
+        return sub
+
+    message = event("message", "Insert a synthetic source record")
+    message.add_argument(
+        "--source",
+        required=True,
+        choices=[
+            "feishu",
+            "wecom",
+            "gmail",
+            "notion",
+            "github",
+            "wechat",
+            "codex",
+            "local-codex",
+            "remote-codex",
+            "codex-remote",
+            "recording",
+            "just-press-record",
+        ],
+    )
+    message.add_argument("--node", choices=["gpu-1", "dev-1"], help="Remote Codex node")
+    message.add_argument("--sender", default="Alice")
+    message.add_argument("--title", default="Sandbox")
+    message.add_argument("--text", required=True)
+    message.add_argument("--sensitive", action="store_true")
+    clock = event("clock", "Set, advance or reset the virtual app clock").add_mutually_exclusive_group(
+        required=True
+    )
+    clock.add_argument("--iso", metavar="ISO8601")
+    clock.add_argument("--advance", metavar="SECONDS", type=number)
+    clock.add_argument("--reset", action="store_true")
+    perms = event("perms", "Update virtual permissions (true or false)")
+    for permission in ("disk", "microphone", "notifications", "accessibility", "calendar"):
+        flags = ["--" + permission] + (["--mic"] if permission == "microphone" else [])
+        perms.add_argument(*flags, type=boolean, metavar="BOOL")
+    chaos = event("chaos", "Change remote node availability or latency")
+    chaos.add_argument("--node", choices=["gpu-1", "dev-1", "all"], required=True)
+    chaos.add_argument("--action", choices=["offline", "online", "latency", "drop"], required=True)
+    chaos.add_argument("--latency-ms", type=int, default=0)
+    chaos.add_argument("--duration-sec", type=number)
+    privacy = event("filter", "Set the external filter client's behavior")
+    privacy.add_argument(
+        "--mode",
+        choices=["allow_all", "drop_sensitive", "drop_all", "offline", "timeout_504"],
+        required=True,
+    )
+    privacy.add_argument(
+        "--pending", action="store_true", help="Also submit the six privacy-filter batches"
+    )
+    voice = event("voice", "Generate a clip and drive the app's fixture event stream")
+    voice.add_argument(
+        "--scenario",
+        choices=["normal", "mid_pause", "noise_knock", "echo", "stop_cmd", "steer_followup"],
+        required=True,
+    )
+    voice.add_argument("--text", default="")
+    event("notify-click", "Open a delivered notification").add_argument("--id", required=True)
+    event("background-chat", "Replay the delayed simulated edge-faults chat and switch sections")
+    test = commands.add_parser("test", help="Run an E2E scenario or all scenarios")
+    test.add_argument("scenario", nargs="*", help="Scenario numbers, names or presets (default: all)")
+    test.add_argument("--strict", action="store_true", help="Treat a skipped check as a failure")
+    test.add_argument(
+        "--repeat", type=int, default=1, metavar="N", help="Run each selected scenario N times"
+    )
+    test.add_argument("--release-app", type=Path, metavar="PATH", help="Explicit Release app or ZIP")
+    test.add_argument("--keep-world", action="store_true")
+    test.add_argument("--report-dir", type=Path)
+    clean = commands.add_parser("clean", help="Remove stopped temporary E2E worlds and generated reports")
+    clean.add_argument("--all", action="store_true", help="Also delete stopped named worlds")
+    args = cli.parse_args([arg for arg in sys.argv[1:] if arg != "--json"])
+    return args
+
+
+def manifest(world, service):
+    file = world / "tmp" / SERVICES[service][0]
+    if file.resolve() != file or not file.is_file():
+        raise ValueError(f"No {service} control file for {world.name}")
+    data = strict_json(bounded_read(file, 1 << 20, credential=True))
+    if (
+        not isinstance(data, dict)
+        or type(data.get("pid")) is not int
+        or data["pid"] <= 1
+        or type(data.get("port")) is not int
+        or not 0 < data["port"] < 65536
+        or not isinstance(data.get("token"), str)
+        or not data["token"]
+        or not data["token"].isascii()
+        or not data["token"].isprintable()
+        or len(data["token"]) > 1024
+    ):
+        raise ValueError(f"Invalid {service} control file")
+    if service == "sandboxd" and (
+        not isinstance(data.get("url"), str)
+        or loopback_port(data["url"]) != data["port"]
+        or data.get("world") != world.name
+    ):
+        raise ValueError("Mismatched sandboxd identity or control port")
+    return data
+
+
+def call(endpoint, path, body=None, *, timeout=5):
+    status, _, raw = local_request(endpoint["port"], endpoint["token"], path, body, timeout=timeout)
+    if not 200 <= status < 300:
+        detail = raw.decode(errors="replace").replace(endpoint["token"], "[redacted]")
+        raise RuntimeError(f"{path} returned HTTP {status}: {detail[:240]}")
+    result = json.loads(raw or b"{}")
+    if not isinstance(result, dict) or result.get("ok") is False:
+        raise RuntimeError(f"Invalid response from {path}")
+    return result
+
+
+def verified_endpoint(world, service, *, owner=None):
+    endpoint = manifest(world, service)
+    if owner is not None and endpoint["pid"] != owner:
+        raise RuntimeError(f"Unexpected {service} PID")
+    path = "/v1/sandbox/health" if service == "app" else "/v1/status"
+    health = call(endpoint, path, timeout=2)
+    if (
+        health.get("ok") is not True
+        or health.get("world") != world.name
+        or health.get("pid") != endpoint["pid"]
+        or (service == "app" and health.get("bundleId") != "local.jarvis.sandbox")
+    ):
+        raise RuntimeError(f"Wrong {service} identity, world or PID")
+    return endpoint, health
+
+
+def target(name):
+    if not name:
+        name = os.getenv("JARVIS_SANDBOX_WORLD")
+    if not name:
+        live = [row["name"] for row in builder.list_worlds() if row["running"]]
+        if len(live) > 1:
+            raise ValueError("Multiple worlds are running. Choose one with --world.")
+        name = live[0] if live else "default"
+    world = builder.world_path(name)
+    builder.metadata(world)
+    return world
+
+
+def status(world):
+    result = {"world": world.name}
+    lines = [f"World       {world.name}"]
+    for service, (_, path, _) in SERVICES.items():
+        try:
+            endpoint, health = verified_endpoint(world, service)
+            state = call(endpoint, path, timeout=2) if service == "app" else health
+            result[service] = {"port": endpoint["port"], "state": state, "online": True}
+            detail = f"127.0.0.1:{endpoint['port']}"
+            if service == "app":
+                detail += (
+                    f"   {state.get('section')}/{state.get('mode')}   chats {state.get('chatCount')}"
+                    f"   memories {state.get('memoryCount')}   {state.get('clockIso')}"
+                )
+            else:
+                detail += "   dashboard " + endpoint["url"] + "/"
+        except ERRORS as error:
+            result[service] = {"online": False, "error": str(error)}
+            detail = f"offline   {error}"
+        lines.append(f"{service:12}{detail}")
+    emit(result, "\n".join(lines))
+
+
+def submit_pending(world):
+    """Use the same internal endpoint as the connector gate. Return no record bodies."""
+    folder = world / "home" / builder.SUPPORT / "filter"
+    if folder.resolve() != folder or (folder / "pending").resolve() != folder / "pending":
+        raise ValueError("Unsafe filter directory")
+    builder.check_home(folder)
+    cfg = builder.read_json(folder / "config-v1.json")
+    if not isinstance(cfg, dict) or not cfg.get("enabled") or cfg.get("host") != "127.0.0.1":
+        raise ValueError("Enable the privacy-filter preset first")
+    token = bounded_read(folder / "internal.token", 4096, credential=True).decode().strip()
+    results = {}
+    for source in builder.FILTER_SOURCES:
+        wire = (folder / "pending" / (source + ".jsonl")).read_bytes()
+        app, _ = verified_endpoint(world, "app")
+        if call(app, "/v1/sandbox/state").get("filterPort") != cfg["port"]:
+            raise RuntimeError("Filter endpoint not ready for this world")
+        status, headers, _ = local_request(
+            cfg["port"],
+            token,
+            "/internal/filter/submit",
+            wire,
+            headers={
+                "Content-Type": "application/x-ndjson; charset=utf-8",
+                "X-Source": source,
+                "X-Policy": cfg["policy_version"],
+                "X-Scope": "sandbox-" + source,
+                "X-Count": str(len(wire.splitlines())),
+            },
+            timeout=cfg["timeout_seconds"] + 2,
+        )
+        results[source] = {"status": status, "keep": headers.get("X-Keep")}
+    return results
+
+
+def inject(args, world):
+    # Bind every step (including the finally block) to the same verified service.
+    endpoints = {}
+
+    def endpoint(service):
+        if service not in endpoints:
+            endpoints[service] = verified_endpoint(world, service)[0]
+        return endpoints[service]
+
+    def sim(path, body):
+        return call(endpoint("sandboxd"), "/v1/" + path, body)
+
+    def app(path, body):
+        return call(endpoint("app"), "/v1/sandbox/" + path, body)
+
+    if args.kind == "message":
+        if args.node and args.source not in ("remote-codex", "codex-remote"):
+            raise ValueError("--node requires a remote Codex source")
+        return sim(
+            "inject/message",
+            {
+                "source": args.source,
+                "sender": args.sender,
+                "title": args.title,
+                "text": args.text,
+                "sensitive": args.sensitive,
+                **({"node": args.node} if args.node else {}),
+            },
+        )
+    if args.kind == "clock":
+        if args.iso is not None:
+            return app("clock", {"iso": args.iso})
+        return app("clock", {"reset": True} if args.reset else {"advanceSec": args.advance})
+    if args.kind == "perms":
+        changes = {
+            key: vars(args)[key]
+            for key in ("disk", "microphone", "calendar", "notifications", "accessibility")
+            if vars(args)[key] is not None
+        }
+        if not changes:
+            raise ValueError("Choose at least one permission, e.g. --disk false")
+        return app("permissions", changes)
+    if args.kind == "chaos":
+        body = {"node": args.node, "action": args.action, "latencyMs": args.latency_ms}
+        if args.duration_sec is not None:
+            body["durationSec"] = args.duration_sec
+        return sim("remote/chaos", body)
+    if args.kind == "filter":
+        result = sim("filter/mode", {"mode": args.mode})
+        if args.pending:
+            result["pending"] = submit_pending(world)
+        return result
+    if args.kind == "voice":
+        clip = sim("voice/clip", {"scenario": args.scenario, "text": args.text})
+        events = clip["events"]
+        if events:
+            app("voice/event", {"action": "start", "event": {"engine": "local"}})
+        for event in events:
+            # Clip identifiers are not live playback IDs assigned by VoiceSession.
+            event = dict(event, engine="local")
+            event.pop("playback_id", None)
+            app("voice/event", {"action": "injectFixture", "event": event})
+        return clip
+    if args.kind == "background-chat":
+        owner = builder.read_json(world / "tmp/launcher.json")
+        if (
+            not isinstance(owner, dict)
+            or owner.get("agent_mode") != "sim"
+            or builder.metadata(world)["preset"] != "edge-faults"
+        ):
+            raise ValueError("This replay needs a simulated edge-faults world")
+        folder = world / "home" / builder.SUPPORT / "fixtures"
+        if folder.resolve() != folder:
+            raise ValueError("Unsafe fixture folder")
+        recipe = builder.read_json(folder / "background-chat.json")
+        if not isinstance(recipe["agents"], dict) or recipe["agents"].get("mode") != "sim":
+            raise ValueError("Background chat fixture requires simulated agents")
+        control = endpoint("sandboxd")
+        state = call(control, "/v1/status")
+        if state["agents"]["mode"] != "sim":
+            raise ValueError("Switch sandboxd back to simulated agents before replaying")
+        last = max((row["id"] for row in state["events"]), default=0)
+        previous = {key: state["agents"][key] for key in ("mode", "fault", "script", "steerAccept")}
+        try:
+            sim("agents/mode", {**recipe["agents"], "script": [], "steerAccept": True})
+            sent = app("chat/send", recipe["send"])
+            view = app("navigate", recipe["navigate"])
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                events = call(control, "/v1/events")["events"]
+                if any(e["id"] > last and e.get("method") == "turn/start" for e in events):
+                    return {"pending": sent.get("pending"), "view": view}
+                time.sleep(0.1)
+            raise RuntimeError("No simulated turn/start observed within 5 seconds")
+        finally:
+            sim("agents/mode", previous)
+    return app("notifications/click", {"id": args.id})
+
+
+def wait_ready(world, service, proc, log):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"{service} exited with code {proc.returncode}. See {log}")
+        try:
+            return verified_endpoint(world, service, owner=proc.pid)[0]
+        except (ValueError, OSError, http.client.HTTPException):
+            pass
+        time.sleep(0.05)
+    raise RuntimeError(f"Timed out starting {service}. See {log}")
+
+
+@contextlib.contextmanager
+def service_process(world, env, service, command):
+    file, _, quit_path = SERVICES[service]
+    log = world / "tmp" / (service + ".log")
+    private_write(log, b"")
+    with log.open("ab") as output:
+        proc = subprocess.Popen(
+            command,
+            env=env,
+            cwd=world,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=output,
+        )
+    endpoint = None
+    try:
+        endpoint = wait_ready(world, service, proc, log)
+        yield proc, endpoint
+    finally:
+        if proc.poll() is None and endpoint:
+            with contextlib.suppress(*ERRORS):
+                call(endpoint, quit_path, {}, timeout=2)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=12 if service == "sandboxd" else 5)
+        # Never signal a PID from a stale manifest. Only our own process groups are eligible.
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+            except ProcessLookupError:
+                break
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=6)
+        proc.wait(timeout=2)
+        marker = world / "tmp" / file
+        if marker.resolve() == marker and marker.is_file():
+            # A concurrent standalone service may have just published its own pin.
+            with contextlib.suppress(OSError, ValueError):
+                owner = builder.read_json(marker)
+                if isinstance(owner, dict) and owner.get("pid") == proc.pid:
+                    marker.unlink(missing_ok=True)
+
+
+def build_if_missing():
+    # An existing executable can still predate the Swift sources or bundled resources.
+    # The builder validates the cache key and signature under its publication lock.
+    subprocess.run(["/bin/bash", BUILD], stdout=sys.stderr, check=True)
+    if not os.access(APP, os.X_OK):
+        raise RuntimeError(f"Missing executable {APP}")
+
+
+def launch(args):
+    world = builder.ensure_world(args.world or os.getenv("JARVIS_SANDBOX_WORLD") or "default", args.preset)
+    expected_id = builder.metadata(world).get("world_id")
+    build_if_missing()
+
+    def interrupt(signum, frame):
+        raise KeyboardInterrupt
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, interrupt)
+    with lease(world, args, expected_id=expected_id) as env, contextlib.ExitStack() as stack:
+        dashboard = None
+        simulator = None
+        if not args.no_sim:
+            simulator, pin = stack.enter_context(
+                service_process(
+                    world, env, "sandboxd", [sys.executable, "-B", SIM, "--world-dir", world, "--port", "0"]
+                )
+            )
+            dashboard = pin["url"] + "/"
+            env.update(JARVIS_SANDBOX_SIM_URL=pin["url"], JARVIS_SANDBOX_SIM_TOKEN=pin["token"])
+            shim = Path(pin["subsystems"]["agent_shim_dir"]).resolve()
+        elif not args.real_agent:
+            from simulators.agents import install_shims
+
+            shim = install_shims(world).resolve()
+        if not args.real_agent:
+            if (
+                shim != world / "tmp/shims"
+                or (shim / "codex").is_symlink()
+                or not os.access(shim / "codex", os.X_OK)
+                or ":" in str(shim)
+            ):
+                raise ValueError("Invalid sandbox agent shim path")
+            env["PATH"] = str(shim) + os.pathsep + SYSTEM_PATH
+        app, pin = stack.enter_context(service_process(world, env, "app", app_command(world, APP)))
+        mode = env["JARVIS_SANDBOX_AGENT_MODE"]
+        output = {
+            "world": world.name,
+            "path": str(world),
+            "dashboard": dashboard,
+            "app_port": pin["port"],
+            "pid": app.pid,
+            "agent_mode": mode,
+            "headless": args.headless,
+        }
+        emit(
+            output,
+            f"World       {world.name}   ({mode})\nDashboard   {dashboard or 'disabled'}"
+            f"\nApp control http://127.0.0.1:{pin['port']}\nPress Ctrl+C to stop.",
+        )
+        try:
+            while app.poll() is None:
+                if simulator and simulator.poll() is not None:
+                    raise RuntimeError("sandboxd stopped. Closing the app.")
+                time.sleep(0.2)
+            return app.returncode
+        except KeyboardInterrupt:
+            return 0
+
+
+def clean(all_worlds):
+    removed, skipped, reports = [], [], []
+    worlds = builder.list_worlds()
+    testing = any(row["running"] and row.get("temporary") for row in worlds)
+    for row in worlds:
+        name = row["name"]
+        if not all_worlds and not row.get("temporary"):
+            continue
+        if row["running"]:
+            skipped.append(name)
+            continue
+        builder.delete_world(name, expected_id=row.get("world_id"))
+        removed.append(name)
+    folder = ROOT / "reports"
+    if not testing and folder.is_dir() and not folder.is_symlink():
+        for item in folder.iterdir():
+            file = item / "report.json"
+            if (
+                item.is_symlink()
+                or not item.is_dir()
+                or not re.fullmatch(r"\d{8}-\d{6}-\d{6}", item.name)
+                or file.is_symlink()
+                or not file.is_file()
+            ):
+                continue
+            try:
+                report = builder.read_json(file, limit=64 << 20)
+            except (ValueError, OSError):
+                continue
+            if (
+                isinstance(report, dict)
+                and report.get("temporary") is True
+                and report.get("completed") is True
+                and report.get("report_dir") == str(item)
+                and "scenarios" in report
+                and "summary" in report
+            ):
+                shutil.rmtree(item)
+                reports.append(str(item))
+    emit(
+        {"deleted": removed, "running": skipped, "reports": reports},
+        f"Removed {len(removed)} world(s) and {len(reports)} report(s). Skipped {len(skipped)} running world(s).",
+    )
+
+
+def main():
+    args = parse()
+    if args.command == "world":
+        data = builder.command(args)
+        if args.operation == "list":
+            human = "\n".join(
+                f"{row['name']:25} {row['preset']:16} "
+                f"{'running' if row['running'] else 'stopped'}   {row['path']}"
+                for row in data
+            )
+            emit(
+                data,
+                "WORLD                     PRESET           STATUS    PATH\n" + human
+                if data
+                else "No worlds yet.",
+            )
+        else:
+            emit(data, f"Deleted {args.name}" if args.operation == "delete" else data["path"])
+    elif args.command == "open":
+        return launch(args)
+    elif args.command == "status":
+        status(target(args.world))
+    elif args.command == "inject":
+        emit(inject(args, target(args.world)))
+    elif args.command == "clean":
+        clean(args.all)
+    elif args.command == "test":
+        command = [sys.executable, "-B", RUNNER]
+        if "all" in args.scenario and args.scenario != ["all"]:
+            raise ValueError("Choose all or a list of scenarios")
+        if args.scenario != ["all"]:
+            command.extend(args.scenario)
+        if args.strict:
+            command.append("--strict")
+        if args.repeat < 1:
+            raise ValueError("--repeat must be positive")
+        command.extend(["--repeat", str(args.repeat)])
+        if args.release_app:
+            command.extend(["--release-app", args.release_app.absolute()])
+        if args.keep_world:
+            command.append("--keep-world")
+        if args.report_dir:
+            command.extend(["--report-dir", args.report_dir.absolute()])
+        if JSON:
+            command.append("--json")
+        # Become the runner so SIGTERM reaches the process owning the cleanup stack.
+        return os.execv(sys.executable, command)
+    else:
+        script = CERT if args.command == "setup-cert" else BUILD
+        command = ["/bin/bash", script] + (["--force"] if getattr(args, "force", False) else [])
+        result = subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE)
+        emit({"command": args.command, "result": result.stdout.strip()}, result.stdout.strip())
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (*ERRORS, subprocess.SubprocessError, KeyError, TypeError) as exc:
+        if JSON:
+            emit({"error": str(exc)})
+        else:
+            print(f"sandbox: {exc}", file=sys.stderr)
+        sys.exit(1)

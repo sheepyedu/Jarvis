@@ -170,6 +170,13 @@ def run(a):
                     "fields": [{"name": "folder", "control": "directory"}],
                     "reference": "jarvis_connectors/just_press_record/ONBOARDING.md",
                 },
+                "jarvis-pulse": {
+                    "auth": "icloud_codex_native_audio",
+                    "permissions": ["recording_folder", "codex_audio_consent"],
+                    "command": ["jarvis-connect", "jarvis-pulse"],
+                    "fields": [{"name": "folder", "control": "directory"}],
+                    "reference": "jarvis_connectors/jarvis_pulse/ONBOARDING.md",
+                },
                 "messages": MESSAGES,
                 "codex": CODEX,
                 "codex-remote": CODEX_REMOTE,
@@ -271,6 +278,10 @@ def main():
         from .just_press_record import main as recordings
 
         return recordings(sys.argv[2:])
+    if sys.argv[1:2] == ["jarvis-pulse"]:
+        from .jarvis_pulse import main as pulse_recordings
+
+        return pulse_recordings(sys.argv[2:])
     if sys.argv[1:2] == ["jarvis"]:
         from .jarvis.service import main as jarvis_main
 

@@ -58,6 +58,14 @@ struct SystemPermissionSnapshot: Equatable {
     var complete: Bool { snapshot?.pending.isEmpty == true }
 
     func refresh() async {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            await DreamNotifications.shared.refresh()
+            snapshot = SandboxRuntime.shared.permissionSnapshot()
+            checked = SandboxRuntime.shared.now()
+            return
+        }
+        #endif
         // A system alert may return while an earlier status request is still in flight.
         revision += 1
         let request = revision
@@ -182,7 +190,13 @@ struct PermissionChecklist: View {
                 Text(explanation).font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
+            #if JARVIS_SANDBOX
+            // The HUD lives behind this modal. Bind the virtual permission here too.
+            let key = ["bell": "notifications", "externaldrive": "disk"][symbol] ?? symbol
+            SandboxPermissionToggle(key: key, title: title)
+            #else
             Button(button, action: action).buttonStyle(QuietPill(compact: true)).fixedSize()
+            #endif
         }.frame(maxWidth:.infinity,alignment:.leading)
     }
     var body: some View {
@@ -196,7 +210,7 @@ struct PermissionChecklist: View {
                 Text(t("如果系统要求退出，请重新打开奇异点。你可以随时回到这里检查权限。",
                        "If macOS asks you to quit, reopen Oddot. To review access later, go to"))
                 Text(t("奇异点设置 → 通用 → 系统权限","Oddot Settings → General → System permissions"))
-                    .bold().foregroundStyle(.primary)
+                    .bold().foregroundStyle(Aizuri.ink)
             }.font(.callout).fixedSize(horizontal:false,vertical:true)
         }
             .task {
@@ -221,17 +235,23 @@ struct PermissionChecklist: View {
     }
     private func route(_ label:String) -> some View {
         Label(label,systemImage:"gearshape.fill")
-            .font(.system(size:13,weight:.bold)).foregroundStyle(.primary)
+            .font(.system(size:13,weight:.bold)).foregroundStyle(Aizuri.ink)
             .fixedSize(horizontal:false,vertical:true)
             .frame(maxWidth:.infinity,alignment:.leading)
             .padding(.horizontal,10).padding(.vertical,8)
-            .background(app.accent.opacity(0.10),in:RoundedRectangle(cornerRadius:9))
+            .printSurface(Aizuri.well, radius: Aizuri.smallRadius)
     }
     private var rows: some View {
         VStack(alignment:.leading,spacing:7) {
+            #if JARVIS_SANDBOX
+            Text(t("开关只会更改当前测试环境的虚拟权限，不会更改 macOS 设置。",
+                   "These switches control virtual permissions for this test world only. macOS settings stay unchanged."))
+                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
+            #else
             Text(t("只需开启你要使用的功能。点右侧按钮，或按下方路径在 Mac 上设置。",
                    "Enable only what you need. Use the buttons or follow these paths on your Mac."))
                 .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
+            #endif
             route(t("系统设置 → 通知 → 奇异点","System Settings → Notifications → Oddot"))
         permission(
             "bell", t("允许通知", "Allow Notifications"), notices.optedOut && status.snapshot?.notifications == true
@@ -250,6 +270,7 @@ struct PermissionChecklist: View {
             }
         }
         route(t("系统设置 → 隐私与安全性","System Settings → Privacy & Security"))
+        #if !JARVIS_SANDBOX
         if applicationURL.pathExtension == "app" {
             HStack(spacing:10) {
                 HStack(spacing:6) {
@@ -268,6 +289,7 @@ struct PermissionChecklist: View {
                 }.help(t("在访达中显示当前安装","Show this installation in Finder"))
             }
         }
+        #endif
         permission(
             "externaldrive", SystemPermissionSnapshot.Item.disk.title(app.english),
             t("部分本地来源需要此权限。开启后，奇异点可访问整个磁盘。",
@@ -308,9 +330,11 @@ struct PermissionChecklist: View {
                 Task { await refresh() }
             }
         }
+        #if !JARVIS_SANDBOX
         Text(applicationURL.pathExtension == "app" ? applicationURL.path : t("奇异点", "Oddot"))
             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             .foregroundStyle(Aizuri.secondary).textSelection(.enabled).help(applicationURL.path)
+        #endif
         }
     }
 }

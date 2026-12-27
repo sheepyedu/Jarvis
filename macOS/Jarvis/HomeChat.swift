@@ -293,10 +293,17 @@ struct HomeChat: Sendable {
     {
         guard !prompt.isEmpty, prompt.utf8.count <= 512_000 else { throw WorkIssue.tooLarge }
         let transient = access != .full || memoryOnly
+        #if JARVIS_SANDBOX
+        let cwd =
+            transient
+            ? SandboxRuntime.scratchDirectory.appendingPathComponent("Jarvis-Home-" + UUID().uuidString)
+            : directory
+        #else
         let cwd =
             transient
             ? FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-Home-" + UUID().uuidString)
             : directory
+        #endif
         try FileManager.default.createDirectory(
             at: cwd, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { if transient { try? FileManager.default.removeItem(at: cwd) } }

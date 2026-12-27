@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.verification/
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.p8
+*.pem
+secrets/

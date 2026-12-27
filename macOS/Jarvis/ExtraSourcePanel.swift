@@ -109,7 +109,12 @@ struct ExtraSourcePanel:View {
                     if scope.lowercased()=="shortcut" { weatherMode=1 }
                     else { weatherMode=0 }
                 }
-                if item.issue {result=message(refresh.errors[source.id])}
+                if item.issue {result=message(refresh.errors[source.id] ?? source.failureCode(hub.root))}
+            }
+            .onChange(of:refresh.active.contains(source.id)) { active,nowActive in
+                guard active, !nowActive, source.id.hasPrefix("apple-") else {return}
+                if let code=refresh.errors[source.id] { result=message(code) }
+                else { result=t("同步完成","Synced") }
             }
             .sheet(isPresented:$wecomLogin,onDismiss:{
                 wecomBound=WeComConnection.hasBinding(hub.root)
@@ -320,7 +325,27 @@ struct ExtraSourcePanel:View {
         }
     }
     func message(_ code:String?)->String{
-        switch code {
+        Self.message(code,source:source.id,english:app.english)
+    }
+    static func message(_ code:String?,source:String,english:Bool)->String {
+        func t(_ zh:String,_ en:String)->String {english ? en:zh}
+        return switch code {
+        case "permission" where source=="apple-reminders":
+            t("上次未能读取提醒事项。请在「系统设置 → 隐私与安全性 → 提醒事项」允许奇异点访问，然后重新同步。",
+              "Oddot couldn’t read reminders. In System Settings → Privacy & Security → Reminders, allow Oddot access, then sync again.")
+        case "reminders_read":
+            t("暂时无法读取提醒事项，请在提醒事项中确认列表可见后重试。",
+              "Couldn’t load reminders. Check that the list is visible in Reminders and retry.")
+        case "permission","source_read":
+            switch source {
+            case "apple-notes":t("请检查「系统设置 → 隐私与安全性 → 自动化 → 奇异点」中的备忘录权限，然后重试。","Check Notes access under System Settings → Privacy & Security → Automation → Oddot and retry.")
+            case "apple-weather":t("请确认「Jarvis Weather」快捷指令可运行，或改用城市名。","Check that the Jarvis Weather shortcut runs, or use a city name.")
+            default:t("无法读取来源，请核对访问权限后重试。","Couldn’t read the source. Check access and retry.")
+            }
+        case "scope" where source=="apple-reminders":
+            t("未找到可见列表，请在提醒事项中核对列表名称。","No matching visible list. Check the list name in Reminders.")
+        case "destination","save":
+            t("无法保存同步结果，请检查本机存储空间和目录权限。","Couldn’t save the results. Check available space and folder permissions.")
         case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
         case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
         case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")

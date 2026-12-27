@@ -73,6 +73,15 @@ struct DreamDesk: View {
             showcase = DreamShowcase.load(app.home)
             day = app.dreamDay ?? Calendar.current.startOfDay(for: Date())
         }
+        #if JARVIS_SANDBOX
+        .onReceive(NotificationCenter.default.publisher(for: SandboxRuntime.dismissSheets)) { _ in
+            pendingTodo = nil
+            selectedFocus = nil
+            selectedMessage = nil
+            comparison = false
+            showArchive = false
+        }
+        #endif
         .task(id: app.dreamMessageID) { await route() }
         .onChange(of: day) { _, new in app.dreamDay = new }
         .sheet(isPresented: $showArchive) {

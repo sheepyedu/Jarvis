@@ -41,6 +41,9 @@ enum WeComConnection {
     }
     @MainActor
     static func authorize(root: URL, display: @escaping (NSImage) -> Void) async throws {
+        #if JARVIS_SANDBOX
+        throw ExtraSource.Failure("sandbox")
+        #else
         let fm = FileManager.default
         guard !hasBinding(root) else { throw ExtraSource.Failure("wecom_disconnect") }
         let binary = ConnectorRuntime.resources.appendingPathComponent("wecom/wecom-cli")
@@ -98,6 +101,7 @@ enum WeComConnection {
             if createdForLogin {try? forget(root)}
             throw error
         }
+        #endif
     }
 }
 

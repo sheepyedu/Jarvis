@@ -16,7 +16,7 @@ enum VoiceEngineKind: String, CaseIterable, Codable, Sendable, Identifiable {
 
     func summary(_ en: Bool) -> String {
         switch self {
-        case .codex: return en ? "Talk naturally and interrupt at any time." : "自然对话，随时打断。"
+        case .codex: return en ? "Talk naturally and interrupt a spoken reply." : "自然对话，支持在播报时插话。"
         case .local: return en ? "Offline speech recognition and synthesis on your Mac." : "在 Mac 上离线识别和合成语音。"
         }
     }
@@ -59,7 +59,13 @@ enum VoiceCallPhase: Equatable, Sendable {
 
 enum VoiceMicPermission: Equatable, Sendable {
     case authorized, notDetermined, denied, restricted
+    #if JARVIS_SANDBOX
+    @MainActor
+    #endif
     fileprivate static var current: Self {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled { return SandboxRuntime.shared.micPermission }
+        #endif
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: return .authorized
         case .notDetermined: return .notDetermined
@@ -140,7 +146,8 @@ private enum VoiceHardware {
         let devices = ids.compactMap { id -> VoiceAudioDevice? in
             guard hasChannels(id, scope: scope),
                   let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.isEmpty,
-                  let name = string(id, kAudioObjectPropertyName) else { return nil }
+                  let name = string(id, kAudioObjectPropertyName),
+                  !name.hasPrefix("CADefaultDeviceAggregate-") else { return nil }
             return VoiceAudioDevice(id: uid, deviceID: id, name: name, isDefault: id == current)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let label = JarvisLanguage.text("跟随系统默认", "System Default")
@@ -199,6 +206,13 @@ final class VoiceSettings: ObservableObject {
 
     @Published var inputDevices: [VoiceAudioDevice] = []
     @Published var outputDevices: [VoiceAudioDevice] = []
+    @Published private(set) var devicesLoaded = false
+    // Publish a single revision only after both input and output have been enumerated.
+    @Published private(set) var hardwareRevision: UInt64 = 0
+    var selectedDeviceMissing: Bool {
+        (!inputDeviceUID.isEmpty && resolveInputDeviceID() == nil)
+            || (!outputDeviceUID.isEmpty && resolveOutputDeviceID() == nil)
+    }
     @Published var micPermission: VoiceMicPermission = .current
     // thread/realtime/listVoices returns separate v1, v2 and v3 catalogs.
     @Published var availableCodexVoices = [
@@ -226,6 +240,10 @@ final class VoiceSettings: ObservableObject {
         inputDeviceUID = defaults.string(forKey: Key.input) ?? ""
         outputDeviceUID = defaults.string(forKey: Key.output) ?? ""
         meloSpeed = Self.speed(defaults.object(forKey: Key.speed) as? Double ?? 1)
+        #if JARVIS_SANDBOX
+        // Fixture playback has neither a CoreAudio listener nor a real model.
+        localReady = true
+        #else
         let handler: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.refreshDevices() }
         }
@@ -234,6 +252,7 @@ final class VoiceSettings: ObservableObject {
             var property = VoiceHardware.address(selector)
             AudioObjectAddPropertyListenerBlock(VoiceHardware.system, &property, .main, handler)
         }
+        #endif
         refreshDevices()
     }
 
@@ -247,13 +266,37 @@ final class VoiceSettings: ObservableObject {
     }
 
     func refreshDevices() {
+        #if JARVIS_SANDBOX
+        applyDevices(inputs: [.init(id:"fixture-mic",deviceID:1,name:"Sandbox Microphone",isDefault:true)],
+                     outputs: [.init(id:"fixture-out",deviceID:2,name:"Sandbox Speaker",isDefault:true)])
+        #else
         let ids = VoiceHardware.all()
-        inputDevices = VoiceHardware.devices(ids, input: true)
-        outputDevices = VoiceHardware.devices(ids, input: false)
-        micPermission = .current
+        applyDevices(inputs: VoiceHardware.devices(ids, input: true),
+                     outputs: VoiceHardware.devices(ids, input: false))
+        #endif
+        let permission = VoiceMicPermission.current
+        if micPermission != permission { micPermission = permission }
     }
 
+    func applyDevices(inputs: [VoiceAudioDevice], outputs: [VoiceAudioDevice]) {
+        guard !devicesLoaded || inputDevices != inputs || outputDevices != outputs else { return }
+        if inputDevices != inputs { inputDevices = inputs }
+        if outputDevices != outputs { outputDevices = outputs }
+        if !devicesLoaded { devicesLoaded = true }
+        hardwareRevision &+= 1
+    }
+
+    #if JARVIS_SANDBOX
+    func refreshMicPermission() { micPermission = .current }
+    #endif
+
     func requestMicPermission() async -> Bool {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            refreshMicPermission()
+            return micPermission == .authorized
+        }
+        #endif
         if VoiceMicPermission.current == .notDetermined {
             _ = await AVCaptureDevice.requestAccess(for: .audio)
         }
@@ -404,6 +447,14 @@ final class VoiceSettings: ObservableObject {
     }
 
     private func runLocal(_ action: String) async {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            if action != "--check" {
+                installError = JarvisLanguage.text("测试环境已停用语音模型安装。", "Model installation is disabled in this test world.")
+            }
+            return
+        }
+        #endif
         installError = nil
         guard let python = Self.resolvePython312(), let dir = Self.bundledScriptsDir else {
             installError = JarvisLanguage.text("找不到本地语音安装程序或 Python。", "Voice installer or Python missing.")

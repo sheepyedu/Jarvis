@@ -1,0 +1,22 @@
+[Unit]
+Description=Jarvis encrypted relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/jarvis-relay
+EnvironmentFile=/opt/jarvis-relay/.env
+Environment=RELAY_HOST=127.0.0.1 PORT=8787 NODE_ENV=production
+ExecStart=/opt/jarvis-relay/node /opt/jarvis-relay/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+LimitCORE=0
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

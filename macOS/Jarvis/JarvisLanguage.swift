@@ -16,7 +16,7 @@ enum JarvisLanguage {
     // package filenames, helper names and the exact Shortcuts name intact.
     static func guide(_ text: String, english: Bool) -> String {
         let copy = text.replacingOccurrences(
-            of: #"(?<![/\w-])Jarvis(?![\w-]|\.app\b| Weather\b| WeChat\b)"#,
+            of: #"(?<![/\w-])Jarvis(?![\w-]|\.app\b| Weather\b| WeChat\b| Pulse → Recordings\b)"#,
             with: SectionID.jarvis.title(english), options: .regularExpression)
         guard !english else { return copy }
         return copy.replacingOccurrences(of: #"(?<=\p{Han}) (?=奇异点)|(?<=奇异点) (?=\p{Han})"#,

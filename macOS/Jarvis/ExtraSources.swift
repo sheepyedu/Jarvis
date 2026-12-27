@@ -47,6 +47,13 @@ struct ExtraSource:Identifiable,Sendable {
         }
         return false
     }
+    // Only persist/read compact codes. Never put process output in the UI.
+    func failureCode(_ root:URL) -> String? {
+        guard let data=try? LocalConnector.read(file(root,"failure"),max:128),
+              let code=String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines),
+              !code.isEmpty, code.utf8.allSatisfy({ (97...122).contains($0) || $0==95 || (48...57).contains($0) }) else {return nil}
+        return code
+    }
     func item(_ root:URL)->ConnectorInfo {
         let record=receipt(root)
         var item=ConnectorInfo(id,zh,en,scope,english)
@@ -70,6 +77,9 @@ struct ExtraSource:Identifiable,Sendable {
         return JarvisLanguage.guide(text, english: en)
     }
     func keychain(_ root:URL,_ value:String?=nil,remove:Bool=false)throws->String {
+        #if JARVIS_SANDBOX
+        throw Failure("keychain")
+        #else
         let account=WorkLaunch.digest([root.standardizedFileURL.path,id])
         var q:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"local.jarvis.source",kSecAttrAccount as String:account]
         if remove {
@@ -88,6 +98,7 @@ struct ExtraSource:Identifiable,Sendable {
         var data:CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary,&data)==errSecSuccess,let data=data as? Data else{throw Failure("auth")}
         return String(decoding:data,as:UTF8.self)
+        #endif
     }
     struct Failure:Error {
         let code:String
@@ -114,7 +125,8 @@ struct ExtraSource:Identifiable,Sendable {
         }
         let data=out.fileHandleForReading.readDataToEndOfFile()
         proc.waitUntilExit()
-        guard proc.terminationStatus==0,data.count<=64*1024*1024 else{throw Failure("permission")}
+        guard data.count<=64*1024*1024 else {throw Failure("size")}
+        guard proc.terminationStatus==0 else {throw Failure("source_read")}
         return data
     }
     static let notesScript = """
@@ -140,7 +152,11 @@ struct ExtraSource:Identifiable,Sendable {
         return try await withCheckedThrowingContinuation { result in
             db.fetchReminders(matching:predicate){ [db] items in
                 _=db
-                guard let items else{result.resume(throwing:Failure("permission"));return}
+                guard let items else {
+                    let denied=EKEventStore.authorizationStatus(for:.reminder) != .fullAccess
+                    result.resume(throwing:Failure(denied ? "permission":"reminders_read"))
+                    return
+                }
                 let rows:[[String:Any]]=items.map { task in
                     let due=task.dueDateComponents.flatMap{Calendar.current.date(from:$0)}?.formatted() ?? ""
                     return ["id":task.calendarItemIdentifier,"time":(task.lastModifiedDate ?? task.creationDate ?? Date()).timeIntervalSince1970,
@@ -241,7 +257,7 @@ struct ExtraSource:Identifiable,Sendable {
             errors[id]=nil
             return true
         } catch {
-            let code=(error as? ExtraSource.Failure)?.code ?? "permission"
+            let code=(error as? ExtraSource.Failure)?.code ?? "sync"
             errors[id]=code
             try? Data(code.utf8).write(to:source.file(root,"failure"),options:.atomic)
             return false

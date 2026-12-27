@@ -465,7 +465,7 @@ private struct MemoryChatPanel: View {
                                     WorkCopy(text: row.text, title: t("复制完整回复", "Copy full response"))
                                 }
                                 if let value = row.activity {
-                                    ChatActivityView(value: value, en: app.english).id(value.id)
+                                    ChatActivityView(value: value, en: app.english, replyText:row.text).id(value.id)
                                 }
                                 WorkReply(source: row.text, english: app.english).equatable().id(row.text)
                                     .environment(\.chatMediaRoot,app.chatInput.folder)

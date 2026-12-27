@@ -1,0 +1,803 @@
+// !$*UTF8*$!
+{
+"archiveVersion" = 1;
+"objectVersion" = 56;
+"classes" = {
+
+};
+"objects" = {
+"7E75624D51666B4E7242BCF9" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/AdaptiveJitterBuffer.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"E8F6664B94EE5DD9DF9441AE" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "7E75624D51666B4E7242BCF9";
+};
+"5848E440D6DADCEADDCFF50B" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileCategories.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"4400E6E0367888C3AE3B3A13" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "5848E440D6DADCEADDCFF50B";
+};
+"024801B20BEAB464B12DC56B" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileCrypto.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"9ABD930213A11C1D3BB620B4" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "024801B20BEAB464B12DC56B";
+};
+"8C85F9E9E095491C531AF46D" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileJSON.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"1F40F29A1155C0889E3C68E1" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "8C85F9E9E095491C531AF46D";
+};
+"939BC7C71AA9BDA7B174DE46" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileKeychain.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"C23482DC3E4B68386F35FCA2" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "939BC7C71AA9BDA7B174DE46";
+};
+"37197D6BB5031D3436B2412B" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileModels.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"EA39E4F9D6FB236421EAB765" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "37197D6BB5031D3436B2412B";
+};
+"4C26A6A2D918C3E3CA9269B2" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobilePreviewCache.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"085A91F420A9458D84887999" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "4C26A6A2D918C3E3CA9269B2";
+};
+"AEE67736B0CAC1B5841A42A3" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileTransportProtocol.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"DF44204A242CD1D9BB5FEE23" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "AEE67736B0CAC1B5841A42A3";
+};
+"C54F26B6E95D60D20D11022A" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/MobileVoicePipeline.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"B8CC2832B0929B32FB946409" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "C54F26B6E95D60D20D11022A";
+};
+"097ACBB4A232DBAEDD9C6FF6" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/PairingURI.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"A5EACB9EB8391D3F13C8CC15" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "097ACBB4A232DBAEDD9C6FF6";
+};
+"C14D063400ADF832B6B66397" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/RelayTransportClient.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"C01732881469F3544EB8D798" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "C14D063400ADF832B6B66397";
+};
+"24DD3494F9435A59D0F19EFD" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/SyncOutboxEngine.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"53B469F0A785F4A4C6825E31" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "24DD3494F9435A59D0F19EFD";
+};
+"FD7CB3924AF08EFAE2196EBD" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/SyncProjection.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"A393F8837AC430F1A70DA0FC" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "FD7CB3924AF08EFAE2196EBD";
+};
+"52417BAC1699047489118DCC" = {
+"isa" = "PBXFileReference";
+"path" = "Packages/JarvisMobileCore/Sources/JarvisMobileCore/VoiceNetworkSimulator.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"118556448C25252932491F73" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "52417BAC1699047489118DCC";
+};
+"8178E9099A469EC46E9E9AFE" = {
+"isa" = "PBXGroup";
+"name" = "JarvisMobileCore";
+"children" = ("7E75624D51666B4E7242BCF9", "5848E440D6DADCEADDCFF50B", "024801B20BEAB464B12DC56B", "8C85F9E9E095491C531AF46D", "939BC7C71AA9BDA7B174DE46", "37197D6BB5031D3436B2412B", "4C26A6A2D918C3E3CA9269B2", "AEE67736B0CAC1B5841A42A3", "C54F26B6E95D60D20D11022A", "097ACBB4A232DBAEDD9C6FF6", "C14D063400ADF832B6B66397", "24DD3494F9435A59D0F19EFD", "FD7CB3924AF08EFAE2196EBD", "52417BAC1699047489118DCC");
+"sourceTree" = "<group>";
+};
+"AA8CF133CE8DFC78EE6138D2" = {
+"isa" = "PBXFileReference";
+"sourceTree" = "BUILT_PRODUCTS_DIR";
+"path" = "libJarvisMobileCore.a";
+"explicitFileType" = "archive.ar";
+};
+"02F329E4575B77937F807645" = {
+"isa" = "PBXSourcesBuildPhase";
+"files" = ("E8F6664B94EE5DD9DF9441AE", "4400E6E0367888C3AE3B3A13", "9ABD930213A11C1D3BB620B4", "1F40F29A1155C0889E3C68E1", "C23482DC3E4B68386F35FCA2", "EA39E4F9D6FB236421EAB765", "085A91F420A9458D84887999", "DF44204A242CD1D9BB5FEE23", "B8CC2832B0929B32FB946409", "A5EACB9EB8391D3F13C8CC15", "C01732881469F3544EB8D798", "53B469F0A785F4A4C6825E31", "A393F8837AC430F1A70DA0FC", "118556448C25252932491F73");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"7A8195AE9AE7F2CE5ACE1FA8" = {
+"isa" = "PBXFrameworksBuildPhase";
+"files" = ();
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"10B610D7C0A8BDA2E08AA71F" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisMobileCore";
+"SKIP_INSTALL" = "YES";
+"APPLICATION_EXTENSION_API_ONLY" = "YES";
+"DEFINES_MODULE" = "YES";
+"SWIFT_VERSION" = "6.0";
+"PRODUCT_MODULE_NAME" = "JarvisMobileCore";
+};
+};
+"FE180320409569E9FE52A7E2" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisMobileCore";
+"SKIP_INSTALL" = "YES";
+"APPLICATION_EXTENSION_API_ONLY" = "YES";
+"DEFINES_MODULE" = "YES";
+"SWIFT_VERSION" = "6.0";
+"PRODUCT_MODULE_NAME" = "JarvisMobileCore";
+};
+};
+"FB0260039F8458BEB887E7E5" = {
+"isa" = "XCConfigurationList";
+"buildConfigurations" = ("10B610D7C0A8BDA2E08AA71F", "FE180320409569E9FE52A7E2");
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+};
+"1F7D4FE87D0B7BCACD5CA0F1" = {
+"isa" = "PBXNativeTarget";
+"name" = "JarvisMobileCore";
+"productName" = "JarvisMobileCore";
+"productReference" = "AA8CF133CE8DFC78EE6138D2";
+"productType" = "com.apple.product-type.library.static";
+"buildConfigurationList" = "FB0260039F8458BEB887E7E5";
+"buildRules" = ();
+"dependencies" = ();
+"buildPhases" = ("02F329E4575B77937F807645", "7A8195AE9AE7F2CE5ACE1FA8");
+};
+"94C5AC1ADB160552B878B420" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisNotificationService/Info.plist";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.plist.xml";
+};
+"A52B5E0C5CB216A114DD904F" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisNotificationService/JarvisNotificationService.entitlements";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.plist.entitlements";
+};
+"A25C6AFE05D126294AE849AC" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisNotificationService/NotificationService.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"AA4D9D3DC66C71CD10F6C762" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "A25C6AFE05D126294AE849AC";
+};
+"D7BEB3FA7E344F450B53F396" = {
+"isa" = "PBXGroup";
+"name" = "JarvisNotificationService";
+"children" = ("94C5AC1ADB160552B878B420", "A52B5E0C5CB216A114DD904F", "A25C6AFE05D126294AE849AC");
+"sourceTree" = "<group>";
+};
+"15E04FE0662E6828681BAA94" = {
+"isa" = "PBXFileReference";
+"sourceTree" = "BUILT_PRODUCTS_DIR";
+"path" = "JarvisNotificationService.appex";
+"explicitFileType" = "wrapper.app-extension";
+};
+"4EC47A8C2972767F05BD318D" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "AA8CF133CE8DFC78EE6138D2";
+};
+"BE04E300C57FBC1461B710BE" = {
+"isa" = "PBXContainerItemProxy";
+"containerPortal" = "DC76E9F0C0006E8F919E0C51";
+"proxyType" = 1;
+"remoteGlobalIDString" = "1F7D4FE87D0B7BCACD5CA0F1";
+"remoteInfo" = "JarvisMobileCore";
+};
+"345C012EA62766C7FF43A67E" = {
+"isa" = "PBXTargetDependency";
+"target" = "1F7D4FE87D0B7BCACD5CA0F1";
+"targetProxy" = "BE04E300C57FBC1461B710BE";
+};
+"B80391E3525B3C1FDC23E877" = {
+"isa" = "PBXSourcesBuildPhase";
+"files" = ("AA4D9D3DC66C71CD10F6C762");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"5EA5A020246EAA6054E2E84F" = {
+"isa" = "PBXFrameworksBuildPhase";
+"files" = ("4EC47A8C2972767F05BD318D");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"7E3B87232D7953E907D994D6" = {
+"isa" = "PBXResourcesBuildPhase";
+"files" = ();
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"1934124C05ECB1FA1E371072" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisNotificationService";
+"SKIP_INSTALL" = "YES";
+"APPLICATION_EXTENSION_API_ONLY" = "YES";
+"PRODUCT_BUNDLE_IDENTIFIER" = "local.jarvis.mobile.notification-service";
+"INFOPLIST_FILE" = "JarvisNotificationService/Info.plist";
+"GENERATE_INFOPLIST_FILE" = "NO";
+"CODE_SIGN_ENTITLEMENTS" = "JarvisNotificationService/JarvisNotificationService.entitlements";
+};
+};
+"4C2B8255C83CAF564DEEF8B9" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisNotificationService";
+"SKIP_INSTALL" = "YES";
+"APPLICATION_EXTENSION_API_ONLY" = "YES";
+"PRODUCT_BUNDLE_IDENTIFIER" = "local.jarvis.mobile.notification-service";
+"INFOPLIST_FILE" = "JarvisNotificationService/Info.plist";
+"GENERATE_INFOPLIST_FILE" = "NO";
+"CODE_SIGN_ENTITLEMENTS" = "JarvisNotificationService/JarvisNotificationService.entitlements";
+};
+};
+"0AF11084B12091E8F7DA22DA" = {
+"isa" = "XCConfigurationList";
+"buildConfigurations" = ("1934124C05ECB1FA1E371072", "4C2B8255C83CAF564DEEF8B9");
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+};
+"EE3303FD96A8EF8A9A84714B" = {
+"isa" = "PBXNativeTarget";
+"name" = "JarvisNotificationService";
+"productName" = "JarvisNotificationService";
+"productReference" = "15E04FE0662E6828681BAA94";
+"productType" = "com.apple.product-type.app-extension";
+"buildConfigurationList" = "0AF11084B12091E8F7DA22DA";
+"buildRules" = ();
+"dependencies" = ("345C012EA62766C7FF43A67E");
+"buildPhases" = ("B80391E3525B3C1FDC23E877", "5EA5A020246EAA6054E2E84F", "7E3B87232D7953E907D994D6");
+};
+"E221370E727975C2F76B3726" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Assets.xcassets";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "folder.assetcatalog";
+};
+"7DE30B3C795CDA627F75D618" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "E221370E727975C2F76B3726";
+};
+"BFC06E5B4B08D3F895E358E5" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/DemoDesk.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"5DBF704E4A4CAEB08A3F65CF" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "BFC06E5B4B08D3F895E358E5";
+};
+"B5C64F0A142B5FA1CD5AB666" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/FirstUseTourOverlay.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"B341C5E568EDE379F715F187" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "B5C64F0A142B5FA1CD5AB666";
+};
+"321E8AA5F42D44B916B43061" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/HomeDeskView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"051C43FCD1CC2D4C36D0BD6D" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "321E8AA5F42D44B916B43061";
+};
+"D322C83DA62CFB9B56E8AC4E" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Info.plist";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.plist.xml";
+};
+"0D09E308A2D16290FD6AC420" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/JarvisMobile.entitlements";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "text.plist.entitlements";
+};
+"738E924A3935979E30AF9838" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/JarvisMobileApp.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"217DE51CD79F1E33F68EEC6B" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "738E924A3935979E30AF9838";
+};
+"E18C43FBF3EAEAFA4CBE6AC6" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileAppStore.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"07743D191CD4C502BD041F2D" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "E18C43FBF3EAEAFA4CBE6AC6";
+};
+"03FBE5B4DB468B07098C75A5" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileChatView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"23ADFA1E692C36EAC1269675" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "03FBE5B4DB468B07098C75A5";
+};
+"0FE85FCBC78363F642A1834C" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileDreamView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"B742908FB8A0E53CDD1AEA23" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "0FE85FCBC78363F642A1834C";
+};
+"870767EC58BFFBA9BC95FDBA" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileGuidesView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"7182F3E66D44B3182992CC61" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "870767EC58BFFBA9BC95FDBA";
+};
+"362C649ED0D7DBD223B67517" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileMemoryView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"F3F2EBB98F7AF4EEF29A3D0E" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "362C649ED0D7DBD223B67517";
+};
+"EB673E40CBE1980216AF1FEE" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobilePeopleMap.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"F66BF422FB5938B984402327" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "EB673E40CBE1980216AF1FEE";
+};
+"AAB81B5B3127539DF0638A8D" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileReviewView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"3B3C3E7CA0E446F949ADC3FE" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "AAB81B5B3127539DF0638A8D";
+};
+"0A931CBC545A47B15CCD473D" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileSettingsView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"C1471D5CFFC180674DDF7D56" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "0A931CBC545A47B15CCD473D";
+};
+"B502FA31E14047BA1749B754" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileTodoView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"656B21F170560C55DADFBC62" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "B502FA31E14047BA1749B754";
+};
+"8464CFF8483813A89AC4FF66" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileVoiceSheet.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"1B128300CA0C3E103544F1EC" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "8464CFF8483813A89AC4FF66";
+};
+"0DD49863F5A5DA78DBEB07DB" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/MobileWorkView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"ACE79DB6AAEECA509AA3D913" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "0DD49863F5A5DA78DBEB07DB";
+};
+"FB8875357BE23BECB369061F" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/OnboardingFlowView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"C1A7BBC0A435287E9912E114" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "FB8875357BE23BECB369061F";
+};
+"4A28D3F9E55555C24F39D7AD" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/PairingView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"6AEA5A7B5D9616EF8D53CD35" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "4A28D3F9E55555C24F39D7AD";
+};
+"A3A363491239468C635DF8A8" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/PushDelivery.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"306EABD796E00410682EAB13" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "A3A363491239468C635DF8A8";
+};
+"A1291E324527F4E57C259FD9" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/RootTabView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"63FD2DBDF7660791C90933BA" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "A1291E324527F4E57C259FD9";
+};
+"F67BA3C505BCD7678D0D2E33" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/SyncConflictSheet.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"B302435E395C9B687E83C1AE" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "F67BA3C505BCD7678D0D2E33";
+};
+"9C9840DA88F8846CEFE74387" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Visuals/MobileAuroraView.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"CC4D4B82987042A63046BFEB" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "9C9840DA88F8846CEFE74387";
+};
+"28A8113209773660E7B0C420" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Visuals/MobileBriefingArt.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"44960C5D3B7E1A42299EC25E" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "28A8113209773660E7B0C420";
+};
+"BE79A93B09E3E1CB900BEB8B" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Visuals/MobileTheme.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"12F4B8E552C9E626DD915ECD" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "BE79A93B09E3E1CB900BEB8B";
+};
+"9E4BDCE2FAC69BE2E399661A" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/Visuals/MobileVoiceEmblem.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"E7282B937BD623A320BE3007" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "9E4BDCE2FAC69BE2E399661A";
+};
+"594140F8DFC1A332B34E1340" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/VoiceController.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"268155162E06F7E6D457EAE8" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "594140F8DFC1A332B34E1340";
+};
+"8E54327A43BB0D1037BE6A1B" = {
+"isa" = "PBXFileReference";
+"path" = "JarvisMobile/WorkLaunchSheet.swift";
+"sourceTree" = "<group>";
+"lastKnownFileType" = "sourcecode.swift";
+};
+"A3135602DF6FC799FE8CA952" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "8E54327A43BB0D1037BE6A1B";
+};
+"4BA716ACF05D2E2976C2A1C2" = {
+"isa" = "PBXGroup";
+"name" = "JarvisMobile";
+"children" = ("E221370E727975C2F76B3726", "BFC06E5B4B08D3F895E358E5", "B5C64F0A142B5FA1CD5AB666", "321E8AA5F42D44B916B43061", "D322C83DA62CFB9B56E8AC4E", "0D09E308A2D16290FD6AC420", "738E924A3935979E30AF9838", "E18C43FBF3EAEAFA4CBE6AC6", "03FBE5B4DB468B07098C75A5", "0FE85FCBC78363F642A1834C", "870767EC58BFFBA9BC95FDBA", "362C649ED0D7DBD223B67517", "EB673E40CBE1980216AF1FEE", "AAB81B5B3127539DF0638A8D", "0A931CBC545A47B15CCD473D", "B502FA31E14047BA1749B754", "8464CFF8483813A89AC4FF66", "0DD49863F5A5DA78DBEB07DB", "FB8875357BE23BECB369061F", "4A28D3F9E55555C24F39D7AD", "A3A363491239468C635DF8A8", "A1291E324527F4E57C259FD9", "F67BA3C505BCD7678D0D2E33", "9C9840DA88F8846CEFE74387", "28A8113209773660E7B0C420", "BE79A93B09E3E1CB900BEB8B", "9E4BDCE2FAC69BE2E399661A", "594140F8DFC1A332B34E1340", "8E54327A43BB0D1037BE6A1B");
+"sourceTree" = "<group>";
+};
+"D2ABB7EF509318B27A05017D" = {
+"isa" = "PBXFileReference";
+"sourceTree" = "BUILT_PRODUCTS_DIR";
+"path" = "JarvisMobile.app";
+"explicitFileType" = "wrapper.application";
+};
+"7813458E6B5AEE820626A2D0" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "AA8CF133CE8DFC78EE6138D2";
+};
+"C6CC5AE7D307685ECCC18033" = {
+"isa" = "PBXContainerItemProxy";
+"containerPortal" = "DC76E9F0C0006E8F919E0C51";
+"proxyType" = 1;
+"remoteGlobalIDString" = "1F7D4FE87D0B7BCACD5CA0F1";
+"remoteInfo" = "JarvisMobileCore";
+};
+"C10AB1B4357B15D5E2DB73A5" = {
+"isa" = "PBXTargetDependency";
+"target" = "1F7D4FE87D0B7BCACD5CA0F1";
+"targetProxy" = "C6CC5AE7D307685ECCC18033";
+};
+"1DA78E25D363A09DAA1B61FC" = {
+"isa" = "PBXContainerItemProxy";
+"containerPortal" = "DC76E9F0C0006E8F919E0C51";
+"proxyType" = 1;
+"remoteGlobalIDString" = "EE3303FD96A8EF8A9A84714B";
+"remoteInfo" = "JarvisNotificationService";
+};
+"FCB6FFA423432EBAEC3C3928" = {
+"isa" = "PBXTargetDependency";
+"target" = "EE3303FD96A8EF8A9A84714B";
+"targetProxy" = "1DA78E25D363A09DAA1B61FC";
+};
+"CA6C8F7CCFCCB320B57335D7" = {
+"isa" = "PBXSourcesBuildPhase";
+"files" = ("5DBF704E4A4CAEB08A3F65CF", "B341C5E568EDE379F715F187", "051C43FCD1CC2D4C36D0BD6D", "217DE51CD79F1E33F68EEC6B", "07743D191CD4C502BD041F2D", "23ADFA1E692C36EAC1269675", "B742908FB8A0E53CDD1AEA23", "7182F3E66D44B3182992CC61", "F3F2EBB98F7AF4EEF29A3D0E", "F66BF422FB5938B984402327", "3B3C3E7CA0E446F949ADC3FE", "C1471D5CFFC180674DDF7D56", "656B21F170560C55DADFBC62", "1B128300CA0C3E103544F1EC", "ACE79DB6AAEECA509AA3D913", "C1A7BBC0A435287E9912E114", "6AEA5A7B5D9616EF8D53CD35", "306EABD796E00410682EAB13", "63FD2DBDF7660791C90933BA", "B302435E395C9B687E83C1AE", "CC4D4B82987042A63046BFEB", "44960C5D3B7E1A42299EC25E", "12F4B8E552C9E626DD915ECD", "E7282B937BD623A320BE3007", "268155162E06F7E6D457EAE8", "A3135602DF6FC799FE8CA952");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"29689E06545637FCD679CC0A" = {
+"isa" = "PBXFrameworksBuildPhase";
+"files" = ("7813458E6B5AEE820626A2D0");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"7D3D95C85F36EE3E045F4105" = {
+"isa" = "PBXResourcesBuildPhase";
+"files" = ("7DE30B3C795CDA627F75D618");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+};
+"E6EA9A3543CCE44911F24CB0" = {
+"isa" = "PBXBuildFile";
+"fileRef" = "15E04FE0662E6828681BAA94";
+"settings" = {
+"ATTRIBUTES" = ("RemoveHeadersOnCopy");
+};
+};
+"7CF0486C85E795FDED8166E1" = {
+"isa" = "PBXCopyFilesBuildPhase";
+"files" = ("E6EA9A3543CCE44911F24CB0");
+"buildActionMask" = 2147483647;
+"runOnlyForDeploymentPostprocessing" = 0;
+"name" = "Embed App Extensions";
+"dstPath" = "";
+"dstSubfolderSpec" = 13;
+};
+"939D5A128A6437552E4921E9" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisMobile";
+"PRODUCT_BUNDLE_IDENTIFIER" = "local.jarvis.mobile";
+"INFOPLIST_FILE" = "JarvisMobile/Info.plist";
+"GENERATE_INFOPLIST_FILE" = "NO";
+"CODE_SIGN_ENTITLEMENTS" = "JarvisMobile/JarvisMobile.entitlements";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+};
+};
+"03D7200552817425066CBB71" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"PRODUCT_NAME" = "JarvisMobile";
+"PRODUCT_BUNDLE_IDENTIFIER" = "local.jarvis.mobile";
+"INFOPLIST_FILE" = "JarvisMobile/Info.plist";
+"GENERATE_INFOPLIST_FILE" = "NO";
+"CODE_SIGN_ENTITLEMENTS" = "JarvisMobile/JarvisMobile.entitlements";
+"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+};
+};
+"E73D4958C56641F9522E4F16" = {
+"isa" = "XCConfigurationList";
+"buildConfigurations" = ("939D5A128A6437552E4921E9", "03D7200552817425066CBB71");
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+};
+"5FB4275D1E50CE274BBE1EEF" = {
+"isa" = "PBXNativeTarget";
+"name" = "JarvisMobile";
+"productName" = "JarvisMobile";
+"productReference" = "D2ABB7EF509318B27A05017D";
+"productType" = "com.apple.product-type.application";
+"buildConfigurationList" = "E73D4958C56641F9522E4F16";
+"buildRules" = ();
+"dependencies" = ("C10AB1B4357B15D5E2DB73A5", "FCB6FFA423432EBAEC3C3928");
+"buildPhases" = ("CA6C8F7CCFCCB320B57335D7", "29689E06545637FCD679CC0A", "7D3D95C85F36EE3E045F4105", "7CF0486C85E795FDED8166E1");
+};
+"ECF2B0E9511D497A619958E6" = {
+"isa" = "PBXGroup";
+"name" = "Products";
+"children" = ("AA8CF133CE8DFC78EE6138D2", "15E04FE0662E6828681BAA94", "D2ABB7EF509318B27A05017D");
+"sourceTree" = "<group>";
+};
+"DB1AB3A848596EF210CD578C" = {
+"isa" = "PBXGroup";
+"name" = "Project";
+"children" = ("8178E9099A469EC46E9E9AFE", "D7BEB3FA7E344F450B53F396", "4BA716ACF05D2E2976C2A1C2", "ECF2B0E9511D497A619958E6");
+"sourceTree" = "<group>";
+};
+"BFD315016DE16320F7E2120C" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+"buildSettings" = {
+"SDKROOT" = "iphoneos";
+"IPHONEOS_DEPLOYMENT_TARGET" = "18.0";
+"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+"TARGETED_DEVICE_FAMILY" = "1";
+"SUPPORTS_MACCATALYST" = "NO";
+"SWIFT_VERSION" = "5.0";
+"CLANG_ENABLE_MODULES" = "YES";
+"ALWAYS_SEARCH_USER_PATHS" = "NO";
+"MARKETING_VERSION" = "1.03";
+"CURRENT_PROJECT_VERSION" = "72";
+"CODE_SIGN_STYLE" = "Automatic";
+"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = "YES";
+"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+"APS_ENVIRONMENT" = "development";
+"ONLY_ACTIVE_ARCH" = "YES";
+"DEBUG_INFORMATION_FORMAT" = "dwarf";
+};
+};
+"1D8C0C6B1D22EA8C7669B263" = {
+"isa" = "XCBuildConfiguration";
+"name" = "Release";
+"buildSettings" = {
+"SDKROOT" = "iphoneos";
+"IPHONEOS_DEPLOYMENT_TARGET" = "18.0";
+"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+"TARGETED_DEVICE_FAMILY" = "1";
+"SUPPORTS_MACCATALYST" = "NO";
+"SWIFT_VERSION" = "5.0";
+"CLANG_ENABLE_MODULES" = "YES";
+"ALWAYS_SEARCH_USER_PATHS" = "NO";
+"MARKETING_VERSION" = "1.03";
+"CURRENT_PROJECT_VERSION" = "72";
+"CODE_SIGN_STYLE" = "Automatic";
+"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = "YES";
+"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "";
+"APS_ENVIRONMENT" = "production";
+"ONLY_ACTIVE_ARCH" = "NO";
+"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+};
+};
+"0BFD463E24BC11F156FB7478" = {
+"isa" = "XCConfigurationList";
+"buildConfigurations" = ("BFD315016DE16320F7E2120C", "1D8C0C6B1D22EA8C7669B263");
+"defaultConfigurationIsVisible" = 0;
+"defaultConfigurationName" = "Release";
+};
+"DC76E9F0C0006E8F919E0C51" = {
+"isa" = "PBXProject";
+"compatibilityVersion" = "Xcode 14.0";
+"developmentRegion" = "zh-Hans";
+"knownRegions" = ("zh-Hans", "en", "Base");
+"mainGroup" = "DB1AB3A848596EF210CD578C";
+"productRefGroup" = "ECF2B0E9511D497A619958E6";
+"targets" = ("5FB4275D1E50CE274BBE1EEF", "EE3303FD96A8EF8A9A84714B", "1F7D4FE87D0B7BCACD5CA0F1");
+"buildConfigurationList" = "0BFD463E24BC11F156FB7478";
+"attributes" = {
+"BuildIndependentTargetsInParallel" = "YES";
+};
+};
+};
+"rootObject" = "DC76E9F0C0006E8F919E0C51";
+}

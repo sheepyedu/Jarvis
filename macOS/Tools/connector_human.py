@@ -243,6 +243,24 @@ PAGES = {
         "解析所选 ZIP 中的帖子、回复、点赞与书签（具体条目以存档内容为准）。记录保存在本机，开启 AI 整理后按需交给所选模型处理；之后调整勾选类别会保留此前已导入的记录。|Imports posts, replies, likes and bookmarks included in the selected ZIP. Records stay on your Mac and are sent to your chosen model only when AI review is enabled; changing categories keeps previously imported records.",
         "导入完成后回到「连接器 → X」查看已同步条目数与时间。需要更新时，重新从 X 下载最新 ZIP 存档并再次导入即可。|Return to Connectors → X to check the imported count and timestamp. Download a fresh ZIP from X whenever you want to refresh.",
     ),
+    "jarvis-pulse": page(
+        "Jarvis Pulse 是运行在 Apple Watch 上的独立抗打断人声录音与待办伴侣。手表端实时分辨环境噪声与人类交流声音，自动丢弃纯噪音，只把完整的人声交流片段按时间命名同步至 iCloud Drive，由 Mac 版 Jarvis 经 Astra 6.3 还原精确时间线逐字稿并双向同步待办。|Jarvis Pulse is the standalone Apple Watch speech-filtered recorder and to-do companion. On the watch it separates human conversation from ambient noise, drops pure noise automatically, syncs complete time-named dialogue clips over iCloud Drive, and syncs to-dos both ways with Jarvis on Mac.",
+        [
+            at("Apple Watch 的 Jarvis Pulse 里", "In Jarvis Pulse on Apple Watch", "确认手表与 Mac 登录同一 Apple 账号并开启 iCloud 云盘同步，打开 Jarvis Pulse 并允许麦克风权限。|check that your Apple Watch and Mac share the same Apple Account with iCloud Drive enabled, then open Jarvis Pulse and allow microphone access."),
+            settings("点 Apple 账号 → iCloud → 云盘，开启「同步此 Mac」，确保 Mac 能读取 Jarvis Pulse 的共享 iCloud 容器。|select your Apple Account → iCloud → Drive and enable Sync this Mac so macOS syncs the Jarvis Pulse iCloud container."),
+            finder("打开「iCloud 云盘 → Jarvis Pulse → Recordings」，确认手表完成交流后已自动生成按日期和时间命名的人声片段。|open iCloud Drive → Jarvis Pulse → Recordings and verify that time-named speech clips appear after a conversation."),
+            app("按下方说明检查 Codex 账号，再打开「连接器 → Jarvis Pulse」。核对自动发现的 iCloud 目录、人声片段数量与待办双向同步状态。|check Codex sign-in as described below, then open Connectors → Jarvis Pulse. Review the detected iCloud folder, clip count, and 2-way to-do sync status."),
+            app("核对默认目录无误后点「连接录音」，或在弹窗中选择「连接并听取」；也可点「立即同步待办」立即向手表推送最新非私密待办。|click Connect recordings once the folder looks right, then choose Connect and listen; click Sync to-dos now to push your latest non-private to-dos to the watch."),
+            app("点「逐字稿」核对按真实交流时间线还原的对话记录，点「原始录音」可抽查已过滤后的交流音频。|click Transcripts to inspect timeline-accurate dialogue logs, or Originals to audition the kept speech clips."),
+        ],
+        [
+            app("点「设置 → 智能体接入」，确认已登录具备 Astra 6.3 原生音频权限的 Codex 账号。|open Settings → Agent setup and confirm Codex is signed in with Astra 6.3 audio access."),
+            at(" macOS 的文件访问弹窗里", "In the macOS file access prompt", "核对 Jarvis 申请的 Jarvis Pulse iCloud 目录并点「允许」。音频发送与记忆读写会分别确认。|review the Jarvis Pulse iCloud folder requested by Jarvis and click Allow. Audio upload and memory access are confirmed separately."),
+            app("请确认有权处理这些录音。手表待办双向同步默认排除私密待办，可在「连接器 → Jarvis Pulse」或「设置 → 通用」中按需开关。|confirm permission to process these recordings. Watch to-do sync excludes private to-dos by default and can be toggled in Connectors → Jarvis Pulse or Settings → General."),
+        ],
+        "仅读取 Jarvis Pulse 的 iCloud Drive 共享容器（Recordings 人声交流片段与 Todos 待办快照）。端侧已剔除环境静音与噪音，显著减少音频处理量。关闭「用于 Jarvis」会停止继续发送新片段，已保存的本地原件、逐字稿与记忆会保留。|Reads only the Jarvis Pulse iCloud Drive container (Recordings speech clips and Todos snapshots). On-watch noise filtering trims ambient noise before upload. Turning off Use in Jarvis stops new processing while preserving local originals, transcripts and memories.",
+        "在连接器卡片查看已听取片段数、端侧噪音过滤节省比例以及待办同步状态；若手表刚录完还在上传，稍后点击「立即同步」即可。|Check processed clips, on-watch noise savings, and to-do sync status on the card; if a clip is still uploading from the watch, click Sync now shortly after.",
+    ),
     "just-press-record": page(
         "Jarvis 将所选目录中的录音分段交给 Astra 6.3 生成带时间的逐字稿。授权完整记忆访问后，录音服务可以独立核对人名和项目，并根据录音新增或修订记忆。|Jarvis sends clips from the selected folder to Astra 6.3 to create timestamped transcripts. With full memory access, the recording service can look up names and projects and add or update memories independently.",
         [
@@ -349,9 +367,9 @@ PAGES = {
     "codex-remote": page(
         "通过 SSH 增量同步远程服务器上的 Codex 对话纯文本，附件与大文件仅保存远端位置引用，断网后仍可在本机搜索和参与整理。|Incrementally sync plain-text Codex conversations from remote SSH servers while keeping attachments and large files as remote references for offline search and reviews.",
         [
-            app("先在「设置 → 远程服务器」导入 SSH 别名或填写主机信息，核对主机指纹，填写 CODEX_HOME，开启「允许通过 SSH 连接此服务器」并保存。|open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint, set CODEX_HOME, enable Allow SSH connections to this host and save."),
-            app("打开「连接器 → 远程 Codex」，找到对应服务器并确认远端 Codex 数据目录（默认 `~/.codex`，或填写自定义路径如 `/data/dev/codex-profile`）。|open Connectors → Remote Codex, find the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`)."),
-            app("点服务器旁的「探测」启用此来源并核对目录，确认无误后点「同步」。启用本地隐私过滤器时，内容会先经过滤再入库。|click Probe next to the host to enable this source and check the directory, then click Sync. When the local privacy filter is enabled, content is filtered before storage."),
+            app("先在「设置 → 远程服务器」导入 SSH 别名或填写主机信息，核对主机指纹并开启「同步远程 Codex」。|open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint and enable Sync remote Codex."),
+            app("打开「连接器 → 远程 Codex」，选择服务器并确认远端 Codex 数据目录（默认 `~/.codex`，或填写自定义路径如 `/data/dev/codex-profile`）。|open Connectors → Remote Codex, select the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`)."),
+            app("点「探测目录」核对解析出的路径和可读会话数，确认无误后点「立即同步」。启用本地隐私过滤器时，内容会先经过滤再入库。|click Probe folder to verify the resolved directory and readable session count, then click Sync now. When the local privacy filter is enabled, content is filtered before storage."),
             app("回到首页，按项目名、日期或讨论内容检索远程对话。需要查看远端文件时再按需点击获取。|return to Home and search remote discussions by project, date or topic. Fetch referenced remote files only when you explicitly request them."),
         ],
         [
@@ -399,7 +417,7 @@ def render(key, name, locale):
         "## 读取范围" if zh else "## Access and limits", text(scope),
         "## 确认结果" if zh else "## Verification",
     ]
-    if key not in {"jarvis", "zoom", "just-press-record", "x", "antigravity"}:
+    if key not in {"jarvis", "zoom", "just-press-record", "jarvis-pulse", "x", "antigravity"}:
         sections.append(text(STATUS))
     sections.append(text(check))
     if key=="notion":

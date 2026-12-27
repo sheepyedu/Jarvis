@@ -47,3 +47,7 @@ auth.json
 *.mov
 *.mp4
 *.xcuserdatad/
+
+ios/Tools/NavigationUITests/results/
+watchOS/Signing.xcconfig
+watchOS/Signing.local.xcconfig

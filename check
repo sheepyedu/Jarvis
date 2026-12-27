@@ -150,6 +150,20 @@ def build(tmp, env):
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
 
 
+def mobile_relay(tmp, env):
+    # The SSH packaging test creates a mock key beside tests/. Keep it in scratch
+    # and exercise exactly the server that the Mac installer will ship.
+    relay = tmp / "relay"
+    for folder in ("tests", "cloudflare/src"):
+        shutil.copytree(ROOT / "relay" / folder, relay / folder)
+    server = MAC / "Resources/JarvisRelay"
+    for item in server.iterdir():
+        if item.is_symlink() or item.read_bytes() != (ROOT / "relay/server" / item.name).read_bytes():
+            raise OSError(f"Stale or invalid bundled relay file: {item.name}")
+    shutil.copytree(server, relay / "server")
+    run("node", "--test", *sorted((relay / "tests").glob("*.test.mjs")), cwd=relay, env=env)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -180,12 +194,20 @@ def main():
                     return 1
             env["CLANG_MODULE_CACHE_PATH"] = env["SWIFT_MODULECACHE_PATH"] = str(tmp / "modules")
 
-        def script(name, *argv):
-            return lambda: run("bash", TOOLS / name, *argv, env=env)
+        node = shutil.which("node")
+        mobile_env = env.copy()
+        if node:
+            # Expose only Node to the mobile checks, keeping the isolated PATH elsewhere.
+            tools = tmp / "mobile-bin"
+            tools.mkdir()
+            (tools / "node").symlink_to(Path(node).resolve())
+            mobile_env["PATH"] += os.pathsep + str(tools)
 
-        # Voice and remote integration tests compile Swift and use the locked
-        # Python runtime. CI provisions both in the build job. Keep them in
-        # the default local run when both Python and Swift are selected.
+        def script(name, *argv):
+            return lambda: run("bash", TOOLS / name, *argv, env=mobile_env if name == "check-mobile-gateway.sh" else env)
+
+        # The build job has both the locked Python environment and Xcode.
+        # Keep these suites in a combined local run as well.
         integration = "swift" if {"python", "swift"} <= selected else "build"
         steps = [
             (
@@ -211,10 +233,18 @@ def main():
             ("gui", "tour", script("check-first-use-tour.sh", tmp / "tour")),
             ("build", "debug", lambda: build(tmp, env)),
             (integration, "voice", script("check-voice.sh")),
+            (integration, "watch", lambda: run("bash", ROOT / "watchOS/Tools/check-watch.sh", env=env)),
+            ("swift", "iOS core", lambda: run("xcrun", "swift", "test", "-j", "3", "--package-path",
+                  ROOT / "ios/Packages/JarvisMobileCore", "--scratch-path", tmp / "ios-core", env=env)),
+            ("swift", "mobile gateway", script("check-mobile-gateway.sh")),
+            ("python", "mobile relay", lambda: mobile_relay(tmp, mobile_env)),
         ]
         for suite, name, action in steps:
             if "all" not in selected and suite not in selected:
                 results.append(("SKIP", name, "not selected"))
+                continue
+            if name == "mobile relay" and not node:
+                results.append(("SKIP", name, "Node.js not installed"))
                 continue
             print(f"\nRUN  {name}", flush=True)
             start = time.monotonic()
