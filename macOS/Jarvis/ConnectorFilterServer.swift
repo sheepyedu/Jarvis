@@ -7,7 +7,7 @@ import Network
 struct ConnectorFilterConfig: Codable, Equatable, Sendable {
     static let sources = [
         "gmail", "notion", "feishu", "wecom", "messages", "whatsapp", "browser", "github", "x", "codex",
-        "codex-remote", "just-press-record", "imap", "eml", "calendar", "usage", "zoom",
+        "codex-remote", "jarvis-pulse", "just-press-record", "imap", "eml", "calendar", "usage", "zoom",
         "tencent-meeting", "claude", "antigravity", "orca",
     ]
     var enabled = false

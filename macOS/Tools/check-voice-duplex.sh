@@ -9,12 +9,7 @@ area="$(mktemp -d "${TMPDIR:-/tmp}/JarvisBargeIn.XXXXXXXX")"
 trap 'rm -rf "$area"' EXIT
 xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos26.0" \
     Jarvis/VoiceAudioEngine.swift Tools/VoiceDuplexChecks.swift -o "$area/check"
-# Supply a directory containing route1_turn1_greeting.wav and route1_input_interrupt.wav.
-samples="${JARVIS_DUPLEX_SAMPLES:-$PWD/../voice-lab/audio-tests}"
-for clip in route1_turn1_greeting.wav route1_input_interrupt.wav; do
-    [[ -f "$samples/$clip" ]] || { echo "Set JARVIS_DUPLEX_SAMPLES to the directory containing $clip" >&2; exit 2; }
-done
-args=("$samples")
+args=("$PWD/../voice-lab/audio-tests")
 for source in ../voice-lab/route2-open/models/sherpa-onnx-sense-voice-*/test_wavs/zh.wav; do
     [ -f "$source" ] || continue
     afconvert -f WAVE -d LEI16@24000 "$source" "$area/zh.wav"

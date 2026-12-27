@@ -63,7 +63,8 @@ struct ChatFilePreview: View {
             }
             Group {
                 if let officeURL { ChatOfficePreview(url:officeURL) }
-                else if let mediaURL {ChatMediaPlayer(url:mediaURL,image:file.image,en:en,remote:remote,remoteImageData:remoteImage)}
+                else if let mediaURL {ChatMediaPlayer(url:mediaURL,image:file.image,en:en,remote:remote,remoteImageData:remoteImage,
+                    localSource:{file.regular(in:root)})}
                 else if let document { ChatPDF(document:document) }
                 else if let slice, slice.count > 1 {
                     VStack(spacing: 10) {

@@ -584,6 +584,19 @@ guide(
 )
 
 guide(
+    "jarvis-pulse", "Jarvis Pulse|Jarvis Pulse",
+    "从 Apple Watch 独立端 Jarvis Pulse 的 iCloud 容器同步已过滤噪音的人声交流片段与双向待办，通过 Astra 6.3 原生听取并按精确交流时间线加入整理。|Sync on-watch speech-filtered dialogue clips and 2-way to-dos from Jarvis Pulse via iCloud Drive, transcribe natively with Astra 6.3, and restore exact wall-clock timelines in Dreaming.",
+    "打开连接器。|Open the connector.",
+    "需允许读取 Jarvis Pulse 的 iCloud Drive 共享目录，并同意以本人的 Codex 账号向 Astra 6.3 发送人声片段与衔接文字，可能消耗额度。手表待办同步默认不含私密待办，无需提供 Apple 密码。|Allow access to the Jarvis Pulse iCloud Drive folder and sending kept dialogue clips to Astra 6.3 via your Codex account. Usage may apply. Watch to-do sync excludes private items by default and never asks for your Apple password.",
+    "手表端自动过滤环境噪音、商场喧哗与背景媒体，按完整交流过程封存时间命名片段及精确时间线 sidecar。默认每 20 分钟检查，关闭「用于 Jarvis」可停止后续发送，原件、逐字稿与记忆会保留。|On-watch filtering removes ambient noise, mall babble and background media, storing complete time-named dialogue clips with exact timeline sidecars. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads while keeping local originals, transcripts and memories.",
+    "jarvis-pulse probe|jarvis-pulse connect --confirm-audio|jarvis-pulse sync",
+    "jarvis-pulse status",
+    "jarvis_connectors/jarvis_pulse/ONBOARDING.md",
+    agent_note="仅在用户同意后绑定。完整记忆访问在 Jarvis 的 Jarvis Pulse 连接器面板中启用，通过应用专用通道操作，不要从命令行重置已有绑定。支持自动读取 .jarvis-audio.json 还原真实交流时间戳并统计端侧过滤省流比例。|Bind only after consent. Enable full memory access in the Jarvis Pulse connector panel. Use the app channel and do not reset an existing grant from the CLI. Automatically reads .jarvis-audio.json sidecars for exact wall-clock timestamps and noise-reduction statistics.",
+    verify="核对完成数、等待数、跳过数、端侧省流统计和逐字稿。跳过的录音不计入成功。无可辨交流时可以为零句。|Check completed, waiting, incomplete, watch filter savings and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.",
+)
+
+guide(
     "just-press-record", "Just Press Record|Just Press Record",
     "从 iCloud 归档录音，通过 Astra 6.3 原生听取对话，按录音时间加入整理。|Archive iCloud audio and send it to Astra 6.3 for native listening. Dreaming uses recording time.",
     "打开连接器。|Open the connector.",

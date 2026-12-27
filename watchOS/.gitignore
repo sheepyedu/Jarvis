@@ -1,0 +1,3 @@
+.build/
+Signing.local.xcconfig
+*.xcuserdata

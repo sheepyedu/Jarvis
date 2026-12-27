@@ -55,6 +55,7 @@ private struct DesktopUI: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var app = JarvisStore()
     @StateObject private var memories = MemoryStore()
+    @State private var mobileBound = false
 
     var body: some Scene {
         Window("Jarvis", id: "desk") {
@@ -101,6 +102,12 @@ private struct DesktopUI: App {
                         SharedDirectory.shared.resume()
                         WorkRecovery.shared.start(app)
                         DreamClock.shared.bind(app: app, memories: memories)
+                        JarvisWatchSync.shared.bind(app: app, memories: memories)
+                        // Reopening the desk must not restart active phone sessions.
+                        if !mobileBound {
+                            MobileGateway.shared.bind(app: app, memories: memories)
+                            mobileBound = true
+                        }
                         #endif
                     #endif
                     #if JARVIS_SANDBOX
@@ -355,6 +362,8 @@ struct RootDesk: View {
                     await Task.detached(priority: .utility) { ConnectorRuntime.upgradeSchedule() }.value
                     if !app.storageProblem {
                         RecordingSync.shared.tick(hub: hub, app: app)
+                        RecordingSync.pulse.tick(hub: hub, app: app)
+                        JarvisWatchSync.shared.tick(app: app, memories: memories)
                         await AdditionalRefresh.shared.tick(hub: hub, app: app)
                         DreamSync.shared.tick(app: app, hub: hub)
                     }

@@ -7,7 +7,7 @@ enum GuideFixtureCheck {
     static func run(in root: URL) throws {
         let fm = FileManager.default
         let allowed = Set([
-            "just-press-record","github","feishu","x","notion","zoom","tencent-meeting","browser","calendar","eml",
+            "jarvis-pulse","just-press-record","github","feishu","x","notion","zoom","tencent-meeting","browser","calendar","eml",
             "imap","messages","whatsapp","gmail","codex","antigravity","claude","orca","usage","jarvis"
         ])
         var count = 0

@@ -136,6 +136,7 @@ struct ConnectorInfo: Identifiable, Sendable {
         .init("gmail", "Gmail", "Gmail", "邮件 · 只读", "Mail · Read only"),
         .init("calendar", "日历", "Calendar", "日程与邀请", "Events & invitations"),
         .init("github", "GitHub", "GitHub", "仓库与评审", "Repositories & reviews"),
+        .init("jarvis-pulse", "Jarvis Pulse", "Jarvis Pulse", "Apple Watch 交流录音与待办 · iCloud", "Apple Watch dialogue audio & to-dos · iCloud"),
         .init("just-press-record", "Just Press Record", "Just Press Record", "iCloud 录音与逐字稿", "iCloud recordings & transcripts"),
         .init("whatsapp", "WhatsApp", "WhatsApp", "本机聊天", "Local chats"),
         .init("messages", "信息", "Messages", "iMessage、短信与 RCS", "iMessage, SMS & RCS"),
@@ -312,7 +313,7 @@ enum ConnectorBridge {
                 atPath: agents.appendingPathComponent("local.jarvis.\(dir).sync.plist").path)
             item.scheduled = !item.paused && (item.legacySchedule || unified.contains(dir) || unified.contains(id))
             switch id {
-            case "just-press-record":
+            case "just-press-record", "jarvis-pulse":
                 let status = statusFile(base.appendingPathComponent("status.json"))
                 item.connected = exists("settings.json")
                 let receipt = RecordingReceipt(status, folder: base)
@@ -702,7 +703,7 @@ final class ConnectorHub: ObservableObject {
 
     func setSelected(_ id: String, _ selected: Bool) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        if id == "just-press-record" {
+        if id == "just-press-record" || id == "jarvis-pulse" {
             let gate = root.appendingPathComponent(id + "/disabled")
             do {
                 if !selected {

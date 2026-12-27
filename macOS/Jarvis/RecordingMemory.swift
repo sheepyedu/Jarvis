@@ -6,6 +6,7 @@ import SQLite3
 @MainActor final class RecordingMemory {
     typealias Object = [String: Any]
     private let app: JarvisStore
+    private let sourceID: String
     private let root: URL
     private let service: MemoryTools
     private let consent: Data
@@ -13,10 +14,11 @@ import SQLite3
     private static let reads: Set<String> = ["memory_catalog", "memory_search", "memory_get", "memory_related"]
     private static let writes = ["memory_create", "memory_update"]
 
-    init(app: JarvisStore) throws {
+    init(app: JarvisStore, sourceID: String = RecordingSync.id) throws {
         self.app = app
+        self.sourceID = sourceID
         let profile = app.home.deletingLastPathComponent().resolvingSymlinksInPath()
-        let root = profile.appendingPathComponent(RecordingSync.id)
+        let root = profile.appendingPathComponent(sourceID)
         self.root = root
         service = MemoryTools(root: profile, includePrivate: true, sources: [], memoryOnly: true)
         let bytes = try LocalConnector.read(root.appendingPathComponent("settings.json"), max: 64 * 1024)
@@ -101,7 +103,7 @@ import SQLite3
     // The model cannot supply a path, choose a different source or invent a timestamp.
     private func pending(_ token: UUID) throws -> (String, Object, String, Date?) {
         // Canonicalize only the trusted profile root at initialization. Keep SQLite NOFOLLOW for all descendants.
-        return try MemoryTools.withCache(root: service.root, file: "just-press-record/events") { db in
+        return try MemoryTools.withCache(root: service.root, file: sourceID + "/events") { db in
             var statement: OpaquePointer?
             let sql = "SELECT q.change,l.id,l.ts FROM memory_queue q JOIN lines l ON q.line=l.id WHERE q.token=?"
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {

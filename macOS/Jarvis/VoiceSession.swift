@@ -171,6 +171,20 @@ private final class VoicePipe: @unchecked Sendable {
     private var settings: VoiceSettings { .shared }
     private var audio = VoiceAudioEngine()
     private var audioTask, watchdog, expiry: Task<Void, Never>?
+    private var routeCheck: Task<Void, Never>?
+    private struct AudioRoute: Equatable {
+        let input, output, defaultInput, defaultOutput: UInt32?
+        @MainActor init(_ settings: VoiceSettings) {
+            input = settings.resolveInputDeviceID()
+            output = settings.resolveOutputDeviceID()
+            // An explicit endpoint can remain online when the system changes
+            // defaults. Reassert that endpoint, even if its ID is unchanged.
+            defaultInput = settings.inputDevices.first { !$0.id.isEmpty && $0.isDefault }?.deviceID
+            defaultOutput = settings.outputDevices.first { !$0.id.isEmpty && $0.isDefault }?.deviceID
+        }
+    }
+    private var currentRoute: AudioRoute?
+    private var waitingForDevice = false
     private var lifetime = Set<AnyCancellable>()
     private var standby: VoicePipe?
     private var audioReady = false, backendReady = false
@@ -201,6 +215,9 @@ private final class VoicePipe: @unchecked Sendable {
     private var queuedText = ""
     private var speakingDone = false
     private var drained = true
+    // The recognizer may revise or abandon an utterance after it stops a
+    // completed answer's audio. It must not own that answer's pending turn.
+    private var interruptedLocalPlayback = false
     // The WebRTC media clock can lead both user and assistant transcript/done.
     // Keep the playback fence separate from the backing task and its text turn.
     private var nativeFenced = false
@@ -296,6 +313,7 @@ private final class VoicePipe: @unchecked Sendable {
 
     deinit {
         expiry?.cancel()
+        routeCheck?.cancel()
         watchdog?.cancel()
         audioTask?.cancel()
         standby?.stop()
@@ -490,6 +508,14 @@ private final class VoicePipe: @unchecked Sendable {
             }
             guard app.chatID == nil || app.pending != app.chatID, app.effectiveHomeAccess == access, app.chatID == origin,
                   app.mode == .chat, app.section == .jarvis else { stop(); return }
+            settings.refreshDevices()
+            if settings.selectedDeviceMissing {
+                // A headset can briefly disappear when switching to a call profile.
+                try? await Task.sleep(for: .milliseconds(500))
+                guard active, session == id, !Task.isCancelled else { return }
+                settings.refreshDevices()
+                guard !settings.selectedDeviceMissing else { endForMissingDevice(); return }
+            }
             statusDetail = app.t("正在启动语音引擎…", "Starting voice engine…")
             beginAudio()
             do { try connect(app, id) }
@@ -519,6 +545,10 @@ private final class VoicePipe: @unchecked Sendable {
         settings.$inputDeviceUID.combineLatest(settings.$outputDeviceUID).dropFirst()
             .debounce(for: .milliseconds(80), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.applyDeviceChange() }.store(in: &guards)
+        // hardwareRevision is published after both device lists are consistent.
+        settings.$hardwareRevision.dropFirst().sink { [weak self] _ in
+            self?.applyDeviceChange()
+        }.store(in: &guards)
         app.modeChanging.sink { [weak self] mode in
             if mode != .chat { self?.stop() }
         }.store(in: &guards)
@@ -645,7 +675,7 @@ private final class VoicePipe: @unchecked Sendable {
         let capacity = rate * 3 // 1.5 seconds of mono Int16
         audio.onCapturePCM = { [weak self] pcm, level in
             Task { @MainActor [weak self] in
-                guard let self, session == id, active, !muted else { return }
+                guard let self, session == id, active, !muted, !waitingForDevice else { return }
                 micLevel = level
                 if backendReady && audioReady {
                     pipe?.mic(pcm)
@@ -672,11 +702,12 @@ private final class VoicePipe: @unchecked Sendable {
                 if let self, active, session == id { failConnection("audio", detail: error) }
             }
         }
-        let input = settings.resolveInputDeviceID(), output = settings.resolveOutputDeviceID()
+        let route = AudioRoute(settings)
+        currentRoute = route
         audioTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             do {
-                try await audio.startAsync(inputRate: Double(rate), inputDevice: input, outputDevice: output)
+                try await audio.startAsync(inputRate: Double(rate), inputDevice: route.input, outputDevice: route.output)
                 guard let self, session == id, active, !Task.isCancelled else { audio.stopAsync(); return }
                 audioReady = true
                 audio.muteAsync(muted)
@@ -701,8 +732,39 @@ private final class VoicePipe: @unchecked Sendable {
     }
 
     func applyDeviceChange() {
-        guard active, audioTask != nil else { return }
-        audio.reconfigureAsync(inputDevice: settings.resolveInputDeviceID(), outputDevice: settings.resolveOutputDeviceID())
+        guard active, audioTask != nil, settings.devicesLoaded else { return }
+        if settings.selectedDeviceMissing {
+            guard !waitingForDevice else { return }
+            waitingForDevice = true
+            pendingPCM = Data()
+            micLevel = 0
+            audio.suspendForRouteChange()
+            let owner = session
+            routeCheck = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, let self, active, session == owner, waitingForDevice else { return }
+                settings.refreshDevices()
+                if settings.selectedDeviceMissing { endForMissingDevice() }
+                else { applyDeviceChange() }
+            }
+            return
+        }
+        let route = AudioRoute(settings)
+        guard waitingForDevice || currentRoute != route else { return }
+        routeCheck?.cancel()
+        waitingForDevice = false
+        currentRoute = route
+        audio.reconfigureAsync(inputDevice: route.input, outputDevice: route.output)
+    }
+
+    private func endForMissingDevice() {
+        guard let app = store else { stop(); return }
+        let message = app.t("所选音频设备已断开。请重新连接设备，或在语音设置中选择其他设备。",
+                            "The selected audio device disconnected. Reconnect it or choose another device in Voice settings.")
+        stop()
+        phase = .error(message)
+        statusDetail = message
+        app.flash(message)
     }
 
     func toggleMute() {
@@ -712,6 +774,7 @@ private final class VoicePipe: @unchecked Sendable {
         if muted {
             pendingPCM = Data()
             nativeHeard = false
+            interruptedLocalPlayback = false
             micLevel = 0
             liveUserTranscript = ""
             pipe?.send(["op": "mute"])
@@ -766,27 +829,36 @@ private final class VoicePipe: @unchecked Sendable {
             nativeFenced = false
         case "partial":
             guard !muted else { return }
-            liveUserTranscript = text
+            if activeEngine == .local, stream != nil, let source = event["playback_id"] as? String,
+               source != turn.uuidString { return }
+            if text.isEmpty { interruptedLocalPlayback = false }
             if activeEngine == .local, phase == .speaking, reply != nil,
                !Self.isNoiseOnly(text), Self.meaningfulLength(text) >= 2 {
-                // Answer is already complete; gently hush TTS playback when user speaks a real follow-up.
-                audio.flushAsync()
-                aiLevel = 0
-                pipe?.send(["op": "cancel", "id": turn.uuidString])
-                pipe?.send(["op": "playback", "active": false])
-                drained = true
-                speakingDone = true
+                finishLocalPlayback()
+                interruptedLocalPlayback = true
             }
+            liveUserTranscript = text
         case "final":
             guard !muted else { return }
             let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if activeEngine == .local, event["interruption"] as? Bool == true, Self.isStopCommand(cleaned),
+               let source = event["playback_id"] as? String, source != turn.uuidString, stream != nil { return }
+            let hadCutPlayback = interruptedLocalPlayback
+            interruptedLocalPlayback = false
+            if activeEngine == .local, event["interruption"] as? Bool == true, Self.isStopCommand(cleaned),
+               stream == nil && drained {
+                // A spoken stop belongs to the answer that was playing when
+                // speech started. It is never a question for a newer turn.
+                liveUserTranscript = ""
+                return
+            }
             if Self.isNoiseOnly(cleaned) {
                 liveUserTranscript = ""
                 return
             }
-            if activeEngine == .local, Self.isStopCommand(cleaned), (stream != nil || !drained) {
+            if activeEngine == .local, Self.isStopCommand(cleaned), (stream != nil || !drained || hadCutPlayback) {
                 liveUserTranscript = ""
-                bargeIn()
+                if stream != nil || !drained { bargeIn() }
                 return
             }
             if activeEngine == .local, stream != nil {
@@ -795,13 +867,7 @@ private final class VoicePipe: @unchecked Sendable {
                     // Prefer native Codex turn/steer instead of hard-killing an active turn.
                     steerLocal(cleaned, app)
                 } else {
-                    audio.flushAsync()
-                    aiLevel = 0
-                    pipe?.send(["op": "cancel", "id": turn.uuidString])
-                    pipe?.send(["op": "playback", "active": false])
-                    drained = true
-                    speakingDone = true
-                    endTurn(interrupted: false)
+                    finishLocalPlayback()
                     liveUserTranscript = cleaned
                     runLocal(cleaned, app)
                 }
@@ -817,7 +883,7 @@ private final class VoicePipe: @unchecked Sendable {
                 codex(method, params, event["id"], app)
             }
         case "pcm":
-            guard !nativeFenced else { return }
+            guard !nativeFenced, !waitingForDevice else { return }
             guard activeEngine == .codex || event["id"] as? String == turn.uuidString,
                   let encoded = event["pcm"] as? String, let data = Data(base64Encoded: encoded), !data.isEmpty else { return }
             if activeEngine == .codex && stream == nil {
@@ -832,7 +898,7 @@ private final class VoicePipe: @unchecked Sendable {
             speakingDone = false
             drained = false
             phase = .speaking
-            if wasDrained { pipe?.send(["op": "playback", "active": true]) }
+            if wasDrained { pipe?.send(["op": "playback", "active": true, "id": turn.uuidString]) }
             audio.enqueuePlayback(pcm24kMono16: data)
         case "finished":
             guard !nativeFenced else { return }
@@ -841,6 +907,19 @@ private final class VoicePipe: @unchecked Sendable {
             maybeFinish()
         default: break
         }
+    }
+
+    // Flushing invalidates the player's drain callback, and cancelling the
+    // synthesizer can suppress its "finished" event. Seal the *completed*
+    // answer here, before handling any follow-up. Its old PCM/finish IDs
+    // become stale even if the new ASR turn never emits a final transcript.
+    private func finishLocalPlayback() {
+        guard activeEngine == .local, stream != nil, reply != nil else { return }
+        audio.flushAsync()
+        aiLevel = 0
+        pipe?.send(["op": "cancel", "id": turn.uuidString])
+        pipe?.send(["op": "playback", "active": false])
+        endTurn(interrupted: false)
     }
 
     private func beginTurn(_ app: JarvisStore, assistantText: String = "") {
@@ -911,9 +990,11 @@ private final class VoicePipe: @unchecked Sendable {
         "嗯", "呃", "啊", "哦", "额", "唔", "哼", "哈", "咳", "诶", "哎", "唉", "哇",
         "uh", "um", "ah", "oh", "hm", "hmm", "er", "eh", "mm"
     ]
-    private static let stopCommands: Set<String> = [
-        "停", "停下", "停一下", "暂停", "别说了", "先别说了", "打住", "stop", "holdon"
-    ]
+    private static let stopCommands: Set<String> = {
+        let zh = ["停", "停下", "停一下", "停止", "等等", "等一下", "等一等", "暂停", "别说了", "先别说了", "打住", "先停一下"]
+        let en = ["stop", "holdon", "cancel"]
+        return Set(zh + zh.map { "请" + $0 } + en + en.map { "please" + $0 })
+    }()
 
     private static func normalizedSpeech(_ text: String) -> String {
         let stripped = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1069,10 +1150,14 @@ private final class VoicePipe: @unchecked Sendable {
 
     private var nativeTaskRunning: Bool { delegated || backendID != nil || !inFlightTools.isEmpty }
 
-    private func hushNative(fromBridge: Bool) {
+    private func hushNative(fromBridge: Bool, mediaTurnID: String? = nil) {
         guard active, activeEngine == .codex, !nativeFenced else { return }
         nativeFenced = true
-        if !fromBridge { pipe?.send(["op": "hush"]) }
+        if !fromBridge {
+            var request: Object = ["op": "hush"]
+            if let mediaTurnID { request["mediaTurnId"] = mediaTurnID }
+            pipe?.send(request)
+        }
         audio.flushAsync()
         aiLevel = 0
         drained = true
@@ -1099,7 +1184,10 @@ private final class VoicePipe: @unchecked Sendable {
                    done || Self.meaningfulLength(utterance) >= 2 || Self.isStopCommand(utterance) {
                     // Quiet speech may be recognized remotely below the local threshold.
                     // Never flush a new reply already playing after an acoustic interruption.
-                    if !nativeCut && !drained { hushNative(fromBridge: false) }
+                    if !nativeCut && !drained {
+                        // Empty ID means explicit stop; omitted ID is reserved for legacy transports.
+                        hushNative(fromBridge: false, mediaTurnID: Self.isStopCommand(utterance) ? "" : params["mediaTurnId"] as? String)
+                    }
                     if !nativeTaskRunning && !(done && Self.isStopCommand(utterance)) {
                         let partial = liveUserTranscript
                         if !transcriptDone && params["mediaTurnId"] == nil { interruptedPartial = liveAssistantText }
@@ -1113,7 +1201,7 @@ private final class VoicePipe: @unchecked Sendable {
                     if Self.isStopCommand(part) && (stream != nil || !liveUserTranscript.isEmpty) {
                         liveUserTranscript = ""
                         if nativeTaskRunning {
-                            if !nativeCut { hushNative(fromBridge: false) }
+                            if !nativeCut { hushNative(fromBridge: false, mediaTurnID: "") }
                         } else if stream != nil {
                             bargeIn()
                         }
@@ -1331,6 +1419,7 @@ private final class VoicePipe: @unchecked Sendable {
     }
 
     private func endTurn(interrupted: Bool, cancelWork: Bool = false) {
+        interruptedLocalPlayback = false
         let current = stream
         stream = nil
         turn = UUID()
@@ -1404,8 +1493,11 @@ private final class VoicePipe: @unchecked Sendable {
         if !interrupted, active, activeEngine == .local, let app = store,
            let followUp = pendingFollowUp, !followUp.isEmpty {
             pendingFollowUp = nil
+            let owner = session
+            let expectedTurn = turn
             Task { @MainActor [weak self, weak app] in
-                guard let self, let app, self.active, self.stream == nil else { return }
+                guard let self, let app, self.active, self.session == owner, self.turn == expectedTurn,
+                      self.authorized, self.stream == nil else { return }
                 self.liveUserTranscript = followUp
                 self.runLocal(followUp, app)
             }
@@ -1469,6 +1561,10 @@ private final class VoicePipe: @unchecked Sendable {
 
     private func endMedia() {
         active = false
+        routeCheck?.cancel()
+        routeCheck = nil
+        waitingForDevice = false
+        currentRoute = nil
         startup?.cancel()
         audioTask?.cancel()
         audioTask = nil
@@ -1598,6 +1694,15 @@ private final class VoicePipe: @unchecked Sendable {
     func finishFixturePlayback() { drained = true; maybeFinish() }
     #endif
     #if JARVIS_VOICE_CHECKS
+    static func fixtureStopCommand(_ text: String) -> Bool { isStopCommand(text) }
+    func observeFixtureDevices() {
+        // Enable only the observer. There is no audio graph in this fixture.
+        audioTask = Task {}
+    }
+    var fixtureWaitingForDevice: Bool { waitingForDevice }
+    var fixtureRouteIDs: [UInt32?] {
+        [currentRoute?.input, currentRoute?.output, currentRoute?.defaultInput, currentRoute?.defaultOutput]
+    }
     var fixtureTurn: String { turn.uuidString }
     var fixtureReplyReady: Bool { reply != nil }
     #endif

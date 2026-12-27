@@ -16,7 +16,7 @@ enum VoiceEngineKind: String, CaseIterable, Codable, Sendable, Identifiable {
 
     func summary(_ en: Bool) -> String {
         switch self {
-        case .codex: return en ? "Talk naturally and interrupt at any time." : "自然对话，随时打断。"
+        case .codex: return en ? "Talk naturally and interrupt a spoken reply." : "自然对话，支持在播报时插话。"
         case .local: return en ? "Offline speech recognition and synthesis on your Mac." : "在 Mac 上离线识别和合成语音。"
         }
     }
@@ -146,7 +146,8 @@ private enum VoiceHardware {
         let devices = ids.compactMap { id -> VoiceAudioDevice? in
             guard hasChannels(id, scope: scope),
                   let uid = string(id, kAudioDevicePropertyDeviceUID), !uid.isEmpty,
-                  let name = string(id, kAudioObjectPropertyName) else { return nil }
+                  let name = string(id, kAudioObjectPropertyName),
+                  !name.hasPrefix("CADefaultDeviceAggregate-") else { return nil }
             return VoiceAudioDevice(id: uid, deviceID: id, name: name, isDefault: id == current)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let label = JarvisLanguage.text("跟随系统默认", "System Default")
@@ -205,6 +206,13 @@ final class VoiceSettings: ObservableObject {
 
     @Published var inputDevices: [VoiceAudioDevice] = []
     @Published var outputDevices: [VoiceAudioDevice] = []
+    @Published private(set) var devicesLoaded = false
+    // Publish a single revision only after both input and output have been enumerated.
+    @Published private(set) var hardwareRevision: UInt64 = 0
+    var selectedDeviceMissing: Bool {
+        (!inputDeviceUID.isEmpty && resolveInputDeviceID() == nil)
+            || (!outputDeviceUID.isEmpty && resolveOutputDeviceID() == nil)
+    }
     @Published var micPermission: VoiceMicPermission = .current
     // thread/realtime/listVoices returns separate v1, v2 and v3 catalogs.
     @Published var availableCodexVoices = [
@@ -259,14 +267,23 @@ final class VoiceSettings: ObservableObject {
 
     func refreshDevices() {
         #if JARVIS_SANDBOX
-        inputDevices = [.init(id: "fixture-mic", deviceID: 1, name: "Sandbox Microphone", isDefault: true)]
-        outputDevices = [.init(id: "fixture-out", deviceID: 2, name: "Sandbox Speaker", isDefault: true)]
+        applyDevices(inputs: [.init(id:"fixture-mic",deviceID:1,name:"Sandbox Microphone",isDefault:true)],
+                     outputs: [.init(id:"fixture-out",deviceID:2,name:"Sandbox Speaker",isDefault:true)])
         #else
         let ids = VoiceHardware.all()
-        inputDevices = VoiceHardware.devices(ids, input: true)
-        outputDevices = VoiceHardware.devices(ids, input: false)
+        applyDevices(inputs: VoiceHardware.devices(ids, input: true),
+                     outputs: VoiceHardware.devices(ids, input: false))
         #endif
-        micPermission = .current
+        let permission = VoiceMicPermission.current
+        if micPermission != permission { micPermission = permission }
+    }
+
+    func applyDevices(inputs: [VoiceAudioDevice], outputs: [VoiceAudioDevice]) {
+        guard !devicesLoaded || inputDevices != inputs || outputDevices != outputs else { return }
+        if inputDevices != inputs { inputDevices = inputs }
+        if outputDevices != outputs { outputDevices = outputs }
+        if !devicesLoaded { devicesLoaded = true }
+        hardwareRevision &+= 1
     }
 
     #if JARVIS_SANDBOX

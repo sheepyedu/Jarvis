@@ -25,6 +25,7 @@ DESCRIPTOR = {
     "title": NAME,
     "members": [
         *SOURCES,
+        "jarvis-pulse",
         "just-press-record",
         "gmail",
         "imap",

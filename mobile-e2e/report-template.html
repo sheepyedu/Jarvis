@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis Mobile · End-to-end verification</title>
+<style>
+:root{color-scheme:light;--ink:#172c33;--sub:#506670;--line:#dbe5e4;--paper:#f2f5f3;--green:#00694e;--teal:#19ba94;--blue:#275184}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.56 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1140px,94%);margin:auto;padding:28px 0 46px}
+header{position:relative;isolation:isolate;overflow:hidden;background:#102f37;border-radius:23px;color:#fff;padding:clamp(22px,4vw,48px)}
+header svg{position:absolute;inset:auto -70px -15px auto;width:58%;z-index:-1;opacity:.58}
+.topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.kicker,small{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase}
+.kicker{color:#a6e5d5}
+.pill{font-weight:700;border:1px solid #45ba9e;color:#94f5d4;background:#16453f;padding:4px 15px;border-radius:30px;letter-spacing:.08em}
+.FAIL .pill{background:#5b2734;color:#ffc5c4;border-color:#ef8b86}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.035em}
+h1{font-size:clamp(32px,5vw,61px);font-weight:660;margin-top:35px}
+header p{margin:11px 0 0;color:#cce0e1;max-width:600px;font-size:16px}
+h2{font-size:25px;margin-bottom:16px}h3{font-size:19px;margin:21px 0 10px}
+section,.card{background:white;border:1px solid var(--line);border-radius:17px;padding:clamp(16px,2.5vw,28px);min-width:0;margin-top:16px}
+.cards,.pair{display:grid;gap:16px}.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.pair{grid-template-columns:1.2fr 1fr}
+.card{color:var(--sub);line-height:1.3}.card strong{display:block;margin:10px 0 6px;font-size:clamp(28px,3.6vw,45px);font-weight:640;color:var(--ink);letter-spacing:-.055em}
+.card strong span{font-size:54%;letter-spacing:-.02em;color:var(--sub)}
+.card:first-child strong,.card:nth-child(3) strong{color:var(--green)}
+.FAIL .card:first-child strong,.fail{color:#b33a37}
+section small{display:block;color:#38756e;margin-bottom:8px}
+ul{margin:0;padding-left:20px}li{padding:4px 0}li::marker{color:#2e8d7d}
+p,li{color:var(--sub)}p{margin:12px 0 0}b{color:var(--ink)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13.5px}
+td,th{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--sub);background:#f3f7f6}td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:0}tbody tr:hover{background:#f5faf9}
+#matrix td:not(:first-child){text-align:center;background:#eef9f6;color:var(--green);font-weight:600;border:3px solid white}
+#matrix th:not(:first-child){text-align:center}
+.wave{display:grid;grid-template-columns:73px 1fr 85px;gap:8px;align-items:center;font-size:13px;margin:13px 0}
+.wave span{height:10px;background:#edf2f5;border-radius:12px}.wave i{display:block;background:linear-gradient(90deg,#275184,#26b591);height:100%;border-radius:12px}.wave em{text-align:right;color:var(--sub);font-style:normal}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0}input,select,button{font:inherit;border-radius:9px;background:white;border:1px solid #b9cdca;padding:8px 12px;color:var(--ink);min-width:0}
+input{flex:1 1 200px}button,select,summary{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:var(--green);background:#e8f7ef;color:var(--green)}
+#ledger{max-height:480px;border:1px solid var(--line);border-radius:11px}#ledger th{position:sticky;top:0}#ledger td:nth-child(3),#ledger th:nth-child(3){text-align:left;white-space:normal;min-width:220px}#ledger td:last-child{font:600 12px ui-monospace,monospace;color:var(--green)}
+#ledger .fail td:last-child{color:#b33a37}
+#count{color:var(--sub);font-size:14px}code{display:block;background:#153740;color:#cff9ec;padding:16px;border-radius:12px;overflow-wrap:anywhere}
+footer{color:var(--sub);font:12px/1.6 ui-monospace,monospace;margin-top:20px;text-align:center}
+@media(max-width:920px){.pair{grid-template-columns:1fr;gap:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.card{margin:0}table{font-size:13px}}
+@media(max-width:520px){main{padding-top:12px}section{margin-top:11px}header svg{opacity:.23;width:100%}header p{font-size:14px}h2{font-size:22px}nav button{padding:7px 11px}.card{font-size:13px}.card small{font-size:10px}th,td{padding:9px 6px}.kicker{font-size:10px}.wave{grid-template-columns:63px 1fr 74px}}
+@media print{body{background:white}section,.card,header{break-inside:avoid}#evidence{display:none}header{color:var(--ink);background:white;border:1px solid var(--line)}header p,.kicker,.pill{color:var(--sub)}}
+</style>
+</head>
+<body class="@@STATUS@@">
+<main>
+<header>
+<svg viewBox="0 0 600 300" fill="none" aria-hidden="true"><g stroke="#46c4b4" stroke-width="1.4"><path d="M0 188H116L140 154 164 214 192 74 220 262 248 130 275 222 302 154 328 186H600"/><path d="M0 205H123L150 174 179 254 205 132 234 271 258 166 281 220 307 173 330 204H600" opacity=".48"/><circle cx="455" cy="186" r="68"/><circle cx="455" cy="186" r="100" opacity=".64"/><circle cx="455" cy="186" r="133" opacity=".35"/><circle cx="455" cy="186" r="165" opacity=".2"/></g><circle cx="455" cy="186" r="6" fill="#93ffdf"/></svg>
+<div class="topline"><span class="kicker">Jarvis / Mobile verification</span><span class="pill">@@STATUS@@</span></div>
+<h1>End-to-end reliability</h1>
+<p>Core on macOS · Real WebSocket relay · Native Mac services<br>Encrypted push queue · Synthetic PCM and Codex responses</p>
+</header>
+<div class="cards">
+<div class="card"><small>Passed</small><strong>@@PASS@@ <span>/ @@TOTAL@@</span></strong>@@FAIL@@ failed operations</div>
+<div class="card"><small>Direct RPC · p95</small><strong>@@RPC@@ <span>ms</span></strong>Loopback round trip</div>
+<div class="card"><small>Canary hits</small><strong>@@HITS@@</strong>Across three audit sources</div>
+<div class="card"><small>Stale frames played</small><strong>@@STALE@@</strong>After a local interruption</div>
+</div>
+@@ERRORS@@
+<div class="pair">
+<section><small>01 / Coverage</small><h2>Five test suites</h2>@@SUITES@@
+<p>One count per operation or complete scenario. Assertions, packets and retries add no extra counts.</p></section>
+<section><small>02 / Outcomes</small><h2>What survived the faults</h2>@@OVERVIEW@@</section>
+</div>
+<div class="pair">
+<section><small>03 / Voice · Real time</small><h2>Time to first PCM</h2>
+<p>Target RTT on the left, measured audio arrival on the right. Each turn crosses the relay and a separate local Codex fixture.</p>
+@@WAVES@@
+<h3>Five timed controls</h3>@@WALL@@
+<p>All durations are in milliseconds. Playout includes buffering. Recovery measures a new signed connection and resumed microphone input.</p></section>
+<section id="matrix"><small>04 / Voice · Virtual time</small><h2>Loss and latency matrix</h2>
+<p>Each cell counts seeded scenarios. Jitter ranges from ±25 to ±350 ms. Link loss is applied to media in 20-packet batches.</p>
+@@MATRIX@@
+<h3>What 0 ms means</h3>
+<p>Playback stops on the same logical clock tick, before the client emits a barge-in message. The measured callback interval appears in the latency table. These tests use no physical speaker or microphone.</p>
+</section>
+</div>
+<div class="pair">
+<section><small>05 / Measurements</small><h2>Latency percentiles</h2>@@LATENCY@@
+<p>Nearest rank, in milliseconds. Modeled first PCM includes the simulated answer delay. Whole operations include planned outages.</p></section>
+<div>
+<section><small>06 / Privacy</small><h2>Canary audit</h2>@@AUDIT@@
+<p>Scanned @@MARKERS@@ distinct markers and checked the outbox @@OUTBOX@@ times. @@PUSH@@ encrypted notifications were drained and decrypted.</p></section>
+<section><small>07 / Real transport</small><h2>Fault injection</h2>
+<p><b>@@DROP@@</b> encrypted receipts dropped<br><b>@@CUTS@@</b> live connections cut<br><b>@@PEAK@@</b> peak frames per second per socket</p>
+<p>The production relay retained its 240-frame sliding window. Counters come from the loopback proxy.</p>
+</section>
+</div>
+</div>
+<section id="evidence"><small>08 / Evidence</small><h2>Operation ledger</h2>
+<nav aria-label="Filter operations"><button data-suite="" aria-pressed="true">All</button><button data-suite="A">A</button><button data-suite="B">B</button><button data-suite="C">C</button><button data-suite="D">D</button><button data-suite="E">E</button>
+<input type="search" id="search" placeholder="Filter by operation or scenario" aria-label="Search operations"><select id="state" aria-label="Result"><option value="">All results</option><option value="PASS">Passed</option><option value="FAIL">Failed</option></select><span id="count" aria-live="polite"></span></nav>
+<div class="scroll" id="ledger"><table><thead><tr><th>ID</th><th>Group</th><th>Operation</th><th>Wall ms</th><th>Result</th></tr></thead><tbody id="results"></tbody></table></div></section>
+<section><small>09 / Scope</small><h2>Environment and limitations</h2>@@SCOPE@@
+<h3>Replay on the development Mac</h3><code>@@REPLAY@@</code></section>
+<footer>@@STAMP@@ · @@DURATION@@ seconds elapsed · Jarvis Mobile v1</footer>
+</main>
+<script type="application/json" id="records">@@RECORDS@@</script>
+<script>
+const data=JSON.parse(document.getElementById('records').textContent),select=document.getElementById('state'),query=document.getElementById('search'),body=document.getElementById('results'),buttons=document.querySelectorAll('nav button');
+let suite='';
+function render(){
+ const q=query.value.trim().toLowerCase(),fragment=document.createDocumentFragment();
+ let count=0;
+ for(const entry of data){
+  const status=entry.pass?'PASS':'FAIL';
+  if((suite&&entry.suite!==suite)||(select.value&&select.value!==status)||![entry.id,entry.group,entry.label].join(' ').toLowerCase().includes(q))continue;
+  count++;
+  const row=document.createElement('tr');
+  if(!entry.pass)row.className='fail';
+  for(const item of [entry.id,entry.group,entry.label+(entry.error?' · '+entry.error:''),entry.elapsed_ms.toFixed(2),status]){
+   const td=document.createElement('td');td.textContent=item;row.append(td)
+  }
+  fragment.append(row)
+ }
+ body.replaceChildren(fragment);
+ document.getElementById('ledger').scrollTop=0;
+ document.getElementById('count').textContent=count+' of '+data.length;
+}
+buttons.forEach(button=>button.addEventListener('click',()=>{suite=button.dataset.suite;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render()}));
+query.addEventListener('input',render);select.addEventListener('change',render);render()
+</script>
+</body></html>

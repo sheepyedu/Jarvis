@@ -8,6 +8,7 @@ struct WorkPreview: NSViewRepresentable {
     var diagram: String? = nil
     var measured: ((CGFloat) -> Void)? = nil
     var open: ((URL) -> Void)? = nil
+    var inlineFiles=0
     static func note(_ en: Bool) -> String {
         en
             ? "Local preview · Scripts, external resources and navigation are off."
@@ -33,6 +34,7 @@ struct WorkPreview: NSViewRepresentable {
     }
     @MainActor final class Guard: NSObject, WKNavigationDelegate, WKUIDelegate {
         var diagram:String?
+        var inlineFiles=0
         var measured: ((CGFloat) -> Void)?
         private static let diagramJS:String? = {
             let scripts=["katex.min","diagram"].compactMap { file -> String? in
@@ -139,7 +141,10 @@ struct WorkPreview: NSViewRepresentable {
             _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
-            if action.navigationType == .linkActivated, let url=action.request.url, WorkMarkdown.permitted(url) {
+            if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame,
+               !action.shouldPerformDownload, let url=action.request.url,
+               WorkMarkdown.permitted(url) || (measured != nil && diagram == nil &&
+                   InlineMath.fileIndex(url,count:inlineFiles) != nil) {
                 open?(url)
             }
             guard opening, action.navigationType == .other, action.targetFrame?.isMainFrame == true,
@@ -169,6 +174,7 @@ struct WorkPreview: NSViewRepresentable {
         (view as? Surface)?.embedded = measured != nil
         context.coordinator.measured = measured
         context.coordinator.open = open
+        context.coordinator.inlineFiles = inlineFiles
         if measured != nil { view.setValue(false, forKey:"drawsBackground") }
         context.coordinator.render(html, in: view)
     }

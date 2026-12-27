@@ -850,7 +850,7 @@ struct ChatEntryView: View {
                     .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
                     .frame(maxWidth: 580, alignment: .trailing)
             } else {
-                if let value = item.activity { ChatActivityView(value: value, en: app.english).id(value.id) }
+                if let value = item.activity { ChatActivityView(value: value, en: app.english, replyText:item.text).id(value.id) }
                 if let team = item.team {
                     WorkRunGroup(journal:team,en:app.english,driver:nil)
                 }

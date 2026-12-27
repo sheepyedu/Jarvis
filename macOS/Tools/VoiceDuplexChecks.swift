@@ -1,4 +1,4 @@
-// Offline acoustic checks for the native 24 kHz split route.
+// Offline acoustic checks for the 24 kHz realtime and 16 kHz local split routes.
 // Process generated microphone buffers, then pipe their actual PCM to DuplexGate.
 import AVFoundation
 import Foundation
@@ -126,7 +126,56 @@ import Foundation
         input.withUnsafeMutableBufferPointer { local.process($0, playing: false) }
         passed = passed && input == clean
         input.withUnsafeMutableBufferPointer { local.process($0, playing: true) }
-        passed = passed && input.allSatisfy { $0 == 0 }
+        passed = passed && input == clean
+        // Independent microphone and output clocks, with the render stream
+        // split at non-multiples of three to exercise fractional interpolation.
+        for samples in [159, 320, 512, 1_600] {
+            for lag in [0, 727, 3840, 12097] {
+                for strength: Float in [0, 0.5] {
+                    let filter = VoiceDuplexFilter(inputRate: 16_000, outputRate: 24_000, processing: false)
+                    var source = 0.0, projected = 0.0, echo = 0.0, residual = 0.0
+                    var scheduled = 0, rendered = 0
+                    func value(_ signal: [Float], _ position: Int) -> Float {
+                        guard position >= 0 else { return 0 }
+                        let i = position / 2
+                        return position % 2 == 0 ? signal[i] : (signal[i] + signal[i+1]) * 0.5
+                    }
+                    for start in stride(from: 0, to: 64_000 - samples, by: samples) {
+                        let end = (start + samples) * 3 / 2
+                        // Local TTS can render several seconds faster than wall time.
+                        let target = end + 72_000
+                        while scheduled < target {
+                            let next = min(target, scheduled + 2_399)
+                            far[scheduled..<next].withUnsafeBufferPointer { filter.enqueue($0) }
+                            scheduled = next
+                        }
+                        var mic = [Int16]()
+                        var wanted = [Float]()
+                        for i in start..<start+samples {
+                            let x = 0.42 * value(far, i*3 - lag*2)
+                            let y = strength * value(near, i*3)
+                            echo += Double(x*x)
+                            source += Double(y*y)
+                            wanted.append(y)
+                            mic.append(wire(x+y))
+                        }
+                        mic.withUnsafeMutableBufferPointer { filter.process($0, playing: true) }
+                        filter.played(end-rendered)
+                        rendered = end
+                        for (sample, user) in zip(mic, wanted) {
+                            let v = Double(sample)/32768, y = Double(user)
+                            projected += v*y
+                            residual += (v-y)*(v-y)
+                        }
+                    }
+                    let erle = 10 * log10((echo + 1e-8)/(residual + 1e-8))
+                    let retained = projected/max(1e-8, source)
+                    let ok = strength == 0 ? erle > 18 : retained > 0.86
+                    print("local 16k", samples, lag, strength, String(format:"%.2f dB, projection %.3f", erle, retained), ok ? "OK" : "FAIL")
+                    passed = passed && ok
+                }
+            }
+        }
         let rapid = VoiceDuplexFilter(inputRate: 24_000, outputRate: 24_000, processing: false)
         for _ in 0..<24 {
             near.prefix(480).withUnsafeBufferPointer { rapid.enqueue($0) }
@@ -148,6 +197,6 @@ import Foundation
             print("FAIL acoustic, hardware AEC, local ASR, rapid reset or offline engine check")
             exit(1)
         }
-        print("PASS hardware AEC passthrough, local ASR gate, 24 fast flushes, expiry and offline engine")
+        print("PASS hardware AEC passthrough, local echo and speech, 24 fast flushes, expiry and offline engine")
     }
 }
