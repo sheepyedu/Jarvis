@@ -82,20 +82,26 @@ def _speak(ctx, scenario, text):
                 (audio.getframerate(), audio.getnchannels(), audio.getsampwidth()) == (rate, 1, 2)
                 and audio.getnframes() == fixture["frames"] > 0,
             )
-    if scenario == "noise_knock":
-        ctx.check("Short knock has no VAD endpoint", not clip["events"])
-        ctx.voice_event("injectFixture", {"type": "speech"})
-    else:
-        ctx.check(
-            f"{scenario} produces a final transcript",
-            any(e["type"] == "final" and e["text"] == text for e in clip["events"]),
-        )
-        for event in clip["events"]:
-            if event["type"] == "speech":
-                ctx.voice_event("injectFixture", {"type": "speech"})
-    # Clip IDs identify generated files. Do not present them to VoiceSession as
-    # live playback tokens. A final spoken command is scoped to the current turn.
-    return ctx.voice_event("injectFixture", {"type": "final", "text": text})
+    if scenario in ("noise_knock", "echo"):
+        ctx.check(f"{scenario} is rejected before ASR", not clip["events"])
+        return ctx.state()
+    # Replay the real fixture script. A synthesized final here would hide a missing
+    # endpoint or duplicate transcript in the voice bus.
+    events = clip["events"]
+    ctx.check(
+        f"{scenario} emits one ordered transcript",
+        [e["type"] for e in events] == ["speech", "partial", "final"]
+        and events[-1]["text"] == text
+        and events[0]["atMs"] < events[1]["atMs"] < events[2]["atMs"],
+    )
+    if scenario == "mid_pause":
+        ctx.check("The 900ms intra-sentence pause does not split the prompt", events[-1]["atMs"] >= 2900)
+    for event in events:
+        # Clip IDs identify generated files, not live playback turns.
+        packet = dict(event)
+        packet.pop("playback_id", None)
+        state = ctx.voice_event("injectFixture", packet)
+    return state
 
 
 def _turn_running(state, chat):
@@ -154,11 +160,13 @@ def run(ctx) -> dict:
             and any(e.get("method") == "turn/start" for e in _after(ctx, cursor))
         ),
     )
-    ctx.check(
-        "First voice transcript opens the conversation", ctx.state()["hasConversationContent"] is True
-    )
+    ctx.check("First voice transcript opens the conversation", ctx.state()["hasConversationContent"] is True)
     ctx.screenshot("02-active-voice")
-    _speak(ctx, "noise_knock", "嗯")
+    _speak(ctx, "noise_knock", "")
+    _speak(ctx, "echo", "")
+    # Simulate a false-positive ASR separately from VAD rejection.
+    ctx.voice_event("injectFixture", {"type": "speech"})
+    ctx.voice_event("injectFixture", {"type": "final", "text": "嗯"})
     time.sleep(0.25)
     ctx.check("Noise and filler preserve the same pending turn", _turn_running(ctx.state(), chat))
     followup = "重点看一下跨机器协作"
@@ -177,6 +185,10 @@ def run(ctx) -> dict:
         ),
     )
     ctx.metrics["steer_accepted"] = accepted["accepted"]
+    ctx.eventually(
+        "The accepted steer is persisted as one additional user entry",
+        lambda: ctx.state()["chatEntryCount"] == 2 and ctx.state()["lastEntryRole"] == "user",
+    )
     stream = _after(ctx, cursor)
     ctx.check(
         "Steering does not interrupt or restart the turn",
@@ -189,9 +201,7 @@ def run(ctx) -> dict:
         "Spoken stop interrupts the active answer",
         stopped["voicePhase"] == "interrupted" and stopped["pending"] is None and stopped["voiceActive"],
     )
-    ctx.eventually(
-        "Voice returns to listening after stop", lambda: ctx.state()["voicePhase"] == "listening"
-    )
+    ctx.eventually("Voice returns to listening after stop", lambda: ctx.state()["voicePhase"] == "listening")
     ctx.voice_event("stop")
     ctx.eventually("Hang up releases the voice session", lambda: not ctx.state()["voiceActive"])
 
@@ -204,7 +214,7 @@ def run(ctx) -> dict:
         "Voice unlocks in a new chat while Home is busy",
         parallel["chatId"] not in (None, pending) and parallel["pending"] == pending,
     )
-    _speak(ctx, "normal", "请核对一下明天的安排")
+    _speak(ctx, "mid_pause", "请核对一下明天的安排")
     state = ctx.state()
     ctx.check(
         "Concurrent voice and Home turns keep separate chat IDs",
@@ -214,7 +224,13 @@ def run(ctx) -> dict:
         and state["pending"] == pending,
     )
     ctx.screenshot("03-parallel-home")
-    ctx.voice_event("bargeIn")
+    interrupted = ctx.voice_event("bargeIn")
+    ctx.check(
+        "Barge-in leaves the unrelated Home turn pending",
+        interrupted["voicePhase"] == "interrupted"
+        and interrupted["pending"] == pending
+        and interrupted["voiceTurnId"] is None,
+    )
     ctx.voice_event("stop")
     ctx.check("Hanging up leaves the Home turn intact", ctx.state()["pending"] == pending)
     return ctx.result()

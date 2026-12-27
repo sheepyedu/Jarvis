@@ -6,6 +6,8 @@ import os
 import plistlib
 import re
 import secrets
+import stat
+import unicodedata
 import subprocess
 import sys
 import tempfile
@@ -80,9 +82,12 @@ def audit_resources(root):
 
 
 def audit(app):
-    assert app.name == "Jarvis.app"
+    if app.name != "Jarvis.app" or not (app / "Contents/MacOS/Jarvis").is_file():
+        raise ValueError("Missing Jarvis release executable")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or info.get("CFBundleExecutable") != "Jarvis":
+        raise ValueError("Unexpected production app identity")
     for permission in ("RemindersFullAccess", "CalendarsFullAccess", "AppleEvents", "DocumentsFolder", "DesktopFolder"):
         key = "NS" + permission + "UsageDescription"
         assert info.get(key), key
@@ -95,10 +100,11 @@ def audit(app):
     failures = []
     binaries = []
     # Include JARVIS_SANDBOX_CONTROL_FILE and every other sandbox-only switch.
-    sandbox = ("local.jarvis.sandbox", "JARVIS_SANDBOX", "JarvisSandbox")
+    sandbox = ("local.jarvis.sandbox", "JARVIS_SANDBOX", "JarvisSandbox", "SandboxRuntime", "SandboxHUD", "SandboxPermissionToggle", "/v1/sandbox/")
     identifiers = tuple(mark.encode() for mark in sandbox)
     wide_identifiers = tuple(mark.encode(enc) for mark in sandbox for enc in ("utf-16-le", "utf-16-be"))
-    entry_points = {app / "Contents/MacOS/Jarvis", app / "Contents/Info.plist"}
+    if any(marker in plistlib.dumps(info) for marker in identifiers):
+        raise ValueError("Sandbox identifier in Info.plist")
     count = 0
     for path in app.rglob("*"):
         if "sandbox" in path.name.lower():
@@ -110,7 +116,7 @@ def audit(app):
         count += 1
         data = path.read_bytes()
         if any(marker in data for marker in identifiers) or (
-            path in entry_points and any(marker in data for marker in wide_identifiers)
+            any(marker in data for marker in wide_identifiers)
         ):
             failures.append((path.name, "sandbox identifier"))
         if path.suffix in FORBIDDEN or path.name in (
@@ -257,17 +263,33 @@ def canary(runtime, tmp):
     )
 
 
+def validate_archive(archive):
+    """Reject ambiguous entries and links before ditto has a chance to follow them."""
+    seen = set()
+    for member in archive.infolist():
+        path = member.filename.rstrip("/")
+        kind = stat.S_IFMT(member.external_attr >> 16)
+        key = unicodedata.normalize("NFD", path).casefold()
+        if (not member.filename.startswith("Jarvis.app/") or
+                member.orig_filename != member.filename or "\\" in path or
+                any(part in {"", ".", ".."} for part in path.split("/")) or
+                kind not in (0, stat.S_IFDIR if member.is_dir() else stat.S_IFREG) or
+                key in seen):
+            raise ValueError("Untrusted or duplicate bundle path")
+        seen.add(key)
+    if not seen or archive.testzip() is not None:
+        raise ValueError("Damaged distribution")
+
+
 def main():
+    if not __debug__:
+        raise RuntimeError("Run distribution checks without -O")
     path = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="Jarvis distribution ") as td:
         tmp = Path(td)
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as z:
-                assert not z.testzip()
-                assert all(
-                    i.startswith("Jarvis.app/") and ".." not in Path(i).parts
-                    for i in z.namelist()
-                )
+                validate_archive(z)
             subprocess.run(["ditto", "-x", "-k", path, tmp], check=True)
             print("SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
             path = tmp / "Jarvis.app"
