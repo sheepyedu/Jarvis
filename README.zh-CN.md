@@ -47,9 +47,9 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | 端 | 下载 | 使用说明 |
 | --- | --- | --- |
 | Mac | [Apple 芯片安装包](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [安装、配对与权限](macOS/RELEASE-1.03.md) |
-| iPhone | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/ios-v1.03) | [启动、缓存和实时同步](ios/RELEASE-1.03.md) |
-| Apple Watch | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/watchos-v1.03) | [小组件、待办与录音](watchOS/RELEASE-1.03.md) |
-| Relay | [自托管中继](https://github.com/sheepyedu/Jarvis/releases/tag/relay-v1.03) | [部署和推送](relay/RELEASE-1.03.md) |
+| iPhone | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [启动、缓存和实时同步](ios/RELEASE-1.03.md) |
+| Apple Watch | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [小组件、待办与录音](watchOS/RELEASE-1.03.md) |
+| Relay | [自托管中继](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [部署和推送](relay/RELEASE-1.03.md) |
 
 iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实体设备需用自己的 Apple 开发团队签名。默认队列模式与 Apple 锁屏推送分开配置。
 
