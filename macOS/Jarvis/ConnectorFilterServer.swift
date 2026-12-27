@@ -629,6 +629,13 @@ final class ConnectorFilterManager: ObservableObject {
     private var folder: URL { root.appendingPathComponent("filter") }
     private var internalToken = ""
     private var server: ConnectorFilterServer?
+    #if JARVIS_SANDBOX
+    // The UI status refreshes once per second. Controls must not reuse a stale port.
+    var sandboxListeningPort: Int? {
+        guard listening, let actual = server?.listeningPort, actual == config.port else { return nil }
+        return actual
+    }
+    #endif
     private let metrics = FilterMetrics()
     private var monitor: Task<Void, Never>?
 
@@ -708,13 +715,37 @@ final class ConnectorFilterManager: ObservableObject {
     func restart() {
         stop()
         guard config.enabled, !storageError else { return }
+        #if JARVIS_SANDBOX
+        // Do not release a "reserved" TCP port and hope to reclaim it later.
+        // Publish the actual port only after NWListener owns its endpoint.
+        var binding = config
+        binding.port = 0
+        let current = ConnectorFilterServer(config: binding, clientToken: clientToken, internalToken: internalToken)
+        #else
         let current = ConnectorFilterServer(config: config, clientToken: clientToken, internalToken: internalToken)
+        #endif
         current.metrics = metrics
         server = current
         monitor = Task { [weak self] in
             guard !Task.isCancelled else { return }
             do {
+                #if JARVIS_SANDBOX
+                let bound = try await current.start()
+                guard let owner = self, !Task.isCancelled, owner.server === current else {
+                    current.stop()
+                    return
+                }
+                var active = owner.config
+                active.port = bound
+                try owner.save(active)
+                let mirror = owner.root.appendingPathComponent("filter-config.json")
+                if FileManager.default.fileExists(atPath: mirror.path) {
+                    try FilterFiles.save(JSONEncoder().encode(active), to: mirror)
+                }
+                owner.config = active
+                #else
                 _ = try await current.start()
+                #endif
                 while !Task.isCancelled, self?.server === current, current.listeningPort != nil {
                     self?.refresh(current)
                     try await Task.sleep(for: .seconds(1))

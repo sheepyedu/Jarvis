@@ -243,6 +243,15 @@ private final class WorkChild: @unchecked Sendable {
                 "__CF_USER_TEXT_ENCODING",
             ].contains($0.key)
         }
+        #if JARVIS_SANDBOX
+        // Nested CLI invocations must resolve the same world as the GUI.
+        // In particular --dream-mcp fails closed without these variables.
+        for name in ["CFFIXED_USER_HOME", "CODEX_HOME", "TZ", "JARVIS_SANDBOX", "JARVIS_SANDBOX_ROOT",
+                     "JARVIS_SANDBOX_WORLD", "JARVIS_SANDBOX_AGENT_MODE", "JARVIS_SANDBOX_CONTROL_FILE",
+                     "PYTHONDONTWRITEBYTECODE", "PYTHON_KEYRING_BACKEND"] {
+            clean[name] = env[name]
+        }
+        #endif
         clean["PATH"] = WorkBridge.childPath(for:path)
         clean["NO_COLOR"] = "1"
         if let provider { clean["JARVIS_RESPONSES_KEY"] = provider.key }
@@ -503,7 +512,12 @@ enum WorkBridge {
                 let shim = home.deletingLastPathComponent()
                     .appendingPathComponent("tmp/shims", isDirectory: true)
                     .appendingPathComponent(name).path
-                return executable(shim) ? shim : nil
+                guard executable(shim),
+                      URL(fileURLWithPath: shim).resolvingSymlinksInPath().path ==
+                        home.deletingLastPathComponent().resolvingSymlinksInPath()
+                            .appendingPathComponent("tmp/shims/" + name).path
+                else { return nil }
+                return shim
             }
         #endif
         #if JARVIS_ASSISTANT_FIXTURE
@@ -583,7 +597,11 @@ enum WorkBridge {
     }
 
     static func ask(prompt: String, agent: WorkAgent = .codex, web: Bool = false) async throws -> String {
+        #if JARVIS_SANDBOX
+        let dir = SandboxRuntime.scratchDirectory.appendingPathComponent("Jarvis-QA-" + UUID().uuidString)
+        #else
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-QA-" + UUID().uuidString)
+        #endif
         try FileManager.default.createDirectory(
             at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: dir) }

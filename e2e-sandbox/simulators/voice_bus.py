@@ -34,7 +34,7 @@ RATES = (16000, 24000)
 
 
 def pcm(scenario, rate):
-    if rate not in RATES or scenario not in SEGMENTS:
+    if type(rate) is not int or rate not in RATES or scenario not in SEGMENTS:
         raise ValueError("unsupported scenario or sample rate")
     segments = SEGMENTS[scenario]
     total_ms = sum(segments[-1]) + 1200
@@ -95,7 +95,13 @@ class VoiceBus:
         return {"scenarios": list(SEGMENTS), "sampleRates": list(RATES), "last": self.last}
 
     def clip(self, scenario, text="", sampleRate=16000):
-        if scenario not in SEGMENTS or sampleRate not in RATES or not isinstance(text, str):
+        if (
+            not isinstance(scenario, str)
+            or scenario not in SEGMENTS
+            or type(sampleRate) is not int
+            or sampleRate not in RATES
+            or not isinstance(text, str)
+        ):
             raise ValueError("invalid clip")
         text = text or TEXT.get(scenario, "")
         key = uuid.uuid4().hex
@@ -152,7 +158,7 @@ class VoiceBus:
 
 
 def smoke_local_voice(clip, local_dir=None, timeout=30):
-    """Exercise real 16 kHz mic, reset barrier and 24 kHz speaker in an installed venv."""
+    """Feed fixture PCM into the installed JSONL bridge, never open an audio device."""
     folder = Path(local_dir) if local_dir else Path.home() / "Library/Application Support/Jarvis/voice/local"
     python, models = folder / "venv/bin/python", folder / "models"
     if not python.is_file() or not models.is_dir():

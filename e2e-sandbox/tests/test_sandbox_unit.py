@@ -638,7 +638,10 @@ class AppStub(BaseHTTPRequestHandler):
             self.send_error(401)
             return
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        raw = json.dumps({"route": self.path, "payload": payload, "clockOffsetSec": 120}).encode()
+        result = {"route": self.path, "payload": payload, "clockOffsetSec": 120}
+        if self.path == "/v1/sandbox/health":
+            result = {"ok": True, "bundleId": "local.jarvis.sandbox", "pid": os.getpid(), "world": self.server.world}
+        raw = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -689,6 +692,7 @@ class TestLifecycle(unittest.TestCase):
                 local_server(AppStub) as app,
             ):
                 world = Path(root).resolve()
+                app.world = world.name
                 app_pin = world / "tmp/custom-control.json"
                 private_write(
                     app_pin, json.dumps({"port": app.server_port, "token": "app-only", "pid": os.getpid()})

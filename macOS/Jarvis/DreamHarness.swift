@@ -70,8 +70,13 @@ enum DreamHarness {
         String(decoding: try data(value), as: UTF8.self)
     }
     private static func folder(_ id: UUID) -> URL {
+        #if JARVIS_SANDBOX
+        SandboxRuntime.scratchDirectory.appendingPathComponent(
+            "Jarvis-Dream-" + id.uuidString, isDirectory: true)
+        #else
         FileManager.default.temporaryDirectory.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
+        #endif
     }
 
     private static let stagedName = "staged-actions.json"

@@ -15,7 +15,16 @@ from e2e.ax_driver import REPO, ControlError, Loopback, wait_for
 SCENARIO_ID = "05"
 SCENARIO_NAME = "Remote Work, reconnect and multi-agent isolation"
 WORLD_PRESET = "remote-cluster"
-REQUIRED = {"agent", "pty", "peer", "codex", "fs.chunk", "media.range", "agent.history.v1", "events.sse"}
+REQUIRED = {
+    "agent",
+    "pty",
+    "peer",
+    "codex",
+    "fs.chunk",
+    "media.range",
+    "agent.history.v1",
+    "events.sse",
+}
 
 
 def _history(ctx, node, api):
@@ -27,7 +36,10 @@ def _history(ctx, node, api):
 
     def snapshot():
         return {
-            p.relative_to(home): (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest())
+            p.relative_to(home): (
+                p.stat().st_mtime_ns,
+                hashlib.sha256(p.read_bytes()).digest(),
+            )
             for p in home.rglob("*")
             if p.is_file()
         }
@@ -84,7 +96,11 @@ def _agent(ctx, cleanup, api, node):
         response = ctx.eventually(
             f"{node['name']} replies to {method}",
             lambda: next(
-                (item["event"] for item in api.json(route)["events"] if item["event"].get("id") == number),
+                (
+                    item["event"]
+                    for item in api.json(route)["events"]
+                    if item["event"].get("id") == number
+                ),
                 None,
             ),
         )
@@ -94,10 +110,18 @@ def _agent(ctx, cleanup, api, node):
     rpc("initialize", 1, clientInfo={"name": "jarvis_e2e", "version": "1.0"})
     rpc("initialized")
     thread = rpc("thread/start", 2, cwd=node["cwd"])["thread"]["id"]
-    rpc("turn/start", 3, threadId=thread, input=[{"type": "text", "text": "Report sandbox readiness"}])
+    rpc(
+        "turn/start",
+        3,
+        threadId=thread,
+        input=[{"type": "text", "text": "Report sandbox readiness"}],
+    )
     ctx.eventually(
         f"{node['name']} journals a completed agent turn",
-        lambda: any(item["event"].get("method") == "turn/completed" for item in api.json(route)["events"]),
+        lambda: any(
+            item["event"].get("method") == "turn/completed"
+            for item in api.json(route)["events"]
+        ),
         15,
     )
     return sid
@@ -105,7 +129,9 @@ def _agent(ctx, cleanup, api, node):
 
 def _pty(ctx, cleanup, api, node):
     sid = _session(ctx, cleanup, api, "pty", cwd=node["cwd"], rows=24, cols=96)
-    api.json("/v1/pty/input", {"session_id": sid, "text": "printf 'e2e-pty-%s\\n' 479\n"})
+    api.json(
+        "/v1/pty/input", {"session_id": sid, "text": "printf 'e2e-pty-%s\\n' 479\n"}
+    )
     marker = b"e2e-pty-479"
     with api.open(
         f"/v1/pty/output?session_id={sid}&offset=0&stream=1",
@@ -113,7 +139,8 @@ def _pty(ctx, cleanup, api, node):
         timeout=6,
     ) as stream:
         ctx.check(
-            "PTY returns server-sent events", stream.headers.get_content_type() == "text/event-stream"
+            "PTY returns server-sent events",
+            stream.headers.get_content_type() == "text/event-stream",
         )
         out = bytearray()
         deadline = time.monotonic() + 6
@@ -145,8 +172,21 @@ def _reconnect(ctx, api, other, sid, shell):
         else:
             disconnected = False
         ctx.check("Offline proxy refuses traffic", disconnected)
-        ctx.check("dev-1 stays online", other.json("/v1/identity")["host_id"] == "dev-1")
-        time.sleep(max(0, 2 - (time.monotonic() - started)))
+        ctx.check(
+            "dev-1 stays online", other.json("/v1/identity")["host_id"] == "dev-1"
+        )
+
+        def recovered():
+            try:
+                return api.json("/v1/identity", timeout=0.75)
+            except OSError:
+                return None
+
+        ctx.eventually("Proxy recovers automatically when outage expires", recovered, 6)
+        ctx.check(
+            "Outage lasted for the requested interval",
+            time.monotonic() - started >= 1.9,
+        )
     finally:
         ctx.set_remote_chaos("gpu-1", "online")
     ctx.metrics["offline_seconds"] = round(time.monotonic() - started, 3)
@@ -167,7 +207,8 @@ def _reconnect(ctx, api, other, sid, shell):
     replay = api.json(f"/v1/pty/output?session_id={shell}&offset=0")
     ctx.check(
         "PTY ring replays across reconnect",
-        replay["verdict"] == "live" and b"e2e-pty-479" in base64.b64decode(replay["data"]),
+        replay["verdict"] == "live"
+        and b"e2e-pty-479" in base64.b64decode(replay["data"]),
     )
 
 
@@ -179,7 +220,9 @@ def _boards(ctx, nodes, actors):
     authority = ctx.tmp / "board-authority"
     owner = "jarvis_session_id:" + str(uuid4())
     # Tie participant IDs to the actual daemon sessions, with UUID normalization.
-    members = {"jarvis_session_id:" + str(UUID(sid)): node for node, sid in zip(nodes, actors)}
+    members = {
+        "jarvis_session_id:" + str(UUID(sid)): node for node, sid in zip(nodes, actors)
+    }
     gpu, dev = members
 
     def call(actor, op, *, trusted=False, denied=False, **args):
@@ -196,7 +239,9 @@ def _boards(ctx, nodes, actors):
         else:
             replica = ctx.home / "remote-nodes" / members[actor] / ".jarvis-id"
             response = runtime["route"](
-                replica, dict(packet, remote="sandbox"), lambda _, req: runtime["execute"](authority, req)
+                replica,
+                dict(packet, remote="sandbox"),
+                lambda _, req: runtime["execute"](authority, req),
             )
         if denied:
             ctx.check(
@@ -229,17 +274,32 @@ def _boards(ctx, nodes, actors):
         members=[{"member": m, "memory_scope": "combined"} for m in members],
     )
     scoped = {m["id"]: m["memory_scope"] for m in team["members"] if m["id"] != owner}
-    ctx.check("Both remote team members are forced to memory-off", scoped == dict.fromkeys(members, "off"))
+    ctx.check(
+        "Both remote team members are forced to memory-off",
+        scoped == dict.fromkeys(members, "off"),
+    )
     shared = team["boards"][0]["id"]
     private = call(owner, "doc.create", trusted=True, title="Owner only")["id"]
-    call(gpu, "doc.update", doc=shared, section="Progress", base=1, body="gpu-complete", team=team["id"])
+    call(
+        gpu,
+        "doc.update",
+        doc=shared,
+        section="Progress",
+        base=1,
+        body="gpu-complete",
+        team=team["id"],
+    )
     read = call(dev, "doc.read", doc=shared, after=0)
-    ctx.check("dev-1 sees gpu-1 changes on the shared board", read["changes"][-1]["body"] == "gpu-complete")
+    ctx.check(
+        "dev-1 sees gpu-1 changes on the shared board",
+        read["changes"][-1]["body"] == "gpu-complete",
+    )
     call(dev, "doc.read", doc=private, denied=True)
     call(owner, "team.member.remove", trusted=True, team=team["id"], member=gpu)
     call(gpu, "doc.read", doc=shared, denied=True)
     ctx.check(
-        "Removing gpu-1 leaves dev-1 access intact", call(dev, "doc.read", doc=shared)["through"] == 2
+        "Removing gpu-1 leaves dev-1 access intact",
+        call(dev, "doc.read", doc=shared)["through"] == 2,
     )
 
 
@@ -310,10 +370,14 @@ def _media(ctx, node, api):
     path = Path(node["media"]["mp4"])
     ctx.check(
         "Media fixture belongs to the isolated remote workspace",
-        path.resolve().is_relative_to((ctx.home / "remote-nodes" / node["name"]).resolve()),
+        path.resolve().is_relative_to(
+            (ctx.home / "remote-nodes" / node["name"]).resolve()
+        ),
     )
     expected = path.read_bytes()
-    chunk = api.json("/v1/fs/read_chunk", {"path": str(path), "offset": 12, "length": 84})
+    chunk = api.json(
+        "/v1/fs/read_chunk", {"path": str(path), "offset": 12, "length": 84}
+    )
     ctx.check(
         "Remote file chunk matches fixture at offset 12",
         len(expected) >= 96
@@ -326,7 +390,9 @@ def _media(ctx, node, api):
     # the application's persistent host store or its SSH transport.
     host_store = (REPO / "macOS/Jarvis/RemoteHostStore.swift").read_text()
     declarations = host_store[: host_store.index("struct CalmStatusReveal")]
-    developer = subprocess.check_output(["bash", REPO / "macOS/Tools/developer-dir.sh"], text=True).strip()
+    developer = subprocess.check_output(
+        ["bash", REPO / "macOS/Tools/developer-dir.sh"], text=True
+    ).strip()
     build = subprocess.run(
         [
             "xcrun",
@@ -348,7 +414,11 @@ def _media(ctx, node, api):
         capture_output=True,
         check=False,
     )
-    ctx.check("Compile production RemoteMediaRangeProxy", build.returncode == 0, build.stderr[-1800:])
+    ctx.check(
+        "Compile production RemoteMediaRangeProxy",
+        build.returncode == 0,
+        build.stderr[-1800:],
+    )
     fetch = subprocess.run(
         [binary],
         input=json.dumps(node),
@@ -387,16 +457,25 @@ def run(ctx) -> dict:
         )
         bindings.add(_history(ctx, nodes[name], api))
         try:
-            api.json("/v1/agent/launch", {"operation_id": "blocked", "memory_scope": "combined"})
+            api.json(
+                "/v1/agent/launch",
+                {"operation_id": "blocked", "memory_scope": "combined"},
+            )
         except ControlError as exc:
             fenced = exc.status == 400 and "forbidden_capability" in exc.body
         else:
             fenced = False
         ctx.check(f"{name} rejects memory capability injection", fenced)
-    ctx.check("Nodes have distinct daemon and history identities", len(instances) == len(bindings) == 2)
+    ctx.check(
+        "Nodes have distinct daemon and history identities",
+        len(instances) == len(bindings) == 2,
+    )
     gpu, dev = clients["gpu-1"], clients["dev-1"]
     with ExitStack() as cleanup:
-        agents = [_agent(ctx, cleanup, clients[name], nodes[name]) for name in ("gpu-1", "dev-1")]
+        agents = [
+            _agent(ctx, cleanup, clients[name], nodes[name])
+            for name in ("gpu-1", "dev-1")
+        ]
         shell = _pty(ctx, cleanup, gpu, nodes["gpu-1"])
         _reconnect(ctx, gpu, dev, agents[0], shell)
         _boards(ctx, ("gpu-1", "dev-1"), agents)
@@ -406,6 +485,7 @@ def run(ctx) -> dict:
         ctx.screenshot("01-remote-work")
     for api in clients.values():
         wait_for(
-            lambda client=api: client.json("/v1/status")["live_sessions"] == 0, "remote session teardown"
+            lambda client=api: client.json("/v1/status")["live_sessions"] == 0,
+            "remote session teardown",
         )
     return ctx.result()

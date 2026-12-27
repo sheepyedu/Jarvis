@@ -10,7 +10,11 @@ struct ConnectorRuntime: Sendable {
 
     static var resources: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Connector") }
     static var installed: Bool {
+        #if JARVIS_SANDBOX
+        false
+        #else
         FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("python/bin/python3.12").path)
+        #endif
     }
     static func resolve(home: URL) -> Self? {
         guard installed,
@@ -41,6 +45,10 @@ struct ConnectorRuntime: Sendable {
     @MainActor static func runIfRequested() {
         let flags = CommandLine.arguments.dropFirst()
         guard flags.first == "--connector" else { return }
+        #if JARVIS_SANDBOX
+        // No native event, credential, recording or LaunchAgent actions in a test world.
+        if SandboxRuntime.enabled { exit(78) }
+        #endif
         let args = Array(flags.dropFirst())
         guard !args.isEmpty else { exit(64) }
         let resources = Self.resources

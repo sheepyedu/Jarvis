@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,9 +20,45 @@ def now():
 def local_path(world, *parts):
     root = Path(world).resolve()
     path = root.joinpath(*parts)
-    if not path.resolve().is_relative_to(root):
+    if not path.is_relative_to(root) or ".." in path.relative_to(root).parts:
         raise ValueError("path escapes sandbox world")
+    current = root
+    for part in path.relative_to(root).parts:
+        current /= part
+        if current.is_symlink():
+            raise ValueError("sandbox paths may not traverse symlinks")
     return path
+
+
+def bounded_read(path, limit, *, credential=False):
+    """Read one private, locally owned control file without following its final link."""
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        info = os.fstat(f.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or info.st_uid != os.getuid()
+            or info.st_size > limit
+            or (credential and info.st_mode & 0o077)
+        ):
+            raise ValueError("invalid sandbox control file")
+        data = f.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("sandbox control file too large")
+        return data
+
+
+def strict_json(raw):
+    def unique(pairs):
+        value = dict(pairs)
+        if len(value) != len(pairs):
+            raise ValueError("duplicate field")
+        return value
+
+    data = json.loads(raw, object_pairs_hook=unique)
+    # Reject non-finite numbers and unpaired surrogate code points.
+    json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return data
 
 
 def private_write(path, data, mode=0o600):
@@ -64,7 +101,7 @@ def local_request(port, token, path, body=None, *, headers=None, timeout=2, limi
         conn.request("GET" if body is None else "POST", path, body, headers=fields)
         response = conn.getresponse()
         content = response.read(limit + 1)
-        if len(content) > limit:
+        if len(content) > limit or response.length:
             raise ValueError("response too large")
         return response.status, response.headers, content
     finally:

@@ -62,6 +62,9 @@ struct ExtraSource:Identifiable,Sendable {
         return (try? String(contentsOf:dir.appendingPathComponent("SourceGuides/"+id+"/"+(en ? "en":"zh-Hans")+"-human.md"),encoding:.utf8)) ?? ""
     }
     func keychain(_ root:URL,_ value:String?=nil,remove:Bool=false)throws->String {
+        #if JARVIS_SANDBOX
+        throw Failure("keychain")
+        #else
         let account=WorkLaunch.digest([root.standardizedFileURL.path,id])
         var q:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"local.jarvis.source",kSecAttrAccount as String:account]
         if remove {
@@ -80,6 +83,7 @@ struct ExtraSource:Identifiable,Sendable {
         var data:CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary,&data)==errSecSuccess,let data=data as? Data else{throw Failure("auth")}
         return String(decoding:data,as:UTF8.self)
+        #endif
     }
     struct Failure:Error {
         let code:String
@@ -143,6 +147,9 @@ struct ExtraSource:Identifiable,Sendable {
         }
     }
     func authorizeOAuth(clientID:String,clientSecret:String,clientJSON:String,scope:String,tenant:String="organizations") async throws->String {
+        #if JARVIS_SANDBOX
+        throw Failure("sandbox")
+        #else
         guard ["google-workspace","ms-teams"].contains(id),let resources=Bundle.main.resourceURL else{throw Failure("source")}
         let request:[String:Any]=[
             "action":"oauth","kind":id,"client_id":clientID,"client_secret":clientSecret,
@@ -157,8 +164,12 @@ struct ExtraSource:Identifiable,Sendable {
             throw Failure((try? JSONSerialization.jsonObject(with:data) as? [String:Any])?["error"] as? String ?? "auth")
         }
         return secret
+        #endif
     }
     func sync(_ root:URL, scope:String, secret:String, interactive:Bool) async throws {
+        #if JARVIS_SANDBOX
+        throw Failure("sandbox")
+        #else
         guard installed(root),let resources=Bundle.main.resourceURL else {throw Failure("source")}
         let dir=location(root)
         let fm=FileManager.default
@@ -211,6 +222,7 @@ struct ExtraSource:Identifiable,Sendable {
         await JarvisHookRegistry.shared.emit(
             point: .connectorAfterSync,
             payload: JarvisHookPayload(source: id, scope: scope, metadata: ["count": String(count)]))
+        #endif
     }
 }
 @MainActor final class SourceRefresh:ObservableObject {

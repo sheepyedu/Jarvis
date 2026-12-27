@@ -27,6 +27,9 @@ import SwiftUI
 /// The regular layout does not pay for an extra scroll view.
 struct DeskWindowBounds: ViewModifier {
     static var available: CGSize {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.headless { return CGSize(width: 1210, height: 780) }
+        #endif
         let visible = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
         return CGSize(width: max(400,visible.width-24),height:max(360,visible.height-42))
     }
@@ -93,10 +96,12 @@ private struct DesktopUI: App {
                     #endif
                     #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
                         _ = ConnectorFilterManager.shared
+                        #if !JARVIS_SANDBOX
                         RemoteRuntimeClient.shared.restoreOnLaunch()
                         SharedDirectory.shared.resume()
                         WorkRecovery.shared.start(app)
                         DreamClock.shared.bind(app: app, memories: memories)
+                        #endif
                     #endif
                     #if JARVIS_SANDBOX
                     if SandboxRuntime.headless { return }
@@ -341,6 +346,9 @@ struct RootDesk: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await SystemPermissionStatus.shared.refresh() }
         }
+        // In the E2E build only explicit test actions may start work. An idle
+        // world must not race the virtual clock, launch SSH or run native sync.
+        #if !JARVIS_SANDBOX
         .task {
             #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
                 while !Task.isCancelled {
@@ -388,19 +396,22 @@ struct RootDesk: View {
                 }
             #endif
         }
+        #endif
         .task {
             WorkHistory.shared.load(app.home)
+            #if !JARVIS_SANDBOX
             WorkHistory.shared.importDispatches(WorkSession.shared.launches, in: app)
             for chat in app.desk.chats where chat.peerGroup != nil && !chat.archived {
                 _ = app.collaborationEndpoint(chat.id)
             }
             WorkDiscovery.shared.start()
+            #endif
             hub.refresh()
             // An empty connector picker needs no provider login or quota requests.
             if app.firstDream?.stage != .selecting {
                 await app.loadAccount()
             }
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
+            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST && !JARVIS_SANDBOX
                 if app.assistantLibrary != nil {
                     DreamRuntime.shared.tick(app: app, memories: memories)
                     DreamSync.shared.tick(app: app, hub: hub)

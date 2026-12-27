@@ -192,8 +192,9 @@ struct PermissionChecklist: View {
             }
             Spacer(minLength: 8)
             #if JARVIS_SANDBOX
-            Button(button) { SandboxRuntime.shared.hudVisible = true }
-                .buttonStyle(QuietPill(compact: true)).fixedSize()
+            // The HUD lives behind this modal. Bind the virtual permission here too.
+            let key = ["bell": "notifications", "externaldrive": "disk"][symbol] ?? symbol
+            SandboxPermissionToggle(key: key, title: title)
             #else
             Button(button, action: action).buttonStyle(QuietPill(compact: true)).fixedSize()
             #endif
@@ -243,9 +244,15 @@ struct PermissionChecklist: View {
     }
     private var rows: some View {
         VStack(alignment:.leading,spacing:7) {
+            #if JARVIS_SANDBOX
+            Text(t("开关只会更改当前测试环境的虚拟权限，不会更改 macOS 设置。",
+                   "These switches control virtual permissions for this test world only. macOS settings stay unchanged."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            #else
             Text(t("只需开启你要使用的功能。点右侧按钮，或按下方路径在 Mac 上设置。",
                    "Enable only what you need. Use the buttons or follow these paths on your Mac."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            #endif
             route(t("系统设置 → 通知 → Jarvis","System Settings → Notifications → Jarvis"))
         permission(
             "bell", t("允许通知", "Allow Notifications"), notices.optedOut && status.snapshot?.notifications == true
@@ -264,6 +271,7 @@ struct PermissionChecklist: View {
             }
         }
         route(t("系统设置 → 隐私与安全性","System Settings → Privacy & Security"))
+        #if !JARVIS_SANDBOX
         if applicationURL.pathExtension == "app" {
             HStack(spacing:10) {
                 HStack(spacing:6) {
@@ -282,6 +290,7 @@ struct PermissionChecklist: View {
                 }.help(t("在访达中显示当前安装","Show this installation in Finder"))
             }
         }
+        #endif
         permission(
             "externaldrive", SystemPermissionSnapshot.Item.disk.title(app.english),
             t("部分本地来源需要此权限。开启后，Jarvis 可访问整个磁盘。",
@@ -322,9 +331,11 @@ struct PermissionChecklist: View {
                 Task { await refresh() }
             }
         }
+        #if !JARVIS_SANDBOX
         Text(applicationURL.pathExtension == "app" ? applicationURL.path : "Jarvis.app")
             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             .foregroundStyle(.secondary).textSelection(.enabled).help(applicationURL.path)
+        #endif
         }
     }
 }

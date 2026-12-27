@@ -12,10 +12,10 @@ from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import LOOPBACK, local_path, now
+from . import LOOPBACK, local_path, now, strict_json
 
 SOURCES = ("feishu", "wecom", "notion", "gmail", "github")
-LOCAL = ("wechat", "recording", "just-press-record", "remote-codex", "codex-remote")
+LOCAL = ("wechat", "recording", "just-press-record", "remote-codex", "codex-remote", "codex", "local-codex")
 # Static Ed25519 test vector for ReleaseFeed.authenticate, signed with a disposable
 # key over b"local.jarvis.desktop/release/v1\0" + canonical JSON. No production key.
 UPDATE_KEY = "02h9s+w1kwXq8jYxeUlK5jHEJUMjrHVDdS8huYpho4U="
@@ -50,21 +50,27 @@ def record(source, payload):
     return row
 
 
-def inject_local_source(world_dir, source, payload):
+def inject_local_source(world_dir, source, payload, *, mark_sensitive=None):
     if source not in LOCAL:
         raise ValueError("unknown local source")
     row = record(source, payload)
-    if source in ("remote-codex", "codex-remote"):
-        node = payload.get("node", "gpu-1")
-        if node not in ("gpu-1", "dev-1"):
-            raise ValueError("unknown node")
+    if source in ("remote-codex", "codex-remote", "codex", "local-codex"):
+        remote = source in ("remote-codex", "codex-remote")
+        if remote:
+            node = payload.get("node", "gpu-1")
+            if node not in ("gpu-1", "dev-1"):
+                raise ValueError("unknown node")
+            home = local_path(world_dir, "home/remote-nodes", node)
+        else:
+            if "node" in payload:
+                raise ValueError("unexpected remote node on local Codex")
+            home = local_path(world_dir, "home")
         stamp = row["timestamp"]
         uid = str(uuid.UUID(row["id"]))
-        home = local_path(world_dir, "home/remote-nodes", node)
         path = local_path(
             world_dir,
             home,
-            "codex-home/sessions",
+            "codex-home/sessions" if remote else ".codex/sessions",
             stamp[:10].replace("-", "/"),
             f"rollout-{stamp[:19].replace(':', '-')}-{uid}.jsonl",
         )
@@ -96,6 +102,8 @@ def inject_local_source(world_dir, source, payload):
         if folder == "just-press-record":
             row["transcript"] = row["text"]
         rows = [row]
+    if mark_sensitive and row["sensitive"]:
+        mark_sensitive(source, row["id"])
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in rows).encode()
     fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
@@ -316,8 +324,10 @@ class ConnectorHub:
         with self.lock:
             if source == "notion":
                 row["revision"] = row["id"]
-                row["id"] = payload.get("page_id") or row["id"]
-                if not isinstance(row["id"], str) or "/" in row["id"]:
+                row["id"] = payload.get("page_id", row["id"])
+                if type(payload.get("truncated", False)) is not bool:
+                    raise ValueError("invalid truncation flag")
+                if not isinstance(row["id"], str) or not row["id"] or "/" in row["id"]:
                     raise ValueError("invalid page id")
                 row["truncated"] = payload.get("fault") in ("truncated", "truncated_revision") or bool(
                     payload.get("truncated")
@@ -411,20 +421,32 @@ class ConnectorHub:
                 pass
 
             def handle_request(self):
-                url = urlsplit(self.path)
+                route = ""
                 status = 200
                 try:
-                    if self.headers.get("Origin") or self.headers.get("Host") not in (
-                        f"{LOOPBACK}:{self.server.server_port}",
-                        f"localhost:{self.server.server_port}",
+                    url = urlsplit(self.path)
+                    route = url.path
+                    if (
+                        len(self.headers.get_all("Host", [])) != 1
+                        or self.headers.get_all("Origin")
+                        or len(self.headers.get_all("Authorization", [])) > 1
+                        or self.headers.get("Host")
+                        not in (
+                            f"{LOOPBACK}:{self.server.server_port}",
+                            f"localhost:{self.server.server_port}",
+                        )
                     ):
                         raise PermissionError
                     q = {k: v[0] for k, v in parse_qs(url.query).items()}
                     size = int(self.headers.get("Content-Length", "0"))
-                    if not 0 <= size <= 1048576:
+                    if (
+                        not 0 <= size <= 1048576
+                        or len(self.headers.get_all("Content-Length", [])) > 1
+                        or self.headers.get_all("Transfer-Encoding")
+                    ):
                         raise ValueError
                     if size:
-                        body = json.loads(self.rfile.read(size))
+                        body = strict_json(self.rfile.read(size))
                         if not isinstance(body, dict):
                             raise ValueError
                         q.update(body)
@@ -434,9 +456,9 @@ class ConnectorHub:
                     status, result = 401, {"error": "unauthorized"}
                 except KeyError:
                     status, result = 404, {"error": "not found"}
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, RecursionError, OverflowError):
                     status, result = 400, {"error": "invalid request"}
-                hub.emit("connectors.http", path=url.path, status=status)
+                hub.emit("connectors.http", path=route, status=status)
                 binary = isinstance(result, bytes)
                 data = (
                     result if binary else json.dumps(result, sort_keys=True, separators=(",", ":")).encode()

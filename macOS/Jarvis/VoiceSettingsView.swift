@@ -158,6 +158,11 @@ struct VoiceSettingsView: View {
 
     private var installer: some View {
         panel(highlight: wantsLocal) {
+            #if JARVIS_SANDBOX
+            Text(app.t("测试环境使用模拟语音事件，无需安装本地模型，也不会打开麦克风。",
+                       "This test world uses simulated voice events. No models are installed and no microphone is opened."))
+                .font(.callout).foregroundStyle(.secondary)
+            #else
             HStack {
                 Text(app.t("本地环境与模型", "Local runtime and models")).font(.headline)
                 Spacer(minLength: 4)
@@ -177,6 +182,7 @@ struct VoiceSettingsView: View {
             checklist
             Divider()
             installActions
+            #endif
         }
     }
 
@@ -421,6 +427,9 @@ struct VoiceSettingsView: View {
                 .padding(.vertical, 4).padding(.horizontal, 8)
                 .background((granted ? Color.green : Color.orange).opacity(0.12), in: Capsule())
             Spacer(minLength: 4)
+            #if JARVIS_SANDBOX
+            SandboxPermissionToggle(key: "microphone", title: app.t("虚拟麦克风", "Virtual microphone"))
+            #else
             if !granted {
                 Button(request ? app.t("请求麦克风权限", "Request microphone access") : app.t("打开系统设置", "Open System Settings")) {
                     if request { Task { _ = await settings.requestMicPermission() } }
@@ -429,6 +438,7 @@ struct VoiceSettingsView: View {
                     }
                 }.buttonStyle(QuietPill(compact: true)).controlSize(.small)
             }
+            #endif
         }
     }
 }

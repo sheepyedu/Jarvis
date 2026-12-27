@@ -321,6 +321,9 @@ struct ExtraSourcePanel:View {
     }
     func message(_ code:String?)->String{
         switch code {
+        #if JARVIS_SANDBOX
+        case "sandbox": t("测试版不访问真实账号或系统数据。请通过模拟器注入测试数据。", "Use the simulator to inject test records. Live account and system access is disabled here.")
+        #endif
         case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
         case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
         case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")

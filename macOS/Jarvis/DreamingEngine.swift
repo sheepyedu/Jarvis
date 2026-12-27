@@ -8,7 +8,11 @@ enum JarvisModel {
 /// are checkpointed. Connector cursors are independent of this job.
 @MainActor final class DreamingEngine {
     typealias Object = [String: Any]
+    #if JARVIS_SANDBOX
+    static let shared = DreamingEngine(clock: { SandboxRuntime.shared.now() })
+    #else
     static let shared = DreamingEngine()
+    #endif
     let answer: ((String) async throws -> String)?
     var weeklyAnswer: ((String) async throws -> String)?
     let replay: Bool
@@ -316,7 +320,7 @@ enum JarvisModel {
         if includeEarlier {
             state.status="running"
             try state.save(file)
-            #if !JARVIS_MEMORY_TEST && !JARVIS_ASSISTANT_FIXTURE && !JARVIS_PREVIEW
+            #if !JARVIS_MEMORY_TEST && !JARVIS_ASSISTANT_FIXTURE && !JARVIS_PREVIEW && !JARVIS_SANDBOX
             if self === DreamingEngine.shared && selection.contains(RecordingSync.id) {
                 RecordingSync.shared.tick(hub:ConnectorHub.shared,app:app)
             }

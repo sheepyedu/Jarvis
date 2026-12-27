@@ -4,6 +4,11 @@ set -uo pipefail
 umask 077
 name='Jarvis Sandbox Dev'
 login="$HOME/Library/Keychains/login.keychain-db"
+case "${JARVIS_SANDBOX_SIGNING:-auto}" in
+    adhoc) echo '-'; exit 0 ;;
+    auto) ;;
+    *) echo 'Expected JARVIS_SANDBOX_SIGNING=auto or adhoc.' >&2; exit 64 ;;
+esac
 case "${1:-}" in
     ''|--print-identity) ;;
     *) echo "Usage: $0 [--print-identity]" >&2; exit 64 ;;
@@ -32,6 +37,8 @@ fallback() {
 }
 
 if valid_identity; then printf '%s\n' "$name"; exit 0; fi
+# Build and test are read-only with respect to the login keychain.
+[[ "${1:-}" != --print-identity ]] || fallback 'No trusted sandbox development identity.'
 [[ -f "$login" ]] || fallback 'Login keychain unavailable.'
 instruction="In Keychain Access, set login → $name → Trust → Code Signing to Always Trust, then rebuild."
 # Never duplicate the key or automatically trust an unrelated existing certificate.
@@ -56,6 +63,5 @@ security_bounded import "$tmp/dev.p12" -k "$login" -f pkcs12 -P "$password" -T /
     >/dev/null 2>&1 || fallback 'Unlock the login keychain and rerun ensure_dev_cert.sh.'
 unset password
 rm -f "$tmp/dev.key" "$tmp/dev.p12"
-security_bounded add-trusted-cert -r trustRoot -p codeSign -k "$login" "$tmp/dev.crt" >/dev/null 2>&1 || true
 valid_identity || fallback "$instruction"
 printf '%s\n' "$name"

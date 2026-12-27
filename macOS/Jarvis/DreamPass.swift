@@ -649,6 +649,10 @@ extension DreamPass {
             copy.app = desk
             copy.library = store
             var receipt = try copy.commit(draft, history: &current)
+            #if JARVIS_SANDBOX
+            // Daily/late and review ordering compare this stamp to report generation.
+            receipt.saved = SandboxRuntime.shared.now()
+            #endif
             // Include newly promoted reminders in the same atomic receipt, not a later model turn.
             if app.taskObserver != nil && !replay {
                 let prior = Set(desk.desk.todos.map(\.id))

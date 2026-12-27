@@ -6,13 +6,13 @@ Run the real SwiftUI app against synthetic profiles. Each world owns its desktop
 
 ## 一分钟上手 · Quick start
 
-在仓库根目录执行以下命令。已构建的应用可以直接用 `open` 启动。首次编译和证书设置可能超过一分钟。
+在仓库根目录执行以下命令。`open` 会自动检查并复用缓存。首次编译可能超过一分钟。
 
-Run these commands from the repository root. A cached build starts directly with `open`. Allow extra time for the first compile and signing setup.
+Run these commands from the repository root. A cached build starts directly with `open`. Allow extra time for the first compile.
 
 ```sh
 cd e2e-sandbox
-./sandbox setup-cert
+export JARVIS_SANDBOX_SIGNING=adhoc
 ./sandbox build
 ./sandbox open --world demo --preset daily-rich
 ```
@@ -30,14 +30,14 @@ In another terminal in the same directory, simulate denial and recovery. Press *
 
 - CLI 使用 Python 3.9+ 标准库。应用构建需要兼容 macOS 26 的 Xcode、静态 zstd 和仓库的连接器构建环境。用 `./sandbox build --force` 强制重编译。
 - The CLI uses the Python 3.9+ standard library. The app build needs Xcode with a macOS 26 SDK, static zstd and the repository's connector build environment. Use `./sandbox build --force` to recompile.
-- `open` 缺少应用时会构建。默认世界名为 `default`，新世界默认使用 `daily-rich`。已有世界保留原预设和修改。多世界运行时给 `status` 或 `inject` 加 `--world NAME`。
-- `open` builds a missing app. It defaults to world `default` and preset `daily-rich`, preserving existing data on reopen. When several worlds run, pass `--world NAME` to `status` or `inject`.
+- `open` 和界面测试启动前都会检查源码、资源及签名，必要时重新构建。默认世界名为 `default`，新世界默认使用 `daily-rich`。已有世界保留原预设和修改。多世界运行时给 `status` 或 `inject` 加 `--world NAME`。
+- `open` and GUI journeys validate the cached app before launch and rebuild it when needed. It defaults to world `default` and preset `daily-rich`, preserving existing data on reopen. When several worlds run, pass `--world NAME` to `status` or `inject`.
 
 ## 为什么无需反复授权 · Why prompts go away
 
-沙盒把麦克风、通知、磁盘、辅助功能和日历权限作为可切换的测试状态，通知点击和语音输入也可模拟。重置世界无需更改 macOS 隐私设置。构建复用独立标识 `local.jarvis.sandbox` 和登录钥匙串里的 `Jarvis Sandbox Dev` 签名身份。首次创建证书可能需要用户信任，无法签名时脚本会警告并退回 ad-hoc 签名。
+沙盒把麦克风、通知、磁盘、辅助功能和日历权限作为可切换的测试状态，通知点击和语音输入也可模拟。重置世界无需更改 macOS 隐私设置。测试使用独立应用标识 `local.jarvis.sandbox`。上面的临时签名模式不会查询登录钥匙串。自动模式只会查找现成的签名身份，找不到时用临时签名。仅在确实需要稳定签名时，取消上述环境变量并手动运行 `./sandbox setup-cert`。它可创建并导入开发证书，信任设置由用户决定。
 
-The sandbox virtualizes microphone, notification, disk, accessibility and calendar decisions. Clicks and voice fixtures can run without granting those OS permissions on every reset. A separate bundle ID and stable local signing identity keep sandbox builds distinct. The login keychain may require one-time trust for code signing. A warning and `-` indicate ad-hoc fallback. Real hardware access and optional native accessibility checks still follow macOS policy.
+The sandbox virtualizes microphone, notification, disk, accessibility and calendar decisions. With `JARVIS_SANDBOX_SIGNING=adhoc`, builds skip the login keychain. Automatic mode looks for an existing signing identity and falls back to ad-hoc signing. For a stable identity, unset that variable and explicitly run `./sandbox setup-cert`. Only this command can create and import the certificate. Trust remains a manual decision. Real hardware and native accessibility checks still follow macOS policy.
 
 ## 结构与隔离 · Architecture and isolation
 
@@ -64,8 +64,8 @@ export JARVIS_SANDBOX_ROOT="$(mktemp -d)/worlds"
 - APFS clones bounded templates with `clonefile` and existing profiles with `cp -c -R -p`. Ordinary copies are the fallback. A clone preserves edits and a reset restores the preset. Both rebind paths, start with an empty `tmp/` and omit runtime filter tokens. Stop a world before cloning, resetting or deleting it.
 - 应用和模拟器分别将端口及令牌写到世界的 `tmp/app-control.json` 和 `tmp/sandboxd.json`。打开启动器打印的控制台地址，将后者的 `token` 粘贴到页面。令牌仅供本机使用，避免分享清单、日志或敏感截屏。
 - The app and simulator write separate bearer credentials to `tmp/app-control.json` and `tmp/sandboxd.json`. Open the printed dashboard URL and paste the latter's `token` locally. Keep manifests, logs and sensitive captures private. See [CONTRACT.md](CONTRACT.md) for paths, environment variables and HTTP endpoints.
-- 某些 macOS 版本会按应用标识缓存偏好。`open` 会从世界的 `home/Library/Preferences/local.jarvis.sandbox.plist` 传入访问范围、语音与引导设置，缺少通知历史时从空历史启动。直接启动旧版应用可能读到上一次运行的偏好。
-- macOS may cache defaults by bundle ID. The launcher passes the world's access, voice and tour settings as startup overrides and shadows stale notification state when the plist has no history. Launching an older build directly can reuse cached preferences.
+- 每个世界使用自己的偏好域，保存到 `home/Library/Preferences/local.jarvis.sandbox.plist`。克隆会去掉已知授权配置、Codex 登录与 SSH 目录。用户放进项目、聊天或文档里的内容仍会复制，分享前请另行检查。
+- Each world mirrors a separate preferences domain to its own plist. Clones omit known credential files including Codex auth and SSH configuration. Review any custom projects, conversations and documents before sharing a clone.
 
 ## 五套预设 · Presets
 
@@ -117,9 +117,53 @@ All populated presets include these ten synthetic sources. Notes and preferences
 
 Hybrid mode keeps the simulators and lets the app use real installed agents. Prepare separate test credentials inside that world. The launcher supplies isolated `HOME`, `CFFIXED_USER_HOME`, `CODEX_HOME` and `TMPDIR`. Full-access agents can read files, run commands, use the network and incur charges. Profile isolation is not an OS security boundary. `--headless` avoids stealing focus. `--no-sim` skips the daemon and dashboard, retaining standalone shims unless `--real-agent` is set.
 
-测试前先构建应用。可用编号或名称筛选场景，默认执行全部。报告写入 `reports/<timestamp>/`，含 HTML、Markdown、JSON 和场景证据。`--keep-world` 保留现场。`clean` 会删除已停止的临时 E2E 世界和自动命名的报告，`clean --all` 还会删除已停止的命名世界。需要保留的报告请指定其他输出目录。
+沙盒禁用额外来源的真实同步、OAuth 和企业微信扫码授权。请使用模拟器注入样本。场景 08 根据应用内语音桥实际发送的事件选择测试输入，报告中的 `local_transcript_protocol` 标明协议。纯文本版本验证口头打断与恢复，带播放标识的版本额外验证过期转录。两者均检查迟到音频和播放完成事件。无法识别协议时测试失败。
 
-Build before running GUI tests. Select a scenario by number or name, or run all. The runner writes HTML, Markdown, JSON and scenario evidence under `reports/<timestamp>/`. Use `--keep-world` to preserve the test profile. **Cleanup is destructive.** `./sandbox clean` removes stopped temporary E2E worlds and generated timestamped reports. `./sandbox clean --all` also deletes stopped named worlds. Use a separate `--report-dir` for durable evidence.
+Live additional-source sync, OAuth and WeCom sign-in are disabled in the sandbox. Inject fixtures through the simulator. Scenario 08 reports the bundled voice bridge's `local_transcript_protocol`. Text-only bridges exercise spoken interruption and recovery. Tagged bridges also exercise stale transcripts. Both test late audio and playback completion. Unknown protocols fail the check.
+
+### 自动化验收 · Verification
+
+```sh
+python3 -B -m unittest discover -s tests -v
+python3 -B ../macOS/Tools/check-voice-turns.py
+./sandbox test 01 02 03 --strict
+./sandbox test all --strict --repeat 2 --release-app /path/to/Jarvis.app --report-dir "$PWD/review"
+python3 -B e2e/verify_report.py "$PWD/review" --full --repeat 2
+./sandbox test 06 --strict --release-app /path/to/Jarvis.zip
+```
+
+| 编号 | 验证内容 | Evidence |
+|---|---|---|
+| 01 | 首次打开、虚拟权限、导航、设置弹窗与 HUD | Window, attached sheet, PID-specific AX check |
+| 02 | 六个合成来源、敏感标记、关键词、断线拒绝、重新投递 | Provider fixtures → production Store.sync → Swift gateway → SQLite |
+| 03 | 跨夜整理、额度故障恢复、免打扰与晨间通知 | Swift Dreaming, scripted MCP client, saved history and navigation |
+| 04 | 回声、敲击、停顿、打断、转向与并行聊天 | WAV samples, injected transcripts and agent receipts |
+| 05 | 双节点、断线恢复、文件与多智能体隔离 | Local daemons, PTY, media and collaboration |
+| 06 | 发布工程、签名、资源与测试接口隔离 | Production source and actual .app or .zip |
+| 07 | 取消、重复发送、中文与表情、保存与重启 | Real chat store, rotated control credential |
+| 08 | 静音、过期音频、手动播放、权限收回 | Local and Codex voice controllers |
+| 09 | 非法控制请求、权限与两个世界并行 | Invalid inputs, wrong credentials and concurrent isolation |
+| 10 | 额度耗尽、重启、退避和定时接续 | Injected quota error, persisted deadline and native scheduled tick |
+
+自动化中的非周报场景把合成的上周周报标为已读，避免通知挡住待检控件。03 依旧验证周报和通知。手动世界不受影响。
+
+Non-report journeys pre-mark the previous synthetic week as read to keep the controls visible. Scenario 03 still exercises reports and notices. Manual profiles remain unchanged.
+
+可按编号、场景名或预设筛选。每次重复都会新建测试世界。证据目录必须为空，默认保存在 `reports/<timestamp>/`，含 HTML、Markdown、JSON 和截图。检查 `completed`、`summary` 与具体断言。每个场景结束时复核 Swift 和测试代码摘要，检测到并行改动就会标记未完成并返回失败。部分跳过显示为 `partial`，全跳过或没有有效断言均失败。`--strict` 遇到任何跳过均返回非零退出码。AX 检查只使用已有权限。指定的发布包缺失直接失败。
+
+`verify_report.py` 只读复核严格模式的结果。它会检查重复次数、断言、场景和截图的完整性，检测截图缺失、损坏或摘要变化。它不能证明报告本身未被伪造。
+
+The offline verifier cross-checks scenario IDs, iterations, assertion results and screenshot hashes. It detects missing or damaged evidence and does not authenticate the report itself.
+
+Select journeys by number, name or preset. Every repetition starts fresh. Use an empty output directory. Reports contain HTML, Markdown, JSON and native captures. Check `completed` and individual assertions. A Swift or harness source change detected between journeys invalidates the run. A skipped check yields a partial result. An empty or skip-only scenario fails. Strict mode also fails partial results. An explicit missing release always fails.
+
+模拟模式使用本机测试服务。语音场景使用合成波形和转录事件，真实音频门控另跑离线组件测试。远程节点在本机，模型采用脚本。此套测试不能证明真实蓝牙、识别准确率、在线服务、外部 SSH 或系统授权弹框正常。
+
+Simulated runs combine native application paths with scripted models, virtual permissions, synthetic media and local remote nodes. Run hardware, recognition, live providers, external SSH and OS authorization checks separately.
+
+`--keep-world` 保留现场。`clean` 只删除带临时标记且已停止的世界，以及匹配路径、标记为临时并已完成的自动报告。手动目录和未完成报告保留。旧世界可通过 `world delete NAME` 单独清理。`clean --all` 也会删除已停止的命名世界。
+
+Use `--keep-world` for debugging. Cleanup removes stopped temporary profiles and completed temporary reports whose saved paths match. Custom and incomplete reports are preserved. Use `world delete NAME` for a legacy profile. **`clean --all` also removes stopped named worlds.**
 
 ## 发布安全边界 · Release boundary
 

@@ -117,7 +117,11 @@ struct ExchangePackage:Codable,Identifiable {
             await hub.refreshAndWait()
             return builtin.item(hub.root)
         }
+        #if JARVIS_SANDBOX
+        let file=SandboxRuntime.scratchDirectory.appendingPathComponent(UUID().uuidString+".json")
+        #else
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".json")
+        #endif
         defer{try? FileManager.default.removeItem(at:file)}
         try data.write(to:file,options:.withoutOverwriting)
         guard case .local(let row)=try LocalConnector.parse(file),row.id==installedID,row.sourcePath==nil else{throw LocalConnector.Problem.invalid}
