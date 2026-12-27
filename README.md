@@ -47,9 +47,9 @@ Use chat, tasks, Work and memory on iPhone through your own relay. Jarvis Pulse 
 | Platform | Download | Guide |
 | --- | --- | --- |
 | Mac | [Apple Silicon app](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Install and pair](macOS/RELEASE-1.03.md) |
-| iPhone | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/ios-v1.03) | [Launch and sync](ios/RELEASE-1.03.md) |
-| Apple Watch | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/watchos-v1.03) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
-| Relay | [Self-hosted relay](https://github.com/sheepyedu/Jarvis/releases/tag/relay-v1.03) | [Deploy and configure push](relay/RELEASE-1.03.md) |
+| iPhone | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Launch and sync](ios/RELEASE-1.03.md) |
+| Apple Watch | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
+| Relay | [Self-hosted relay](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Deploy and configure push](relay/RELEASE-1.03.md) |
 
 The mobile binaries run in Xcode simulators. Physical devices require your own Apple team signing. The default queue does not deliver Apple lock screen alerts.
 
