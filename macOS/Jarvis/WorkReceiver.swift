@@ -61,8 +61,13 @@ import Foundation
             WorkMemoryScope(arguments: permission, enabled: Set(permission["memory_sources"] as? [String] ?? []))
             ?? .init(mode: .off)
         let scope = requested.bounded(by: memoryScope)
+        #if JARVIS_SANDBOX
+        let directory = SandboxRuntime.scratchDirectory
+            .appendingPathComponent("Jarvis-Exchange-" + UUID().uuidString, isDirectory: true)
+        #else
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("Jarvis-Exchange-" + UUID().uuidString, isDirectory: true)
+        #endif
         var files = [URL]()
         var launched = false
         defer { if !launched && !manifest.isEmpty { try? FileManager.default.removeItem(at: directory) } }

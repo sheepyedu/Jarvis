@@ -232,6 +232,10 @@ final class VoiceSettings: ObservableObject {
         inputDeviceUID = defaults.string(forKey: Key.input) ?? ""
         outputDeviceUID = defaults.string(forKey: Key.output) ?? ""
         meloSpeed = Self.speed(defaults.object(forKey: Key.speed) as? Double ?? 1)
+        #if JARVIS_SANDBOX
+        // Fixture playback has neither a CoreAudio listener nor a real model.
+        localReady = true
+        #else
         let handler: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.refreshDevices() }
         }
@@ -240,6 +244,7 @@ final class VoiceSettings: ObservableObject {
             var property = VoiceHardware.address(selector)
             AudioObjectAddPropertyListenerBlock(VoiceHardware.system, &property, .main, handler)
         }
+        #endif
         refreshDevices()
     }
 
@@ -253,9 +258,14 @@ final class VoiceSettings: ObservableObject {
     }
 
     func refreshDevices() {
+        #if JARVIS_SANDBOX
+        inputDevices = [.init(id: "fixture-mic", deviceID: 1, name: "Sandbox Microphone", isDefault: true)]
+        outputDevices = [.init(id: "fixture-out", deviceID: 2, name: "Sandbox Speaker", isDefault: true)]
+        #else
         let ids = VoiceHardware.all()
         inputDevices = VoiceHardware.devices(ids, input: true)
         outputDevices = VoiceHardware.devices(ids, input: false)
+        #endif
         micPermission = .current
     }
 
@@ -420,6 +430,14 @@ final class VoiceSettings: ObservableObject {
     }
 
     private func runLocal(_ action: String) async {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            if action != "--check" {
+                installError = JarvisLanguage.text("测试环境已停用语音模型安装。", "Model installation is disabled in this test world.")
+            }
+            return
+        }
+        #endif
         installError = nil
         guard let python = Self.resolvePython312(), let dir = Self.bundledScriptsDir else {
             installError = JarvisLanguage.text("找不到本地语音安装程序或 Python。", "Voice installer or Python missing.")

@@ -32,6 +32,10 @@ struct DreamDeltaIndex: Sendable {
         guard file.lastPathComponent == filename, let dir = realpath(file.deletingLastPathComponent().path, nil)
         else { throw MemoryTools.Issue.unavailable }
         defer { free(dir) }
+        #if JARVIS_SANDBOX
+        guard SandboxRuntime.ownsIndexDirectory(String(cString: dir), prefix: "Jarvis-DeltaIndex-")
+        else { throw MemoryTools.Issue.unavailable }
+        #endif
         return String(cString: dir) + "/" + filename
     }
 
@@ -39,8 +43,13 @@ struct DreamDeltaIndex: Sendable {
                       coverage: [SourceCoverageSnapshot]) throws -> Self {
         try Task.checkCancellation()
         let fm = FileManager.default
+        #if JARVIS_SANDBOX
+        let dir = SandboxRuntime.scratchDirectory
+            .appendingPathComponent("Jarvis-DeltaIndex-" + UUID().uuidString)
+        #else
         let dir = fm.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Jarvis-DeltaIndex-" + UUID().uuidString)
+        #endif
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         var complete = false
         defer { if !complete { try? fm.removeItem(at: dir) } }

@@ -167,8 +167,13 @@ extension WorkSession {
             error = JarvisLanguage.text("图片或附件数量超限", "Attachment limit")
             return
         }
+        #if JARVIS_SANDBOX
+        let url = SandboxRuntime.scratchDirectory.appendingPathComponent(
+            "Jarvis-Paste-" + UUID().uuidString + ".png")
+        #else
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(
             "Jarvis-Paste-" + UUID().uuidString + ".png")
+        #endif
         do {
             try data.write(to: url, options: .withoutOverwriting)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)

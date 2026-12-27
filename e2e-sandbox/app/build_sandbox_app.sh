@@ -6,7 +6,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 out="$root/e2e-sandbox/.build"
 app="$out/JarvisSandbox.app"
+[[ ! -L "$out" ]] || { echo 'Refusing a linked build directory.' >&2; exit 1; }
 mkdir -p "$out"
+[[ ! -L "$app" && ! -L "$out/build.lock" && ! -L "$out/build.sha256" ]] || exit 1
 case "${1:-}" in
     ''|--force) ;;
     *) echo "Usage: $0 [--force]" >&2; exit 64 ;;
@@ -40,7 +42,14 @@ plist=macOS/Jarvis/Info.plist
 wechat=connectors/jarvis_connectors/wechat_local.py
 identity=$(e2e-sandbox/cert/ensure_dev_cert.sh --print-identity)
 stage=$(mktemp -d "$out/staging.XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
+cleanup() {
+    if [[ -d "$stage/previous.app" && ! -e "$app" ]]; then
+        mv "$stage/previous.app" "$app" || return 1
+    fi
+    rm -rf -- "$stage"
+}
+trap cleanup EXIT
+trap 'exit 130' HUP INT TERM
 # Other teams may edit the live tree during the whole-module compile. Hash and
 # build the same unmodified snapshot, never a mixture of successive reads.
 mkdir "$stage/sources"
@@ -49,9 +58,12 @@ compiler_key=$({
     xcrun swiftc --version 2>&1
     printf '%s\n' "$SDKROOT"
     (cd "$stage/sources" && shasum -a 256 *.swift)
-    shasum -a 256 "$zstd" "$0"
+    shasum -a 256 "$zstd" e2e-sandbox/app/build_sandbox_app.sh
+    uname -m
 } | shasum -a 256 | cut -d' ' -f1)
-package_key=$(/usr/bin/python3 -B -c '
+# Check the same inputs after copying, before publishing a cross-revision bundle.
+package_fingerprint() {
+/usr/bin/python3 -B -c '
 import hashlib, pathlib, sys
 h = hashlib.sha256(sys.argv[1].encode())
 for base in map(pathlib.Path, sys.argv[2:]):
@@ -61,10 +73,12 @@ for base in map(pathlib.Path, sys.argv[2:]):
         h.update(str(path).encode() + b"\0" + str(path.stat().st_mode).encode())
         h.update(hashlib.sha256(path.read_bytes()).digest())
 print(h.hexdigest())
-' "$identity" "$plist" macOS/Resources "$wechat" "$connector")
+' "$identity" "$plist" macOS/Resources "$wechat" "$connector"
+}
+package_key=$(package_fingerprint)
 stamp="$out/build.sha256"
 if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/JarvisSandbox" ]] &&
-    [[ $(cat "$stamp") == "$compiler_key $package_key" ]] && codesign --verify --strict "$app"; then
+    [[ $(cat "$stamp") == "$compiler_key $package_key" ]] && codesign --verify --deep --strict "$app"; then
     printf '%s\n' "$app"
     exit 0
 fi
@@ -73,7 +87,7 @@ resources="$bundle/Contents/Resources"
 binary="$bundle/Contents/MacOS/JarvisSandbox"
 mkdir -p "$resources/Connector" "$bundle/Contents/MacOS"
 if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/JarvisSandbox" ]] &&
-    [[ $(cut -d' ' -f1 "$stamp") == "$compiler_key" ]] && codesign --verify --strict "$app"; then
+    [[ $(cut -d' ' -f1 "$stamp") == "$compiler_key" ]] && codesign --verify --deep --strict "$app"; then
     cp "$app/Contents/MacOS/JarvisSandbox" "$binary"
 else
     xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
@@ -94,6 +108,22 @@ rsync -a --exclude='__pycache__' macOS/Resources/ "$resources/"
 rsync -a --exclude='__pycache__' "$connector/" "$resources/Connector/"
 cp "$wechat" "$resources/"
 
+[[ "$(package_fingerprint)" == "$package_key" ]] || {
+    echo "Sandbox resources changed during build. Please retry." >&2; exit 1
+}
+# A completed older snapshot can never claim to test later edits.
+check_sources() {
+    /usr/bin/python3 -B - "$stage/sources" <<'PYEND'
+from pathlib import Path
+import sys
+files = [*Path('macOS/Jarvis').glob('*.swift'), Path('e2e-sandbox/app/SandboxOverlay.swift')]
+snapshot = Path(sys.argv[1])
+if ({f.name for f in files} != {f.name for f in snapshot.glob('*.swift')} or
+        any(f.read_bytes() != (snapshot / f.name).read_bytes() for f in files)):
+    sys.exit("Sandbox Swift sources changed during build. Please retry.")
+PYEND
+}
+
 sign() {
     /usr/bin/python3 -B -c '
 import subprocess, sys
@@ -110,11 +140,15 @@ if ! sign "$identity"; then
     sign -
     package_key=retry-identity
 fi
-codesign --verify --strict "$bundle"
+codesign --verify --deep --strict "$bundle"
+check_sources
+links=$(xcrun otool -L "$binary")
+grep -Fq '/AVKit.framework/' <<< "$links" || { echo "AVKit not linked" >&2; exit 1; }
 if [[ -e "$app" ]]; then mv "$app" "$stage/previous.app"; fi
 if ! mv "$bundle" "$app"; then
     [[ ! -d "$stage/previous.app" ]] || mv "$stage/previous.app" "$app"
     exit 1
 fi
-printf '%s %s\n' "$compiler_key" "$package_key" >"$stamp"
+printf '%s %s\n' "$compiler_key" "$package_key" >"$stage/build.sha256"
+mv "$stage/build.sha256" "$stamp"
 printf '%s\n' "$app"

@@ -1017,6 +1017,15 @@ private final class VoicePipe: @unchecked Sendable {
                 }
                 speak(response.text, final: true)
                 pipe?.send(["op": "finish", "id": token.uuidString])
+                #if JARVIS_SANDBOX
+                // A simulated engine has no TTS bridge to send a drain. Route
+                // the same completion events as a real player, unless a test
+                // has explicitly opted to control playback timing itself.
+                if pipe == nil && !manualFixturePlayback {
+                    receiveFixture(["type":"finished", "id":token.uuidString])
+                    finishFixturePlayback()
+                }
+                #endif
             } catch {
                 guard !Task.isCancelled, let self, turn == token else { return }
                 if plan?.hasWork == true {
@@ -1545,6 +1554,11 @@ private final class VoicePipe: @unchecked Sendable {
         return entry
     }
 
+    #if JARVIS_SANDBOX
+    var manualFixturePlayback = false
+    var sandboxTurnID: String? { stream == nil ? nil : turn.uuidString }
+    var sandboxReplyReady: Bool { reply != nil }
+    #endif
     #if JARVIS_VOICE_CHECKS || JARVIS_SANDBOX
     // Substitute only the microphone and bridge. Keep the production turn lifecycle,
     // scoped ChatHost, ChatStream watcher and (for local speech) HomeChat.run.

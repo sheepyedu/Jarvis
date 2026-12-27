@@ -103,7 +103,11 @@ enum WorkTerminal {
             return
         }
         guard let binary = WorkBridge.resolve(agent.command) else { throw WorkIssue.notInstalled }
+        #if JARVIS_SANDBOX
+        let folder = SandboxRuntime.scratchDirectory.appendingPathComponent("Jarvis-" + UUID().uuidString)
+        #else
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-" + UUID().uuidString)
+        #endif
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let url = folder.appendingPathComponent(agent.title + ".command")

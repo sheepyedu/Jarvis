@@ -9,7 +9,7 @@ struct ConnectorAI: Codable, Sendable {
     var key: String
     static let enabledKey = "jarvis.assistant.useResponses.v1"
     static var enabled: Bool {
-        #if JARVIS_MEMORY_TEST || JARVIS_PREVIEW
+        #if JARVIS_MEMORY_TEST || JARVIS_PREVIEW || JARVIS_SANDBOX
             return false
         #else
             return UserDefaults.standard.bool(forKey: enabledKey)
@@ -46,6 +46,9 @@ struct ConnectorAI: Codable, Sendable {
         return q
     }
     func save() throws {
+        #if JARVIS_SANDBOX
+        throw WorkIssue.authorization
+        #else
         guard valid else { throw WorkIssue.authorization }
         let account = Self.account(in: .standard) ?? UUID().uuidString
         let changes = [kSecValueData as String: try JSONEncoder().encode(self)]
@@ -58,8 +61,12 @@ struct ConnectorAI: Codable, Sendable {
         UserDefaults.standard.set(url, forKey: "jarvis.assistant.url")
         UserDefaults.standard.set(model, forKey: "jarvis.assistant.model")
         UserDefaults.standard.set(true, forKey: Self.enabledKey)
+        #endif
     }
     static func remove() throws {
+        #if JARVIS_SANDBOX
+        throw WorkIssue.authorization
+        #else
         if let account = account(in: .standard) {
             let status = SecItemDelete(silentQuery(account) as CFDictionary)
             guard [errSecSuccess, errSecItemNotFound].contains(status) else { throw WorkIssue.authorization }
@@ -68,9 +75,12 @@ struct ConnectorAI: Codable, Sendable {
         UserDefaults.standard.set(false, forKey: enabledKey)
         UserDefaults.standard.removeObject(forKey: "jarvis.assistant.url")
         UserDefaults.standard.removeObject(forKey: "jarvis.assistant.model")
-
+        #endif
     }
     static func read() throws -> Self {
+        #if JARVIS_SANDBOX
+        throw WorkIssue.authorization
+        #else
         guard let account = account(in: .standard) else { throw WorkIssue.authorization }
         var q = silentQuery(account)
         q[kSecReturnData as String] = true
@@ -79,6 +89,7 @@ struct ConnectorAI: Codable, Sendable {
             let c = try? JSONDecoder().decode(Self.self, from: bytes), c.valid
         else { throw WorkIssue.authorization }
         return c
+        #endif
     }
     func route(_ args: [String]) throws -> [String] {
         guard valid else { throw WorkIssue.authorization }
@@ -129,6 +140,12 @@ struct ConnectorAIView: View {
     var config: ConnectorAI { ConnectorAI(url: url, model: model, key: key) }
     func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     func test() {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            status = t("测试环境不访问外部 API 或系统钥匙串。", "External API and system Keychain access are disabled in this test world.")
+            return
+        }
+        #endif
         let candidate = config
         busy = true
         tested = false
@@ -137,7 +154,11 @@ struct ConnectorAIView: View {
             defer { busy = false }
             do {
                 let args = WorkBridge.arguments(.codex, access: .restricted, assistant: true)
+                #if JARVIS_SANDBOX
+                let temp = SandboxRuntime.scratchDirectory.appendingPathComponent(UUID().uuidString)
+                #else
                 let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                #endif
                 try FileManager.default.createDirectory(
                     at: temp, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
                 defer { try? FileManager.default.removeItem(at: temp) }

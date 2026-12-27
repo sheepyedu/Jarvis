@@ -67,13 +67,22 @@ struct FirstDreamIndex: Sendable {
         guard file.lastPathComponent == filename, let root = realpath(file.deletingLastPathComponent().path, nil)
         else { throw unavailable }
         defer { free(root) }
+        #if JARVIS_SANDBOX
+        guard SandboxRuntime.ownsIndexDirectory(String(cString: root), prefix: "Jarvis-FirstIndex-")
+        else { throw unavailable }
+        #endif
         return String(cString: root) + "/" + filename
     }
 
     static func build(_ input: [DreamEvidence], boundary: Date, end: Date) throws -> Self {
         let fm = FileManager.default
+        #if JARVIS_SANDBOX
+        let dir = SandboxRuntime.scratchDirectory.appendingPathComponent(
+            "Jarvis-FirstIndex-" + UUID().uuidString)
+        #else
         let dir = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(
             "Jarvis-FirstIndex-" + UUID().uuidString)
+        #endif
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         var complete = false
         defer { if !complete { try? fm.removeItem(at: dir) } }
