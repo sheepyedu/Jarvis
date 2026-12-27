@@ -1,6 +1,35 @@
 import AppKit
 import Foundation
 
+struct WorkCatalogScope: Hashable {
+    let agent: WorkAgent
+    let server: String?
+    let instance: String?
+    let directory: String?
+}
+
+enum WorkCatalogFailure: Error, Equatable {
+    case missing, timeout, empty, unsupported, failed
+    init(_ error:Error) {
+        switch error {
+        case WorkIssue.notInstalled, RemoteFailure.service("agent_not_installed"): self = .missing
+        case WorkIssue.timeout, RemoteFailure.service("model_query_timeout"): self = .timeout
+        case WorkIssue.noAnswer: self = .empty
+        case WorkCatalogFailure.unsupported: self = .unsupported
+        default: self = .failed
+        }
+    }
+    func text(_ english:Bool) -> String {
+        switch self {
+        case .missing: return english ? "Client not installed." : "未找到该客户端。"
+        case .timeout: return english ? "Model query timed out." : "查询模型超时。"
+        case .empty: return english ? "The client returned no models." : "客户端没有返回可用模型。"
+        case .unsupported: return english ? "This server cannot list models yet." : "当前远端版本不支持查询模型列表。"
+        case .failed: return english ? "Model query failed." : "查询模型失败。"
+        }
+    }
+}
+
 struct WorkModel: Identifiable, Sendable, Equatable {
     let id: String
     let name: String
@@ -8,6 +37,10 @@ struct WorkModel: Identifiable, Sendable, Equatable {
     var normal = ""
     var tiers: [Tier] = []
     var images = false
+    var detail = ""
+    // Missing capability data (offline / manual model ID) is not a refusal.
+    var explicitlyTextOnly = false
+    var dshDesktopChoice = false
 
     struct Tier: Identifiable, Equatable, Sendable {
         let id: String
@@ -23,51 +56,80 @@ struct WorkModel: Identifiable, Sendable, Equatable {
                     id: "gpt-6.3-astra", name: "GPT-6.3-Astra", efforts: ["low", "medium", "high", "xhigh"],
                     normal: "high", images: true)
             ]
-        case .claude:
-            let env = ClaudeLocal.environment()
-            let mapped = (["ANTHROPIC_MODEL"] + ClaudeLocal.aliases.values.sorted()).compactMap{env[$0]}.filter(WorkOptions.valid)
-            var seen = Set<String>()
-            return ([""] + mapped + ["sonnet","opus","haiku"].filter{!mapped.contains(ClaudeLocal.mapped($0))}).filter{seen.insert($0).inserted}.map {
-                .init(
-                    id: $0, name: $0.isEmpty ? "CLI" : ($0.contains("-") ? $0 : $0.capitalized),
-                    efforts: $0.contains("haiku") ? [] : ["low", "medium", "high", "xhigh", "max"], images: true)
-            }
+        case .claude: return claudeModels(picker:[:],ids:[],aliases:[:])
+        case .dsh: return [.init(id:"",name:"DSH")]
         case .antigravity:
             return [.init(id: "", name: "CLI", efforts: ["none", "low", "medium", "high", "xhigh", "max"])]
         }
     }
 
-    static func catalog(_ agent: WorkAgent) async throws -> [Self] {
+    static func claudeModels(picker:WorkBridge.Dict, ids:[String], aliases:[String:String]) -> [Self] {
+        func text(_ value:Any?, limit:Int) -> String {
+            guard let value=value as? String else { return "" }
+            return String(value.prefix(limit)).components(separatedBy:.controlCharacters).joined(separator:" ")
+                .trimmingCharacters(in:.whitespacesAndNewlines)
+        }
+        func row(_ id:String, label:String = "", detail:String = "") -> Self {
+            let name = label.isEmpty ? (id.isEmpty ? "CLI" : id) : label
+            return .init(id:id,name:name,efforts:id.contains("haiku") ? [] : ["low","medium","high","xhigh","max"],
+                         images:true,detail:detail)
+        }
+        var seen = Set<String>()
+        let custom:[Self] = (picker["options"] as? [Any] ?? []).prefix(500).compactMap {
+            guard let option = $0 as? WorkBridge.Dict, let id = option["model"] as? String,
+                  WorkOptions.valid(id), seen.insert(id).inserted else { return nil }
+            return row(id,label:text(option["label"],limit:120),detail:text(option["description"],limit:400))
+        }
+        if !custom.isEmpty, picker["replaceBuiltInOptions"] as? Bool == true { return custom }
+        var result = [row("")]
+        for name in ["sonnet","opus","haiku"] {
+            let id = aliases[name].flatMap { WorkOptions.valid($0) ? $0 : nil } ?? name
+            guard seen.insert(id).inserted else { continue }
+            result.append(row(id,label:id == name ? name.capitalized + " (CLI)" : name.capitalized + " · " + id))
+        }
+        result += custom
+        for id in ids.prefix(500) where WorkOptions.valid(id) && seen.insert(id).inserted { result.append(row(id)) }
+        return result
+    }
+
+    static func catalog(_ agent: WorkAgent, directory: URL? = nil) async throws -> [Self] {
         switch agent {
         case .codex:
             let rpc = WorkRPC()
-            _ = try await WorkBridge.invoke("codex", WorkRPC.arguments, timeout: 15, driver: rpc)
+            _ = try await WorkBridge.invoke("codex", WorkRPC.arguments, at:directory ?? WorkBridge.home, timeout: 15, driver: rpc)
             guard !rpc.models.isEmpty else { throw WorkIssue.noAnswer }
             return rpc.models
         case .antigravity:
-            let data = try await WorkBridge.invoke("agy", ["models"])
-            let models = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { row -> Self? in
-                let parts = row.split(separator: "\t", maxSplits: 1)
-                guard parts.count == 2, WorkOptions.valid(String(parts[0])) else { return nil }
-                let id = String(parts[0])
-                let levels = ["low", "medium", "high", "xhigh", "max"]
-                let effort = levels.first(where: { id.hasSuffix("-" + $0) })
-                return .init(
-                    id: id, name: String(parts[1]), efforts: effort == nil ? [] : levels, normal: effort ?? "",
-                    images: true)
-            }
-            guard !models.isEmpty else { throw WorkIssue.noAnswer }
-            return defaults(agent)
-                + models.map { item in
-                    guard !item.normal.isEmpty else { return item }
-                    let stem = String(item.id.dropLast(item.normal.count))
-                    let supported = item.efforts.filter { level in models.contains(where: { $0.id == stem + level }) }
-                    var updated = item
-                    updated.efforts = supported
-                    return updated
-                }
-        case .claude: return defaults(agent)
+            let data = try await WorkBridge.invoke("agy", ["models"],at:directory ?? WorkBridge.home)
+            return try agyModels(String(decoding:data,as:UTF8.self))
+        case .dsh: return try await DSHRuntime.pickerModels()
+        case .claude: return ClaudeLocal.models()
         }
+    }
+
+    static func agyModels(_ list:String) throws -> [Self] {
+        var seen=Set<String>()
+        let models = list.split(whereSeparator: \.isNewline).prefix(500).compactMap { row -> Self? in
+            let parts = row.split(separator: "\t", maxSplits: 1)
+            guard parts.count == 2, WorkOptions.valid(String(parts[0])) else { return nil }
+            let id = String(parts[0])
+            guard seen.insert(id).inserted else { return nil }
+            let levels = ["low", "medium", "high", "xhigh", "max"]
+            let effort = levels.first(where: { id.hasSuffix("-" + $0) })
+            return .init(
+                id: id, name: String(parts[1].prefix(200)), efforts: effort == nil ? [] : levels, normal: effort ?? "",
+                images: true)
+        }
+        guard !models.isEmpty else { throw WorkIssue.noAnswer }
+        return defaults(.antigravity)
+            + models.map { item in
+                guard !item.normal.isEmpty else { return item }
+                let stem = String(item.id.dropLast(item.normal.count))
+                let supported = item.efforts.filter { level in seen.contains(stem + level) }
+                var updated = item
+                updated.efforts = supported
+                return updated
+            }
     }
     static func codex(_ obj: WorkBridge.Dict) -> Self? {
         guard obj["hidden"] as? Bool != true, let id = obj["model"] as? String, WorkOptions.valid(id) else {
@@ -80,10 +142,12 @@ struct WorkModel: Identifiable, Sendable, Equatable {
             guard let tier = row["id"] as? String, tier != "default", WorkOptions.valid(tier) else { return nil }
             return Tier(id: tier, name: row["name"] as? String ?? tier, detail: row["description"] as? String ?? "")
         }
+        let modalities = obj["inputModalities"] as? [String]
         return Self(
             id: id, name: obj["displayName"] as? String ?? id, efforts: levels,
             normal: obj["defaultReasoningEffort"] as? String ?? "", tiers: tiers,
-            images: (obj["inputModalities"] as? [String])?.contains("image") == true)
+            images: modalities?.contains("image") == true,
+            explicitlyTextOnly: modalities.map { !$0.isEmpty && !$0.contains("image") } ?? false)
     }
 }
 
@@ -115,6 +179,7 @@ struct WorkOptions: Codable, Equatable, Sendable {
         return standard(agent)
     }
     func flags(_ agent: WorkAgent) -> [String] {
+        if agent == .dsh { return [] }
         let resolved = agent == .claude ? ClaudeLocal.mapped(model) : model
         var args = resolved.isEmpty ? [] : ["--model", resolved]
         if !effort.isEmpty {
@@ -125,6 +190,7 @@ struct WorkOptions: Codable, Equatable, Sendable {
     }
     func command(_ agent: WorkAgent, _ access: WorkAccess, images: Bool) -> [String] {
         if agent == .codex { return WorkRPC.arguments }
+        if agent == .dsh { return ["acp"] }
         var list = access.flags(for: agent) + flags(agent) + ["--output-format", "stream-json"]
         if agent == .claude {
             list += ["--verbose", "--no-session-persistence", "--include-partial-messages"]
@@ -140,6 +206,9 @@ struct WorkOptions: Codable, Equatable, Sendable {
 }
 
 struct WorkFiles: Sendable {
+    static func inlineImage(_ file:URL) -> Bool {
+        !file.hasDirectoryPath && ["jpg","jpeg","png","webp","gif"].contains(file.pathExtension.lowercased())
+    }
     var paths: [URL] = []
     var images: [URL] = []
     init(_ files: [URL], _ agent: WorkAgent) throws {
@@ -149,7 +218,7 @@ struct WorkFiles: Sendable {
             guard file.isFileURL, FileManager.default.isReadableFile(atPath: file.path) else {
                 throw WorkIssue.launch
             }
-            if ["jpg", "jpeg", "png", "webp", "gif"].contains(file.pathExtension.lowercased()), !file.hasDirectoryPath
+            if Self.inlineImage(file)
             {
                 let info = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
                 guard info.isRegularFile == true, let size = info.fileSize, size > 0,

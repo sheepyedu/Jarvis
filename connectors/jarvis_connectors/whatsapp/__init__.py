@@ -6,6 +6,7 @@ import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from .. import filter_gate
 from ..messages import MessagesConnector, Problem
 from ..messages.engine import (
     APPLE_EPOCH_MS,
@@ -106,6 +107,8 @@ def event(row, chat, key):
 class WhatsAppConnector(MessagesConnector):
     """Reuse only the local lock, cache query, scope and synchronization lifecycle."""
 
+    source_name = "whatsapp"
+
     def __init__(self, home=HOME, source=SOURCE):
         super().__init__(home, source)
 
@@ -153,6 +156,29 @@ class WhatsAppConnector(MessagesConnector):
                     raise Problem("source_changed")
         return super().bind(all_chats, include, exclude)
 
+    def _approved(self, cursor, chats, key, stats):
+        def events():
+            for row in cursor:
+                stats["selected"] += 1
+                item = event(row, chats[row["ZCHATSESSION"]], key)
+                if item is None:
+                    stats["filtered"] += 1
+                else:
+                    yield item
+
+        if not filter_gate.enabled(filter_gate.root_for(self.home), "whatsapp"):
+            yield from events()
+            return
+        for rows in filter_gate.chunks(events()):
+            kept, dropped = filter_gate.filter_tuples(
+                self.home, "whatsapp", rows,
+                "id chat_id chat service ts updated actor actor_id mine kind body parent attachment",
+                scope=key, record_type="message", rev=5,
+            )
+            stats["filtered"] += len(dropped)
+            # Only approved ids enter seen. The final DELETE also withdraws old approvals.
+            yield from kept
+
     def _sync(self, cfg):
         with self.opened() as (src, key):
             if key != cfg["source"]:
@@ -191,12 +217,7 @@ class WhatsAppConnector(MessagesConnector):
                     for i in range(0, len(chosen), 400):
                         batch = chosen[i : i + 400]
                         sql = TEXT.format(",".join("?" for _ in batch))
-                        for row in src.execute(sql, batch):
-                            stats["selected"] += 1
-                            item = event(row, chats[row["ZCHATSESSION"]], key)
-                            if item is None:
-                                stats["filtered"] += 1
-                                continue
+                        for item in self._approved(src.execute(sql, batch), chats, key, stats):
                             db.execute(
                                 "INSERT OR IGNORE INTO seen VALUES(?)", (item[0],)
                             )

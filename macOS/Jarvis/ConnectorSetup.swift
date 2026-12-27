@@ -600,7 +600,7 @@ struct ConnectorSetup: View {
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
             }.disabled(busy)
-        }.padding(24).frame(width: 580, height: 500).controlSize(.regular).textFieldStyle(.roundedBorder)
+        }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(.teal).controlSize(.regular).textFieldStyle(.roundedBorder)
             .interactiveDismissDisabled(busy)
             .onAppear {
                 guard !attemptedDefaults else { return }

@@ -24,6 +24,7 @@ extension WorkSession {
     }
     @discardableResult func enqueue(_ text: String, english: Bool) -> Bool {
         guard let folder, !text.isEmpty, text.utf8.count <= 512000, followUps.count < 24 else { return false }
+        if let issue = imageInputIssue(files,english:english) { error=issue; return false }
         let card = WorkFollowUp(
             address: address, provider: agent, directory: folder, memoryScope: memoryScope, access: access, options: options, text: text,
             files: files, english: english)
@@ -192,6 +193,7 @@ struct WorkQueue: View {
     let en: Bool
     @State private var editing: WorkFollowUp?
     @State private var proposed = ""
+    @State private var revisionFailed = false
     private func t(_ zh: String, _ english: String) -> String { en ? english : zh }
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -219,19 +221,37 @@ struct WorkQueue: View {
             .primary.opacity(0.035), in: .rect(cornerRadius: 13))
             .sheet(item: $editing) { item in
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(t("编辑排队消息", "Edit queued message")).font(.headline)
+                    SheetHeading(t("编辑排队消息", "Edit queued message"), "text.bubble", tone: .indigo)
                     TextEditor(text: $proposed).font(.body).frame(height: 130)
-                    ForEach(item.files, id: \.self) { file in
-                        Label(file.lastPathComponent, systemImage: "paperclip").font(.caption).lineLimit(1)
+                        .scrollContentBackground(.hidden).sheetInset(10)
+                        .accessibilityLabel(t("消息内容", "Message"))
+                    if !item.files.isEmpty {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 5) {
+                                ForEach(item.files.indices, id: \.self) { index in
+                                    let file = item.files[index]
+                                    Label(file.lastPathComponent, systemImage: "paperclip").font(.caption)
+                                        .lineLimit(1).truncationMode(.middle).help(file.path)
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }.frame(height: CGFloat(min(4, item.files.count)) * 22)
+                    }
+                    if revisionFailed {
+                        SheetNote(t("消息已发出或队列已变更，请先复制需要保留的内容。",
+                                    "Message sent or queue changed. Copy your changes before closing."), warning: true)
+                    } else if proposed.utf8.count > 512000 {
+                        SheetNote(t("消息过长，请缩短后再保存。", "Shorten the message before saving."), warning: true)
                     }
                     HStack {
                         Spacer()
                         Button(t("取消", "Cancel")) { editing = nil }.keyboardShortcut(.cancelAction)
                         Button(t("保存", "Save")) {
                             if work.reviseCard(item.id, text: proposed) { editing = nil }
+                            else { revisionFailed = true }
                         }.disabled(proposed.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || proposed.utf8.count > 512000)
-                    }
-                }.padding(20).frame(width: 440)
+                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    }.sheetControls()
+                }.padding(20).frame(width: 440).sheetTint(.indigo)
             }
     }
     private func row(_ card: WorkFollowUp) -> some View {
@@ -255,8 +275,8 @@ struct WorkQueue: View {
                     Button {
                         if work.steerCard(card.id) { focus = true }
                     } label: {
-                        Label(work.agent != .claude ? t("引导", "Steer") : t("中断并发送", "Interrupt & send"),
-                              systemImage: work.agent != .claude ? "arrow.turn.down.right" : "stop.circle")
+                        Label(work.agent != .claude && work.agent != .dsh ? t("引导", "Steer") : t("中断并发送", "Interrupt & send"),
+                              systemImage: work.agent != .claude && work.agent != .dsh ? "arrow.turn.down.right" : "stop.circle")
                     }.font(.caption).fixedSize()
                 } else if !work.active {
                     Button {
@@ -267,6 +287,7 @@ struct WorkQueue: View {
                 }
                 Button {
                     work.queuePaused = true
+                    revisionFailed = false
                     proposed = card.text
                     editing = card
                 } label: { Image(systemName: "pencil") }.help(t("编辑并保留排队位置", "Edit in place"))

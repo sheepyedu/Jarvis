@@ -58,7 +58,26 @@ struct ReplyDestination: Codable, Hashable {
         let turn: UUID
         var read = false
     }
-    @Published private(set) var receipts = [Receipt]()
+    @Published private(set) var receipts = [Receipt]() {
+        didSet {
+            // One pass per receipt batch rather than a full scan per sidebar
+            // row on every streamed delta. Preserve newest-first semantics.
+            latestUnread.removeAll(keepingCapacity: true)
+            unreadWork.removeAll(keepingCapacity: true)
+            hasUnreadWorker = false
+            for item in receipts where !item.read {
+                let route = item.destination
+                if latestUnread[route] == nil { latestUnread[route] = item.turn }
+                if route.kind != .home {
+                    hasUnreadWorker = true
+                    if route.kind != .desktop { unreadWork.insert(route.id) }
+                }
+            }
+        }
+    }
+    private var latestUnread = [ReplyDestination: UUID]()
+    private var unreadWork = Set<UUID>()
+    private var hasUnreadWorker = false
     private var file: URL?
     func restore(_ home: URL) {
         let url = home.appendingPathComponent("reply-receipts.json")
@@ -71,20 +90,26 @@ struct ReplyDestination: Codable, Hashable {
     }
     func complete(_ target: ReplyDestination, _ turn: UUID) -> Bool {
         guard !receipts.contains(where: { $0.turn == turn }) else { return false }
-        receipts.insert(.init(destination: target, turn: turn), at: 0)
-        if receipts.count > 2048 { receipts.removeLast(receipts.count - 2048) }
+        var next = Array(receipts.prefix(2047))
+        next.insert(.init(destination: target, turn: turn), at: 0)
+        receipts = next
         save()
         return true
     }
     func seen(_ target: ReplyDestination, through turn: UUID) {
         guard latest(target) == turn else { return }
-        for i in receipts.indices where receipts[i].destination == target && !receipts[i].read {
-            receipts[i].read = true
+        var next = receipts
+        for i in next.indices where next[i].destination == target && !next[i].read {
+            next[i].read = true
         }
+        receipts = next
         save()
     }
-    func latest(_ target: ReplyDestination) -> UUID? {
-        receipts.first { !$0.read && $0.destination == target }?.turn
+    func latest(_ target: ReplyDestination) -> UUID? { latestUnread[target] }
+    func unread(home: UUID?, work: UUID?) -> Bool {
+        if let home { return latestUnread[.home(home)] != nil }
+        if let work { return unreadWork.contains(work) }
+        return hasUnreadWorker
     }
 }
 
@@ -94,12 +119,7 @@ struct ReplyDot: View {
     var home: UUID? = nil
     var work: UUID? = nil
     var body: some View {
-        if inbox.receipts.contains(where: { item in
-            !item.read
-                && (home != nil
-                    ? item.destination == .home(home!)
-                    : item.destination.kind != .home && (work == nil || (item.destination.kind != .desktop && item.destination.id == work)))
-        }) {
+        if inbox.unread(home: home, work: work) {
             Circle().fill(.blue).frame(width: 8, height: 8)
                 .accessibilityLabel(app.t("有未读回复", "Unread reply"))
         }
@@ -109,6 +129,7 @@ struct ReplyDot: View {
 /// Wait one layout pass after the final message, in case a streamed
 /// paragraph has moved the bottom marker out of the viewport.
 private struct ReplyVisibility: ViewModifier {
+    let stillVisible: @MainActor () -> Bool
     let route: ReplyDestination?
     @ObservedObject private var inbox = ReplyInbox.shared
     @Environment(\.scenePhase) private var phase
@@ -120,12 +141,14 @@ private struct ReplyVisibility: ViewModifier {
             .task(id: turn) {
                 guard let turn, let route else { return }
                 try? await Task.sleep(for: .milliseconds(180))
-                guard !Task.isCancelled, visible, NSApp?.isActive == true, NSApp?.keyWindow?.isMiniaturized == false
+                guard !Task.isCancelled, visible, stillVisible(), NSApp?.isActive == true, NSApp?.keyWindow?.isMiniaturized == false
                 else { return }
                 inbox.seen(route, through: turn)
             }
     }
 }
 extension View {
-    func replyTail(_ route: ReplyDestination?) -> some View { modifier(ReplyVisibility(route: route)) }
+    func replyTail(_ route: ReplyDestination?, stillVisible: @escaping @MainActor () -> Bool = { true }) -> some View {
+        modifier(ReplyVisibility(stillVisible:stillVisible,route:route))
+    }
 }

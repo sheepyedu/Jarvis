@@ -158,7 +158,7 @@ struct ConnectorAIView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(t("智能体接入","Agent setup"),systemImage:"sparkles").font(.title2.weight(.semibold))
+                SheetHeading(t("智能体接入","Agent setup"), "sparkles", tone: .indigo)
                 Spacer()
                 Button(t("完成","Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -249,7 +249,7 @@ struct ConnectorAIView: View {
             }
             }.padding(.trailing,8)
             }
-        }.padding(24).frame(width:590,height:598).disabled(busy).interactiveDismissDisabled(busy)
+        }.padding(24).sheetBounds(width: 590, height: 598).sheetTint(.indigo).disabled(busy).interactiveDismissDisabled(busy)
             .onChange(of: [url, model, key]) { _, _ in
                 tested = false
                 approved = false

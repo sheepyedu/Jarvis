@@ -15,15 +15,50 @@ import SwiftUI
             width: max(0, bounds.width - 2 * origin.x), height: bounds.height - origin.y)),
             withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.placeholderTextColor])
     }
+    // A long streaming reply can invalidate the SwiftUI host many times
+    // without changing the draft. Never retain draft text in this cache.
+    private var measured = [CGFloat: CGFloat]()
+    private var measuredFont: NSFont?
+    var widthChanged: (() -> Void)?
+    #if JARVIS_MEMORY_TEST
+    private(set) var layoutPasses = 0
+    #endif
+    func resetHeight() { measured.removeAll(keepingCapacity: true) }
+    func fittingDraftHeight() -> CGFloat? {
+        guard !hasMarkedText(), let layout = layoutManager, let area = textContainer else { return nil }
+        let width = area.containerSize.width
+        guard width.isFinite && width > 0 else { return nil }
+        if measuredFont != font {
+            resetHeight()
+            measuredFont = font
+        }
+        if let cached = measured[width] { return cached }
+        #if JARVIS_MEMORY_TEST
+        layoutPasses += 1
+        #endif
+        layout.ensureLayout(for: area)
+        let height = min(142, max(54, ceil(layout.usedRect(for: area).height) + 12))
+        if measured.count >= 4 { resetHeight() }
+        measured[width] = height
+        return height
+    }
+    override func setFrameSize(_ newSize: NSSize) {
+        let oldWidth = frame.width
+        super.setFrameSize(newSize)
+        if oldWidth != newSize.width { widthChanged?() }
+    }
     override func setMarkedText(_ text: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        resetHeight()
         super.setMarkedText(text, selectedRange: selectedRange, replacementRange: replacementRange)
         needsDisplay = true
     }
     override func unmarkText() {
+        resetHeight()
         super.unmarkText()
         needsDisplay = true
     }
     override func didChangeText() {
+        resetHeight()
         super.didChangeText()
         needsDisplay = true
     }
@@ -37,6 +72,7 @@ import SwiftUI
             super.keyDown(with: event)
             return
         }
+        if editShortcut(event) { return }
         let flags = event.modifierFlags
         if [36, 76].contains(event.keyCode) {
             if event.isARepeat {return}
@@ -56,6 +92,30 @@ import SwiftUI
             super.keyDown(with: event)
         }
     }
+    // An NSHostingView can run without a standard Edit menu. Limit this
+    // fallback to Command-V on the editable first responder, never controls
+    // in another window or an active IME composition.
+    #if JARVIS_MEMORY_TEST
+    var fixturePasteboard: NSPasteboard?
+    #endif
+    private func editShortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown,
+              event.modifierFlags.intersection([.command,.shift,.control,.option]) == [.command],
+              isEditable, !hasMarkedText(), !isHiddenOrHasHiddenAncestor, let window, window.firstResponder === self,
+              event.window == nil || event.window === window else { return false }
+        // A SwiftUI sheet or a small test host need not own a standard Edit menu.
+        // Keep standard text actions with the actual focused editor.
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        switch key {
+        case "a": selectAll(nil)
+        case "c" where selectedRange().length > 0: copy(nil)
+        case "x" where selectedRange().length > 0: cut(nil)
+        case "v": paste(nil)
+        case "" where event.keyCode == 9: paste(nil)
+        default: return false
+        }
+        return true
+    }
     private var canAttach: Bool { NSPasteboard.general.availableType(from: ChatTransfer.pasteTypes) != nil }
     override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
         if item.action == #selector(paste(_:)) && canAttach { return true }
@@ -67,17 +127,20 @@ import SwiftUI
                 if !event.isARepeat {alternate()}
                 return true
             }
-            if event.keyCode == 9, !event.modifierFlags.contains(.shift), !event.modifierFlags.contains(.option),
-                canAttach
-            {
-                paste(nil)
-                return true
-            }
+            if editShortcut(event) { return true }
         }
         return super.performKeyEquivalent(with: event)
     }
     override func paste(_ sender: Any?) {
-        if !attach(from: .general) { super.paste(sender) }
+        guard isEditable else { return }
+        #if JARVIS_MEMORY_TEST
+        let board = fixturePasteboard ?? NSPasteboard.general
+        #else
+        let board = NSPasteboard.general
+        #endif
+        if attach(from: board) { return }
+        if board.availableType(from: [.string]) != nil, readSelection(from: board, type: .string) { return }
+        super.paste(sender)
     }
     func attach(from board: NSPasteboard) -> Bool {
         ChatTransfer.paste(board, files: accept, image: bitmap)
@@ -123,6 +186,14 @@ extension WorkSession {
     }
 }
 
+private enum ParkedEditorKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var homeEditorParked: Bool {
+        get { self[ParkedEditorKey.self] }
+        set { self[ParkedEditorKey.self] = newValue }
+    }
+}
+
 private struct WorkEditorField: NSViewRepresentable {
     @Binding var text: String
     @Binding var focus: Bool
@@ -153,11 +224,17 @@ private struct WorkEditorField: NSViewRepresentable {
         }
         func textDidBeginEditing(_ notification: Notification) { editor.focus = true }
         func textDidEndEditing(_ notification: Notification) { editor.focus = false }
+        private var measureScheduled = false
         func measure(_ v: WorkTextView) {
-            guard let layout = v.layoutManager, let area = v.textContainer else { return }
-            layout.ensureLayout(for: area)
-            let h = min(142, max(54, ceil(layout.usedRect(for: area).height) + 12))
-            if abs(h - editor.height) > 1 { DispatchQueue.main.async { [weak self] in self?.editor.height = h } }
+            guard !measureScheduled else { return }
+            measureScheduled = true
+            DispatchQueue.main.async { [weak self, weak v] in
+                guard let self else { return }
+                self.measureScheduled = false
+                guard let v, v.delegate === self, let h = v.fittingDraftHeight(),
+                      abs(h - self.editor.height) > 1 else { return }
+                self.editor.height = h
+            }
         }
     }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -190,6 +267,21 @@ private struct WorkEditorField: NSViewRepresentable {
         v.textContainer?.widthTracksTextView = true
         v.textContainer?.lineFragmentPadding = 0
         v.delegate = context.coordinator
+        v.widthChanged = { [weak v, weak coordinator = context.coordinator] in
+            if let v { coordinator?.measure(v) }
+        }
+        // Install actions once per text view. Each action resolves the
+        // current binding and session, even when SwiftUI reuses this editor.
+        let coordinator = context.coordinator
+        v.send = { [weak v, weak coordinator] in
+            guard let editor = coordinator?.editor, let v, !v.hasMarkedText() else { return }
+            if editor.text != v.string { editor.text = v.string }
+            editor.submit()
+        }
+        v.alternate = { [weak coordinator] in coordinator?.editor.alternate() }
+        v.picker = { [weak coordinator] key in coordinator?.editor.picker(key) ?? false }
+        v.accept = { [weak coordinator] in coordinator?.editor.work.intake($0) }
+        v.bitmap = { [weak coordinator] in coordinator?.editor.work.loadImage($0) }
         v.registerForDraggedTypes(ChatTransfer.pasteTypes + [.string])
         v.setAccessibilityLabel(work.homeEditor ? "Jarvis" : "Work")
         scroll.documentView = v
@@ -199,20 +291,18 @@ private struct WorkEditorField: NSViewRepresentable {
         guard let v = scroll.documentView as? WorkTextView else { return }
         let coordinator = context.coordinator
         coordinator.editor = self
+        let returningToChat = scroll.isHidden && !context.environment.homeEditorParked
+        if scroll.isHidden != context.environment.homeEditorParked {
+            scroll.isHidden = context.environment.homeEditorParked
+            if scroll.isHidden && v.window?.firstResponder === v { v.window?.makeFirstResponder(nil) }
+        }
         v.hint = hint
         coordinator.updating = true
         defer { coordinator.updating = false }
-        v.send = { [weak v] in
-            if let v, !v.hasMarkedText(), text != v.string { text = v.string }
-            submit()
-        }
-        v.alternate = alternate
-        v.picker = picker
-        v.accept = { [weak work] in work?.intake($0) }
-        v.bitmap = { [weak work] in work?.loadImage($0) }
         if v.string != text && !v.hasMarkedText() {
             let old = v.string
             let insertion = old.isEmpty || text.hasPrefix(old)
+            v.resetHeight()
             v.string = text
             v.setSelectedRange(
                 NSRange(location: insertion ? text.utf16.count : min(selection.location, text.utf16.count), length: 0)
@@ -231,9 +321,12 @@ private struct WorkEditorField: NSViewRepresentable {
             coordinator.wantedFocus = focus
             coordinator.previousRequest = focusRequest
         }
-        if ((focus && !coordinator.wantedFocus) || requested) && v.window?.firstResponder !== v {
+        if ((focus && !coordinator.wantedFocus) || requested || returningToChat) && v.window?.firstResponder !== v {
             DispatchQueue.main.async { [weak v] in
-                if let v, v.window?.isKeyWindow == true { v.window?.makeFirstResponder(v) }
+                guard let v, !v.isHiddenOrHasHiddenAncestor, let window=v.window, window.isKeyWindow,
+                      window.attachedSheet == nil else { return }
+                if returningToChat, window.firstResponder is NSTextView {return}
+                window.makeFirstResponder(v)
             }
         }
     }

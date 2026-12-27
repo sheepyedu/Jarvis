@@ -14,7 +14,8 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0"><strong>Download 1.0 ↗</strong></a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02"><strong>Download 1.02 ↗</strong></a>　·　
+  <a href="#new-in-102">New in 1.02</a>　·　
   <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
   <a href="#native-audio--video">Native Audio</a>　·　
@@ -39,6 +40,16 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
 | **Daily &amp; weekly review** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
+## New in 1.02
+
+| What you want to do | Where to start |
+| :--- | :--- |
+| **Work on a server** | Add an SSH host in **Settings → Remote Servers**. Pick the host and project folder in Work chat or Terminal. Remote sessions have no access to your Mac’s memory tools. Share task updates through a group and its board. |
+| **Find a remote conversation** | Connect [Remote Codex](macOS/Resources/Guides/codex-remote/en-human.md) separately. Choose `~/.codex` on the host or a custom directory. Jarvis syncs conversation text incrementally and keeps remote references for attachments. |
+| **Connect WeCom** | [Scan the bot authorization code](macOS/Resources/SourceGuides/wecom/en-human.md) on your phone. To-dos are selected initially. You can also select calendars, scheduled meetings, document indexes and bot session metadata. Employee chat text stays in WeCom. |
+| **Talk to Jarvis** | Choose Codex realtime or local speech in **Settings → Voice**, then start a conversation in Home. Interrupt playback to ask a follow-up. Local speech handles recognition and synthesis on your Mac. Your selected model still generates replies. |
+| **Manage privacy and test hooks** | Open **Connectors → Hook**. Pair a trusted local program under **Privacy filter** to check selected records before storage. **Hook tests** lets you observe events or try a model input sample. Tests are off by default and reset when you quit. |
+
 ## Ahead Before You Ask
 
 Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Jarvis pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and Calendar while proactively flagging a supplier contract due at 5 PM today.
@@ -61,10 +72,10 @@ Everything you work in, connected once. Control sync scope per source and config
 | Source family | Examples |
 | :--- | :--- |
 | Mail &amp; planning | Gmail, IMAP, EML files, Calendar, Reminders |
-| Notes &amp; collaboration | Apple Notes, Notion, Feishu, GitHub |
+| Notes &amp; collaboration | Apple Notes, Notion, Feishu, WeCom, GitHub |
 | Messages &amp; meetings | Messages, WhatsApp, Just Press Record, Zoom, Tencent Meeting |
 | Local activity | Browser history, app usage, X archive |
-| Agent sessions | Codex, Claude, Antigravity, Orca |
+| Agent sessions | Codex, Remote Codex, Claude, Antigravity, Orca |
 | Weather | Apple Weather via Shortcuts or a configured forecast source |
 
 [Browse all bilingual setup guides →](connectors/CONNECTORS.md)　·　[Example snapshot template](macOS/Examples/reading-log.json)
@@ -89,7 +100,7 @@ While you focus on your work, Jarvis dreams in the background — turning scatte
 | :--- | :--- |
 | **First Dream** | Indexes records within your selected scope on a unified timeline, highlights recent activity, and links related people, projects, and events. |
 | **Draft and verify** | Saves cards in batches, then runs a verification pass to check evidence, deduplicate, and reconcile conflicting details. |
-| **Ongoing sync** | Runs every two hours by default (adjustable in Dreaming). Missed intervals catch up cleanly when you return. |
+| **Ongoing sync** | Checks for new or revised records every two hours by default. Adjust the interval in Dreaming. After a long absence, Jarvis prioritizes the last 48 hours. |
 | **Daily &amp; weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
 
 ### Not folders. People &amp; living projects.
@@ -126,6 +137,8 @@ Inside **Work**, **Codex** builds this week’s HTML order dashboard while **Cla
 - **2- or 3-pane split views** — run multiple agents and terminals side by side with resizable dividers.
 - **Collaboration groups &amp; shared board** — linked sessions exchange updates and verification receipts in real time.
 - **Scoped memory controls** — choose **Work**, **Work &amp; life**, **Selected connectors**, or **Off** per thread, separate from file and terminal permissions.
+- **Cross-host teams** · Ask Jarvis in Home to create a group, name its members and coordinate work through the board. Share only material intended for the group.
+- **Local clients** · Work also supports a configured DeepSeek Harness (DSH) installation.
 
 ## Daily &amp; Weekly Review
 
@@ -145,12 +158,21 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 - **Per-source scope controls** decide exactly which accounts, folders, or records each connector reads.
 - **Work memory stays cleanly separated** — private and frozen cards never leak into Work memory tools.
 - **Independent permissions** for files, terminal access, and connectors let you turn access on or off at will.
+- **Model and filter access** · Your selected model may receive task context. A paired filter can read pending records from selected sources. Model input hooks cover supported text paths only. Images, direct file access and realtime audio fall outside that scope.
 
 ## How to Install Jarvis
 
 ### 1. Download and move to Applications
 
-Download [**Jarvis-1.0-65-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.0/Jarvis-1.0-65-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
+Download [**Jarvis-1.02-71-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.02/Jarvis-1.02-71-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
+
+**1.02 (build 71)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
+
+```sh
+shasum -a 256 Jarvis-1.02-71-macOS-arm64.zip
+```
+
+`89a139bd22c6620c7836443bf2786844a37f0b68d92cc8128defbd21dc3d9377`
 
 ### 2. First launch (unnotarized macOS app)
 
@@ -206,10 +228,10 @@ From the repository root, prepare the Python dependencies once, then run the off
 
 | Command | Coverage |
 |---|---|
-| `./check python` | Connectors, interrupted SQLite writes, retries and guide examples. Builds a temporary WeChat ZIP from source and checks the Swift index independently of local release archives. |
-| `./check swift` | Update feed, message actions, native connectors, account isolation, linked tasks, transaction recovery and Dreaming retries. |
+| `./check python` | Connectors, interrupted SQLite writes, retries, guide examples and remote protocol checks. Builds a temporary WeChat ZIP from source and checks the Swift index independently of local release archives. |
+| `./check swift` | Update feed, message actions, native connectors, account isolation, linked tasks, transaction recovery Dreaming 2.0 recovery and local filtering. |
 | `./check gui` | Transcript find, first-use tour layout and a to-do created, completed and reopened in three processes. Requires a logged-in macOS desktop session. |
-| `./check build` | A disposable Debug build with full Xcode and zstd, signature verification and an embedded Python runtime check. |
+| `./check build` | A disposable Debug build with full Xcode and zstd, signature verification and an embedded Python runtime check. Also checks remote teams, media and voice. |
 
 The default runs `python swift`. Combine suites with `./check python swift gui`, or use `./check all` for all four [PR checks](.github/workflows/checks.yml). The summary distinguishes passes, failures and unselected checks. Any selected failure returns a nonzero exit code. When Command Line Tools is selected, checks fall back to the full Xcode in /Applications. Set `DEVELOPER_DIR` to select another full Xcode installation.
 
@@ -221,6 +243,7 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 | Dreaming | [Scheduler](macOS/Jarvis/DreamRuntime.swift) · [First-pass index](macOS/Jarvis/FirstDreamIndex.swift) · [Batch receipts](macOS/Jarvis/FirstDreamBatches.swift) |
 | Agent tools | [MCP](macOS/Jarvis/JarvisMCP.swift) · [Memory tools](macOS/Jarvis/MemoryTools.swift) · [Work access](macOS/Jarvis/WorkMemory.swift) |
 | Sources | [Python adapters](connectors/jarvis_connectors/) · [Extra sources](macOS/Resources/JarvisID/connector_sources.py) · [Directory service](macOS/Tools/Exchange/) |
+| Remote &amp; hooks | [Remote runtime](macOS/Resources/JarvisRemote/) · [Hook registry](macOS/Jarvis/JarvisHooks.swift) · [Privacy filter](connectors/jarvis_connectors/filter_gate.py) |
 | Tests | [Connector tests](connectors/tests/) · [macOS tools](macOS/Tools/) |
 
 </details>
@@ -229,4 +252,4 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.0">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.02">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>

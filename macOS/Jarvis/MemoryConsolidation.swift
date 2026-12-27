@@ -6,12 +6,12 @@ import Foundation
     typealias Failure = AssistantEdits.Failure
     static func remove(
         _ ids: Set<UUID>, keeping keep: UUID? = nil, body: String? = nil,
-        rows: inout [MemoryRecord], automatic: Bool, now: Date
+        rows: inout [MemoryRecord], automatic: Bool, now: Date, unrestricted: Bool = false
     ) throws {
         let selected = rows.filter { ids.contains($0.id) }
         guard !ids.isEmpty, selected.count == ids.count else { throw Failure.missing }
         func eligible(_ row: MemoryRecord) -> Bool {
-            !row.isFrozen && (automatic || !row.pinned)
+            unrestricted || (!row.isFrozen && (automatic || !row.pinned))
         }
         guard selected.allSatisfy(eligible) else { throw Failure.protected }
         var merged: MemoryRecord?
@@ -23,31 +23,35 @@ import Foundation
             else { throw Failure.invalid }
             guard eligible(survivor) else { throw Failure.protected }
             let inputs = [survivor] + selected
-            // Distinct contact bindings or closed/open obligations cannot be coalesced by a timer.
-            guard Set(inputs.compactMap(\.contactKey)).count < 2,
-                Set(inputs.compactMap(\.photo)).count < 2,
-                Set(inputs.compactMap(\.taskDomain)).count < 2
-            else { throw Failure.protected }
-            if automatic {
-                guard Set(inputs.map(\.isPrivate)).count == 1,
-                      Set(inputs.compactMap(\.memoryDomain)).count < 2 else { throw Failure.protected }
-                switch survivor.category {
-                case .people: throw Failure.protected
-                case .tasks:
-                    let projectIDs = Set(rows.filter { $0.category == .projects }.map(\.id))
-                    guard Set(inputs.flatMap(\.links)).intersection(projectIDs).count < 2,
-                          Set(inputs.compactMap(\.taskDeadline)).count < 2,
-                          inputs.allSatisfy({ ($0.state >= 4) == (survivor.state >= 4) })
-                    else { throw Failure.protected }
-                case .projects:
-                    guard inputs.allSatisfy({ ($0.state >= 3) == (survivor.state >= 3) })
-                    else { throw Failure.protected }
-                default: break
+            // In unrestricted Dreaming 2.0 mode, allow AI to merge duplicates across status,
+            // deadline, privacy (upgrading to private if any input is private), domain or people.
+            if !unrestricted {
+                // Distinct contact bindings or closed/open obligations cannot be coalesced by a timer.
+                guard Set(inputs.compactMap(\.contactKey)).count < 2,
+                    Set(inputs.compactMap(\.photo)).count < 2,
+                    Set(inputs.compactMap(\.taskDomain)).count < 2
+                else { throw Failure.protected }
+                if automatic {
+                    guard Set(inputs.map(\.isPrivate)).count == 1,
+                          Set(inputs.compactMap(\.memoryDomain)).count < 2 else { throw Failure.protected }
+                    switch survivor.category {
+                    case .people: throw Failure.protected
+                    case .tasks:
+                        let projectIDs = Set(rows.filter { $0.category == .projects }.map(\.id))
+                        guard Set(inputs.flatMap(\.links)).intersection(projectIDs).count < 2,
+                              Set(inputs.compactMap(\.taskDeadline)).count < 2,
+                              inputs.allSatisfy({ ($0.state >= 4) == (survivor.state >= 4) })
+                        else { throw Failure.protected }
+                    case .projects:
+                        guard inputs.allSatisfy({ ($0.state >= 3) == (survivor.state >= 3) })
+                        else { throw Failure.protected }
+                    default: break
+                    }
                 }
             }
             if survivor.category == .tasks {
                 let reminders = inputs.compactMap(\.privateReminder)
-                guard reminders.count < 2 else { throw Failure.protected }
+                guard unrestricted || reminders.count < 2 else { throw Failure.protected }
                 if var reminder = reminders.first {
                     reminder.id = survivor.id
                     reminder.text = survivor.title
@@ -83,7 +87,7 @@ import Foundation
             survivor.retainCitations(recovery: inputs)
             survivor.dreamManaged = automatic ? true : nil
             merged = survivor
-        } else if automatic {
+        } else if automatic && !unrestricted {
             guard selected.allSatisfy({ $0.canRetire(at: now) }) else { throw Failure.protected }
         }
         rows = rows.compactMap { old in
@@ -231,6 +235,7 @@ extension DreamPass {
                 entry.reductionBlocks=blocks
                 entry.preserved += source.count
             }
+            let unrestricted = deltaIndex != nil && discovery?.plan == nil
             if let plan=discovery?.plan {
                 // Recheck at the transaction boundary, even for a recovered receipt.
                 guard plan.review, survivor != nil, verified,
@@ -239,21 +244,39 @@ extension DreamPass {
                           touched.contains(row.id) && (plan.protected.contains(key) || row.pinned || row.dreamManaged != true)
                       }) else {blocked("protected_initial_record",&entry);continue}
             }
-            if unsafe { blocked("conflicting_identity",&entry);continue }
-            if requiresReview && !verified {blocked("missing_identity_review",&entry);continue}
-            if !source.isDisjoint(with:paired) {blocked("linked_todo_keep_paired_task",&entry);continue}
-            if dependencies {blocked("active_dependents",&entry);continue}
+            if !unrestricted {
+                if unsafe { blocked("conflicting_identity",&entry);continue }
+                if requiresReview && !verified {blocked("missing_identity_review",&entry);continue}
+                if !source.isDisjoint(with:paired) {blocked("linked_todo_keep_paired_task",&entry);continue}
+                if dependencies {blocked("active_dependents",&entry);continue}
+            }
             if stale {blocked("revision_changed",&entry);continue}
             do {
-                // Protect the original state as well as the post-patch state. A single
-                // model answer must not close or downgrade a task and then purge it.
-                var before = records.values.filter { touched.contains($0.id) }
+                if !unrestricted {
+                    // Protect the original state as well as the post-patch state. A single
+                    // model answer must not close or downgrade a task and then purge it.
+                    var before = records.values.filter { touched.contains($0.id) }
+                    try MemoryConsolidation.remove(
+                        source, keeping: survivor, body: group.body,
+                        rows: &before, automatic: true, now: end)
+                }
                 try MemoryConsolidation.remove(
                     source, keeping: survivor, body: group.body,
-                    rows: &before, automatic: true, now: end)
-                try MemoryConsolidation.remove(
-                    source, keeping: survivor, body: group.body,
-                    rows: &rows, automatic: true, now: end)
+                    rows: &rows, automatic: true, now: end, unrestricted: unrestricted)
+                if unrestricted, var pairs = app.desk.taskPairs, !source.isDisjoint(with: Set(pairs.map(\.task))) {
+                    if let survivor {
+                        var seenTodos = Set<UUID>()
+                        pairs = pairs.compactMap { pair in
+                            var updated = pair
+                            if source.contains(updated.task) { updated.task = survivor }
+                            guard seenTodos.insert(updated.todo).inserted else { return nil }
+                            return updated
+                        }
+                    } else {
+                        pairs.removeAll { source.contains($0.task) }
+                    }
+                    app.desk.taskPairs = pairs
+                }
                 let removed = source.map(\.uuidString).sorted()
                 var reasons = entry.reductionReasons ?? [:]
                 for id in removed { reasons[id] = group.reason }

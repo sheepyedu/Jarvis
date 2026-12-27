@@ -6,6 +6,7 @@ struct ChatHost: Sendable {
     typealias Object = WorkBridge.Dict
     let isolated: Bool
     let tools: MemoryTools?
+    var observesHomeTools = false
     var provider: String
     let heading: String
     let teamEnabled: Bool
@@ -86,10 +87,28 @@ struct ChatHost: Sendable {
         guard let tools, let request = try? JSONSerialization.data(withJSONObject: args),
             request.count <= (tools.channel == nil ? 65536 : 524288)
         else { return ("Tool unavailable", false) }
+        // WorkRPC has validated the turn and deduplicated this call. Only notify
+        // for declared Home tools. Names supplied by an unknown caller are private.
+        let hooks = JarvisHookRegistry.shared
+        let finishTest = observesHomeTools ? hooks.testID(for: .homeToolFinished) : nil
+        let observe = observesHomeTools && (finishTest != nil || hooks.hasHandlers(.homeToolStarted))
+        let declared = observe && tools.definitions.contains { $0["name"] as? String == name }
+        let call = declared ? UUID().uuidString : nil
+        if let call, hooks.hasHandlers(.homeToolStarted) {
+            hooks.notify(point: .homeToolStarted, payload: .init(source: "home", metadata: ["id": call, "name": name]))
+        }
+        var success = false
+        defer {
+            if let call, let finishTest, hooks.testID(for: .homeToolFinished) == finishTest {
+                hooks.notify(point: .homeToolFinished, payload: .init(source: "home",
+                    metadata: ["id": call, "success": String(success)]))
+            }
+        }
         let response = tools.invoke(["name": name, "arguments": args])
         guard let data = try? JSONSerialization.data(withJSONObject: response) else {
             return ("Result unavailable", false)
         }
-        return (String(decoding: data, as: UTF8.self), response["error"] == nil)
+        success = response["error"] == nil
+        return (String(decoding: data, as: UTF8.self), success)
     }
 }

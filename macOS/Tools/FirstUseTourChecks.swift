@@ -2,10 +2,103 @@ import SQLite3
 import AppKit
 import SwiftUI
 
+@MainActor private final class TourLayoutFixture: ObservableObject {
+    @Published var primary: CGFloat?
+    var fields = 0
+    weak var draft: NSTextField?
+    var placements: [(TourStep, CGRect)] = []
+}
+
+private struct TourDraftField: NSViewRepresentable {
+    let fixture: TourLayoutFixture
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField()
+        fixture.fields += 1
+        fixture.draft = field
+        return field
+    }
+    func updateNSView(_ field: NSTextField, context: Context) {}
+}
+
+private struct MovingTourTargets: View {
+    @ObservedObject var fixture: TourLayoutFixture
+    var body: some View {
+        ZStack {
+            TourDraftField(fixture: fixture).frame(width: 160, height: 30)
+                .tourTarget(.memoryChat).position(x: 150, y: 84)
+            if let x = fixture.primary {
+                Color.indigo.frame(width: 140, height: 28)
+                    .tourTarget(.memoryEdit).position(x: x, y: 92)
+            }
+        }
+    }
+}
+
 /// Runs offscreen in an empty home. No provider, TCC grant or real source is used.
 @main @MainActor enum FirstUseTourChecks {
     static func log(_ text: String) {
         FileHandle.standardOutput.write(Data((text+"\n").utf8))
+    }
+    static func checkMovingTargets(in window: NSWindow, desktop: URL) async throws {
+        let suite = "jarvis.tour.geometry." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let app = JarvisStore(dataFolder: desktop, sidebarDefaults: defaults)
+        let fixture = TourLayoutFixture()
+        app.tour.placementProbe = { step, rect, _ in fixture.placements.append((step, rect)) }
+        let host = NSHostingView(rootView: MovingTourTargets(fixture: fixture)
+            .frame(width: 960, height: 640)
+            .modifier(TourLayer(app, space: .memory, ready: false))
+            .environmentObject(app))
+        window.setContentSize(NSSize(width: 960, height: 640))
+        window.contentView = host
+        defer { window.contentView = nil }
+        func settle() async throws {
+            for _ in 0..<5 {
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(35))
+            }
+        }
+        func check(_ x: CGFloat, step: TourStep = .memoryEdit) async throws {
+            try await settle()
+            guard let last = fixture.placements.last, last.0 == step, abs(last.1.midX - x) < 1 else {
+                preconditionFailure("Expected \(step) near \(x), got \(String(describing: fixture.placements.last))")
+            }
+        }
+        try await settle()
+        precondition(fixture.placements.isEmpty && fixture.fields == 1)
+        let draft = fixture.draft!
+        draft.stringValue = "preserve draft"
+        app.tour.begin(.memory)
+        try await check(150, step: .memoryChat)
+        app.tour.move(.memoryEdit)
+        try await check(150) // Same physical control, now a fallback.
+        fixture.primary = 620
+        try await check(620)
+        fixture.primary = 700
+        try await check(700)
+        fixture.primary = 1200
+        try await check(150) // Offscreen primary
+        fixture.primary = 550
+        try await check(550)
+        fixture.primary = nil
+        try await check(150) // Primary unmounted
+        app.showSearch = true
+        try await settle()
+        fixture.placements.removeAll()
+        fixture.primary = 530
+        try await settle()
+        precondition(fixture.placements.isEmpty)
+        app.showSearch = false
+        try await check(530)
+        app.tour.end(skipped: true)
+        try await settle()
+        fixture.placements.removeAll()
+        fixture.primary = 680
+        try await settle()
+        precondition(fixture.placements.isEmpty && fixture.fields == 1)
+        precondition(fixture.draft === draft && draft.stringValue == "preserve draft")
+        log("PASS active-only measurements, live relocation, offscreen and unmounted fallback, resume, native draft identity")
     }
     static func main() async throws {
         let fm=FileManager.default
@@ -42,6 +135,10 @@ import SwiftUI
         precondition(app.section == .connectors && app.firstPanel == nil)
         precondition(TourSpace.work.steps[2] == .team && TourSpace.work.steps[3] == .board)
         precondition(TourSpace.connectors.steps.count == 7 && TourSpace.connectors.steps.last == .connected)
+        let segments = ConnectorGroup.allCases
+        let picker = CGRect(x: 20, y: 5, width: 100 * segments.count, height: 28)
+        let selected = TourStep.available.focusRect(picker)
+        precondition(selected == CGRect(x: 20 + 100 * segments.firstIndex(of: .available)!, y: 5, width: 100, height: 28))
         for space in TourSpace.allCases {
             for expected in space.steps {
                 let active = TourFlow(defaults:UserDefaults(suiteName:suite)!)
@@ -82,6 +179,7 @@ import SwiftUI
         window.isReleasedWhenClosed=false
         let sheet=NSWindow(contentRect:.zero,styleMask:.borderless,backing:.buffered,defer:false)
         sheet.isReleasedWhenClosed=false
+        try await checkMovingTargets(in: window, desktop: desktop)
         var errors=0
         let settings:[(String,Int,Int,Bool,Bool)]=[("zh",1260,798,false,true),("compact",1020,670,false,false),("en",1080,700,true,true)]
         for (label,w,h,en,dark) in settings {

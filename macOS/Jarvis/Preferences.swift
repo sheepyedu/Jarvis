@@ -4,26 +4,49 @@ struct PreferencePane: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.dismiss) var dismiss
     @State var account = false
-    @State var updates = false
+    #if JARVIS_VOICE_CHECKS
+    @State private var page = 1
+    #else
+    @State private var page = RemoteHostStore.shared.openSettings ? 2 : 0
+    #endif
     @State var ai = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(app.t("设置", "Settings")).font(.title2.weight(.semibold))
+                SheetHeading(app.t("设置", "Settings"),
+                             ["gearshape", "waveform", "server.rack", "arrow.down.circle"][page],
+                             tone: app.accent)
                 Spacer()
-                Picker(app.t("设置页面", "Settings page"), selection: $updates) {
-                    Text(app.t("通用", "General")).tag(false)
-                    Text(app.t("软件更新", "Software Update")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
-                Spacer()
-                Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(app.t("完成", "Done")) { dismiss() }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
-            if updates {
-                UpdateControls(inSettings: true)
+            Picker(app.t("设置页面", "Settings page"), selection: $page) {
+                Text(app.t("通用", "General")).tag(0)
+                Text(app.t("语音", "Voice")).tag(1)
+                Text(app.t("远程服务器", "Remote Servers")).tag(2)
+                Text(app.t("软件更新", "Software Update")).tag(3)
+            }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: .infinity)
+            if page == 1 {
+                VoiceSettingsView()
+            } else if page == 2 {
+                RemoteSettingsView()
             } else {
-                general
+                ScrollView {
+                    Group {
+                        if page == 3 { UpdateControls(inSettings: true) }
+                        else { general }
+                    }.padding(3).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-        }.padding(26).frame(width: 480)
+        }
+        #if JARVIS_VOICE_CHECKS
+        .padding(12).frame(width: 570)
+        #else
+        .padding(20).sheetBounds(width: app.english ? 644 : 578, height: 712)
+        #endif
+        .sheetTint(app.accent)
+        .onExitCommand { dismiss() }
+            .onAppear { RemoteHostStore.shared.openSettings = false }
             .sheet(isPresented: $ai, onDismiss: { Task { await app.loadAccount() } }) {
                 ConnectorAIView().environmentObject(app)
             }
@@ -33,7 +56,7 @@ struct PreferencePane: View {
     }
 
     private var general: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 12) {
             SettingsPermissionRow()
             IdentityCard()
             VStack(alignment: .leading, spacing: 12) {
@@ -67,46 +90,47 @@ struct PreferencePane: View {
                                             lineWidth: selected ? 2 : 1))
                                 Text(theme.label(app.english)).foregroundStyle(selected ? app.accent : Color.primary)
                             }
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
-            }
-            HStack(spacing: 11) {
-                Text(app.t("强调色", "Accent color"))
-                Spacer()
-                Text(app.tone.label(app.english)).font(.caption).foregroundStyle(.secondary)
-                ForEach(Tone.allCases, id: \.self) { choice in
-                    Button {
-                        app.tone = choice
-                    } label: {
-                        Circle().fill(
-                            choice == .system
-                                ? AnyShapeStyle(
-                                    AngularGradient(
-                                        colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)
-                                ) : AnyShapeStyle(choice.color)
-                        )
-                        .frame(width: 22, height: 22)
-                        .overlay {
-                            if choice == app.tone {
-                                Image(systemName: "checkmark").foregroundStyle(.white).font(.caption.weight(.bold))
-                                    .shadow(radius: 1)
+            }.sheetInset()
+            VStack(spacing: 12) {
+                HStack(spacing: 11) {
+                    Text(app.t("强调色", "Accent color"))
+                    Spacer()
+                    Text(app.tone.label(app.english)).font(.caption).foregroundStyle(.secondary)
+                    ForEach(Tone.allCases, id: \.self) { choice in
+                        Button {
+                            app.tone = choice
+                        } label: {
+                            Circle().fill(
+                                choice == .system
+                                    ? AnyShapeStyle(
+                                        AngularGradient(
+                                            colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)
+                                    ) : AnyShapeStyle(choice.color)
+                            )
+                            .frame(width: 22, height: 22)
+                            .overlay {
+                                if choice == app.tone {
+                                    Image(systemName: "checkmark").foregroundStyle(.white).font(.caption.weight(.bold))
+                                        .shadow(radius: 1)
+                                }
                             }
-                        }
-                    }.buttonStyle(.plain).help(choice.label(app.english)).accessibilityLabel(
-                        choice.label(app.english))
+                        }.buttonStyle(.plain).help(choice.label(app.english)).accessibilityLabel(
+                            choice.label(app.english)).accessibilityAddTraits(choice == app.tone ? .isSelected : [])
+                    }
                 }
-            }
-            Divider()
-            HStack {
-                Text(app.t("界面语言", "Language"))
-                Spacer()
-                Picker("", selection: $app.english) {
-                    Text(app.t("简体中文","Simplified Chinese")).tag(false)
-                    Text("English").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: app.english ? 262 : 212)
-            }
-            Divider()
+                Divider()
+                HStack {
+                    Text(app.t("界面语言", "Language"))
+                    Spacer()
+                    Picker(app.t("界面语言", "Language"), selection: $app.english) {
+                        Text(app.t("简体中文","Simplified Chinese")).tag(false)
+                        Text("English").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: app.english ? 262 : 212)
+                }
+            }.sheetInset()
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -122,12 +146,12 @@ struct PreferencePane: View {
                     ).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(.glass)
-                Button(app.t("账户与额度", "Account & usage")) { account = true }.buttonStyle(.glass)
-            }
+                Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(.bordered)
+                Button(app.t("账户与额度", "Account & usage")) { account = true }.buttonStyle(.bordered)
+            }.sheetInset()
             HStack {
                 Button {
-                    updates = true
+                    page = 3
                 } label: {
                     HStack(spacing: 5) {
                         Text("Jarvis  ·  " + UpdateControls.version)
@@ -252,9 +276,13 @@ struct QuickSearch: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(app.t("搜索页面、对话、待办与记忆", "Search pages, chats, to-dos and memories"), text: $query)
                     .textFieldStyle(.plain).font(.title3).focused($focus)
+                if !query.isEmpty {
+                    Button { query = ""; focus = true } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }.buttonStyle(.plain).accessibilityLabel(app.t("清除搜索", "Clear search"))
+                }
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-            }.padding(6)
-            Divider()
+            }.sheetInset(10)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(SectionID.allCases) { s in
@@ -271,7 +299,7 @@ struct QuickSearch: View {
                     }
                     if match("编辑侧边栏Edit sidebar") {
                         result("sidebar.left", app.t("编辑侧边栏", "Edit sidebar"), app.t("设置", "Settings")) {
-                            app.editSidebar = true
+                            app.searchDestination = .sidebar
                         }
                     }
                     ForEach(
@@ -286,9 +314,7 @@ struct QuickSearch: View {
                     }
                     ForEach(app.desk.todos.filter { match($0.text) }) { item in
                         result("checkmark.circle", item.text, app.t("待办", "To-do")) {
-                            app.section = .jarvis
-                            app.mode = .tasks
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { app.editTodo = item }
+                            app.searchDestination = .todo(item.id)
                         }
                     }
                     ForEach(memory.records.filter { !$0.isPrivate && match($0.searchText(app.english)) }) { r in
@@ -299,14 +325,14 @@ struct QuickSearch: View {
                     }
                 }
             }
-        }.padding(16).frame(width: 575, height: 440).onAppear { focus = true }
+        }.padding(16).sheetBounds(width: 575, height: 440).sheetTint(app.accent).onAppear { focus = true }
     }
     private func result(_ icon: String, _ title: String, _ category: String, action: @escaping () -> Void)
         -> some View
     {
         Button {
-            dismiss()
             action()
+            dismiss()
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(app.accent).frame(width: 20)

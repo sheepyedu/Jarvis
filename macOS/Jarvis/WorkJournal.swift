@@ -10,7 +10,7 @@ struct WorkJournal: Codable, Equatable, Sendable {
             case "completed", "success", "succeeded", "done", "finished": return .done
             case "failed", "errored", "error", "notfound", "failure": return .failed
             case "interrupted", "cancelled", "canceled", "stopped", "shutdown", "killed": return .stopped
-            case "inprogress", "running", "started", "pendinginit", "working", "pending": return .running
+            case "inprogress", "in_progress", "running", "started", "pendinginit", "working", "pending": return .running
             default: return .unknown
             }
         }
@@ -70,6 +70,9 @@ struct WorkJournal: Codable, Equatable, Sendable {
     private var receivers: [String: [String]] = [:]
     private var prompts: [String: String] = [:]
     private var aliases: [String: String] = [:]
+    // Optional for old journals. A launch may carry an array of unnamed
+    // workers and its own completion isn't evidence of any worker's result.
+    private var agyLaunches: [String: [String]]?
     var children: [Member] { members.filter { $0.id != root } }
     var primary: Member? { members.first { $0.id == root } }
     init(_ name: String, task: String = "", model: String = "") {
@@ -112,6 +115,106 @@ struct WorkJournal: Codable, Equatable, Sendable {
         return index
     }
     typealias Obj = WorkBridge.Dict
+    private static func agyTemporary(_ key: String, _ slot: Int) -> String {
+        "agy:launch:\(slot):\(key)"
+    }
+    // A detail sheet may still be showing the provisional ID when ACP binds it.
+    func memberID(_ selection: String) -> String {
+        guard selection.hasPrefix("agy:launch:") else { return selection }
+        let fields = selection.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
+        guard fields.count == 4, let slot = Int(fields[2]),
+              let ids = agyLaunches?[String(fields[3])], ids.indices.contains(slot) else { return selection }
+        return ids[slot]
+    }
+    /// Only a tool call with exactly one worker may stand in for an agent ID.
+    /// Never guess which of multiple parallel launches sent a notification.
+    func agyOwner(_ key: String) -> String? {
+        guard let ids = agyLaunches?[key], ids.count == 1 else { return nil }
+        return ids[0]
+    }
+    func agyParent(_ key: String) -> String? {
+        guard let id = agyLaunches?[key]?.first else { return nil }
+        return members.first { $0.id == id }?.parent
+    }
+    mutating func bindAgy(_ key: String, child: String, slot: Int = 0) {
+        guard let ids = agyLaunches?[key], ids.indices.contains(slot),
+              ids[slot] == Self.agyTemporary(key, slot), !child.isEmpty, child.utf8.count <= 512,
+              child != root, !child.hasPrefix("agy:launch:"),
+              let i = members.firstIndex(where: { $0.id == ids[slot] }),
+              child != members[i].parent else { return }
+        let old = members[i]
+        var ancestor = old.parent
+        var visited = Set<String>()
+        while let id = ancestor {
+            guard id != child, visited.insert(id).inserted else { return }
+            ancestor = members.first(where: { $0.id == id })?.parent
+        }
+        if let j = members.firstIndex(where: { $0.id == child }) {
+            // The actual worker may have published activity before the call
+            // carried its real ID. Preserve both logs and any nested workers.
+            members[j].parent = old.parent
+            if members[j].name.isEmpty { members[j].name = old.name }
+            if members[j].task.isEmpty { members[j].task = old.task }
+            members[j].started = min(old.started, members[j].started)
+            var seen = Set(members[j].entries.map(\.id))
+            let combined = old.entries.filter { seen.insert($0.id).inserted } + members[j].entries
+            members[j].entries = Array(combined.sorted { $0.time < $1.time }.suffix(120))
+            if members[j].phase == .running && old.phase != .running { members[j].mark(old.phase) }
+            members.remove(at: i)
+        } else {
+            members[i].id = child
+        }
+        for k in members.indices where members[k].parent == old.id { members[k].parent = child }
+        agyLaunches?[key]?[slot] = child
+    }
+    /// Antigravity ACP sends either one rawInput, or a Subagents array.
+    /// Keep display metadata only. No side-channel access to the provider's disk.
+    mutating func recordAgyLaunch(_ update: Obj, key: String, owner: String, child: String?, phase: Phase) -> Bool {
+        guard !key.isEmpty, key.utf8.count <= 512 else { return false }
+        let input = ToolPresentation.object(update["rawInput"] ?? update["args"]) ?? [:]
+        let declared = [update["name"], update["title"], input["ToolName"]].contains {
+            guard let name = $0 as? String else { return false }
+            return name == "invoke_subagent" || name == "Run invoke_subagent"
+        }
+        guard declared || agyLaunches?[key] != nil ||
+            (input["Role"] != nil && input["TypeName"] != nil && input["Prompt"] != nil) else { return false }
+        func string(_ raw: Any?) -> String {
+            guard let s = raw as? String, !s.isEmpty else { return "" }
+            if s.first == "\"", s.utf8.count <= 131072,
+               let decoded = try? JSONDecoder().decode(String.self, from: Data(s.utf8)) {
+                return ToolPresentation.scrub(decoded)
+            }
+            return ToolPresentation.scrub(s)
+        }
+        var rows = input["Subagents"] as? [Obj]
+        if let json = input["Subagents"] as? String, json.utf8.count <= 131072 {
+            rows = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [Obj]
+        }
+        if rows == nil && (!input.isEmpty || agyLaunches?[key] == nil) { rows = [input] }
+        if agyLaunches == nil { agyLaunches = [:] }
+        if agyLaunches?[key] == nil { agyLaunches?[key] = [] }
+        for (slot, row) in (rows ?? []).prefix(64).enumerated() {
+            let role = string(row["Role"]), kind = string(row["TypeName"]), prompt = string(row["Prompt"])
+            if (agyLaunches?[key]?.count ?? 0) <= slot { agyLaunches?[key]?.append(Self.agyTemporary(key, slot)) }
+            guard let id = agyLaunches?[key]?[slot] else { continue }
+            let i = locate(id, owner: owner)
+            if !role.isEmpty || !kind.isEmpty { members[i].name = String((role.isEmpty ? kind : role).prefix(100)) }
+            if members[i].name.isEmpty { members[i].name = "Antigravity" }
+            if !prompt.isEmpty { members[i].task = String(prompt.prefix(4096)) }
+            if let actual = row["childAgentId"] as? String ?? row["subagentId"] as? String {
+                bindAgy(key, child: actual, slot: slot)
+            }
+        }
+        if let child, agyOwner(key) != nil { bindAgy(key, child: child) }
+        if phase == .failed || phase == .stopped {
+            for id in agyLaunches?[key] ?? [] {
+                if let i = members.firstIndex(where: { $0.id == id }), members[i].phase == .running {
+                    members[i].mark(phase)
+                }
+            }
+        }
+        return true
+    }
     mutating func ingest(_ obj: Obj) {
         if let method = obj["method"] as? String, let p = obj["params"] as? Obj {
             codex(method, p)

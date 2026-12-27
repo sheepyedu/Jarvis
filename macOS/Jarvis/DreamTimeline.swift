@@ -396,7 +396,7 @@ struct TimelineEvidence: View {
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
             }
         }
-        .padding(22).frame(width: 540, height: 430)
+        .padding(22).sheetBounds(width: 540, height: 430).sheetTint(.indigo)
         .task(id: ref) {
             guard let ref, app.homeAccess == .full, event.raw == nil, cached[ref] == nil else { return }
             failed = nil

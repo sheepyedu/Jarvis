@@ -65,6 +65,12 @@ assert "managedSources = Set(catalog.map(" in hub
 assert set(SOURCES) <= known
 assert re.search(r'static let syncSettings\s*=\s*ConnectorInfo\(\s*"jarvis"', hub)
 descriptor = run(argparse.Namespace(op="describe"))
+wecom = descriptor["native_sources"]["wecom"]
+assert wecom["read_only"] and not wecom["message_bodies"]
+assert (sources / wecom["reference"]).is_file()
+for language in ("en","zh-Hans"):
+    assert (mac / "Resources/SourceGuides/wecom" / f"{language}-human.md").is_file()
+    assert (mac / "Resources/GuideImages/wecom" / f"{language}.svg").is_file()
 assert set(descriptor["sources"]) == known
 assert set(descriptor["groups"]["jarvis"]["members"]) == known
 known.add("jarvis")  # Settings help is separate from the data-source catalog.
@@ -84,7 +90,7 @@ references = {
 }
 scopes = {"zoom": ZOOM_SCOPES, "feishu": FEISHU_SCOPES, "gmail": ["gmail.readonly"]}
 assert set(PAGES) == set(known)
-assert len(known) == 20 and {"ncepu", "wechat"}.isdisjoint(known)
+assert len(known) == 21 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
 with tempfile.TemporaryDirectory() as temp:
     fixture = Path(temp) / "Jarvis-WeChat.zip"

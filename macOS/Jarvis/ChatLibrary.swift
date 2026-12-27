@@ -67,6 +67,46 @@ extension JarvisStore {
     }
 }
 
+/// Only the current profile owns this projection. Streaming tokens, hover, and
+/// focus publish app updates without changing either conversation collection.
+/// Keep both modes lazy and invalidate both together, including group edits.
+@MainActor final class SidebarConversationIndex {
+    struct Page {
+        let branches: [RecentConversation.Branch]
+        let limit: Int
+        let archivedCount: Int
+    }
+
+    private weak var history: WorkHistory?
+    private var rowsRevision: UInt64 = 0
+    private var regular: Page?
+    private var archive: Page?
+
+    func invalidate() {
+        regular = nil
+        archive = nil
+    }
+
+    func page(chats: [ChatLog], history: WorkHistory, archived: Bool) -> Page {
+        if self.history !== history || rowsRevision != history.rowsRevision {
+            invalidate()
+            self.history = history
+            rowsRevision = history.rowsRevision
+        }
+        if let hit = archived ? archive : regular { return hit }
+        // merged already sorts home and Work together, including pin order.
+        let matching = chats.filter { $0.archived == archived }
+        let merged = RecentConversation.merged(matching, history.rows, archived: archived)
+        let branches = RecentConversation.branches(merged)
+        let pinned = archived ? 0 : branches.count { $0.items.first?.pin != nil }
+        let total = chats.count + history.rows.count
+        let page = Page(branches: branches, limit: max(12, pinned),
+                        archivedCount: archived ? merged.count : total - merged.count)
+        if archived { archive = page } else { regular = page }
+        return page
+    }
+}
+
 struct ChatLibraryView: View {
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject private var workHistory=WorkHistory.shared
@@ -103,7 +143,7 @@ struct ChatLibraryView: View {
             systemImage: chat.archived ? "tray.and.arrow.up" : "archivebox"
         ) {
             app.archiveChat(chat.id, !chat.archived)
-            if archived && app.archivedChats.isEmpty { archived = false }
+            if archived && !app.desk.chats.contains(where: \.archived) && !workHistory.rows.contains(where: { $0.archived == true }) { archived = false }
         }.disabled(app.pending == chat.id)
         Divider()
         Button(t("删除对话", "Delete chat"), systemImage: "trash", role: .destructive) { delete = chat.id }
@@ -147,11 +187,10 @@ struct ChatLibraryView: View {
         }
     }
     var body: some View {
-        let recent = RecentConversation.merged(archived ? app.archivedChats : app.recentChats,
-                                               workHistory.rows, archived: archived)
-        let list = RecentConversation.branches(recent)
-        let limit = max(12, archived ? 0 : list.filter { $0.items.first?.pin != nil }.count)
-        let archiveCount=app.archivedChats.count+workHistory.rows.filter{$0.archived==true}.count
+        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: archived)
+        let list = page.branches
+        let limit = page.limit
+        let archiveCount = page.archivedCount
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(archived ? t("已归档", "Archived") : t("最近对话", "Recent chats")).font(

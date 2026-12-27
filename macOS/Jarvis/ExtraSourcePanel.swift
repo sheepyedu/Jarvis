@@ -21,9 +21,12 @@ struct ExtraSourcePanel:View {
     @State private var clientJSONPath=""
     @State private var authorizing=false
     @State private var weatherMode=0
+    @State private var wecomLogin=false
+    @State private var wecomConfigured=false
+    @State private var wecomBound=false
     var item:ConnectorInfo {hub.items.first{$0.id==source.id} ?? source.item(hub.root)}
     var working:Bool {refresh.active.contains(source.id) || authorizing}
-    var needsScope:Bool {["ms-teams","slack","wechat-export"].contains(source.id) || (source.id=="apple-weather" && weatherMode==0)}
+    var needsScope:Bool {["ms-teams","slack","wechat-export","wecom"].contains(source.id) || (source.id=="apple-weather" && weatherMode==0)}
     func t(_ zh:String,_ en:String)->String {app.t(zh,en)}
     var body:some View {
         VStack(alignment:.leading,spacing:13) {
@@ -51,6 +54,10 @@ struct ExtraSourcePanel:View {
                             }.task(id:loaded){ if loaded {await preview()} }
                         }
                     }
+                    fields.disabled(working).onChange(of:scope){ _,_ in consent=false }
+                    if source.thirdParty {
+                        Toggle(t("我已核对第三方来源和读取范围。","I verified the third-party source and access scope."),isOn:$consent)
+                    }
                     // The standalone Markdown includes the same notice shown above.
                     let guide=source.guide(hub.root,en:app.english).components(separatedBy:"\n").filter {
                         !$0.hasPrefix("来自第三方的连接器。") && !$0.hasPrefix("Third-party connector.")
@@ -61,14 +68,13 @@ struct ExtraSourcePanel:View {
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,8)
             }
             Divider()
-            fields.disabled(working).onChange(of:scope){ _,_ in consent=false }
-            if source.thirdParty {
-                Toggle(t("我已核对第三方来源和读取范围。","I verified the third-party source and access scope."),isOn:$consent)
+            if !result.isEmpty {
+                ScrollView { Text(result).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(height: 48)
             }
-            if !result.isEmpty {Text(result).foregroundStyle(.secondary).font(.callout).fixedSize(horizontal:false,vertical:true)}
             HStack {
-                if item.connected || source.thirdParty {
-                    Button(item.connected ? t("断开","Disconnect"):t("移除下载","Remove download"),role:.destructive){disconnect=true}.disabled(working)
+                if item.connected || source.thirdParty || wecomBound {
+                    Button(item.connected || wecomBound ? t("断开","Disconnect"):t("移除下载","Remove download"),role:.destructive){disconnect=true}.disabled(working)
                 }
                 Spacer()
                 if working {ProgressView().controlSize(.small)}
@@ -77,18 +83,43 @@ struct ExtraSourcePanel:View {
                         let ok=await refresh.refresh(source,root:hub.root,selection:scope.trimmingCharacters(in:.whitespacesAndNewlines),secret:secret)
                         secret="";loaded=false;rows=[]
                         await hub.refreshAndWait()
-                        result=ok ? t("同步完成","Synced"):message(refresh.errors[source.id])
+                        if ok, source.id=="wecom", let receipt=source.receipt(hub.root) {
+                            result=receipt.count>0
+                                ? t("已同步 \(receipt.count) 条记录。","Synced \(receipt.count) records.")
+                                : t("已验证连接，所选范围在本次时间窗内没有记录。","Connection verified. No records in the selected time window.")
+                        } else {
+                            result=ok ? t("同步完成","Synced"):message(refresh.errors[source.id])
+                            if !ok, source.id=="wecom", let prior=source.receipt(hub.root), prior.scope != scope {
+                                scope=prior.scope
+                                result+="\n"+WeComConnection.retainedScope(prior.scope,english:app.english)
+                            }
+                        }
                     }
-                }.buttonStyle(.borderedProminent).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty))
-            }
-        }.padding(23).frame(width:650,height:645)
+                }.buttonStyle(.borderedProminent).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
+            }.sheetControls()
+        }.padding(23).sheetBounds(width: 650, height: 645).sheetTint(app.accent)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
+                if source.id=="wecom" {
+                    if scope.isEmpty { scope="todo" }
+                    wecomConfigured=WeComConnection.configured(hub.root)
+                    wecomBound=WeComConnection.hasBinding(hub.root)
+                }
                 if source.id=="apple-weather" {
                     if scope.lowercased()=="shortcut" { weatherMode=1 }
                     else { weatherMode=0 }
                 }
                 if item.issue {result=message(refresh.errors[source.id])}
+            }
+            .sheet(isPresented:$wecomLogin,onDismiss:{
+                wecomBound=WeComConnection.hasBinding(hub.root)
+                wecomConfigured=WeComConnection.configured(hub.root)
+            }) {
+                WeComLoginSheet(root:hub.root,english:app.english) {
+                    wecomConfigured=true
+                    wecomBound=true
+                    result=t("授权已保存。请核对读取范围，再点击同步。","Authorization saved. Check the selected scopes, then sync.")
+                }
             }
             .alert(t("清除本机连接与缓存？","Remove the local connection and cache?"),isPresented:$disconnect) {
                 Button(t("取消","Cancel"),role:.cancel){}
@@ -96,7 +127,8 @@ struct ExtraSourcePanel:View {
                     do{
                         guard !working else{return}
                         if source.cloud {_=try source.keychain(hub.root,remove:true)}
-                        let files=item.connected ? ["receipt.json","snapshot.sqlite3","failure"] : ["definition.json","definition.sig","failure"]
+                        if source.id=="wecom" { try WeComConnection.forget(hub.root) }
+                        let files=item.connected || source.id=="wecom" ? ["receipt.json","snapshot.sqlite3","failure"] : ["definition.json","definition.sig","failure"]
                         for name in files {
                             let file=source.file(hub.root,name)
                             if FileManager.default.fileExists(atPath:file.path){try FileManager.default.removeItem(at:file)}
@@ -109,6 +141,38 @@ struct ExtraSourcePanel:View {
     }
     @ViewBuilder var fields:some View {
         switch source.id {
+        case "wecom":
+            VStack(alignment:.leading,spacing:9){
+                HStack {
+                    Label(wecomConfigured ? t("已保存授权","Authorization saved") : t("需要扫码授权","Authorization required"),
+                          systemImage:wecomConfigured ? "checkmark.shield.fill":"qrcode.viewfinder")
+                        .font(.headline).foregroundStyle(wecomConfigured ? Color.green : Color.secondary)
+                    Spacer()
+                    if wecomBound || item.connected {
+                        Text(t("如需重新扫码，请先断开。","Disconnect before scanning again."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Button(t("企业微信扫码","Scan with WeCom")){
+                            wecomLogin=true
+                        }.accessibilityIdentifier("wecom.authorize")
+                    }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 164), alignment: .leading)], alignment: .leading, spacing: 10) {
+                    ForEach(WeComConnection.scopes, id:\.0){ option in
+                        Toggle(t(option.1,option.2), isOn: Binding(
+                            get: { scope.split(separator:",").contains(Substring(option.0)) },
+                            set: { enabled in
+                                var selected=Set(scope.split(separator:",").map(String.init))
+                                if enabled { selected.insert(option.0) } else { selected.remove(option.0) }
+                                scope=selected.sorted().joined(separator:",")
+                            }
+                        )).toggleStyle(.checkbox).accessibilityIdentifier("wecom."+option.0)
+                    }
+                }
+                Text(t("只读所选项目，不含聊天正文。扫码将绑定智能机器人，官方工具随请求向企业微信提供调用链进程名。",
+                       "Selected scopes only, no chat text. Scanning pairs a bot. The official client reports calling process names to WeCom."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }.sheetInset()
         case "apple-reminders","apple-notes":
             TextField(source.id=="apple-notes" ? t("文件夹名称 · 留空读取所有未锁定笔记","Folder name · blank includes all unlocked notes"):t("列表名称 · 留空读取全部可见列表","List name · blank includes all visible lists"),text:$scope)
         case "google-workspace":
@@ -257,6 +321,14 @@ struct ExtraSourcePanel:View {
     }
     func message(_ code:String?)->String{
         switch code {
+        case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
+        case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
+        case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")
+        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 Jarvis。","Bundled WeCom tool missing. Reinstall Jarvis.")
+        case "wecom_identity":t("无法验证文档授权人。请核对身份读取权限或取消文档索引。","Cannot identify the document user. Check identity permissions or deselect Documents.")
+        case "wecom_cursor":t("本次数据未读完，已保留原有记录。请减少所选项目后重试。","Incomplete result. The last snapshot was retained. Try a narrower selection.")
+        case "network":t("无法连接服务，请确认网络后重试。","Cannot reach the service. Check your network and retry.")
+        case "filter_unavailable":t("请检查本机过滤服务。原有记录已保留。","Check the local privacy filter. Previous records were retained.")
         case "auth","keychain": t("检查授权范围、令牌有效期和钥匙串访问。","Check scopes, token expiration and Keychain access.")
         case "rate":t("服务暂时限频，请稍后同步。","Rate limited. Try again later.")
         case "scope":t("未找到该范围，请核对名称或 ID。","Check the selected name or ID.")

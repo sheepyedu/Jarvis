@@ -130,6 +130,15 @@ enum ClaudeConsumption {
     }
 }
 
+extension WorkLimit {
+    // A provider can repeat a window id in several model groups.
+    static func heading(_ rows:[WorkLimit], at index:Int) -> String? {
+        guard rows.indices.contains(index), let group=rows[index].group, !group.isEmpty,
+              index == 0 || rows[index-1].group != group else { return nil }
+        return group
+    }
+}
+
 struct AgentUsageRow: View {
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject private var meter = WorkDiscovery.shared
@@ -144,23 +153,23 @@ struct AgentUsageRow: View {
         case 1440: window = app.t("每天", "Daily")
         default: window = limit.minutes == 0 ? limit.id : "\(limit.minutes) min"
         }
-        guard agent == .antigravity else { return window }
-        let key = (limit.group ?? limit.id).lowercased()
-        let group =
-            key.contains("gemini")
-            ? "Gemini"
-            : key.contains("claude") || key.contains("gpt") || key.hasPrefix("3p")
-                ? "Claude/GPT" : (limit.group ?? limit.id)
-        return group + " · " + window
+        if agent == .antigravity && limit.group?.isEmpty != false && window != limit.id {
+            return limit.id + " · " + window
+        }
+        return window
     }
     var body: some View {
         let limits =
             account.limits.filter { ($0.reset ?? .distantFuture) > Date() }
             + (agent == .claude ? meter.claudeLimits.filter { ($0.reset ?? .distantFuture) > Date() } : [])
         VStack(alignment: .leading, spacing: 7) {
-            ForEach(limits) { bucket in
+            ForEach(limits.indices,id:\.self) { index in
+                let bucket=limits[index]
+                if let heading=WorkLimit.heading(limits,at:index) {
+                    Text(verbatim:heading).fontWeight(.medium).fixedSize(horizontal:false,vertical:true)
+                }
                 HStack(spacing: 9) {
-                    Text(caption(bucket)).lineLimit(1).frame(width: 164, alignment: .leading)
+                    Text(verbatim:caption(bucket)).fixedSize(horizontal:false,vertical:true).frame(maxWidth:164, alignment: .leading)
                     ProgressView(value: bucket.remaining).tint(bucket.remaining < 0.15 ? .orange : app.accent)
                     Text(bucket.remaining, format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit().frame(width: 44, alignment: .trailing)

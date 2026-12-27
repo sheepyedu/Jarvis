@@ -54,6 +54,11 @@ struct BriefingPage: Codable, Identifiable {
     var autoThrough: Date?
     // Only automatic weekly reports carry an evidence fingerprint.
     var weeklyInput: String?
+    var coverage: DailyReviewCoverage? = nil
+    var isFirstEdition: Bool? = nil
+    var revisionCount: Int? = nil
+    // Compare facts, not the number of rows or the wording of a model summary.
+    var reviewFactDigests: [String]? = nil
 }
 
 struct BriefingRequest: Identifiable {
@@ -72,10 +77,11 @@ struct BriefingRequest: Identifiable {
 
     enum Failure: Equatable {
         case interrupted(DreamInterruption)
-        case read, write, generation, authorization, attemptLimit, restricted, changed
+        case read, write, generation, authorization, attemptLimit, restricted, changed, hookBlocked
         var dreamReason: String? {
             switch self {
             case .interrupted(let cause): return cause.rawValue
+            case .hookBlocked: return "hook_blocked"
             case .authorization: return "authorization"
             case .attemptLimit: return "attempt_limit"
             case .restricted: return "content_restricted"
@@ -85,6 +91,7 @@ struct BriefingRequest: Identifiable {
         }
         static func from(_ error: Error) -> Self {
             switch error {
+            case is ModelInputHooks.Blocked: return .hookBlocked
             case let cause as DreamInterruption: return .interrupted(cause)
             case WorkIssue.authorization: return .authorization
             case WorkIssue.contentRestricted: return .restricted
@@ -95,6 +102,7 @@ struct BriefingRequest: Identifiable {
         }
         func text(_ en: Bool) -> String {
             switch self {
+            case .hookBlocked: return ChatFailure.hookBlocked.message(en)
             case .interrupted(let cause): return cause.message(en)
             case .authorization:
                 return en ? "Sign in to Codex again and refresh account status." : "请重新登录 Codex，然后刷新账户状态。"
@@ -161,11 +169,18 @@ struct BriefingRequest: Identifiable {
     func start(
         _ request: BriefingRequest, generate: ((String) async throws -> String)? = nil,
         autoThrough: Date? = nil, weeklyInput: String? = nil, autoTrace: (() -> DreamTrace?)? = nil,
-        afterSave: (() -> Void)? = nil, canSave: @escaping @MainActor () -> Bool = { true }
+        afterSave: (() -> Void)? = nil, coverage: DailyReviewCoverage? = nil,
+        isFirstEdition: Bool? = nil, revisionCount: Int? = nil, reviewFactDigests: [String]? = nil,
+        canSave: @escaping @MainActor () -> Bool = { true }
     ) {
         let key = request.key
         load(key)
         guard running[key] == nil, issues[key] != .read else { return }
+        let prior = pages[key]
+        if autoThrough != nil && key.kind == .review && prior != nil && prior?.autoThrough == nil {
+            issues[key] = .changed
+            return
+        }
         issues[key] = nil
         running[key] = request.id
         jobs[key] = Task {
@@ -184,7 +199,18 @@ struct BriefingRequest: Identifiable {
                     return
                 }
                 do {
-                    let page = BriefingPage(body: result, autoTrace: autoTrace?(), autoThrough: autoThrough, weeklyInput: weeklyInput)
+                    // An automatic replacement must still own the page it read before inference.
+                    if autoThrough != nil && key.kind == .review {
+                        let disk: BriefingPage?
+                        do { disk = try JSONDecoder().decode(BriefingPage.self, from: Data(contentsOf: key.url)) }
+                        catch let error as CocoaError where error.code == .fileReadNoSuchFile { disk = nil }
+                        catch { issues[key] = .read; return }
+                        guard disk?.id == prior?.id, disk?.body == prior?.body, disk?.autoThrough == prior?.autoThrough
+                        else { pages[key] = disk; issues[key] = .changed; return }
+                    }
+                    let page = BriefingPage(body: result, autoTrace: autoTrace?(), autoThrough: autoThrough,
+                        weeklyInput: weeklyInput, coverage: coverage, isFirstEdition: isFirstEdition,
+                        revisionCount: revisionCount, reviewFactDigests: reviewFactDigests)
                     try save(page, to: key)
                     afterSave?()
                 } catch { issues[key] = .write }

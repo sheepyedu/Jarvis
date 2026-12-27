@@ -71,7 +71,7 @@ enum NotificationChecks {
         precondition(service.presentation(token: notice.identifier, now: day(23)).isEmpty)
         precondition(service.presentation(token: notice.identifier, now: day(9)).contains(.banner))
         precondition(service.presentation(token: "not-issued", now: day(9)).isEmpty)
-        await service.notify(id: "nearby", now: day(9, 59), replay: false)
+        await service.notify(id: "nearby", now: day(8, 29), replay: false)
         await service.notify(id: secret, now: day(10), replay: false)
         precondition(sent.count == 1)
         fail = true
@@ -81,7 +81,7 @@ enum NotificationChecks {
         await service.notify(id: "second", now: day(10), replay: false)
         await service.notify(id: "third", now: day(12), replay: false)
         await service.notify(id: "fourth", now: day(14), replay: false)
-        precondition(!service.failed && sent.count == 3)
+        precondition(!service.failed && sent.count == 4)
         let restarted = make()
         app.mode = .chat
         restarted.open(token: "unrelated")
@@ -91,18 +91,23 @@ enum NotificationChecks {
         precondition(activations == 1 && app.section == .jarvis && app.mode == .dream && app.dreamMessageID == secret)
         restarted.open(token: "unknown")
         precondition(activations == 1)
-        await restarted.notify(id: "more", now: day(18), replay: false)
+        // Fill remaining daily quota (12/day) at 30-min spacing, then verify 13th is limited.
+        for slot in 0..<8 {
+            await restarted.notify(id: "slot-\(slot)", now: day(14 + (slot + 1) / 2, ((slot + 1) % 2) * 30), replay: false)
+        }
+        precondition(sent.count == 12)
+        await restarted.notify(id: "more", now: day(19), replay: false)
         await restarted.notify(id: secret, now: day(10, offset: 1), replay: false)
-        precondition(sent.count == 3)
+        precondition(sent.count == 12)
         restarted.setEnabled(false)
         let muted = make()
         await muted.notify(id: "new-day", now: day(10, offset: 1), replay: false)
-        precondition(muted.optedOut && sent.count == 3)
+        precondition(muted.optedOut && sent.count == 12)
         muted.setEnabled(true)
         await muted.notify(id: "new-day", now: day(10, offset: 1), replay: false)
         status = .denied
         await muted.notify(id: "revoked", now: day(12, offset: 1), replay: false)
-        precondition(sent.count == 4 && muted.access == .denied && prompts == 1)
+        precondition(sent.count == 13 && muted.access == .denied && prompts == 1)
         defaults.removePersistentDomain(forName: suite)
         status = .allowed
         sent.removeAll()
@@ -178,7 +183,7 @@ enum NotificationChecks {
         let changing = DreamAttention.collect(at:now,created:[unfinished.id],notes:[],todos:[unfinished])!
         await concurrent.notifyAttention(changing,app:app,now:day(10,0,offset:2),lastInteraction:nil,activity:{ _ in true })
         precondition(sent.count == 4)
-        let isolated = day(11, offset:3)
+        let isolated = day(23, offset:3)
         let tip = DreamMessage(at:isolated,kind:"suggestion",title:"Private title",text:"PRIVATE_NOTE",refs:[],replay:false)
         let single = DreamAttention.collect(at:isolated,created:[],notes:[tip.id],todos:[])!
         for active in [false,true] {
@@ -186,9 +191,10 @@ enum NotificationChecks {
                                          activity:{_ in active},stillUnread:{_ in false})
         }
         await detail.notifyAttention(single,app:app,now:isolated,lastInteraction:nil,messages:[tip],activity:{_ in false})
-        precondition(sent.count == 4 && detail.lastCheck?.reason == .inactive)
+        precondition(sent.count == 4 && detail.lastCheck?.reason == .quietHours)
         await detail.notifyAttention(single,app:app,now:isolated,lastInteraction:nil,messages:[tip],activity:{_ in true})
         precondition(sent.count == 5 && sent.last?.content.title == "Jarvis" && sent.last?.content.body.contains("PRIVATE_NOTE") == false)
+        precondition(detail.presentation(token: sent.last!.identifier, now: isolated).contains(.banner))
         let activeClient = make()
         precondition(activeClient.lastCheck?.reason == .sent)
         activeClient.attach(app:app)

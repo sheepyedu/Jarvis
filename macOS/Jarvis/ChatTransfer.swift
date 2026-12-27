@@ -52,6 +52,8 @@ enum ChatTransfer {
                 if let data = item.data(forType: type), !data.isEmpty {
                     image(data)
                     count += 1
+                    // Report the first over-limit item, then stop asking the pasteboard for more data.
+                    if count > ChatImageQueue.countLimit { return true }
                     break
                 }
             }
@@ -66,37 +68,99 @@ enum ChatTransfer {
     }
 }
 
-@MainActor extension WorkSession {
-    func loadImage(_ data: Data) {
-        let owner = address
-        pendingTransfers += 1
-        Task { [weak self] in
-            let png = await Task.detached(priority: .userInitiated) { ChatTransfer.png(data) }.value
-            guard let self else { return }
-            defer { self.pendingTransfers -= 1 }
-            guard self.address == owner else { return }
-            if let png { self.pasteImage(png) } else { self.error = JarvisLanguage.text("图片无法解码或尺寸过大", "Invalid or oversized image") }
+// Share one decoder across every Home/Work editor. A burst of TIFFs may be
+// small on the pasteboard yet occupy hundreds of MB per decoded bitmap.
+@MainActor private enum ChatImageQueue {
+    static let countLimit = 32
+    static let byteLimit = 64 * 1024 * 1024
+    private static var reserved = 0
+    private static var jobs: [() async -> Void] = []
+
+    static func submit(to editor: WorkSession, bytes: Int = 0,
+                       operation: @escaping @MainActor (WorkSession) async -> Void) {
+        guard editor.files.count + editor.pendingTransfers < countLimit, jobs.count < countLimit,
+              bytes <= 24 * 1024 * 1024, bytes <= byteLimit - reserved else {
+            editor.error = JarvisLanguage.text("附件数量或大小超限，请分批添加", "Too many or oversized attachments. Add in smaller batches.")
+            return
+        }
+        let owner = editor.address
+        reserved += bytes
+        editor.pendingTransfers += 1
+        jobs.append { [weak editor] in
+            defer {
+                reserved -= bytes
+                editor?.pendingTransfers -= 1
+            }
+            guard let editor, editor.address == owner else { return }
+            await operation(editor)
+        }
+        guard jobs.count == 1 else { return }
+        Task {
+            while let next = jobs.first {
+                await next()
+                jobs.removeFirst()
+            }
         }
     }
-    func intake(_ urls: [URL]) {
-        for url in urls where url.isFileURL {
-            if ["heic", "heif", "tif", "tiff", "bmp"].contains(url.pathExtension.lowercased()), !url.hasDirectoryPath
-            {
-                let owner = address
-                pendingTransfers += 1
-                Task { [weak self] in
-                    let png = await Task.detached(priority: .userInitiated) { () -> Data? in
-                        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                            size <= 24 * 1024 * 1024,
-                            let data = try? Data(contentsOf: url, options: .mappedIfSafe)
-                        else { return nil }
-                        return ChatTransfer.png(data)
-                    }.value
-                    guard let self else { return }
-                    defer { self.pendingTransfers -= 1 }
-                    guard self.address == owner else { return }
-                    if let png { self.pasteImage(png) } else { self.error = JarvisLanguage.text("无法读取图片", "Cannot read image") }
+
+    // A stalled drag source must not lock all chat inputs. Ignore a callback
+    // after timeout, including providers that reply from their cancel handler.
+    @MainActor final class Drop {
+        private var completion: CheckedContinuation<Data?, Never>?
+        private var timer: Task<Void, Never>?
+        private func finish(_ data: Data?) {
+            guard let completion else { return }
+            self.completion = nil
+            timer?.cancel()
+            timer = nil
+            completion.resume(returning: data)
+        }
+        func read(_ provider: NSItemProvider, type: String) async -> Data? {
+            await withCheckedContinuation { continuation in
+                completion = continuation
+                let progress = provider.loadDataRepresentation(forTypeIdentifier: type) { [weak self] data, _ in
+                    Task { @MainActor in self?.finish(data) }
                 }
+                timer = Task {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    finish(nil)
+                    progress.cancel()
+                }
+            }
+        }
+    }
+}
+
+@MainActor extension WorkSession {
+    private static func convertImage(_ url: URL) -> Bool {
+        !url.hasDirectoryPath && ["heic", "heif", "tif", "tiff", "bmp"].contains(url.pathExtension.lowercased())
+    }
+    private func importBitmap(_ data: Data? = nil, file: URL? = nil) async {
+        let owner = address
+        let png = await Task.detached(priority: .userInitiated) { () -> Data? in
+            autoreleasepool {
+                if let data { return ChatTransfer.png(data) }
+                guard let file, let attrs = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                    attrs.isRegularFile == true, let size = attrs.fileSize, size <= 24 * 1024 * 1024,
+                    let content = try? Data(contentsOf: file, options: .mappedIfSafe)
+                else { return nil }
+                return ChatTransfer.png(content)
+            }
+        }.value
+        guard address == owner else { return }
+        if let png { pasteImage(png) } else { error = JarvisLanguage.text("图片无法解码或尺寸过大", "Invalid or oversized image") }
+    }
+    func loadImage(_ data: Data) {
+        ChatImageQueue.submit(to: self, bytes: data.count) { editor in await editor.importBitmap(data) }
+    }
+    func intake(_ urls: [URL]) {
+        for url in urls where url.isFileURL && !files.contains(url) {
+            guard files.count + pendingTransfers < ChatImageQueue.countLimit else {
+                error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
+                break
+            }
+            if Self.convertImage(url) {
+                ChatImageQueue.submit(to: self) { editor in await editor.importBitmap(file: url) }
             } else {
                 attach([url])
             }
@@ -112,22 +176,19 @@ enum ChatTransfer {
                     provider.hasItemConformingToTypeIdentifier($0)
                 })
             else { continue }
-            pendingTransfers += 1
             claimed = true
-            provider.loadDataRepresentation(forTypeIdentifier: type) { [weak self] data, _ in
-                Task { @MainActor in
-                    guard let self else { return }
-                    defer { self.pendingTransfers -= 1 }
-                    guard self.address == owner else { return }
-                    if type == UTType.fileURL.identifier, let data,
-                        let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL
-                    {
-                        self.intake([url])
-                    } else if let data, type != UTType.fileURL.identifier {
-                        self.loadImage(data)
-                    } else {
-                        self.error = JarvisLanguage.text("无法读取拖入的文件", "Drop unavailable")
-                    }
+            ChatImageQueue.submit(to: self) { editor in
+                let data = await ChatImageQueue.Drop().read(provider, type: type)
+                guard editor.address == owner else { return }
+                if type == UTType.fileURL.identifier, let data,
+                   let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
+                    if Self.convertImage(url) { await editor.importBitmap(file: url) }
+                    else { editor.attach([url]) }
+                    editor.requestFocus()
+                } else if let data, type != UTType.fileURL.identifier {
+                    await editor.importBitmap(data)
+                } else {
+                    editor.error = JarvisLanguage.text("无法读取拖入的文件", "Drop unavailable")
                 }
             }
         }

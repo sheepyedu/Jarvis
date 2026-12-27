@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
-from . import accounts
+from . import accounts, filter_gate
 
 ROOT = accounts.root() / "connectors"
 
@@ -235,6 +235,39 @@ class Store:
                 items[key] = prior
                 break
 
+    @staticmethod
+    def _review_notion_history(db, root, name, account, items):
+        """Do not copy unapproved old content into history under a new policy."""
+        for table in ("records", "notion_edits"):
+            cursor = db.execute(
+                f"SELECT id,stamp,payload FROM {table} WHERE source=?", (name,)
+            )
+            for page in filter_gate.chunks(cursor):
+                history = []
+                for key, stamp, raw in page:
+                    item = Item(**json.loads(raw))
+                    if key in items and item != items[key]:
+                        history.append(item)
+                if not history:
+                    continue
+                def identifier(item):
+                    return json.dumps([item.id, item.updated], separators=(",", ":"))
+
+                approved, denied = filter_gate.apply_filter(
+                    root, "notion", history, scope=(name, account), record_type="notion_edit",
+                    record_id=identifier, revision=lambda i: i.updated, payload=asdict,
+                )
+                db.executemany(
+                    f"DELETE FROM {table} WHERE source=? AND id=? AND stamp=?",
+                    ((name, *json.loads(key)) for key in denied),
+                )
+                if filter_gate.registry.active(filter_gate.BEFORE):
+                    db.executemany(
+                        f"UPDATE {table} SET payload=? WHERE source=? AND id=? AND stamp=?",
+                        ((json.dumps(asdict(i), ensure_ascii=False), name, i.id, i.updated)
+                         for i in approved),
+                    )
+
     def sync(self, name, provider: Source, limit=20, full=False, *, options=None):
         if not 1 <= limit <= (100000 if name.startswith("usage:") else 10000):
             raise ValueError("limit")
@@ -258,14 +291,51 @@ class Store:
                     }
                 )
                 items = {i.id: i for i in provider.items(limit, previous)}
+                source = name.partition(":")[0]
+                root = filter_gate.root_for(self.path.parent)
+                if source == "zoom-local" and not filter_gate.configured(root, source):
+                    source = "zoom"
+
+                def approve(candidates, record_type="item"):
+                    return filter_gate.apply_filter(
+                        root, source, candidates, scope=(name, account), record_type=record_type,
+                        record_id=lambda i: i.id, revision=lambda i: i.updated, payload=asdict,
+                    )
+
+                candidates = items.values()
+                kept, dropped = approve(candidates)
+                gated = kept is not candidates
+                if gated:
+                    items = {i.id: i for i in kept}
                 db.execute("BEGIN IMMEDIATE")
                 if not self._finish_sync(db, ticket):
                     raise RuntimeError("sync_superseded")
                 self.check_account(name, identity)
                 if name.startswith("notion:"):
+                    def withdraw(ids):
+                        for table in ("records", "notion_edits"):
+                            db.executemany(
+                                f"DELETE FROM {table} WHERE source=? AND id=?",
+                                ((name, key) for key in ids),
+                            )
+
+                    if dropped:
+                        withdraw(dropped)
                     changed_options = options is not None and options != self.options(name)
                     if not changed_options:
+                        partial = {k: v for k, v in items.items() if v.meta.get("partial")}
                         self._retain_complete_notion(db, name, account, items)
+                        # A retained full revision has different content from the
+                        # partial row the filter saw. It needs its own approval.
+                        restored = [items[k] for k, v in partial.items() if items[k] is not v]
+                        if restored:
+                            kept, revoked = approve(restored, "retained_item")
+                            items.update((i.id, i) for i in kept)
+                            for key in revoked:
+                                items.pop(key, None)
+                            withdraw(revoked)
+                    if gated:
+                        self._review_notion_history(db, root, name, account, items)
                     # Retries can complete a previously truncated revision.
                     db.execute(
                         """INSERT INTO notion_edits
@@ -312,6 +382,7 @@ class Store:
                     "REPLACE INTO state VALUES(?,?,?,?,?)",
                     (name, account, utc(), None, limit),
                 )
+            filter_gate.after_sync(source, records=len(items))
             return {
                 "source": name,
                 "records": len(items),
@@ -331,6 +402,7 @@ class Store:
 # Report only these known local failure categories. SQLite diagnostics can
 # include full paths, identifiers and SQL. Keep them out of receipts and the UI.
 LOCAL_SYNC_ERRORS = frozenset({
+    "filter_unavailable", "filter_rejected", "filter_timeout",
     "usage_permission", "usage_missing", "usage_busy", "usage_schema",
     "usage_db_unavailable", "usage_damaged", "local_cache_busy",
     "local_cache_unavailable", "local_cache_full", "calendar_not_determined",

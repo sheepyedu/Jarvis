@@ -12,6 +12,9 @@ struct DreamAttention: Codable, Identifiable, Equatable, Sendable {
     var dismissedAt: Date?
     var visible: Bool { dismissedAt == nil && (!created.isEmpty || !due.isEmpty) }
     var replay = false
+    // Set only on an in-memory catch-up. The original cards remain in history.
+    var coveredIDs: [String]? = nil
+    var originByTodo: [UUID: String]? = nil
 
     static func collect(at now: Date, created: Set<UUID>, notes: [String], todos: [JournalTodo], replay: Bool = false)
         -> Self?
@@ -96,6 +99,20 @@ enum DreamActivity {
 
 extension DreamHistory {
     static let intervals = [15,30,60,120,240,360]
+    static func defaultSoftDeadlineMinutes(for intervalMinutes: Int) -> Int {
+        switch intervalMinutes {
+        case ...15: return 5
+        case ...30: return 6
+        case ...60: return 8
+        case ...120: return 10
+        case ...240: return 15
+        default: return 20
+        }
+    }
+    var effectiveSoftDeadlineMinutes: Int {
+        min(120, max(1, softDeadlineMinutes ?? Self.defaultSoftDeadlineMinutes(for: minutes)))
+    }
+    var softDeadlineSeconds: Int { effectiveSoftDeadlineMinutes * 60 }
     var minutes:Int {min(1440,max(1,intervalMinutes ?? 120))}
     var period: TimeInterval {Double(minutes)*60}
     func intervalLabel(_ english: Bool)->String {
@@ -139,5 +156,35 @@ extension DreamHistory {
         else { return nil }
         attention = Array(((attention ?? []) + [digest]).suffix(180))
         return digest
+    }
+
+    /// Use the previous local evening, including after clock changes or a late wake.
+    func pendingNighttimeAttention(at now: Date, calendar: Calendar = .current, delivered: Set<String>,
+                                   deferred: Set<String> = []) -> DreamAttention? {
+        let today = calendar.startOfDay(for: now)
+        guard DreamNotifications.isDaytime(now, calendar: calendar),
+              let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
+              let evening = calendar.date(bySettingHour: 22, minute: 0, second: 0, of: yesterday)
+        else { return nil }
+        let candidates = (attention ?? []).filter { item in
+            guard !item.replay, item.read == nil, item.dismissedAt == nil, !delivered.contains(item.id),
+                  item.at >= evening, item.at <= now else { return false }
+            return !DreamNotifications.isDaytime(item.at, calendar: calendar)
+                || (item.at >= today && deferred.contains(item.id))
+        }
+        guard let latest = candidates.last else { return nil }
+        var origin: [UUID: String] = [:]
+        var created = [UUID](), seenCreated = Set<UUID>()
+        var due = [UUID](), seenDue = Set<UUID>()
+        var notes = [String](), seenNotes = Set<String>()
+        for item in candidates {
+            for id in item.created + item.due { origin[id] = item.id }
+            for id in item.created where seenCreated.insert(id).inserted { created.append(id) }
+            for id in item.due where seenDue.insert(id).inserted { due.append(id) }
+            for id in item.notes where seenNotes.insert(id).inserted { notes.append(id) }
+        }
+        guard !created.isEmpty || !due.isEmpty || !notes.isEmpty else { return nil }
+        return DreamAttention(id: latest.id, at: latest.at, created: created, due: due, notes: notes,
+                              coveredIDs: candidates.map(\.id), originByTodo: origin)
     }
 }

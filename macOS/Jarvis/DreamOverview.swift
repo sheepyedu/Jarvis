@@ -1,5 +1,97 @@
 import SwiftUI
 
+extension DreamRuntime {
+    var displayProgress: DreamLiveStatus? {
+        let backlog = history.backgroundQueue?.count ?? 0
+        let today = engine.clock()
+        let stamp = DreamHistory.stamp(today)
+        let delivered = history.dailyRevisions[stamp] != nil || history.reviewCoverage?[stamp] != nil
+        if var status = liveStatus {
+            status.todayFirstReviewDelivered = status.todayFirstReviewDelivered || delivered
+            status.backlogCount = history.backgroundQueue?.count ?? status.backlogCount
+            return status
+        }
+        guard running != nil || backlog > 0 else { return nil }
+        let review = running == DreamStage.review.rawValue
+        let track: DreamTrack = running == nil || running == "background" ? .background :
+            (review || running == "eveningPublish" ? .eveningPublish : .increment)
+        let revising = review && engine.book.running.keys.contains { $0.kind == .review && engine.book.pages[$0] != nil }
+        return DreamLiveStatus(track: track, stage: running ?? "queued",
+            todayFirstReviewDelivered: delivered,
+            revisingReview: revising, backlogCount: backlog)
+    }
+}
+
+struct DreamProgressDetails: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var runtime = DreamRuntime.shared
+    @State private var attempt: DreamCompletion.Ticket.Attempt?
+
+    private var scanText: String? {
+        let start = runtime.history.lastScanStartPending
+        let end = runtime.history.lastScanEndPending
+        guard start != nil || end != nil else { return nil }
+        let first = start.map(String.init) ?? "—"
+        let last = end.map(String.init) ?? "—"
+        return app.t("扫描待处理（开始 → 结束） \(first) → \(last)", "Pending at scan start → end  \(first) → \(last)")
+    }
+
+    private func attemptText(_ row: DreamCompletion.Ticket.Attempt) -> String {
+        let value = row.receiptStatus ?? row.result
+        let reason: String
+        switch value {
+        case "missing_file", "missing_receipt": reason = app.t("缺少回执文件", "Missing receipt file")
+        case "unreadable_or_corrupt": reason = app.t("回执不可读或已损坏", "Unreadable or corrupt receipt")
+        case "invalid_json": reason = app.t("回执格式错误", "Invalid receipt JSON")
+        case "invalid_receipt": reason = app.t("回执无效", "Invalid receipt")
+        case "digest_mismatch": reason = app.t("回执摘要不匹配", "Receipt digest mismatch")
+        case "validation_rejected": reason = app.t("应用校验未通过", "App validation rejected")
+        case "provider_failed", "process_failed": reason = app.t("模型进程失败", "Model process failed")
+        default: reason = value
+        }
+        var parts = [app.t("第 \(row.number) 次尝试", "Attempt \(row.number)")]
+        if let start = row.startedAt {
+            parts.append(start.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale)))
+        }
+        let duration = row.seconds.formatted(.number.precision(.fractionLength(0)))
+        parts.append(app.t("\(duration) 秒", "\(duration) s"))
+        parts.append(reason)
+        if let code = row.exitCode { parts.append(app.t("退出码 \(code)", "Exit \(code)")) }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let progress = runtime.displayProgress
+        let issue = runtime.running == nil ? runtime.issue : nil
+        if progress != nil || scanText != nil || issue != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let progress {
+                    Label(progress.summaryText(app.english), systemImage: "clock.arrow.circlepath")
+                        .font(.callout.weight(.medium))
+                    if !progress.todayFirstReviewDelivered && !progress.revisingReview {
+                        Text(app.t("今日首版日报尚未交付", "Today’s first review is pending"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let scanText { Text(scanText).font(.caption).foregroundStyle(.secondary) }
+                if issue != nil, let attempt {
+                    Text(attemptText(attempt)).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+                }
+            }
+            .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            .task(id: [app.home.path, issue ?? ""]) {
+                attempt = nil
+                guard let issue else { return }
+                let home = app.home
+                let latest = await Task.detached(priority: .utility) {
+                    DreamCompletion.latestAttempt(home: home, issue: issue)
+                }.value
+                if !Task.isCancelled { attempt = latest }
+            }
+        }
+    }
+}
+
 extension DreamHistory {
     var baselineDays: Int? {
         guard let start = initialStart, let end = entries.first(where: { $0.stage == .initial })?.end, end > start
@@ -102,6 +194,7 @@ struct DreamOverview: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            DreamProgressDetails()
             summary
             if snapshot.withheld > 0 {
                 Label(

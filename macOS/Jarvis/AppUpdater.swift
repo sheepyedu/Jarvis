@@ -265,7 +265,8 @@ import Foundation
         {
             return app.t("请关闭设置和对话框，空闲后会自动安装。", "Close settings and dialogs. Installation will resume automatically.")
         }
-        if app.pending != nil || app.loadedMemoryChat?.busy == true || WorkTabs.shared.busy
+        if app.pending != nil || app.voice.active || app.voice.finishingInChat || app.voice.workCallbacks.hasPending
+            || app.loadedMemoryChat?.busy == true || WorkTabs.shared.busy
             || DreamRuntime.shared.running != nil
             || DreamingEngine.shared.job != nil || !BriefingStore.shared.running.isEmpty
             || app.planner.composing || app.planner.jobs.contains(where: \.running)
@@ -309,7 +310,8 @@ struct UpdateHandoff: Codable {
     }
 
     @MainActor static func capture(_ app: JarvisStore, work: WorkSession, ticket: UUID, build: Int) throws -> URL {
-        guard !AppUpdater.hasDraft(app), !app.storageProblem, app.pending == nil, app.loadedMemoryChat?.busy != true
+        guard !AppUpdater.hasDraft(app), !app.storageProblem, app.pending == nil, !app.voice.active,
+              !app.voice.finishingInChat, !app.voice.workCallbacks.hasPending, app.loadedMemoryChat?.busy != true
         else {
             throw UpdateInstall.Failure.busy
         }

@@ -16,6 +16,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from .. import filter_gate
+
 LIBRARY = Path.home() / "Library"
 HOME = LIBRARY / "Application Support/Jarvis/browser"
 FAMILIES = {
@@ -538,6 +540,12 @@ class Engine:
                     "INSERT INTO stage VALUES(?,?,?,?,?,?,?,?,?,?)", (profile, *value)
                 )
             db.execute("CREATE UNIQUE INDEX stage_pk ON stage(id)")
+            revoked = filter_gate.filter_stage(
+                db, "stage", self.home, "browser", profile, lambda r: r[1], 2, "visit",
+            )
+            if revoked:
+                counts["retained"] -= revoked
+                counts["filtered"] += revoked
             counts["removed"] = db.execute(
                 "DELETE FROM visits WHERE profile=? AND NOT EXISTS(SELECT 1 FROM stage WHERE stage.id=visits.id)",
                 (profile,),
@@ -551,7 +559,8 @@ class Engine:
                 "INSERT OR REPLACE INTO progress VALUES(?,?,?,NULL,?)",
                 (profile, now, now, json.dumps(stats)),
             )
-            return stats
+        filter_gate.after_sync("browser", records=counts["retained"])
+        return stats
 
     def sync(self, background=False):
         with self.locked():

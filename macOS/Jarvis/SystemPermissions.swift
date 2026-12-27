@@ -125,13 +125,13 @@ struct SettingsPermissionRow: View {
         .sheet(isPresented: $showing) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text(app.t("系统权限", "System permissions")).font(.headline)
+                    SheetHeading(app.t("系统权限", "System permissions"), "lock.shield", tone: app.accent)
                     Spacer()
                     Button(app.t("完成", "Done")) { showing = false }.keyboardShortcut(.defaultAction).onExitCommand { showing = false }
                 }
-                PermissionChecklist(status: status)
+                ScrollView { PermissionChecklist(status: status).padding(2) }
             }
-            .frame(width: 510, alignment: .leading).padding(26)
+            .padding(22).sheetBounds(width: 562, height: 546).sheetTint(app.accent)
         }
         .task { await status.refresh() }
     }

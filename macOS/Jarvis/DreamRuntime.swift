@@ -1,13 +1,39 @@
 import AppKit
-import SQLite3
 import Combine
 import Foundation
+
+extension DreamEntry {
+    var affectsReview: Bool {
+        !inserted.isEmpty || !updated.isEmpty || !moments.isEmpty || addedTodos + changedTodos > 0
+            || linked > 0 || mergedIDs?.isEmpty == false || deletedIDs?.isEmpty == false
+    }
+}
 
 @MainActor final class DreamRuntime: ObservableObject {
     static let shared = DreamRuntime(engine: .shared)
     let engine: DreamingEngine
     @Published private(set) var history = DreamHistory()
     @Published private(set) var running: String?
+    @Published private(set) var liveStatus: DreamLiveStatus?
+    private var usesDelta: Bool {
+        history.deltaModeEnabled == true || (history.usesDeltaMode && !engine.replay && engine.answer == nil)
+    }
+    private func backgroundCandidate(at now: Date) -> DreamDeferredItem? {
+        guard usesDelta, let queue = history.backgroundQueue, !queue.isEmpty,
+              !DreamSchedulerPolicy.shouldYieldBackground(now: now, nextIncrement: history.nextTrigger,
+                  manualPending: manualRequest != nil, userReturned: false, interval: history.period) else { return nil }
+        return DreamSchedulerPolicy.shouldRunBackground(queue: queue, recentRuns: history.backgroundRuns ?? [],
+            now: now, userIdle: !DreamActivity.active(at: now, lastInteraction: nil),
+            eveningWindow: DreamSchedulerPolicy.isEveningWindow(now))
+    }
+    private func show(_ stage: String, on day: Date?, track: DreamTrack? = nil, revising: Bool = false) {
+        running = stage
+        liveStatus?.stage = stage
+        liveStatus?.activeDay = day
+        if let track { liveStatus?.track = track }
+        liveStatus?.revisingReview = revising
+        liveStatus?.backlogCount = history.backgroundQueue?.count ?? 0
+    }
     @Published private(set) var issue: String?
     @Published private(set) var paused = false
     private var task: Task<Void, Never>?
@@ -25,6 +51,7 @@ import Foundation
         } catch { issue = "storage_error"; return false }
     }
     private var lastTick = Date.distantPast
+    private var lastCatchUp = Date.distantPast
     private var lastSweep = Date.distantPast
     private var profile: URL?
     private var cal: Calendar { .current }
@@ -101,6 +128,13 @@ import Foundation
             lastTick = .distantPast
         }
         let now = engine.clock()
+        // Delivery uses saved local references. It needs no login, sync or model quota.
+        if profile == app.home, !paused, engine === DreamingEngine.shared, !engine.replay,
+           app.homeAccess == .full, issue != "history_unreadable",
+           DreamNotifications.shared.canCatchUp(at: now), now.timeIntervalSince(lastCatchUp) >= 50 || now < lastCatchUp {
+            lastCatchUp = now
+            Task { [weak self] in await self?.deliverPendingNighttimeAttention(at: now, app: app) }
+        }
         guard profile == app.home, !paused, task == nil, engine.job == nil, app.homeAccess == .full,
               app.pending == nil, ConnectorHub.shared.lastRefresh != nil, !ConnectorHub.shared.refreshing,
               canStart(at: now, manual: manual) else { return }
@@ -225,15 +259,18 @@ import Foundation
             let scheduled =
                 minutes >= 1290 && !history.has(.daily, day: now)
                 || minutes >= 1320 && !history.has(.review, day: now)
-            let crossedDay = history.nextDaily.map{$0 < cal.startOfDay(for:now)} ?? false
+            let crossedDay = (history.nextDaily.map { $0 < cal.startOfDay(for: now) } ?? false)
+                && !(usesDelta && DreamSchedulerPolicy.isEveningWindow(now))
             let scheduledCheck = scheduled && (!cal.isDate(lastSweep,inSameDayAs:now) ||
                 cal.component(.hour,from:lastSweep)*60+cal.component(.minute,from:lastSweep)<(minutes>=1320 ? 1320:1290))
-            guard manual || due || scheduledCheck || crossedDay || recovering || history.lastError != nil else { return }
+            guard manual || due || scheduledCheck || crossedDay || recovering || history.lastError != nil
+                || backgroundCandidate(at: now) != nil else { return }
             try await advance(to: now, app: app, library: memories, manual: requested != nil)
             lastSweep = now
         } catch is CancellationError {} catch {
             let code: String
             switch error {
+            case is ModelInputHooks.Blocked: code = "hook_blocked"
             case WorkIssue.authorization: code = "authorization"
             case let interruption as DreamInterruption: code = interruption.rawValue
             case let problem as RuntimeError: code = problem.code
@@ -276,6 +313,12 @@ import Foundation
             history = persisted
         }
         guard now > lookback else { return }
+        let today = cal.startOfDay(for: now)
+        let evening = usesDelta && DreamSchedulerPolicy.isEveningWindow(now)
+        liveStatus = DreamLiveStatus(track: evening ? .eveningPublish : .increment,
+            stage: "scan", activeDay: today,
+            todayFirstReviewDelivered: history.has(.review, day: today), backlogCount: history.backgroundQueue?.count ?? 0)
+        defer { liveStatus = nil }
         running = "scan"
         let priorRecording=history.recordingRevision
         let recordingID = "just-press-record"
@@ -296,6 +339,8 @@ import Foundation
                 recordingWork[day] = other ? .otherChanges : .waiting
             }
         }
+        let deltaScan = usesDelta
+        let replayRevision = engine.replay && !deltaScan
         let recordingDays = Set(recordingWork.keys)
         let seen = history.seen
         let (batch, recordingRevision, deferredDays) = try await Task.detached(priority: .utility) {
@@ -313,19 +358,22 @@ import Foundation
                 return (batch, priorRecording, recordingDays)
             }
             // A first sync can finish recordings months behind the ordinary seven-day lookback.
-            let revision = try? MemoryTools.withCache(root: root, file: recordingID + "/events") { db -> String in
-                var statement:OpaquePointer?
-                defer{sqlite3_finalize(statement)}
-                guard sqlite3_prepare_v2(db,"SELECT count(*),max(rowid) FROM recordings WHERE done=1",-1,&statement,nil)==SQLITE_OK,
-                    sqlite3_step(statement)==SQLITE_ROW else{throw MemoryTools.Issue.unavailable}
-                return String(sqlite3_column_int64(statement,0))+"."+String(sqlite3_column_int64(statement,1))
+            // Preserve the original recording-level watermark for chronological replays.
+            let revision = DreamInputs.recordingSignature(root: root).map { signature in
+                replayRevision ? signature.split(separator: ".").prefix(2).joined(separator: ".") : signature
             }
             do {
                 let changed = revision != nil && revision != priorRecording
                 var earlier = [DreamEvidence]()
-                var days = recordingDays.filter { $0 < lookback }
+                var days = recordingDays.filter { !deltaScan && $0 < lookback }
                 if changed {
                     earlier = try DreamInputs.earlierRecordings(root: root, before: lookback)
+                    // Deferred days fetch their own context when selected. Avoid scanning
+                    // every missed recording day before the priority run.
+                    if deltaScan {
+                        batch.rows.insert(contentsOf: earlier, at: 0)
+                        return (batch, revision ?? priorRecording, [])
+                    }
                     // The first daily pass and a retry after a failed review
                     // must see the same previously committed context.
                     let firstDay = calendar.startOfDay(for: initial)
@@ -371,16 +419,18 @@ import Foundation
         history = try DreamHistory.read(app.home)
         guard history.cursor == prior else { throw RuntimeError.failed("cursor_changed") }
         let home = app.home
-        func syncManifest(_ rows: [DreamEvidence]) async throws {
+        func syncManifest(_ rows: [DreamEvidence], phase: String) async throws {
             let committed = history.seen
             let totals = try await Task.detached(priority: .utility) {
-                try DreamManifest.sync(home: home, at: now, rows: rows, seen: committed)
+                try DreamManifest.sync(home: home, at: now, rows: rows, seen: committed, phase: phase)
             }.value
             history = try DreamHistory.read(home)
             history.indexedCount = totals.stored
             history.pendingCount = totals.pending
+            if phase == "start" { history.lastScanStartPending = totals.pending }
+            if phase == "end" { history.lastScanEndPending = totals.pending }
         }
-        try await syncManifest(batch.rows)
+        try await syncManifest(batch.rows, phase: "start")
         history.pendingRecordings = recordingWork
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
         history.lastScan = now
@@ -388,6 +438,423 @@ import Foundation
             \.count)
         history.scanMissing = batch.unavailable
         try history.save(app.home)
+        let longOffline = usesDelta && DreamSchedulerPolicy.isLongOffline(cursor: prior, now: now)
+        var endRows = batch.rows
+        if usesDelta {
+            let coverage = DreamCoverageBuilder.summarize(sources: sources.union(["jarvis", "todos", "notes"]),
+                batch: batch, start: lookback, end: now, previous: nil)
+            try await advanceDelta(now: now, prior: prior, initial: initial, manual: manual, longOffline: longOffline,
+                evening: evening, batch: batch, coverage: coverage, deferredDays: deferredDays,
+                sources: sources, app: app, library: library)
+            history.recordingRevision = recordingRevision
+            try history.save(home)
+        } else {
+            try await advanceLegacy(now: now, prior: prior, initial: initial, manual: manual, lookback: lookback,
+                batch: batch, recordingRevision: recordingRevision, priorRecording: priorRecording,
+                deferredDays: deferredDays, sources: sources, app: app, library: library,
+                syncManifest: { try await syncManifest($0, phase: $1) })
+        }
+        // Reconcile after the daily loop, once per affected week. Include the
+        // last due Sunday even when an older build already advanced past it.
+        let latestSunday = ReportWeek.lastDue(at:now).sunday
+        var weeks = history.pendingWeeks ?? []
+        if latestSunday >= cal.startOfDay(for:initial) { weeks.insert(latestSunday) }
+        for sunday in weeks.sorted() where !usesDelta || (!(longOffline || evening) || sunday == today) {
+            try check(app,sources)
+            try await engine.makeWeek(ReportWeek(sunday:sunday),app:app,history:history,
+                through:now,injected:engine.weeklyAnswer)
+            try check(app,sources)
+            if history.pendingWeeks?.remove(sunday) != nil { try history.save(home) }
+        }
+        if usesDelta && !longOffline && !manual, let item = backgroundCandidate(at: engine.clock()) {
+            let extra = try await digestBackground(item, now: now, root: root, sources: sources, app: app, library: library)
+            endRows += extra
+        }
+        try await syncManifest(endRows, phase: "end")
+        try check(app, sources)
+        history.lastError = nil
+        history.retry = nil
+        issue = nil
+        let deliveredAt = engine.clock()
+        let digest = history.recordAttention(todos: app.desk.todos, now: deliveredAt, replay: engine.replay)
+        try history.save(home)
+        if let digest, !engine.replay, abs(deliveredAt.timeIntervalSince(now)) < 14400,
+            engine === DreamingEngine.shared
+        {
+            let last = DreamActivity.lastInteraction(batch.rows, at: deliveredAt)
+            await DreamNotifications.shared.notifyAttention(
+                digest, app: app, now: deliveredAt, lastInteraction: last,
+                messages: history.messages.filter { digest.notes.contains($0.id) },
+                stillUnread: { [weak self] id in
+                    guard let self, self.profile == app.home else { return false }
+                    return self.history.messages.contains { $0.id == id && $0.resolved == nil && !$0.replay }
+                })
+        }
+    }
+
+    private func deliverPendingNighttimeAttention(at now: Date, app: JarvisStore) async {
+        guard profile == app.home, !paused, !engine.replay, engine === DreamingEngine.shared,
+              app.homeAccess == .full, DreamNotifications.shared.canCatchUp(at: now) else { return }
+        DreamNotifications.shared.pruneDeferred(history.attention ?? [], at: now)
+        guard let catchUp = history.pendingNighttimeAttention(
+            at: now, calendar: cal, delivered: DreamNotifications.shared.deliveredMessageIDs,
+            deferred: DreamNotifications.shared.deferredDaytimeIDs) else { return }
+        await DreamNotifications.shared.notifyAttention(
+            catchUp, app: app, now: now, lastInteraction: nil,
+            messages: history.messages.filter { catchUp.notes.contains($0.id) },
+            stillUnread: { [weak self] id in
+                guard let self, self.profile == app.home else { return false }
+                return self.history.messages.contains { $0.id == id && $0.resolved == nil && !$0.replay }
+            })
+    }
+
+    private func historicalEvidence(excluding available: Set<String>, through end: Date, sources: Set<String>,
+        app: JarvisStore, library: MemoryStore) async throws -> [DreamEvidence] {
+        let todoRefs = app.desk.todos.flatMap(\.dreamRefs) + library.allRecords.compactMap(\.privateReminder).flatMap(\.dreamRefs)
+        let refs = Set(library.allRecords.flatMap(\.evidenceIDs)).union(todoRefs).subtracting(available)
+        guard !refs.isEmpty else { return [] }
+        let root = engine.sourceRoot ?? app.home.deletingLastPathComponent()
+        let project = app.evidenceProject, sessionRoot = engine.sessionRoot
+        let known = refs.compactMap { history.seen[$0]?.at }
+        let earliest = known.count == refs.count ? known.min() : (known + [history.initialStart].compactMap { $0 }).min()
+        return try await Task.detached(priority: .utility) {
+            try DreamInputs.fetchByRefs(root: root, sources: sources, refs: refs, earliestHint: earliest,
+                                        end: end, project: project, sessionRoot: sessionRoot)
+        }.value
+    }
+
+    @discardableResult
+    func processDelta(_ stage: DreamStage, from start: Date, to end: Date, contextRows: [DreamEvidence],
+        deltaRows: [DreamEvidence], lateRows: [DreamEvidence], coverage: [SourceCoverageSnapshot],
+        sources: Set<String>, app: JarvisStore, library: MemoryStore) async throws -> DreamEntry {
+        try check(app, sources)
+        show(stage.rawValue, on: cal.startOfDay(for: start))
+        let extra = try await historicalEvidence(excluding: Set(contextRows.map(\.ref)), through: end,
+                                                 sources: sources, app: app, library: library)
+        let snapshot = history
+        let build = Task.detached(priority: .utility) {
+            let late = Set(lateRows.map(\.ref))
+            var changes = [DreamDeltaIndex.DeltaItem]()
+            var seen = Set<String>()
+            let page = (deltaRows + lateRows).filter { $0.date >= start && $0.date < end && seen.insert($0.ref).inserted }
+            for row in page where !snapshot.held(row) {
+                try Task.checkCancellation()
+                let stamp = snapshot.stamp(for: row)
+                changes.append(.init(ref: row.ref, source: row.source, occurred: row.date,
+                    discovered: max(end, snapshot.cursor ?? end),
+                    changeKind: snapshot.seen[row.ref] == nil ? .new : .updated,
+                    isLate: late.contains(row.ref), signature: stamp.signature, revision: stamp.revision))
+            }
+            let eligible = (contextRows + extra + page).filter { !snapshot.held($0) }
+            return (try DreamDeltaIndex.build(rows: eligible, deltas: changes, end: end, coverage: coverage), page)
+        }
+        let (index, page) = try await withTaskCancellationHandler(operation: { try await build.value },
+                                                                  onCancel: { build.cancel() })
+        defer { index.cleanUp() }
+        try check(app, sources)
+        var pass = DreamPass(app, library, stage: stage, start: start, end: end, replay: engine.replay,
+            rows: page, history: history, answer: engine.answer, deltaIndex: index) {
+                !self.paused && self.engine.loadSources() == sources
+            }
+        pass.sourceCoverage = coverage
+        let key = pass.ticket.key
+        if let receipt = history.entries.last(where: { $0.pageKey == key || $0.trace.task == key }) { return receipt }
+        if JarvisHookRegistry.shared.hasHandlers(.dreamBeforePass) {
+            _ = try await JarvisHookRegistry.shared.run(point: .dreamBeforePass,
+                payload: .init(source: "dream", scope: stage.rawValue))
+            try Task.checkCancellation()
+            try check(app, sources)
+        }
+        var draft = try await pass.prepare()
+        try check(app, sources)
+        draft.entry.pageKey = key
+        draft.entry.pageIndex = 0
+        draft.entry.pageCount = 1
+        draft.entry.finalPage = true
+        if stage.consolidates {
+            draft.entry.sources = Dictionary(grouping: index.rows.filter { $0.date >= start }, by: \.source).mapValues(\.count)
+        }
+        let advancesCursor = stage == .increment || (stage == .daily && end > (history.cursor ?? .distantPast))
+        let (current, receipt, _) = try pass.install(draft, all: page, unavailable: history.scanMissing,
+                                                   finalWindow: advancesCursor)
+        history = current
+        return receipt
+    }
+
+    private func enqueue(_ day: Date, kind: DreamDeferredItem.Kind, events: [DreamEvidence], now: Date) {
+        var queue = history.backgroundQueue ?? []
+        let sources = Set(events.map(\.source))
+        if let i = queue.firstIndex(where: { $0.day == day && $0.kind == kind }) {
+            queue[i].eventCount = max(events.count, queue[i].eventCount)
+            queue[i].sources = sources.union(queue[i].sources).sorted()
+        } else {
+            queue.append(DreamDeferredItem(id: kind.rawValue + "/" + DreamHistory.stamp(day),
+                kind: kind, day: day, enqueuedAt: now, sources: sources.sorted(), eventCount: events.count))
+        }
+        history.backgroundQueue = queue
+        liveStatus?.backlogCount = queue.count
+    }
+
+    private func advanceDelta(now: Date, prior: Date, initial: Date, manual: Bool, longOffline: Bool,
+        evening: Bool, batch: DreamInputBatch, coverage: [SourceCoverageSnapshot], deferredDays: Set<Date>,
+        sources: Set<String>, app: JarvisStore, library: MemoryStore) async throws {
+        let today = cal.startOfDay(for: now)
+        let floor = now.addingTimeInterval(-DreamSchedulerPolicy.longOfflineThreshold)
+        let priority = longOffline ? DreamSchedulerPolicy.priorityWindowStart(cursor: prior, now: now) : prior
+        let firstEditionDue = evening && (!history.has(.daily, day: today)
+            || (cal.component(.hour, from: now) >= 22 && !history.has(.review, day: today)))
+        let cutoff = manual || longOffline || evening ? now : max(prior, history.cutoff(at: now))
+        let fresh = batch.rows.filter { $0.date < cutoff && history.isNew($0) }
+        let anchor = evening && !longOffline ? max(today, priority) : priority
+        let start = firstEditionDue && !longOffline ? min(anchor, fresh.first { $0.date >= today }?.date ?? anchor) : anchor
+        let arrivals = Dictionary(grouping: fresh.filter { $0.date < start }) { cal.startOfDay(for: $0.date) }
+        let queued = Set((history.backgroundQueue ?? []).map(\.day))
+        let bulk = arrivals.filter { $0.key < today }.values.reduce(0) { $0 + $1.count } > 100
+        var immediate = [Date: [DreamEvidence]]()
+        for (day, events) in arrivals {
+            if longOffline {
+                // Offline >= 48h: focus only on the recent 48h; older missed history remains searchable context, never forced catch-up.
+                continue
+            }
+            if day < today && (evening || queued.contains(day) || bulk
+                || events.contains(where: { $0.date < floor })) {
+                enqueue(day, kind: .bulkLate, events: events, now: now)
+            } else {
+                immediate[day] = events
+            }
+        }
+        // Persist the handoff before committing the cursor, even on an interrupted wake.
+        if longOffline {
+            let cutoffDay = cal.startOfDay(for: priority)
+            history.nextDaily = max(history.nextDaily ?? cal.startOfDay(for: prior), cutoffDay)
+            history.pendingDays = history.pendingDays?.filter { $0 >= cutoffDay }
+        }
+        try history.save(app.home)
+        // Coalesce evening increment directly into today's first daily pass so 21:30/22:00
+        // never runs an increment followed immediately by a zero-delta daily pass.
+        let coalesceEveningDaily = evening && !longOffline && !history.has(.daily, day: today)
+        let eveningFresh = coalesceEveningDaily ? fresh.filter { $0.date >= start } : []
+        if start < cutoff && !coalesceEveningDaily {
+            let increment = fresh.filter { $0.date >= start }
+            if !increment.isEmpty {
+                let late = increment.filter { $0.date < prior }
+                try await processDelta(.increment, from: start, to: cutoff, contextRows: batch.rows,
+                    deltaRows: increment, lateRows: late, coverage: coverage, sources: sources, app: app, library: library)
+            }
+            try check(app, sources)
+            history.cursor = cutoff
+            try history.save(app.home)
+        }
+        for day in immediate.keys.sorted() {
+            let end = min(now, cal.date(byAdding: .day, value: 1, to: day)!)
+            try await processDelta(.late, from: day, to: end, contextRows: batch.rows,
+                deltaRows: [], lateRows: immediate[day]!, coverage: coverage, sources: sources, app: app, library: library)
+        }
+
+        // The evening and first wake after a long absence never walk missed days.
+        let onlyToday = evening || longOffline
+        let nextDaily = history.nextDaily ?? cal.startOfDay(for: prior)
+        var days = Set([today])
+        if !onlyToday {
+            let earliest = max(nextDaily, cal.startOfDay(for: floor))
+            var day = earliest
+            while day < today {
+                days.insert(day)
+                day = cal.date(byAdding: .day, value: 1, to: day)!
+            }
+            for day in history.pendingDays ?? [] where day < today {
+                if day < cal.startOfDay(for: floor) {
+                    if history.backgroundQueue?.contains(where: { $0.day == day }) != true {
+                        enqueue(day, kind: .reviewCorrection, events: [], now: now)
+                    }
+                } else { days.insert(day) }
+            }
+            try history.save(app.home)
+        }
+        let deferred = Set((history.backgroundQueue ?? []).map(\.day)).subtracting([today])
+        for day in days.sorted() {
+            try check(app, sources)
+            if deferred.contains(day) {
+                // A delayed daily review must not suppress a whole week or month.
+                if day >= nextDaily {
+                    try await closePeriods(day, initial: initial, rows: batch.rows, coverage: coverage,
+                                           sources: sources, app: app, library: library)
+                }
+                continue
+            }
+            let tomorrow = cal.date(byAdding: .day, value: 1, to: day)!
+            let end = min(now, tomorrow)
+            let unavailable = deferredDays.contains(day)
+            let pending = history.pendingDays?.contains(day) == true &&
+                (!unavailable || history.pendingRecordings?[day] == .otherChanges)
+            let daily = history.entries.last { $0.stage == .daily && $0.start == day }
+            let rows = batch.rows.filter { day <= $0.date && $0.date < end }
+            let lastReview = history.entries.last { $0.stage == .review && $0.start == day }
+            let tail = day < today && day >= nextDaily && daily.map { pass in
+                let through = max(pass.end, lastReview?.end ?? pass.end)
+                let lateRefs = Set((arrivals[day] ?? []).map(\.ref))
+                return rows.contains { $0.date >= through && !lateRefs.contains($0.ref) }
+            } == true
+            // If yesterday's late-evening tail was ALREADY processed by today's cross-day increment
+            // (no unprocessed rows remain for `day`), revise its review directly without re-running
+            // a redundant zero-delta daily pass!
+            let tailUnprocessed = tail && rows.contains { history.isNew($0) }
+            let unpublished = daily.map { $0.saved > (lastReview?.saved ?? .distantPast) } ?? false
+            let needsDaily = (daily == nil || daily?.finalPage == false) && (!rows.isEmpty || pending || (day == today && !eveningFresh.isEmpty))
+            if now >= cal.date(bySettingHour: 21, minute: 30, second: 0, of: day)!,
+               needsDaily || tailUnprocessed, !unavailable || !rows.isEmpty {
+                let dayDeltas = (day == today && coalesceEveningDaily) ? eveningFresh : []
+                let dayLate = (day == today && coalesceEveningDaily) ? eveningFresh.filter { $0.date < prior } : []
+                try await processDelta(.daily, from: day, to: end, contextRows: batch.rows,
+                    deltaRows: dayDeltas, lateRows: dayLate, coverage: coverage, sources: sources, app: app, library: library)
+            }
+            if day == today && coalesceEveningDaily && history.cursor != cutoff {
+                try check(app, sources)
+                history.cursor = cutoff
+                try history.save(app.home)
+            }
+            if now >= cal.date(bySettingHour: 22, minute: 0, second: 0, of: day)!,
+               history.has(.daily, day: day), unpublished || pending || tail || needsDaily {
+                try await writeReview(day, app, library, sources, through: now)
+                history.finishDay(day, deferringRecording: unavailable)
+                let week = ReportWeek.containing(day)
+                if week.deadline <= now { history.pendingWeeks = (history.pendingWeeks ?? []).union([week.sunday]) }
+                try history.save(app.home)
+            }
+            if day < today && day >= nextDaily {
+                try await closePeriods(day, initial: initial, rows: batch.rows, coverage: coverage,
+                                       sources: sources, app: app, library: library)
+            }
+        }
+        if !onlyToday && nextDaily < today {
+            history.nextDaily = today
+            try history.save(app.home)
+        }
+    }
+
+    private func closePeriods(_ day: Date, initial: Date, rows: [DreamEvidence], coverage: [SourceCoverageSnapshot],
+                              sources: Set<String>, app: JarvisStore, library: MemoryStore) async throws {
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: day)!
+        guard tomorrow > initial else { return }
+        for stage in [DreamStage.weekly, .monthly] {
+            let due = stage == .weekly ? cal.component(.weekday, from: day) == 1 : cal.component(.day, from: tomorrow) == 1
+            guard due, !history.entries.contains(where: { $0.stage == stage && $0.end == tomorrow }) else { continue }
+            let period = stage == .weekly ? cal.date(byAdding: .day, value: -7, to: tomorrow)!
+                : cal.dateInterval(of: .month, for: day)!.start
+            guard history.entries.contains(where: { [.increment, .late, .daily].contains($0.stage)
+                && $0.count > 0 && $0.end > period && $0.start < tomorrow }) else { continue }
+            try await processDelta(stage, from: max(initial, period), to: tomorrow, contextRows: rows,
+                deltaRows: [], lateRows: [], coverage: coverage, sources: sources, app: app, library: library)
+        }
+    }
+
+    // Process one calendar day. Re-read it under current grants so a deferred item can
+    // outlive the scan lookback without persisting its text or widening a later scan.
+    private func digestBackground(_ item: DreamDeferredItem, now: Date, root: URL, sources: Set<String>,
+        app: JarvisStore, library: MemoryStore) async throws -> [DreamEvidence] {
+        let began = engine.clock()
+        let active = DreamActivity.active(at: began, lastInteraction: nil)
+        let day = item.day
+        let end = min(now, cal.date(byAdding: .day, value: 1, to: day)!)
+        let project = app.evidenceProject, sessionRoot = engine.sessionRoot
+        show("scan", on: day, track: .background)
+        var observed = [DreamEvidence]()
+        var failure: String?
+        do {
+            let batch = try await Task.detached(priority: .utility) {
+                try DreamInputs.joined(root: root, sources: sources, start: day, end: end,
+                                       project: project, sessionRoot: sessionRoot)
+            }.value
+            try check(app, sources)
+            let clock = engine.clock()
+            guard !DreamSchedulerPolicy.shouldYieldBackground(now: clock, nextIncrement: history.nextTrigger,
+                manualPending: manualRequest != nil,
+                userReturned: !active && DreamActivity.active(at: clock, lastInteraction: nil),
+                interval: history.period) else { return [] }
+            observed = batch.rows
+            let unavailable = Set(batch.unavailable)
+            let targetSources = Set(item.sources)
+            let missingTargets = targetSources.intersection(unavailable)
+            let recordingBlocked = (item.kind == .recordingGap || history.pendingRecordings?[day] != nil)
+                && unavailable.contains("just-press-record")
+            // Dedicated single-source recovery/recording items wait for their missing source.
+            // Multi-source bulkLate items NEVER deadlock when 99% of sources are available:
+            // digest available sources immediately and split only the missing sources into sourceRecovery.
+            if item.kind == .recordingGap || item.kind == .sourceRecovery {
+                if recordingBlocked || !missingTargets.isEmpty {
+                    throw MemoryTools.Issue.unavailable
+                }
+            } else if !missingTargets.isEmpty && missingTargets.count == targetSources.count && batch.rows.isEmpty {
+                throw MemoryTools.Issue.unavailable
+            }
+            let coverage = DreamCoverageBuilder.summarize(sources: sources.union(["jarvis", "todos", "notes"]),
+                batch: batch, start: day, end: end, previous: history.reviewCoverage?[DreamHistory.stamp(day)]?.sources)
+            let late = batch.rows.filter { history.isNew($0) }
+            let hasDaily = history.has(.daily, day: day)
+            if !late.isEmpty || (!hasDaily && !batch.rows.isEmpty) || item.kind == .maintenance {
+                try await processDelta(hasDaily ? .late : .daily, from: day, to: end, contextRows: batch.rows,
+                    deltaRows: [], lateRows: late, coverage: coverage, sources: sources, app: app, library: library)
+            }
+            // A deferred Sunday or month end may supply the period's first evidence.
+            if day < cal.startOfDay(for: now), let initial = history.initialStart {
+                try await closePeriods(day, initial: initial, rows: batch.rows, coverage: coverage,
+                                       sources: sources, app: app, library: library)
+            }
+            if history.has(.daily, day: day) && (!history.has(.review, day: day) || history.pendingDays?.contains(day) == true
+                || item.kind == .reviewCorrection) {
+                try await writeReview(day, app, library, sources, through: now)
+                let week = ReportWeek.containing(day)
+                if week.deadline <= now { history.pendingWeeks = (history.pendingWeeks ?? []).union([week.sunday]) }
+            }
+            history.finishDay(day, deferringRecording: recordingBlocked)
+            if !missingTargets.isEmpty && item.kind != .sourceRecovery && item.kind != .recordingGap {
+                var queue = history.backgroundQueue ?? []
+                let recoveryID = DreamDeferredItem.Kind.sourceRecovery.rawValue + "/" + DreamHistory.stamp(day)
+                if let idx = queue.firstIndex(where: { $0.id == recoveryID }) {
+                    queue[idx].sources = Set(queue[idx].sources).union(missingTargets).sorted()
+                } else {
+                    queue.append(DreamDeferredItem(
+                        id: recoveryID, kind: .sourceRecovery, day: day, enqueuedAt: now,
+                        sources: missingTargets.sorted(), eventCount: 0))
+                }
+                history.backgroundQueue = queue
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try check(app, sources)
+            history = try DreamHistory.read(app.home)
+            switch error {
+            case is ModelInputHooks.Blocked: failure = "hook_blocked"
+            case let interruption as DreamInterruption: failure = interruption.rawValue
+            case WorkIssue.authorization: failure = "authorization"
+            default:
+                failure = (error as? DreamCompletion.Problem)?.rawValue ?? (error as? RuntimeError)?.code
+                    ?? (error as? MemoryTools.Issue)?.rawValue ?? "background_failed"
+            }
+        }
+        let finished = engine.clock()
+        history.backgroundRuns = (history.backgroundRuns ?? []).filter { finished.timeIntervalSince($0) < 86400 } + [finished]
+        if let failure {
+            var retry = item
+            retry.retryCount += 1
+            retry.lastError = failure
+            retry.nextAttemptAt = finished.addingTimeInterval(min(86400, 900 * pow(2, Double(min(7, retry.retryCount - 1)))))
+            if let i = history.backgroundQueue?.firstIndex(where: { $0.id == item.id }) {
+                history.backgroundQueue?[i] = retry
+            }
+        } else {
+            history.backgroundQueue?.removeAll { $0.id == item.id }
+        }
+        try history.save(app.home)
+        return observed
+    }
+
+    private func advanceLegacy(now: Date, prior: Date, initial: Date, manual: Bool, lookback: Date,
+        batch: DreamInputBatch, recordingRevision: String?, priorRecording: String?, deferredDays: Set<Date>,
+        sources: Set<String>, app: JarvisStore, library: MemoryStore,
+        syncManifest: ([DreamEvidence], String) async throws -> Void) async throws {
+        let home = app.home
         let recentContacts = batch.rows.filter { $0.directKey != nil && !history.held($0) }
         let late = batch.rows.filter { $0.date < prior && history.isNew($0) }
         if !late.isEmpty {
@@ -397,7 +864,7 @@ import Foundation
         // Once the last pending day is dequeued these older rows can fall
         // outside every subsequent scan, even if the final refresh is interrupted.
         let older = late.prefix { $0.date < lookback }
-        if !older.isEmpty { try await syncManifest(Array(older)) }
+        if !older.isEmpty { try await syncManifest(Array(older), "interim") }
         if recordingRevision != priorRecording || !older.isEmpty {
             history.recordingRevision = recordingRevision
             try history.save(home)
@@ -503,38 +970,6 @@ import Foundation
             history.nextDaily = day
             try history.save(app.home)
         }
-        // Reconcile after the daily loop, once per affected week. Include the
-        // last due Sunday even when an older build already advanced past it.
-        let latestSunday = ReportWeek.lastDue(at:now).sunday
-        var weeks = history.pendingWeeks ?? []
-        if latestSunday >= cal.startOfDay(for:initial) { weeks.insert(latestSunday) }
-        for sunday in weeks.sorted() {
-            try check(app,sources)
-            try await engine.makeWeek(ReportWeek(sunday:sunday),app:app,history:history,
-                through:now,injected:engine.weeklyAnswer)
-            try check(app,sources)
-            if history.pendingWeeks?.remove(sunday) != nil { try history.save(home) }
-        }
-        if (history.pendingCount ?? 0) > 0 { try await syncManifest(batch.rows) }
-        try check(app, sources)
-        history.lastError = nil
-        history.retry = nil
-        issue = nil
-        let deliveredAt = engine.clock()
-        let digest = history.recordAttention(todos: app.desk.todos, now: deliveredAt, replay: engine.replay)
-        try history.save(home)
-        if let digest, !engine.replay, abs(deliveredAt.timeIntervalSince(now)) < 7200,
-            engine === DreamingEngine.shared
-        {
-            let last = DreamActivity.lastInteraction(batch.rows, at: deliveredAt)
-            await DreamNotifications.shared.notifyAttention(
-                digest, app: app, now: deliveredAt, lastInteraction: last,
-                messages: history.messages.filter { digest.notes.contains($0.id) },
-                stillUnread: { [weak self] id in
-                    guard let self, self.profile == app.home else { return false }
-                    return self.history.messages.contains { $0.id == id && $0.resolved == nil && !$0.replay }
-                })
-        }
     }
 
     private func check(_ app: JarvisStore, _ sources: Set<String>) throws {
@@ -547,22 +982,11 @@ import Foundation
         _ stage: DreamStage, from start: Date, to end: Date, rows: [DreamEvidence], sources: Set<String>,
         app: JarvisStore, library: MemoryStore, contacts: [DreamEvidence] = []
     ) async throws {
-        running = stage.rawValue
+        show(stage.rawValue, on: cal.startOfDay(for: start))
         var pages = try DreamingEngine.pages(rows, limit: min(engine.pageBytes, 320000))
         if pages.isEmpty { pages = [[]] }
-        var evidence = [DreamEvidence]()
-        if stage.consolidates || stage == .audit || stage == .increment || stage == .late {
-            let todoRefs=app.desk.todos.flatMap(\.dreamRefs)+library.allRecords.compactMap(\.privateReminder).flatMap(\.dreamRefs)
-            let refs=Set(library.allRecords.flatMap(\.evidenceIDs)).union(todoRefs)
-            if !refs.isEmpty {
-                let root=engine.sourceRoot ?? app.home.deletingLastPathComponent()
-                let project=app.evidenceProject, sessions=engine.sessionRoot
-                evidence=try await Task.detached(priority:.utility) {
-                    try DreamInputs.joined(root:root,sources:sources,start:Date(timeIntervalSince1970:0),end:end,
-                        project:project,sessionRoot:sessions).rows.filter {refs.contains($0.ref)}
-                }.value
-            }
-        }
+        let evidence = try await historicalEvidence(excluding: Set(rows.map(\.ref)), through: end,
+                                                     sources: sources, app: app, library: library)
         let priorSplits = Set(history.entries.filter { $0.stage == stage && $0.start == start }
             .flatMap { $0.splitAncestors ?? [] })
         var ancestors = Array(repeating: [String](), count:pages.count)
@@ -655,15 +1079,20 @@ import Foundation
             }
             try recordReview(saved, key: key, day: day, through: end, app: app)
         }
-        if let saved, saved.generated >= current.saved { return }
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: day)!
+        let latestChange = usesDelta ? history.entries.last {
+            (($0.stage == .late || $0.stage == .increment) && $0.start < tomorrow && $0.end > day && $0.affectsReview)
+        }?.saved : nil
+        if let saved, saved.generated >= max(current.saved, latestChange ?? .distantPast) { return }
         if saved == nil && history.dailyRevisions[stamp] != nil { return }
         guard book.running[key] == nil else { throw RuntimeError.failed("review_busy") }
-        running = "review"
+        show("review", on: day, revising: saved != nil)
         let params: [String: Any] = ["day": stamp, "replace": saved != nil]
         _ = try engine.command("review_generate", args: params, app: app, memories: library, through: ceiling)
         while true {
             let report = try engine.command("review_status", args: ["day": stamp], app: app, memories: library)
             if report["status"] as? String != "running" {
+                if report["status"] as? String == "saved", report["unchanged"] as? Bool == true { return }
                 guard report["status"] as? String == "saved", let page = book.pages[key], page.id != saved?.id else {
                     throw RuntimeError.failed(report["reason"] as? String ?? "review_failed")
                 }
@@ -682,6 +1111,13 @@ import Foundation
         let stamp = DreamHistory.stamp(day)
         guard history.dailyRevisions[stamp] != page.id else { return }
         history.dailyRevisions[stamp] = page.id
+        if let coverage = page.coverage {
+            if history.reviewCoverage == nil { history.reviewCoverage = [:] }
+            history.reviewCoverage?[stamp] = coverage
+        }
+        if cal.isDate(day, inSameDayAs: history.lastScan ?? engine.clock()) {
+            liveStatus?.todayFirstReviewDelivered = true
+        }
         var entry = DreamEntry(stage: .review, start: day, end: through, replay: engine.replay)
         entry.summary = String(page.body.prefix(400))
         entry.trace = page.autoTrace ?? engine.reviewTraces[key] ?? DreamTrace()

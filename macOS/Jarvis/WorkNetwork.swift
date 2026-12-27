@@ -169,6 +169,7 @@ struct WorkNote: Identifiable {
 extension WorkSession {
     var route: WorkRoute { WorkRoute.native(address) }
     var tabTitle: String {
+        if !displayName.isEmpty { return displayName }
         if let homeThread { return "Jarvis · " + String(homeThread.uuidString.prefix(8)) }
         return lines.first(where: { $0.mine })?.text.components(separatedBy: "\n").first ?? folder?.lastPathComponent
             ?? agent.title
@@ -186,6 +187,8 @@ extension WorkSession {
             guard let app = memoryApp, app.effectiveHomeAccess == .full,
                   app.desk.chats.contains(where:{ $0.id == homeThread && !$0.archived }) else { return "unavailable" }
         }
+        guard !WorkHistory.shared.isArchived(address), !WorkHistory.shared.isArchived(sender.address)
+        else { return "unavailable" }
         guard folder != nil else { return "recipient needs a working folder" }
         let signature = WorkLaunch.digest([source.id, text])
         if !request.isEmpty, let (ticket, receipt) = receipts.first(where: {
@@ -264,6 +267,17 @@ extension WorkSession {
 
     func peer(_ action: String, _ target: String, _ text: String, _ request: String) async -> String {
         guard active, toolsEnabled, !Task.isCancelled else { return "expired" }
+        if remoteServerID != nil || restrictedPeerTurn {
+            guard canCollaborate, peerGroup?.runtimeID != nil,
+                  ["list","send","wait","doc_list","doc_read","doc_update","doc_ack"].contains(action)
+            else { return "Not shared" }
+            if action == "list" {
+                return localGroup.filter { $0 !== self && $0.peerGroup?.runtimeID == peerGroup?.runtimeID }.map { $0.route.id + " · " + $0.teamName }.joined(separator:"\n")
+            }
+            if !action.hasPrefix("doc_") {
+                guard localGroup.contains(where:{ $0 !== self && $0.peerGroup?.runtimeID == peerGroup?.runtimeID && $0.route.id == target }) else { return "Not linked" }
+            }
+        }
         // A dispatched turn cannot inherit the local user's broader linked conversations or mail.
         if incomingGrant != nil && !action.hasPrefix("doc_") && action != "memory_search" && action != "runtime" {
             return "No peer context granted for this task."
@@ -311,12 +325,12 @@ extension WorkSession {
                 return session.latest?.primary?.report ?? session.lines.last?.text ?? "no activity"
             }
             if action == "send" {
-                guard memoryScope == session.memoryScope else { return "Different grants. Use explicitly shared task materials." }
+                guard !groupConflict(with:session) else { return "Group unavailable" }
                 return session.receive(text, from: route, request: request)
             }
             if action == "wait", let id = UUID(uuidString: request) {
                 for _ in 0..<30 {
-                    guard active, toolsEnabled, session.toolsEnabled, memoryScope == session.memoryScope, !Task.isCancelled, links[destination] != nil, session.links[route] != nil,
+                    guard active, toolsEnabled, session.toolsEnabled, !groupConflict(with:session), !Task.isCancelled, links[destination] != nil, session.links[route] != nil,
                         let current = session.receipts[id], current.from == route
                     else { return "unknown receipt" }
                     if current.state != "running" && current.state != "queued" { return current.state + " " + current.reply }

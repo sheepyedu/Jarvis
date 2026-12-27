@@ -45,7 +45,7 @@ struct TodoAssistantPanel:View {
         TodoChatCard(planner:planner,large:false)
             .sheet(isPresented:$planner.largeChat) {
                 TodoChatCard(planner:planner,large:true)
-                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565)
+                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565).sheetTint(.indigo)
                     .sheet(item:$planner.draft) { job in ScheduleEditor(planner:planner,job:job) }
             }
     }

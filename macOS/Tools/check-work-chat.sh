@@ -14,7 +14,9 @@ cp Jarvis/*.swift "$dir/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$dir/src/JarvisApp.swift"
 cp Tools/mock-assistant.py "$dir/mock-assistant"
 chmod 700 "$dir/mock-assistant"
-if [[ "${1:-}" == "--bench" ]]; then
+if [[ "${1:-}" == "--routes" && ( $# -eq 1 || ( $# -eq 2 && "$2" == "--dense" ) ) ]]; then
+  cp Tools/ChatPageBench.swift "$dir/src/"
+elif [[ "${1:-}" == "--bench" ]]; then
   shift
   if [[ $# -ne 1 || ! -f "$1" ]]; then echo "Usage: $0 --bench path/to/ChatLog.json" >&2; exit 2; fi
   cp Tools/ChatPageBench.swift "$dir/src/"

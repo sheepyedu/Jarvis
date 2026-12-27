@@ -10,6 +10,8 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .. import filter_gate
+
 HOME = Path.home() / "Library/Application Support/Jarvis/x"
 ACTIONS = {"post", "reply", "like", "bookmark", "history"}
 HANDLE = re.compile(r"[A-Za-z0-9_]{1,15}")
@@ -66,6 +68,7 @@ def now():
     return int(datetime.now(UTC).timestamp() * 1000)
 
 
+FIELDS = "account kind id author published first_seen last_seen body partial source"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events(account TEXT,kind TEXT,id TEXT,author TEXT,published INTEGER,
  first_seen INTEGER,last_seen INTEGER,body TEXT,partial INTEGER,source TEXT,
@@ -116,6 +119,7 @@ class Engine:
     def writer(self, cfg):
         self.db.touch(mode=0o600, exist_ok=True)
         with closing(sqlite3.connect(self.db, timeout=10)) as d, d:
+            d.execute("PRAGMA secure_delete=ON")
             d.executescript(SCHEMA)
             d.execute("BEGIN IMMEDIATE")
             if self.settings() != cfg or self.paused.exists():
@@ -165,6 +169,33 @@ class Engine:
                 origin,
             )
         with self.writer(cfg) as d:
+            def approve(candidates, record_type):
+                return filter_gate.filter_tuples(
+                    self.home, "x", candidates, FIELDS, scope=(who, category),
+                    record_type=record_type, key=2, rev=4, omit=("first_seen", "last_seen"),
+                )
+
+            incoming = rows.values()
+            approved, dropped = approve(incoming, "event")
+            if approved is not incoming:
+                # The upsert preserves a longer, complete version over a partial
+                # observation. Do not let that bypass a changed policy.
+                retained = []
+                for row in approved:
+                    prior = d.execute(
+                        "SELECT * FROM events WHERE account=? AND kind=? AND id=?", row[:3]
+                    ).fetchone()
+                    if prior and prior[7] != row[7] and (
+                        prior[8] < row[8] or prior[8] == row[8] and len(prior[7]) > len(row[7])
+                    ):
+                        retained.append(prior)
+                if retained:
+                    checked, revoked = approve(retained, "retained_event")
+                    dropped.update(revoked)
+                    if checked != retained:
+                        d.executemany("INSERT OR REPLACE INTO events VALUES(?,?,?,?,?,?,?,?,?,?)", checked)
+            d.executemany("DELETE FROM events WHERE account=? AND kind=? AND id=?",
+                          ((who, category, key) for key in dropped))
             before = d.execute("SELECT count(*) FROM events").fetchone()[0]
             d.executemany(
                 """INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?)
@@ -172,7 +203,7 @@ class Engine:
              author=coalesce(excluded.author,events.author),published=coalesce(excluded.published,events.published),
              body=CASE WHEN excluded.partial<events.partial OR (excluded.partial=events.partial AND length(excluded.body)>=length(events.body)) THEN excluded.body ELSE events.body END,
              partial=min(events.partial,excluded.partial),source=CASE WHEN events.source=excluded.source THEN events.source ELSE 'multiple' END""",
-                rows.values(),
+                approved,
             )
             if origin == "extension":
                 d.execute(
@@ -180,6 +211,9 @@ class Engine:
                     (who, seen, category, len(rows)),
                 )
             count = d.execute("SELECT count(*) FROM events").fetchone()[0]
+        # Archive binding may own a larger transaction around several accepts.
+        if origin == "extension" or type(self).writer is Engine.writer:
+            filter_gate.after_sync("x", records=len(approved))
         return {
             "ok": True,
             "observed": len(rows),

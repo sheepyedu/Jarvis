@@ -237,17 +237,17 @@ import UserNotifications
             return digest
         }
         let important = JournalTodo(text: "重要事项", priority: true)
-        _ = try await deliver(important, time(9), false)
+        _ = try await deliver(important, time(23), false)
         _ = try await deliver(standalone, time(9), true)
-        try check(sent.isEmpty, "inactive and low importance stay quiet")
-        let firstAlert = try await deliver(important, time(10), true)
+        try check(sent.isEmpty, "nighttime inactive and low importance stay quiet")
+        let firstAlert = try await deliver(important, time(10), false)
         _ = try await deliver(important, time(11), true)
         try check(
-            sent.count == 1 && !sent[0].content.body.contains(important.text), "deduplication and lock screen privacy"
+            sent.count == 1 && !sent[0].content.body.contains(important.text), "daytime away delivery, deduplication and lock screen privacy"
         )
         _ = try await deliver(JournalTodo(text: "即将到期", due: time(12)), time(11), true)
         _ = try await deliver(JournalTodo(text: "第三条", priority: true), time(14), true)
-        try check(sent.count == 2, "two alerts within two hours trigger four hours of quiet")
+        try check(sent.count == 3, "relaxed frequency allows subsequent alerts without four-hour freeze")
         let cold = service()
         cold.open(token: sent[0].identifier)
         cold.attach(app: app)

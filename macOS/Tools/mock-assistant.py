@@ -126,6 +126,20 @@ if args[0] in ("app-server", "acp"):
         elif method=="turn/start":
             assert p["threadId"]==session and p["summary"]=="auto"
             body = p["input"][0]["text"].strip()
+            if home and "HOOK_INPUT" in body:
+                assert "SECOND_PASS" in body and "ATTACHED_TOKEN" not in body and "FIRST_PASS" not in body
+                respond(req,dict(turn=dict(id="turn")))
+                notify("turn/started",threadId=session,turn=dict(id="turn"))
+                line(id=610,method="item/tool/call",params=dict(threadId=session,turnId="turn",
+                     callId="hook",tool="memory_catalog",arguments={}))
+                result=json.loads(sys.stdin.readline())["result"]
+                if "HOOK_DROP_TOOL" in body:
+                    assert not result["success"] and result["contentItems"][0]["text"]=="Tool result unavailable"
+                else:
+                    assert result["success"] and result["contentItems"][0]["text"]=="HOOK_TOOL_OK"
+                notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="HOOK_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
             if body=="ASYNC_CASE_22":
                 respond(req,dict(turn=dict(id="first")))
                 notify("turn/started",threadId=session,turn=dict(id="first"))
@@ -170,7 +184,12 @@ if args[0] in ("app-server", "acp"):
                 notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="IMAGE_RESULT"))
                 notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
                 continue
-            assert p["effort"]=="high"
+            if home and "Voice is a normal Home conversation." in body and "Current question (JSON):" in body:
+                assert p["effort"] == "low"
+                question = body.rsplit("Current question (JSON):", 1)[-1]
+                assert "不要使用表格等等富文本。" in question or "avoid tables or other rich text" in question
+            else:
+                assert p["effort"]=="high"
             respond(req,{"turn":{"id":"turn"}})
             notify("turn/started",threadId=session,turn={"id":"turn"})
             if "INTERACTIVE_WIRE_CHECK" in body:
@@ -211,7 +230,7 @@ if args[0] in ("app-server", "acp"):
                 time.sleep(5)
                 notify("turn/completed",threadId=session,turn={"id":"turn","status":"completed"})
                 continue
-            if "帮我汇总一下本周的更新" in body:
+            if "帮我汇总一下本周的更新" in body or "周所有的调研工作" in body:
                 def event(name, **params):
                     notify("item/"+name,threadId=session,turnId="turn",**params)
                 event("reasoning/summaryTextDelta",itemId="step",summaryIndex=0,delta="先核对本周的项目记录，再按交付时间整理进展。")

@@ -201,6 +201,15 @@ struct WorkParagraph: View, Equatable {
 private struct WorkTable: View {
     let table: WorkMarkdown.Table
     @State private var width: CGFloat = 0
+    @State private var selectedPage = 0
+    private var stride: Int { max(8, min(60, 240 / max(1, table.alignments.count))) }
+    private var pages: Int { max(1, (table.rows.count - 1 + stride - 1) / stride) }
+    private var page: Int { min(selectedPage, pages - 1) }
+    private var visibleRows: [Int] {
+        guard !table.rows.isEmpty else { return [] }
+        let start = 1 + page * stride
+        return [0] + Array(start..<min(table.rows.count, start + stride))
+    }
     private func alignment(_ column: Int) -> TextAlignment {
         switch table.alignments[column] {
         case .right: return .trailing
@@ -231,9 +240,32 @@ private struct WorkTable: View {
     var body: some View {
         let sizes = widths()
         let round = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        ScrollView(.horizontal) {
+        // Most tables already fit. A nested NSScrollView per table doubles
+        // layout and event tracking even when it can never scroll.
+        let needsScroll = width == 0 ? sizes.count > 3 : 92 * CGFloat(sizes.count) > width
+        Group {
+            if needsScroll {
+                ScrollView(.horizontal) { rows(sizes) }
+            } else {
+                rows(sizes).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: { width = $0 }
+        .clipShape(round).overlay(round.strokeBorder(.primary.opacity(0.12)))
+        if pages > 1 {
+            HStack(spacing: 12) {
+                Button(JarvisLanguage.english ? "Previous rows" : "上一组") { selectedPage = page - 1 }.disabled(page == 0)
+                Text("\(page+1) / \(pages)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Button(JarvisLanguage.english ? "Next rows" : "下一组") { selectedPage = page + 1 }.disabled(page+1 >= pages)
+            }.frame(maxWidth:.infinity,alignment:.trailing)
+        }
+    }
+
+    private func rows(_ sizes: [CGFloat]) -> some View {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(table.rows.indices, id: \.self) { row in
+                ForEach(visibleRows, id: \.self) { row in
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(table.alignments.indices, id: \.self) { col in
                             let a = alignment(col)
@@ -261,13 +293,6 @@ private struct WorkTable: View {
                     if row < table.rows.count - 1 { Divider().opacity(0.6) }
                 }
             }
-        }
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
-        } action: {
-            width = $0
-        }
-        .clipShape(round).overlay(round.strokeBorder(.primary.opacity(0.12)))
     }
 }
 

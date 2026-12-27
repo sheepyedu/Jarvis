@@ -58,12 +58,15 @@ private struct ChatDialogs: ViewModifier {
                 } else {
                     ChatModelPicker(work: work, editor: $editor, en: app.english)
                 }
-            case .usage: WorkLoginView(agent: work.agent)
+            case .usage: WorkLoginView(agent: work.agent, selectedModel:work.options.model, selectedName:work.currentModel?.name)
             default: ChatToolSheet(work: work, editor: $editor, panel: panel)
             }
         }.task(id: work.agent.rawValue + "|" + (work.folder?.path ?? "")) {
-            let skills = await ChatCommand.skills(work.agent, folder: work.folder)
-            guard !Task.isCancelled else { return }
+            // A remote marker is not a directory on this Mac. Remote commands come from the live provider.
+            guard work.remoteServerID == nil else { work.installedSkills=[]; return }
+            let agent=work.agent, folder=work.folder
+            let skills = await ChatCommand.skills(agent, folder: folder)
+            guard !Task.isCancelled, work.remoteServerID == nil, work.agent == agent, work.folder == folder else { return }
             work.installedSkills = skills
         }
     }
@@ -75,6 +78,8 @@ private struct ChatToolSheet: View {
     let panel: ChatPanel
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.dismiss) var dismiss
+    @State private var openingTicket: UUID?
+    @ObservedObject private var history = WorkHistory.shared
     @State private var changes = ""
     @State private var query = ""
     func t(_ cn: String, _ us: String) -> String { app.t(cn, us) }
@@ -88,7 +93,7 @@ private struct ChatToolSheet: View {
             }
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     switch panel {
                     case .permissions:
                         ForEach(WorkAccess.options(for: work.agent)) { level in
@@ -150,7 +155,12 @@ private struct ChatToolSheet: View {
                                     "Link sessions with /agents. This setting only controls Jarvis collaboration."))
                         }
                     case .diff:
-                        Text(verbatim: changes).textSelection(.enabled).font(.system(.caption, design: .monospaced))
+                        HStack {
+                            Text(t("工作区差异","Workspace diff")).font(.headline)
+                            Spacer()
+                            WorkCopy(text:changes,title:t("复制当前差异预览","Copy diff preview"))
+                        }
+                        PagedCode(source:changes,language:"diff",english:app.english,textSize:12,wrapped:true)
                     case .resume:
                         TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
                         if work.homeEditor {
@@ -193,10 +203,15 @@ private struct ChatToolSheet: View {
                                 Text(t("最近对话", "Recent chats")).font(.headline)
                                 ForEach(recent) { item in
                                     Button {
-                                        if WorkHistory.shared.open(item.id, in: app) != nil { dismiss() }
+                                        openingTicket = history.openFromUI(item.id, in: app) { ok in
+                                            if ok { dismiss() }
+                                            else { app.flash(t("无法打开此会话，请重试。", "Couldn’t open this chat. Try again.")) }
+                                        }
                                     } label: {
                                         HStack {
-                                            WorkBadge(agent:item.agent, size:16)
+                                            if history.opening == item.id {
+                                                ProgressView().controlSize(.mini)
+                                            } else { WorkBadge(agent:item.agent, size:16) }
                                             Text(item.agent.title).foregroundStyle(.secondary)
                                             Text(item.title).lineLimit(1)
                                         }
@@ -213,7 +228,9 @@ private struct ChatToolSheet: View {
                                 ))
                         }
                         if panel == .skills && work.skillCatalog.isEmpty {
-                            Text(t("当前客户端尚未发现本地技能。", "No local skills found for this provider."))
+                            Text(work.remoteServerID == nil
+                                 ? t("当前客户端尚未发现本地技能。", "No local skills found for this provider.")
+                                 : t("远端客户端尚未报告可用技能。", "The remote client has not reported any skills yet."))
                         }
                         ForEach(panel == .skills ? work.skillCatalog : work.catalog) { item in
                             Button {
@@ -233,8 +250,14 @@ private struct ChatToolSheet: View {
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.padding(20).frame(width: 484, height: 420).task {
+        }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
+            .onDisappear { if let openingTicket { history.cancelOpen(openingTicket) } }
+            .task {
             guard panel == .diff, let folder = work.folder else { return }
+            guard work.remoteServerID == nil else {
+                changes = t("远端差异请在该主机的终端中查看。","View this remote diff in the host's terminal.")
+                return
+            }
             changes = await WorkspaceDiff.read(folder, english: app.english)
         }
     }
@@ -264,7 +287,8 @@ enum WorkspaceDiff {
                 task.waitUntilExit()
                 guard task.terminationStatus == 0 else { throw WorkIssue.failed }
                 if data.isEmpty { return english ? "No tracked changes." : "已跟踪文件没有变更。" }
-                return String(decoding: data.prefix(160000), as: UTF8.self) + (data.count > 160000 ? "\n…" : "")
+                return String(decoding: data.prefix(160000), as: UTF8.self) + (data.count > 160000
+                    ? (english ? "\n… Preview limited to 160,000 bytes." : "\n… 仅预览前 160,000 字节。") : "")
             } catch { return english ? "Git diff unavailable." : "无法读取 Git 差异，请确认工作目录有提交记录。" }
         }.value
     }

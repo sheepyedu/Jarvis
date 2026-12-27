@@ -59,6 +59,8 @@ final class DreamNotifications: NSObject, ObservableObject {
         var quietUntil: Date? = nil
         var featured: UUID? = nil
         var suggestion: String? = nil
+        var allowNight: Bool? = nil
+        var coveredIDs: [String]? = nil
     }
     /// Keep only the last decision, even across restarts. No suggestion or task text is recorded.
     struct NoticeCheck: Codable {
@@ -110,6 +112,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         self.client = client
         self.defaults = defaults
         self.calendar = calendar
+        deferredDaytimeIDs = Set((defaults.stringArray(forKey: Self.deferredKey) ?? []).prefix(180))
         lastCheck = defaults.data(forKey:Self.checkKey).flatMap { try? JSONDecoder().decode(NoticeCheck.self,from:$0) }
         optedOut = defaults.object(forKey: Self.preference) as? Bool == false
         // Users of the original hidden-preview setting keep that promise on upgrade.
@@ -166,12 +169,51 @@ final class DreamNotifications: NSObject, ObservableObject {
 
     func setEnabled(_ enabled: Bool) {
         if enabled { setDetails(showsDetails) }
+        if !enabled { deferredDaytimeIDs.removeAll() }
         optedOut = !enabled
         defaults.set(enabled, forKey: Self.preference)
     }
 
-    private func daytime(_ now: Date) -> Bool {
+    static let dailyLimit = 12
+    static let attentionIntervalSeconds: TimeInterval = 1800
+    static let messageIntervalSeconds: TimeInterval = 1800
+
+    nonisolated static func isDaytime(_ now: Date, calendar: Calendar = .autoupdatingCurrent) -> Bool {
         (8..<22).contains(calendar.component(.hour, from: now))
+    }
+
+    var deliveredMessageIDs: Set<String> {
+        Set(deliveries.flatMap { [$0.message] + ($0.coveredIDs ?? []) })
+    }
+
+    // A morning catch-up can use the slot just before the new 08:00 pass finishes.
+    // Only retry explicitly delayed cards, never every historical daytime message.
+    private static let deferredKey = "jarvis.dream.notifications.deferred.v1"
+    private(set) var deferredDaytimeIDs = Set<String>() {
+        didSet {
+            guard oldValue != deferredDaytimeIDs else { return }
+            defaults.set(Array(deferredDaytimeIDs), forKey: Self.deferredKey)
+        }
+    }
+    private func deferDaytime(_ id: String, at time: Date) {
+        guard !optedOut, daytime(time), deferredDaytimeIDs.count < 180 else { return }
+        deferredDaytimeIDs.insert(id)
+    }
+    func pruneDeferred(_ digests: [DreamAttention], at now: Date) {
+        guard !deferredDaytimeIDs.isEmpty else { return }
+        let current = digests.filter {
+            $0.read == nil && $0.dismissedAt == nil && !$0.replay && calendar.isDate($0.at, inSameDayAs: now)
+        }
+        deferredDaytimeIDs.formIntersection(current.map(\.id))
+    }
+    func canCatchUp(at time: Date) -> Bool {
+        guard !optedOut, !sending, daytime(time) else { return false }
+        return deliveries.allSatisfy { time.timeIntervalSince($0.sent) >= Self.attentionIntervalSeconds }
+            && deliveries.count(where: { calendar.isDate($0.sent, inSameDayAs: time) }) < Self.dailyLimit
+    }
+
+    private func daytime(_ now: Date) -> Bool {
+        Self.isDaytime(now, calendar: calendar)
     }
 
     // Notification Center keeps a copy of rendered text. Never copy evidence,
@@ -230,33 +272,49 @@ final class DreamNotifications: NSObject, ObservableObject {
     ) async {
         let check = activity ?? { date in DreamActivity.active(at: date, lastInteraction: lastInteraction) }
         guard !focus.replay, focus.read == nil, focus.dismissedAt == nil, app.homeAccess == .full else { return }
-        guard check(now) else {record(.inactive, at:now);return}
+        let candidate = client.wallClock?() ?? now
+        guard !deliveredMessageIDs.contains(focus.id) else { return }
+        if sending { deferDaytime(focus.id, at: candidate); return }
+        let isNight = !daytime(candidate)
+        // Daytime alerts deliver even if the user stepped away for 5+ minutes (macOS handles Lock Screen/Focus).
+        // Nighttime alerts (22:00–08:00) deliver live only while the user is actively working;
+        // otherwise they stay unread and catch up automatically after 08:00.
+        if isNight && !check(candidate) {
+            record(.quietHours, at: candidate)
+            return
+        }
         let seen = Set(deliveries.flatMap { $0.keys ?? [] })
         let notes = messages.filter { focus.notes.contains($0.id) && !$0.replay && $0.resolved == nil }
         // A suggestion can stand on its own. Only an opaque destination reaches
         // the notification, never a contact, transcript or private message body.
+        func safeTodos() -> [JournalTodo] {
+            let privateIDs = Set((app.assistantLibrary?.allRecords ?? []).filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+            let blocked = Set((app.desk.taskPairs ?? []).filter { privateIDs.contains($0.task) || $0.muted == true }.map(\.todo))
+            return app.desk.todos.filter { $0.privateTaskID == nil && !blocked.contains($0.id) && !privateIDs.contains($0.id) }
+        }
         let suggestion: (Date) -> String? = { date in
-            guard app.homeAccess == .full, check(date) else { return nil }
+            guard app.homeAccess == .full else { return nil }
+            guard self.daytime(date) || check(date) else { return nil }
             return notes.last { note in
                 guard ["suggestion", "question"].contains(note.kind), !note.id.isEmpty,
                       !seen.contains("note-" + note.id), stillUnread?(note.id) != false else { return false }
                 if let id = note.todo {
-                    return app.desk.todos.contains { $0.id == id && $0.finished == nil &&
+                    return safeTodos().contains { $0.id == id && $0.finished == nil &&
                         $0.proposedCompletion == nil && $0.privateTaskID == nil }
                 }
                 return true
             }?.id
         }
-        await notify(id: focus.id, now: now, replay: false, notes: notes, suggestion: suggestion) { date in
-            guard app.homeAccess == .full, check(date) else { return [] }
-            let privateIDs = Set((app.assistantLibrary?.records ?? []).filter { $0.isPrivate || $0.isFrozen }.map(\.id))
-            let blocked = Set((app.desk.taskPairs ?? []).filter { privateIDs.contains($0.task) || $0.muted == true }.map(\.todo))
-            return focus.reminders(app.desk.todos.filter { !blocked.contains($0.id) && !privateIDs.contains($0.id) },
-                                   at: date, excluding: seen)
+        await notify(id: focus.id, now: now, replay: false, notes: notes, allowNight: isNight,
+                     coveredIDs: focus.coveredIDs, originByTodo: focus.originByTodo, suggestion: suggestion) { date in
+            guard app.homeAccess == .full else { return [] }
+            guard self.daytime(date) || check(date) else { return [] }
+            return focus.reminders(safeTodos(), at: date, excluding: seen)
         }
     }
 
     func notify(id: String, now: Date, replay: Bool, notes: [DreamMessage] = [],
+                allowNight: Bool = false, coveredIDs: [String]? = nil, originByTodo: [UUID: String]? = nil,
                 suggestion: ((Date) -> String?)? = nil, eligible: ((Date) -> [DreamAttention.Reminder])? = nil) async {
         let candidate = client.wallClock?() ?? now
         let attention = eligible != nil
@@ -264,13 +322,15 @@ final class DreamNotifications: NSObject, ObservableObject {
             !id.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
             !deliveries.contains(where: { $0.message == id }) else {return}
         guard !optedOut else {record(.disabled,at:candidate);return}
-        guard daytime(candidate) else {record(.quietHours,at:candidate);return}
-        guard deliveries.allSatisfy({
-                candidate.timeIntervalSince($0.sent) >= (attention ? 3600 : 7200)
-                    && ($0.quietUntil ?? .distantPast) <= candidate
-            }),
-            deliveries.count(where: { calendar.isDate($0.sent, inSameDayAs: candidate) }) < 3
-        else {record(.limited,at:candidate);return}
+        guard daytime(candidate) || allowNight else {record(.quietHours,at:candidate);return}
+        let spacing = attention ? Self.attentionIntervalSeconds : Self.messageIntervalSeconds
+        guard deliveries.allSatisfy({ candidate.timeIntervalSince($0.sent) >= spacing }),
+            deliveries.count(where: { calendar.isDate($0.sent, inSameDayAs: candidate) }) < Self.dailyLimit
+        else {
+            if attention { deferDaytime(id, at: candidate) }
+            record(.limited, at: candidate)
+            return
+        }
         guard eligible?(candidate).isEmpty != true || suggestion?(candidate) != nil
         else {record(.nothingNew,at:candidate);return}
         sending = true
@@ -279,7 +339,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         let deliveryTime = client.wallClock?() ?? now
         guard !optedOut else {record(.disabled,at:deliveryTime);return}
         guard access == .allowed else {record(.denied,at:deliveryTime);return}
-        guard daytime(deliveryTime), calendar.isDate(candidate, inSameDayAs: deliveryTime)
+        guard (daytime(deliveryTime) || allowNight), calendar.isDate(candidate, inSameDayAs: deliveryTime)
         else {record(.quietHours,at:deliveryTime);return}
         // Re-read the task and its current deadline after the authorization await.
         let items = eligible?(deliveryTime) ?? []
@@ -293,18 +353,18 @@ final class DreamNotifications: NSObject, ObservableObject {
         let previous = deliveries
         // Reserve the opaque token before dispatch so an immediate click routes
         // correctly even when the delegate callback races the completion.
-        let repeatAlert = attention && deliveries.contains { deliveryTime.timeIntervalSince($0.sent) <= 7200 }
         deliveries =
             Array(deliveries.suffix(89)) + [
                 Delivery(
-                    token: token, message: id, sent: deliveryTime,
+                    token: token, message: items.first.flatMap { originByTodo?[$0.task.id] } ?? id, sent: deliveryTime,
                     keys: attention ? keys.sorted() : nil,
-                    quietUntil: repeatAlert ? deliveryTime.addingTimeInterval(14400) : nil, featured: items.first?.task.id,
-                    suggestion: noteID)
+                    quietUntil: nil, featured: items.first?.task.id,
+                    suggestion: noteID, allowNight: allowNight ? true : nil, coveredIDs: coveredIDs)
             ]
         do {
             defaults.set(try JSONEncoder().encode(deliveries), forKey: Self.history)
             try await client.send(request)
+            deferredDaytimeIDs.subtract(coveredIDs ?? [id])
             record(.sent,at:deliveryTime)
             failed = false
         } catch {
@@ -433,7 +493,8 @@ final class DreamNotifications: NSObject, ObservableObject {
         if !optedOut, token.hasPrefix("input."), AgentQuestions.shared.queue.contains(where:{"input."+$0.id.uuidString==token}) {
             return [.banner,.list]
         }
-        guard !optedOut, daytime(now), deliveries.contains(where: { $0.token == token }) else { return [] }
+        guard !optedOut, let delivery = deliveries.first(where: { $0.token == token }),
+              daytime(now) || delivery.allowNight == true else { return [] }
         return [.banner, .list]
     }
 }
@@ -492,8 +553,8 @@ struct DreamNotificationSettings: View {
                      : t("隐藏具体内容，点击通知后在 Jarvis 中查看。", "Open Jarvis from the notification to see details."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
             }
-            Text(t("活跃时提醒新建议、待回答的问题和重要或临期待办。每天 08:00–22:00 最多三次，至少间隔一小时。两小时内提醒两次后静默四小时。",
-                   "New suggestions, questions and priority or upcoming tasks while active. Up to three daily, 08:00–22:00, at least an hour apart. Two in two hours start a four-hour pause."))
+            Text(t("白天（08:00–22:00）正常提醒新建议、待回答问题和重要或临期待办；夜间仅在检测到你正在工作时即时提醒，未发出的夜间提醒会在次日 08:00 后自动补发。每天最多 12 次，至少间隔 30 分钟。",
+                   "Delivers new suggestions, questions and priority or upcoming tasks during daytime (08:00–22:00). Nighttime alerts fire while you are actively working; missed overnight alerts catch up after 08:00. Up to 12 daily, at least 30 minutes apart."))
             .font(.caption).foregroundStyle(.secondary)
             if let check = notifications.lastCheck {
                 Text(t("上次检查","Last check") + " · " + check.at.formatted(date:.abbreviated,time:.shortened) +

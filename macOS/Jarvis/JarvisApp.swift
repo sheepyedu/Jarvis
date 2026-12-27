@@ -19,6 +19,32 @@ import SwiftUI
     }
 }
 
+/// Keep native controls and point sizes on a narrow display. A remote desktop
+/// may be narrower than the full two-pane design even with no other windows.
+/// The regular layout does not pay for an extra scroll view.
+struct DeskWindowBounds: ViewModifier {
+    static var available: CGSize {
+        let visible = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
+        return CGSize(width: max(400,visible.width-24),height:max(360,visible.height-42))
+    }
+    static var preferred: CGSize {
+        let size=available
+        return CGSize(width:min(1210,size.width),height:min(780,size.height))
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        let size=Self.available
+        if size.width >= 1020 && size.height >= 670 {
+            content.frame(minWidth:1020,minHeight:670)
+        } else {
+            GeometryReader { proxy in
+                ScrollView([.horizontal,.vertical]) {
+                    content.frame(width:max(1020,proxy.size.width),height:max(670,proxy.size.height))
+                }.scrollBounceBehavior(.basedOnSize)
+            }.frame(minWidth:min(1020,size.width),minHeight:min(670,size.height))
+        }
+    }
+}
+
 private struct DesktopUI: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var app = JarvisStore()
@@ -30,10 +56,11 @@ private struct DesktopUI: App {
                 .environmentObject(app).environmentObject(memories)
                 .environment(\.locale, app.locale)
                 .preferredColorScheme(app.theme.scheme)
-                .frame(minWidth: 1020, minHeight: 670)
+                .modifier(DeskWindowBounds())
                 .onAppear {
                     app.assistantLibrary = memories
                     app.bindTaskSync(memories)
+                    HookMemoryObservation.shared.bind(memories)
                     if let week = ReportWeek.history(home: app.home).first { app.offerReport(week, at: Date()) }
                     app.prepareFirstDream()
                     if app.dreamDay == nil, let receipt = DreamShowcase.load(app.home),
@@ -51,6 +78,8 @@ private struct DesktopUI: App {
                     }
                     AppUpdater.shared.start(app: app)
                     #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
+                        _ = ConnectorFilterManager.shared
+                        RemoteRuntimeClient.shared.restoreOnLaunch()
                         SharedDirectory.shared.resume()
                         WorkRecovery.shared.start(app)
                         DreamClock.shared.bind(app: app, memories: memories)
@@ -59,7 +88,7 @@ private struct DesktopUI: App {
                     NSApp.activate(ignoringOtherApps: true)
                 }
         }
-        .defaultSize(width: 1210, height: 780)
+        .defaultSize(width: DeskWindowBounds.preferred.width, height: DeskWindowBounds.preferred.height)
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
@@ -115,6 +144,9 @@ struct DeskSurface: View {
     @Environment(\.accessibilityReduceMotion) var reduced
     @AppStorage("jarvis.sidebar.width") private var railWidth=230.0
     @State private var dragBase:Double?
+    @State private var hasBoard = false
+    @State private var recentThread: UUID?
+    @State private var transcripts = HomeTranscriptPool()
     private func railLimit(_ width:CGFloat)->CGFloat { max(204,min(420,width-661)) }
 
     var body: some View {
@@ -124,8 +156,11 @@ struct DeskSurface: View {
             ZStack {
                 DeskBackground()
                 HStack(spacing: 0) {
-                    if !app.collapsed {
-                        Rail().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(width: min(max(204,railWidth),railLimit(bounds.size.width))).zIndex(3)
+                    let currentWidth = min(max(204,railWidth),railLimit(bounds.size.width))
+                    Rail().disabled(app.firstRunning || app.collapsed)
+                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
+                            .accessibilityHidden(app.collapsed)
+                            .frame(width: currentWidth).zIndex(3)
                             .overlay(alignment:.trailing) {
                                 Color.clear.frame(width:8).contentShape(Rectangle())
                                     .onHover { if $0 {NSCursor.resizeLeftRight.push()} else {NSCursor.pop()} }
@@ -139,15 +174,41 @@ struct DeskSurface: View {
                                     .accessibilityIdentifier("rail.resize")
                                     .help(app.t("拖动调整宽度，双击还原","Drag to resize. Double-click to reset."))
                             }
-                            .transition(.move(edge: .leading).combined(with: .opacity))
-                    }
+                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
+                            .frame(width: app.collapsed ? 0 : currentWidth, alignment: .trailing)
+                            .opacity(app.collapsed ? 0 : 1)
                     VStack(spacing: 0) {
                         TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
+                            let memoryVisible = !app.firstRunning && app.section == .memory
+                            // A recent visual board may stay warm only while the user
+                            // reads a chat. Never keep it through onboarding, Work,
+                            // or switching to another section. Shortcuts keep their own layout.
+                            let retainBoard = hasBoard && app.section == .jarvis && !app.firstRunning
+                                && app.mode == .chat && app.chatID != nil
+                                && (app.memoryCategory == .people || app.memoryCategory == .projects)
+                            if memoryVisible || retainBoard {
+                                MemoryView(active: memoryVisible)
+                                    .opacity(memoryVisible ? 1 : 0)
+                                    .allowsHitTesting(memoryVisible)
+                                    .accessibilityHidden(!memoryVisible)
+                            }
+                            // Keep just the last foreground conversation while visiting the
+                            // two frequent visual boards. It must not accept commands, focus
+                            // or receipt acknowledgements while hidden.
+                            let showHome = app.firstRunning || app.section == .jarvis
+                            let keepHome = memoryVisible && recentThread != nil && recentThread == app.chatID
+                                && app.mode == .chat
+                                && (app.memoryCategory == .people || app.memoryCategory == .projects)
+                            if showHome || keepHome {
+                                DreamHomeGate().environment(\.homeTranscripts, transcripts)
+                                    .opacity(showHome ? 1 : 0)
+                                    .allowsHitTesting(showHome)
+                                    .accessibilityHidden(!showHome)
+                            }
                             switch app.firstRunning ? .jarvis : app.section {
-                            case .jarvis: DreamHomeGate()
-                            case .memory: MemoryView()
+                            case .jarvis, .memory: EmptyView()
                             case .connectors:
                                 VStack(spacing: 12) {
                                     if app.firstDream.map({ $0.stage != .authorized }) == true {
@@ -165,6 +226,25 @@ struct DeskSurface: View {
             }
             .frame(width: bounds.size.width, height: bounds.size.height)
         }
+        .onChange(of: app.section == .memory || (app.section == .jarvis && app.mode == .chat && app.chatID != nil),initial:true) { _, eligible in
+            if !eligible { hasBoard = false }
+        }
+        .onChange(of: app.section == .memory && (app.memoryCategory == .people || app.memoryCategory == .projects),initial:true) { _, show in
+            if show { hasBoard = true }
+        }
+        .onChange(of: app.section == .jarvis && app.mode == .chat && !app.firstRunning ? app.chatID : nil, initial:true) { _, current in
+            if let current { recentThread = current }
+            else if app.section != .memory { recentThread = nil }
+        }
+        .onChange(of: app.section) { _, next in
+            if next != .memory && next != .jarvis { recentThread = nil }
+        }
+        .onReceive(app.$desk) { _ in
+            // @Published emits in willSet. Only examine committed data.
+            DispatchQueue.main.async { transcripts.prune(app) }
+        }
+        .onChange(of: app.homeAccess) { _,_ in transcripts.clear() }
+        .onChange(of: app.chatID) { _,id in if id == nil { transcripts.clear() } }
         .modifier(TourLayer(app, space:app.tourSpace, ready:app.firstDream != nil))
         .ignoresSafeArea(.container, edges: .top)
         .animation(reduced ? nil : .easeOut(duration: 0.12), value: app.section)
@@ -207,7 +287,7 @@ struct RootDesk: View {
         .sheet(isPresented: $app.showLogin, onDismiss: { Task { await app.loadAccount() } }) {
             WorkLoginView(agent: .codex)
         }
-        .sheet(isPresented: $app.showSearch) { QuickSearch() }
+        .sheet(isPresented: $app.showSearch, onDismiss: { app.finishSearch() }) { QuickSearch() }
         .sheet(item: $app.editTodo) { item in TodoEditor(item: item) }
         .confirmationDialog(
             app.t("Work 已有草稿", "Work has an existing draft"),
@@ -311,7 +391,18 @@ struct RootDesk: View {
     }
 }
 
+private struct GlyphPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(!reduce && configuration.isPressed ? 0.92 : 1)
+            .opacity(configuration.isPressed ? 0.70 : 1)
+            .animation(reduce ? nil : .snappy(duration:0.16,extraBounce:0.05),value:configuration.isPressed)
+    }
+}
+
 struct ToolGlyph: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
     let icon: String
     let hint: String
     var action: () -> Void
@@ -327,11 +418,14 @@ struct ToolGlyph: View {
                 .primary.opacity(over ? 0.07 : 0), in: Circle()
             ).contentShape(Circle())
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary).onHover { over = $0 }.accessibilityLabel(hint).help(hint)
+        .buttonStyle(GlyphPress()).foregroundStyle(over ? .primary : .secondary)
+        .animation(reduce ? nil : .easeOut(duration:0.11),value:over)
+        .onHover { over = $0 }.accessibilityLabel(hint).help(hint)
     }
 }
 
 struct TopBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var settingsHint: String {
         let label = app.t("外观与设置", "Appearance & settings")
         guard let status = permissions.snapshot, permissions.needsReview else { return label }
@@ -405,11 +499,9 @@ struct TopBar: View {
                                 }
                             }.contentShape(Capsule())
                         }.buttonStyle(.plain)
-                        .overlay(alignment:.topTrailing) {
-                            if mode == .dream && app.homeAccess == .full {
-                                DreamUnreadDot().allowsHitTesting(false)
-                            }
-                        }
+                        .accessibilityLabel(mode.name(app.english))
+                        .accessibilityAddTraits(mode == app.mode ? .isSelected : [])
+                        .accessibilityRemoveTraits(mode == app.mode ? [] : .isSelected)
                         .tourTarget(.todos, when:mode == .tasks)
                     }
                 }.padding(3)
@@ -422,7 +514,7 @@ struct TopBar: View {
                         }
                     }
                     .overlay(Capsule().strokeBorder(.primary.opacity(0.045)))
-                    .animation(.snappy(duration: 0.25), value: app.mode)
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.23, extraBounce: 0.025), value: app.mode)
             }
         }.padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

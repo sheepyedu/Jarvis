@@ -13,6 +13,7 @@ The desktop app ships separate guides for users and agents. Each guide describes
 | calendar | [Guide](../macOS/Resources/Guides/calendar/en-human.md) | [说明](../macOS/Resources/Guides/calendar/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/calendar/en-agent.md) · [中文](../macOS/Resources/Guides/calendar/zh-Hans-agent.md) |
 | claude | [Guide](../macOS/Resources/Guides/claude/en-human.md) | [说明](../macOS/Resources/Guides/claude/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/claude/en-agent.md) · [中文](../macOS/Resources/Guides/claude/zh-Hans-agent.md) |
 | codex | [Guide](../macOS/Resources/Guides/codex/en-human.md) | [说明](../macOS/Resources/Guides/codex/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/codex/en-agent.md) · [中文](../macOS/Resources/Guides/codex/zh-Hans-agent.md) |
+| codex-remote | [Guide](../macOS/Resources/Guides/codex-remote/en-human.md) | [说明](../macOS/Resources/Guides/codex-remote/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/codex-remote/en-agent.md) · [中文](../macOS/Resources/Guides/codex-remote/zh-Hans-agent.md) |
 | eml | [Guide](../macOS/Resources/Guides/eml/en-human.md) | [说明](../macOS/Resources/Guides/eml/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/eml/en-agent.md) · [中文](../macOS/Resources/Guides/eml/zh-Hans-agent.md) |
 | feishu | [Guide](../macOS/Resources/Guides/feishu/en-human.md) | [说明](../macOS/Resources/Guides/feishu/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/feishu/en-agent.md) · [中文](../macOS/Resources/Guides/feishu/zh-Hans-agent.md) |
 | github | [Guide](../macOS/Resources/Guides/github/en-human.md) | [说明](../macOS/Resources/Guides/github/zh-Hans-human.md) | [EN](../macOS/Resources/Guides/github/en-agent.md) · [中文](../macOS/Resources/Guides/github/zh-Hans-agent.md) |
@@ -35,3 +36,8 @@ The desktop app ships separate guides for users and agents. Each guide describes
 | linear | [Guide](../macOS/Resources/SourceGuides/linear/en-human.md) | [说明](../macOS/Resources/SourceGuides/linear/zh-Hans-human.md) | — |
 | ms-teams | [Guide](../macOS/Resources/SourceGuides/ms-teams/en-human.md) | [说明](../macOS/Resources/SourceGuides/ms-teams/zh-Hans-human.md) | — |
 | slack | [Guide](../macOS/Resources/SourceGuides/slack/en-human.md) | [说明](../macOS/Resources/SourceGuides/slack/zh-Hans-human.md) | — |
+| wecom | [Guide](../macOS/Resources/SourceGuides/wecom/en-human.md) | [说明](../macOS/Resources/SourceGuides/wecom/zh-Hans-human.md) | — |
+
+Remote Codex syncs text from the selected SSH host. Choose your project separately in Work. The WeCom connector reads authorized work records and metadata only. See [the bundled helper license](jarvis_connectors/wecom/vendor/LICENSE).
+
+远程 Codex 同步所选 SSH 主机上的对话文本，Work 的项目目录单独选择。企业微信只读取授权的工作记录与元数据，详见[随附工具许可证](jarvis_connectors/wecom/vendor/LICENSE)。

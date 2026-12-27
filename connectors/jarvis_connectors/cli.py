@@ -50,6 +50,10 @@ def args():
     ops.add_parser(
         "codex", help="Codex and Orca references. Run jarvis-connect codex --help"
     )
+    ops.add_parser(
+        "codex-remote",
+        help="Remote SSH Codex transcripts and file references. Run jarvis-connect codex-remote --help",
+    )
     ops.add_parser("tencent-meeting", help="Personal Tencent Meeting local sources")
     for kind in DESCRIPTORS:
         ops.add_parser(kind, help=f"Local Mac data. Run jarvis-connect {kind} --help")
@@ -119,6 +123,7 @@ def args():
 def run(a):
     if a.op == "describe":
         from .codex import DESCRIPTOR as CODEX
+        from .codex_remote import DESCRIPTOR as CODEX_REMOTE
         from .feishu.transport import SCOPES as FEISHU_SCOPES
         from .jarvis import DESCRIPTOR as JARVIS
         from .local_agents import DESCRIPTORS as LOCAL_AGENTS
@@ -129,6 +134,18 @@ def run(a):
             "version": 1,
             "groups": {"jarvis": JARVIS},
             "optional_packages": {"wechat": {**WECHAT, "import": "Jarvis-WeChat.zip"}},
+            "native_sources": {
+                "wecom": {
+                    "auth": "wecom_bot_qr",
+                    "entry": "Jarvis > Connectors > WeCom",
+                    "read_only": True,
+                    "fields": [{"name":"scope","control":"multi_select","required":True,
+                                "values":["todo","calendar","meeting","docs","sessions"]}],
+                    "permissions": ["selected_bot_read_scopes"],
+                    "message_bodies": False,
+                    "reference": "jarvis_connectors/wecom/ONBOARDING.md",
+                },
+            },
             "sources": {
                 **SOURCES,
                 **DESCRIPTORS,
@@ -155,6 +172,7 @@ def run(a):
                 },
                 "messages": MESSAGES,
                 "codex": CODEX,
+                "codex-remote": CODEX_REMOTE,
                 **LOCAL_AGENTS,
                 "whatsapp": WHATSAPP,
                 "tencent-meeting": TENCENT,
@@ -270,6 +288,10 @@ def main():
         from .codex.__main__ import main as codex_main
 
         return codex_main(sys.argv[2:])
+    if sys.argv[1:2] == ["codex-remote"]:
+        from .codex_remote.__main__ import main as codex_remote_main
+
+        return codex_remote_main(sys.argv[2:])
     if sys.argv[1:2] == ["tencent-meeting"]:
         from .tencent_meeting.__main__ import main as tencent_main
 

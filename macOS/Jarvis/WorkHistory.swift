@@ -68,7 +68,10 @@ struct WorkRecent:Identifiable,Codable,Equatable {
 /// Only committed conversation state is restored. No processes or grants are launched.
 @MainActor final class WorkHistory:ObservableObject {
     static let shared=WorkHistory()
-    @Published private(set) var rows:[WorkRecent]=[]
+    private(set) var rowsRevision: UInt64 = 0
+    @Published private(set) var rows:[WorkRecent]=[] {
+        didSet { rowsRevision &+= 1 }
+    }
     private var directory:URL?
     private var pending=[UUID:Task<Void,Never>]()
     private let writer=DispatchQueue(label:"local.jarvis.work-history",qos:.utility)
@@ -156,8 +159,24 @@ struct WorkRecent:Identifiable,Codable,Equatable {
             member.peerGroup = group
         }
     }
-    func archive(_ id:UUID,_ value:Bool) {
-        if let i=rows.firstIndex(where:{$0.id==id}) {rows[i].archived=value;saveIndex()}
+    func isArchived(_ id: UUID) -> Bool { rows.first { $0.id == id }?.archived == true }
+
+    // Do not hide a live worker while it owns pending input, a schedule or a link.
+    @discardableResult func archive(_ id: UUID, _ value: Bool, in app: JarvisStore? = nil) -> Bool {
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return false }
+        if value {
+            let mark = rows[index].desktop
+            let live = WorkTabs.shared.all.first { $0.address == (mark?.owner ?? id) }
+            if let live, live.unsettled || live.handling != nil || live.peerTurn != nil
+                || live.remoteOperation != nil || live.acceptingDelivery || !live.links.isEmpty { return false }
+            if let owner = app ?? live?.memoryApp,
+               owner.planner.jobs.contains(where: { $0.work?.session == id && ($0.enabled || $0.running) }) {
+                return false
+            }
+        }
+        rows[index].archived = value
+        saveIndex()
+        return true
     }
     // The launch list is bounded and belongs to Home. Work history survives independently.
     // An existing transcript may already contain user follow-ups, so never replace it from a receipt.
@@ -222,6 +241,7 @@ struct WorkRecent:Identifiable,Codable,Equatable {
     /// navigate, change the front tab, or implicitly join a remote session.
     func scheduled(_ id:UUID,in app:JarvisStore)->WorkSession? {
         let tabs=WorkTabs.shared
+        guard !isArchived(id) else { return nil }
         if let live=tabs.all.first(where:{$0.address==id}) {return live.memoryApp === app ? live:nil}
         guard let directory,directory==location(app.home),tabs.other.count<24,
               !tabs.all.contains(where:{$0.containsSavedWork(id)}),
@@ -236,7 +256,60 @@ struct WorkRecent:Identifiable,Codable,Equatable {
         tabs.other.append(work)
         return work
     }
-    @discardableResult func open(_ id:UUID,in app:JarvisStore)->WorkSession? {
+    private var activeOpen: UUID?
+    @Published private(set) var opening: UUID?
+
+    func cancelOpen(_ ticket: UUID? = nil) {
+        guard activeOpen != nil, ticket == nil || ticket == activeOpen else { return }
+        activeOpen = nil
+        opening = nil
+    }
+
+    /// A user click on a dormant session must not block on the pending writer
+    /// or on JSON decoding. A later selection always wins, including a switch
+    /// to a Home chat while a Work snapshot is still loading.
+    @discardableResult func openFromUI(_ id: UUID, in app: JarvisStore, completion: @escaping (Bool) -> Void) -> UUID? {
+        cancelOpen()
+        guard !app.firstRunning, let directory, directory == location(app.home),
+              let item = rows.first(where: { $0.id == id }) else { completion(false); return nil }
+        let tabs = WorkTabs.shared
+        if item.desktop != nil || tabs.all.contains(where: { $0.address == id || $0.containsSavedWork(id) })
+            || (item.fromJarvis == true && WorkSession.shared.workers[id] != nil) {
+            completion(performOpen(id, in: app, load: .ready(nil)) != nil)
+            return nil
+        }
+        guard tabs.other.count < 24 else { completion(false); return nil }
+        let owner = tabs.current
+        let startChat = app.chatID
+        let startMode = app.mode
+        let startSection = app.section
+        let ticket = UUID()
+        activeOpen = ticket
+        opening = id
+        let url = directory.appendingPathComponent(id.uuidString + ".json")
+        writer.async { [weak self, weak app, weak owner] in
+            let snapshot = try? JSONDecoder().decode(WorkSession.UpdateSnapshot.self, from: Data(contentsOf: url))
+            Task { @MainActor in
+                guard let self, self.activeOpen == ticket else { return }
+                self.cancelOpen(ticket)
+                guard let app, owner === WorkTabs.shared.current, app.chatID == startChat,
+                      app.mode == startMode, app.section == startSection, !app.firstRunning,
+                      self.directory == directory, !app.showSettings, !app.showSearch else { return }
+                guard self.rows.first(where: { $0.id == id }) == item else { completion(false); return }
+                completion(self.performOpen(id, in: app, load: .ready(snapshot)) != nil)
+            }
+        }
+        return ticket
+    }
+
+    private enum SnapshotLoad { case synchronous, ready(WorkSession.UpdateSnapshot?) }
+
+    @discardableResult func open(_ id: UUID, in app: JarvisStore) -> WorkSession? {
+        cancelOpen()
+        return performOpen(id, in: app, load: .synchronous)
+    }
+
+    private func performOpen(_ id:UUID,in app:JarvisStore,load: SnapshotLoad)->WorkSession? {
         guard !app.firstRunning,let directory,directory==location(app.home),let item=rows.first(where:{$0.id==id}) else{return nil}
         let tabs=WorkTabs.shared
         let work:WorkSession
@@ -277,9 +350,17 @@ struct WorkRecent:Identifiable,Codable,Equatable {
             work=previous
         } else {
             guard tabs.other.count<24 else{return nil}
-            flush()
             do {
-                let saved=try JSONDecoder().decode(WorkSession.UpdateSnapshot.self,from:Data(contentsOf:directory.appendingPathComponent(id.uuidString+".json")))
+                let saved: WorkSession.UpdateSnapshot
+                switch load {
+                case .synchronous:
+                    flush()
+                    saved = try JSONDecoder().decode(WorkSession.UpdateSnapshot.self,
+                        from: Data(contentsOf: directory.appendingPathComponent(id.uuidString + ".json")))
+                case .ready(let snapshot):
+                    guard let snapshot else { return nil }
+                    saved = snapshot
+                }
                 guard saved.current.address==id,saved.provider==item.agent.rawValue,saved.tabs==nil,saved.others.isEmpty else{return nil}
                 work=WorkSession(defaults:.standard)
                 try work.resumeUpdate(saved)
@@ -328,16 +409,30 @@ enum RecentConversation:Identifiable {
     var pin:Date? {if case .home(let c)=self{return c.pinnedAt};return nil}
     static func merged(_ chats:[ChatLog],_ sessions:[WorkRecent],archived:Bool)->[Self] {
         let combined=chats.map(Self.home)+sessions.filter{($0.archived ?? false)==archived}.map(Self.work)
-        return combined.sorted { left,right in
-            if !archived,left.pin != right.pin {return (left.pin ?? .distantPast) > (right.pin ?? .distantPast)}
-            return left.at == right.at ? left.id.uuidString < right.id.uuidString : left.at > right.at
+        // Sort compact precomputed keys. A ChatLog retains attachments,
+        // transcript and configuration; don't copy it per comparison.
+        struct SortKey {
+            let index: Int
+            let date: Date
+            let pin: Date?
+            let id: UUID
         }
+        var keys = combined.enumerated().map { index, row in
+            SortKey(index: index, date: row.at, pin: archived ? nil : row.pin, id: row.id)
+        }
+        keys.sort { left, right in
+            if left.pin != right.pin { return (left.pin ?? .distantPast) > (right.pin ?? .distantPast) }
+            if left.date != right.date { return left.date > right.date }
+            return left.id.uuidString < right.id.uuidString
+        }
+        return keys.map { combined[$0.index] }
     }
 }
 
 struct RecentWorkRow:View {
     @EnvironmentObject private var app:JarvisStore
     @ObservedObject private var tabs=WorkTabs.shared
+    @ObservedObject private var history = WorkHistory.shared
     let item:WorkRecent
     let dispatch: WorkLaunch?
     let rename:()->Void
@@ -345,7 +440,8 @@ struct RecentWorkRow:View {
     var body:some View {
         let active = app.section == .work && tabs.current.address==item.id
         Button {
-            if WorkHistory.shared.open(item.id,in:app)==nil {
+            history.openFromUI(item.id, in: app) { ok in
+                guard !ok else { return }
                 app.flash(app.t("暂时无法打开，请检查运行状态或关闭一个标签。","Check running sessions or close a tab and try again."))
             }
         } label:{
@@ -360,7 +456,9 @@ struct RecentWorkRow:View {
                 }
                 Text(verbatim:(item.fromJarvis == true ? "Work · " : "") + item.displayTitle).font(.system(size:13,weight:active ? .semibold:.regular)).lineLimit(1)
                 Spacer(minLength:1)
-                if let dispatch {
+                if history.opening == item.id {
+                    ProgressView().controlSize(.mini).accessibilityLabel(app.t("正在读取对话", "Loading chat"))
+                } else if let dispatch {
                     Image(systemName:dispatch.icon).foregroundStyle(dispatch.color)
                         .accessibilityLabel(dispatch.statusText(app.english))
                 } else { WorkBadge(agent:item.agent,size:13) }
@@ -377,7 +475,9 @@ struct RecentWorkRow:View {
         .contextMenu {
             Button(app.t("重命名","Rename"),systemImage:"pencil",action:rename)
             Button(item.archived==true ? app.t("移回最近对话","Unarchive"):app.t("归档对话","Archive chat")){
-                WorkHistory.shared.archive(item.id,item.archived != true)
+                if !WorkHistory.shared.archive(item.id, item.archived != true, in: app) {
+                    app.flash(app.t("请先结束运行、处理草稿与队列、暂停定时并断开协作。", "Finish active work, clear drafts and queues, pause schedules and disconnect peers first."))
+                }
             }
         }
     }

@@ -99,6 +99,8 @@ struct Entry: Codable, Identifiable {
     var scheduleReceipts:[UUID]?
     var failure: ChatFailure? = nil
     var peer: WorkPeerStamp?
+    var voice: Bool? = nil
+    var interrupted: Bool? = nil
 }
 struct ChatLog: Codable, Identifiable {
     var id = UUID()
@@ -179,17 +181,92 @@ struct PersonalDesk: Codable {
     var activity: [JarvisChange]?
 }
 
+/// Only the live desktop library can be observed. A disabled test keeps no
+/// subscription, record snapshot, or consumer. Intermediate commits can coalesce.
+@MainActor final class HookMemoryObservation {
+    static let shared = HookMemoryObservation()
+    private weak var memory: MemoryStore?
+    private var enabled = false
+    private var observation: AnyCancellable?
+
+    func bind(_ library: MemoryStore) {
+        guard memory !== library else { return }
+        memory = library
+        refresh()
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        guard self.enabled != enabled else { return }
+        self.enabled = enabled
+        refresh()
+    }
+
+    private func refresh() {
+        observation?.cancel()
+        observation = nil
+        guard enabled, let memory else { return }
+        let initial = memory.memoryIndex.active
+        let (updates, queue) = AsyncStream<[MemoryRecord]>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let worker = Task.detached(priority: .utility) {
+            var previous = initial.filter { !$0.isPrivate }
+            for await rows in updates {
+                guard !Task.isCancelled else { break }
+                let visible = rows.filter { !$0.isPrivate }
+                guard previous != visible else { continue }
+                previous = visible
+                // Published changes fire before a synchronous commit releases its lock.
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    JarvisHookRegistry.shared.notify(point: .memoryChanged, payload: .init(source: "memory"))
+                }
+            }
+        }
+        let subscription = memory.$memoryIndex.dropFirst().sink { queue.yield($0.active) }
+        observation = AnyCancellable {
+            subscription.cancel()
+            worker.cancel()
+            queue.finish()
+        }
+    }
+}
+
 @MainActor final class JarvisStore: ObservableObject {
     let tour: TourFlow
-    @Published var section: SectionID = .jarvis
-    @Published var memoryCategory: MemoryCategory?
-    @Published var memoryShortcut: MemoryCategory?
+    // Navigation is read by a handful of views. Keep the will-change events
+    // needed by voice, without invalidating every transcript cell, project and
+    // person via the store-wide ObservableObject publisher on each click.
+    let sectionChanging = PassthroughSubject<SectionID,Never>()
+    let modeChanging = PassthroughSubject<DeskMode,Never>()
+    let chatChanging = PassthroughSubject<UUID?,Never>()
+    var section: SectionID {
+        get { sidebarState.section }
+        set {
+            guard sidebarState.section != newValue else { return }
+            sectionChanging.send(newValue)
+            sidebarState.section = newValue
+        }
+    }
+    var memoryCategory: MemoryCategory? {
+        get { sidebarState.category }
+        set { sidebarState.category = newValue }
+    }
+    var memoryShortcut: MemoryCategory? {
+        get { sidebarState.shortcut }
+        set { sidebarState.shortcut = newValue }
+    }
     @Published var editSidebar = false
     private let sidebarDefaults: UserDefaults?
     @Published var sidebar: SidebarLayout {
         didSet { sidebarDefaults?.set(sidebar.visible.map(\.id), forKey: SidebarLayout.key) }
     }
-    @Published var mode: DeskMode = .chat
+    var mode: DeskMode {
+        get { sidebarState.mode }
+        set {
+            guard sidebarState.mode != newValue else { return }
+            modeChanging.send(newValue)
+            sidebarState.mode = newValue
+        }
+    }
     @Published var firstDream: DreamSetup?
     var initialPermissionOffer = false
     @Published var firstPanel:FirstPanel?
@@ -218,13 +295,60 @@ struct PersonalDesk: Codable {
     @Published var name = UserDefaults.standard.string(forKey: "userName") ?? "" {
         didSet { UserDefaults.standard.set(name, forKey: "userName") }
     }
-    @Published var collapsed = false
+    // Width changes affect window chrome only. Do not invalidate every
+    // conversation row and every memory card when the sidebar animates.
+    @Observable fileprivate final class SidebarState {
+        var collapsed = false
+        var section: SectionID = .jarvis
+        var mode: DeskMode = .chat
+        var chatID: UUID?
+        var draft = ""
+        var composing = false
+        var chosen: [UUID] = []
+        var parked: [UUID: PendingInput] = [:]
+        var editorRevision = 0
+        var category: MemoryCategory?
+        var shortcut: MemoryCategory?
+    }
+    private let sidebarState = SidebarState()
+    var collapsed: Bool {
+        get { sidebarState.collapsed }
+        set { sidebarState.collapsed = newValue }
+    }
     @Published var showSettings = false
     @Published var showSearch = false
+    // A new sheet can only be presented after search has finished dismissing.
+    enum SearchDestination { case sidebar, todo(UUID) }
+    var searchDestination: SearchDestination?
+    func finishSearch() {
+        defer { searchDestination = nil }
+        guard !showSearch, !firstRunning, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
+        switch searchDestination {
+        case .sidebar: editSidebar = true
+        case .todo(let id):
+            guard let latest = desk.todos.first(where: { $0.id == id }) else {
+                flash(t("待办已移除", "This to-do has been removed."))
+                return
+            }
+            section = .jarvis
+            mode = .tasks
+            editTodo = latest
+        case nil: break
+        }
+    }
     @Published var showLogin = false
     @Published private(set) var liveChat: ChatFrame?
     lazy var planner = TodoPlanner(home:home)
-    let chatInput: WorkSession
+    private let inputSession: WorkSession
+    // The home workspace is assigned once at initialization and never follows
+    // Work tab changes. Rendering a link must not subscribe to editor keystrokes.
+    var transcriptFolder: URL? { inputSession.folder }
+    var chatInput: WorkSession {
+        _ = sidebarState.editorRevision
+        return inputSession
+    }
+    let voice = HomeVoiceController()
+    private var voiceChanges = Set<AnyCancellable>()
     private var chatChanges: AnyCancellable?
     struct PendingInput {
         let text: String
@@ -232,25 +356,49 @@ struct PersonalDesk: Codable {
         let memories: [UUID]
         let provider: WorkAgent
     }
-    @Published private(set) var inputDrafts: [UUID: PendingInput] = [:]
+    private(set) var inputDrafts: [UUID: PendingInput] {
+        get { sidebarState.parked }
+        set { sidebarState.parked = newValue }
+    }
     @Published var workDraft = ""
-    @Published var composing = false
-    @Published var draft = ""
-    @Published var chosen: [UUID] = []
+    var composing: Bool {
+        get { sidebarState.composing }
+        set { sidebarState.composing = newValue }
+    }
+    var draft: String {
+        get { sidebarState.draft }
+        set { sidebarState.draft = newValue }
+    }
+    var chosen: [UUID] {
+        get { sidebarState.chosen }
+        set { sidebarState.chosen = newValue }
+    }
     @Published var taskDestination: TaskDestination?
-    @Published var chatID: UUID? {
-        didSet { chatInput.bindConfiguration(activeChat?.boundConfiguration) }
+    var chatID: UUID? {
+        get { sidebarState.chatID }
+        set {
+            if sidebarState.chatID != newValue {
+                chatChanging.send(newValue)
+                sidebarState.chatID = newValue
+            }
+            chatInput.bindConfiguration(activeChat?.boundConfiguration)
+        }
     }
     @Published var homeAccess: HomeAccess {
         didSet {
             sidebarDefaults?.set(homeAccess.rawValue, forKey: HomeAccess.key)
             if homeAccess != oldValue { loadedMemoryChat?.cancel() }
-            if !homeAccess.includesHistory(from: oldValue.rawValue), pending != nil { cancel() }
+            if !homeAccess.includesHistory(from: oldValue.rawValue) {
+                voice.cancel()
+                voice.workCallbacks.cancelAll()
+                if pending != nil { cancel() }
+            }
         }
     }
     @Published private(set) var runningTool: HomeTool?
     private var currentRequest: UUID?
     @Published var pending: UUID?
+    func isChatPending(_ id: UUID) -> Bool { pending == id || voice.turnChatID == id }
     @Published var failed: UUID?
     @Published var notify: String?
     @Published var editTodo: JournalTodo?
@@ -269,8 +417,10 @@ struct PersonalDesk: Codable {
     var taskObserver: AnyCancellable?
     var taskSyncPending = false
     var syncingTasks = false
+    let sidebarConversations = SidebarConversationIndex()
     @Published var desk = PersonalDesk() {
         didSet {
+            sidebarConversations.invalidate()
             if !adoptingDesk { save() }
             queueTaskSync()
         }
@@ -325,6 +475,7 @@ struct PersonalDesk: Codable {
     @discardableResult func enqueueHome() -> Bool {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canQueue, let chatID, !body.isEmpty || !chatInput.files.isEmpty else { return false }
+        if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return false }
         followUps.append(FollowUp(chat:chatID, access:effectiveHomeAccess, model:chatInput.options,
                                   provider:chatInput.agent, directory:chatInput.folder, text:body,
                                   files:chatInput.files, memories:chosen))
@@ -332,6 +483,17 @@ struct PersonalDesk: Codable {
         chosen = []
         draft = ""
         return true
+    }
+    // A spoken follow-up may have arrived while the model was unable to steer.
+    // Keep it separate from any unsent text, attached files, or newly selected chat.
+    func retainVoiceFollowUp(_ text: String, chat: UUID, client: HomeChat, uncertain: Bool = false) {
+        guard !text.isEmpty, let source = desk.chats.first(where: { $0.id == chat }),
+              let config = source.boundConfiguration, let agent = config.agent,
+              agent == client.provider, client.access == effectiveHomeAccess else { return }
+        var card = FollowUp(chat: chat, access: client.access, model: config.options, provider: agent,
+                            directory: client.directory, text: text, files: [], memories: [])
+        card.uncertain = uncertain
+        followUps.append(card)
     }
     func dequeueHome(_ card: FollowUp, edit: Bool = false) {
         guard let i = followUps.firstIndex(where: { $0.id == card.id }), !followUps[i].guiding else { return }
@@ -430,8 +592,8 @@ struct PersonalDesk: Codable {
         let defaults = sidebarDefaults ?? (dataFolder == nil ? UserDefaults.standard : nil)
         let sessionDefaults = defaults ?? UserDefaults(suiteName: "jarvis.test." + UUID().uuidString)!
         tour = TourFlow(defaults:sessionDefaults)
-        chatInput = WorkSession(defaults:sessionDefaults)
-        chatInput.homeEditor = true
+        inputSession = WorkSession(defaults:sessionDefaults)
+        inputSession.homeEditor = true
         self.sidebarDefaults = defaults
         homeAccess = defaults?.string(forKey: HomeAccess.key).flatMap(HomeAccess.init(rawValue:)) ?? .full
         sidebar = SidebarLayout(ids: defaults?.stringArray(forKey: SidebarLayout.key))
@@ -440,7 +602,15 @@ struct PersonalDesk: Codable {
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
                 "Library/Application Support/Jarvis/desktop")
         chatInput.folder = home.deletingLastPathComponent().appendingPathComponent("Workspace", isDirectory: true)
-        chatChanges = chatInput.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        chatChanges = inputSession.objectWillChange.sink { [weak self] _ in self?.sidebarState.editorRevision &+= 1 }
+        voice.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &voiceChanges)
+        voice.$liveChat.dropFirst().sink { [weak self] frame in
+            // stop() clears active before publishing the final nil, but still owns this chat.
+            guard let self, let id = voice.activeChatID, id == chatID,
+                  pending == nil || pending == id, voice.active || voice.finishingInChat || frame == nil else { return }
+            liveChat = frame
+        }.store(in: &voiceChanges)
         identityChanges = GitHubIdentity.shared.$login.dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -527,28 +697,32 @@ struct PersonalDesk: Codable {
         composing=true
     }
     func openChat(_ id: UUID? = nil, restoring:Bool = true) {
+        WorkHistory.shared.cancelOpen()
+        if id == nil || id != voice.activeChatID { voice.stop() }
         if let old = chatID {
-            inputDrafts[old] =
-                draft.isEmpty && chosen.isEmpty && chatInput.files.isEmpty
-                ? nil : PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
-            chatInput.files = []
+            if !draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty || inputDrafts[old] != nil {
+                inputDrafts[old] = draft.isEmpty && chosen.isEmpty && chatInput.files.isEmpty
+                    ? nil : PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
+            }
+            if !chatInput.files.isEmpty { chatInput.files = [] }
         } else {
             chatInput.removeFiles()
         }
-        let restore = id.flatMap { inputDrafts.removeValue(forKey: $0) } ?? (id==nil && restoring ? parkedDraft:nil)
+        let restore = id.flatMap { inputDrafts[$0] == nil ? nil : inputDrafts.removeValue(forKey: $0) } ?? (id==nil && restoring ? parkedDraft:nil)
         if id==nil && restoring && parkedDraft != nil {parkedDraft=nil;composing=true}
-        chatInput.address = id ?? UUID()
-        chatInput.error = nil
+        if id == nil || chatInput.address != id { chatInput.address = id ?? UUID() }
+        if chatInput.error != nil { chatInput.error = nil }
         chatID = id
-        composing = id==nil && restore != nil
-        draft = restore?.text ?? ""
-        chosen = restore?.memories ?? []
-        chatInput.files = restore?.files ?? []
+        let expand = id == nil && restore != nil
+        if composing != expand { composing = expand }
+        if draft != (restore?.text ?? "") { draft = restore?.text ?? "" }
+        if chosen != (restore?.memories ?? []) { chosen = restore?.memories ?? [] }
+        if let files = restore?.files, !files.isEmpty { chatInput.files = files }
         if !chatInput.configurationLocked, let prior = restore?.provider {
             chatInput.agent = prior
         }
-        mode = .chat
-        section = .jarvis
+        if mode != .chat { mode = .chat }
+        if section != .jarvis { section = .jarvis }
     }
     func ask(_ prompt: String, memoryID: UUID? = nil) {
         openChat()
@@ -600,11 +774,11 @@ struct PersonalDesk: Codable {
         }
         editTodo = JournalTodo(text: String(text.prefix(1600)), proofs: proof.map { [$0] })
     }
-    func persist(_ item: JournalTodo, reviewingDream: Bool = false) {
+    @discardableResult func persist(_ item: JournalTodo, reviewingDream: Bool = false) -> Bool {
         if let id = item.privateTaskID {
             guard let library = assistantLibrary,
                 var row = library.records.first(where: { $0.id == id && $0.isPrivate && $0.category == .tasks })
-            else { return }
+            else { return false }
             row.title = item.text
             if row.taskDeadline != item.due { row.setDeadline(item.due) }
             if (row.importance == 2) != item.priority { row.importance = item.priority ? 2 : 1 }
@@ -620,10 +794,15 @@ struct PersonalDesk: Codable {
                 }
                 row.privateReminder = metadata
             }
-            if !library.save(row) { flash(t("未能更新私密任务", "Could not save private task")) }
-            return
+            guard library.save(row) else {
+                flash(t("未能更新私密任务", "Could not save private task"))
+                return false
+            }
+            return true
         }
-        var next = desk
+        guard canWrite else { return false }
+        let previous = desk
+        var next = previous
         if let prior = next.todos.first(where: { $0.id == item.id }),
             prior.finished != item.finished || prior.text != item.text,
             let previous = TodoDiscovery.completion(prior)
@@ -659,6 +838,12 @@ struct PersonalDesk: Codable {
         next.todos.removeAll { $0.id == item.id }
         next.todos.insert(saved, at: 0)
         desk = next
+        if storageProblem {
+            // Do not leave an uncommitted edit visible or sync it to Memory.
+            adoptDreamDesk(previous)
+            return false
+        }
+        return true
     }
     func resolveCompletion(_ item: JournalTodo, completed: Bool) {
         if let id = item.privateTaskID {
@@ -687,15 +872,11 @@ struct PersonalDesk: Codable {
     }
     func persistAssistantTodo(_ item: JournalTodo) -> Bool {
         guard canWrite, !storageProblem else { return false }
-        let previous = desk
-        persist(item, reviewingDream: true)
-        if storageProblem {
-            desk = previous
-            return false
-        }
-        return true
+        return persist(item, reviewingDream: true)
     }
     func removeChat(_ id: UUID) {
+        if voice.activeChatID == id { voice.cancel() }
+        voice.workCallbacks.cancel(chat: id)
         if id == pending { cancel() }
         for item in followUps where item.chat == id { dequeueHome(item) }
         if let endpoint = WorkTabs.shared.homeTeams[id], endpoint.memoryApp === self {
@@ -715,6 +896,7 @@ struct PersonalDesk: Codable {
         desk.chats.removeAll { $0.id == id }
     }
     func cancel() {
+        voice.cancel()
         if let pending,followUps.contains(where: { $0.chat == pending }) { pausedChats.insert(pending) }
         waitingForWork = nil
         if let goal=guideDriver?.snapshot.goal,let pending,
@@ -743,10 +925,12 @@ struct PersonalDesk: Codable {
         let raw = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = raw.isEmpty && !chatInput.files.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
         guard pending == nil, !text.isEmpty, chatInput.pendingTransfers == 0 else { return }
+        voice.stop()
         let bound = activeChat?.boundConfiguration
         if chatInput.configuration != bound { chatInput.bindConfiguration(bound) }
         let agent = chatInput.agent
         let selection = chatInput.options
+        if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return }
         if agent == .codex && account?.signedIn == false && WorkDiscovery.shared.accounts[agent]?.inheritedAPI != true
         {
             showLogin = true
@@ -850,9 +1034,21 @@ struct PersonalDesk: Codable {
         let plan = channel == nil ? nil : WorkChain(chat: id, question: question.id, app: self, session: .shared)
         workChain = plan
         let language = english
+        // One pair per user's request, including all returning Work rounds.
+        let hooks = JarvisHookRegistry.shared
+        let finishTest = hooks.testID(for: .chatFinished)
+        if hooks.hasHandlers(.chatStarted) {
+            hooks.notify(point: .chatStarted, payload: .init(source: "home", metadata: ["id": request.uuidString]))
+        }
         sendTask = Task { [self] in
             var success = false
             defer {
+                if let finishTest, hooks.testID(for: .chatFinished) == finishTest {
+                    let completed = success && currentRequest == request && !storageProblem
+                    let status = Task.isCancelled ? "cancelled" : completed ? "succeeded" : "incomplete"
+                    hooks.notify(point: .chatFinished, payload: .init(source: "home",
+                        metadata: ["id": request.uuidString, "status": status]))
+                }
                 for url in temp { try? FileManager.default.removeItem(at: url) }
                 plan?.abandon()
                 if currentRequest == request {
@@ -972,12 +1168,15 @@ struct PersonalDesk: Codable {
         if client.workFeedback == nil {
             let destination = pending.map { ReplyDestination.home($0) }
             client.onDriver = { [weak self] driver in
+                driver.host?.observesHomeTools = true
                 driver.inputDestination = destination
                 Task { @MainActor in
                     guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
                     self.guideDriver = driver
                 }
             }
+        } else {
+            client.onDriver = { $0.host?.observesHomeTools = true }
         }
         let stream = ChatStream()
         liveChat = stream.snapshot
@@ -1015,6 +1214,13 @@ struct PersonalDesk: Codable {
             channel?.close()
         }
         do {
+            if JarvisHookRegistry.shared.hasHandlers(.chatBeforeSend) {
+                _ = try await JarvisHookRegistry.shared.run(point: .chatBeforeSend,
+                    payload: .init(source: client.provider.rawValue, scope: client.access.rawValue,
+                                   metadata: ["turn": turn.uuidString]))
+                try Task.checkCancellation()
+                guard currentRequest == request, activeHomeTurn == turn else { throw CancellationError() }
+            }
             var reply = try await client.run(prompt, stream: stream) { [weak self] tool in
                 Task { @MainActor in
                     guard let self, self.currentRequest == request, self.activeHomeTurn == turn else { return }

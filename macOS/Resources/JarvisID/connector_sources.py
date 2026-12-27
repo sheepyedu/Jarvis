@@ -23,7 +23,7 @@ from pathlib import Path
 
 CLOUD = ("google-workspace", "ms-teams", "linear", "slack")
 APPLE = ("apple-reminders", "apple-notes", "apple-weather")
-SERVICES = APPLE + CLOUD + ("wechat-export",)
+SERVICES = APPLE + CLOUD + ("wechat-export", "wecom")
 HOSTS = {"www.googleapis.com", "gmail.googleapis.com", "oauth2.googleapis.com",
          "login.microsoftonline.com", "graph.microsoft.com", "api.linear.app", "slack.com",
          "geocoding-api.open-meteo.com", "api.open-meteo.com"}
@@ -536,7 +536,7 @@ def archive(path):
     return list(values.values())
 
 
-def commit(folder,rows):
+def commit(folder,rows,*,account=None):
     directory=Path(folder)
     directory.mkdir(parents=True,mode=0o700,exist_ok=True)
     if directory.is_symlink():raise Failure("destination")
@@ -548,6 +548,9 @@ def commit(folder,rows):
             db.execute("CREATE TABLE events(id TEXT PRIMARY KEY,ts INTEGER,mine INTEGER,title TEXT,body TEXT)")
             db.executemany("INSERT OR REPLACE INTO events VALUES(?,?,?,?,?)",rows)
             db.execute("CREATE INDEX event_time ON events(ts)")
+            if account is not None:
+                db.execute("CREATE TABLE binding(account TEXT NOT NULL)")
+                db.execute("INSERT INTO binding VALUES(?)", (account,))
             db.commit()
         os.replace(temp,directory/"snapshot.sqlite3")
     finally:
@@ -563,11 +566,20 @@ def main():
         print(json.dumps(oauth_login(kind,data)))
         return
     updated=None
+    account=None
     if kind in CLOUD: rows,updated=collect(kind,data["secret"],data["scope"])
+    elif kind=="wecom":
+        runtime=Path(__file__).resolve().parents[1]/"Connector"
+        sys.path.insert(0,str(runtime/"modules"))
+        from jarvis_connectors.wecom import Problem, snapshot
+        try:
+            rows,account=snapshot(runtime,Path(data["root"]),data["scope"])
+        except Problem as error:
+            raise Failure(str(error)) from None
     elif kind=="wechat-export":rows=archive(data["scope"])
     elif kind=="apple-weather" and "rows" not in data:rows=weather_city(data.get("scope",""))
     else:rows=[entry(r["id"],r["time"],r["title"],r["body"]) for r in data["rows"]]
-    commit(Path(data["root"])/kind,rows)
+    commit(Path(data["root"])/kind,rows,account=account)
     print(json.dumps({"count":len(rows),"updated":updated}))
 
 

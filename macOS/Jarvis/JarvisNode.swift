@@ -76,11 +76,12 @@ struct JarvisNode: Hashable, Sendable, Codable {
         }
         return obj
     }
-    func register(provider: String, title: String) async throws {
+    func register(provider: String, title: String, host: String = "local", kind: String = "local_work",
+                  memory: String = "work") async throws {
         _ = try await call(
             "session.register",
             [
-                "device": Self.device, "provider": provider,
+                "device": Self.device, "provider": provider, "host": host, "kind": kind, "memory_scope": memory,
                 "title": String(title.prefix(150)),
                 "capabilities": ["mail", "docs", "attachments", "dispatch", "reply"],
             ], host: true)
@@ -182,7 +183,7 @@ struct JarvisNode: Hashable, Sendable, Codable {
         else { throw JarvisNode.Failure.service("invalid_host") }
         let node = JarvisNode(id: address, remote: remote)
         try await node.register(
-            provider: agent.rawValue, title: agent.title + " · " + String(address.uuidString.prefix(8)))
+            provider: agent.rawValue, title: teamName, host:executionHost, kind:teamKind, memory:memoryScope.mode.rawValue)
         guard address == node.id else { throw JarvisNode.Failure.service("target_changed") }
         defaults.set(remote, forKey: collaborationKey)
         var peers = savedParticipants
@@ -241,6 +242,10 @@ struct JarvisNode: Hashable, Sendable, Codable {
     func collaborate(_ action: String, _ target: String, _ message: String, _ request: String) async -> String {
         guard sharing, active, toolsEnabled else { return "Collaboration not enabled" }
         let endpoint = node
+        let remoteTeam = remoteServerID == nil && !restrictedPeerTurn ? nil : peerGroup?.runtimeID
+        if remoteServerID != nil || restrictedPeerTurn {
+            guard canCollaborate, remoteTeam != nil, action.hasPrefix("doc_") else { return "Not shared" }
+        }
         let simple = [
             "doc_list": "doc.list", "doc_read": "doc.read", "doc_ack": "doc.ack",
             "doc_update": "doc.update",
@@ -278,6 +283,10 @@ struct JarvisNode: Hashable, Sendable, Codable {
                 args.merge(scope.packet) { _, new in new }
             }
         } else if simple[action] != nil {
+            if let remoteTeam {
+                args = args.filter { ["section","body","base","append","after","through"].contains($0.key) }
+                args["team"] = remoteTeam
+            }
             if let attempt = incomingAttempt { args["assignment"] = attempt.id }
             if op != "doc.list" { args["doc"] = target }
             if op == "doc.read" {
@@ -293,7 +302,8 @@ struct JarvisNode: Hashable, Sendable, Codable {
         if mutations.contains(op), request.isEmpty { return "Provide a stable request ID" }
         do {
             let value = try await endpoint.call(op, args, request: request.isEmpty ? UUID().uuidString : request)
-            guard active, node == endpoint, sharing, toolsEnabled, !Task.isCancelled else { return "expired" }
+            guard active, node == endpoint, sharing, toolsEnabled, canCollaborate,
+                  remoteTeam == nil || remoteTeam == peerGroup?.runtimeID, !Task.isCancelled else { return "expired" }
             if op == "doc.ack" || op == "doc.update" { _ = await unreadSummary() }
             return WorkMemoryGrant.encode(value)
         } catch { return "Runtime: " + error.localizedDescription }

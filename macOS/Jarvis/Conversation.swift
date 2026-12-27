@@ -15,6 +15,16 @@ struct DeskHome: View {
     }
 }
 
+extension JarvisStore {
+    // A session can reserve an empty log, or delay creating it until the first final transcript.
+    var hasConversationContent: Bool {
+        if activeChat?.entries.isEmpty == false { return true }
+        guard voice.active, voice.activeChatID == chatID else { return false }
+        return !voice.liveUserTranscript.isEmpty
+            || !voice.liveAssistantText.isEmpty || voice.liveChat != nil
+    }
+}
+
 struct Conversation: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
@@ -56,7 +66,7 @@ struct Conversation: View {
     @State private var focus = false
     var input: WorkSession { app.chatInput }
     var scope: HomeAccess { app.effectiveHomeAccess }
-    var empty: Bool { app.activeChat == nil }
+    private var isLanding: Bool { !app.hasConversationContent || app.firstRunning }
     var attached: [MemoryRecord] {
         app.chatAttachments(in: memory.records)
     }
@@ -75,7 +85,17 @@ struct Conversation: View {
         }
         return app.t("问问 Jarvis，@ 引用文件，/ 使用命令", "Ask Jarvis, @ files, / commands")
     }
-    var busy: Bool { app.pending != nil }
+    var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
+    private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
+    private var hasDraft: Bool {
+        !app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty
+    }
+    private var voiceVisible: Bool { app.voice.active || app.voice.phase != .idle }
+    private var voiceHere: Bool { app.voice.active && app.voice.activeChatID == app.chatID }
+    private func toggleVoice() {
+        if isLanding && !app.composing { begin() }
+        app.voice.toggle(app: app, memory: memory)
+    }
     var ready: Bool {
         input.pendingTransfers == 0
             && (!app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty)
@@ -83,7 +103,7 @@ struct Conversation: View {
     }
     var body: some View {
         Group {
-            if empty || app.firstRunning {
+            if isLanding {
                 landing
                     .padding(.horizontal, -28).padding(.top, -66).padding(.bottom, -20)
                     .transition(.opacity)
@@ -108,6 +128,7 @@ struct Conversation: View {
                     )
                     .font(.caption).foregroundStyle(.secondary).padding(.top, 9)
                 }.frame(maxWidth: 760, maxHeight: .infinity).padding(.horizontal, 12)
+                    .transition(.opacity)
             }
         }
         .sheet(item:$schedule) {job in ScheduleEditor(planner:app.planner,job:job)}
@@ -121,18 +142,18 @@ struct Conversation: View {
         }
         .chatDrop(input)
         .chatDialogs(input, editor: $app.draft)
-        .onChange(of: input.files) { _, files in if !files.isEmpty && empty { app.composing = true } }
-        .animation(reduce || !empty ? nil : .easeOut(duration: 0.12), value: empty)
+        .onChange(of: input.files) { _, files in if !files.isEmpty && isLanding { app.composing = true } }
+        .animation(reduce ? nil : .easeOut(duration: 0.22), value: isLanding)
         .sheet(
             item: $picker,
             onDismiss: {
-                if app.composing || !empty { focus = true }
+                if app.composing || !isLanding { focus = true }
             }
         ) { route in ContextPicker(source: route.source, updates: route.updates) }
         .onChange(of: app.chatID) { _, _ in routing = false }
         .onChange(of: app.draft) { previous, newValue in
             if previous.isEmpty && !newValue.isEmpty {
-                if empty { app.composing = true }
+                if isLanding { app.composing = true }
                 focus = true
             }
         }
@@ -145,6 +166,7 @@ struct Conversation: View {
     }
 
     private func fold() {
+        if voiceVisible { app.voice.stop() }
         focus = false
         app.composing = false
         nearPrompt = false
@@ -156,14 +178,36 @@ struct Conversation: View {
             let wide = min(715, size.width - 92)
             let narrow = min(328, size.width * 0.39)
             let dreaming = app.firstRunning
-            let expanded = app.composing && !dreaming
+            let expanded = (app.composing || voiceVisible) && !dreaming
+            // Match the center and radius of Aurora's focused ring in the Metal backdrop.
+            let ringY = size.height / 2 - min(152, size.height * 0.207)
+            let radius = min(60, size.height * 0.077)
             ZStack {
                 AuroraBackdrop(stream: stream, editing: expanded, count: app.draft.count, dreaming: dreaming, dismiss: fold)
                     .allowsHitTesting(!dreaming)
                     .frame(width: size.width, height: size.height)
                 if !dreaming {
+                if voiceVisible {
+                    VoiceLandingEmblem(voice: app.voice)
+                        .frame(width: radius, height: radius)
+                        .position(x: size.width / 2, y: ringY)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
                 VStack(spacing: 0) {
-                    if !expanded {
+                    if voiceVisible {
+                        // Yield space to a growing text draft or attachments in a short window.
+                        Color.clear.frame(maxHeight: ringY + radius * 1.65).allowsHitTesting(false)
+                        VStack(spacing: 6) {
+                            welcome
+                            Text(voiceSubtitle)
+                                .font(.system(size: 15, weight: .medium, design: .rounded))
+                                .foregroundStyle(.secondary)
+                                .contentTransition(reduce ? .identity : .opacity)
+                        }
+                        .padding(.bottom, 24).allowsHitTesting(false)
+                        .transition(.opacity)
+                    } else if !expanded {
                         welcome
                             .padding(.bottom, 25)
                             .transition(.opacity.combined(with: .scale(scale: 0.93)))
@@ -187,14 +231,16 @@ struct Conversation: View {
                             idlePrompt.background(ChatLandingKeys(app: app)).transition(.opacity)
                         }
                     }.frame(width: expanded ? wide : narrow).tourTarget(.chat).zIndex(5)
-                    if expanded {
+                    if expanded && !voiceVisible {
                         suggestions.padding(.top, 18)
                             .transition(.opacity.combined(with: .offset(y: -6)))
                     }
                 }
                 .zIndex(expanded ? 5 : 0)
-                .offset(y: expanded ? min(99, size.height * 0.136) : size.height * 0.012)
+                .frame(height: voiceVisible ? size.height - 20 : nil, alignment: .top)
+                .offset(y: voiceVisible ? 0 : expanded ? min(99, size.height * 0.136) : size.height * 0.012)
                 .animation(reduce ? nil : .spring(duration: 0.6, bounce: 0.07), value: expanded)
+                .animation(reduce ? nil : .smooth(duration: 0.32), value: voiceVisible)
                 }
                 let fallback = CGPoint(
                     x: (size.width - wide) / 2 + 74,
@@ -212,6 +258,19 @@ struct Conversation: View {
             }.frame(width: size.width, height: size.height)
                 .coordinateSpace(name: "conversationCanvas")
                 .clipped()
+        }
+    }
+
+    private var voiceSubtitle: String {
+        switch app.voice.phase {
+        case .idle, .connecting: return app.t("准备开始语音对话", "Getting ready for voice chat")
+        case .listening:
+            return app.voice.muted ? app.t("麦克风已静音", "Microphone muted")
+                : app.t("Jarvis 正在聆听", "Jarvis is listening")
+        case .thinking: return app.t("Jarvis 正在思考", "Jarvis is thinking")
+        case .speaking: return app.t("Jarvis 正在回答", "Jarvis is speaking")
+        case .interrupted: return app.t("请继续", "Go ahead")
+        case .error: return app.t("可以重试，或用文字继续", "Try again or continue by typing")
         }
     }
 
@@ -244,62 +303,66 @@ struct Conversation: View {
     private var idlePrompt: some View {
         let dark = scheme == .dark
         let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
-        return Button(action: begin) {
-            HStack(spacing: 11) {
-                Image(systemName: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [
-                                dark
-                                    ? Color(red: 0.75, green: 0.93, blue: 1)
-                                    : Color(red: 0.31, green: 0.63, blue: 0.80),
-                                dark
-                                    ? Color(red: 0.78, green: 0.65, blue: 1)
-                                    : Color(red: 0.37, green: 0.52, blue: 0.75),
-                            ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                    .symbolEffect(.bounce, value: nearPrompt)
-                Text(app.draft.isEmpty ? hint : app.draft)
-                    .font(.system(size: 15.5, weight: .regular))
-                    .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
-                    .lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 8)
-                Text("⌘ L")
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
-                    .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
-            }
-            .padding(.leading, 19).padding(.trailing, 15).frame(height: 54)
-            .background {
-                Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
-                    .glassEffect(.regular.interactive(), in: Capsule())
-                    .overlay(
-                        Capsule().strokeBorder(
+        return HStack(spacing: 10) {
+            Button(action: begin) {
+                HStack(spacing: 11) {
+                    Image(systemName: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(
                             LinearGradient(
                                 colors: [
-                                    .white.opacity(dark ? 0.36 : 0.94), .primary.opacity(0.075),
                                     dark
-                                        ? .purple.opacity(nearPrompt ? 0.47 : 0.14)
-                                        : Color(red: 0.52, green: 0.68, blue: 0.82).opacity(nearPrompt ? 0.40 : 0.22),
-                                ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                                        ? Color(red: 0.75, green: 0.93, blue: 1)
+                                        : Color(red: 0.31, green: 0.63, blue: 0.80),
+                                    dark
+                                        ? Color(red: 0.78, green: 0.65, blue: 1)
+                                        : Color(red: 0.37, green: 0.52, blue: 0.75),
+                                ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
+                        .symbolEffect(.bounce, value: nearPrompt)
+                    Text(app.draft.isEmpty ? hint : app.draft)
+                        .font(.system(size: 15.5, weight: .regular))
+                        .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
+                        .lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Text("⌘ L")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
+                }
+                .padding(.leading, 19).frame(height: 54).contentShape(Rectangle())
             }
-            .contentShape(Capsule())
-            .shadow(
-                color: dark
-                    ? .indigo.opacity(nearPrompt ? 0.28 : 0.09)
-                    : Color(red: 0.39, green: 0.53, blue: 0.66).opacity(nearPrompt ? 0.18 : 0.08),
-                radius: nearPrompt ? 25 : 17, y: 6
-            )
-            .shadow(color: .black.opacity(dark ? 0.14 : 0.04), radius: 7, y: 2)
-            .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
+            .buttonStyle(.plain)
+            .accessibilityLabel(app.t("展开输入框", "Expand composer"))
+            .keyboardShortcut(app.section != .jarvis || app.activeChat == nil ? nil : KeyboardShortcut("l", modifiers: .command))
+            .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
+            VoiceIdleQuickPill(onToggleVoice: toggleVoice)
+                .disabled(busyHere).padding(.trailing, 10)
         }
-        .buttonStyle(.plain)
+        .background {
+            Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(dark ? 0.36 : 0.94), .primary.opacity(0.075),
+                                dark
+                                    ? .purple.opacity(nearPrompt ? 0.47 : 0.14)
+                                    : Color(red: 0.52, green: 0.68, blue: 0.82).opacity(nearPrompt ? 0.40 : 0.22),
+                            ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        }
+        .contentShape(Capsule())
+        .shadow(
+            color: dark
+                ? .indigo.opacity(nearPrompt ? 0.28 : 0.09)
+                : Color(red: 0.39, green: 0.53, blue: 0.66).opacity(nearPrompt ? 0.18 : 0.08),
+            radius: nearPrompt ? 25 : 17, y: 6
+        )
+        .shadow(color: .black.opacity(dark ? 0.14 : 0.04), radius: 7, y: 2)
+        .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
         .onHover { nearPrompt = $0 }
         .animation(reduce ? nil : .smooth(duration: 0.23), value: nearPrompt)
-
-        .accessibilityLabel(app.t("展开输入框", "Expand composer"))
-        .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
     }
 
     private var suggestions: some View {
@@ -396,12 +459,12 @@ struct Conversation: View {
                     picker = ContextRoute(updates: appCount > 0 && app.chosen.isEmpty && app.draft.isEmpty)
                 } label: {
                     HStack(spacing: 5) {
-                        GatheringBook(animate: empty && app.composing && appCount > 0)
+                        GatheringBook(animate: isLanding && app.composing && appCount > 0)
                             .onGeometryChange(for: CGPoint.self) { proxy in
                                 let r = proxy.frame(in: .named("conversationCanvas"))
                                 return CGPoint(x: r.midX, y: r.midY)
                             } action: { point in
-                                if empty && app.composing && !routing { stream.bookCenter = point }
+                                if isLanding && app.composing && !routing { stream.bookCenter = point }
                             }
                         Text(
                             app.chosen.isEmpty
@@ -438,7 +501,7 @@ struct Conversation: View {
                     HomeAccessPicker()
                 }
                 WorkModelMenu(work: input, en: app.english, compact: true)
-                    .disabled(busy)
+                    .disabled(busyHere)
             }
             if busy && !routing && app.pending == app.chatID {
                 if ready {
@@ -454,22 +517,24 @@ struct Conversation: View {
                 }
                 .buttonStyle(.plain).help(app.t("停止", "Stop"))
             } else {
-                Button {
-                    submit()
-                } label: {
-                    Image(systemName: routing ? "arrow.up.right" : "arrow.up").font(
-                        .system(size: 17, weight: .semibold)
-                    )
-                    .foregroundStyle(ready ? Color(white: scheme == .dark ? 0.14 : 1) : Color.primary.opacity(0.45))
-                    .frame(
-                        width: 34, height: 34
-                    )
-                    .background(Color.primary.opacity(ready ? 0.94 : 0.09), in: Circle())
-                }.buttonStyle(.plain).disabled(!ready).help(app.t("发送", "Send"))
+                VoiceComposerActionButton(ready: ready, routing: routing, busy: busyHere || input.pendingTransfers > 0,
+                                          active: app.voice.active, hasDraft: hasDraft, onSend: submit, onToggleVoice: toggleVoice)
             }
         }
     }
     var composer: some View {
+        VStack(spacing: 4) {
+            if voiceVisible {
+                VoiceRibbonBar(voice: app.voice, onRetry: toggleVoice)
+                    .padding(.horizontal, 6)
+                    .voiceRibbonTransition(reduce: reduce)
+            }
+            editor
+        }
+        .animation(reduce ? nil : .spring(duration: 0.42, bounce: 0.12), value: voiceVisible)
+    }
+
+    private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !routing && !app.upNext.isEmpty { HomeQueue() }
             tokens
@@ -488,11 +553,11 @@ struct Conversation: View {
                 work: input, text: $app.draft, focused: $focus, en: app.english, submit: submit, alternate: submit,
                 prompt: composerPrompt
             )
-            .id(input.address).padding(.horizontal, 6).padding(.trailing, empty ? 27 : 0).zIndex(6)
+            .environment(\.homeEditorParked, app.section != .jarvis).id(input.address).padding(.horizontal, 6).padding(.trailing, isLanding ? 27 : 0).zIndex(6)
             actions
         }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 14)
             .overlay(alignment: .topTrailing) {
-                if empty {
+                if isLanding {
                     ToolGlyph("chevron.down", app.t("收起输入框 · Esc", "Collapse composer · Esc"), action: fold)
                         .foregroundStyle(.secondary).padding(.trailing, 9).padding(.top, 8)
                 }
@@ -511,7 +576,7 @@ struct Conversation: View {
             .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
             .animation(.easeInOut(duration: 0.18), value: focus)
             .padding(.horizontal, 6).padding(.top, 6)
-            .onTapGesture { if !empty || app.composing { focus = true } }
+            .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
     }
     private func handoff() {
         let destination = WorkSession.shared
@@ -539,6 +604,8 @@ struct Conversation: View {
             handoff()
             return
         }
+        // A typed turn takes over the same log. Voice has no text queue to drain.
+        if voiceVisible { app.voice.stop() }
         if busy { app.enqueueHome(); return }
         let raw = app.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let (name, rest) = ChatCommand.parts(raw), input.catalog.contains(where: { $0.id == name && !$0.skill }) {
@@ -619,16 +686,54 @@ struct Conversation: View {
         }
         app.send(records: memory.records)
     }
+    @Environment(\.scenePhase) private var transcriptPhase
+    @Environment(\.homeTranscripts) private var transcripts
+    @ViewBuilder var history: some View {
+        let log = app.activeChat
+        let transcript = HomeTranscript(chat: app.chatID)
+        if let transcripts, let log, log.archivedAt == nil {
+            HomeTranscriptHost(chat: log.id, pool: transcripts, app: app, visible: app.section == .jarvis, traits: .init(scheme: scheme, locale: app.locale, phase: transcriptPhase, activity: activity), content: AnyView(
+                transcript.environmentObject(app).environmentObject(memory)
+                    .environment(\.colorScheme, scheme).environment(\.locale,app.locale)
+                    .environment(\.scenePhase,transcriptPhase).environment(\.controlActiveState,activity)
+            ))
+        } else { transcript }
+    }
+}
+
+private struct HomeReceiptTail: View {
+    @EnvironmentObject private var app: JarvisStore
+    let chat: UUID?
+    var body: some View {
+        let front = app.section == .jarvis && app.mode == .chat && app.chatID == chat && !app.firstRunning
+        Color.clear.frame(height:1).replyTail(front ? chat.map { .home($0) } : nil) { [weak store = app] in
+            guard let store else { return false }
+            return store.chatID == chat && store.section == .jarvis && store.mode == .chat && !store.firstRunning
+        }
+    }
+}
+
+private struct HomeTranscript: View {
+    @EnvironmentObject private var app: JarvisStore
+    let chat: UUID?
+    private var voiceHere: Bool { app.voice.active && app.chatID == chat && app.voice.activeChatID == chat }
     @State private var window = TranscriptWindow()
     @State private var paging=false
-    var history: some View {
-        let entries = app.activeChat?.entries ?? []
+    @State private var visibleHeight: CGFloat = 640
+    var body: some View {
+        let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
         let projects=WorkHistory.shared.chatProjects
-        let chat = app.chatID
-        let offset = window.start(entries, in: chat, text: \.text)
+        let waiting = app.pending != nil && app.pending == chat && app.chatID == chat &&
+            app.section == .jarvis && app.mode == .chat && !app.firstRunning && !voiceHere
+        let showLive = waiting || voiceHere
+        let liveFrame = voiceHere ? app.voice.liveChat : (waiting ? app.liveChat : nil)
+        let transcript = voiceHere ? app.voice.liveUserTranscript : ""
+        let revision = entries.count &* 100000 &+ (showLive ? liveFrame?.version ?? 0 : 0)
+            &+ transcript.hashValue
+        let offset = window.homeStart(entries, in: chat, viewport:visibleHeight)
         return ScrollViewReader { proxy in
             ScrollView {
-                TranscriptStack(count:entries.count-offset,spacing:22) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     if offset > 0 {
                         OlderMessages(offset:offset,en:app.english,autoLoad:paging) {
                             window.show(offset-TranscriptWindow.batch,in:chat)
@@ -638,30 +743,34 @@ struct Conversation: View {
                     }
                     ForEach(entries[offset...]) { item in
                         ChatEntryView(item: item,quote:{ text in
-                            guard app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
+                            guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
                             let author = item.user ? app.t("我","You") : "Jarvis"
                             app.draft = TranscriptQuote.draft(app.draft,replyingTo:text,by:author,english:app.english)
                             app.composing = true
-                            focus = true
-                            input.requestFocus()
+                            app.chatInput.requestFocus()
                         }).findRow(.message(item.id))
                             .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
-                    HomeIncomingMessages(chat:app.chatID)
-                    if busy && app.pending == app.chatID {
-                        if let frame = app.liveChat {
-                            ChatLiveReply(frame: frame, en: app.english).findRow(.live)
+                    HomeIncomingMessages(chat:chat)
+                    if !transcript.isEmpty {
+                        VoiceLiveUserBubble(text: transcript)
+                    }
+                    if showLive {
+                        if let frame = liveFrame {
+                            ChatLiveReply(frame: frame, en: app.english, voice: voiceHere).findRow(.live)
                                 .environment(\.chatProjectRoots,entries.last?.scope == HomeAccess.full.rawValue ? projects : [])
-                            if let team = app.liveTeam {
+                            if !voiceHere, let team = app.liveTeam {
                                 WorkRunGroup(journal:team,en:app.english,driver:app.guideDriver)
                             }
-                        } else if let since = app.waitingForWork {
+                        } else if voiceHere, !app.voice.liveAssistantText.isEmpty {
+                            StreamText(text: app.voice.liveAssistantText, english: app.english).equatable().findRow(.live)
+                        } else if waiting, let since = app.waitingForWork {
                             HStack {
                                 ProgressView().controlSize(.small)
                                 Text(app.t("已派发，正在等待 Work 返回结果…","Dispatched. Waiting for Work to return results…"))
                                 Text(since,style:.timer).monospacedDigit()
                             }.foregroundStyle(.secondary)
-                        } else {
+                        } else if waiting {
                             HStack {
                                 Prism(moving: true, engaged: true).frame(width: 28, height: 28)
                                 Text(
@@ -671,9 +780,18 @@ struct Conversation: View {
                             }
                         }
                     }
-                    Color.clear.frame(height: 1).id("end").replyTail(app.chatID.map { .home($0) })
-                }.padding(14).environment(\.chatMediaRoot,app.chatInput.folder)
+                    HomeReceiptTail(chat:chat).id("end")
+                }.padding(14).environment(\.chatMediaRoot,app.transcriptFolder)
             }.scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: CGSize.self) { g in
+                    .init(width:g.contentSize.height, height:g.containerSize.height)
+                } action: { _, sizes in
+                    if sizes.height > 0, abs(visibleHeight - sizes.height) > 24 { visibleHeight = sizes.height }
+                    // Fill a taller window even when an estimate for wrapped text overshoots.
+                    if offset > 0, sizes.width > 0, sizes.width < sizes.height + 44, !paging, app.chatID == chat {
+                        window.show(offset - TranscriptWindow.batch, in: chat)
+                    }
+                }
                 .onScrollPhaseChange { _,phase in
                     paging = phase == .interacting || phase == .decelerating
                     if paging && window.session != chat { window.show(offset,in:chat) }
@@ -681,23 +799,22 @@ struct Conversation: View {
                 .modifier(
                     WorkScrollFollow(
                         proxy: proxy, target: "end",
-                        revision: (app.activeChat?.entries.count ?? 0) * 100000
-                            + (app.pending == app.chatID ? app.liveChat?.version ?? 0 : 0), en: app.english,
+                        revision: revision, en: app.english,
                         destination: chat.map(ReplyDestination.home),
                         prepareJump: { id in
                             if let index = entries.firstIndex(where:{$0.id == id}), index < offset {
                                 window.show(index-2,in:chat)
                             }
                         }))
-                .modifier(TranscriptFindPanel(scope:.home(app.chatID),english:app.english,
-                    returnFocus:{ input.requestFocus() }, sources:{
-                        var rows = (app.activeChat?.entries ?? []).map { TranscriptFind.Source(.message($0.id),$0.text) }
-                        if busy, app.pending == app.chatID, let frame=app.liveChat, !frame.text.isEmpty {
+                .modifier(TranscriptFindPanel(scope:.home(chat),english:app.english,
+                    returnFocus:{ if app.chatID == chat { app.chatInput.requestFocus() } }, sources:{
+                        var rows = entries.map { TranscriptFind.Source(.message($0.id),$0.text) }
+                        if showLive, let frame=liveFrame, !frame.text.isEmpty {
                             rows.append(.init(.live,frame.text))
                         }
                         return rows
                     }))
-        }.id(app.chatID)
+        }.id(chat)
     }
 }
 
@@ -739,8 +856,8 @@ struct ChatEntryView: View {
                 }
                 WorkReply(source: item.text, english: app.english).equatable().id(item.id)
                     .environment(\.transcriptQuote,quote)
-                    .environment(\.chatMediaRoot,app.chatInput.folder)
-                if let folder=app.chatInput.folder, item.text.contains("](") || item.text.contains("`") || item.text.contains("/") {
+                    .environment(\.chatMediaRoot,app.transcriptFolder)
+                if let folder=app.transcriptFolder, item.text.contains("](") || item.text.contains("`") || item.text.contains("/") {
                     TranscriptFiles(source:item.text,root:folder,english:app.english)
                 }
             }
@@ -771,6 +888,15 @@ struct ChatEntryView: View {
                     Text(app.t("回放验收", "Replay test")).font(.caption).foregroundStyle(.indigo)
                 }
                 Text(item.time, style: .time).foregroundStyle(.tertiary).font(.caption)
+                if item.voice == true {
+                    Image(systemName: "waveform").font(.caption).foregroundStyle(.secondary)
+                        .accessibilityLabel(app.t("语音消息", "Voice message"))
+                }
+                if item.interrupted == true {
+                    Text(app.t("已打断", "Interrupted")).font(.caption).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.primary.opacity(0.06), in: Capsule())
+                }
                 if item.contextCount > 0 {
                     Label(String(item.contextCount), systemImage: "square.stack.3d.up").font(.caption)
                         .foregroundStyle(.secondary)
@@ -893,7 +1019,7 @@ struct ContextPicker: View {
                     dismiss()
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width: 540, height: 490).onAppear { picks = app.chosen }
+        }.padding(24).sheetBounds(width: 540, height: 490).sheetTint(app.accent).onAppear { picks = app.chosen }
     }
 }
 

@@ -222,7 +222,7 @@ struct FirstDreamPanel: View {
             case .sources: sources
             case .confirm: confirmation
             }
-        }.frame(width: 510, alignment: .leading).padding(26)
+        }.frame(width: 510, alignment: .leading).padding(26).sheetTint(app.accent)
             .task(id: refreshID) { await refresh() }
             .onChange(of: stage) { _, _ in refreshID = UUID() }
             .onChange(of: permissions.complete, initial: true) { _, complete in

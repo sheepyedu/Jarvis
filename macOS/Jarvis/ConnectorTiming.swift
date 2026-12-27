@@ -15,7 +15,7 @@ struct ConnectorTiming: Codable, Equatable, Sendable {
     static let path = "jarvis/timing-v1.json"
     static let cloud = Set(["gmail", "imap", "notion", "calendar", "zoom"])
     static let batch = Set([
-        "usage", "messages", "whatsapp", "browser", "feishu", "github", "codex", "orca", "antigravity", "claude",
+        "usage", "messages", "whatsapp", "browser", "feishu", "github", "codex", "codex-remote", "orca", "antigravity", "claude",
     ])
     static func anyDue(_ ids: [String], root: URL, at date: Date) -> Bool {
         let names = ids.flatMap { $0 == "local_agents" ? ["claude", "orca", "antigravity"] : [$0] }

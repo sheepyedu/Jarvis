@@ -28,6 +28,9 @@ struct WorkLaunch: Identifiable, Codable {
     var targetID: String?
     var attachmentIDs: [String]?
     var pairedTarget: Bool?
+    var remoteServerID: String?
+    var remoteDirectory: String?
+    var memberID: String?
     var agent: WorkAgent? { WorkAgent(rawValue: provider) }
 
     // Keep the user's original task for display and idempotency. Only the
@@ -74,6 +77,13 @@ struct WorkLaunch: Identifiable, Codable {
             "memory_sources": memoryScope?.sources.sorted() ?? [],
             "round": round, "status": status.rawValue, "started_at": started.ISO8601Format(),
         ]
+        if let remoteServerID {
+            out["host"] = "remote:" + remoteServerID
+            out["directory"] = remoteDirectory ?? "~"
+            out["transport"] = "ssh"
+            if failure == "unconfirmed_after_restart" { out["status"] = "unverifiable"; out["liveness"] = "unverifiable" }
+        }
+        if let memberID { out["target_id"] = memberID; out["jarvis_id"] = memberID }
         if let targetID {
             out["target_id"] = targetID
             out["access"] = pairedTarget == true ? "receiver_controlled" : "external"
@@ -122,17 +132,28 @@ extension WorkSession {
             launches.append(item)
         }
     }
-    func dispatch(_ item: WorkLaunch, english: Bool, settled: @escaping @MainActor (UUID) -> Void) -> Bool {
+    func dispatch(_ item: WorkLaunch, english: Bool, member: WorkSession? = nil, settled: @escaping @MainActor (UUID) -> Void) -> Bool {
         guard let agent = item.agent else { return false }
         guard let app = memoryApp, item.profile == WorkLaunch.profileID(app.home) else { return false }
-        let worker = WorkSession(defaults: defaults, execute: execute)
-        worker.update(agent: agent, directory: item.directory)
-        worker.memoryApp = memoryApp
-        worker.changeMemory(item.memoryScope ?? .init(mode: .off))
-        worker.address = item.id
-        worker.surface = .chat
-        worker.coordinator = self
-        worker.job = item
+        let worker = member ?? WorkSession(defaults: defaults, execute: execute)
+        if let member {
+            guard member.memoryApp === app, member.node.actorID == item.memberID, member.homeThread == nil,
+                  member.surface != .desktop, !member.active, member.followUps.isEmpty, member.inbox.isEmpty,
+                  member.job == nil, member.agent == agent, member.memoryScope == item.memoryScope,
+                  member.folder == item.directory, member.remoteServerID == item.remoteServerID else { return false }
+        } else {
+            worker.update(agent: agent, directory: item.directory)
+            worker.memoryApp = memoryApp
+            if let server = item.remoteServerID {
+                guard let profile = RemoteHostStore.shared.profile(server),
+                      worker.selectHost(profile,directory:item.remoteDirectory) === worker else { return false }
+            }
+            worker.changeMemory(item.memoryScope ?? .init(mode: .off))
+            worker.address = item.id
+            worker.surface = .chat
+            worker.coordinator = self
+            worker.job = item
+        }
         guard worker.access.rawValue == item.level else { return false }
         // Do not let a background dispatch inherit the manual editor's working context.
         // The worker owns one CLI call and can be cancelled independently.
@@ -165,11 +186,10 @@ extension WorkSession {
             }
             self.launches[index] = launch
             // Detach before consuming any follow-ups in the normal chat queue.
-            child.job = nil
-            child.coordinator = nil
+            if member == nil { child.job = nil; child.coordinator = nil }
             if let app = self.memoryApp {
                 self.storeDispatch(launch,app:app)
-                WorkHistory.shared.remember(child, dispatch: launch)
+                WorkHistory.shared.remember(child, dispatch: member == nil ? launch : nil)
             }
             settled(id)
         }
@@ -177,7 +197,7 @@ extension WorkSession {
         workers[id] = worker
         launches.append(item)
         storeDispatch(item,app:app)
-        WorkHistory.shared.remember(worker, dispatch: item)
+        WorkHistory.shared.remember(worker, dispatch: member == nil ? item : nil)
         while launches.count > 64,
             let index = launches.firstIndex(where: { $0.status != .running && $0.parent != item.parent })
         {
@@ -211,7 +231,7 @@ extension WorkSession {
         for item in launches where item.matches(home, chat: id) && item.status == .running { cancelLaunch(item.id) }
         launches.removeAll { $0.matches(home, chat: id) }
     }
-    func dispatchAccess(_ provider: WorkAgent) -> WorkAccess { levels[provider] ?? .full }
+    func dispatchAccess(_ provider: WorkAgent) -> WorkAccess { levels[provider] ?? (provider == .dsh ? .restricted : .full) }
 }
 
 /// One Home request owns its parallel Work calls, receipt queue and follow-up allowance.
@@ -276,7 +296,7 @@ extension WorkSession {
             return ["status":"ready","target":target.info,"message_sent":false]
         }
         guard attemptedCreation.insert(key).inserted else { return blocked("creation_unconfirmed_check_desktop") }
-        if provider == .codex || provider == .antigravity {
+        if provider == .codex || provider.usesACP {
             let binding=DesktopChannel(provider,folder:app.projectRoot)
             NativeDestinations.shared.bind(binding)
             createdDesktop[key]=binding.id
@@ -315,14 +335,18 @@ extension WorkSession {
     var hasWork: Bool { !tickets.isEmpty }
     var policyValid: Bool { policy == session.policyRevision && !abandoned }
     func accepts(_ app: JarvisStore) -> Bool {
-        guard policyValid, app.home == home, app.pending == chat, app.homeAccess == .full,
+        let spokenCallback = app.voice.workCallbacks.owns(self)
+        guard policyValid, app.home == home, app.isChatPending(chat) || spokenCallback, app.homeAccess == .full,
             app.account?.signedIn != false, !app.storageProblem,
             let thread = app.desk.chats.first(where: { $0.id == chat })
         else { return false }
+        if spokenCallback {
+            return app.effectiveHomeAccess == .full && thread.entries.contains { $0.user && $0.id == question }
+        }
         return thread.entries.last(where: { $0.user && $0.guidance != true })?.id == question
     }
 
-    private func blocked(_ reason: String) -> Object { ["status": "blocked", "error": reason] }
+    func blocked(_ reason: String) -> Object { ["status": "blocked", "error": reason] }
     private func valid(_ text: String, limit: Int) -> Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !text.utf8.contains(0)
             && text.unicodeScalars.count <= limit
@@ -330,6 +354,10 @@ extension WorkSession {
     private func present(_ item: WorkLaunch, offset: Int) -> Object {
         var result = item.page(offset: offset)
         if item.status == .running {
+            if let child = session.workers[item.id], child.remoteServerID != nil {
+                result["liveness"] = child.remoteLiveness.rawValue
+                if child.remoteLiveness == .unverifiable { result["status"] = "unverifiable" }
+            }
             result["callback"] = "automatic_after_current_turn"
         } else {
             observed.insert(item.id)
@@ -337,7 +365,7 @@ extension WorkSession {
         return result
     }
 
-    func invoke(_ tool: String, arguments: Object, app: JarvisStore) throws -> Object {
+    func invoke(_ tool: String, arguments: Object, app: JarvisStore, member: WorkSession? = nil) throws -> Object {
         guard accepts(app) else { return blocked("request_inactive") }
         try AssistantChannel.validate(tool, arguments)
         let visible = session.launches.filter {
@@ -357,7 +385,12 @@ extension WorkSession {
         }
         let target = arguments["target_id"] as? String
         let binding = target.flatMap { NativeDestinations.shared.targets[$0] }
-        if target != nil {
+        if let member {
+            var keys: Set<String> = ["target_id","task","request_id"]
+            if member.remoteServerID != nil && arguments["memory_scope"] as? String == "off" { keys.insert("memory_scope") }
+            guard target == member.node.actorID, round == 1 || member.remoteServerID != nil,
+                  Set(arguments.keys).isSubset(of:keys) else { return blocked("invalid_team_target") }
+        } else if target != nil {
             guard binding?.available == true, round == 1,
                 Set(arguments.keys).isSubset(
                     of: binding?.paired == nil
@@ -366,23 +399,43 @@ extension WorkSession {
             else { return blocked("native_target_unavailable_or_outside_scope") }
         }
         guard tool == "work_send", let input = arguments["task"] as? String,
-            let agent = binding?.provider ?? WorkAgent(rawValue: (arguments["agent"] as? String) ?? defaultAgent.rawValue)
+            let agent = member?.agent ?? binding?.provider ?? WorkAgent(rawValue: (arguments["agent"] as? String) ?? defaultAgent.rawValue)
         else { return blocked("invalid_arguments") }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard valid(text, limit: 16000) else { return blocked("invalid_task") }
         let token = arguments["request_id"] as? String
         if let token, !valid(token, limit: 128) { return blocked("invalid_request_id") }
         let path = arguments["directory"] as? String
-        if let path, !path.hasPrefix("/") || !valid(path, limit: 4096) { return blocked("invalid_directory") }
-        let directory =
-            (path.map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL } ?? defaultDirectory
-            ?? app.projectRoot).resolvingSymlinksInPath()
-        var folder: ObjCBool = false
-        guard directory.isFileURL, FileManager.default.fileExists(atPath: directory.path, isDirectory: &folder),
-            folder.boolValue
-        else { return blocked("invalid_directory") }
+        let host = member?.remoteServerID ?? arguments["host"] as? String ?? "local"
+        let server = host.hasPrefix("remote:") ? String(host.dropFirst(7)) : host
+        var remote: RemoteServerProfile?
+        let directory: URL
+        var remotePath: String?
+        if server != "local" {
+            guard WorkAgent.remoteCases.contains(agent) else {return blocked("remote_provider_unavailable")}
+            guard binding == nil, let profile = RemoteHostStore.shared.profile(server),
+                  profile.sshEnabled, profile.allowWorkChat, profile.serverInstanceID != nil || profile.hostKeyFingerprint != nil,
+                  profile.contact != .refused, member == nil || profile.allowCollaboration else { return blocked("remote_unavailable") }
+            // Initial requests are clamped to off. Follow-ups cannot widen that grant.
+            guard arguments["memory_sources"] == nil, member?.memoryGrant == nil,
+                  member == nil || member?.memoryScope.mode == .off,
+                  round == 1 || arguments["memory_scope"] == nil || arguments["memory_scope"] as? String == "off"
+            else { return blocked("outside_memory_grant") }
+            let chosen = member?.remoteDirectory ?? path ?? profile.defaultWorkDir
+            guard RemoteServerProfile.validPath(chosen), arguments["attachment_ids"] == nil else { return blocked("invalid_remote_directory_or_files") }
+            remote = profile; remotePath = chosen
+            directory = WorkSession.remoteMarker(server,chosen)
+        } else {
+            if let path, !path.hasPrefix("/") || !valid(path, limit:4096) { return blocked("invalid_directory") }
+            directory = member?.folder ?? (path.map { URL(fileURLWithPath:$0,isDirectory:true).standardizedFileURL }
+                ?? defaultDirectory ?? app.projectRoot).resolvingSymlinksInPath()
+            var folder: ObjCBool = false
+            guard directory.isFileURL, FileManager.default.fileExists(atPath:directory.path,isDirectory:&folder),folder.boolValue
+            else { return blocked("invalid_directory") }
+        }
+        let scope = remote != nil ? WorkMemoryScope(mode:.off) : member?.memoryScope
         guard
-            let memory = WorkMemoryScope(
+            let memory = scope ?? WorkMemoryScope(
                 arguments: target == nil || binding?.paired != nil ? arguments : ["memory_scope": "off"],
                 enabled: WorkMemoryGrant.enabled)
         else {
@@ -418,18 +471,22 @@ extension WorkSession {
                 arguments["follow_up_agents"] == nil || arguments["follow_up_agents"] is [String]
             else { return blocked("invalid_agent_plan") }
             plannedAgents = planned.union([agent])
+        } else if member != nil && remote != nil {
+            guard memory.mode == .off else { return blocked("outside_memory_grant") }
         } else {
             guard arguments["follow_up_agents"] == nil, initialScopes[directory]?.contains(agent) == true
             else { return blocked("outside_initial_plan") }
             guard memoryBounds[directory]?[agent]?.contains(where: { $0.contains(memory) }) == true
             else { return blocked("outside_memory_grant") }
         }
-        let launch = WorkLaunch(
+        var launch = WorkLaunch(
             id: UUID(), parent: id, chat: chat, profile: WorkLaunch.profileID(home), question: question, round: round,
             request: token, signature: signature, provider: agent.rawValue, directory: directory,
-            level: session.dispatchAccess(agent).rawValue, text: text, memoryScope: memory, targetID: target,
+            level: (member?.access ?? session.dispatchAccess(agent)).rawValue, text: text, memoryScope: memory, targetID: target,
             attachmentIDs: refs, pairedTarget: binding?.paired != nil)
-        guard session.dispatch(launch, english: app.english, settled: { [weak self] id in self?.settled(id) }) else {
+        launch.remoteServerID = remote?.id; launch.remoteDirectory = remotePath; launch.memberID = member?.node.actorID
+        if member != nil { launch.targetID = nil }
+        guard session.dispatch(launch, english: app.english, member:member, settled: { [weak self] id in self?.settled(id) }) else {
             return blocked("work_unavailable")
         }
         if round == 1 && target == nil {
@@ -444,17 +501,18 @@ extension WorkSession {
 
     func document(_ args: Object, app: JarvisStore) async throws -> Object {
         guard accepts(app), let action = args["action"] as? String,
-            ["list", "read", "update", "ack"].contains(action)
+            ["list", "read", "update", "ack","create"].contains(action)
         else { return blocked("request_inactive") }
         let owner = JarvisNode(id: chat, remote: "")
         try await owner.register(provider: "jarvis", title: "Home · " + String(chat.uuidString.prefix(8)))
         var packet = args
         packet.removeValue(forKey: "action")
         let request = packet.removeValue(forKey: "request_id") as? String
-        if ["update", "ack"].contains(action) && request == nil { return blocked("missing_request_id") }
+        if action == "create", packet["team"] as? String == nil || packet["title"] as? String == nil { return blocked("team_and_title_required") }
+        if ["create","update", "ack"].contains(action) && request == nil { return blocked("missing_request_id") }
         if action == "read" { packet["pageBytes"] = 12000 }
         guard accepts(app), !Task.isCancelled else { return blocked("request_inactive") }
-        let result = try await owner.call("doc." + action, packet, request: request ?? UUID().uuidString)
+        let result = try await owner.call("doc." + action, packet, request: request ?? UUID().uuidString,host:action == "create")
         guard accepts(app) else { return blocked("request_inactive") }
         return result
     }

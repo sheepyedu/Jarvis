@@ -117,20 +117,9 @@ struct SidebarEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: "sidebar.left").font(.system(size: 20, weight: .medium))
-                    .frame(width: 42, height: 42).background(
-                        .primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 13))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(app.t("编辑侧边栏", "Edit sidebar")).font(.system(size: 19, weight: .semibold))
-                    Text(
-                        app.t(
-                            "拖动手柄或点箭头排序。移除入口会保留数据。", "Drag a handle or use the arrows. Hiding a link keeps your data."
-                        )
-                    )
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            SheetHeading(app.t("编辑侧边栏", "Edit sidebar"), "sidebar.left", tone: app.accent,
+                         detail: app.t("拖动手柄或点箭头排序。移除入口会保留数据。",
+                                       "Drag a handle or use the arrows. Hiding a link keeps your data."))
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     section(app.t("在侧边栏中", "In sidebar"), links: draft.visible)
@@ -151,7 +140,7 @@ struct SidebarEditor: View {
                 }
                 .buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 448, height: 555)
+        }.padding(22).sheetBounds(width: 448, height: 555).sheetTint(app.accent)
             .animation(reduce ? nil : .smooth(duration: 0.18), value: draft)
     }
 

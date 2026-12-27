@@ -46,8 +46,12 @@ struct WorkRunGroup: View {
                         Image(systemName: folded ? "chevron.right" : "chevron.down").font(.caption2)
                         Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(.indigo)
                         Text(en ? "Agents" : "智能体协作").fontWeight(.semibold)
-                        Text("\(journal.children.count)").monospacedDigit().foregroundStyle(.secondary)
-                        if active > 0 { Text(en ? "\(active) running" : "\(active) 个进行中").foregroundStyle(.indigo) }
+                        if active > 0 {
+                            let count = "\(active)/\(journal.children.count)"
+                            Text(en ? "\(count) running" : "\(count) 进行中").monospacedDigit().foregroundStyle(.indigo)
+                        } else {
+                            Text("\(journal.children.count)").monospacedDigit().foregroundStyle(.secondary)
+                        }
                     }
                 }.buttonStyle(.plain)
                 Spacer()
@@ -99,7 +103,8 @@ struct WorkRunPanel: View {
     @State private var notice = ""
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        let current = journal.members.first { $0.id == (selection ?? initial) } ?? journal.primary
+        let currentID = journal.memberID(selection ?? initial)
+        let current = journal.members.first { $0.id == currentID } ?? journal.primary
         VStack(spacing: 0) {
             HStack {
                 Label(en ? "Activity" : "执行记录", systemImage: "point.3.connected.trianglepath.dotted").font(
@@ -140,7 +145,7 @@ struct WorkRunPanel: View {
                 Divider()
                 if let member = current { detail(member).id(member.id) }
             }
-        }.frame(width: 786, height: 530)
+        }.frame(width: 786, height: 530).sheetTint(.indigo)
     }
     private func detail(_ item: WorkJournal.Member) -> some View {
         VStack(alignment: .leading, spacing: 12) {

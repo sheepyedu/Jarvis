@@ -15,6 +15,9 @@ enum WorkLoginScope {
                 allowed.append("ANTHROPIC_BASE_URL")
             }
             allowed += ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
+        case "dsh":
+            allowed = ["DEEPSEEK_API_KEY"]
+            if env["DSH_HOME"]?.hasPrefix("/") == true {allowed.append("DSH_HOME")}
         case "agy": allowed = ["GEMINI_CLI_HOME"]
         default: break
         }
@@ -102,6 +105,7 @@ enum WorkLoginScope {
         guard let account = accounts[agent] else {
             return checking ? (en ? "Checking…" : "正在检测…") : (en ? "Check login" : "检查登录")
         }
+        if agent == .dsh, let plan=account.plan { return (en ? "DSH profile · " : "本地配置 · ") + plan }
         if account.inheritedAPI { return en ? "API key available · untested" : "已有 API Key · 待验证" }
         switch account.signedIn {
         case true: return account.apiLogin ? "API Key" : (en ? "Signed in" : "已登录")

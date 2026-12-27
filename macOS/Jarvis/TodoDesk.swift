@@ -224,45 +224,96 @@ private struct TodoWorkspace: View {
 struct TodoEditor: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.dismiss) var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @FocusState private var writing: Bool
+    @State private var failed = false
+    @State private var fallbackDate: Date?
     @State var item: JournalTodo
+    private var title: String { item.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var valid: Bool { !title.isEmpty && title.count <= 1600 }
+    private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? .pink : app.accent }
     private func save() {
-        let title=item.text.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard !title.isEmpty else{return}
-        item.text=String(title.prefix(1600))
-        app.persist(item)
-        app.flash(app.t("已保存到待办","Saved to to-dos"))
+        guard valid else { return }
+        var saved = item
+        saved.text = title
+        guard app.persist(saved) else { failed = true; return }
+        app.flash(app.t("已保存到待办", "Saved to to-dos"))
         dismiss()
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text(app.t("待办详情", "To-do details")).font(.title2.bold())
-            TextField(app.t("需要做什么？", "What needs doing?"), text: $item.text, axis: .vertical)
-                .textFieldStyle(.roundedBorder).lineLimit(3...8).controlSize(.large).chatReturn {save()}
-            Toggle(app.t("标为重要", "Mark as important"), isOn: $item.priority)
-            Picker(app.t("任务类型", "Area"), selection: $item.taskDomain) {
-                ForEach(TopicArea.allCases, id: \.self) { area in Text(area.label(app.english)).tag(area.stored) }
-            }.pickerStyle(.segmented)
-            Toggle(
-                app.t("设置截止时间", "Set due date"),
-                isOn: Binding(
-                    get: { item.due != nil }, set: { item.due = $0 ? Date().addingTimeInterval(3600) : nil }))
-            if item.due != nil {
-                DatePicker(
-                    app.t("截止时间", "Due"), selection: Binding(get: { item.due ?? Date() }, set: { item.due = $0 }))
-            }
+        VStack(alignment: .leading, spacing: 15) {
             HStack {
+                SheetHeading(app.t("待办详情", "To-do details"), "checkmark.circle.fill", tone: tint)
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(app.t("保存", "Save")) {
-                    save()
+                if item.privateTaskID != nil {
+                    Label(app.t("私密", "Private"), systemImage: "lock.fill").foregroundStyle(.secondary)
                 }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField(app.t("需要做什么？", "What needs doing?"), text: $item.text, axis: .vertical)
+                        .textFieldStyle(.plain).lineLimit(3...6)
+                        .font(.system(size: 16, weight: .medium)).focused($writing)
+                        .sheetInset().accessibilityLabel(app.t("待办内容", "To-do"))
+                        .chatReturn { save() }
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack {
+                            Label(app.t("任务类型", "Area"), systemImage: "square.grid.2x2")
+                            Spacer()
+                            Picker(app.t("任务类型", "Area"), selection: $item.taskDomain) {
+                                ForEach(TopicArea.allCases, id: \.self) { area in
+                                    Text(area.label(app.english)).tag(area.stored)
+                                }
+                            }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                        }
+                        Divider()
+                        Toggle(isOn: $item.priority) {
+                            HStack {
+                                Label(app.t("标为重要", "Mark as important"), systemImage: item.priority ? "flag.fill" : "flag")
+                                    .foregroundStyle(item.priority ? Color.orange : Color.primary)
+                                Spacer()
+                            }
+                        }
+                        Divider()
+                        Toggle(isOn: Binding(
+                            get: { item.due != nil },
+                            set: { on in
+                                if let due = item.due { fallbackDate = due }
+                                item.due = on ? fallbackDate ?? Date().addingTimeInterval(3600) : nil
+                            }
+                        )) {
+                            HStack {
+                                Label(app.t("设置截止时间", "Set due date"), systemImage: "calendar")
+                                Spacer()
+                            }
+                        }
+                        if item.due != nil {
+                            DatePicker(app.t("截止时间", "Due"),
+                                       selection: Binding(get: { item.due ?? Date() }, set: { item.due = $0 }))
+                                .datePickerStyle(.field).frame(maxWidth: .infinity, alignment: .trailing)
+                                .transition(reduced ? .identity : .opacity.combined(with: .move(edge: .top)))
+                        }
+                    }.toggleStyle(.switch).sheetInset()
+                }.padding(2)
+            }.scrollBounceBehavior(.basedOnSize)
+            .animation(reduced ? nil : .smooth(duration: 0.2), value: item.due != nil)
+            HStack(spacing: 10) {
+                if failed {
+                    SheetNote(app.t("保存失败，请检查权限后重试。", "Couldn’t save. Check permissions and try again."), warning: true)
+                } else if title.count > 1600 {
+                    SheetNote(app.t("请精简至 1,600 字以内。", "Limit the text to 1,600 characters."), warning: true)
+                }
+                Spacer(minLength: 0)
+                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.t("保存", "Save")) { save() }
                     #if JARVIS_TODO_WINDOW_TEST
                     .windowTarget("save")
                     #endif
-                    .keyboardShortcut(.defaultAction).disabled(
-                    item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }.padding(25).frame(width: 446)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!valid)
+            }.sheetControls()
+        }
+        .padding(22).sheetBounds(width: 488, height: 424).sheetTint(tint)
+        .onAppear { writing = true }
     }
 }
 

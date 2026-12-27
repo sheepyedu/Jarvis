@@ -40,14 +40,16 @@ BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gma
                 "imap jarvis just-press-record messages notion orca tencent-meeting "
                 "usage whatsapp x zoom").split())
 EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
-              "linear ms-teams slack wechat-export").split())
+              "linear ms-teams slack wechat-export wecom").split())
 
 
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
     required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
-                     "Connector/modules/jarvis_connectors/x/legacy_origin.txt"))
+                     "Connector/modules/jarvis_connectors/x/legacy_origin.txt",
+                     "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",
+                     "Connector/modules/jarvis_connectors/wecom/__init__.py"))
     for tag in ("en", "zh-Hans"):
         for key in BUILTINS:
             for audience in ("human", "agent"):
@@ -70,7 +72,11 @@ def audit_resources(root):
         raise ValueError("missing connector resources: " + ", ".join(missing))
     if (root / "Connector/modules/jarvis_connectors/x/extension").exists():
         raise ValueError("legacy extension should not be distributed")
-    print("PASS 20 bundled guides, 8 additional sources, both languages, standalone readers and illustrations")
+    helper = root / "Connector/wecom/wecom-cli"
+    if not os.access(helper, os.X_OK) or hashlib.sha256(helper.read_bytes()).hexdigest() != "9cf61b1cae96dc4eb27d83321bcdad7c02fa56f94dc22b1789dbdddfe33f6d86":
+        raise ValueError("WeCom helper missing, not executable, or wrong version")
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", helper],check=True)
+    print(f"PASS {len(BUILTINS)} bundled guides, {len(EXTRAS)} additional sources, both languages, standalone readers and illustrations")
 
 
 def audit(app):
@@ -120,7 +126,7 @@ def audit(app):
             and path != runtime / "dependencies/certifi/cacert.pem"
         ):
             failures.append((path.name, "unexpected PEM"))
-        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12"):
+        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12", "wecom-cli"):
             binaries.append(path)
     if failures:
         raise ValueError(failures)

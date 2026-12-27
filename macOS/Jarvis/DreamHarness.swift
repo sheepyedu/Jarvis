@@ -14,6 +14,11 @@ struct DreamRow: Codable, Sendable {
     var frozen:Bool? = nil
     var archivedInto:String? = nil
     var paired:Bool? = nil
+    // Optional metadata for delta review. Never infer a version from a positional ID.
+    var version: String? = nil
+    var due: Date? = nil
+    var isOpen: Bool? = nil
+    var aliases: [String]? = nil
 }
 
 struct DreamTrace: Codable, Sendable {
@@ -27,10 +32,14 @@ struct DreamTrace: Codable, Sendable {
     var elapsed: Double?
     var cachedTokens: Int?
     var effort: String?
+    var providerOutcome: String?
+    var receiptOutcome: String?
     mutating func add(_ other: Self) {
         addCosts(of:other)
         audit = other.audit ?? audit
         effort = other.effort ?? effort
+        providerOutcome = other.providerOutcome ?? providerOutcome
+        receiptOutcome = other.receiptOutcome ?? receiptOutcome
     }
     mutating func addCosts(of other:Self) {
         tools += other.tools
@@ -64,6 +73,82 @@ enum DreamHarness {
         FileManager.default.temporaryDirectory.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
     }
+
+    private static let stagedName = "staged-actions.json"
+
+    // The host owns the pointer. The MCP child can only write in its private job directory.
+    // A host crash leaves the last atomic snapshot there. On normal exit the host packs
+    // that snapshot into the ticket's existing .progress file before removing the directory.
+    private struct DeltaProgress: Codable {
+        let context: String
+        var directory: UUID?
+        var snapshot: Data?
+
+        func read() -> Data? {
+            if let directory,
+               let bytes = try? LocalConnector.read(folder(directory).appendingPathComponent(stagedName),
+                                                     max: 16 * 1024 * 1024) { return bytes }
+            return snapshot
+        }
+    }
+
+    private static func resumeDelta(_ url: URL, id: UUID, contract: DreamCompletion.Contract,
+                                    corpus: Data, index: DreamDeltaIndex) throws -> DeltaProgress {
+        let context = DreamCompletion.digest(try data([
+            contract.key, contract.stage?.rawValue ?? "", DreamCompletion.digest(corpus),
+            index.digest,
+            DreamCompletion.digest(try data((contract.deltaRefs ?? []).sorted()))
+        ]))
+        if let bytes = try? LocalConnector.read(url, max: 24 * 1024 * 1024),
+           let prior = try? JSONDecoder().decode(DeltaProgress.self, from: bytes), prior.context == context,
+           let staged = prior.read() {
+            try staged.write(to: folder(id).appendingPathComponent(stagedName), options: .atomic)
+        }
+        let marker = DeltaProgress(context: context, directory: id)
+        try data(marker).write(to: url, options: .atomic)
+        return marker
+    }
+
+    private static func references(_ exposed: [String: String], read: Set<String>) -> [DreamRow] {
+        exposed.compactMap { key, ref in
+            read.contains(ref) ? DreamRow(id: key, collection: "event", label: "", body: "", ref: ref) : nil
+        }
+    }
+
+    @MainActor private static func saveActions(_ changes: DreamActions, contract: DreamCompletion.Contract,
+                                              audit: DreamAudit, exposed: [String: String], to url: URL) throws {
+        var copy = changes
+        var state = try copy.call("dream_changes", args: [:], contract: contract, corpus: [])
+        var compact = audit
+        compact.steps = nil
+        let read = Set(compact.readEvents)
+        state["audit"] = try JSONSerialization.jsonObject(with: data(compact))
+        state["exposed"] = exposed.filter { read.contains($0.value) }
+        state["key"] = contract.key
+        let bytes = try JSONSerialization.data(withJSONObject: state, options: [.sortedKeys])
+        guard bytes.count <= 16 * 1024 * 1024 else { throw DreamInspector.Rejection("Stage too large. Submit or discard pending changes.") }
+        try bytes.write(to: url, options: .atomic)
+    }
+
+    @MainActor private static func restoreActions(_ url: URL, contract: DreamCompletion.Contract, corpus: [DreamRow],
+                                                 changes: inout DreamActions, inspector: inout DreamInspector,
+                                                 exposed: inout [String: String]) throws {
+        let bytes = try LocalConnector.read(url, max: 16 * 1024 * 1024)
+        guard let state = try JSONSerialization.jsonObject(with: bytes) as? Object,
+              state["key"] as? String == contract.key, let audit = state["audit"] as? Object,
+              let ids = state["exposed"] as? [String: String], let pending = state["pending"] as? [Object]
+        else { throw DreamCompletion.Problem.invalid_receipt }
+        let log = try JSONDecoder().decode(DreamAudit.self, from: JSONSerialization.data(withJSONObject: audit))
+        let snapshot = corpus + references(ids, read: Set(log.readEvents))
+        for item in pending {
+            guard let name = item["tool"] as? String, JarvisMCP.writes.contains(name),
+                  let args = item["arguments"] as? Object else { throw DreamCompletion.Problem.invalid_receipt }
+            _ = try changes.call(name, args: args, contract: contract, corpus: snapshot)
+        }
+        inspector.restore(log)
+        exposed = ids
+    }
+
     @MainActor static func runIfRequested() {
         guard CommandLine.arguments.dropFirst().first == "--dream-mcp" else { return }
         guard CommandLine.arguments.count == 3, let id = UUID(uuidString: CommandLine.arguments[2]) else { exit(64) }
@@ -82,6 +167,18 @@ enum DreamHarness {
         }
         var plan=contract?.plan
         let indexed = contract?.indexed == true
+        let delta = contract?.deltaMode == true
+        let started = ContinuousClock.now
+        func deadlineNotice() -> String? {
+            guard delta, let seconds = contract?.softDeadlineSeconds, seconds >= 0,
+                  started.duration(to: .now) >= .seconds(seconds) else { return nil }
+            return "已达到软截止时间（\(seconds / 60) 分钟），请尽快完成当前核对、整理重复与合并，并调用 dream_complete 提交本轮结果。"
+        }
+        if delta {
+            guard !indexed, plan == nil, contract?.kind == .organize, contract?.stage != nil else { exit(65) }
+            // Only evidence read from the delta index may authorize a mutation.
+            corpus.removeAll { $0.collection == "event" }
+        }
         let revising = contract?.inherited != nil
         var exposed = contract?.inherited ?? [:]
         exposed.merge(contract?.previousIDs ?? [:]){_,b in b}
@@ -91,6 +188,10 @@ enum DreamHarness {
             staging=loaded
         }
         var availableTools = (contract?.kind == .report && corpus.isEmpty) ? [] : definitions(stage:contract?.stage,corpus:corpus)
+        if delta {
+            availableTools.removeAll { DreamDeltaReader.toolNames.contains($0["name"] as? String ?? "") }
+            availableTools += DreamDeltaReader.tools()
+        }
         if indexed {
             availableTools.removeAll { $0["name"] as? String == "timeline_search" }
             availableTools += FirstDreamReader.tools(revising:revising) + FirstDreamStaging.tools
@@ -122,8 +223,19 @@ enum DreamHarness {
             decisions.rows=stored
         }
         let required=Set(plan?.review==true ? plan!.written:[])
-        var inspector=DreamInspector(stage:contract?.stage,corpus:corpus,reviewIDs:required)
-        if let prior=contract?.prior {inspector.restore(prior)}
+        var inspector = DreamInspector(stage: contract?.stage, corpus: corpus, reviewIDs: required,
+            deltaMode: delta, deltaRefs: Set(contract?.deltaRefs ?? []),
+            verifiedCardVersions: contract?.verifiedCardVersions ?? [:])
+        let stagedURL = path.appendingPathComponent(stagedName)
+        if delta, let contract {
+            exposed = [:]
+            if FileManager.default.fileExists(atPath: stagedURL.path) {
+                do {
+                    try restoreActions(stagedURL, contract: contract, corpus: corpus,
+                                       changes: &changes, inspector: &inspector, exposed: &exposed)
+                } catch { exit(65) }
+            }
+        } else if let prior=contract?.prior {inspector.restore(prior)}
         while let line = readLine() {
             autoreleasepool {
                 let requestBytes=Data(line.utf8)
@@ -166,14 +278,20 @@ enum DreamHarness {
                                 throw DreamInspector.Rejection("Tool unavailable in this stage. Check tools/list.")
                             }
                             var snapshot=corpus
-                            if indexed {
-                                let read=Set(inspector.receipt.readEvents).union(contract.inherited?.values.map{$0} ?? [])
-                                snapshot += exposed.filter{read.contains($0.value)}.map{DreamRow(id:$0.key,collection:"event",label:"",body:"",ref:$0.value)}
+                            if indexed || delta {
+                                var read = Set(inspector.receipt.readEvents)
+                                if indexed { read.formUnion(contract.inherited?.values.map { $0 } ?? []) }
+                                snapshot += references(exposed, read: read)
                             }
                             guard !FileManager.default.fileExists(atPath:path.appendingPathComponent("submitted.json").path) else {
                                 throw DreamInspector.Rejection("This turn was already submitted. No further changes are accepted.")
                             }
-                            value=try changes.call(name,args:args,contract:contract,corpus:snapshot)
+                            var next = changes
+                            value = try next.call(name, args: args, contract: contract, corpus: snapshot)
+                            if delta && (name != "dream_changes" || !args.isEmpty) {
+                                try saveActions(next, contract: contract, audit: inspector.receipt, exposed: exposed, to: stagedURL)
+                            }
+                            changes = next
                         } else if let active=plan,name=="memory_decide",active.review {
                             guard let action=p["arguments"] as? Object,let entries=action["decisions"] as? [Object] else{
                                 throw DreamInspector.Rejection("Use decisions with left, right, action and reason. Include body for merge.")
@@ -231,7 +349,7 @@ enum DreamHarness {
                             var submission=p
                             if JarvisMCP.supported(contract),let input=p["arguments"] as? Object {
                                 // Report indices in the caller's own list, before appending staged changes.
-                                if !indexed {try JarvisMCP.explainInvalidFields(input,stage:contract.stage,corpus:corpus)}
+                                if !indexed && !delta {try JarvisMCP.explainInvalidFields(input,stage:contract.stage,corpus:corpus)}
                                 submission["arguments"]=try changes.combine(input)
                             }
                             if indexed {
@@ -278,15 +396,22 @@ enum DreamHarness {
                                 try inspector.validate(submission["arguments"] as? Object ?? [:],corpus:corpus)
                                 try data(inspector.receipt).write(to:path.appendingPathComponent("audit.json"),options:.atomic)
                             }
-                            let fetched=Set(inspector.receipt.readEvents).union(contract.inherited?.values.map{$0} ?? [])
-                            let references = exposed.filter{fetched.contains($0.value)}.map {
-                                DreamRow(id:$0.key,collection:"event",label:"",body:"",ref:$0.value)
-                            }
-                            value = try DreamCompletion.submit(submission, to: path, contract: contract, corpus: corpus + references)
+                            var fetched = Set(inspector.receipt.readEvents)
+                            if !delta { fetched.formUnion(contract.inherited?.values.map { $0 } ?? []) }
+                            value = try DreamCompletion.submit(submission, to: path, contract: contract,
+                                corpus: corpus + references(exposed, read: fetched))
                         } else {
                             let args = (p["arguments"] as? Object ?? [:]).filter { !($0.value is NSNull) }
                             let method = name=="evidence_get" && indexed && (args["radius"] != nil || args["scope"] != nil) ? "timeline_context":name
-                            if indexed && ["timeline_search","timeline_context","timeline_overview","evidence_get"].contains(method) {
+                            if delta && DreamDeltaReader.toolNames.contains(method) {
+                                let file = path.resolvingSymlinksInPath().appendingPathComponent(DreamDeltaIndex.filename)
+                                value = try DreamDeltaReader.query(file: file, method: method, args: args)
+                                if method != "timeline_overview" {
+                                    for row in value["items"] as? [Object] ?? [] {
+                                        if let id = row["id"] as? String, let ref = row["ref"] as? String { exposed[id] = ref }
+                                    }
+                                }
+                            } else if indexed && ["timeline_search","timeline_context","timeline_overview","evidence_get"].contains(method) {
                                 let file = path.resolvingSymlinksInPath().appendingPathComponent(FirstDreamIndex.filename)
                                 value = try FirstDreamReader.query(file:file,method:method,args:args)
                                 for row in value["items"] as? [Object] ?? [] {
@@ -306,7 +431,7 @@ enum DreamHarness {
                                 value = try search(corpus, p)
                             }
                             inspector.observe(p["name"] as? String ?? "",args:p["arguments"] as? Object ?? [:],result:value)
-                            if indexed && name=="timeline_search",let last=inspector.lastStep {
+                            if (indexed || delta) && name=="timeline_search",let last=inspector.lastStep {
                                 if last.returned==0 {
                                     value["hint"]="No matches. Try fewer filters or queries with synonyms. Use timeline_overview for valid sources and topics."
                                 } else if (last.priorResults ?? 0)==last.returned {
@@ -326,6 +451,7 @@ enum DreamHarness {
                             }
                             try data(inspector.receipt).write(to:path.appendingPathComponent("audit.json"),options:.atomic)
                         }
+                        if let notice = deadlineNotice() { value["soft_deadline_notice"] = notice }
                         guard JSONSerialization.isValidJSONObject(value) else {throw DreamInspector.Rejection("Unable to encode this page. Request a smaller result.")}
                         let encoded = try JSONSerialization.data(withJSONObject: value)
                         reply["result"] =
@@ -343,16 +469,11 @@ enum DreamHarness {
                         if contract?.stage != nil {
                             try? data(inspector.receipt).write(to:path.appendingPathComponent("audit.json"),options:.atomic)
                         }
-                        reply["result"] =
-                            [
-                                "content": [
-                                    [
-                                        "type": "text",
-                                        "text":
-                                            detail ?? Self.tip(safe, args:p["arguments"] as? Object ?? [:], live:plan != nil),
-                                    ]
-                                ], "isError": true,
-                            ] as Object
+                        var message = detail ?? Self.tip(safe, args:p["arguments"] as? Object ?? [:], live:plan != nil)
+                        if let notice = deadlineNotice() {
+                            message = (try? json(["error": message, "soft_deadline_notice": notice])) ?? message
+                        }
+                        reply["result"] = ["content": [["type": "text", "text": message]], "isError": true] as Object
                     }
                 default: reply["error"] = ["code": -32601, "message": "Method not found"] as Object
                 }
@@ -527,16 +648,34 @@ enum DreamHarness {
         return ["items": out]
     }
 
-    static func run(_ prompt: String, corpus: [DreamRow], contract: DreamCompletion.Contract? = nil, deepReview:Bool = false, discovery:FirstDreamRound? = nil,carry:FirstDreamCarry?=nil,carryFile:URL?=nil) async throws
+    static func run(_ prompt: String, corpus: [DreamRow], contract: DreamCompletion.Contract? = nil,
+                    deepReview: Bool = false, discovery: FirstDreamRound? = nil, carry: FirstDreamCarry? = nil,
+                    carryFile: URL? = nil, deltaIndex: DreamDeltaIndex? = nil) async throws
         -> Reply
     {
         guard prompt.utf8.count < DreamPromptBudget.hardLimit, let binary = Bundle.main.executableURL else { throw WorkIssue.tooLarge }
+        let delta = contract?.deltaMode == true
+        guard delta == (deltaIndex != nil), !delta || (discovery == nil && contract?.indexed != true
+            && contract?.plan == nil && contract?.kind == .organize && contract?.stage != nil)
+        else { throw DreamCompletion.Problem.task_changed }
+        let outgoing: String
+        if let hooks = ModelInputHooks(.dream, .codex) {
+            do { outgoing = try await hooks.apply(prompt, limit: DreamPromptBudget.hardLimit - 1) }
+            catch WorkIssue.tooLarge { throw ModelInputHooks.Blocked() }
+        } else { outgoing = prompt }
+        let prompt = outgoing
         let id = UUID()
         let fm = FileManager.default
         let dir = folder(id)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: dir) }
-        defer {if let carry,let carryFile {carry.capture(from:dir,to:carryFile)}}
+        var progress: DeltaProgress?
+        defer {
+            if let progress, let carryFile, let snapshot = progress.read() {
+                let saved = DeltaProgress(context: progress.context, snapshot: snapshot)
+                try? data(saved).write(to: carryFile, options: .atomic)
+            } else if !delta, let carry, let carryFile { carry.capture(from: dir, to: carryFile) }
+        }
         if let stage=carry?.stage {try stage.write(to:dir.appendingPathComponent("staged.json"),options:.atomic)}
         if let decisions=carry?.decisions {try decisions.write(to:dir.appendingPathComponent("decisions.json"),options:.atomic)}
         if let log=carry?.audit {try data(log).write(to:dir.appendingPathComponent("audit.json"),options:.atomic)}
@@ -555,9 +694,19 @@ enum DreamHarness {
                                     attributes:[.posixPermissions:0o400]) else {throw MemoryTools.Issue.unavailable}
             }
         }
-        var inventory=corpus
+        var inventory = delta ? corpus.filter { $0.collection != "event" } : corpus
         if let writer=discovery?.writer {inventory+=await writer.catalog}
         let bytes = try data(inventory)
+        if let deltaIndex, let contract {
+            let file = dir.appendingPathComponent(DreamDeltaIndex.filename)
+            let properties = try deltaIndex.file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard properties.isRegularFile == true, properties.isSymbolicLink != true else { throw MemoryTools.Issue.unavailable }
+            try fm.copyItem(at: deltaIndex.file, to: file)
+            try fm.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+            if let carryFile {
+                progress = try resumeDelta(carryFile, id: id, contract: contract, corpus: bytes, index: deltaIndex)
+            }
+        }
         guard bytes.count <= 128 * 1024 * 1024,
             fm.createFile(
                 atPath: dir.appendingPathComponent("corpus.json").path, contents: bytes,
@@ -589,15 +738,19 @@ enum DreamHarness {
         let payload: Data
         do {
             if let activity=discovery?.activity {await activity.begin(dir.appendingPathComponent("audit.json"),attempt:contract?.attempt ?? 1,prior:carry?.audit)}
-            // A whole-history pass may outlive the legacy 13-minute page deadline.
+            // Delta deadlines are advisory. Explicit cancellation still stops the child.
+            let timeout: Double? = delta ? nil : (discovery == nil ? 780 : 2400)
             payload = try await withTaskCancellationHandler(operation:{try await WorkBridge.invoke("codex", args, at: dir, input: prompt + "\n",
-                timeout:discovery == nil ? 780:2400,assistantProvider:true,compactToolLog:discovery != nil)},onCancel:{watcher?.cancel()})
+                timeout:timeout,assistantProvider:true,compactToolLog:delta || discovery != nil)},onCancel:{watcher?.cancel()})
         } catch WorkIssue.contentRestricted { throw WorkIssue.contentRestricted } catch WorkIssue.authorization {
             throw WorkIssue.authorization
         } catch {
             try Task.checkCancellation()
-            if let contract, let receipt = try? DreamCompletion.receive(dir, contract) {
+            if let contract, fm.fileExists(atPath: dir.appendingPathComponent("submitted.json").path) {
+                let receipt = try DreamCompletion.receive(dir, contract)
                 var saved=makeTrace()
+                saved.providerOutcome = (error as? WorkIssue) == .failed ? "provider_failed" : "interrupted"
+                saved.receiptOutcome = "recovered"
                 saved.tools=[DreamCompletion.name]
                 return Reply(text:receipt.text,trace:saved)
             }
@@ -605,8 +758,9 @@ enum DreamHarness {
                 if issue == .launch || issue == .notInstalled { throw DreamInterruption.startup }
                 if issue == .timeout { throw DreamInterruption.offline }
             }
-            if contract != nil, let issue = error as? WorkIssue, [.failed, .noAnswer].contains(issue) {
-                throw DreamCompletion.Problem.missing_receipt
+            if contract != nil, let issue = error as? WorkIssue {
+                if issue == .failed { throw DreamCompletion.Problem.provider_failed }
+                if issue == .noAnswer { throw DreamCompletion.Problem.missing_receipt }
             }
             throw error
         }
@@ -631,6 +785,8 @@ enum DreamHarness {
         if let contract {
             do {
                 let receipt = try DreamCompletion.receive(dir, contract)
+                trace.providerOutcome = "completed"
+                trace.receiptOutcome = "verified"
                 return Reply(text: receipt.text, trace: trace)
             } catch DreamCompletion.Problem.missing_receipt {
                 if let cause = DreamInterruption.detect(payload) { throw cause }

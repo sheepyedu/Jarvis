@@ -51,6 +51,11 @@ final class PeopleFlowInput {
 struct PeopleFlow: View {
     let dark: Bool
     let input: PeopleFlowInput
+    var managedVisibility = false
+    @EnvironmentObject private var app: JarvisStore
+    private var foreground: Bool {
+        !managedVisibility || (app.section == .memory && app.memoryCategory == .people)
+    }
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.controlActiveState) private var activity
     @Environment(\.scenePhase) private var scene
@@ -59,7 +64,7 @@ struct PeopleFlow: View {
         #if JARVIS_PREVIEW
             PeopleFlowBackdrop(dark: dark, time: 1.2, waves: [])
         #else
-            let paused = reduce || activity == .inactive || scene != .active
+            let paused = !foreground || reduce || activity == .inactive || scene != .active
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { frame in
                 let time = frame.date.timeIntervalSinceReferenceDate
                 PeopleFlowBackdrop(dark: dark, time: reduce ? 1.2 : time, waves: reduce ? [] : input.waves)

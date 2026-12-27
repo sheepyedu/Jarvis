@@ -206,6 +206,9 @@ extension DispatchChecks {
             session.update(agent: agent, directory: area)
             session.access = agent == .codex ? .workspace : .restricted
         }
+        // The dispatch must leave the selected provider alone, regardless of enum order.
+        session.update(agent: .claude, directory: area)
+        precondition(session.agent == .claude)
         session.lines = [WorkLine(mine: true, text: "UNRELATED CONTEXT")]
         func create() -> WorkChain {
             WorkChain(chat: origin.id, question: origin.entries[0].id, app: app, session: session)
@@ -308,10 +311,14 @@ extension DispatchChecks {
             app.assistantLibrary = library
             let work = WorkSession.shared
             work.update(agent: .codex, directory: area)
+            let hooks = JarvisHookRegistry.shared
+            hooks.setTesting([.chatStarted, .chatFinished, .chatBeforeSend])
+            defer { hooks.setTesting([]); hooks.clearCounts() }
             for question in [
                 "FLOW_TEST", "FLOW_TEST_NO_REPLY", "FLOW_TEST_FAIL", "FLOW_TEST_CANCEL", "FLOW_TEST_CANCEL_REVOKE",
                 "FLOW_TEST_CANCEL_DELETE",
             ] {
+                hooks.clearCounts()
                 app.openChat()
                 app.draft = question
                 app.homeAccess = .full
@@ -350,6 +357,10 @@ extension DispatchChecks {
                 precondition(result?.entries.last?.text == marker, question)
                 precondition(result?.entries.filter { $0.user }.count == 1)
                 if marker == "CHAIN_DONE" {
+                    // The two callbacks have distinct model turns under one Home request.
+                    let counts = hooks.counts
+                    precondition(counts[.chatStarted]?.hits == 1 && counts[.chatFinished]?.hits == 1)
+                    precondition((counts[.chatBeforeSend]?.hits ?? 0) >= 3)
                     let jobs = work.launches.filter { $0.chat == id }
                     precondition(jobs.map(\.provider) == ["codex", "claude", "antigravity"])
                     precondition(jobs.map(\.round) == [1, 1, 2])

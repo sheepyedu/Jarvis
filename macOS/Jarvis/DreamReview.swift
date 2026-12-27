@@ -136,6 +136,9 @@ struct DreamInspector {
     typealias Object = [String: Any]
     let stage: DreamStage?
     let required: Set<String>
+    private let deltaMode: Bool
+    private let deltaRefs: Set<String>
+    private let cardVersions: [String: String]
     private var read = Set<String>()
     private var cards = Set<String>()
     private var events = Set<String>()
@@ -147,7 +150,88 @@ struct DreamInspector {
     private var firstRequest = [Data: Int]()
     private let started = Date()
     init(stage: DreamStage?, corpus: [DreamRow], reviewIDs:Set<String>=[]) {
+        self.init(stage: stage, corpus: corpus, reviewIDs: reviewIDs, deltaMode: false)
+    }
+
+    static func cardVersion(_ row: DreamRow) -> String {
+        if let version = row.version, !version.isEmpty { return version }
+        guard let bytes = try? DreamHarness.data(row) else { return "" }
+        return DreamCompletion.digest(bytes)
+    }
+
+    // Match across the full library, including aliases. Non-identical keys with
+    // a nonzero score share at least one word or bigram (see MemoryMatch.Key).
+    private static func duplicateCandidates(_ rows: [DreamRow]) -> Set<String> {
+        var result = Set<String>()
+        var buckets = [String: [Int]]()
+        var keys = [(String, MemoryMatch.Key)]()
+        for row in rows {
+            let domain = row.collection == "todo" ? "tasks" : (row.source ?? "")
+            for title in [row.label] + (row.aliases ?? []) {
+                let key = MemoryMatch.Key(title)
+                guard key.compact.count >= 2 else { continue }
+                let tokens = key.words.union(key.pairs).union(["=" + key.compact])
+                var compared = Set<Int>()
+                for token in tokens {
+                    let bucket = domain + "/" + token
+                    for i in buckets[bucket] ?? [] where compared.insert(i).inserted {
+                        let (other, otherKey) = keys[i]
+                        if other != row.id && (!result.contains(row.id) || !result.contains(other))
+                            && key.score(otherKey) >= 75 {
+                            result.insert(row.id)
+                            result.insert(other)
+                        }
+                    }
+                    buckets[bucket, default: []].append(keys.count)
+                }
+                keys.append((row.id, key))
+            }
+        }
+        return result
+    }
+
+    private static func needsAttention(_ row: DreamRow, horizon: Date) -> Bool {
+        guard row.frozen != true, row.archivedInto == nil, row.isOpen != false else { return false }
+        if row.collection == "todo" {
+            return row.isOpen ?? (row.body != "done" && !row.body.hasPrefix("done "))
+        }
+        guard row.source == "tasks" else { return false }
+        if let due = row.due { return due <= horizon }
+        // Older DreamPass snapshots encode the deadline in the metadata prefix.
+        guard let field = row.body.split(separator: " ").first(where: { $0.hasPrefix("due=") }) else { return false }
+        let value = String(field.dropFirst(4))
+        if let date = try? Date(value, strategy: .iso8601) { return date <= horizon }
+        return value.count == 10 && value <= DreamHistory.stamp(horizon)
+    }
+
+    init(stage: DreamStage?, corpus: [DreamRow], reviewIDs: Set<String> = [], deltaMode: Bool,
+         deltaRefs: Set<String> = [], verifiedCardVersions: [String: String] = [:]) {
         self.stage = stage
+        self.deltaMode = deltaMode
+        self.deltaRefs = deltaRefs
+        if deltaMode {
+            let inventory = corpus.filter { $0.collection == "memory" || $0.collection == "todo" }
+            let duplicates = Self.duplicateCandidates(inventory)
+            let horizon = Date().addingTimeInterval(48 * 3600)
+            var versions = [String: String]()
+            var focus = Set<String>()
+            for row in inventory {
+                let version = Self.cardVersion(row)
+                versions[row.id] = version
+                let refs = Set(row.citations ?? [])
+                let direct = row.collection == "memory" && !deltaRefs.isDisjoint(with: refs)
+                let changed = version.isEmpty || verifiedCardVersions[row.id] != version
+                if direct || reviewIDs.contains(row.id)
+                    || (changed && (duplicates.contains(row.id) || Self.needsAttention(row, horizon: horizon))) {
+                    focus.insert(row.id)
+                    evidenceByRecord[row.id] = refs
+                }
+            }
+            cardVersions = versions
+            required = focus
+            return
+        }
+        cardVersions = [:]
         let full = stage?.consolidates == true || stage == .audit
         let incremental = stage == .increment || stage == .late
         let inventory = corpus.filter { row in
@@ -206,6 +290,7 @@ struct DreamInspector {
     var receipt: DreamAudit {
         let proved = evidenceByRecord.compactMap { !events.isDisjoint(with: $0.value) ? $0.key : nil }
         return DreamAudit(
+            versions: deltaMode ? cardVersions.filter { cards.contains($0.key) } : nil,
             steps: steps, required: required.sorted(), read: required.intersection(read).sorted(),
             evidenced: proved.sorted(),
             rejected: rejected, calls: calls, readEvents: events.sorted(),inspectedCards:cards.isEmpty ? nil:cards.sorted())
@@ -223,7 +308,11 @@ struct DreamInspector {
             )
         }
         let rows = Dictionary(uniqueKeysWithValues: corpus.filter { $0.collection != "event" }.map { ($0.id, $0) })
-        if stage?.consolidates == true || stage == .audit {
+        if deltaMode {
+            if !deltaRefs.isEmpty && events.isDisjoint(with: deltaRefs) {
+                throw Rejection("Verify a current delta event with timeline_search or evidence_get. Complete long text before submitting.")
+            }
+        } else if stage?.consolidates == true || stage == .audit {
             let available = Set(corpus.compactMap { $0.collection == "event" ? $0.ref : nil })
             let unresolved = evidenceByRecord.filter {
                 !available.isDisjoint(with: $0.value) && events.isDisjoint(with: $0.value)
@@ -235,43 +324,58 @@ struct DreamInspector {
             }
         }
         let groups = try DreamReduction.parse(args, ids: Set(rows.keys))
-        let identities = args["identityReview"] as? [Object] ?? []
-        let frozenMembers = Set(groups.flatMap { $0.remove + [$0.keep].compactMap { $0 } }).filter {
-            rows[$0]?.frozen == true
-        }
-        let pairedMembers = Set(groups.flatMap { $0.remove }).filter { rows[$0]?.paired == true }
-        if !frozenMembers.isEmpty || !pairedMembers.isEmpty {
-            throw Rejection(
-                "Exclude frozen IDs \(frozenMembers.sorted()) from reductions. Use deferredReason for archived history. Keep task IDs with linked reminders \(pairedMembers.sorted()), never remove them. Re-submit active merges separately."
-            )
-        }
-        for pair in identities where pair["verdict"] as? String == "same" {
-            guard let a = pair["left"] as? String, let b = pair["right"] as? String,
-                let l = rows[a], let r = rows[b], l.collection == "memory", r.collection == "memory",
-                l.source == r.source, ["tasks", "projects"].contains(l.source ?? "")
-            else { continue }
-            if l.archivedInto == b || r.archivedInto == a { continue }
-            let merged = groups.contains {
-                ($0.keep == a && $0.remove.contains(b)) || ($0.keep == b && $0.remove.contains(a))
+        if deltaMode {
+            // In Dreaming 2.0, allow AI full authority over same-category merges & deletions
+            // without silent commit-time blocks. Only reject structural category mismatches here.
+            for group in groups {
+                if let keep = group.keep, let survivor = rows[keep] {
+                    let mismatch = group.remove.filter { rows[$0]?.source != survivor.source }
+                    if !mismatch.isEmpty {
+                        throw Rejection(
+                            "Cannot merge across different categories: \(keep) (\(survivor.source ?? "")) vs \(mismatch.joined(separator: ","))."
+                        )
+                    }
+                }
             }
-            let exception = (pair["deferredReason"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !merged && exception.isEmpty {
+        } else {
+            let identities = args["identityReview"] as? [Object] ?? []
+            let frozenMembers = Set(groups.flatMap { $0.remove + [$0.keep].compactMap { $0 } }).filter {
+                rows[$0]?.frozen == true
+            }
+            let pairedMembers = Set(groups.flatMap { $0.remove }).filter { rows[$0]?.paired == true }
+            if !frozenMembers.isEmpty || !pairedMembers.isEmpty {
                 throw Rejection(
-                    "same (\(a), \(b)) needs merges with keep, from, body, reason. If genuinely unsafe give a concrete deferredReason. same alone does not merge."
+                    "Exclude frozen IDs \(frozenMembers.sorted()) from reductions. Use deferredReason for archived history. Keep task IDs with linked reminders \(pairedMembers.sorted()), never remove them. Re-submit active merges separately."
                 )
             }
-        }
-        for group in groups {
-            guard let keep = group.keep, let row = rows[keep], ["projects", "tasks"].contains(row.source ?? "") else {
-                continue
+            for pair in identities where pair["verdict"] as? String == "same" {
+                guard let a = pair["left"] as? String, let b = pair["right"] as? String,
+                    let l = rows[a], let r = rows[b], l.collection == "memory", r.collection == "memory",
+                    l.source == r.source, ["tasks", "projects"].contains(l.source ?? "")
+                else { continue }
+                if l.archivedInto == b || r.archivedInto == a { continue }
+                let merged = groups.contains {
+                    ($0.keep == a && $0.remove.contains(b)) || ($0.keep == b && $0.remove.contains(a))
+                }
+                let exception = (pair["deferredReason"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !merged && exception.isEmpty {
+                    throw Rejection(
+                        "same (\(a), \(b)) needs merges with keep, from, body, reason. If genuinely unsafe give a concrete deferredReason. same alone does not merge."
+                    )
+                }
             }
-            for from in group.remove {
-                guard
-                    identities.contains(where: { p in
-                        p["verdict"] as? String == "same"
-                            && Set([p["left"] as? String, p["right"] as? String]) == Set([keep, from])
-                    })
-                else { throw Rejection("Provide a same identityReview for \(keep) and \(from) before merging.") }
+            for group in groups {
+                guard let keep = group.keep, let row = rows[keep], ["projects", "tasks"].contains(row.source ?? "") else {
+                    continue
+                }
+                for from in group.remove {
+                    guard
+                        identities.contains(where: { p in
+                            p["verdict"] as? String == "same"
+                                && Set([p["left"] as? String, p["right"] as? String]) == Set([keep, from])
+                        })
+                    else { throw Rejection("Provide a same identityReview for \(keep) and \(from) before merging.") }
+                }
             }
         }
         for edit in args["edits"] as? [Object] ?? [] {
@@ -283,7 +387,8 @@ struct DreamInspector {
             let hits = rows.values.filter { row in
                 let sibling =
                     (category == "todo" && row.source == "tasks") || (category == "tasks" && row.source == "todo")
-                return (row.source == category || sibling) && key.score(MemoryMatch.Key(row.label)) >= 75
+                let names = [row.label] + (deltaMode ? (row.aliases ?? []) : [])
+                return (row.source == category || sibling) && names.contains { key.score(MemoryMatch.Key($0)) >= 75 }
             }
             let unreviewed = hits.filter { !read.contains($0.id) }
             if !unreviewed.isEmpty {
@@ -323,7 +428,8 @@ extension DreamPass {
 extension DreamPass {
     var relatedPairs: String {
         let keys = records.keys.sorted().filter {
-            records[$0]?.category == .projects || records[$0]?.category == .tasks
+            guard let row = records[$0] else { return false }
+            return !row.isFrozen
         }
         let fingerprints = records.mapValues { row in
             ([row.title] + (row.formerNames ?? [])).prefix(8).map(MemoryMatch.Key.init)
@@ -343,7 +449,7 @@ extension DreamPass {
             if pairs.count >= 24 { break }
         }
         guard !pairs.isEmpty else { return "" }
-        return "请核查这些可能重复的编号，名称相近不代表同项，须追查来源、隐私归属和交付范围。" + pairs.joined(separator: ", ")
+        return "疑似重复卡片（请核查来源、交付范围与是否同项，确认重复的同类非人物卡请合并）：" + pairs.joined(separator: ", ")
     }
 
     func explain(_ entry: DreamEntry, reviews: [Object]) -> [DreamDecision]? {
