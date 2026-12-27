@@ -564,8 +564,8 @@ struct PersonNameEditor: View {
             }.pickerStyle(.segmented)
             Text(
                 app.t(
-                    "仅修改 Jarvis 中的名字。仍可搜索原名，联系人关联和记录保持不变。",
-                    "Only your Jarvis display name changes. Old names stay searchable and contact links are preserved."
+                    "仅修改奇异点中的名字。仍可搜索原名，联系人关联和记录保持不变。",
+                    "Only your Oddot display name changes. Old names stay searchable and contact links are preserved."
                 )
             )
             .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)

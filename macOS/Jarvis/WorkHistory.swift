@@ -450,7 +450,7 @@ struct RecentWorkRow:View {
                 if item.fromJarvis == true {
                     Prism().frame(width:16,height:16)
                     Image(systemName:"arrow.turn.down.right").font(.caption2).foregroundStyle(Aizuri.secondary)
-                        .accessibilityLabel(app.t("由 Jarvis 派发","Sent by Jarvis"))
+                        .accessibilityLabel(app.t("由奇异点派发","Sent by Oddot"))
                 } else {
                     Image(systemName:"terminal").frame(width:16).foregroundStyle(Aizuri.secondary).accessibilityLabel("Work")
                 }

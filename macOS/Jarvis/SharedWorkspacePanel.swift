@@ -629,7 +629,7 @@ struct SharedWorkspacePanel: View {
                             }
                             NativeDestinations.shared.bind(
                                 endpoint, run: run, recipient: recipient,
-                                title: member["title"] as? String ?? "Jarvis",
+                                title: member["title"] as? String ?? t("奇异点", "Oddot"),
                                 provider: WorkAgent(rawValue: member["provider"] as? String ?? "") ?? .codex)
                             notice = t(
                                 "已绑定到首页。执行权限以接收端为准。", "Linked. The receiver controls its execution permissions.")

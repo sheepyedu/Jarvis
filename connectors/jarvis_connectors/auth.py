@@ -70,7 +70,7 @@ def gmail_login(path, profile):
         timeout_seconds=480,
         prompt="select_account consent" if accounts.active else "consent",
         authorization_prompt_message=None,
-        success_message="Jarvis received the response. You can close this tab.",
+        success_message="Oddot received the response. You can close this tab.",
     )
     if not creds.refresh_token or set(creds.granted_scopes or creds.scopes) != {SCOPE}:
         raise RuntimeError("scope_or_refresh_token")
@@ -146,8 +146,11 @@ def notion_form(profile):
         def do_GET(self):
             if self.headers.get("Host") != host or self.path != path:
                 return self.send_error(404)
+            zh = self.headers.get("Accept-Language", "").lower().startswith("zh")
+            title = "奇异点 · Notion" if zh else "Oddot · Notion"
+            button = "保存到本机钥匙串" if zh else "Save to Keychain"
             self.reply(
-                "<h2>Jarvis · Notion</h2><form method=post autocomplete=off><label>Notion token <input type=password name=token autocomplete=off required></label><button>保存到本机钥匙串</button></form>"
+                f"<h2>{title}</h2><form method=post autocomplete=off><label>Notion token <input type=password name=token autocomplete=off required></label><button>{button}</button></form>"
             )
 
         def do_POST(self):
@@ -171,7 +174,11 @@ def notion_form(profile):
                 from .core import reason
 
                 return self.send_error(400, reason(exc))
-            self.reply("已保存到本机钥匙串，可以关闭页面。")
+            self.reply(
+                "已保存到本机钥匙串，可以关闭页面。"
+                if self.headers.get("Accept-Language", "").lower().startswith("zh")
+                else "Saved to Keychain. You can close this tab."
+            )
             self.server.done = True
 
     with HTTPServer(("127.0.0.1", 0), Handler) as srv:

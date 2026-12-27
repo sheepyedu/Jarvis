@@ -30,8 +30,8 @@ enum WeComConnection {
         let names = scopes.filter {ids.contains($0.0)}.map {english ? $0.2 : $0.1}
             .joined(separator: english ? ", " : "、")
         return english
-            ? "Scope changes were not saved. Refreshes still use \(names). Turn off Use in Jarvis to pause them."
-            : "范围变更未保存。后续同步仍使用「\(names)」。如需暂停，请关闭「用于 Jarvis」。"
+            ? "Scope changes were not saved. Refreshes still use \(names). Turn off Use in Oddot to pause them."
+            : "范围变更未保存。后续同步仍使用「\(names)」。如需暂停，请关闭「用于奇异点」。"
     }
     static func forget(_ root: URL) throws {
         let folder = directory(root)
@@ -153,7 +153,7 @@ struct WeComLoginSheet: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 if (error as? ExtraSource.Failure)?.code == "wecom_missing" {
-                    status = english ? "The bundled WeCom client is missing. Reinstall Jarvis." : "缺少内置企业微信工具，请重新安装 Jarvis。"
+                    status = english ? "The bundled WeCom client is missing. Reinstall Oddot." : "缺少内置企业微信工具，请重新安装奇异点。"
                 } else if (error as? ExtraSource.Failure)?.code == "wecom_disconnect" {
                     status = english ? "Disconnect the existing WeCom account before scanning again." : "请先断开已有的企业微信连接，再重新扫码。"
                 } else {

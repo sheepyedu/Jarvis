@@ -121,7 +121,7 @@ private struct ChatToolSheet: View {
                     case .mcp:
                         Toggle(
                             work.homeEditor
-                                ? t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools")
+                                ? t("首页允许奇异点记忆工具", "Enable Oddot memory tools")
                                 : t("允许会话协作工具", "Enable collaboration tools"), isOn: $work.toolsEnabled
                         )
                         .toggleStyle(.switch).disabled(work.active || (work.homeEditor && app.pending != nil))
@@ -152,8 +152,8 @@ private struct ChatToolSheet: View {
                                 .system(.callout, design: .monospaced))
                             Text(
                                 t(
-                                    "使用 /agents 互联会话。此开关只控制 Jarvis 的协作工具，不修改外部客户端设置。",
-                                    "Link sessions with /agents. This setting only controls Jarvis collaboration."))
+                                    "使用 /agents 互联会话。此开关只控制奇异点的协作工具，不修改外部客户端设置。",
+                                    "Link sessions with /agents. This setting only controls Oddot collaboration."))
                         }
                     case .diff:
                         HStack {

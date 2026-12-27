@@ -1498,7 +1498,7 @@ struct WorkStage: View {
             if work.surface == .desktop {
                 Label(t("记忆关闭", "Memory off"), systemImage: "lock.shield")
                     .font(.callout).foregroundStyle(Aizuri.secondary)
-                    .help(t("只发送本次输入，不提供 Jarvis 记忆。", "Only your message is sent. Jarvis memory stays private."))
+                    .help(t("只发送本次输入，不提供奇异点记忆。", "Only your message is sent. Oddot memory stays private."))
             } else if work.remoteServerID != nil {
                 Label(work.hostLabel,systemImage:"server.rack").lineLimit(1).font(.callout.weight(.medium))
                     .foregroundStyle(Aizuri.accent).padding(.horizontal, 8).frame(height: 28)
@@ -1589,7 +1589,7 @@ struct WorkStage: View {
                 Button {
                     showReplay.toggle()
                 } label: {
-                    Label(t("查看 Jarvis 派发的验收任务", "View Jarvis replay task"), systemImage: "checkmark.circle")
+                    Label(t("查看奇异点派发的验收任务", "View Oddot replay task"), systemImage: "checkmark.circle")
                 }.buttonStyle(.borderless).popover(isPresented: $showReplay) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(t("复盘检查清单 · 已完成", "Review checklist · Completed")).font(.headline)
@@ -1668,7 +1668,7 @@ struct WorkStage: View {
                             work.forkAt(line.id)
                         },folder:work.folder,quote:{ text in
                             guard work.lines.contains(where:{$0.id == line.id}) else { return }
-                            let author = line.peer?.title ?? (line.origin != nil ? "Jarvis" : (line.mine ? t("我","You") : work.agent.title))
+                            let author = line.peer?.title ?? (line.origin != nil ? t("奇异点", "Oddot") : (line.mine ? t("我","You") : work.agent.title))
                             draft.wrappedValue = TranscriptQuote.draft(draft.wrappedValue,replyingTo:text,by:author,english:app.english)
                             focus = true
                             work.requestFocus()
@@ -1813,8 +1813,8 @@ struct WorkStage: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Label(t("远程主机无法使用记忆", "Remote hosts cannot use local memory"), systemImage: "lock.shield")
                                 .font(.callout)
-                            Text(t("为保护隐私，远程服务器上的对话不会读取或同步 Jarvis 本机记忆。",
-                                   "For privacy, conversations on remote servers never access local Jarvis memory."))
+                            Text(t("为保护隐私，远程服务器上的对话不会读取或同步奇异点本机记忆。",
+                                   "For privacy, conversations on remote servers never access local Oddot memory."))
                                 .font(.caption).foregroundStyle(Aizuri.secondary)
                         }
                         .frame(width: 280, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(12)

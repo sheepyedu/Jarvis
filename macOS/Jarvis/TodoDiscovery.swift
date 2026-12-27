@@ -31,13 +31,13 @@ struct TrackingPolicy: Codable, Equatable {
     ]
     static func name(_ id: String, _ en: Bool) -> String {
         switch id {
-        case "jarvis": return en ? "Jarvis chat" : "Jarvis 对话"
+        case "jarvis": return en ? "Oddot chat" : "奇异点对话"
         case "done": return en ? "Completed tasks" : "已完成待办"
         case "tasks": return en ? "Task memories" : "任务记忆"
         case "manual": return en ? "Added by me" : "手动补充"
         case "legacy": return en ? "Earlier record" : "历史待办"
         case legacyMail: return en ? "Earlier mail" : "历史邮件"
-        default: return (ConnectorAccount(id)?.info ?? ConnectorInfo.catalog.first { $0.id == id })?.title(en) ?? "Jarvis"
+        default: return (ConnectorAccount(id)?.info ?? ConnectorInfo.catalog.first { $0.id == id })?.title(en) ?? SectionID.jarvis.title(en)
         }
     }
 }
@@ -379,7 +379,7 @@ extension JarvisStore {
                     failure = app.storageProblem
                     checked = now
                     if number > 0 && !failure {
-                        app.flash(app.t("Jarvis 新增了 \(number) 项待办", "Jarvis added \(number) tasks"))
+                        app.flash(app.t("奇异点新增了 \(number) 项待办", "Oddot added \(number) tasks"))
                     }
                 } catch {
                     if requestID == id && !Task.isCancelled { failure = true }

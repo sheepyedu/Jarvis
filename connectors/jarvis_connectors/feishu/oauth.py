@@ -125,8 +125,15 @@ def login(app_id: str, app_secret: str, home=DEFAULT_HOME, manual: bool = False)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
+            zh = self.headers.get("Accept-Language", "").lower().startswith("zh")
+            title = "奇异点 · 飞书" if zh else "Oddot · Feishu"
+            message = (
+                "奇异点已收到飞书授权响应，请返回应用查看结果。"
+                if zh
+                else "Oddot received the Feishu authorization response. Return to the app to check the result."
+            )
             self.wfile.write(
-                '<title>Jarvis Feishu</title><script>history.replaceState(null,"","/done")</script>Jarvis 已收到飞书授权响应，请返回应用查看结果。'.encode()
+                f'<title>{title}</title><script>history.replaceState(null,"","/done")</script>{message}'.encode()
             )
 
     try:

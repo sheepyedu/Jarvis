@@ -12,6 +12,25 @@ enum JarvisLanguage {
     }
     static func text(_ zh: String, _ en: String) -> String { english ? en : zh }
 
+    // Only for bundled guides and verified packages. Keep executable paths,
+    // package filenames, helper names and the exact Shortcuts name intact.
+    static func guide(_ text: String, english: Bool) -> String {
+        let copy = text.replacingOccurrences(
+            of: #"(?<![/\w-])Jarvis(?![\w-]|\.app\b| Weather\b| WeChat\b)"#,
+            with: SectionID.jarvis.title(english), options: .regularExpression)
+        guard !english else { return copy }
+        return copy.replacingOccurrences(of: #"(?<=\p{Han}) (?=奇异点)|(?<=奇异点) (?=\p{Han})"#,
+                                         with: "", options: .regularExpression)
+    }
+
+    static func memorySource(_ source: String, english: Bool) -> String {
+        switch source {
+        case "Jarvis": return SectionID.jarvis.title(english)
+        case "Jarvis · To-do": return english ? "Oddot · To-do" : "奇异点 · 待办"
+        default: return source
+        }
+    }
+
     // Only app-owned labels. Never translate or discard user notes and names.
     static func event(_ key: String) -> String {
         let values = [
@@ -37,19 +56,21 @@ enum JarvisLanguage {
 
 extension DreamEvidence {
     func displayTitle(_ english: Bool) -> String {
-        guard english else { return title }
         if source == "jarvis" {
-            for (prefix, label) in [("用户操作 · ", "You · "), ("Jarvis 已执行 · ", "Jarvis · ")] where title.hasPrefix(prefix) {
-                return label + JarvisLanguage.event(String(title.dropFirst(prefix.count)))
+            for (prefix, label) in [("用户操作 · ", "You · "), ("Jarvis 已执行 · ", "Oddot · ")] where title.hasPrefix(prefix) {
+                let action = String(title.dropFirst(prefix.count))
+                if !english { return prefix == "用户操作 · " ? title : "奇异点已执行 · " + action }
+                return label + JarvisLanguage.event(action)
             }
             switch title {
-            case "首页提问": return "Home · Your question"
-            case "记忆对话提问": return "Memory · Your question"
-            case "首页 · Jarvis 回复（仅作背景）": return "Home · Jarvis reply (context only)"
-            case "记忆对话 · Jarvis 回复（仅作背景）": return "Memory · Jarvis reply (context only)"
+            case "首页提问": return english ? "Home · Your question" : title
+            case "记忆对话提问": return english ? "Memory · Your question" : title
+            case "首页 · Jarvis 回复（仅作背景）": return english ? "Home · Oddot reply (context only)" : "首页 · 奇异点回复（仅作背景）"
+            case "记忆对话 · Jarvis 回复（仅作背景）": return english ? "Memory · Oddot reply (context only)" : "记忆对话 · 奇异点回复（仅作背景）"
             default: break
             }
         }
+        guard english else { return title }
         if ["notes","todos"].contains(source) { return JarvisLanguage.event(title) }
         if ["codex","orca","antigravity","claude"].contains(source) {
             for (suffix, translation) in [(" · 本人输入（观察时间）"," · Your message (observed time)"),(" · 本人输入"," · Your message")] where title.hasSuffix(suffix) {

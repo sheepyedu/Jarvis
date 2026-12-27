@@ -5,7 +5,7 @@ extension AppUpdater.State {
         switch self {
         case .idle: return english ? "Software Update" : "软件更新"
         case .checking: return english ? "Checking for updates…" : "正在检查更新…"
-        case .current: return english ? "Jarvis is up to date" : "已是最新版本"
+        case .current: return english ? "Oddot is up to date" : "已是最新版本"
         case .available: return english ? "Update available" : "有新版本可用"
         case .downloading: return english ? "Downloading update…" : "正在下载更新…"
         case .waiting: return english ? "Ready to restart" : "已下载，等待重启"
@@ -93,7 +93,7 @@ struct UpdateControls: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.title(app.english)).font(.system(size: 16, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Jarvis  ·  " + Self.version).foregroundStyle(Aizuri.secondary).font(.callout)
+                    Text(app.t("奇异点", "Oddot") + "  ·  " + Self.version).foregroundStyle(Aizuri.secondary).font(.callout)
                 }
                 Spacer(minLength: 0)
                 if state.busy {
@@ -107,7 +107,7 @@ struct UpdateControls: View {
             if let offer = updater.offer, [.available, .downloading, .waiting, .installing].contains(state) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(verbatim: "Jarvis " + offer.version)
+                        Text(verbatim: app.t("奇异点", "Oddot") + " " + offer.version)
                             .font(.headline).lineLimit(2)
                         Spacer(minLength: 4)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(offer.bytes), countStyle: .file))
@@ -138,7 +138,7 @@ struct UpdateControls: View {
                     updater.detail
                     ?? (state == .failed
                         ? t("请稍后重试。", "Please try again later.")
-                        : t("待当前工作结束后安装。", "Installation will resume when Jarvis is idle."))
+                        : t("待当前工作结束后安装。", "Installation will resume when Oddot is idle."))
                 Text(verbatim: explanation).font(.callout).foregroundStyle(Aizuri.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }

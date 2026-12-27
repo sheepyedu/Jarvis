@@ -27,11 +27,11 @@ struct BriefingDesk<Dashboard: View>: View {
     private var actionsLabel: String {
         if busy { return app.t("停止生成", "Stop generating") }
         if entry != nil { return app.t("重新生成", "Regenerate") }
-        return kind == .guide ? app.t("生成待办指南", "Plan with Jarvis") : app.t("交给 Jarvis 复盘", "Review with Jarvis")
+        return kind == .guide ? app.t("生成待办指南", "Plan with Oddot") : app.t("交给奇异点复盘", "Review with Oddot")
     }
     private var enabled: Bool { ready && !facts.isEmpty && book.issues[key] != .read }
     private var description: String {
-        if busy { return app.t("Jarvis 正在整理…", "Jarvis is writing…") }
+        if busy { return app.t("奇异点正在整理…", "Oddot is writing…") }
         if let issue = book.issues[key] { return issue.text(app.english) }
         if !ready {
             return kind == .guide
@@ -207,7 +207,7 @@ struct BriefingReader: View {
             Image(systemName: kind == .review ? "book.pages.fill" : "sparkles")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Aizuri.accent)
-            Text("Jarvis · " + title).font(.system(size: 17, weight: .semibold))
+            Text(app.t("奇异点", "Oddot") + " · " + title).font(.system(size: 17, weight: .semibold))
             Spacer()
             AizuriRegister()
             copy

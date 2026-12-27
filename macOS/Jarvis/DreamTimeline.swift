@@ -55,7 +55,7 @@ struct TimelineEvent: Identifiable {
         case "audio": return english ? "Audio" : "录音"
         case "notes": return english ? "Journal" : "日记"
         case "todos": return english ? "To-dos" : "待办"
-        case "jarvis": return "Jarvis"
+        case "jarvis": return SectionID.jarvis.title(english)
         default:
             if let extra=ExtraSource.info(id) { return english ? extra.en:extra.zh }
             return (ConnectorAccount(id)?.info ?? ConnectorInfo.catalog.first { $0.id == id })?.title(english) ?? id
@@ -428,7 +428,7 @@ extension MemoryRecord {
     }
     func readingSource(_ english: Bool) -> String {
         let n = evidenceIDs.count
-        if n == 0 { return source }
+        if n == 0 { return JarvisLanguage.memorySource(source, english: english) }
         return english ? "Dreaming · \(n) source records" : "Dreaming · \(n) 条依据"
     }
 }

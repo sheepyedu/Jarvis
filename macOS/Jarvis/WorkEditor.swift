@@ -206,6 +206,7 @@ private struct WorkEditorField: NSViewRepresentable {
     let picker: (UInt16) -> Bool
     let focusRequest: Int
     let hint: String
+    let en: Bool
     class Coordinator: NSObject, NSTextViewDelegate {
         var editor: WorkEditorField
         var updating = false
@@ -283,7 +284,6 @@ private struct WorkEditorField: NSViewRepresentable {
         v.accept = { [weak coordinator] in coordinator?.editor.work.intake($0) }
         v.bitmap = { [weak coordinator] in coordinator?.editor.work.loadImage($0) }
         v.registerForDraggedTypes(ChatTransfer.pasteTypes + [.string])
-        v.setAccessibilityLabel(work.homeEditor ? "Jarvis" : "Work")
         scroll.documentView = v
         return scroll
     }
@@ -291,6 +291,7 @@ private struct WorkEditorField: NSViewRepresentable {
         guard let v = scroll.documentView as? WorkTextView else { return }
         let coordinator = context.coordinator
         coordinator.editor = self
+        v.setAccessibilityLabel(work.homeEditor ? SectionID.jarvis.title(en) : "Work")
         let returningToChat = scroll.isHidden && !context.environment.homeEditorParked
         if scroll.isHidden != context.environment.homeEditorParked {
             scroll.isHidden = context.environment.homeEditorParked
@@ -426,7 +427,7 @@ struct WorkEditor: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { tab in
-                    let name = [en ? "Commands" : "命令", "Jarvis", en ? "Skills" : "技能"][tab]
+                    let name = [en ? "Commands" : "命令", SectionID.jarvis.title(en), en ? "Skills" : "技能"][tab]
                     Button {
                         category = tab
                         choice = 0
@@ -556,7 +557,7 @@ struct WorkEditor: View {
                 WorkEditorField(
                     text: $text, focus: $focused, height: $height, selection: $caret, work: work, submit: submit,
                     cli: work.cli, alternate: alternate, picker: keyboard, focusRequest: work.focusRequest,
-                    hint: prompt ?? (en ? "Message, @ files, / commands" : "随心输入，@ 引用文件，/ 使用命令")
+                    hint: prompt ?? (en ? "Message, @ files, / commands" : "随心输入，@ 引用文件，/ 使用命令"), en: en
                 )
                 .frame(height: height)
             }

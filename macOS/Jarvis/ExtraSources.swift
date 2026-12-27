@@ -59,7 +59,8 @@ struct ExtraSource:Identifiable,Sendable {
         if thirdParty,installed(root),let data=try? LocalConnector.read(file(root,"definition.json"),max:262144),
            let pkg=try? JSONDecoder().decode(LocalConnector.Package.self,from:data) {return en ? pkg.agent:pkg.guide}
         guard let dir=Bundle.main.resourceURL else{return ""}
-        return (try? String(contentsOf:dir.appendingPathComponent("SourceGuides/"+id+"/"+(en ? "en":"zh-Hans")+"-human.md"),encoding:.utf8)) ?? ""
+        let text = (try? String(contentsOf:dir.appendingPathComponent("SourceGuides/"+id+"/"+(en ? "en":"zh-Hans")+"-human.md"),encoding:.utf8)) ?? ""
+        return JarvisLanguage.guide(text, english: en)
     }
     func keychain(_ root:URL,_ value:String?=nil,remove:Bool=false)throws->String {
         let account=WorkLaunch.digest([root.standardizedFileURL.path,id])

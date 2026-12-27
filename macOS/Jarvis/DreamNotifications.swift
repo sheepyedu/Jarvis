@@ -232,7 +232,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         let result = UNMutableNotificationContent()
         result.title = "Jarvis"
         guard let task = items.first?.task else {
-            result.body = en ? "Open Jarvis to view a new message." : "有一条新消息，打开 Jarvis 查看。"
+            result.body = en ? "Open Oddot to view a new message." : "有一条新消息，打开奇异点查看。"
             return result
         }
         result.body = en ? "Important or upcoming to-dos are ready to review." : "本次整理有重要或即将到期的待办，点击查看。"
@@ -379,7 +379,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         await refresh()
         guard !NSApp.isActive, !optedOut,access == .allowed,let id=app.firstDream?.runID else{return}
         let content=UNMutableNotificationContent()
-        content.title=app.t("Jarvis 准备就绪","Jarvis is ready")
+        content.title=app.t("奇异点准备就绪","Oddot is ready")
         content.body=app.t("首次整理完成，点击查看记忆。","First Dream is complete. Open your memories.")
         try? await client.send(UNNotificationRequest(identifier:"first."+id.uuidString,content:content,trigger:nil))
     }
@@ -392,7 +392,7 @@ final class DreamNotifications: NSObject, ObservableObject {
             await refresh()
             guard access == .allowed, !optedOut, ReplyInbox.shared.latest(destination)==turn else{return}
             let note=UNMutableNotificationContent()
-            note.title=app.t("Jarvis · 回复已就绪","Jarvis · Reply ready")
+            note.title=app.t("奇异点 · 回复已就绪","Oddot · Reply ready")
             note.body=app.t("点击返回会话，查看完整回复。","Open the conversation to read the reply.")
             try? await client.send(UNNotificationRequest(identifier:"reply."+turn.uuidString,content:note,trigger:nil))
         }
@@ -403,8 +403,8 @@ final class DreamNotifications: NSObject, ObservableObject {
         guard access == .allowed,!optedOut,AgentQuestions.shared.queue.contains(where:{$0.id==id}) else{return}
         let note=UNMutableNotificationContent()
         guard let agent=AgentQuestions.shared.queue.first(where:{$0.id==id})?.provider else{return}
-        note.title="Jarvis · " + agent.title + app.t(" 等待回答"," needs input")
-        note.body=app.t("点击查看问题并回复。","Open Jarvis to review the question and reply.")
+        note.title=app.t("奇异点", "Oddot") + " · " + agent.title + app.t(" 等待回答"," needs input")
+        note.body=app.t("点击查看问题并回复。","Open Oddot to review the question and reply.")
         do {
             try await client.send(UNNotificationRequest(identifier:"input."+id.uuidString,content:note,trigger:nil))
             if !AgentQuestions.shared.queue.contains(where:{$0.id==id}) {dismissQuestion(id)}
@@ -528,14 +528,14 @@ struct DreamNotificationSettings: View {
             case .unknown:
                 Text(t("正在检查通知权限…", "Checking notification access…"))
             case .ask:
-                Button(t("允许 Jarvis 通知…", "Allow Jarvis notifications…")) {
+                Button(t("允许奇异点通知…", "Allow Oddot notifications…")) {
                     Task { await notifications.requestFromSettings() }
                 }.disabled(notifications.requesting)
             case .denied:
                 Text(
                     t(
-                        "系统通知已关闭。可在“系统设置 → 通知 → Jarvis”中允许。",
-                        "To allow notifications, open System Settings → Notifications → Jarvis."))
+                        "系统通知已关闭。可在“系统设置 → 通知 → 奇异点”中允许。",
+                        "To allow notifications, open System Settings → Notifications → Oddot."))
             case .allowed:
                 Toggle(
                     t("新消息通知", "New message notifications"),
@@ -550,7 +550,7 @@ struct DreamNotificationSettings: View {
                 Text(notifications.showsDetails
                      ? t("通知会显示待办、截止时间和相关建议。锁屏预览由 macOS 控制。",
                          "Shows the task, deadline and relevant advice. macOS controls lock screen previews.")
-                     : t("隐藏具体内容，点击通知后在 Jarvis 中查看。", "Open Jarvis from the notification to see details."))
+                     : t("隐藏具体内容，点击通知后在奇异点中查看。", "Open Oddot from the notification to see details."))
                     .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false, vertical:true)
             }
             Text(t("白天（08:00–22:00）正常提醒新建议、待回答问题和重要或临期待办；夜间仅在检测到你正在工作时即时提醒，未发出的夜间提醒会在次日 08:00 后自动补发。每天最多 12 次，至少间隔 30 分钟。",
@@ -562,7 +562,7 @@ struct DreamNotificationSettings: View {
                     .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             }
             if notifications.failed {
-                Text(t("无法发送系统通知，消息仍可在 Jarvis 中查看。", "Notifications failed. Messages remain available in Jarvis."))
+                Text(t("无法发送系统通知，消息仍可在奇异点中查看。", "Notifications failed. Messages remain available in Oddot."))
                     .font(.caption).foregroundStyle(Aizuri.warning)
             }
         }

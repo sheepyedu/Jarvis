@@ -330,7 +330,7 @@ struct DreamDesk: View {
                         if let retry = h.retry {
                             let next = retry.next.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
                             Text(runtime.paused ? t("已暂停，恢复后继续。", "Paused. Resume to continue.") :
-                                t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Jarvis will resume when ready."))
+                                t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Oddot will resume when ready."))
                                 .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
@@ -416,8 +416,8 @@ struct DreamDesk: View {
                         t("暂无新建议", "Nothing to follow up"), systemImage: "tray",
                         description: Text(
                             t(
-                                "有明确的下一步或需要你确认时，Jarvis 会在这里留言。",
-                                "Suggestions and questions from Jarvis will appear here.")))
+                                "有明确的下一步或需要你确认时，奇异点会在这里留言。",
+                                "Suggestions and questions from Oddot will appear here.")))
                 }
                 ForEach(h.messages.reversed()) { msg in
                     VStack(alignment: .leading, spacing: 9) {
@@ -470,7 +470,7 @@ struct DreamDesk: View {
         VStack(alignment: .leading, spacing: 15) {
             Text(msg.title).font(.title2.weight(.medium))
             Text(msg.text).fixedSize(horizontal: false, vertical: true)
-            TextField(t("告诉 Jarvis 你的决定", "Your answer"), text: $text, axis: .vertical).lineLimit(3...8)
+            TextField(t("告诉奇异点你的决定", "Your answer"), text: $text, axis: .vertical).lineLimit(3...8)
                 .chatReturn(enabled:canReply) {sendReply(msg)}
             HStack {
                 Button(t("取消", "Cancel")) {
@@ -478,7 +478,7 @@ struct DreamDesk: View {
                     text = ""
                 }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(t("发送给 Jarvis", "Reply to Jarvis")) {sendReply(msg)}
+                Button(t("发送给奇异点", "Reply to Oddot")) {sendReply(msg)}
                     .keyboardShortcut(.defaultAction).disabled(!canReply)
             }
         }.padding(26).frame(width: 480).sheetTint(Aizuri.accent)

@@ -175,7 +175,7 @@ struct ConnectorAIView: View {
                     Text(provider.title).tag(provider.rawValue)
                 }
             }.pickerStyle(.segmented)
-            Text(t("仅影响 Jarvis 未指定执行端的 CLI 派发。已有会话和 Dreaming 保持原设置。","Applies to new CLI tasks from Jarvis when no agent is specified. Existing chats and Dreaming keep their settings."))
+            Text(t("仅影响奇异点未指定执行端的 CLI 派发。已有会话和 Dreaming 保持原设置。","Applies to new CLI tasks from Oddot when no agent is specified. Existing chats and Dreaming keep their settings."))
                 .font(.caption).foregroundStyle(Aizuri.secondary)
             Divider()
             WorkDiscoveryRows()

@@ -387,8 +387,8 @@ struct WeChatSearch: View {
             HStack {
                 Text(
                     app.t(
-                        "Jarvis 不保存搜索记录或结果，也不会将其发送给 AI。",
-                        "Jarvis does not save searches or results or send them to AI.")
+                        "奇异点不保存搜索记录或结果，也不会将其发送给 AI。",
+                        "Oddot does not save searches or results or send them to AI.")
                 )
                 .font(.caption).foregroundStyle(.secondary)
                 Spacer()

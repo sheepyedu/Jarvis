@@ -82,7 +82,7 @@ extension PersonalDesk {
 enum JarvisActivityConnector {
     static let source = "jarvis"
     static func matches(_ query: String) -> Bool {
-        "Jarvis 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
+        "奇异点 Oddot Jarvis 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
             query)
     }
     static func read(root: URL, start: Date, end: Date) throws -> [DreamEvidence] {
@@ -103,7 +103,7 @@ struct JarvisActivityCard: View {
             HStack(spacing: 13) {
                 Prism().frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(t("Jarvis 自身活动", "Jarvis activity")).font(.headline)
+                    Text(t("奇异点自身活动", "Oddot activity")).font(.headline)
                     Text(t("本机对话、记忆和待办变更，随整理自动读取。", "Reads local chats, memory and to-do changes during each pass."))
                         .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -127,7 +127,7 @@ struct JarvisActivityHistory: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
                 Prism().frame(width: 29, height: 29)
-                Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).font(.title2.bold())
+                Text(t("奇异点 · 最近 7 天", "Oddot · Last 7 days")).font(.title2.bold())
                 Spacer()
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
             }

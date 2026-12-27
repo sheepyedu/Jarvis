@@ -14,7 +14,7 @@ enum SectionID: String, CaseIterable, Identifiable {
     }
     func title(_ en: Bool) -> String {
         switch self {
-        case .jarvis: "Jarvis"
+        case .jarvis: en ? "Oddot" : "奇异点"
         case .memory: en ? "Memory" : "记忆"
         case .connectors: en ? "Connectors" : "连接器"
         case .work: "Work"

@@ -163,7 +163,7 @@ struct AgentQuestionCard: View {
         switch row.destination.kind {
         case .desktop: return "Desktop"
         case .cli: return t("终端", "Terminal")
-        case .home: return "Jarvis"
+        case .home: return app.t("奇异点", "Oddot")
         case .work: return t("聊天", "Chat")
         }
     }

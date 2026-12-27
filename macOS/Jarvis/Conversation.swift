@@ -77,13 +77,13 @@ struct Conversation: View {
         }
         if app.chosen.count == 1, let row = attached.first {
             if row.category == .projects {
-                return app.t("想让 Jarvis 为这个项目做什么？", "What should Jarvis do for this project?")
+                return app.t("想让奇异点为这个项目做什么？", "What should Oddot do for this project?")
             }
             if row.category == .tasks {
-                return app.t("想让 Jarvis 如何处理这项任务？", "How should Jarvis help with this task?")
+                return app.t("想让奇异点如何处理这项任务？", "How should Oddot help with this task?")
             }
         }
-        return app.t("问问 Jarvis，@ 引用文件，/ 使用命令", "Ask Jarvis, @ files, / commands")
+        return app.t("问问奇异点，@ 引用文件，/ 使用命令", "Ask Oddot, @ files, / commands")
     }
     var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
     private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
@@ -272,9 +272,9 @@ struct Conversation: View {
         case .idle, .connecting: return app.t("准备开始语音对话", "Getting ready for voice chat")
         case .listening:
             return app.voice.muted ? app.t("麦克风已静音", "Microphone muted")
-                : app.t("Jarvis 正在聆听", "Jarvis is listening")
-        case .thinking: return app.t("Jarvis 正在思考", "Jarvis is thinking")
-        case .speaking: return app.t("Jarvis 正在回答", "Jarvis is speaking")
+                : app.t("奇异点正在聆听", "Oddot is listening")
+        case .thinking: return app.t("奇异点正在思考", "Oddot is thinking")
+        case .speaking: return app.t("奇异点正在回答", "Oddot is speaking")
         case .interrupted: return app.t("请继续", "Go ahead")
         case .error: return app.t("可以重试，或用文字继续", "Try again or continue by typing")
         }
@@ -300,7 +300,7 @@ struct Conversation: View {
     }
 
     private var idlePrompt: some View {
-        let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
+        let hint = app.t("问问奇异点…", "Ask Oddot…")
         return HStack(spacing: 10) {
             Button(action: begin) {
                 HStack(spacing: 11) {
@@ -702,7 +702,7 @@ private struct HomeTranscript: View {
                     ForEach(entries[offset...]) { item in
                         ChatEntryView(item: item,quote:{ text in
                             guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
-                            let author = item.user ? app.t("我","You") : "Jarvis"
+                            let author = item.user ? app.t("我","You") : app.t("奇异点", "Oddot")
                             app.draft = TranscriptQuote.draft(app.draft,replyingTo:text,by:author,english:app.english)
                             app.composing = true
                             app.chatInput.requestFocus()
@@ -789,7 +789,7 @@ struct ChatEntryView: View {
             } else if !item.user {
                 HStack {
                     Prism().frame(width: 25, height: 25)
-                    Text("Jarvis").font(.headline)
+                    Text(app.t("奇异点", "Oddot")).font(.headline)
                     if let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) {
                         Text(
                             verbatim: provider.title

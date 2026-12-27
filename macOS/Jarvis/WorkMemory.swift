@@ -268,8 +268,8 @@ struct WorkMemoryHelp: View {
             "可查看工作、生活和混合记忆及待办，仍排除私密与冷冻记忆。"
         case .selected: return en ? "Search original records within the selected sources and their authorized scope. No cross-source summaries." :
             "仅检索勾选来源授权范围内的原始记录，不提供跨来源总结。"
-        case .off: return en ? "No Jarvis memory tools. Messages and files you send remain available." :
-            "不提供 Jarvis 记忆工具。你主动发送的消息和文件仍可见。"
+        case .off: return en ? "No Oddot memory tools. Messages and files you send remain available." :
+            "不提供奇异点记忆工具。你主动发送的消息和文件仍可见。"
         }
     }
     var body: some View {

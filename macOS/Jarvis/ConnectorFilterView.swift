@@ -188,8 +188,8 @@ private struct HookTestView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Label(app.t("按需开启，退出 Jarvis 后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
-                            "Enable tests as needed. They turn off when you quit Jarvis. This panel keeps only counts for this session."),
+                Label(app.t("按需开启，退出奇异点后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
+                            "Enable tests as needed. They turn off when you quit Oddot. This panel keeps only counts for this session."),
                       systemImage: "info.circle").font(.callout).foregroundStyle(Aizuri.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 model

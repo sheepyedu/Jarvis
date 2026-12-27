@@ -37,8 +37,8 @@ struct DreamWelcomeCard: View {
             if waiting {
                 Text(
                     app.t(
-                        "已启用首次自动追溯。请登录 Codex，将首页权限设为「完全访问」。资料就绪后，Jarvis 会自动开始整理。",
-                        "Your first pass is enabled. Sign in to Codex and set Home to Full access. Jarvis will start when your records are ready."
+                        "已启用首次自动追溯。请登录 Codex，将首页权限设为「完全访问」。资料就绪后，奇异点会自动开始整理。",
+                        "Your first pass is enabled. Sign in to Codex and set Home to Full access. Oddot will start when your records are ready."
                     )
                 )
                 .fixedSize(horizontal: false, vertical: true).lineSpacing(3)
@@ -47,7 +47,7 @@ struct DreamWelcomeCard: View {
                     Text(
                         app.t(
                             "先确认资料范围，再确认开始。全部历史按时间排列，近 30 天单独标出。初稿经核对和补正后保存。",
-                            "Review your sources and confirm the start. Jarvis highlights the last 30 days on a complete timeline and verifies a first draft before saving."
+                            "Review your sources and confirm the start. Oddot highlights the last 30 days on a complete timeline and verifies a first draft before saving."
                         )
                     ).fixedSize(horizontal: false, vertical: true)
                 }
@@ -128,7 +128,7 @@ struct DreamPickHeader: View {
                 .accessibilityHidden(true)
             Text(
                 app.t(
-                    "打开「用于 Jarvis」并完成同步。准备好后，点「首次 Dream」核对范围并确认开始。",
+                    "打开「用于奇异点」并完成同步。准备好后，点「首次 Dream」核对范围并确认开始。",
                     "Enable and sync your sources. Choose First Dream when ready, then review and confirm."
                 )
             )

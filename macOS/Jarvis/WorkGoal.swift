@@ -87,7 +87,7 @@ struct WorkGoalBar:View {
             VStack(alignment:.leading,spacing:3) {
                 Text(verbatim:goal.objective).lineLimit(2).font(.callout.weight(.medium)).help(goal.objective)
                 let label=goal.status=="active" && !running ? (en ? "Interrupted":"已中断"):goal.label(en)
-                Text(work.agent == .dsh ? "Jarvis Goal · \(label) · \(goal.seconds)s" : "Goal · \(label) · \(goal.tokensUsed) tokens · \(goal.seconds)s").font(.caption).foregroundStyle(.secondary)
+                Text(work.agent == .dsh ? (en ? "Oddot Goal" : "奇异点目标") + " · \(label) · \(goal.seconds)s" : "Goal · \(label) · \(goal.tokensUsed) tokens · \(goal.seconds)s").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength:0)
             if goal.status != "complete" {

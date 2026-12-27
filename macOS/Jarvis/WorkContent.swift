@@ -17,7 +17,7 @@ struct WorkBubble: View {
             HStack {
                 Spacer(minLength: 55)
                 VStack(alignment:.trailing,spacing:5) {
-                    Label(fromJarvis ? app.t("由 Jarvis 派发","Sent by Jarvis") : app.t("我","You"),
+                    Label(fromJarvis ? app.t("由奇异点派发","Sent by Oddot") : app.t("我","You"),
                           systemImage:fromJarvis ? "sparkles" : "person")
                         .font(.caption).foregroundStyle(fromJarvis ? Aizuri.accent : Aizuri.secondary)
                     TranscriptUserText(text:row.text)
@@ -100,7 +100,7 @@ struct WorkOrcaPanel: View {
             VStack(spacing: 18) {
                 Image(systemName: "square.stack.3d.up").font(.largeTitle).foregroundStyle(app.accent)
                 Text(t("连接 Orca", "Connect Orca")).font(.title2.bold())
-                Text(t("在连接器中启用 Orca 后，可查看原生会话并发送任务。不会提供 Jarvis 记忆。", "Enable Orca in Connectors to use its sessions. Jarvis memory is not shared."))
+                Text(t("在连接器中启用 Orca 后，可查看原生会话并发送任务。不会提供奇异点记忆。", "Enable Orca in Connectors to use its sessions. Oddot memory is not shared."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand {dismiss()}
             }.frame(width: 360).padding(30).sheetTint()

@@ -738,7 +738,7 @@ struct DesktopWorkView: View {
                         Label(linked ? t("取消首页绑定","Unlink from Home") : t("绑定到首页","Link to Home"),
                               systemImage:linked ? "link.badge.plus" : "link")
                     }.disabled(session.locked || (target.indexed != nil && target.desktop == nil)).buttonStyle(.borderless).fixedSize()
-                     .help(t("允许首页向此会话派发任务，直到解除绑定或退出 Jarvis。","Allow Home to send tasks here until unlinked or Jarvis exits."))
+                     .help(t("允许首页向此会话派发任务，直到解除绑定或退出奇异点。","Allow Home to send tasks here until unlinked or Oddot exits."))
                 }.font(.caption).foregroundStyle(Aizuri.secondary)
                 thread(target)
             } else if session.lostTarget {
@@ -865,7 +865,7 @@ struct DesktopWorkView: View {
                         if session.opening { ProgressView().controlSize(.small) }
                         else { Label(t("新对话","New conversation"), systemImage:"square.and.pencil") }
                     }.buttonStyle(.borderless).fixedSize().disabled(session.state == .loading)
-                     .help(t("在 Jarvis 中起草，发送时新建","Draft here. Create the conversation when sending."))
+                     .help(t("在奇异点中起草，发送时新建","Draft here. Create the conversation when sending."))
                      .popover(isPresented:$session.showTrees) { treePicker }
                 }
                 Button { session.revision += 1 } label: {
@@ -901,7 +901,7 @@ struct DesktopWorkView: View {
                     case .folder: Text(t("请先在 Claude Code 选择可用的工作目录，再点新建。","Choose an available working folder in Claude Code, then click New."))
                     case .busy: Text(t("当前窗口仍在运行，或有待发送的内容。请先在原应用中核对。","Check the current window for a running task or pending attachments."))
                     case .draft: Text(t("当前会话有未发送的草稿，已保留。请先处理草稿再重试。","Your current draft is intact. Save or send it before trying again."))
-                    case .restoredDraft: Text(t("新聊天恢复了一份旧草稿。Jarvis 没有发送消息，请先在新聊天里处理草稿。","The new chat restored an earlier draft. Jarvis sent nothing. Review the draft in the new chat first."))
+                    case .restoredDraft: Text(t("新聊天恢复了一份旧草稿。奇异点没有发送消息，请先在新聊天里处理草稿。","The new chat restored an earlier draft. Oddot sent nothing. Review the draft in the new chat first."))
                     case .ambiguous: Text(t("请只保留一个目标应用主窗口。","Keep one main window of the target app open."))
                     default: Text(t("请在原窗口显示新会话，检查工作目录后重试。","Show a new chat in the current window and check the working folder."))
                     }
@@ -954,7 +954,7 @@ struct DesktopWorkView: View {
                 } else if session.selected.isEmpty {
                     Text(t("草稿","Draft"))
                 }
-                identifier("Jarvis",address.uuidString)
+                identifier(t("奇异点", "Oddot"),address.uuidString)
             }.font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1).padding(.horizontal,12)
     }
     private var recentList:some View {

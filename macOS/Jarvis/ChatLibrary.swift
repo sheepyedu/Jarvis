@@ -156,7 +156,7 @@ struct ChatLibraryView: View {
                 app.openChat(chat.id)
             } label: {
                 HStack(spacing: 8) {
-                    Prism().frame(width:16,height:16).accessibilityLabel("Jarvis")
+                    Prism().frame(width:16,height:16).accessibilityLabel(app.t("奇异点", "Oddot"))
                     if chat.pinned { Image(systemName:"pin.fill").font(.caption2).foregroundStyle(app.accent) }
                     Text(verbatim: chat.title.isEmpty ? t("新对话","New chat") : chat.title).lineLimit(1)
                     Spacer(minLength: 0)

@@ -102,7 +102,7 @@ struct ChatCommand: Identifiable, Hashable {
                 .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
                 .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
                 .init("orca", "连接本机或已配对机器的 Orca 会话", "Open local or paired Orca sessions", "server.rack"),
-                .init("terminal", "打开 Jarvis 交互终端", "Open the interactive CLI", "terminal"),
+                .init("terminal", "打开奇异点交互终端", "Open the interactive CLI", "terminal"),
                 .init("raw", "切换对话和 CLI 记录", "Toggle the CLI log", "text.justify"),
                 .init("diff", "查看工作区中已跟踪文件的差异", "View tracked workspace changes", "plus.forwardslash.minus"),
                 .init("review", "审查当前工作区的修改", "Review changes in the workspace", "checkmark.seal"),
@@ -124,8 +124,8 @@ struct ChatCommand: Identifiable, Hashable {
         }
         if home {
             if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
-            rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
-            if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
+            rows.append(.init("timer","在奇异点设置定时任务","Schedule an Oddot task","clock"))
+            if agent != .antigravity {rows.append(.init("schedule","在奇异点设置定时任务","Schedule an Oddot task","calendar"))}
         }
         if agent == .antigravity {
             rows += [
@@ -142,14 +142,14 @@ struct ChatCommand: Identifiable, Hashable {
             ]
         }
         rows += [
-            .init("memory", "选择或搜索 Jarvis 记忆", "Select or search Jarvis memories", "book.closed"),
-            .init("search", "打开 Jarvis 全局搜索", "Search Jarvis", "magnifyingglass"),
+            .init("memory", "选择或搜索奇异点记忆", "Select or search Oddot memories", "book.closed"),
+            .init("search", "打开奇异点全局搜索", "Search Oddot", "magnifyingglass"),
             .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", "checkmark.circle"),
             .init("todos", "打开待办列表", "Show to-dos", "checklist"),
             .init("recap", "打开每日复盘与生成入口", "Open reviews and generation", "sun.horizon"),
             .init("dream", "打开整理进度与记录", "View Dreaming activity", "moon.stars"),
             .init("connectors", "管理数据来源与授权", "Manage sources and permissions", "cable.connector"),
-            .init("settings", "打开 Jarvis 设置", "Open settings", "gearshape"),
+            .init("settings", "打开奇异点设置", "Open settings", "gearshape"),
         ]
         return rows
     }

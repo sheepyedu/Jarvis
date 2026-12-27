@@ -15,8 +15,8 @@ struct SharingGuide: View {
                 SheetHeading(t("同组的智能体怎样共用公告板？", "How your agents use the bulletin board"),
                              "person.2", tone: Aizuri.accent)
                 section("rectangle.on.rectangle", t("首次打开", "First visit"),
-                    t("点输入框旁的公告板图标，Jarvis 会自动创建一块用唯一编号命名的公告板。你可以把分工、验收要求和进度写在这里。下次打开时，上次保存的内容还在。",
-                      "Open the board beside the composer. Jarvis creates a board with a unique ID. Add responsibilities, acceptance criteria and progress here. Reopen it to see your saved work."))
+                    t("点输入框旁的公告板图标，奇异点会自动创建一块用唯一编号命名的公告板。你可以把分工、验收要求和进度写在这里。下次打开时，上次保存的内容还在。",
+                      "Open the board beside the composer. Oddot creates a board with a unique ID. Add responsibilities, acceptance criteria and progress here. Reopen it to see your saved work."))
                 section("person.2", t("把会话连起来", "Connect your chats"),
                     t("点「多智能体」，选择要一起工作的对话，点「加入」。比如请 Codex 列出问题，Claude Code 复核，再让 Antigravity 补上测试结果。已有的公告板会一起显示，原来的内容和版本都保留。组员能看到板上的历史内容和附件，加入前请核对成员。",
                       "Open Multi-agent and choose Add next to each chat. Codex can list issues, Claude Code can review them and Antigravity can add test results. Existing boards retain their content and versions. Members can access board history and attachments, so check who joins."))

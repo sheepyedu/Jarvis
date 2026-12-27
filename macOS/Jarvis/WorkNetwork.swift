@@ -170,7 +170,7 @@ extension WorkSession {
     var route: WorkRoute { WorkRoute.native(address) }
     var tabTitle: String {
         if !displayName.isEmpty { return displayName }
-        if let homeThread { return "Jarvis · " + String(homeThread.uuidString.prefix(8)) }
+        if let homeThread { return JarvisLanguage.text("奇异点", "Oddot") + " · " + String(homeThread.uuidString.prefix(8)) }
         return lines.first(where: { $0.mine })?.text.components(separatedBy: "\n").first ?? folder?.lastPathComponent
             ?? agent.title
     }

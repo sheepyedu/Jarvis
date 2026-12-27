@@ -144,13 +144,13 @@ struct MemoryDetail: View {
                                             event: TimelineEvent(memory: item), history: DreamRuntime.shared.history)
                                     }
                             } else {
-                                Text(item.source.isEmpty ? app.t("手动记录", "Manual") : item.source)
+                                Text(item.source.isEmpty ? app.t("手动记录", "Manual") : item.readingSource(app.english))
                                     .textSelection(.enabled)
                             }
                         }
                         if let origins = item.originNotes?.filter({ $0 != item.source }), !origins.isEmpty {
                             DisclosureGroup(app.t("原始出处", "Earlier sources")) {
-                                Text(origins.joined(separator: "\n")).textSelection(.enabled)
+                                Text(origins.map { JarvisLanguage.memorySource($0, english: app.english) }.joined(separator: "\n")).textSelection(.enabled)
                                     .font(.callout).foregroundStyle(Aizuri.secondary)
                             }
                         }
@@ -228,7 +228,7 @@ struct MemoryDetail: View {
                                     "关于「\(current.title)」，我还需要关注什么？",
                                     "What should I follow up on about “\(current.title)”?"), memoryID: current.id)
                         } label: {
-                            Label(app.t("问 Jarvis", "Ask Jarvis"), systemImage: "sparkles")
+                            Label(app.t("问奇异点", "Ask Oddot"), systemImage: "sparkles")
                         }.buttonStyle(QuietPill())
                     }
                 }

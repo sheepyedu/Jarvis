@@ -206,8 +206,8 @@ struct TopicChatButton: View {
     var body: some View {
         let label =
             row.category == .projects
-            ? app.t("带此项目与 Jarvis 对话", "Discuss this project with Jarvis")
-            : app.t("带此任务与 Jarvis 对话", "Discuss this task with Jarvis")
+            ? app.t("带此项目与奇异点对话", "Discuss this project with Oddot")
+            : app.t("带此任务与奇异点对话", "Discuss this task with Oddot")
         Button {
             app.openTopicChat(row)
         } label: {

@@ -319,7 +319,7 @@ struct WorkTeamPanel: View {
                     }
                 }
                 let title = other.homeThread.flatMap { id in app.desk.chats.first { $0.id == id }?.title }
-                Text(verbatim: title.map { "Jarvis · " + $0 } ?? other.tabTitle)
+                Text(verbatim: title.map { t("奇异点", "Oddot") + " · " + $0 } ?? other.tabTitle)
                     .lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Spacer()

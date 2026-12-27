@@ -305,7 +305,7 @@ struct ScheduleEditor: View {
                         .accessibilityLabel(app.t("任务内容", "Task instructions"))
                         .overlay(alignment: .topLeading) {
                             if job.prompt.isEmpty {
-                                Text(app.t("让 Jarvis 做什么？", "What should Jarvis do?"))
+                                Text(app.t("让奇异点做什么？", "What should Oddot do?"))
                                     .foregroundStyle(Aizuri.caption).padding(.leading, 5)
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
@@ -332,8 +332,8 @@ struct ScheduleEditor: View {
                             Task { await notices.requestFromSettings() }
                         }.buttonStyle(.link)
                     }
-                    Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
-                               "Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen."))
+                    Text(app.t("奇异点运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
+                               "Uses the local client while Oddot runs and may consume quota. Missed runs are combined on reopen."))
                         .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(2)
             }.scrollBounceBehavior(.basedOnSize)

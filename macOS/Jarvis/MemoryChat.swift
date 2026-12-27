@@ -301,7 +301,7 @@ private struct MemoryChatPanel: View {
                 .system(size: 16, weight: .semibold)
             )
             .foregroundStyle(app.accent)
-            Text(t("与 Jarvis 对话", "Ask Jarvis")).font(.system(size: 14, weight: .semibold)).foregroundStyle(
+            Text(t("与奇异点对话", "Ask Oddot")).font(.system(size: 14, weight: .semibold)).foregroundStyle(
                 Color.primary)
             if access != .selected {
                 Text(
@@ -375,7 +375,7 @@ private struct MemoryChatPanel: View {
     }
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField(t("搜索记忆，或告诉 Jarvis 如何整理…", "Search or organize your memories…"), text: draft, axis: .vertical)
+            TextField(t("搜索记忆，或告诉奇异点如何整理…", "Search or organize your memories…"), text: draft, axis: .vertical)
                 .textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...5)
                 .focused($focus).disabled(session.busy || session.blocked)
                 .padding(.vertical, 7)
@@ -405,7 +405,7 @@ private struct MemoryChatPanel: View {
                 }.buttonStyle(.plain).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
-                .help(t("发送给 Jarvis", "Ask Jarvis"))
+                .help(t("发送给奇异点", "Ask Oddot"))
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
@@ -460,7 +460,7 @@ private struct MemoryChatPanel: View {
                         } else {
                             VStack(alignment: .leading, spacing: 7) {
                                 HStack {
-                                    Text("Jarvis").fontWeight(.semibold)
+                                    Text(app.t("奇异点", "Oddot")).fontWeight(.semibold)
                                     Spacer()
                                     WorkCopy(text: row.text, title: t("复制完整回复", "Copy full response"))
                                 }

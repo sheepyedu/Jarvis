@@ -51,7 +51,7 @@ private struct DesktopUI: App {
     @StateObject private var memories = MemoryStore()
 
     var body: some Scene {
-        Window("Jarvis", id: "desk") {
+        Window(app.t("奇异点", "Oddot"), id: "desk") {
             RootDesk()
                 .environmentObject(app).environmentObject(memories)
                 .environment(\.locale, app.locale)
@@ -267,7 +267,7 @@ struct RootDesk: View {
         }
         .overlay { AgentQuestionOverlay() }
         .sheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
-        .alert(app.t("Jarvis 准备就绪","Jarvis is ready"),isPresented:$app.firstReady) {
+        .alert(app.t("奇异点准备就绪","Oddot is ready"),isPresented:$app.firstReady) {
             Button(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .jarvis }
             Button(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
@@ -500,7 +500,7 @@ struct TopBar: View {
 
 private struct RecoveryDesktop: App {
     var body: some Scene {
-        Window("Jarvis", id: "recovery") {
+        Window(JarvisLanguage.text("奇异点", "Oddot"), id: "recovery") {
             ContentUnavailableView(
                 JarvisLanguage.text("需要核对本地资料", "Review your local data"), systemImage: "externaldrive.badge.exclamationmark",
                 description: Text(JarvisLanguage.text("上次保存未完成，且本地版本存在冲突。已保留两份资料并停止写入，请先核对本机备份。", "The last save was interrupted. Both versions have been kept. Check your local backup before you make more changes."))

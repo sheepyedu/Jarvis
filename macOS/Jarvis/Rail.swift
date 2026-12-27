@@ -17,18 +17,19 @@ struct Rail: View {
             }
             .frame(height: 43)
             .padding(.trailing, 7)
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 Button {
                     app.openChat()
                 } label: {
                     HStack(spacing: 8) {
                         Prism().frame(width: 32, height: 32)
-                        Text("Jarvis").font(.system(size: 21, weight: .semibold)).tracking(-0.6).foregroundStyle(Aizuri.ink)
+                        Text(app.t("奇异点", "Oddot")).font(.system(size: 21, weight: .semibold))
+                            .tracking(-0.6).lineLimit(1).foregroundStyle(Aizuri.ink)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("rail.newChat")
                     .help(app.t("回到首页并新建对话", "Home and new chat"))
                     .accessibilityLabel(app.t("回到首页并新建对话", "Home and new chat"))
-                Spacer()
+                Spacer(minLength: 0)
                 Button {
                     app.editSidebar = true
                 } label: {

@@ -193,9 +193,9 @@ struct PermissionChecklist: View {
                 ScrollView { rows.padding(.trailing,6) }.scrollBounceBehavior(.basedOnSize)
             }.frame(maxHeight:435)
             VStack(alignment:.leading, spacing:3) {
-                Text(t("如果系统要求退出，请重新打开 Jarvis。你可以随时回到这里检查权限。",
-                       "If macOS asks you to quit, reopen Jarvis. To review access later, go to"))
-                Text(t("Jarvis 设置 → 通用 → 系统权限","Jarvis Settings → General → System permissions"))
+                Text(t("如果系统要求退出，请重新打开奇异点。你可以随时回到这里检查权限。",
+                       "If macOS asks you to quit, reopen Oddot. To review access later, go to"))
+                Text(t("奇异点设置 → 通用 → 系统权限","Oddot Settings → General → System permissions"))
                     .bold().foregroundStyle(.primary)
             }.font(.callout).fixedSize(horizontal:false,vertical:true)
         }
@@ -232,10 +232,10 @@ struct PermissionChecklist: View {
             Text(t("只需开启你要使用的功能。点右侧按钮，或按下方路径在 Mac 上设置。",
                    "Enable only what you need. Use the buttons or follow these paths on your Mac."))
                 .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
-            route(t("系统设置 → 通知 → Jarvis","System Settings → Notifications → Jarvis"))
+            route(t("系统设置 → 通知 → 奇异点","System Settings → Notifications → Oddot"))
         permission(
             "bell", t("允许通知", "Allow Notifications"), notices.optedOut && status.snapshot?.notifications == true
-                ? t("系统已允许，Jarvis 的提醒已关闭。", "Allowed by macOS. Alerts are muted in Jarvis.")
+                ? t("系统已允许，奇异点的提醒已关闭。", "Allowed by macOS. Alerts are muted in Oddot.")
                 : t("整理就绪、聊天完成或需要你回答时提醒。", "Get alerts for completed work and questions."),
             status.snapshot?.notifications == true
                 ? (notices.optedOut ? t("开启提醒", "Unmute") : t("已允许", "Allowed"))
@@ -254,14 +254,14 @@ struct PermissionChecklist: View {
             HStack(spacing:10) {
                 HStack(spacing:6) {
                     Prism().frame(width:26,height:26)
-                    Text("Jarvis.app").fontWeight(.semibold)
+                    Text(t("奇异点", "Oddot")).fontWeight(.semibold)
                     Image(systemName:"hand.draw").foregroundStyle(Aizuri.secondary)
                 }.padding(7).background(Aizuri.well,in:RoundedRectangle(cornerRadius:6))
                     .fixedSize().contentShape(Rectangle()).onDrag { NSItemProvider(object:applicationURL as NSURL) }
                     .accessibilityIdentifier("setup.permissions.drag")
                     .help(applicationURL.path)
-                Text(t("在「完全磁盘访问权限」或「辅助功能」里若找不到 Jarvis，拖入左侧图标或点 ＋ 添加。",
-                       "In Full Disk Access or Accessibility, drag this icon into the list or click + if Jarvis is missing."))
+                Text(t("在「完全磁盘访问权限」或「辅助功能」里若找不到奇异点，拖入左侧图标或点 ＋ 添加。",
+                       "In Full Disk Access or Accessibility, drag this icon into the list or click + if Oddot is missing."))
                     .font(.callout).fixedSize(horizontal:false,vertical:true)
                 Button { NSWorkspace.shared.activateFileViewerSelecting([applicationURL]) } label:{
                     Image(systemName:"folder")
@@ -270,16 +270,16 @@ struct PermissionChecklist: View {
         }
         permission(
             "externaldrive", SystemPermissionSnapshot.Item.disk.title(app.english),
-            t("部分本地来源需要此权限。开启后，Jarvis 可访问整个磁盘。",
-              "Enable Jarvis only if a source needs protected files. This grants access to the entire disk."),
+            t("部分本地来源需要此权限。开启后，奇异点可访问整个磁盘。",
+              "Enable Oddot only if a source needs protected files. This grants access to the entire disk."),
             disk == .readable ? t("已可读", "Readable") : t("打开设置", "Open Settings"),
-            emphasize:[t("Jarvis 可访问整个磁盘","access to the entire disk")]
+            emphasize:[t("奇异点可访问整个磁盘","access to the entire disk")]
         ) { system("AllFiles") }
         Divider()
         permission(
             "calendar", SystemPermissionSnapshot.Item.calendar.title(app.english),
-            t("要读取所选日程，请为 Jarvis 选择「完全访问」。仅允许添加日程无法读取。",
-              "Select Full Access for Jarvis to read events. Add Events Only cannot read them."),
+            t("要读取所选日程，请为奇异点选择「完全访问」。仅允许添加日程无法读取。",
+              "Select Full Access for Oddot to read events. Add Events Only cannot read them."),
             status.snapshot?.calendar == true ? t("已允许", "Allowed") : t("日历授权", "Review access"),
             emphasize:app.english ? ["Full Access","Add Events Only"] : ["「完全访问」"]
         ) {
@@ -298,7 +298,7 @@ struct PermissionChecklist: View {
             "accessibility", t("辅助功能", "Accessibility"),
             t(
                 "仅在使用 Desktop 控制其他应用时开启。普通同步可跳过。",
-                "Enable Jarvis for Desktop control of other apps. You can skip this for normal sync."),
+                "Enable Oddot for Desktop control of other apps. You can skip this for normal sync."),
             trusted ? t("已允许", "Allowed") : (prompted ? t("系统设置","Settings") : t("请求授权","Request access")), emphasize:["Desktop"]
         ) {
             if trusted || prompted { system("Accessibility") }
@@ -308,7 +308,7 @@ struct PermissionChecklist: View {
                 Task { await refresh() }
             }
         }
-        Text(applicationURL.pathExtension == "app" ? applicationURL.path : "Jarvis.app")
+        Text(applicationURL.pathExtension == "app" ? applicationURL.path : t("奇异点", "Oddot"))
             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             .foregroundStyle(Aizuri.secondary).textSelection(.enabled).help(applicationURL.path)
         }

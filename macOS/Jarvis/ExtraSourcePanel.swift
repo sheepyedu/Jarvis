@@ -36,7 +36,7 @@ struct ExtraSourcePanel:View {
                 if source.thirdParty {ThirdPartyMark()}
                 Spacer()
                 if item.connected {
-                    Toggle(t("用于 Jarvis","Use in Jarvis"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
+                    Toggle(t("用于奇异点","Use in Oddot"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
                 }
                 Button(t("关闭","Close")){dismiss()}.keyboardShortcut(.cancelAction)
             }
@@ -324,7 +324,7 @@ struct ExtraSourcePanel:View {
         case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
         case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
         case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")
-        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 Jarvis。","Bundled WeCom tool missing. Reinstall Jarvis.")
+        case "wecom_missing":t("缺少内置企业微信工具，请重新安装奇异点。","Bundled WeCom tool missing. Reinstall Oddot.")
         case "wecom_identity":t("无法验证文档授权人。请核对身份读取权限或取消文档索引。","Cannot identify the document user. Check identity permissions or deselect Documents.")
         case "wecom_cursor":t("本次数据未读完，已保留原有记录。请减少所选项目后重试。","Incomplete result. The last snapshot was retained. Try a narrower selection.")
         case "network":t("无法连接服务，请确认网络后重试。","Cannot reach the service. Check your network and retry.")

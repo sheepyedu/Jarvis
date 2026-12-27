@@ -171,15 +171,15 @@ struct TimingControl: View {
         }
         if item.id == "eml" { return app.t("只重新读取同一个 EML 文件。", "Re-reads only the same EML file.") }
         if item.id == "wechat-export" {
-            return app.t("Jarvis 运行时按此间隔自动重读所选桥接或导出文件，同步最新消息。", "Automatically re-reads your bridge or export file at this interval while Jarvis runs.")
+            return app.t("奇异点运行时按此间隔自动重读所选桥接或导出文件，同步最新消息。", "Automatically re-reads your bridge or export file at this interval while Oddot runs.")
         }
         if item.id == "wechat" {
             return app.t("按此间隔读取已配置的本地数据。", "Reads the configured local data at this interval.")
         }
         if item.scheduled && item.id != RecordingSync.id {
-            return app.t("退出 Jarvis 后仍按此间隔刷新。", "Refreshes at this interval even after quitting Jarvis.")
+            return app.t("退出奇异点后仍按此间隔刷新。", "Refreshes at this interval even after quitting Oddot.")
         }
-        return app.t("Jarvis 运行时自动刷新，唤醒后补一次。", "Runs while Jarvis is open. Missed runs are combined after wake.")
+        return app.t("奇异点运行时自动刷新，唤醒后补一次。", "Runs while Oddot is open. Missed runs are combined after wake.")
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {

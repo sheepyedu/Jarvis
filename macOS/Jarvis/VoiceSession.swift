@@ -475,7 +475,7 @@ private final class VoicePipe: @unchecked Sendable {
             let granted = await settings.requestMicPermission()
             guard active, session == id else { return }
             guard granted else {
-                fail(app.t("请在系统设置中允许 Jarvis 使用麦克风。", "Allow Jarvis to use the microphone in System Settings."))
+                fail(app.t("请在系统设置中允许奇异点使用麦克风。", "Allow Oddot to use the microphone in System Settings."))
                 return
             }
             guard app.chatID == nil || app.pending != app.chatID, app.effectiveHomeAccess == access, app.chatID == origin,

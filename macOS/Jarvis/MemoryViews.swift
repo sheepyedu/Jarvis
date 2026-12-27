@@ -689,7 +689,7 @@ struct MemoryTile: View {
         switch item.category {
         case .projects: detail = ("arrow.right.circle", item.fields["3"] ?? item.fields["2"])
         case .tasks: detail = ("calendar", item.fields["3"])
-        case .knowledge: detail = ("bookmark", item.source.isEmpty ? item.fields["0"] : item.source)
+        case .knowledge: detail = ("bookmark", item.source.isEmpty ? item.fields["0"] : JarvisLanguage.memorySource(item.source, english: app.english))
         case .life: detail = ("mappin.and.ellipse", item.fields["2"])
         case .people: return nil
         }

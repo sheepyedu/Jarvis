@@ -282,8 +282,8 @@ struct ConnectorsView: View {
                 if group == .connected && hasBindings {
                     Text(
                         app.t(
-                            "关闭「用于 Jarvis」或暂停同步的来源会留在这里。",
-                            "Sources you switch off in Jarvis or pause will appear here.")
+                            "关闭「用于奇异点」或暂停同步的来源会留在这里。",
+                            "Sources you switch off in Oddot or pause will appear here.")
                     )
                     .foregroundStyle(Aizuri.secondary)
                 } else if group == .active && hasBindings {
@@ -435,7 +435,7 @@ private struct ConnectorList: View {
                 Text(title).frame(maxWidth: .infinity, alignment: .leading)
                 Text(app.t("状态", "Status")).statusColumn()
                 Text(app.t("最近同步", "Last sync")).timestampColumn()
-                Text(app.t("用于 Jarvis", "Use in Jarvis")).frame(width: 88)
+                Text(app.t("用于奇异点", "Use in Oddot")).frame(width: 88)
                 Spacer().frame(width: 24)
             }
             .font(.system(size: 12, weight: .medium)).foregroundStyle(Aizuri.secondary)
@@ -564,7 +564,7 @@ private struct ConnectorLine: View {
                     .contentShape(Rectangle()).help(item.stamp(app.english, detailed: true))
             }.buttonStyle(.plain)
             Toggle(isOn: Binding(get: { item.selected }, set: select)) {
-                Text(app.t("在 Jarvis 中使用\(item.zh)", "Use \(item.en) in Jarvis"))
+                Text(app.t("在奇异点中使用\(item.zh)", "Use \(item.en) in Oddot"))
             }
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
             .tint(app.tone == .system ? Aizuri.jade : app.accent)
@@ -586,7 +586,7 @@ private struct ConnectorLine: View {
         .contextMenu {
             Button(app.t("查看详情", "View details"), action: open)
             Button(
-                item.selected ? app.t("停止用于 Jarvis", "Exclude from Jarvis") : app.t("用于 Jarvis", "Use in Jarvis")
+                item.selected ? app.t("停止用于奇异点", "Exclude from Oddot") : app.t("用于奇异点", "Use in Oddot")
             ) {
                 select(!item.selected)
             }
@@ -669,7 +669,8 @@ struct ConnectorPanel: View {
     private var guide: String {
         let name = (app.english ? "en-" : "zh-Hans-") + (agent ? "agent.md" : "human.md")
         if id == "wechat" {
-            return item.wechatPackage?.guide(name) ?? app.t("请重新导入微信连接器包。", "Import the WeChat package again.")
+            return item.wechatPackage?.guide(name).map { JarvisLanguage.guide($0, english: app.english) }
+                ?? app.t("请重新导入微信连接器包。", "Import the WeChat package again.")
         }
         let key = "Guides/\(id)/\(name)"
         var candidates: [URL?] = [Bundle.main.resourceURL?.appendingPathComponent(key)]
@@ -678,7 +679,7 @@ struct ConnectorPanel: View {
         #endif
         for path in candidates.compactMap({ $0 }) {
             if let text = try? String(contentsOf: path, encoding: .utf8) {
-                let value = ConnectorAccount.guide(text, source: instanceID)
+                let value = ConnectorAccount.guide(JarvisLanguage.guide(text, english: app.english), source: instanceID)
                 guard let binary = Bundle.main.executableURL, binary.lastPathComponent == "Jarvis" else { return value }
                 // One pasted command must work even if the app was renamed or installed system-wide.
                 let quoted = "'" + binary.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
@@ -718,13 +719,13 @@ struct ConnectorPanel: View {
         switch id {
         case "jarvis":
             return app.t(
-                "先验证当前定时同步的来源。全部成功后合并后台任务，保留旧应用和配置备份。请先为 Jarvis 完成系统授权。",
+                "先验证当前定时同步的来源。全部成功后合并后台任务，保留旧应用和配置备份。请先为奇异点完成系统授权。",
                 "Check all scheduled sources before replacing legacy jobs. Keep previous apps and a backup. Grant required permissions first."
             )
         case "wechat":
             return app.t(
-                "使用已配置的本机只读服务，增量更新微信核心快照。Jarvis 只保存成功时间、统计和状态。不会发消息。是否允许 AI 整理由单独的开关控制。",
-                "Refresh core snapshots using your configured local reader. Jarvis saves only time, counts and status. No messages are sent. A separate switch controls Dreaming access."
+                "使用已配置的本机只读服务，增量更新微信核心快照。奇异点只保存成功时间、统计和状态。不会发消息。是否允许 AI 整理由单独的开关控制。",
+                "Refresh core snapshots using your configured local reader. Oddot saves only time, counts and status. No messages are sent. A separate switch controls Dreaming access."
             )
         case "claude", "antigravity", "orca":
             brief = app.t(
@@ -792,7 +793,7 @@ struct ConnectorPanel: View {
                 )).toggleStyle(.switch).tint(app.accent)
             } else if id != "jarvis" && (item.connected || id == "wechat") {
                 Toggle(
-                    app.t("用于 Jarvis", "Use in Jarvis"),
+                    app.t("用于奇异点", "Use in Oddot"),
                     isOn: Binding(get: { item.selected }, set: { hub.setSelected(instanceID, $0) })
                 )
                 .toggleStyle(.switch).tint(app.accent)
@@ -926,14 +927,14 @@ struct ConnectorPanel: View {
     @ViewBuilder private var connectionStatus: some View {
         if id == "jarvis" {
             if !ConnectorInfo.helperInstalled {
-                Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
+                Text(app.t("请重新安装完整的奇异点。", "Reinstall the full Oddot app."))
                     .font(.callout).foregroundStyle(Aizuri.warning)
             }
         } else if id == "wechat" && !item.selected {
             Text(
                 app.t(
-                    "先打开「用于 Jarvis」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
-                    "Turn on Use in Jarvis and open Search chats to choose an archive or snapshot. Import does not read chats."
+                    "先打开「用于奇异点」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
+                    "Turn on Use in Oddot and open Search chats to choose an archive or snapshot. Import does not read chats."
                 )
             )
             .font(.callout).foregroundStyle(Aizuri.secondary)
@@ -1141,7 +1142,7 @@ struct ConnectorPanel: View {
             } message: {
                 Text(
                     app.t(
-                        "仅移除 Jarvis 保存的连接器包。保留源文件、已有快照和独立授权。",
+                        "仅移除奇异点保存的连接器包。保留源文件、已有快照和独立授权。",
                         "Remove only the saved connector package. Keep exports, snapshots and independent permissions."
                     ))
             }
@@ -1280,8 +1281,8 @@ struct ConnectorIMAP: View {
             return t("登录网易邮箱网页，点「设置 → POP3/SMTP/IMAP」，开启 IMAP，再点「新增授权密码」。",
                      "Open NetEase Mail settings, choose POP3/SMTP/IMAP, enable IMAP, then generate a client authorization code.")
         case .iCloud:
-            return t("打开 Apple 账户，在「登录和安全 → App 专用密码」为 Jarvis 生成密码。默认用 @ 前的名称登录。",
-                     "In Apple Account → Sign-In and Security → App-Specific Passwords, create one for Jarvis. The default login uses the part before @.")
+            return t("打开 Apple 账户，在「登录和安全 → App 专用密码」为奇异点生成密码。默认用 @ 前的名称登录。",
+                     "In Apple Account → Sign-In and Security → App-Specific Passwords, create one for Oddot. The default login uses the part before @.")
         case .gmail:
             return t("请用 Gmail 连接器登录。在设置里选好桌面应用的 OAuth 配置文件，点「使用 Google 登录」，再到浏览器授权。",
                      "Open the Gmail connector, choose your desktop OAuth configuration and select Sign in with Google to authorize in the browser.")
@@ -1304,14 +1305,14 @@ struct ConnectorIMAP: View {
         let custom = value.custom ? t("这是手动填写的服务器，请先核对服务商提供的域名。\n\n",
                                     "You entered this server manually. Check the hostname against the provider's settings.\n\n") : ""
         return custom + identity + "\n" + value.host + " · TLS 993\n\n" +
-            t("确认后，Jarvis 会把登录名和专用密码发送到上面的服务器，读取收件箱最近 3 封邮件并缓存到这台 Mac，凭据存入钥匙串。服务商授予的权限可能更广。",
-              "Jarvis will send the login and app password to this server, cache the latest three inbox messages on this Mac and store credentials in Keychain. Your provider may grant broader access.")
+            t("确认后，奇异点会把登录名和专用密码发送到上面的服务器，读取收件箱最近 3 封邮件并缓存到这台 Mac，凭据存入钥匙串。服务商授予的权限可能更广。",
+              "Oddot will send the login and app password to this server, cache the latest three inbox messages on this Mac and store credentials in Keychain. Your provider may grant broader access.")
     }
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
             Text(t("其他邮箱 · IMAP","Other Mail · IMAP")).font(.title2.weight(.semibold))
             Text(t("先填完整邮箱地址。常用邮箱会自动填入收件服务器，其他邮箱可按服务商的说明填写。",
-                   "Enter your address first. Jarvis suggests a server for common providers. You can also enter your provider’s IMAP hostname."))
+                   "Enter your address first. Oddot suggests a server for common providers. You can also enter your provider’s IMAP hostname."))
                 .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             TextField(t("邮箱地址或 IMAP 用户名","Email address or IMAP username"),
                       text:Binding(get:{form.user},set:{form.changeUser($0)})).insetField()
@@ -1359,7 +1360,7 @@ struct ConnectorIMAP: View {
                         .font(.caption.weight(.medium)).foregroundStyle(Aizuri.warning)
                 }
                 Text(t("连接前可再次核对账号和服务器。首次读取收件箱最近 3 封邮件，凭据存入钥匙串。",
-                       "Review the account and server before connecting. Jarvis reads the latest three inbox messages and saves credentials in Keychain."))
+                       "Review the account and server before connecting. Oddot reads the latest three inbox messages and saves credentials in Keychain."))
                     .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             }
             HStack {

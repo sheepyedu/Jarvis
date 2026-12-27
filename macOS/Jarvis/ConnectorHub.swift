@@ -945,8 +945,8 @@ enum ConnectorReadFailure: Equatable, Sendable {
                 : "浏览器正在使用历史记录。请完全退出对应浏览器，再点「立即同步」。原选择已保留。"
         }
         if browser && self == .unavailable {
-            return english ? "Check that the selected browser profile still has local history. If it does, check Full Disk Access for Jarvis, reopen Jarvis and use Sync now."
-                : "请确认所选浏览器配置仍有本机历史记录。若记录存在，请检查 Jarvis 的完全磁盘访问，重新打开 Jarvis 后点「立即同步」。"
+            return english ? "Check that the selected browser profile still has local history. If it does, check Full Disk Access for Oddot, reopen Oddot and use Sync now."
+                : "请确认所选浏览器配置仍有本机历史记录。若记录存在，请检查奇异点的完全磁盘访问，重新打开奇异点后点「立即同步」。"
         }
         let detail: (String,String)
         switch self {
@@ -963,14 +963,14 @@ enum ConnectorReadFailure: Equatable, Sendable {
             detail = ("邮箱同步未完成。请检查连接和邮箱设置后重试。",
                       "Mail sync did not finish. Check the connection and mailbox settings, then retry.")
         case .access:
-            detail = ("系统拒绝读取。请在「完全磁盘访问」中开启当前安装的 Jarvis，退出并重新打开 Jarvis 后点「立即同步」。",
-                      "Access was denied. Enable this copy of Jarvis in Full Disk Access, quit and reopen Jarvis, then use Sync now.")
+            detail = ("系统拒绝读取。请在「完全磁盘访问」中开启当前安装的奇异点，退出并重新打开奇异点后点「立即同步」。",
+                      "Access was denied. Enable this copy of Oddot in Full Disk Access, quit and reopen Oddot, then use Sync now.")
         case .unavailable:
-            detail = ("本机数据库暂时打不开。请先点「立即同步」重试。若仍失败，请检查「完全磁盘访问」中当前的 Jarvis，重新打开应用后再试。",
-                      "The local database could not be opened. Try Sync now. If this continues, check Full Disk Access for this copy of Jarvis and reopen the app.")
+            detail = ("本机数据库暂时打不开。请先点「立即同步」重试。若仍失败，请检查「完全磁盘访问」中当前的奇异点，重新打开应用后再试。",
+                      "The local database could not be opened. Try Sync now. If this continues, check Full Disk Access for this copy of Oddot and reopen the app.")
         case .calendar:
-            detail = ("请在「隐私与安全性 → 日历」中给 Jarvis 完全访问权限，返回后点「立即同步」。",
-                      "Give Jarvis Full Access in Privacy & Security → Calendars, then use Sync now.")
+            detail = ("请在「隐私与安全性 → 日历」中给奇异点完全访问权限，返回后点「立即同步」。",
+                      "Give Oddot Full Access in Privacy & Security → Calendars, then use Sync now.")
         case .busy:
             detail = ("数据库正在使用中，请稍后点「立即同步」重试。","The database is busy. Wait a moment and use Sync now.")
         case .missing:
@@ -978,13 +978,13 @@ enum ConnectorReadFailure: Equatable, Sendable {
                       "Check that the history or recording folder exists on this Mac, then use Sync now.")
         case .schema, .damaged:
             detail = ("当前版本无法读取本机数据库格式。请检查软件更新，保留原数据库以便排查。",
-                      "Jarvis cannot read this database format. Check for updates and keep the original database intact.")
+                      "Oddot cannot read this database format. Check for updates and keep the original database intact.")
         case .binding:
             detail = ("请在「设置连接」中核对账号和所选范围，再点「立即同步」。",
                       "Check the account and selected sources in Set up, then use Sync now.")
         case .cache:
-            detail = ("Jarvis 的本地缓存暂时无法写入。请检查本机数据文件夹的读写权限，稍后再试。",
-                      "Jarvis could not write its cache. Check access to the local data folder and try again.")
+            detail = ("奇异点的本地缓存暂时无法写入。请检查本机数据文件夹的读写权限，稍后再试。",
+                      "Oddot could not write its cache. Check access to the local data folder and try again.")
         case .storage:
             detail = ("请先腾出磁盘空间，再点「立即同步」。","Free some disk space, then use Sync now.")
         case .unknown:

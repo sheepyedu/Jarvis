@@ -191,23 +191,23 @@ struct ConnectorSetup: View {
             return t("请核对登录账号和授权范围，确认该账号可以打开要同步的内容。","Check the signed-in account and permissions for the selected content.")
         case "http_429","rate_limited": return t("请求过于频繁，稍后再试。","Too many requests. Try again later.")
         case "browser_bound_permission":
-            return t("已保存配置。请给 Jarvis 开启完全磁盘访问，重新打开 Jarvis 后点「立即同步」。","Profiles saved. Allow Full Disk Access for Jarvis, reopen it, then click Sync now.")
+            return t("已保存配置。请给奇异点开启完全磁盘访问，重新打开奇异点后点「立即同步」。","Profiles saved. Allow Full Disk Access for Oddot, reopen it, then click Sync now.")
         case "browser_bound_busy":
             return t("已保存配置。浏览器正占用历史记录，稍后点「立即同步」。","Profiles saved. The browser history is busy. Try Sync now again shortly.")
         case "browser_bound_format":
-            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查 Jarvis 更新。","Profiles saved. Check for a Jarvis update to read this history format.")
+            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查奇异点更新。","Profiles saved. Check for an Oddot update to read this history format.")
         case "browser_bound_unavailable":
             return t("已保存配置。请在浏览器打开这些个人资料，确认有本地历史记录，再点「立即同步」。","Profiles saved. Open them in your browser, check for local history and click Sync now.")
         case "messages_missing","whatsapp_missing","whatsapp_unavailable","messages_unavailable":
             return id=="whatsapp" ? t("请打开 Mac 版 WhatsApp，完成手机配对，等会话出现在 Mac 后再读取范围。","Open WhatsApp on your Mac, link your phone and wait for conversations before loading choices.")
             : t("请在 Mac 的「信息」里登录，等会话同步到这台 Mac 后再读取范围。","Sign in to Messages and wait for conversations to sync to this Mac, then load choices.")
         case "local_permission","history_permission":
-            return t("请在「完全磁盘访问」里打开 Jarvis，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for Jarvis, reopen the app as prompted, then click Load choices.")
+            return t("请在「完全磁盘访问」里打开奇异点，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for Oddot, reopen the app as prompted, then click Load choices.")
         case "sync_busy": return t("来源正在写入数据。稍等片刻后再试。","The source is being updated. Try again shortly.")
         case "unsupported_schema","unsupported_store","unknown_store":
-            return t("当前版本无法读取这种本地记录格式。请检查 Jarvis 更新。","This local data format is not supported. Check for a Jarvis update.")
+            return t("当前版本无法读取这种本地记录格式。请检查奇异点更新。","This local data format is not supported. Check for an Oddot update.")
         case "calendar_denied","calendar_write_only":
-            return t("请在「系统设置 → 隐私与安全性 → 日历」给 Jarvis 完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for Jarvis and load choices again.")
+            return t("请在「系统设置 → 隐私与安全性 → 日历」给奇异点完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for Oddot and load choices again.")
         case "calendar_not_determined":
             return t("回到日历卡片申请权限，在 Mac 提示里选「允许完全访问」。","Request access on the Calendar card and allow full access in the Mac prompt.")
         case "calendar_restricted":
@@ -215,7 +215,7 @@ struct ConnectorSetup: View {
         case "calendar_unavailable":
             return t("请先在 Mac 的「日历」中检查日程是否已同步，再重新读取。","Check that events are visible in Calendar on this Mac, then reload.")
         case "PermissionError", "OperationalError", "history_unavailable":
-            return t("检查来源是否有数据，以及 Jarvis 的磁盘或日历权限。", "Check local data, disk or calendar access.")
+            return t("检查来源是否有数据，以及奇异点的磁盘或日历权限。", "Check local data, disk or calendar access.")
         default: return t("未完成。请按指南核对来源、网络和权限。", "Check source, network and permissions.")
         }
     }
@@ -492,8 +492,8 @@ struct ConnectorSetup: View {
         if id == "jarvis" {
             Text(
                 t(
-                    "勾选退出 Jarvis 后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
-                    "Select sources to refresh after quitting Jarvis. Per-source switches and modes take precedence. Default 20 minutes."
+                    "勾选退出奇异点后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
+                    "Select sources to refresh after quitting Oddot. Per-source switches and modes take precedence. Default 20 minutes."
                 ))
         }
         if id == "x" {

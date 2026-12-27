@@ -108,7 +108,7 @@ struct TodoChatCard:View {
     private var header:some View {
         HStack(spacing:10) {
             Image(systemName:"sparkles").foregroundStyle(app.accent)
-            Text(t("与 Jarvis 对话","Ask Jarvis")).font(.system(size:14,weight:.semibold))
+            Text(t("与奇异点对话","Ask Oddot")).font(.system(size:14,weight:.semibold))
             if let chat=planner.history.selectedChat {
                 Text(verbatim:chat.title).lineLimit(1).font(.caption).foregroundStyle(Aizuri.secondary)
             }
@@ -155,7 +155,7 @@ struct TodoChatCard:View {
     }
     private var composer:some View {
         HStack(alignment:.center,spacing:7) {
-            TextField(t("和 Jarvis 整理待办，或设置定时任务…","Organize to-dos or schedule a briefing…"),text:$planner.input,axis:.vertical)
+            TextField(t("和奇异点整理待办，或设置定时任务…","Organize to-dos or schedule a briefing…"),text:$planner.input,axis:.vertical)
                 .textFieldStyle(.plain).font(.system(size:14)).lineLimit(1...4)
                 .focused($focus).disabled(planner.composing).padding(.vertical,7)
                 .onChange(of:planner.input) { _,value in if !value.isEmpty {planner.expanded=true} }
@@ -168,7 +168,7 @@ struct TodoChatCard:View {
                 Button {submit()} label:{
                     Image(systemName:"arrow.up").font(.system(size:15,weight:.bold)).foregroundStyle(blank ? Aizuri.caption : Aizuri.onAction)
                         .frame(width:30,height:30).background(blank ? Aizuri.well : Aizuri.action, in:.rect(cornerRadius:6))
-                }.buttonStyle(.plain).disabled(blank).help(t("发送给 Jarvis","Ask Jarvis"))
+                }.buttonStyle(.plain).disabled(blank).help(t("发送给奇异点","Ask Oddot"))
             }
         }
         .padding(.leading,opened ? 13:5).padding(.trailing,opened ? 6:2).padding(.vertical,4)
@@ -182,7 +182,7 @@ struct TodoChatCard:View {
                         question(turn.question)
                         HStack {
                             Prism().frame(width:22,height:22)
-                            Text("Jarvis").fontWeight(.semibold)
+                            Text(app.t("奇异点", "Oddot")).fontWeight(.semibold)
                             Text(turn.date,style:.time).font(.caption).foregroundStyle(Aizuri.secondary)
                             Spacer()
                             WorkCopy(text:turn.answer,title:t("复制回复","Copy reply"))
@@ -191,7 +191,7 @@ struct TodoChatCard:View {
                     }
                     if let query=planner.asking {
                         question(query)
-                        HStack {ProgressView().controlSize(.small);Text(t("Jarvis 正在整理…","Jarvis is working…")).foregroundStyle(Aizuri.secondary)}
+                        HStack {ProgressView().controlSize(.small);Text(t("奇异点正在整理…","Oddot is working…")).foregroundStyle(Aizuri.secondary)}
                     }
                     Color.clear.frame(height:1).id("todo-tail")
                 }.padding(.trailing,8)

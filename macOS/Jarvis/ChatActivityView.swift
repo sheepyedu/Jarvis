@@ -226,7 +226,7 @@ struct ChatLiveReply: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 9) {
                 Prism(moving: true, engaged: true).frame(width: 25, height: 25)
-                Text("Jarvis").font(.headline)
+                Text(SectionID.jarvis.title(en)).font(.headline)
             }
             ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice).id(frame.activity.id)
             if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }

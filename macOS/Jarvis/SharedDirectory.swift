@@ -114,7 +114,7 @@ import Foundation
                     if through == last { break }
                     through = last
                 } while through < (info["rev"] as? Int ?? 0)
-                let title = info["title"] as? String ?? "Jarvis"
+                let title = info["title"] as? String ?? JarvisLanguage.text("奇异点", "Oddot")
                 let flat = chapters.sorted { $0.value.0 < $1.value.0 }.map { "## " + $0.key + "\n\n" + $0.value.1 }
                 let markdown =
                     "# " + title + "\n\nRevision " + String(through) + "\n\n" + flat.joined(separator: "\n\n") + "\n"

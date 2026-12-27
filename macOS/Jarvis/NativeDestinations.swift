@@ -1205,7 +1205,7 @@ struct NativeTargetPicker: View {
             }
             Text(
                 app.t(
-                    "只连接你选定的原窗口。允许首页向它发送任务并取回带回执的回复。外部应用无法检索 Jarvis 记忆。",
+                    "只连接你选定的原窗口。允许首页向它发送任务并取回带回执的回复。外部应用无法检索奇异点记忆。",
                     "Only selected original windows are eligible for Home dispatch. No memory access is granted.")
             )
             .foregroundStyle(Aizuri.secondary)

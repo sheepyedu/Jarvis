@@ -109,7 +109,7 @@ import Foundation
             }
         default: reason = t("未能完整读取更新清单。","Could not read the complete update manifest.")
         }
-        return reason + t(" Jarvis 将自动重试。"," Jarvis will retry automatically.")
+        return reason + t(" 奇异点将自动重试。"," Oddot will retry automatically.")
     }
 
     func check() {
@@ -150,8 +150,8 @@ import Foundation
         guard Bundle.main.bundleURL.path == UpdateInstall.target.path, UpdateInstall.writableLocation else {
             state = .failed
             detail = app.t(
-                "请将 Jarvis 放进个人应用程序目录 ~/Applications 后重新打开，或在可写的 /Applications 中使用。",
-                "Move Jarvis to ~/Applications or a writable /Applications folder and reopen it.")
+                "请将奇异点放进个人应用程序目录 ~/Applications 后重新打开，或在可写的 /Applications 中使用。",
+                "Move Oddot to ~/Applications or a writable /Applications folder and reopen it.")
             return
         }
         fraction = 0

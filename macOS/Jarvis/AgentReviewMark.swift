@@ -102,7 +102,7 @@ struct AutoArchiveButton: View {
                     .foregroundStyle(count > 0 ? app.accent : Color.secondary)
             }
         }.buttonStyle(QuietPill(compact: true)).fixedSize()
-            .help(app.t("核对 Jarvis 发现的已完成工作", "Review work Jarvis thinks is complete"))
+            .help(app.t("核对奇异点发现的已完成工作", "Review work Oddot thinks is complete"))
             .accessibilityIdentifier("archive.open")
             .sheet(isPresented: $presented) { AutoArchiveSheet() }
     }
@@ -131,8 +131,8 @@ struct AutoArchiveSheet: View {
                 Spacer()
                 Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text(app.t("Jarvis 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
-                       "Review work Jarvis thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
+            Text(app.t("奇异点认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
+                       "Review work Oddot thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
                 .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
                 ContentUnavailableView(app.t("暂无待确认的工作", "Nothing to review"), systemImage: "checkmark.seal",

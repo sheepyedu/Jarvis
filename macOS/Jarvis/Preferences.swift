@@ -149,7 +149,7 @@ struct PreferencePane: View {
                     page = 3
                 } label: {
                     HStack(spacing: 5) {
-                        Text("Jarvis  ·  " + UpdateControls.version)
+                        Text(app.t("奇异点", "Oddot") + "  ·  " + UpdateControls.version)
                         Image(systemName: "chevron.right").imageScale(.small)
                     }.font(.caption).foregroundStyle(Aizuri.secondary)
                 }
@@ -310,7 +310,7 @@ struct QuickSearch: View {
                         result(r.category.icon, r.title, app.t("提问", "Ask")) { app.ask("", memoryID: r.id) }
                     }
                     if !query.isEmpty {
-                        result("sparkles", app.t("问 Jarvis · ", "Ask Jarvis · ") + query, "Jarvis") { app.ask(query) }
+                        result("sparkles", app.t("问奇异点 · ", "Ask Oddot · ") + query, app.t("奇异点", "Oddot")) { app.ask(query) }
                     }
                 }
             }

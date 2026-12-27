@@ -174,7 +174,7 @@ struct ConnectorImport: View {
             Text(detail).foregroundStyle(Aizuri.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             if let guide = item.wechatPackage?.guide(app.english ? "en-human.md" : "zh-Hans-human.md") {
                 DisclosureGroup(app.t("核对范围与指南", "Review scope and guide")) {
-                    Text(verbatim: guide).font(.callout).textSelection(.enabled)
+                    Text(verbatim: JarvisLanguage.guide(guide, english: app.english)).font(.callout).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -280,7 +280,7 @@ struct LocalConnectorPanel: View {
                 Spacer()
                 if item.connected {
                     Toggle(
-                        app.t("用于 Jarvis", "Use in Jarvis"),
+                        app.t("用于奇异点", "Use in Oddot"),
                         isOn: Binding(
                             get: { item.selected },
                             set: {
@@ -366,7 +366,7 @@ struct LocalConnectorPanel: View {
                 }
             } message: {
                 Text(
-                    app.t("移除 Jarvis 中的指南和绑定，原文件会保留。", "Removes the guides and binding from Jarvis. Keeps your file.")
+                    app.t("移除奇异点中的指南和绑定，原文件会保留。", "Removes the guides and binding from Oddot. Keeps your file.")
                 )
             }
     }
