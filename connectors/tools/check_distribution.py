@@ -94,14 +94,25 @@ def audit(app):
     }
     failures = []
     binaries = []
+    # Include JARVIS_SANDBOX_CONTROL_FILE and every other sandbox-only switch.
+    sandbox = ("local.jarvis.sandbox", "JARVIS_SANDBOX", "JarvisSandbox")
+    identifiers = tuple(mark.encode() for mark in sandbox)
+    wide_identifiers = tuple(mark.encode(enc) for mark in sandbox for enc in ("utf-16-le", "utf-16-be"))
+    entry_points = {app / "Contents/MacOS/Jarvis", app / "Contents/Info.plist"}
     count = 0
     for path in app.rglob("*"):
+        if "sandbox" in path.name.lower():
+            failures.append((path.name, "sandbox artifact"))
         if path.is_symlink():
             raise ValueError("unexpected symbolic link")
         if not path.is_file():
             continue
         count += 1
         data = path.read_bytes()
+        if any(marker in data for marker in identifiers) or (
+            path in entry_points and any(marker in data for marker in wide_identifiers)
+        ):
+            failures.append((path.name, "sandbox identifier"))
         if path.suffix in FORBIDDEN or path.name in (
             ".DS_Store",
             "google.json",

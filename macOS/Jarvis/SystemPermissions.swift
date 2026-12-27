@@ -58,6 +58,14 @@ struct SystemPermissionSnapshot: Equatable {
     var complete: Bool { snapshot?.pending.isEmpty == true }
 
     func refresh() async {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            await DreamNotifications.shared.refresh()
+            snapshot = SandboxRuntime.shared.permissionSnapshot()
+            checked = SandboxRuntime.shared.now()
+            return
+        }
+        #endif
         // A system alert may return while an earlier status request is still in flight.
         revision += 1
         let request = revision
@@ -183,7 +191,12 @@ struct PermissionChecklist: View {
                 Text(explanation).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
+            #if JARVIS_SANDBOX
+            Button(button) { SandboxRuntime.shared.hudVisible = true }
+                .buttonStyle(QuietPill(compact: true)).fixedSize()
+            #else
             Button(button, action: action).buttonStyle(QuietPill(compact: true)).fixedSize()
+            #endif
         }.frame(maxWidth:.infinity,alignment:.leading)
     }
     var body: some View {

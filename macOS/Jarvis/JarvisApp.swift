@@ -3,6 +3,9 @@ import SwiftUI
 
 @main struct JarvisDesktop {
     @MainActor static func main() {
+        #if JARVIS_SANDBOX
+        SandboxRuntime.requireIsolatedHome()
+        #endif
         // A child spawned by Codex must not open a second window or start any sync work.
         JarvisRuntimeCLI.runIfRequested()
         WorkPeerMCP.runIfRequested()
@@ -57,6 +60,10 @@ private struct DesktopUI: App {
                 .environment(\.locale, app.locale)
                 .preferredColorScheme(app.theme.scheme)
                 .modifier(DeskWindowBounds())
+                #if JARVIS_SANDBOX
+                .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
+                .defaultAppStorage(UserDefaults.standard)
+                #endif
                 .onAppear {
                     app.assistantLibrary = memories
                     app.bindTaskSync(memories)
@@ -72,17 +79,27 @@ private struct DesktopUI: App {
                             true, forKey: "jarvis.replay.opened." + DreamHistory.stamp(receipt.day))
                     }
                     DreamNotifications.shared.attach(app: app) { [openWindow] in
+                        #if JARVIS_SANDBOX
+                        if SandboxRuntime.headless { return }
+                        #endif
                         // SwiftUI Window (not WindowGroup) reveals the original scene or
                         // recreates it if the last window was closed while Jarvis stayed alive.
                         openWindow(id: "desk")
                     }
+                    #if JARVIS_SANDBOX
+                    SandboxRuntime.shared.attach(app: app, memories: memories)
+                    #else
                     AppUpdater.shared.start(app: app)
+                    #endif
                     #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
                         _ = ConnectorFilterManager.shared
                         RemoteRuntimeClient.shared.restoreOnLaunch()
                         SharedDirectory.shared.resume()
                         WorkRecovery.shared.start(app)
                         DreamClock.shared.bind(app: app, memories: memories)
+                    #endif
+                    #if JARVIS_SANDBOX
+                    if SandboxRuntime.headless { return }
                     #endif
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
@@ -101,6 +118,10 @@ private struct DesktopUI: App {
                 Button(app.t("设置…", "Settings…")) { if !app.firstRunning {app.showSettings = true} }.keyboardShortcut(",")
             }
             CommandMenu(app.t("前往", "Go")) {
+                #if JARVIS_SANDBOX
+                Button("Sandbox HUD") { SandboxRuntime.shared.hudVisible.toggle() }
+                    .keyboardShortcut("s", modifiers: [.command, .option, .shift])
+                #endif
                 Button(app.t("展开输入框", "Expand composer")) {
                     app.composing = true
                 }.keyboardShortcut("l", modifiers: .command)
@@ -304,7 +325,9 @@ struct RootDesk: View {
             }
             Button(app.t("取消", "Cancel"), role: .cancel) {}
         }
+        #if !JARVIS_SANDBOX
         .task { await GitHubIdentity.shared.bootstrap() }
+        #endif
         .task {
             let status=SystemPermissionStatus.shared
             await status.refresh()

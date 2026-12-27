@@ -496,6 +496,16 @@ enum WorkBridge {
         return ((useSibling ? [dir] : []) + paths).joined(separator:":")
     }
     static func resolve(_ name: String) -> String? {
+        #if JARVIS_SANDBOX
+            let sandboxEnv = ProcessInfo.processInfo.environment
+            if sandboxEnv["JARVIS_SANDBOX"] == "1" && sandboxEnv["JARVIS_SANDBOX_AGENT_MODE"] != "real" {
+                guard ["codex", "agy", "claude", "orca", "dsh"].contains(name) else { return nil }
+                let shim = home.deletingLastPathComponent()
+                    .appendingPathComponent("tmp/shims", isDirectory: true)
+                    .appendingPathComponent(name).path
+                return executable(shim) ? shim : nil
+            }
+        #endif
         #if JARVIS_ASSISTANT_FIXTURE
             #if JARVIS_WORK_TEST
                 if name == "orca" {

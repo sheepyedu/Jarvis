@@ -92,7 +92,11 @@ final class DreamNotifications: NSObject, ObservableObject {
     private static let preference = "jarvis.dream.notifications.enabled.v1"
     private static let detailKey = "jarvis.dream.notifications.details.v1"
     private static let history = "jarvis.dream.notifications.history.v1"
+    #if JARVIS_SANDBOX
+    static let shared = DreamNotifications(client: SandboxRuntime.shared.notificationClient(), defaults: .standard)
+    #else
     static let shared = DreamNotifications(client: .native, defaults: .standard)
+    #endif
     private let client: Client
     private let defaults: UserDefaults
     private let calendar: Calendar

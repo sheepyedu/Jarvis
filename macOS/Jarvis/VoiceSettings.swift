@@ -59,7 +59,13 @@ enum VoiceCallPhase: Equatable, Sendable {
 
 enum VoiceMicPermission: Equatable, Sendable {
     case authorized, notDetermined, denied, restricted
+    #if JARVIS_SANDBOX
+    @MainActor
+    #endif
     fileprivate static var current: Self {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled { return SandboxRuntime.shared.micPermission }
+        #endif
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: return .authorized
         case .notDetermined: return .notDetermined
@@ -253,7 +259,17 @@ final class VoiceSettings: ObservableObject {
         micPermission = .current
     }
 
+    #if JARVIS_SANDBOX
+    func refreshMicPermission() { micPermission = .current }
+    #endif
+
     func requestMicPermission() async -> Bool {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            refreshMicPermission()
+            return micPermission == .authorized
+        }
+        #endif
         if VoiceMicPermission.current == .notDetermined {
             _ = await AVCaptureDevice.requestAccess(for: .audio)
         }

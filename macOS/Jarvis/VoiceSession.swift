@@ -324,6 +324,9 @@ private final class VoicePipe: @unchecked Sendable {
     }
 
     func warmUpIfIdle(engine: VoiceEngineKind) {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled { return }
+        #endif
         #if !JARVIS_MEMORY_TEST && !JARVIS_VOICE_CHECKS
         guard !terminating, !active, !finishingInChat, engine == settings.engine else { return }
         if standby?.engine == engine { return }
@@ -449,6 +452,13 @@ private final class VoicePipe: @unchecked Sendable {
             return
         }
         guard !active, app.chatID == nil || app.pending != app.chatID, app.mode == .chat, app.section == .jarvis else { return }
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.enabled {
+            do { try SandboxRuntime.shared.startVoice(app: app, memories: memory, engine: settings.engine) }
+            catch { phase = .error(error.localizedDescription) }
+            return
+        }
+        #endif
         store = app
         library = memory
         let origin = app.chatID
@@ -1535,7 +1545,7 @@ private final class VoicePipe: @unchecked Sendable {
         return entry
     }
 
-    #if JARVIS_VOICE_CHECKS
+    #if JARVIS_VOICE_CHECKS || JARVIS_SANDBOX
     // Substitute only the microphone and bridge. Keep the production turn lifecycle,
     // scoped ChatHost, ChatStream watcher and (for local speech) HomeChat.run.
     func openFixture(app: JarvisStore, memory: MemoryStore, engine: VoiceEngineKind) throws {
@@ -1548,9 +1558,23 @@ private final class VoicePipe: @unchecked Sendable {
         activeChatID = ensureChat(app)
         observeScope(app)
         var home = HomeChat(access: access, sources: [], directory: app.home)
+        #if JARVIS_MEMORY_TEST
         home.fixture = app.home.deletingLastPathComponent()
+        #endif
         home.settings = engine == .local ?
             Self.localOptions(.standard(.codex), model: WorkModel.defaults(.codex).first) : .standard(.codex)
+        #if JARVIS_SANDBOX
+        let id = session, chat = activeChatID
+        home.languageEnglish = app.english
+        home.onDriver = { [weak self] driver in
+            if let chat { driver.inputDestination = .home(chat) }
+            Task { @MainActor [weak self] in
+                guard let self, self.session == id, self.active else { return }
+                self.activeDriver = driver
+                if let app = self.store { self.flushPendingFollowUp(app) }
+            }
+        }
+        #endif
         client = home
         host = try ChatHost(home)
         phase = .listening
@@ -1558,6 +1582,8 @@ private final class VoicePipe: @unchecked Sendable {
 
     func receiveFixture(_ event: WorkBridge.Dict) { handle(event) }
     func finishFixturePlayback() { drained = true; maybeFinish() }
+    #endif
+    #if JARVIS_VOICE_CHECKS
     var fixtureTurn: String { turn.uuidString }
     var fixtureReplyReady: Bool { reply != nil }
     #endif
