@@ -248,6 +248,10 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 </details>
 
+## E2E sandbox
+
+[Run the isolated test app](e2e-sandbox/README.md) with synthetic data, virtual permissions and local simulators. The ten scenarios cover Dreaming, chat, duplex voice, connector privacy, remote collaboration and the release boundary. The test app has its own bundle identifier. Production builds exclude the sandbox controls.
+
 ## License
 
 Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
