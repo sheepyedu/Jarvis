@@ -55,9 +55,16 @@ struct ExtraSource:Identifiable,Sendable {
         item.issue=FileManager.default.fileExists(atPath:file(root,"failure").path)
         return item
     }
+    // Only verified catalog definitions use guide/agent as the Chinese/English pair.
+    // Local imports can contain arbitrary user-authored instructions in either field.
+    static func catalogGuide(_ guide: String, agent: String, english: Bool) -> String {
+        JarvisLanguage.guide(english ? agent : guide, english: english)
+    }
     func guide(_ root:URL, en:Bool)->String {
         if thirdParty,installed(root),let data=try? LocalConnector.read(file(root,"definition.json"),max:262144),
-           let pkg=try? JSONDecoder().decode(LocalConnector.Package.self,from:data) {return en ? pkg.agent:pkg.guide}
+           let pkg=try? JSONDecoder().decode(LocalConnector.Package.self,from:data) {
+            return Self.catalogGuide(pkg.guide, agent: pkg.agent, english: en)
+        }
         guard let dir=Bundle.main.resourceURL else{return ""}
         let text = (try? String(contentsOf:dir.appendingPathComponent("SourceGuides/"+id+"/"+(en ? "en":"zh-Hans")+"-human.md"),encoding:.utf8)) ?? ""
         return JarvisLanguage.guide(text, english: en)

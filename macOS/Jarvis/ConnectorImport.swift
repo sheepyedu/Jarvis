@@ -180,11 +180,11 @@ struct ConnectorImport: View {
             }
             if let row = item.local {
                 DisclosureGroup(app.t("核对范围与指南", "Review scope and guides")) {
-                    Text(
-                        verbatim: [row.scope, row.guide, row.agent == row.guide ? "" : row.agent].joined(
-                            separator: "\n\n")
-                    )
-                    .font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    let parts = catalogDefinition != nil
+                        ? [row.scope, ExtraSource.catalogGuide(row.guide, agent: row.agent, english: app.english)]
+                        : [row.scope, row.guide, row.agent == row.guide ? "" : row.agent]
+                    Text(verbatim: parts.joined(separator: "\n\n"))
+                        .font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }.padding(18).printSurface(Aizuri.field)

@@ -18,6 +18,7 @@ else
 fi
 if [[ "${1:-}" = "--form-only" ]]; then
     # Unit preview of only this sheet, with no entry points to real connectors.
+    cp Jarvis/Orb.swift Jarvis/SheetDesign.swift "$dir/src/"
     cat > "$dir/src/ConnectorViews.swift" <<'SWIFT'
 import SwiftUI
 @MainActor final class JarvisStore: ObservableObject {

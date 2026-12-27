@@ -33,6 +33,10 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     at test: URL, archive: URL = URL(fileURLWithPath: "../connectors/packages/Jarvis-WeChat.zip")
 ) throws {
     let root = test.appendingPathComponent("local-fixtures")
+    let zh = "在 Jarvis 中打开 Jarvis Weather"
+    let en = "Open Jarvis Weather in Jarvis"
+    precondition(ExtraSource.catalogGuide(zh, agent: en, english: false) == "在奇异点中打开 Jarvis Weather")
+    precondition(ExtraSource.catalogGuide(zh, agent: en, english: true) == "Open Jarvis Weather in Oddot")
     let fm = FileManager.default
     try fm.createDirectory(at: root, withIntermediateDirectories: true)
     let pkg = root.appendingPathComponent("connector.json")
