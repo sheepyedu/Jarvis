@@ -163,9 +163,9 @@ struct ToolActivityDetail:View {
         for (index,line) in lines.enumerated() {
             var piece=AttributedString((index > 0 ? "\n":"")+line)
             if patch {
-                if line.hasPrefix("+"){piece.foregroundColor = .green}
-                if line.hasPrefix("-"){piece.foregroundColor = .red}
-                if line.hasPrefix("@@"){piece.foregroundColor = .secondary}
+                if line.hasPrefix("+"){piece.foregroundColor = Aizuri.jade}
+                if line.hasPrefix("-"){piece.foregroundColor = Aizuri.danger}
+                if line.hasPrefix("@@"){piece.foregroundColor = Aizuri.caption}
             }
             value.append(piece)
         }
@@ -184,7 +184,7 @@ struct ToolActivityDetail:View {
                 }
                 Text(bodyText).font(.system(.caption,design:.monospaced))
                 .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
-                .padding(9).background(.quaternary.opacity(0.55),in:.rect(cornerRadius:8))
+                .padding(9).printSurface(Aizuri.well, radius: 8)
             }
         } label: {
             Text(verbatim:open ? (en ? "Execution details":"执行详情") : String(text.prefix(140)).components(separatedBy:"\n").first ?? "")

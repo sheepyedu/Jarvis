@@ -17,7 +17,7 @@ struct RailIndicator: View {
     var body:some View {
         GeometryReader { view in
             let size=max(22,view.size.height*progress.fraction)
-            Capsule().fill(.secondary.opacity(0.52)).frame(width:3,height:size)
+            RoundedRectangle(cornerRadius:1).fill(Aizuri.accent.opacity(0.65)).frame(width:3,height:size)
                 .offset(y:progress.offset*(view.size.height-size))
         }.frame(width:4).allowsHitTesting(false)
          .opacity(visible && progress.fraction<1 ? 1:0)
@@ -446,13 +446,13 @@ struct RecentWorkRow:View {
             }
         } label:{
             HStack(spacing:7) {
-                if item.desktop?.orcaHost != nil {Image(systemName:"square.3.layers.3d").foregroundStyle(.indigo)}
+                if item.desktop?.orcaHost != nil {Image(systemName:"square.3.layers.3d").foregroundStyle(Aizuri.accent)}
                 if item.fromJarvis == true {
                     Prism().frame(width:16,height:16)
-                    Image(systemName:"arrow.turn.down.right").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName:"arrow.turn.down.right").font(.caption2).foregroundStyle(Aizuri.secondary)
                         .accessibilityLabel(app.t("由 Jarvis 派发","Sent by Jarvis"))
                 } else {
-                    Image(systemName:"terminal").frame(width:16).foregroundStyle(.secondary).accessibilityLabel("Work")
+                    Image(systemName:"terminal").frame(width:16).foregroundStyle(Aizuri.secondary).accessibilityLabel("Work")
                 }
                 Text(verbatim:(item.fromJarvis == true ? "Work · " : "") + item.displayTitle).font(.system(size:13,weight:active ? .semibold:.regular)).lineLimit(1)
                 Spacer(minLength:1)
@@ -463,12 +463,12 @@ struct RecentWorkRow:View {
                         .accessibilityLabel(dispatch.statusText(app.english))
                 } else { WorkBadge(agent:item.agent,size:13) }
                 if let mark=item.desktop {
-                    Image(systemName:"macwindow").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName:"macwindow").font(.caption2).foregroundStyle(Aizuri.secondary)
                     DesktopRecentDot(mark:mark)
                 } else { ReplyDot(work:item.id) }
             }.padding(.horizontal,12).frame(height:32).contentShape(Rectangle())
         }.buttonStyle(RecentChatStyle(rename:rename,renameLabel:app.t("重命名","Rename")))
-        .background(.primary.opacity(active ? 0.085:over ? 0.045:0),in:.rect(cornerRadius:9))
+        .background(active ? Aizuri.selected : over ? Aizuri.field : Color.clear, in:.rect(cornerRadius:6))
         .onHover{over=$0}
         .help("Work · "+item.agent.title+" · "+item.displayTitle)
         .accessibilityIdentifier((item.fromJarvis == true ? "recent.dispatch." : "recent.work.")+item.id.uuidString)
@@ -488,7 +488,7 @@ struct DesktopRecentDot: View {
     @ObservedObject private var inbox=ReplyInbox.shared
     var body:some View {
         if inbox.receipts.contains(where:{!$0.read && $0.destination==mark.receipt}){
-            Circle().fill(.blue).frame(width:8,height:8)
+            Circle().fill(Aizuri.lake).frame(width:8,height:8)
         }
     }
 }

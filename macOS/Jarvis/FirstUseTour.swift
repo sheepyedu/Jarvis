@@ -318,8 +318,6 @@ struct TourPlacement {
 private struct TourTip: View {
     @EnvironmentObject var app: JarvisStore
     @ObservedObject private var hub = ConnectorHub.shared
-    @Environment(\.colorScheme) var scheme
-    @Environment(\.accessibilityReduceTransparency) var opaque
     @Environment(\.accessibilityReduceMotion) var reduced
     let step: TourStep
     let target: CGRect
@@ -328,7 +326,7 @@ private struct TourTip: View {
     @State private var measured: CGSize = .zero
     private var steps: [TourStep] { step.space.steps }
     private var number: Int { (steps.firstIndex(of:step) ?? 0) + 1 }
-    private var tint: Color { scheme == .dark ? Color(red:0.61,green:0.69,blue:1) : .indigo }
+    private var tint: Color { Aizuri.accent }
     private var words: (String,String,String) {
         let en = app.english
         let copy = step.copy(en)
@@ -363,44 +361,41 @@ private struct TourTip: View {
     }
     private var card: some View {
         let words = self.words
-        let shape = RoundedRectangle(cornerRadius:19,style:.continuous)
         return VStack(alignment:.leading,spacing:11) {
             HStack(spacing:8) {
                 Text(step.space.name(app.english)).font(.system(size:11,weight:.semibold))
                 HStack(spacing:3) {
                     ForEach(steps.indices,id:\.self) { index in
-                        Capsule().fill(index < number ? tint : Color.secondary.opacity(0.20))
+                        Rectangle().fill(index < number ? tint : Aizuri.rule)
                             .frame(width:index == number-1 ? 18:7,height:4)
                     }
                 }.accessibilityHidden(true)
                 Spacer(minLength:0)
-                Text("\(number) / \(steps.count)").font(.system(size:11,weight:.medium,design:.rounded)).monospacedDigit()
+                Text("\(number) / \(steps.count)").font(.system(size:11,weight:.medium,design:.monospaced)).monospacedDigit()
             }.foregroundStyle(.secondary)
             HStack(spacing:8) {
                 Image(systemName:words.0).font(.system(size:14,weight:.semibold)).foregroundStyle(tint)
-                    .frame(width:27,height:27).background(tint.opacity(0.12),in:RoundedRectangle(cornerRadius:9))
+                    .frame(width:27,height:27).background(Aizuri.selected,in:RoundedRectangle(cornerRadius:5))
                 Text(words.1).font(.system(size:16,weight:.semibold)).fixedSize(horizontal:false,vertical:true)
             }
             Text(words.2).font(.system(size:13)).lineSpacing(3)
-                .fixedSize(horizontal:false,vertical:true).foregroundStyle(.primary.opacity(0.86))
+                .fixedSize(horizontal:false,vertical:true).foregroundStyle(Aizuri.secondary)
             HStack {
                 Button(app.t("跳过指引","Skip tour")) { app.tour.end(skipped:true) }
-                    .buttonStyle(.plain).foregroundStyle(.primary.opacity(0.72)).accessibilityIdentifier("tour.skip")
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).accessibilityIdentifier("tour.skip")
                 Spacer()
                 Button(action:advance) {
                     HStack(spacing:5) {
                         Text(number == steps.count ? app.t("完成","Done") : app.t("下一步","Next"))
                         Image(systemName:number == steps.count ? "checkmark":"arrow.right").font(.caption.bold())
-                    }.font(.system(size:12,weight:.semibold)).foregroundStyle(.white)
+                    }.font(.system(size:12,weight:.semibold)).foregroundStyle(Aizuri.onAction)
                     .padding(.horizontal,15).frame(height:29)
-                    .background(Color(red:0.29,green:0.37,blue:0.85),in:Capsule()).contentShape(Capsule())
+                    .background(Aizuri.action,in:.rect(cornerRadius:6)).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("tour.next")
             }.padding(.top,2)
         }.padding(17).frame(width:min(320,max(220,size.width-32)))
-            .background(.regularMaterial,in:shape)
-            .background(shape.fill(Color(nsColor:.windowBackgroundColor).opacity(opaque ? 1:0.83)))
-            .overlay(shape.stroke(.primary.opacity(0.13),lineWidth:0.75))
-            .shadow(color:.black.opacity(scheme == .dark ? 0.30:0.14),radius:15,y:6)
+            .foregroundStyle(Aizuri.ink)
+            .printSurface(Aizuri.surface, edge: Aizuri.outline)
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier("tour."+step.rawValue)
             .onGeometryChange(for:CGSize.self) { $0.size } action: { measured = $0 }
@@ -409,9 +404,8 @@ private struct TourTip: View {
         let place = TourPlacement.layout(in:size,target:target,measured:measured,step:step)
         let ready = measured.height > 0 && !place.card.intersects(target)
         ZStack(alignment:.topLeading) {
-            RoundedRectangle(cornerRadius:min(15,target.height/2+4),style:.continuous)
+            RoundedRectangle(cornerRadius:min(9,target.height/2+4),style:.continuous)
                 .stroke(tint,lineWidth:2)
-                .shadow(color:tint.opacity(0.5),radius:4)
                 .frame(width:target.width+8,height:target.height+8)
                 .position(x:target.midX,y:target.midY)
                 .allowsHitTesting(false).accessibilityHidden(true)

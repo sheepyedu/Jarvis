@@ -23,7 +23,7 @@ struct KnowledgeShelf: View {
                 TopicRankBadge(rank: row.topicRank)
                 TopicFlags(row: row)
                 Spacer()
-                Text(row.formattedDate(app.english)).font(.caption).foregroundStyle(.secondary)
+                Text(row.formattedDate(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Button {
                 actions.open(row)
@@ -42,7 +42,7 @@ struct KnowledgeShelf: View {
                                 Text(
                                     row.topicField(1) == nil ? app.t("取舍原因", "Rationale") : app.t("证据与反例", "Evidence")
                                 )
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .font(.caption.weight(.medium)).foregroundStyle(Aizuri.secondary)
                                 Text(evidence).lineLimit(2).lineSpacing(2)
                             }
                         }.fixedSize(horizontal: false, vertical: true).padding(.vertical, 3)
@@ -74,7 +74,7 @@ struct KnowledgeShelf: View {
                             Label(app.t("关联 \(links.count)", "\(links.count) linked"), systemImage: "link")
                         }.menuStyle(.borderlessButton).fixedSize()
                     }
-                }.font(.callout).foregroundStyle(.secondary)
+                }.font(.callout).foregroundStyle(Aizuri.secondary)
             }
         }.padding(17).modifier(TopicSurface(color: accent))
     }
@@ -144,7 +144,7 @@ struct LifeJournal: View {
                                 .font(.system(size: 14, weight: .semibold))
                             Divider().frame(height: 12)
                             Text(String(index.entries[date]?.count ?? 0))
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .font(.caption).monospacedDigit().foregroundStyle(Aizuri.secondary)
                         }.padding(.top, date == visible.first ? 3 : 11)
                         ForEach(index.entries[date] ?? []) { entry in
                             event(entry).padding(.leading, 15)
@@ -185,7 +185,7 @@ struct LifeJournal: View {
             }.padding(.horizontal, 5)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 4) {
                 ForEach(0..<7, id: \.self) { slot in
-                    Text(names[(slot + calendar.firstWeekday - 1) % 7]).font(.caption).foregroundStyle(.secondary)
+                    Text(names[(slot + calendar.firstWeekday - 1) % 7]).font(.caption).foregroundStyle(Aizuri.secondary)
                         .padding(.bottom, 5)
                 }
                 ForEach(cells.indices, id: \.self) { slot in
@@ -206,7 +206,7 @@ struct LifeJournal: View {
                 }.buttonStyle(.plain).disabled(month == nil && day == nil)
                 Spacer()
                 Text(app.t("\(index.days.count) 天", index.days.count == 1 ? "1 day" : "\(index.days.count) days"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
             }.font(.callout).padding(.horizontal, 4)
         }.padding(15).frame(width: 254).modifier(MemoryPanel(radius: 18))
     }
@@ -237,7 +237,7 @@ struct LifeJournal: View {
                 Spacer()
                 if row.occurred == nil { Text(app.t("更新于", "Updated")) }
                 Text(LifeDates.date(row), format: .dateTime.hour().minute())
-            }.font(.callout).foregroundStyle(.secondary)
+            }.font(.callout).foregroundStyle(Aizuri.secondary)
             Button {
                 actions.open(row)
             } label: {
@@ -246,7 +246,7 @@ struct LifeJournal: View {
                     if !row.body.isEmpty { Text(row.readingBody).lineLimit(3).lineSpacing(3) }
                     if let setting = row.topicField(2) ?? row.topicField(0) {
                         Label(setting, systemImage: row.topicField(2) == nil ? "leaf" : "mappin.and.ellipse")
-                            .font(.callout).lineLimit(1).foregroundStyle(.secondary)
+                            .font(.callout).lineLimit(1).foregroundStyle(Aizuri.secondary)
                     }
                     if let frequency = row.topicField(1) {
                         Label(frequency, systemImage: "repeat").font(.callout).lineLimit(1).foregroundStyle(

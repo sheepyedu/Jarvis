@@ -22,10 +22,10 @@ struct RemoteSettingsView: View {
                 Spacer()
                 Button { editor = .init(id:UUID().uuidString) } label: {
                     Label(app.t("添加服务器","Add server"),systemImage:"plus")
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(ConnectorPrimary())
             }
             if let issue = store.problem ?? (problem.isEmpty ? nil : problem) {
-                Text(issue).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                Text(issue).font(.caption).foregroundStyle(Aizuri.danger).textSelection(.enabled)
             }
             ScrollView {
                 LazyVStack(spacing:12) {
@@ -33,7 +33,7 @@ struct RemoteSettingsView: View {
                         ContentUnavailableView(app.t("还未添加服务器","No remote servers"),systemImage:"server.rack",
                             description:Text(app.t("选择 SSH 配置或手动添加。连接不会传输本机登录凭据或记忆。",
                                                    "Import an SSH host or add one manually. Local logins and memory stay on this Mac.")))
-                            .frame(height:280)
+                            .frame(height:280).frame(maxWidth: .infinity).printSurface(Aizuri.field)
                     }
                     ForEach(store.profiles) { host in
                         RemoteServerCard(host:host,edit:{ editor = host })
@@ -51,7 +51,7 @@ struct RemoteSettingsView: View {
             editor = next
         }) {
             VStack(alignment:.leading,spacing:12) {
-                SheetHeading(app.t("选择 SSH 主机","Select an SSH host"), "server.rack", tone: .indigo)
+                SheetHeading(app.t("选择 SSH 主机","Select an SSH host"), "server.rack", tone: Aizuri.accent)
                 if candidates.isEmpty { Text(app.t("未找到具体主机别名。","No literal aliases found.")) }
                 List(candidates) { item in
                     Button {
@@ -60,11 +60,11 @@ struct RemoteSettingsView: View {
                         importedHost = selected
                         importing = false
                     } label: {
-                        HStack { Text(item.label); Spacer(); Text(item.endpoint).foregroundStyle(.secondary) }
+                        HStack { Text(item.label); Spacer(); Text(item.endpoint).foregroundStyle(Aizuri.secondary) }
                     }.buttonStyle(.plain)
                 }
                 Button(app.t("取消","Cancel")) { importing = false }.keyboardShortcut(.cancelAction)
-            }.padding(20).sheetBounds(width: 478, height: 378).sheetTint(.indigo)
+            }.padding(20).sheetBounds(width: 478, height: 378).sheetTint(Aizuri.accent)
         }
     }
 }
@@ -87,29 +87,37 @@ struct RemoteProfileEditor: View {
         return port
     }
 
+    private func field(_ label: String, text: Binding<String>, prompt: Text = Text("")) -> some View {
+        LabeledContent {
+            TextField(label, text: text, prompt: prompt).labelsHidden().insetField()
+        } label: {
+            Text(verbatim: label).font(.callout).foregroundStyle(Aizuri.secondary)
+        }
+    }
+
     private var pinned: Bool { host.hostKeyFingerprint != nil }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            SheetHeading(app.t("远程服务器", "Remote server"), "server.rack", tone: .indigo,
+            SheetHeading(app.t("远程服务器", "Remote server"), "server.rack", tone: Aizuri.accent,
                          detail: app.t("仅保存密钥文件路径。主机身份由 SSH 核验。",
                                        "Only the key path is saved. SSH verifies the host."))
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Form {
-                        TextField(app.t("显示名称", "Display name"), text: $host.label)
+                        field(app.t("显示名称", "Display name"), text: $host.label)
                         Group {
-                            TextField(app.t("SSH 别名", "SSH alias"), text: $host.sshAlias)
-                            TextField(app.t("主机名", "Host name"), text: $host.hostname)
-                            TextField(app.t("端口", "Port"), text: Binding(
+                            field(app.t("SSH 别名", "SSH alias"), text: $host.sshAlias)
+                            field(app.t("主机名", "Host name"), text: $host.hostname)
+                            field(app.t("端口", "Port"), text: Binding(
                                 get: { portText }, set: { portText = $0; host.port = Self.parsedPort($0) ?? 0 }
                             ))
-                            TextField(app.t("用户名", "User"), text: $host.username)
-                            TextField("IdentityFile", text: $host.identityFile, prompt: Text("~/.ssh/id_ed25519"))
-                            TextField("ProxyJump", text: $host.proxyJump)
+                            field(app.t("用户名", "User"), text: $host.username)
+                            field("IdentityFile", text: $host.identityFile, prompt: Text("~/.ssh/id_ed25519"))
+                            field("ProxyJump", text: $host.proxyJump)
                         }.disabled(pinned)
-                        TextField(app.t("工作目录", "Workspace"), text: $host.defaultWorkDir)
-                        TextField("CODEX_HOME", text: $host.codexDataDir)
-                    }.formStyle(.columns).textFieldStyle(.roundedBorder).sheetInset()
+                        field(app.t("工作目录", "Workspace"), text: $host.defaultWorkDir)
+                        field("CODEX_HOME", text: $host.codexDataDir)
+                    }.formStyle(.columns).sheetInset()
                     Toggle(isOn: $host.sshEnabled) {
                         HStack {
                             Label(app.t("允许通过 SSH 连接此服务器","Allow SSH connections to this host"), systemImage: "network")
@@ -145,9 +153,9 @@ struct RemoteProfileEditor: View {
                         if !edited.sshEnabled { RemoteRuntimeClient.shared.disconnect(edited.id) }
                         dismiss()
                     } else { failed = true }
-                }.buttonStyle(.borderedProminent).disabled(!host.valid).keyboardShortcut(.defaultAction)
+                }.buttonStyle(SheetPrimary()).disabled(!host.valid).keyboardShortcut(.defaultAction)
             }.sheetControls()
-        }.padding(22).sheetBounds(width: 522, height: 558).sheetTint(.indigo)
+        }.padding(22).sheetBounds(width: 522, height: 558).sheetTint(Aizuri.accent)
             .onChange(of: host) { _, _ in failed = false }
     }
 }
@@ -167,9 +175,9 @@ private struct RemoteServerCard: View {
         state.phase == .failed || !SshReconnectLadder.isRetryable(state.phase) || host.contact == .refused
     }
     private var color: Color {
-        if stopped { return .red }
-        if state.phase == .reconnecting || state.phase == .connecting { return .orange }
-        return host.contact == .live ? .green : .secondary
+        if stopped { return Aizuri.danger }
+        if state.phase == .reconnecting || state.phase == .connecting { return Aizuri.warning }
+        return host.contact == .live ? Aizuri.jade : Aizuri.secondary
     }
     private var reason: String {
         switch state.phase {
@@ -188,19 +196,19 @@ private struct RemoteServerCard: View {
                 }
                 Spacer()
                 Button(app.t("重新连接","Reconnect"),action:test).disabled(!host.sshEnabled || busy)
-            }.font(.caption).foregroundStyle(.red).padding(10)
-                .background(.red.opacity(0.08),in:.rect(cornerRadius:9))
+            }.font(.caption).foregroundStyle(Aizuri.danger).padding(10)
+                .background(Aizuri.danger.opacity(0.08),in:.rect(cornerRadius:6))
         } else if state.phase == .reconnecting {
             HStack {
                 Label(app.t("网络波动，正在自动重连（第 \(state.attempt) 次）…","Network interrupted. Reconnecting (attempt \(state.attempt))…"), systemImage:"wifi.exclamationmark")
                 Spacer()
                 Button(app.t("立即重连","Reconnect now"),action:test).disabled(busy)
-            }.font(.caption).foregroundStyle(.orange)
+            }.font(.caption).foregroundStyle(Aizuri.warning)
         } else if state.connectingSlow {
             Label(app.t("连接较慢，正在后台继续连接…","Connecting slowly. Still trying in the background…"),systemImage:"clock")
-                .font(.caption).foregroundStyle(.orange)
+                .font(.caption).foregroundStyle(Aizuri.warning)
         } else if !issue.isEmpty {
-            Text(issue).foregroundStyle(.orange).font(.caption).textSelection(.enabled)
+            Text(issue).foregroundStyle(Aizuri.warning).font(.caption).textSelection(.enabled)
         }
     }
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
@@ -221,9 +229,10 @@ private struct RemoteServerCard: View {
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
-                Circle().fill(color).frame(width:8,height:8)
+                Image(systemName: "server.rack").foregroundStyle(color)
+                    .frame(width: 24, height: 24).background(color.opacity(0.12), in: .rect(cornerRadius: 5))
                 Text(host.label).font(.headline)
-                Text(host.endpoint).foregroundStyle(.secondary).lineLimit(1)
+                Text(host.endpoint).font(.callout.monospaced()).foregroundStyle(Aizuri.secondary).lineLimit(1)
                 Spacer()
                 if busy || state.phase == .connecting { ProgressView().controlSize(.small) }
                 Button(action:edit) { Image(systemName:"pencil") }.buttonStyle(.plain).disabled(busy)
@@ -234,7 +243,7 @@ private struct RemoteServerCard: View {
                 HStack {
                     Text(pin).font(.caption2.monospaced()).textSelection(.enabled)
                     if let version = host.daemonVersion {
-                        Text(version).font(.caption2).padding(.horizontal,7).padding(.vertical,3).background(.quaternary,in:Capsule())
+                        Text(version).font(.caption2).padding(.horizontal,7).padding(.vertical,3).background(Aizuri.well, in:.rect(cornerRadius:4))
                     }
                 }
             }
@@ -242,19 +251,19 @@ private struct RemoteServerCard: View {
                 ForEach(WorkAgent.remoteCases) { provider in
                     let status = host.detectedAgents[provider]
                     Text(provider.title + (status?.installed == true ? " ✓" : " ○"))
-                        .padding(.horizontal,6).padding(.vertical,3).background(.quaternary,in:Capsule())
+                        .padding(.horizontal,6).padding(.vertical,3).background(Aizuri.well, in:.rect(cornerRadius:4))
                         .help([status?.version,status?.path,status?.login].compactMap{$0}.joined(separator:" · "))
                 }
                 Spacer()
                 Label(app.t("本机记忆：始终关闭","Local memory always off"),systemImage:"lock.shield")
-            }.font(.caption).foregroundStyle(.secondary)
+            }.font(.caption).foregroundStyle(Aizuri.secondary)
             banner
             if !stopped && state.phase != .reconnecting {
                 Button(app.t("测试连接","Test connection"),action:test)
                     .buttonStyle(.borderedProminent).controlSize(.small)
                     .disabled(!host.sshEnabled || busy || state.phase == .connecting)
             }
-        }.padding(14).background(.quaternary.opacity(0.55),in:.rect(cornerRadius:13))
+        }.padding(14).printSurface(Aizuri.field)
         .alert(app.t("确认主机指纹？","Trust this SSH fingerprint?"),isPresented:Binding(get:{fingerprint != nil},set:{if !$0 {fingerprint = nil}}),presenting:fingerprint) { pin in
             Button(app.t("取消","Cancel"),role:.cancel) { client.disconnect(host.id) }
             Button(app.t("确认并连接","Trust and connect")) {

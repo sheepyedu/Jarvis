@@ -151,7 +151,7 @@ struct PortraitChooser: View {
                     PersonPortrait(row: draft, diameter: 42)
                 } else {
                     Image(systemName: "camera").font(.system(size: 16)).foregroundStyle(.secondary)
-                        .frame(width: 42, height: 42).background(.quaternary.opacity(0.6), in: Circle())
+                        .frame(width: 42, height: 42).background(Aizuri.well, in: Circle())
                 }
             }.buttonStyle(.plain).accessibilityLabel(app.t("选择头像", "Choose photo"))
             Button(draft.photo == nil ? app.t("添加头像", "Add photo") : app.t("更换头像", "Change photo"), action: choose)

@@ -126,7 +126,7 @@ struct Conversation: View {
                     Text(
                         app.t("最多带入 8 条近期消息。", "Up to 8 recent messages. ") + scope.detail(app.english)
                     )
-                    .font(.caption).foregroundStyle(.secondary).padding(.top, 9)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).padding(.top, 9)
                 }.frame(maxWidth: 760, maxHeight: .infinity).padding(.horizontal, 12)
                     .transition(.opacity)
             }
@@ -176,7 +176,7 @@ struct Conversation: View {
         GeometryReader { bounds in
             let size = bounds.size
             let wide = min(715, size.width - 92)
-            let narrow = min(328, size.width * 0.39)
+            let narrow = min(372, max(310, size.width * 0.42))
             let dreaming = app.firstRunning
             let expanded = (app.composing || voiceVisible) && !dreaming
             // Match the center and radius of Aurora's focused ring in the Metal backdrop.
@@ -187,6 +187,12 @@ struct Conversation: View {
                     .allowsHitTesting(!dreaming)
                     .frame(width: size.width, height: size.height)
                 if !dreaming {
+                if expanded && !voiceVisible && AuroraGPU.shared != nil {
+                    Prism(moving: true, engaged: focus)
+                        .frame(width: radius * 0.78, height: radius * 0.78)
+                        .position(x: size.width / 2, y: ringY)
+                        .allowsHitTesting(false).transition(.opacity)
+                }
                 if voiceVisible {
                     VoiceLandingEmblem(voice: app.voice)
                         .frame(width: radius, height: radius)
@@ -201,8 +207,8 @@ struct Conversation: View {
                         VStack(spacing: 6) {
                             welcome
                             Text(voiceSubtitle)
-                                .font(.system(size: 15, weight: .medium, design: .rounded))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Aizuri.secondary)
                                 .contentTransition(reduce ? .identity : .opacity)
                         }
                         .padding(.bottom, 24).allowsHitTesting(false)
@@ -286,49 +292,30 @@ struct Conversation: View {
             let name = app.userName
             let greeting = greet + (name.isEmpty ? "" : (app.english ? ", " : "，") + name)
             Text(greeting)
-                .font(.system(size: 34, weight: .medium, design: .rounded))
-                .tracking(app.english ? -0.92 : 1.35)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: scheme == .dark
-                            ? [.white, Color(red: 0.85, green: 0.84, blue: 1)]
-                            : [Color(red: 0.20, green: 0.23, blue: 0.28), Color(red: 0.32, green: 0.37, blue: 0.44)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
+                .font(.system(size: 33, weight: .semibold))
+                .tracking(app.english ? -0.65 : 1.15)
+                .foregroundStyle(Aizuri.ink)
                 .lineLimit(1).minimumScaleFactor(0.68).frame(maxWidth: 410)
-                .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0), radius: 8, y: 3)
         }.allowsHitTesting(false)
     }
 
     private var idlePrompt: some View {
-        let dark = scheme == .dark
         let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
         return HStack(spacing: 10) {
             Button(action: begin) {
                 HStack(spacing: 11) {
-                    Image(systemName: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [
-                                    dark
-                                        ? Color(red: 0.75, green: 0.93, blue: 1)
-                                        : Color(red: 0.31, green: 0.63, blue: 0.80),
-                                    dark
-                                        ? Color(red: 0.78, green: 0.65, blue: 1)
-                                        : Color(red: 0.37, green: 0.52, blue: 0.75),
-                                ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        )
-                        .symbolEffect(.bounce, value: nearPrompt)
+                    Image(systemName: app.draft.isEmpty ? "text.cursor" : "square.and.pencil")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Aizuri.accent)
                     Text(app.draft.isEmpty ? hint : app.draft)
                         .font(.system(size: 15.5, weight: .regular))
-                        .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
+                        .foregroundStyle(app.draft.isEmpty ? Aizuri.secondary : Aizuri.ink)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 8)
                     Text("⌘ L")
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Aizuri.secondary).padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(Aizuri.well, in: .rect(cornerRadius: 4))
                 }
                 .padding(.leading, 19).frame(height: 54).contentShape(Rectangle())
             }
@@ -339,28 +326,9 @@ struct Conversation: View {
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
                 .disabled(busyHere).padding(.trailing, 10)
         }
-        .background {
-            Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
-                .glassEffect(.regular.interactive(), in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                .white.opacity(dark ? 0.36 : 0.94), .primary.opacity(0.075),
-                                dark
-                                    ? .purple.opacity(nearPrompt ? 0.47 : 0.14)
-                                    : Color(red: 0.52, green: 0.68, blue: 0.82).opacity(nearPrompt ? 0.40 : 0.22),
-                            ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-        }
-        .contentShape(Capsule())
-        .shadow(
-            color: dark
-                ? .indigo.opacity(nearPrompt ? 0.28 : 0.09)
-                : Color(red: 0.39, green: 0.53, blue: 0.66).opacity(nearPrompt ? 0.18 : 0.08),
-            radius: nearPrompt ? 25 : 17, y: 6
-        )
-        .shadow(color: .black.opacity(dark ? 0.14 : 0.04), radius: 7, y: 2)
-        .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
+        .printSurface(Aizuri.surface, radius: Aizuri.paneRadius, edge: Aizuri.outline, focused: nearPrompt)
+        .contentShape(Rectangle())
+        .scaleEffect(nearPrompt && !reduce ? 1.012 : 1)
         .onHover { nearPrompt = $0 }
         .animation(reduce ? nil : .smooth(duration: 0.23), value: nearPrompt)
     }
@@ -382,7 +350,7 @@ struct Conversation: View {
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(Aizuri.accent)
                 Text(label).font(.system(size: 13, weight: .medium))
             }
         }.buttonStyle(QuietPill())
@@ -409,7 +377,7 @@ struct Conversation: View {
                                 Image(systemName: "xmark")
                             }
                             .font(.callout).padding(.horizontal, 10).padding(.vertical, 5)
-                            .background((row == nil ? Color.orange : app.accent).opacity(0.12), in: Capsule())
+                            .background((row == nil ? Aizuri.warning : app.accent).opacity(0.12), in: .rect(cornerRadius: 6))
                         }.buttonStyle(.plain).help(row.map(JarvisStore.context) ?? unavailable)
                             .accessibilityLabel(
                                 app.t("移除附件", "Remove attachment") + " · " + (row?.title ?? unavailable)
@@ -452,7 +420,7 @@ struct Conversation: View {
                     }
                 } label: {
                     Image(systemName: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
-                        .background(.primary.opacity(0.05), in: Circle())
+                        .background(Aizuri.well, in: .rect(cornerRadius: 6))
                 }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
                     app.t("更多操作", "More actions"))
                 Button {
@@ -492,7 +460,7 @@ struct Conversation: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .padding(.horizontal, 6).frame(height: 30).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                 .accessibilityLabel(app.t("首页问答权限", "Chat access"))
                 .accessibilityValue(scope.title(app.english))
                 .help(scope.detail(app.english))
@@ -513,7 +481,7 @@ struct Conversation: View {
                     app.cancel()
                 } label: {
                     Image(systemName: "stop.fill").frame(width: 34, height: 34).background(
-                        .primary.opacity(0.12), in: Circle())
+                        Aizuri.well, in: .rect(cornerRadius: 7))
                 }
                 .buttonStyle(.plain).help(app.t("停止", "Stop"))
             } else {
@@ -540,7 +508,7 @@ struct Conversation: View {
             tokens
             if let error = input.error {
                 HStack {
-                    Text(verbatim: error).font(.caption).foregroundStyle(.orange)
+                    Text(verbatim: error).font(.caption).foregroundStyle(Aizuri.warning)
                     Spacer()
                     Button {
                         input.error = nil
@@ -559,22 +527,11 @@ struct Conversation: View {
             .overlay(alignment: .topTrailing) {
                 if isLanding {
                     ToolGlyph("chevron.down", app.t("收起输入框 · Esc", "Collapse composer · Esc"), action: fold)
-                        .foregroundStyle(.secondary).padding(.trailing, 9).padding(.top, 8)
+                        .foregroundStyle(Aizuri.secondary).padding(.trailing, 9).padding(.top, 8)
                 }
             }
-            .background {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(scheme == .dark ? Color(white: 0.195).opacity(0.94) : Color.white.opacity(0.93))
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .allowsHitTesting(false)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(
-                    Color.primary.opacity(focus ? 0.19 : 0.095), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(focus ? 0.06 : 0.028), radius: 24, y: 5)
-            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-            .animation(.easeInOut(duration: 0.18), value: focus)
+            .printSurface(Aizuri.surface, radius: Aizuri.paneRadius, edge: Aizuri.outline, focused: focus)
+            .animation(reduce ? nil : .easeInOut(duration: 0.18), value: focus)
             .padding(.horizontal, 6).padding(.top, 6)
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
     }
@@ -694,6 +651,7 @@ struct Conversation: View {
         if let transcripts, let log, log.archivedAt == nil {
             HomeTranscriptHost(chat: log.id, pool: transcripts, app: app, visible: app.section == .jarvis, traits: .init(scheme: scheme, locale: app.locale, phase: transcriptPhase, activity: activity), content: AnyView(
                 transcript.environmentObject(app).environmentObject(memory)
+                    .foregroundStyle(Aizuri.ink).backgroundStyle(Aizuri.field).tint(app.accent)
                     .environment(\.colorScheme, scheme).environment(\.locale,app.locale)
                     .environment(\.scenePhase,transcriptPhase).environment(\.controlActiveState,activity)
             ))
@@ -769,14 +727,14 @@ private struct HomeTranscript: View {
                                 ProgressView().controlSize(.small)
                                 Text(app.t("已派发，正在等待 Work 返回结果…","Dispatched. Waiting for Work to return results…"))
                                 Text(since,style:.timer).monospacedDigit()
-                            }.foregroundStyle(.secondary)
+                            }.foregroundStyle(Aizuri.secondary)
                         } else if waiting {
                             HStack {
                                 Prism(moving: true, engaged: true).frame(width: 28, height: 28)
                                 Text(
                                     app.runningTool.map { $0.label(app.english) + "…" } ?? app.t("正在思考…", "Thinking…")
                                 )
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Aizuri.secondary)
                             }
                         }
                     }
@@ -827,7 +785,7 @@ struct ChatEntryView: View {
         VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
             if let peer = item.peer {
                 Label(peer.provider.title + " · " + peer.title,systemImage:"person.2")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1)
             } else if !item.user {
                 HStack {
                     Prism().frame(width: 25, height: 25)
@@ -836,18 +794,19 @@ struct ChatEntryView: View {
                         Text(
                             verbatim: provider.title
                                 + (item.model?.isEmpty == false ? " · " + (item.model ?? "") : "")
-                        ).foregroundStyle(.secondary).font(.caption)
+                        ).foregroundStyle(Aizuri.secondary).font(.caption)
                     }
                 }
             }
             if item.user {
                 if let labels = item.attachments, !labels.isEmpty {
                     Label(labels.joined(separator: "  ·  "), systemImage: "paperclip").lineLimit(2).font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
                 }
                 TranscriptUserText(text:item.text).font(.system(size: 15))
                     .padding(.vertical, 11).padding(.horizontal, 16)
-                    .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
+                    .foregroundStyle(Aizuri.ink).lineSpacing(3)
+                    .printSurface(Aizuri.well)
                     .frame(maxWidth: 580, alignment: .trailing)
             } else {
                 if let value = item.activity { ChatActivityView(value: value, en: app.english).id(value.id) }
@@ -876,30 +835,30 @@ struct ChatEntryView: View {
                     if issue == .authorization {
                         Button(app.t("账户", "Account")) { app.chatInput.panel = .usage }
                     }
-                }.font(.callout).foregroundStyle(.secondary)
+                }.font(.callout).foregroundStyle(Aizuri.secondary)
             }
             if item.activity == nil, let tools = item.tools, !tools.isEmpty {
                 let labels = tools.compactMap(HomeTool.init(rawValue:)).map { $0.label(app.english) }
                 Label(labels.joined(separator: " · "), systemImage: "checkmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             }
             HStack(spacing: 6) {
                 if item.replaySample == true {
-                    Text(app.t("回放验收", "Replay test")).font(.caption).foregroundStyle(.indigo)
+                    Text(app.t("回放验收", "Replay test")).font(.caption).foregroundStyle(Aizuri.accent)
                 }
-                Text(item.time, style: .time).foregroundStyle(.tertiary).font(.caption)
+                Text(item.time, style: .time).monospacedDigit().foregroundStyle(Aizuri.caption).font(.caption)
                 if item.voice == true {
-                    Image(systemName: "waveform").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "waveform").font(.caption).foregroundStyle(Aizuri.secondary)
                         .accessibilityLabel(app.t("语音消息", "Voice message"))
                 }
                 if item.interrupted == true {
-                    Text(app.t("已打断", "Interrupted")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("已打断", "Interrupted")).font(.caption).foregroundStyle(Aizuri.secondary)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.primary.opacity(0.06), in: Capsule())
+                        .background(Aizuri.well, in: .rect(cornerRadius: Aizuri.smallRadius))
                 }
                 if item.contextCount > 0 {
                     Label(String(item.contextCount), systemImage: "square.stack.3d.up").font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
                 }
                 ToolGlyph("doc.on.doc", app.t("复制", "Copy")) {
                     NSPasteboard.general.clearContents()
@@ -972,8 +931,8 @@ struct ContextPicker: View {
                     app.t(
                         "可手动附加最多 5 条非私密预览。", "Attach up to five non-private excerpts. ")
                         + (app.chatInput.toolsEnabled ? app.homeAccess : .selected).detail(app.english)
-                ).foregroundStyle(.secondary)
-                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.roundedBorder)
+                ).foregroundStyle(Aizuri.secondary)
+                TextField(app.t("搜索记忆", "Search memories"), text: $search).insetField()
                 if rows.isEmpty {
                     ContentUnavailableView(
                         app.t("没有可选记忆", "No matching memories"), systemImage: "square.stack.3d.up",
@@ -1000,7 +959,7 @@ struct ContextPicker: View {
                                         }
                                         Spacer()
                                     }.padding(12).background(
-                                        .primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                                        picks.contains(r.id) ? Aizuri.selected : Aizuri.field, in: RoundedRectangle(cornerRadius: 8))
                                 }.buttonStyle(.plain)
                             }
                         }
@@ -1039,7 +998,7 @@ private struct HomeAccessPicker: View {
                         Image(systemName: mode.symbol).frame(width: 18, height: 19)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(mode.title(app.english)).fontWeight(.medium)
-                            Text(mode.detail(app.english)).font(.callout).foregroundStyle(.secondary)
+                            Text(mode.detail(app.english)).font(.callout).foregroundStyle(Aizuri.secondary)
                                 .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                         }
                         Spacer(minLength: 1)
@@ -1064,45 +1023,10 @@ private struct HomeAccessPicker: View {
                     "Retrieved text goes to the selected provider. This choice persists separately from Work and tracking."
                 )
             )
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
         }.padding(12).frame(width: 352)
     }
 }
 
 /// Neutral shortcuts, independent of the system control tint.
-struct QuietPill: ButtonStyle {
-    var compact = false
-    func makeBody(configuration: Configuration) -> some View {
-        Content(label: configuration.label, pressed: configuration.isPressed, compact: compact)
-    }
-    private struct Content: View {
-        let label: ButtonStyleConfiguration.Label
-        let pressed: Bool
-        let compact: Bool
-        @Environment(\.isEnabled) private var enabled
-        @State private var hovering = false
-        @Environment(\.accessibilityReduceMotion) private var reduce
-        @Environment(\.colorScheme) private var scheme
-        var body: some View {
-            label.padding(.horizontal, compact ? 11 : 15)
-                .frame(height: compact ? 30 : 34)
-                .foregroundStyle(Color.primary.opacity(hovering ? 1 : 0.86))
-                .opacity(enabled ? 1 : 0.50)
-                .background(
-                    .primary.opacity(pressed ? 0.12 : hovering ? 0.075 : (scheme == .dark ? 0.025 : 0.009)),
-                    in: Capsule()
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(
-                        .primary.opacity(hovering ? 0.20 : 0.115))
-                )
-                .contentShape(Capsule())
-                .scaleEffect(pressed && !reduce ? 0.972 : 1)
-                .offset(y: hovering && !pressed && !reduce ? -1 : 0)
-                .onHover { hovering = $0 }
-                .animation(.smooth(duration: 0.18), value: hovering)
-                .animation(.smooth(duration: 0.14), value: pressed)
-        }
-    }
-}

@@ -45,7 +45,7 @@ struct TodoAssistantPanel:View {
         TodoChatCard(planner:planner,large:false)
             .sheet(isPresented:$planner.largeChat) {
                 TodoChatCard(planner:planner,large:true)
-                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565).sheetTint(.indigo)
+                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565).sheetTint(Aizuri.accent)
                     .sheet(item:$planner.draft) { job in ScheduleEditor(planner:planner,job:job) }
             }
     }
@@ -54,7 +54,6 @@ struct TodoAssistantPanel:View {
 struct TodoChatCard:View {
     @EnvironmentObject private var app:JarvisStore
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var planner:TodoPlanner
     let large:Bool
     @FocusState private var focus:Bool
@@ -64,7 +63,6 @@ struct TodoChatCard:View {
     private var blank:Bool {planner.input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private func t(_ zh:String,_ en:String)->String {app.t(zh,en)}
     var body:some View {
-        let shape=RoundedRectangle(cornerRadius:opened ? 19:16,style:.continuous)
         VStack(alignment:.leading,spacing:10) {
             if opened {
                 header
@@ -83,18 +81,16 @@ struct TodoChatCard:View {
                     historyMenu
                     Button {planner.expanded=true;focus=true} label:{
                         Image(systemName:"chevron.down").frame(width:24,height:26)
-                    }.buttonStyle(.plain).foregroundStyle(.secondary).help(t("展开待办对话","Expand to-do chat"))
+                    }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary).help(t("展开待办对话","Expand to-do chat"))
                 }
             }
             if planner.historyIssue {
-                Text(t("此对话暂未保存，原有记录和定时任务未被覆盖。","Chat history is unavailable. Existing history and schedules are unchanged.")).font(.caption).foregroundStyle(.orange)
+                Text(t("此对话暂未保存，原有记录和定时任务未被覆盖。","Chat history is unavailable. Existing history and schedules are unchanged.")).font(.caption).foregroundStyle(Aizuri.warning)
             }
-            if planner.issue {Text(t("定时任务存储异常，未能保存。","Could not save scheduled tasks.")).foregroundStyle(.orange)}
+            if planner.issue {Text(t("定时任务存储异常，未能保存。","Could not save scheduled tasks.")).foregroundStyle(Aizuri.warning)}
         }
         .padding(.horizontal,large ? 22:15).padding(.vertical,large ? 20:opened ? 13:10)
-        .background(LinearGradient(colors:[.teal.opacity(0.08),app.accent.opacity(0.09),.purple.opacity(0.075)],startPoint:.leading,endPoint:.trailing),in:shape)
-        .background(Color.white.opacity(scheme == .dark ? 0.035:0.7),in:shape)
-        .overlay(shape.stroke(app.accent.opacity(0.12)))
+        .printSurface(Aizuri.well, radius: opened ? Aizuri.paneRadius : Aizuri.radius, focused: focus)
         .animation(reduce ? nil:.easeInOut(duration:0.18),value:opened)
         .onAppear {if large {focus=true}}
         .alert(t("删除这段待办对话？","Delete this chat?"),isPresented:$deleting) {
@@ -114,7 +110,7 @@ struct TodoChatCard:View {
             Image(systemName:"sparkles").foregroundStyle(app.accent)
             Text(t("与 Jarvis 对话","Ask Jarvis")).font(.system(size:14,weight:.semibold))
             if let chat=planner.history.selectedChat {
-                Text(verbatim:chat.title).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim:chat.title).lineLimit(1).font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Spacer(minLength:0)
             if !large {AutoArchiveButton().tourTarget(.archive)}
@@ -123,11 +119,11 @@ struct TodoChatCard:View {
                 if large {planner.largeChat=false} else {planner.expanded=false}
             } label:{
                 Label(large ? t("完成","Done"):t("收起","Collapse"),systemImage:large ? "checkmark":"chevron.up")
-            }.buttonStyle(.plain).foregroundStyle(.secondary).fixedSize()
+            }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary).fixedSize()
             historyMenu
             if !large {
                 Button {focus=false;planner.largeChat=true} label:{Image(systemName:"arrow.up.left.and.arrow.down.right")}
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help(t("放大对话","Expand chat"))
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).help(t("放大对话","Expand chat"))
             }
         }
     }
@@ -151,7 +147,7 @@ struct TodoChatCard:View {
                 }
             }
         } label: {
-            Label(t("历史记录","History"),systemImage:"clock.arrow.circlepath").foregroundStyle(.secondary)
+            Label(t("历史记录","History"),systemImage:"clock.arrow.circlepath").foregroundStyle(Aizuri.secondary)
         }
         .fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden)
         .disabled(planner.composing).help(t("历史记录与新对话","History and new chat"))
@@ -166,17 +162,17 @@ struct TodoChatCard:View {
                 .chatReturn(enabled:!planner.composing && !blank) {submit()}.accessibilityIdentifier("todo.chat.input")
             if planner.composing {
                 Button {planner.stopChat()} label:{
-                    Image(systemName:"stop.fill").frame(width:30,height:30).background(.quaternary,in:Circle())
+                    Image(systemName:"stop.fill").frame(width:30,height:30).background(Aizuri.selected,in:.rect(cornerRadius:6))
                 }.buttonStyle(.plain).help(t("停止","Stop"))
             } else if opened || !blank {
                 Button {submit()} label:{
-                    Image(systemName:"arrow.up").font(.system(size:15,weight:.bold)).foregroundStyle(.white)
-                        .frame(width:30,height:30).background(blank ? Color.secondary.opacity(0.22):app.accent,in:Circle())
+                    Image(systemName:"arrow.up").font(.system(size:15,weight:.bold)).foregroundStyle(blank ? Aizuri.caption : Aizuri.onAction)
+                        .frame(width:30,height:30).background(blank ? Aizuri.well : Aizuri.action, in:.rect(cornerRadius:6))
                 }.buttonStyle(.plain).disabled(blank).help(t("发送给 Jarvis","Ask Jarvis"))
             }
         }
         .padding(.leading,opened ? 13:5).padding(.trailing,opened ? 6:2).padding(.vertical,4)
-        .background(Color(nsColor:.textBackgroundColor).opacity(opened ? 0.82:0.24),in:.rect(cornerRadius:14))
+        .background(Aizuri.field, in:.rect(cornerRadius:7))
     }
     private var transcript:some View {
         ScrollViewReader { proxy in
@@ -187,7 +183,7 @@ struct TodoChatCard:View {
                         HStack {
                             Prism().frame(width:22,height:22)
                             Text("Jarvis").fontWeight(.semibold)
-                            Text(turn.date,style:.time).font(.caption).foregroundStyle(.secondary)
+                            Text(turn.date,style:.time).font(.caption).foregroundStyle(Aizuri.secondary)
                             Spacer()
                             WorkCopy(text:turn.answer,title:t("复制回复","Copy reply"))
                         }
@@ -195,7 +191,7 @@ struct TodoChatCard:View {
                     }
                     if let query=planner.asking {
                         question(query)
-                        HStack {ProgressView().controlSize(.small);Text(t("Jarvis 正在整理…","Jarvis is working…")).foregroundStyle(.secondary)}
+                        HStack {ProgressView().controlSize(.small);Text(t("Jarvis 正在整理…","Jarvis is working…")).foregroundStyle(Aizuri.secondary)}
                     }
                     Color.clear.frame(height:1).id("todo-tail")
                 }.padding(.trailing,8)
@@ -208,7 +204,7 @@ struct TodoChatCard:View {
         HStack {
             Spacer(minLength:36)
             Text(verbatim:value).textSelection(.enabled).padding(.horizontal,12).padding(.vertical,8)
-                .background(app.accent.opacity(0.11),in:.rect(cornerRadius:14))
+                .printSurface(Aizuri.field, radius: 7)
         }
     }
     private var starters:some View {

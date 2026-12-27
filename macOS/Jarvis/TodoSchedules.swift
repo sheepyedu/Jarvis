@@ -292,7 +292,7 @@ struct ScheduleEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                SheetHeading(app.t("定时任务", "Scheduled Task"), "clock.arrow.circlepath", tone: .indigo,
+                SheetHeading(app.t("定时任务", "Scheduled Task"), "clock.arrow.circlepath", tone: Aizuri.accent,
                              detail: app.t("本机时间", "Local time") + " · " + TimeZone.current.identifier)
                 Spacer()
                 Toggle(app.t("启用任务", "Enable task"), isOn: $job.enabled).toggleStyle(.switch)
@@ -306,7 +306,7 @@ struct ScheduleEditor: View {
                         .overlay(alignment: .topLeading) {
                             if job.prompt.isEmpty {
                                 Text(app.t("让 Jarvis 做什么？", "What should Jarvis do?"))
-                                    .foregroundStyle(.tertiary).padding(.leading, 5)
+                                    .foregroundStyle(Aizuri.caption).padding(.leading, 5)
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
                         }.sheetInset(12)
@@ -334,7 +334,7 @@ struct ScheduleEditor: View {
                     }
                     Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
                                "Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen."))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(2)
             }.scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 10) {
@@ -343,10 +343,10 @@ struct ScheduleEditor: View {
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save"), action: save)
                     .disabled(validation != nil || job.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).buttonStyle(SheetPrimary())
             }.sheetControls()
         }
-        .padding(22).sheetBounds(width: 536, height: 586).sheetTint(.indigo)
+        .padding(22).sheetBounds(width: 536, height: 586).sheetTint(Aizuri.accent)
         .onAppear { editing = job.prompt.isEmpty }
         .onChange(of: job) { _, _ in failure = nil }
     }
@@ -357,10 +357,10 @@ struct ScheduleEditor: View {
                 Label("Work · " + target.agent.title + " · " + target.folder.lastPathComponent, systemImage: "terminal")
                     .font(.headline).lineLimit(1).truncationMode(.middle).help(target.folder.path)
                 Text((WorkAccess(rawValue: target.access)?.label(target.agent, english: app.english) ?? target.access)
-                     + " · " + target.scope.mode.title(app.english)).foregroundStyle(.secondary)
+                     + " · " + target.scope.mode.title(app.english)).foregroundStyle(Aizuri.secondary)
                 Text(app.t("按所选权限执行，可能修改文件。更改权限后需重新设置。",
                            "May edit files with this session’s permissions. Reconfigure after permission changes."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }.sheetInset()
         } else {
             VStack(spacing: 10) {
@@ -389,7 +389,7 @@ struct ScheduleRows:View {
     var body:some View {
         VStack(alignment:.leading) {
             HStack {
-                Text(app.t("按本机时间执行","Uses this Mac’s time zone")).font(.callout).foregroundStyle(.secondary)
+                Text(app.t("按本机时间执行","Uses this Mac’s time zone")).font(.callout).foregroundStyle(Aizuri.secondary)
                 Spacer()
                 Button(app.t("新建定时任务","New schedule"),systemImage:"plus"){planner.draft=TodoSchedule()}
             }
@@ -407,8 +407,8 @@ struct ScheduleRows:View {
                                     Button {removing=job} label:{Image(systemName:"trash")}
                                 }
                             }
-                            if let target=job.work {Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal").font(.caption).foregroundStyle(.secondary)}
-                            Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).font(.caption).foregroundStyle(.secondary)
+                            if let target=job.work {Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal").font(.caption).foregroundStyle(Aizuri.secondary)}
+                            Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).font(.caption).foregroundStyle(Aizuri.secondary)
                             if let date=job.lastRun,!job.running {
                                 Button {
                                     planner.selected=planner.selected==job.id ? nil:job.id
@@ -419,7 +419,7 @@ struct ScheduleRows:View {
                                     Text(.init(job.result ?? app.t("任务被中断或执行失败，请检查登录并重新安排。","Run interrupted or failed. Check sign-in and reschedule."))).textSelection(.enabled)
                                 }
                             }
-                        }.padding(14).background(.quaternary.opacity(0.45),in:.rect(cornerRadius:14)).id(job.id)
+                        }.padding(14).printSurface(Aizuri.field).id(job.id)
                     }
                     if planner.jobs.isEmpty {
                         ContentUnavailableView(app.t("还没有定时任务","No scheduled tasks"),systemImage:"clock",description:Text(app.t("选择上方建议或直接新建任务。","Choose a suggestion or create a schedule.")))

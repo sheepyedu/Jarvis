@@ -233,7 +233,6 @@ private struct MemoryChatPanel: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var session: MemoryChatSession
     let enlarged: Bool
     @State private var large = false
@@ -251,7 +250,6 @@ private struct MemoryChatPanel: View {
     }
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         VStack(alignment: .leading, spacing: 11) {
             header.tourTarget(.memoryChat, when:!enlarged)
             if enlarged || session.expanded && (!rows.isEmpty || session.busy) {
@@ -264,14 +262,7 @@ private struct MemoryChatPanel: View {
         }
         .onAppear {if !enlarged {session.refreshSuggestion()}}
         .padding(.horizontal, enlarged ? 22 : 15).padding(.vertical, enlarged ? 20 : 13)
-        .background(
-            LinearGradient(
-                colors: [app.accent.opacity(0.07), .purple.opacity(0.035)], startPoint: .topLeading,
-                endPoint: .bottomTrailing),
-            in: shape
-        )
-        .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
-        .overlay(shape.stroke(app.accent.opacity(0.12)))
+        .printSurface(Aizuri.well, focused: focus)
         .sheet(isPresented: $large) {
             MemoryChatPanel(session: session, enlarged: true).frame(
                 minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565).sheetTint(app.accent)
@@ -318,7 +309,7 @@ private struct MemoryChatPanel: View {
                         ? t("含私密记忆 · 默认保护手动记录", "Includes private · Manual entries protected by default")
                         : t("仅检索 · 非私密", "Search · Non-private")
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Spacer(minLength: 4)
             if !enlarged, !rows.isEmpty || session.busy {
@@ -380,7 +371,7 @@ private struct MemoryChatPanel: View {
                 }
                 .buttonStyle(.plain).help(t("放大对话", "Expand chat"))
             }
-        }.foregroundStyle(.secondary)
+        }.foregroundStyle(Aizuri.secondary)
     }
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -394,14 +385,14 @@ private struct MemoryChatPanel: View {
                     session.cancel()
                 } label: {
                     Image(systemName: "stop.fill").frame(width: 30, height: 30)
-                }.buttonStyle(.plain).background(.quaternary, in: Circle()).help(t("停止", "Stop"))
+                }.buttonStyle(.plain).background(Aizuri.selected, in: .rect(cornerRadius: 6)).help(t("停止", "Stop"))
             } else {
                 if !draft.wrappedValue.isEmpty {
                     Button {
                         draft.wrappedValue = ""
                         focus = true
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary).frame(height: 30)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.caption).frame(height: 30)
                     }
                     .buttonStyle(.plain).help(t("清空输入", "Clear input"))
                 }
@@ -409,8 +400,8 @@ private struct MemoryChatPanel: View {
                     submit()
                 } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30).foregroundStyle(.white).background(
-                            app.accent.gradient, in: Circle())
+                        .frame(width: 30, height: 30).foregroundStyle(Aizuri.onAction)
+                        .background(Aizuri.action, in: .rect(cornerRadius: 6))
                 }.buttonStyle(.plain).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
@@ -418,7 +409,7 @@ private struct MemoryChatPanel: View {
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
-        .background(.background.opacity(0.85), in: .rect(cornerRadius: 14))
+        .background(Aizuri.surface, in: .rect(cornerRadius: 7))
     }
     private func submit() {
         session.send(app: app, memory: memory)
@@ -430,7 +421,7 @@ private struct MemoryChatPanel: View {
                     "首页设置为「仅所选」，记忆检索已关闭。可在首页输入框下方调整权限。",
                     "Memory access is off. Change Selected only under the Home composer to use memory search.")
             )
-            .foregroundStyle(.secondary).font(.callout)
+            .foregroundStyle(Aizuri.secondary).font(.callout)
         } else if let issue = session.issue {
             HStack {
                 switch issue {
@@ -450,7 +441,7 @@ private struct MemoryChatPanel: View {
                     Text(t("本次回复尚未保存在本机。", "This reply has not been saved locally."))
                     Button(t("重新保存", "Retry save")) { session.retrySave() }
                 }
-            }.font(.callout).foregroundStyle(.secondary)
+            }.font(.callout).foregroundStyle(Aizuri.secondary)
         }
     }
     private var transcript: some View {
@@ -464,7 +455,7 @@ private struct MemoryChatPanel: View {
                                 Text(verbatim: row.text).textSelection(.enabled).padding(.horizontal, 12).padding(
                                     .vertical, 8
                                 )
-                                .background(app.accent.opacity(0.11), in: .rect(cornerRadius: 14))
+                                .printSurface(Aizuri.field, radius: 8)
                             }.id(row.id)
                         } else {
                             VStack(alignment: .leading, spacing: 7) {

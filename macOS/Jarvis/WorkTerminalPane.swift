@@ -486,7 +486,7 @@ private struct TerminalSshReconnectOverlay: View {
             Label(tty.label,systemImage:"server.rack").lineLimit(1).truncationMode(.middle).font(.headline)
             HStack(spacing:10) {
                 if tty.reconnectGaveUp {
-                    Image(systemName:"exclamationmark.triangle").foregroundStyle(.orange)
+                    Image(systemName:"exclamationmark.triangle").foregroundStyle(Aizuri.warning)
                     Text(verbatim:tty.reconnectReason).textSelection(.enabled)
                 } else if tty.reconnectAttempt > 0 {
                     ProgressView().controlSize(.small)
@@ -501,7 +501,7 @@ private struct TerminalSshReconnectOverlay: View {
                 HStack {
                     if !tty.reconnectGaveUp {
                         Text(en ? "Attempt \(tty.reconnectAttempt)" : "第 \(tty.reconnectAttempt) 次尝试")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                     Spacer()
                     Button(tty.reconnectGaveUp ? (en ? "Reconnect" : "重新连接") : (en ? "Reconnect now" : "立即重连")) {
@@ -510,8 +510,7 @@ private struct TerminalSshReconnectOverlay: View {
                 }
             }
         }.padding(18).frame(maxWidth:370)
-            .background(.black.opacity(0.54),in:.rect(cornerRadius:16))
-            .glassEffect(.regular,in:.rect(cornerRadius:16))
+            .foregroundStyle(Aizuri.ink).printSurface(Aizuri.surface, edge: Aizuri.outline)
             .environment(\.colorScheme,.dark).padding(16)
     }
 }
@@ -543,20 +542,20 @@ struct TerminalSurface<Log:View>:View {
     }
     private var search:some View {
         HStack(spacing:8) {
-            Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName:"magnifyingglass").foregroundStyle(Aizuri.secondary)
             TextField(en ? "Find in terminal":"查找终端内容", text:$query)
                 .textFieldStyle(.plain).focused($focused)
                 .onSubmit {find(NSEvent.modifierFlags.contains(.shift))}
                 .onExitCommand {closeSearch()}
                 .onChange(of:query){_,_ in find(typing:true)}
-            Text(query.isEmpty ? "" : tty.match).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text(query.isEmpty ? "" : tty.match).font(.caption.monospacedDigit()).foregroundStyle(Aizuri.secondary)
             Toggle("Aa",isOn:$exact).help(en ? "Match case":"区分大小写").onChange(of:exact){_,_ in find(typing:true)}
             Toggle(".*",isOn:$regex).help(en ? "Regular expression":"正则表达式").onChange(of:regex){_,_ in find(typing:true)}
             Button {find(true)} label:{Image(systemName:"chevron.up")}.help(en ? "Previous":"上一个")
             Button {find()} label:{Image(systemName:"chevron.down")}.help(en ? "Next":"下一个")
             Button {closeSearch()} label:{Image(systemName:"xmark")}.help(en ? "Close":"关闭")
         }.toggleStyle(.button).controlSize(.small).padding(7)
-            .background(.quaternary,in:.rect(cornerRadius:8)).onAppear {DispatchQueue.main.async {if searching {focused=true}}}
+            .printSurface(Aizuri.field, radius: 7).onAppear {DispatchQueue.main.async {if searching {focused=true}}}
     }
     var body:some View {
         VStack(spacing:8) {
@@ -566,7 +565,7 @@ struct TerminalSurface<Log:View>:View {
                     Text(en ? "Interactive CLI":"交互终端").tag(true)
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 if tty.running {
-                    Circle().fill(tty.canInput ? Color.green : Color.orange).frame(width:6,height:6)
+                    Circle().fill(tty.canInput ? Aizuri.jade : Aizuri.warning).frame(width:6,height:6)
                     Text(verbatim:tty.label).font(.caption).lineLimit(1)
                 }
                 Spacer()
@@ -592,26 +591,28 @@ struct TerminalSurface<Log:View>:View {
                 Text(tty.failed ? (en ? "Check the client installation and folder." : "请检查客户端和工作目录。") :
                      tty.running && !tty.canInput ? (en ? "Terminal input paused. Wait for the green indicator before typing." : "终端输入已暂停，请等绿灯亮起后再输入。") :
                      (en ? "This runs an independent CLI in the selected folder. Its own tools and settings apply.":"终端会在所选目录启动独立会话，使用客户端自己的工具和配置。"))
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).frame(maxWidth:.infinity,alignment:.leading)
                 if let pending = tty.pendingCommand {
                     HStack {
                         Text(verbatim: pending).font(.body.monospaced()).lineLimit(1).help(pending)
                         Spacer()
                         Text(en ? "Insert at the prompt, then press Return." : "等输入框就绪后插入，再按回车执行。")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Aizuri.secondary)
                         Button(en ? "Dismiss" : "取消") { tty.dismissCommand() }
                         Button(en ? "Insert" : "插入") { tty.insertCommand() }.disabled(!tty.canInput)
                     }
                 }
                 if searching {search}
                 InteractiveTerminal(tty:tty).allowsHitTesting(!tty.running || tty.canInput)
-                    .padding(10).background(Color(red:0.082,green:0.086,blue:0.102))
+                    .padding(10).background(Aizuri.night)
                     .overlay {
                         if tty.reconnectOverlayVisible || tty.reconnectGaveUp {
                             TerminalSshReconnectOverlay(tty:tty,en:en)
                         }
                     }
-                    .clipShape(.rect(cornerRadius:11)).task(id:tty.canInput) {
+                    .clipShape(.rect(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Aizuri.outline).allowsHitTesting(false))
+                    .task(id:tty.canInput) {
                         if tty.canInput && !searching && tabs.current === work { tty.focus() }
                     }
             } else {log()}

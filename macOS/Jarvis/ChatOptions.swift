@@ -102,13 +102,13 @@ struct WorkModelMenu: View {
             Text(verbatim: title).font(.system(size: 13, weight: .medium))
                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
             if !effort.isEmpty && !embedded {
-                Text(effortName(effort, en)).foregroundStyle(.secondary).fixedSize()
+                Text(effortName(effort, en)).foregroundStyle(Aizuri.secondary).fixedSize()
             }
             if work.configurationLocked && !work.options.tier.isEmpty {
-                Image(systemName: "bolt.fill").foregroundStyle(.orange)
+                Image(systemName: "bolt.fill").foregroundStyle(Aizuri.warning)
             }
             Image(systemName: work.configurationLocked ? "lock.fill" : "chevron.down").font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Aizuri.secondary)
         }.padding(.horizontal, 6).frame(minHeight: 30).contentShape(Rectangle())
     }
     private var modelButton: some View {
@@ -138,7 +138,7 @@ struct WorkModelMenu: View {
                 let tiers = work.currentModel?.tiers ?? []
                 let title = selectedTier?.name ?? (pick.tier.isEmpty ? (en ? "Standard" : "标准") : pick.tier)
                 let icon = Image(systemName: fast ? "bolt.fill" : "gauge.with.dots.needle.50percent")
-                    .foregroundStyle(fast ? Color.orange : Color.secondary).frame(width: 26, height: 28).contentShape(
+                    .foregroundStyle(fast ? Aizuri.warning : Aizuri.secondary).frame(width: 26, height: 28).contentShape(
                         Rectangle())
                 Group {
                     if let only = tiers.first, tiers.count == 1, ["fast", "priority"].contains(only.id.lowercased()) {
@@ -201,8 +201,7 @@ struct ChatModelPicker: View {
         Button(action: action) {
             Text(title).font(.system(size: 12, weight: on ? .semibold : .regular)).fixedSize()
                 .padding(.horizontal, 9).frame(height: 27)
-                .background(on ? Color.indigo.opacity(0.17) : .primary.opacity(0.045), in: .rect(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? Color.indigo.opacity(0.28) : .clear))
+                .printSurface(on ? Aizuri.selected : Aizuri.field, radius: 6, focused: on)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityValue(on ? "1" : "0")
     }
@@ -231,7 +230,7 @@ struct ChatModelPicker: View {
                             Text(a.title).font(.system(size: 12, weight: .medium)).fixedSize()
                         }.padding(.horizontal, 9).frame(height: 31)
                             .background(
-                                work.agent == a ? Color.indigo.opacity(0.15) : .primary.opacity(0.04),
+                                work.agent == a ? Aizuri.selected : Aizuri.field,
                                 in: .rect(cornerRadius: 8)
                             )
                             .contentShape(Rectangle())
@@ -243,7 +242,7 @@ struct ChatModelPicker: View {
                 Text(!work.homeEditor && currentID.isEmpty && DSHRuntime.needsSelection(work.availableModels)
                     ? t("请先选择接收本次对话的渠道。选好后返回发送，草稿会保留。","Choose a provider before sending. Your draft will be kept.")
                     : "DeepSeek Harness · " + (work.currentModel?.name ?? work.modelName))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(2)
             }
             if work.homeEditor {
                 Text(
@@ -252,10 +251,10 @@ struct ChatModelPicker: View {
                         "Provider and model settings are fixed after the first message. Start a new chat to change them."
                     )
                 )
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             TextField(t("搜索模型或输入完整模型 ID", "Search or enter a model ID"), text: $query)
-                .textFieldStyle(.roundedBorder).accessibilityIdentifier("chat.model.search")
+                .insetField().accessibilityIdentifier("chat.model.search")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(listed) { model in
@@ -266,25 +265,25 @@ struct ChatModelPicker: View {
                         } label: {
                             HStack {
                                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(
-                                    selected ? Color.indigo : Color.secondary)
+                                    selected ? Aizuri.accent : Aizuri.secondary)
                                 VStack(alignment:.leading,spacing:2) {
                                     Text(verbatim: model.id.isEmpty ? t("客户端默认", "CLI default") + (work.agent == .dsh ? " · " + model.name : "") : model.name)
                                         .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                                     if model.dshDesktopChoice {
                                         Label(t("DSH 桌面端首选","DSH Desktop preference"),systemImage:"desktopcomputer")
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.caption).foregroundStyle(Aizuri.secondary)
                                     }
                                     if !model.detail.isEmpty {
-                                        Text(verbatim:model.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        Text(verbatim:model.detail).font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(2)
                                     }
                                 }
                                 Spacer()
                                 if model.images {
-                                    Image(systemName: "photo").font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "photo").font(.caption).foregroundStyle(Aizuri.secondary)
                                 }
                             }.padding(.horizontal, 9).frame(minHeight: 29)
                                 .background(
-                                    selected ? Color.primary.opacity(0.055) : .clear, in: .rect(cornerRadius: 7)
+                                    selected ? Aizuri.selected : Aizuri.field, in: .rect(cornerRadius: 6)
                                 ).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("chat.model." + model.id).help(model.id)
                             .disabled(work.agent == .dsh && !work.homeEditor && DSHRuntime.explicitID(model).isEmpty)
@@ -303,7 +302,7 @@ struct ChatModelPicker: View {
             if let problem=work.catalogFailure {
                 Text(problem.text(en) + (work.remoteServerID != nil
                     ? t("可重试或使用远端默认模型。"," Retry or use the remote default.")
-                    : t("可刷新后重试。"," Try refreshing."))).foregroundStyle(.orange)
+                    : t("可刷新后重试。"," Try refreshing."))).foregroundStyle(Aizuri.warning)
                     .font(.caption)
             }
             let levels = work.currentModel?.efforts ?? (work.remoteServerID == nil ? WorkModel.defaults(work.agent)[0].efforts : [])
@@ -343,11 +342,11 @@ struct ChatModelPicker: View {
                         }.help(tier.detail)
                     }
                 } else {
-                    Text(t("由客户端和模型决定", "Provider managed")).foregroundStyle(.secondary).font(.caption)
+                    Text(t("由客户端和模型决定", "Provider managed")).foregroundStyle(Aizuri.secondary).font(.caption)
                 }
             }
             if ["fast", "priority"].contains(work.options.tier.lowercased()) {
-                Text(t("加速模式可能消耗更多用量。", "Higher speeds can use more quota.")).font(.caption).foregroundStyle(.orange)
+                Text(t("加速模式可能消耗更多用量。", "Higher speeds can use more quota.")).font(.caption).foregroundStyle(Aizuri.warning)
             }
             HStack {
                 Text(verbatim: work.modelName).fixedSize(horizontal: false, vertical: true).font(.caption)
@@ -356,9 +355,9 @@ struct ChatModelPicker: View {
                 Spacer()
                 if work.remoteServerID == nil {
                     Button(t("账号与用量", "Account & usage")) { work.panel = .usage }.buttonStyle(.borderless)
-                } else { Text(verbatim:work.hostLabel).font(.caption).foregroundStyle(.secondary) }
+                } else { Text(verbatim:work.hostLabel).font(.caption).foregroundStyle(Aizuri.secondary) }
             }
-        }.padding(16).frame(width: 486).background(Color(nsColor: .windowBackgroundColor))
+        }.padding(16).frame(width: 486).sheetTint()
             .task(id: Refresh(scope:work.modelScope,revision:refresh)) { await work.refreshModels(work.agent) }
     }
 }

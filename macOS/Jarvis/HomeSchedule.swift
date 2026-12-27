@@ -66,7 +66,7 @@ struct HomeRunBar:View {
                 }
                 Button(app.t("移除","Clear")) {control("clear")}
             }.disabled(app.pending != nil && !running)
-                .font(.callout).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
+                .font(.callout).padding(10).printSurface(Aizuri.well, radius: 8)
         }
         let related=planner.jobs.filter{$0.homeChat==chat}
         if let first=related.first(where:{$0.enabled || $0.running}) ?? related.max(by:{ $0.date<$1.date }) {

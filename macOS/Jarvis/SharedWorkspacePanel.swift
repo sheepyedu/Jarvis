@@ -111,7 +111,7 @@ struct SharedWorkspacePanel: View {
                 Spacer()
                 if work.sharing {
                     Label(host.isEmpty ? "Mac" : host, systemImage: host.isEmpty ? "desktopcomputer" : "network")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
                     Button {
                         perform {
                             if work.boardSyncIssue || docs.isEmpty { try await work.ensureBoard() }
@@ -137,7 +137,7 @@ struct SharedWorkspacePanel: View {
             } else {
                 settings
             }
-            if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+            if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(Aizuri.warning).textSelection(.enabled) }
         }
         .padding(22).frame(width: 820, height: 605).sheetTint(app.accent).disabled(busy)
         .onChange(of: work.documentUnread) { _, _ in
@@ -201,7 +201,7 @@ struct SharedWorkspacePanel: View {
                     "A new copy contains only the text below. Original files, title, revisions and membership stay private."
                 )
             ).font(.callout)
-            TextField(t("新副本的标题", "New copy title"), text: $shareName).textFieldStyle(.roundedBorder)
+            TextField(t("新副本的标题", "New copy title"), text: $shareName).insetField()
             TextEditor(text: $shareBody).font(.body).scrollContentBackground(.hidden).sheetInset(10)
                 .accessibilityLabel(t("共享内容", "Shared content"))
             HStack {
@@ -228,7 +228,7 @@ struct SharedWorkspacePanel: View {
                 t(
                     "仅在对方可查看原文档的全部历史、附件及以后更新时使用下方操作。",
                     "Only use the action below if this member may see all history, attachments and future changes.")
-            ).foregroundStyle(.secondary).font(.callout)
+            ).foregroundStyle(Aizuri.secondary).font(.callout)
             Button(t("授权原文档及全部历史", "Grant access to the original and its history"), role: .destructive) {
                 let args: Object = [
                     "doc": selected, "member": target, "role": offerRole, "reviewed_through": reviewedRevision,
@@ -249,17 +249,17 @@ struct SharedWorkspacePanel: View {
                 Label(t("自动跨设备协作", "Automatic cross-device collaboration"), systemImage:"network").font(.headline)
                 Text(t("公告板保存在这台 Mac 上。本机和已连接服务器上的智能体加入同一协作组后，会自动共享组内公告板。只有组员可以访问，无需填写 SSH 别名。",
                        "Boards stay on this Mac. Agents on this Mac and connected servers automatically share their group’s boards. Only group members have access. No SSH alias is needed."))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                 ForEach(servers.profiles.filter { $0.sshEnabled && $0.contact != .refused }) { server in
                     HStack {
                         Label(server.label,systemImage:"server.rack")
                         Spacer()
                         if servers.runtimeState(server.id).phase == .reconnecting {
-                            Text(t("重连中", "Reconnecting")).foregroundStyle(.orange)
+                            Text(t("重连中", "Reconnecting")).foregroundStyle(Aizuri.warning)
                         } else if server.contact == .live {
-                            Text(t("已连接", "Connected")).foregroundStyle(.green)
+                            Text(t("已连接", "Connected")).foregroundStyle(Aizuri.jade)
                         } else {
-                            Text(t("未连接", "Offline")).foregroundStyle(.secondary)
+                            Text(t("未连接", "Offline")).foregroundStyle(Aizuri.secondary)
                         }
                     }
                 }
@@ -288,7 +288,7 @@ struct SharedWorkspacePanel: View {
                             "组员可以共同读写组内公告板。单独授权的文档按你选择的权限共享。撤销身份会结束此会话的访问。",
                             "Group members can read and edit group boards. Separate documents follow individual grants. Revoking this identity ends its access.")
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                     Button(t("撤销当前身份", "Revoke identity"), role: .destructive) { confirmStop = true }
                         .disabled(work.active || work.sending)
                     Divider()
@@ -307,7 +307,7 @@ struct SharedWorkspacePanel: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-        }.background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 16))
+        }.printSurface(Aizuri.field)
     }
     private func participant(_ selection: Binding<String>) -> some View {
         Picker(t("参与者", "Participant"), selection: selection) {
@@ -329,10 +329,10 @@ struct SharedWorkspacePanel: View {
                 Text(work.peerGroup == nil ?
                     t("已为当前对话准备好公告板。加入协作组后，成员可以在这里查看和编辑。", "This board is ready. Join a group to share it with the other agents.") :
                     t("组员可以查看和编辑下方的组内公告板。", "Everyone in this group can read and edit its boards."))
-                    .foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Aizuri.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
                 DisclosureGroup(t("单独授权的文档", "Separate documents"), isExpanded: $manualDocument) {
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField(t("文档标题", "Document title"), text: $draft).textFieldStyle(.roundedBorder)
+                        TextField(t("文档标题", "Document title"), text: $draft).insetField()
                         participant($target)
                         Button(t("新建文档", "New document")) {
                             perform {
@@ -363,7 +363,7 @@ struct SharedWorkspacePanel: View {
                                         Text(doc["title"] as? String ?? "").lineLimit(1).truncationMode(.middle)
                                         if let owner = doc["owner"] as? String, doc["autoBoard"] as? Bool == true {
                                             let name = work.localGroup.first(where: { $0.route.id == owner })?.agent.title ?? t("协作组","Group")
-                                            Text(name + " · " + String(owner.suffix(6))).font(.caption).foregroundStyle(.secondary)
+                                            Text(name + " · " + String(owner.suffix(6))).font(.caption).foregroundStyle(Aizuri.secondary)
                                         }
                                     }
                                     Spacer()
@@ -372,7 +372,7 @@ struct SharedWorkspacePanel: View {
                                         Text("\(n)").foregroundStyle(app.accent)
                                     }
                                 }.padding(9).background(
-                                    key == selected ? app.accent.opacity(0.15) : Color.clear,
+                                    key == selected ? Aizuri.selected : Aizuri.field,
                                     in: .rect(cornerRadius: 9))
                             }.buttonStyle(.plain).disabled(!bodyDraft.isEmpty)
                         }
@@ -386,9 +386,9 @@ struct SharedWorkspacePanel: View {
                         Text(doc["title"] as? String ?? "").font(.headline.monospaced()).lineLimit(1)
                             .truncationMode(.middle).textSelection(.enabled)
                         WorkCopy(text: selected, title: t("复制公告板 ID", "Copy board ID"))
-                        Text("v\(through)").foregroundStyle(.secondary)
+                        Text("v\(through)").foregroundStyle(Aizuri.secondary)
                         Spacer()
-                        if offline { Text(t("离线副本", "Offline")).foregroundStyle(.orange) }
+                        if offline { Text(t("离线副本", "Offline")).foregroundStyle(Aizuri.warning) }
                         Button(t("标为已读", "Mark read")) {
                             perform {
                                 _ = try await endpoint.call(
@@ -404,7 +404,7 @@ struct SharedWorkspacePanel: View {
                                 WorkBadge(agent: member.agent, size: 17).help(member.agent.title)
                             }
                             Text(t("可编辑", "Can edit") + " · " + String((doc["roles"] as? [String: String])?.count ?? 1))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Aizuri.secondary)
                             Spacer()
                         }
                     }
@@ -483,9 +483,9 @@ struct SharedWorkspacePanel: View {
                                         .font(.headline)
                                     Text(t("在下方写一条分工或约定，点「静默保存」。也可以让智能体把工作结果写在这块公告板上。",
                                            "Add a note or responsibilities below and choose Save quietly. You can also ask an agent to post results here."))
-                                        .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                        .foregroundStyle(Aizuri.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
-                                    .background(app.accent.opacity(0.05), in: .rect(cornerRadius: 12))
+                                    .printSurface(Aizuri.well, radius: 8)
                             }
                             ForEach(heads.indices, id: \.self) { i in
                                 let row = heads[i]
@@ -496,7 +496,7 @@ struct SharedWorkspacePanel: View {
                                             "v\(row["rev"] as? Int ?? 0) · "
                                                 + String((row["author"] as? String ?? "").suffix(6))
                                         )
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Aizuri.secondary)
                                         Spacer()
                                         if editable {
                                             Button(t("编辑", "Edit")) {
@@ -525,9 +525,9 @@ struct SharedWorkspacePanel: View {
                                         previous: changes[..<i].last(where: { $0["section"] as? String == key }),
                                         english: app.english)
                                 }
-                            }.foregroundStyle(.secondary)
+                            }.foregroundStyle(Aizuri.secondary)
                             if !conflict.isEmpty {
-                                Text(t("另一份修改", "Conflicting change")).foregroundStyle(.orange)
+                                Text(t("另一份修改", "Conflicting change")).foregroundStyle(Aizuri.warning)
                                 Text(conflict).textSelection(.enabled)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
@@ -550,7 +550,7 @@ struct SharedWorkspacePanel: View {
             TextField(t("章节标题，留空追加进展", "Section title, blank to append progress"), text: $section)
                 .textFieldStyle(.plain).disabled(base > 0)
             TextField(t("写下约定或进展…", "Add a note or agreement…"), text: $bodyDraft, axis: .vertical)
-                .lineLimit(2...4).textFieldStyle(.roundedBorder)
+                .lineLimit(2...4).insetField()
             HStack {
                 Button {
                     let panel = NSOpenPanel()
@@ -638,7 +638,7 @@ struct SharedWorkspacePanel: View {
                 }
             }
             TextField(t("协作目标、任务或消息", "Objective, task or message"), text: $note, axis: .vertical)
-                .lineLimit(2...5).textFieldStyle(.roundedBorder)
+                .lineLimit(2...5).insetField()
                 .chatReturn(enabled:canMessage) {postMessage()}
             if runOwner {
                 HStack {
@@ -660,7 +660,7 @@ struct SharedWorkspacePanel: View {
                     }
                     .fixedSize().disabled(tasks.isEmpty)
                     TextField(t("如需确认，填写决策问题", "Optional decision before dispatch"), text: $decision)
-                        .textFieldStyle(.roundedBorder)
+                        .insetField()
                     Button(t("创建待分派任务", "Plan task")) {
                         perform {
                             let task = try await endpoint.call(
@@ -763,7 +763,7 @@ struct SharedWorkspacePanel: View {
                                         }
                                     }
                                 }
-                            }.foregroundStyle(.orange)
+                            }.foregroundStyle(Aizuri.warning)
                         }
                     }
                     ForEach(tasks.indices, id: \.self) { index in workItem(tasks[index]) }
@@ -775,7 +775,7 @@ struct SharedWorkspacePanel: View {
                                     (msg["kind"] as? String ?? "") + " · "
                                         + String((msg["from"] as? String ?? "").suffix(8))
                                 )
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .font(.caption.weight(.medium)).foregroundStyle(Aizuri.secondary)
                                 Spacer()
                                 if msg["dispatch"] is String, msg["kind"] as? String == "dispatch" {
                                     Button(t("在此会话执行", "Run here")) {
@@ -795,7 +795,7 @@ struct SharedWorkspacePanel: View {
                             ForEach(msg["attachments"] as? [String] ?? [], id: \.self) { key in
                                 Text(key).font(.caption).textSelection(.enabled)
                             }
-                        }.padding(12).background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
+                        }.padding(12).printSurface(Aizuri.field, radius: 8)
                     }
                 }
             }
@@ -813,7 +813,7 @@ struct SharedWorkspacePanel: View {
             HStack {
                 Text(item["spec"] as? String ?? "").lineLimit(2)
                 Spacer()
-                Text(app.english ? state : (labels[state] ?? state)).foregroundStyle(.secondary)
+                Text(app.english ? state : (labels[state] ?? state)).foregroundStyle(Aizuri.secondary)
                 if runOwner {
                     if state == "dispatched", let dispatch {
                         Button(t("停止", "Stop"), role: .destructive) {
@@ -844,7 +844,7 @@ struct SharedWorkspacePanel: View {
                     }
                 }
             }.controlSize(.small)
-            if let info = item["note"] as? String { Text(info).font(.callout).foregroundStyle(.secondary) }
+            if let info = item["note"] as? String { Text(info).font(.callout).foregroundStyle(Aizuri.secondary) }
         }
     }
     private func clearEdit() {
@@ -932,12 +932,12 @@ private struct WorkspaceRevision: View {
                 VStack(alignment: .leading, spacing: 5) {
                     if previous != nil {
                         Text(english ? "Before" : "修改前").font(.caption)
-                        Text(verbatim: old).textSelection(.enabled).foregroundStyle(.secondary)
+                        Text(verbatim: old).textSelection(.enabled).foregroundStyle(Aizuri.secondary)
                     }
                     Text(english ? "In this revision" : "本版内容").font(.caption)
                     Text(verbatim: current).textSelection(.enabled).foregroundStyle(.primary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(9).background(
-                    .quaternary.opacity(0.45), in: .rect(cornerRadius: 8))
+                    Aizuri.well, in: .rect(cornerRadius: 6))
             }
         } label: {
             HStack {

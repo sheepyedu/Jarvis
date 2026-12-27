@@ -173,13 +173,13 @@ private struct ActivityDetails: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: running ? "sparkles" : compact ? "terminal" : "clock.arrow.circlepath").foregroundStyle(
-                        running ? Color.indigo : .secondary)
+                        running ? Aizuri.jade : Aizuri.secondary)
                     Text(title).fontWeight(.medium)
                     if compact && !running { EmptyView() } else if let ended = value.ended {
-                        Text(seconds(ended)).monospacedDigit().foregroundStyle(.tertiary)
+                        Text(seconds(ended)).monospacedDigit().foregroundStyle(Aizuri.caption)
                     } else {
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
-                            Text(seconds(tick.date)).monospacedDigit().foregroundStyle(.tertiary)
+                            Text(seconds(tick.date)).monospacedDigit().foregroundStyle(Aizuri.caption)
                         }
                     }
                     if !compact && !value.steps.isEmpty {
@@ -188,7 +188,10 @@ private struct ActivityDetails: View {
                     }
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(
                         .degrees(expanded ? 90 : 0))
-                }.font(.callout).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
+                }.font(.callout).foregroundStyle(Aizuri.secondary)
+                    .padding(.vertical, 5).padding(.horizontal, 8)
+                    .background(expanded ? Aizuri.well : Aizuri.field, in: .rect(cornerRadius: 5))
+                    .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("chat.activity")
                 .accessibilityValue(expanded ? (en ? "Expanded" : "已展开") : (en ? "Collapsed" : "已收起"))
             if running && !writing {
@@ -209,7 +212,7 @@ private struct ActivityDetails: View {
                     } action: { timelineHeight = $0 }
                 }.frame(height:timelineHeight,alignment:.topLeading)
                     .scrollBounceBehavior(.basedOnSize)
-                    .background(.primary.opacity(0.034), in: .rect(cornerRadius: 13))
+                    .printSurface(Aizuri.field, radius: 7)
             }
         }
     }

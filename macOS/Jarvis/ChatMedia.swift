@@ -232,8 +232,8 @@ struct ChatMediaCard:View {
                                 .font(.title2).foregroundStyle(.secondary)
                         }
                         if file.video && !missing {
-                            Image(systemName:"play.circle.fill").font(.system(size:40)).foregroundStyle(.white)
-                                .shadow(color:.black.opacity(0.5),radius:6)
+                            Image(systemName:"play.circle.fill").font(.system(size:40)).foregroundStyle(Aizuri.daylight)
+                                .background(Aizuri.indigo, in: Circle())
                         }
                     }
                     .frame(maxWidth:520)

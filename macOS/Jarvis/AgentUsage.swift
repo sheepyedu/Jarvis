@@ -170,7 +170,7 @@ struct AgentUsageRow: View {
                 }
                 HStack(spacing: 9) {
                     Text(verbatim:caption(bucket)).fixedSize(horizontal:false,vertical:true).frame(maxWidth:164, alignment: .leading)
-                    ProgressView(value: bucket.remaining).tint(bucket.remaining < 0.15 ? .orange : app.accent)
+                    ProgressView(value: bucket.remaining).tint(bucket.remaining < 0.15 ? Aizuri.warning : app.accent)
                     Text(bucket.remaining, format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit().frame(width: 44, alignment: .trailing)
                     if let date = bucket.reset {
@@ -179,7 +179,7 @@ struct AgentUsageRow: View {
                                 + date.formatted(
                                     Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
                         )
-                        .lineLimit(1).foregroundStyle(.secondary)
+                        .lineLimit(1).foregroundStyle(Aizuri.secondary)
                     }
                 }
             }
@@ -210,10 +210,10 @@ struct AgentUsageRow: View {
                         ).monospacedDigit()
                     }
                     if report.partial {
-                        Text(app.t("部分记录无法读取", "Some records could not be read")).foregroundStyle(.orange)
+                        Text(app.t("部分记录无法读取", "Some records could not be read")).foregroundStyle(Aizuri.warning)
                     }
                 } else if !meter.checking {
-                    Text(app.t("本机今日用量不可用", "Local usage unavailable today")).foregroundStyle(.secondary)
+                    Text(app.t("本机今日用量不可用", "Local usage unavailable today")).foregroundStyle(Aizuri.secondary)
                 }
                 if !WorkMemoryGrant.enabled.contains("claude") {
                     Toggle(
@@ -223,7 +223,7 @@ struct AgentUsageRow: View {
                 }
             }
             if limits.isEmpty && !account.unlimited && account.credits == nil {
-                Text(app.t("客户端未返回剩余额度", "Remaining quota not reported by the client")).foregroundStyle(.secondary)
+                Text(app.t("客户端未返回剩余额度", "Remaining quota not reported by the client")).foregroundStyle(Aizuri.secondary)
             }
         }.font(.caption).padding(.leading, 25).frame(maxWidth: .infinity, alignment: .leading)
     }

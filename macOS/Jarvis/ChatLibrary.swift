@@ -170,9 +170,9 @@ struct ChatLibraryView: View {
                 Image(systemName: "ellipsis").frame(width: 22, height: 27)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .foregroundStyle(.secondary).opacity(hovered == chat.id || current ? 1 : 0.4)
+            .foregroundStyle(Aizuri.secondary).opacity(hovered == chat.id || current ? 1 : 0.4)
             .accessibilityLabel(t("对话选项", "Chat options")).padding(.trailing, 7)
-        }.background(.primary.opacity(current ? 0.075 : hovered == chat.id ? 0.04 : 0), in: .rect(cornerRadius: 10))
+        }.background(current ? Aizuri.selected : hovered == chat.id ? Aizuri.field : Color.clear, in: .rect(cornerRadius: 6))
             .contentShape(Rectangle()).contextMenu { actions(chat) }
             .onHover { if $0 { hovered = chat.id } else if hovered == chat.id { hovered = nil } }
     }
@@ -195,7 +195,7 @@ struct ChatLibraryView: View {
             HStack {
                 Text(archived ? t("已归档", "Archived") : t("最近对话", "Recent chats")).font(
                     .system(size: 12, weight: .medium)
-                ).foregroundStyle(.secondary)
+                ).foregroundStyle(Aizuri.secondary)
                 Spacer()
                 Button {
                     archived.toggle()
@@ -208,12 +208,12 @@ struct ChatLibraryView: View {
                             Text(String(archiveCount)).monospacedDigit()
                         }
                     }.font(.caption)
-                }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityIdentifier("chat.archive")
+                }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary).accessibilityIdentifier("chat.archive")
             }.padding(.horizontal, 13)
             LazyVStack(spacing: 3) {
                 if list.isEmpty {
                     Text(archived ? t("暂无归档对话", "No archived chats") : t("还没有对话", "No chats yet")).font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Aizuri.caption)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
                 }
                 ForEach(list.prefix(expanded ? list.count : limit)) { branch in
@@ -232,7 +232,7 @@ struct ChatLibraryView: View {
                     Button(expanded ? t("收起", "Show less") : t("查看全部 \(list.count) 条", "Show all \(list.count)")) {
                         expanded.toggle()
                     }
-                    .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary).padding(.top, 7)
+                    .buttonStyle(.plain).font(.callout).foregroundStyle(Aizuri.secondary).padding(.top, 7)
                 }
             }
         }
@@ -284,15 +284,15 @@ private struct SidebarGroup<Rows: View>: View {
                         Image(systemName:"person.2.fill").foregroundStyle(app.accent)
                         Text(verbatim:group.title(app.english)).fontWeight(.medium).lineLimit(1)
                         Spacer(minLength:0)
-                        Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(Aizuri.secondary)
                     }.frame(height:32).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("recent.team."+group.id.uuidString)
                 Button(action:rename) { Image(systemName:"pencil").frame(width:22,height:26) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help(app.t("重命名","Rename"))
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).help(app.t("重命名","Rename"))
             }.padding(.horizontal,9)
             if !folded {
                 VStack(spacing:1) { rows() }.padding(.leading,7)
-                    .overlay(alignment:.leading) { Rectangle().fill(.quaternary).frame(width:1) }
+                    .overlay(alignment:.leading) { Rectangle().fill(Aizuri.outline).frame(width:1) }
                     .padding(.leading,14)
             }
         }

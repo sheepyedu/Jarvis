@@ -19,10 +19,10 @@ struct WorkBubble: View {
                 VStack(alignment:.trailing,spacing:5) {
                     Label(fromJarvis ? app.t("由 Jarvis 派发","Sent by Jarvis") : app.t("我","You"),
                           systemImage:fromJarvis ? "sparkles" : "person")
-                        .font(.caption).foregroundStyle(fromJarvis ? Color.indigo : .secondary)
+                        .font(.caption).foregroundStyle(fromJarvis ? Aizuri.accent : Aizuri.secondary)
                     TranscriptUserText(text:row.text)
-                        .font(.system(size:14)).padding(.vertical,11).padding(.horizontal,15)
-                        .background((fromJarvis ? Color.indigo : app.accent).opacity(0.12),in:.rect(cornerRadius:17))
+                        .font(.system(size:14.5)).lineSpacing(3).padding(.vertical,11).padding(.horizontal,15)
+                        .printSurface(fromJarvis ? Aizuri.selected : Aizuri.well, radius: 8)
                 }
             }
         } else {
@@ -30,7 +30,7 @@ struct WorkBubble: View {
                 WorkBadge(agent: agent, size: 30)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text(agent.title).fontWeight(.semibold)
+                        Text(agent.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Aizuri.ink)
                         Spacer()
                         if fork==nil && !showFooter {WorkCopy(text: row.text, title: app.t("复制完整回复", "Copy full response"))}
                     }
@@ -103,7 +103,7 @@ struct WorkOrcaPanel: View {
                 Text(t("在连接器中启用 Orca 后，可查看原生会话并发送任务。不会提供 Jarvis 记忆。", "Enable Orca in Connectors to use its sessions. Jarvis memory is not shared."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand {dismiss()}
-            }.frame(width: 360).padding(30)
+            }.frame(width: 360).padding(30).sheetTint()
         }
     }
     private var connectedPanel: some View {
@@ -141,9 +141,9 @@ struct WorkOrcaPanel: View {
                 }.disabled(loading || work.sending)
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if !error.isEmpty { Text(error).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+            if !error.isEmpty { Text(error).font(.callout).foregroundStyle(Aizuri.warning).textSelection(.enabled) }
             if let selected { conversation(selected) } else if launch { launchView } else { browse }
-        }.padding(21).sheetBounds(width: 732, height: 552).sheetTint(.indigo)
+        }.padding(21).sheetBounds(width: 732, height: 552).sheetTint(Aizuri.accent)
             .task { if let list = try? await WorkBridge.environments() { hosts = list } }
             .task(id: host.id + "|" + String(launch) + "|" + String(revision) + "|" + (selected?.id ?? "")) {
                 loading = true
@@ -219,7 +219,7 @@ struct WorkOrcaPanel: View {
                                 }
                                 Spacer()
                                 if work.links[chat.route] != nil {
-                                    Image(systemName: "link").foregroundStyle(.indigo)
+                                    Image(systemName: "link").foregroundStyle(Aizuri.accent)
                                 }
                                 Text(chat.state).font(.callout).foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -254,7 +254,7 @@ struct WorkOrcaPanel: View {
                     } catch { self.error = t("未确认启动，请刷新后核对。", "Launch not confirmed. Refresh to check.") }
                     loading = false
                 }
-            }.buttonStyle(.glassProminent).disabled(tree.isEmpty || loading)
+            }.buttonStyle(ConnectorPrimary()).disabled(tree.isEmpty || loading)
             Spacer()
         }.frame(maxWidth: .infinity)
     }
@@ -322,7 +322,7 @@ struct WorkOrcaPanel: View {
             if let receipt = ticket {
                 HStack {
                     if waiting { ProgressView().controlSize(.mini) }
-                    Text(receipt.label(app.english)).foregroundStyle(receipt.success ? Color.green : .secondary)
+                    Text(receipt.label(app.english)).foregroundStyle(receipt.success ? Aizuri.jade : Aizuri.secondary)
                     Text(verbatim: receipt.detail).foregroundStyle(.secondary)
                     WorkCopy(text: receipt.id, title: t("复制回执", "Copy request ID"))
                     if receipt.waiting && !waiting {
@@ -343,7 +343,7 @@ struct WorkOrcaPanel: View {
                         t("发给 \(chat.agent.title) · \(host.name)", "Send to \(chat.agent.title) · \(host.name)"),
                         text: $text, axis: .vertical
                     )
-                    .lineLimit(1...4).textFieldStyle(.roundedBorder)
+                    .lineLimit(1...4).insetField()
                     .chatReturn {sendMessage(route)}
                     Toggle(t("立即引导", "Steer now"), isOn: $immediate).toggleStyle(.checkbox)
                     Button(t("发送", "Send")) {sendMessage(route)}

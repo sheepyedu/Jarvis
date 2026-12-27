@@ -35,7 +35,7 @@ struct WorkHostPicker: View {
                 Label(work.hostLabel,systemImage:work.remoteServerID == nil ? "desktopcomputer":"server.rack")
                     .lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal,compact ? 6:0).padding(.vertical,compact ? 3:0)
-                    .background(.secondary.opacity(compact ? 0.09:0),in:Capsule())
+                    .background(compact ? Aizuri.well : Color.clear, in: .rect(cornerRadius: 5))
             }.menuStyle(.borderlessButton).frame(maxWidth:compact ? 125:185)
                 .help(work.hostLabel + " · " + app.t("有内容时会在新标签打开","Existing work stays in its original tab"))
         }
@@ -70,11 +70,11 @@ struct WorkRemoteDirectorySheet: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            SheetHeading(work.hostLabel, "server.rack", tone: .indigo).lineLimit(2)
+            SheetHeading(work.hostLabel, "server.rack", tone: Aizuri.accent).lineLimit(2)
             HStack {
                 Button { browse(((listing?.path ?? "/") as NSString).deletingLastPathComponent) } label: { Image(systemName:"arrow.up") }
                     .accessibilityLabel(app.t("上一级目录", "Parent directory"))
-                TextField(app.t("远端绝对路径","Remote absolute path"),text:$entry).onSubmit { browse(entry) }
+                TextField(app.t("远端绝对路径","Remote absolute path"),text:$entry).insetField().onSubmit { browse(entry) }
                 Button(app.t("前往","Go")) { browse(entry) }
             }
             if let branch = listing?.branch { Label(branch,systemImage:"arrow.triangle.branch").font(.caption) }
@@ -83,14 +83,14 @@ struct WorkRemoteDirectorySheet: View {
                     Label(name,systemImage:"folder").frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }.overlay { if busy { ProgressView() } }
-            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.orange) }
+            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(Aizuri.warning) }
             HStack {
                 Button(app.t("取消","Cancel")) { ticket = UUID(); dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(app.t("选择目录","Select folder")) { browse(entry,choose:true) }
                     .disabled(!RemoteServerProfile.validPath(entry) || busy).buttonStyle(.borderedProminent)
             }
-        }.padding(20).sheetBounds(width: 500, height: 410).sheetTint(.indigo).onAppear { browse(work.remoteDirectory ?? "~") }
+        }.padding(20).sheetBounds(width: 500, height: 410).sheetTint(Aizuri.accent).onAppear { browse(work.remoteDirectory ?? "~") }
     }
 }
 
@@ -110,7 +110,7 @@ struct RemoteTeamMemberSheet: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            SheetHeading(app.t("添加远程成员","Add remote member"), "person.badge.plus", tone: .indigo)
+            SheetHeading(app.t("添加远程成员","Add remote member"), "person.badge.plus", tone: Aizuri.accent)
             Form {
                 Picker(app.t("服务器","Server"),selection:$server) {
                     ForEach(hosts) { Text($0.label).tag($0.id) }
@@ -123,7 +123,7 @@ struct RemoteTeamMemberSheet: View {
             }
             Label(app.t("本机记忆：始终关闭","Local memory always off"),systemImage:"lock.shield").font(.caption)
             if hosts.isEmpty { Text(app.t("请先在设置中添加并启用服务器。","Add and enable a server in Settings first.")) }
-            if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
+            if !issue.isEmpty { Text(issue).foregroundStyle(Aizuri.warning) }
             HStack {
                 Button(app.t("取消","Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
@@ -149,6 +149,6 @@ struct RemoteTeamMemberSheet: View {
                     }
                 }.buttonStyle(.borderedProminent).disabled(hosts.isEmpty || !RemoteServerProfile.validPath(directory))
             }
-        }.disabled(busy).interactiveDismissDisabled(busy).padding(22).frame(width:425).sheetTint(.indigo).onAppear { server = hosts.first?.id ?? "" }
+        }.disabled(busy).interactiveDismissDisabled(busy).padding(22).frame(width:425).sheetTint(Aizuri.accent).onAppear { server = hosts.first?.id ?? "" }
     }
 }

@@ -50,7 +50,7 @@ struct DreamIntervalPicker: View {
             if customizing { intervalEditor }
             if failed {
                 Text(app.t("整理正在运行或设置未保存，请稍后重试。", "Busy or unable to save. Try again shortly.")).foregroundStyle(
-                    .orange)
+                    Aizuri.warning)
             }
         }.disabled(runtime.running != nil || runtime.engine.job != nil)
     }

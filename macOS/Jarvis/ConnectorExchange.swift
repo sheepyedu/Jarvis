@@ -9,8 +9,8 @@ extension ConnectorInfo {
 struct ThirdPartyMark:View {
     @EnvironmentObject private var app:JarvisStore
     var body:some View {
-        Text(app.t("第三方","Third party")).font(.caption2.weight(.medium)).foregroundStyle(.orange)
-            .padding(.vertical,3).padding(.horizontal,7).background(.orange.opacity(0.12),in:Capsule()).fixedSize()
+        Text(app.t("第三方","Third party")).font(.caption2.weight(.medium)).foregroundStyle(Aizuri.warning)
+            .padding(.vertical,3).padding(.horizontal,7).background(Aizuri.warning.opacity(0.09),in:.rect(cornerRadius:4)).fixedSize()
     }
 }
 struct SourceWarning: View {
@@ -18,8 +18,8 @@ struct SourceWarning: View {
     var body: some View {
         Label(app.t("来自第三方的连接器。请仔细甄别来源和权限，避免泄露个人信息。",
              "Third-party connector. Verify the publisher and permissions to protect your privacy."),systemImage:"exclamationmark.shield")
-            .font(.callout).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
-            .padding(12).frame(maxWidth:.infinity,alignment:.leading).background(.orange.opacity(0.07),in:.rect(cornerRadius:12))
+            .font(.callout).foregroundStyle(Aizuri.warning).fixedSize(horizontal:false,vertical:true)
+            .padding(12).frame(maxWidth:.infinity,alignment:.leading).printSurface(Aizuri.field, radius: 8, edge: Aizuri.warning.opacity(0.52))
     }
 }
 
@@ -145,7 +145,7 @@ struct ConnectorExchange:View {
             Text(app.t("已连接","Connected")).font(.headline)
             if !hub.items.contains(where:\.connected) {
                 Text(app.t("还没有已连接的来源。可以从下方下载，也可以导入本机文件。","No connected sources. Download below or import a local file."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
             ForEach(hub.items.filter(\.connected)) { item in
                 HStack {
@@ -154,7 +154,7 @@ struct ConnectorExchange:View {
                     if item.thirdParty { ThirdPartyMark() }
                     Spacer()
                     Button(app.t("分享","Share"),systemImage:"square.and.arrow.up"){share=item}
-                }.padding(.horizontal,12).frame(height:44).background(.quaternary.opacity(0.35),in:.rect(cornerRadius:12))
+                }.padding(.horizontal,12).frame(height:44).printSurface(Aizuri.field, radius: 7)
             }
             HStack {
                 Text(app.t("其他连接器","Other connectors")).font(.headline)
@@ -165,20 +165,20 @@ struct ConnectorExchange:View {
             SourceWarning()
             Toggle(app.t("公开目录或下载超时时，允许直连网站重试一次","Allow one direct retry if public catalog or download requests time out"),isOn:$retry).font(.caption)
             if waiting {ProgressView().controlSize(.small)}
-            if issue {Text(app.t("目录或下载不可用，请检查网络或版本后重试。","Unable to load or verify. Check your connection or app version.")).foregroundStyle(.orange)}
+            if issue {Text(app.t("目录或下载不可用，请检查网络或版本后重试。","Unable to load or verify. Check your connection or app version.")).foregroundStyle(Aizuri.warning)}
             ForEach(items) { entry in
                 HStack(spacing:12) {
                     ConnectorLogo(id:entry.id,size:34)
                     VStack(alignment:.leading,spacing:4) {
                         HStack {Text(verbatim:entry.builtin.map{app.english ? $0.en:$0.zh} ?? entry.name).fontWeight(.medium);ThirdPartyMark()}
-                        Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).font(.callout).foregroundStyle(Aizuri.secondary)
                     }
                     Spacer()
                     Link(app.t("完整包","Full kit"),destination:ExchangePackage.base.appendingPathComponent("packages/"+entry.id+".zip"))
                     if let saved=hub.items.first(where:{$0.id==entry.installedID}) {
                         Button(app.t("打开","Open")){open(saved)}
                     } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}
-                }.padding(14).background(.quaternary.opacity(0.4),in:.rect(cornerRadius:15))
+                }.padding(14).printSurface(Aizuri.field)
             }
         }.sheet(item:$share){item in ShareDefinition(item:item)}
         .alert(app.t("下载第三方连接器？","Download third-party connector?"),isPresented:Binding(get:{approval != nil},set:{if !$0{approval=nil}}),presenting:approval){entry in
@@ -227,15 +227,16 @@ struct ShareDefinition:View {
             }
             Text(app.t("只发布可复用的 JSON 快照模板。请填写首次接入步骤。以下三项文字会提交至 syhy.work 审核，不会上传绑定、凭证或同步记录。",
                 "Publish a JSON snapshot template. Only the three public fields below go to syhy.work for review. Bindings, credentials and records stay local.")).font(.callout)
-            TextField(app.t("名称","Name"),text:$name)
-            TextField(app.t("读取范围","Scope"),text:$scope)
+            TextField(app.t("名称","Name"),text:$name).insetField()
+            TextField(app.t("读取范围","Scope"),text:$scope).insetField()
             if let local=item.local {
                 Button(app.t("填入原接入说明，提交前请检查隐私","Use original instructions and check privacy before sharing")) {
                     guide=local.guide
                     consent=false
                 }
             }
-            TextEditor(text:$guide).frame(height:140)
+            TextEditor(text:$guide).scrollContentBackground(.hidden).padding(6).frame(height:140)
+                .printSurface(Aizuri.well, radius: Aizuri.smallRadius)
             .onChange(of:[name,scope,guide]) { _,_ in consent=false }
             Toggle(app.t("本次直连 syhy.work 提交，跳过系统代理","Submit directly to syhy.work without the system proxy this time"),isOn:$direct).disabled(sending)
             Toggle(app.t("确认可以公开以上内容，已去除私密信息。","I removed private details and authorize publication."),isOn:$consent)
@@ -252,7 +253,7 @@ struct ShareDefinition:View {
                     }
                 }.buttonStyle(.borderedProminent).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
             }
-        }.padding(24).frame(width:530).sheetTint(.teal).onAppear{
+        }.padding(24).frame(width:530).sheetTint(Aizuri.jade).onAppear{
             name=String((item.title(app.english)+(item.local == nil ? app.t(" · 快照"," · Snapshot"):"")).prefix(50))
             scope=item.scope(app.english)
             guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 Jarvis 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in Jarvis and sync.")

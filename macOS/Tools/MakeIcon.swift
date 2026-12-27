@@ -1,34 +1,33 @@
 import AppKit
-import SwiftUI
 
+/// swiftc -parse-as-library Jarvis/Orb.swift Tools/MakeIcon.swift -o .build/MakeIcon
+/// .build/MakeIcon .build/Jarvis.iconset && iconutil -c icns .build/Jarvis.iconset -o Resources/Jarvis.icns
 @main struct MakeIcon {
-    @MainActor static func main() throws {
-        let view = ZStack {
-            RoundedRectangle(cornerRadius: 196, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.23, green: 0.36, blue: 0.98), Color(red: 0.30, green: 0.20, blue: 0.91),
-                            Color(red: 0.05, green: 0.09, blue: 0.32),
-                        ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 196, style: .continuous).strokeBorder(
-                        .white.opacity(0.33), lineWidth: 6)
-                )
-                .shadow(color: .black.opacity(0.25), radius: 18, y: 14)
-                .frame(width: 844, height: 844)
-            Prism(icon: true).frame(width: 710, height: 710).offset(x: -25, y: 18)
-        }.frame(width: 1024, height: 1024)
-        let renderer = ImageRenderer(content: view)
-        for n in [16, 32, 128, 256, 512] {
+    static func main() throws {
+        guard CommandLine.arguments.count == 2 else {
+            FileHandle.standardError.write(Data("Usage: MakeIcon output.iconset\n".utf8))
+            exit(2)
+        }
+        let destination = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        for points in [16, 32, 128, 256, 512] {
             for scale in [1, 2] {
-                renderer.scale = Double(n * scale) / 1024
-                guard let image = renderer.cgImage,
-                    let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-                else { exit(2) }
+                let pixels = points * scale
+                guard let context = CGContext(
+                    data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { throw CocoaError(.featureUnsupported) }
+                let factor = CGFloat(pixels) / AizuriPlate.side
+                context.translateBy(x: 0, y: CGFloat(pixels))
+                context.scaleBy(x: factor, y: -factor)
+                // Choose the cut by physical pixels, including 16 pt @2x.
+                AizuriPlate.draw(context, small: pixels <= 32)
+                guard let image = context.makeImage(),
+                      let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+                else { throw CocoaError(.fileWriteUnknown) }
                 let suffix = scale == 2 ? "@2x" : ""
-                try data.write(to: URL(fileURLWithPath: CommandLine.arguments[1] + "/icon_\(n)x\(n)\(suffix).png"))
+                try data.write(to: destination.appendingPathComponent("icon_\(points)x\(points)\(suffix).png"))
             }
         }
     }

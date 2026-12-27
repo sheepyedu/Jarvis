@@ -52,11 +52,11 @@ struct DreamArchiveReader: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: doc == .report ? "checkmark.seal" : "doc.text")
-                    .font(.title2).foregroundStyle(.indigo)
+                    .font(.title2).foregroundStyle(Aizuri.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(doc.title(english)).font(.title3.weight(.semibold))
                     Text(DreamHistory.stamp(day) + (english ? "  ·  Saved snapshot" : "  ·  历史快照"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer()
                 Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.defaultAction)
@@ -70,7 +70,7 @@ struct DreamArchiveReader: View {
                 }
             }
         }
-        .sheetBounds(width: 680, height: 510).sheetTint(.indigo)
+        .sheetBounds(width: 680, height: 510).sheetTint(Aizuri.accent)
         .task {
             document = (try? doc.read(home, day: day)) ?? (english ? "This snapshot is unavailable." : "无法读取此快照。")
         }

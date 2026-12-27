@@ -62,30 +62,24 @@ struct WorkBadge: View {
     var body: some View {
         Group {
             if let image = WorkArtwork.image(agent, dark: scheme == .dark) {
-                Image(nsImage: image).renderingMode(.original).resizable().interpolation(.high)
+                Image(nsImage: image).renderingMode(.original).resizable().interpolation(.high).saturation(0.55)
             } else if agent == .codex {
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
-                        .fill(scheme == .dark ? Color(white: 0.23) : .white)
+                        .fill(Aizuri.field)
                     Image(systemName: "seal.fill").resizable().scaledToFit()
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.72, green: 0.70, blue: 0.98),
-                                    Color(red: 0.32, green: 0.47, blue: 0.93),
-                                ], startPoint: .top, endPoint: .bottom)
-                        )
+                        .foregroundStyle(Aizuri.azurite)
                         .padding(size * 0.09)
                     Image(systemName: "chevron.right.forwardslash.chevron.left").font(
                         .system(size: size * 0.27, weight: .bold)
-                    ).foregroundStyle(.white)
+                    ).foregroundStyle(Aizuri.daylight)
                 }.padding(size * 0.08)
             } else {
                 Image(systemName: agent == .dsh ? "water.waves" : agent == .claude ? "sunburst.fill" : "triangle.fill")
                     .font(.system(size: size * 0.43, weight: .semibold))
-                    .foregroundStyle(.white).frame(width: size * 0.85, height: size * 0.85)
+                    .foregroundStyle(Aizuri.daylight).frame(width: size * 0.85, height: size * 0.85)
                     .background(
-                        (agent == .dsh ? Color.blue : agent == .claude ? Color.orange : Color.teal).gradient,
+                        agent == .dsh ? Aizuri.indigo : Aizuri.azurite,
                         in: RoundedRectangle(cornerRadius: size * 0.2))
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
@@ -157,14 +151,14 @@ struct WorkLoginView: View {
                 } label: {
                     Image(systemName: "xmark").frame(width: 19, height: 21)
                 }
-                .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut(.cancelAction)
+                .buttonStyle(.bordered).buttonBorderShape(.circle).keyboardShortcut(.cancelAction)
                 .accessibilityLabel(app.t("关闭", "Close"))
             }
             HStack {
                 Label(
                     status, systemImage: snapshot?.signedIn == true ? "checkmark.circle.fill" : "person.crop.circle"
                 )
-                .foregroundStyle(snapshot?.signedIn == true ? Color.green : Color.secondary)
+                .foregroundStyle(snapshot?.signedIn == true ? Aizuri.jade : Aizuri.secondary)
                 Spacer()
                 if agent == .dsh, let channel = DSHRuntime.channel(for:selectedModel,name:selectedName ?? snapshot?.plan,english:app.english) {
                     Text(channel).fontWeight(.semibold).lineLimit(2)
@@ -194,7 +188,7 @@ struct WorkLoginView: View {
                                             Text(app.t("重置", "Resets"))
                                             Text(reset, format: .dateTime.month().day().hour().minute())
                                             Spacer()
-                                        }.font(.caption).foregroundStyle(.secondary)
+                                        }.font(.caption).foregroundStyle(Aizuri.secondary)
                                     }
                                 }
                             }
@@ -211,7 +205,7 @@ struct WorkLoginView: View {
                             "CLI 未提供可用额度，可在官方客户端查看。",
                             "The CLI returned no usage data. Check the provider app for details.")
                     )
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Text(
@@ -222,25 +216,25 @@ struct WorkLoginView: View {
                         "Uses your local CLI settings, including the API endpoint and model configured for Claude Code. Sign-in opens in Terminal."
                     )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             if message {
-                Text(app.t("找不到所选 CLI 或无法打开终端。", "CLI unavailable or Terminal could not open.")).foregroundStyle(.red)
+                Text(app.t("找不到所选 CLI 或无法打开终端。", "CLI unavailable or Terminal could not open.")).foregroundStyle(Aizuri.danger)
             }
             HStack {
                 Button {
                     Task { await refresh() }
                 } label: {
                     Label(app.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
-                }.disabled(busy).buttonStyle(.glass)
+                }.disabled(busy).buttonStyle(.bordered)
                 Spacer()
                 Button(agent == .dsh ? app.t("打开 DSH", "Open DSH") : snapshot?.signedIn == true ? app.t("重新登录", "Sign in again") : app.t("登录", "Sign in")) {
                     do {
                         try WorkTerminal.open(agent, directory: WorkBridge.home, login: true)
                         didOpen = true
                     } catch { message = true }
-                }.buttonStyle(.glassProminent).tint(app.accent)
+                }.buttonStyle(ConnectorPrimary())
             }
-        }.padding(26).frame(width: 420).sheetTint(.indigo)
+        }.padding(26).frame(width: 420).sheetTint(Aizuri.accent)
             .task { await refresh() }
     }
     private var status: String {

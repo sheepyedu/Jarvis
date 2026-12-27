@@ -86,10 +86,11 @@ private struct ChatToolSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("/" + panel.rawValue).font(.title3.weight(.semibold))
+                Text("/" + panel.rawValue).font(.system(.title3, design: .monospaced, weight: .semibold))
+                    .foregroundStyle(Aizuri.ink)
                 Text(work.agent.title).foregroundStyle(.secondary)
                 Spacer()
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                Button(t("完成", "Done")) { dismiss() }.buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
             }
             Divider()
             ScrollView {
@@ -162,7 +163,7 @@ private struct ChatToolSheet: View {
                         }
                         PagedCode(source:changes,language:"diff",english:app.english,textSize:12,wrapped:true)
                     case .resume:
-                        TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
+                        TextField(t("搜索会话", "Find chats"), text: $query).insetField()
                         if work.homeEditor {
                             ForEach(
                                 app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
@@ -240,7 +241,7 @@ private struct ChatToolSheet: View {
                                 dismiss()
                             } label: {
                                 HStack {
-                                    Text("/" + item.id).font(.system(.callout, design: .monospaced))
+                                    Text("/" + item.id).font(.system(.callout, design: .monospaced)).foregroundStyle(Aizuri.accent)
                                     Spacer()
                                     Text(app.english ? item.en : item.zh).foregroundStyle(.secondary)
                                 }
@@ -248,9 +249,9 @@ private struct ChatToolSheet: View {
                         }
                     default: EmptyView()
                     }
-                }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(12).frame(maxWidth: .infinity, alignment: .leading).printSurface(Aizuri.field)
             }
-        }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
+        }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(Aizuri.accent)
             .onDisappear { if let openingTicket { history.cancelOpen(openingTicket) } }
             .task {
             guard panel == .diff, let folder = work.folder else { return }

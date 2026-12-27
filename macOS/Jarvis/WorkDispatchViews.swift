@@ -29,10 +29,10 @@ extension WorkLaunch {
     }
     var color: Color {
         switch status {
-        case .running: .indigo
-        case .succeeded: .green
-        case .cancelled: .secondary
-        case .failed: .orange
+        case .running: Aizuri.lake
+        case .succeeded: Aizuri.jade
+        case .cancelled: Aizuri.caption
+        case .failed: Aizuri.warning
         }
     }
 }

@@ -35,7 +35,7 @@ struct WorkPeerMessage: View {
                     HStack(spacing: 7) {
                         WorkBadge(agent: stamp.provider, size: 17)
                         Text(stamp.provider.title).fontWeight(.semibold)
-                        Text(verbatim: stamp.title).lineLimit(1).truncationMode(.tail).foregroundStyle(.secondary)
+                        Text(verbatim: stamp.title).lineLimit(1).truncationMode(.tail).foregroundStyle(Aizuri.secondary)
                         if sender != nil { Image(systemName: "arrow.up.right").font(.caption2) }
                     }
                 }.buttonStyle(.plain).disabled(sender == nil)
@@ -43,7 +43,7 @@ struct WorkPeerMessage: View {
                 Spacer(minLength: 6)
                 Label(waiting ? app.t("排队中", "Queued") : app.t("智能体消息", "Agent message"),
                       systemImage: waiting ? "clock" : "point.3.connected.trianglepath.dotted")
-                    .foregroundStyle(.indigo).fixedSize()
+                    .foregroundStyle(Aizuri.accent).fixedSize()
                 if let discard {
                     Button(action: discard) { Image(systemName: "xmark.circle") }
                         .buttonStyle(.borderless).help(app.t("取消排队", "Cancel queued message"))
@@ -57,8 +57,8 @@ struct WorkPeerMessage: View {
                 }.buttonStyle(.link).font(.caption)
             }
         }.padding(.horizontal, 13).padding(.vertical, 10)
-            .background(.indigo.opacity(0.055), in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.indigo.opacity(0.17)))
+            .printSurface(Aizuri.field, radius: 8)
+            .overlay(alignment: .leading) { Rectangle().fill(Aizuri.accent).frame(width: 2).padding(.vertical, 9).allowsHitTesting(false) }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -136,7 +136,7 @@ struct WorkTeamPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 12) {
-                SheetHeading(t("多智能体", "Multi-agent"), "person.2", tone: .indigo)
+                SheetHeading(t("多智能体", "Multi-agent"), "person.2", tone: Aizuri.accent)
                 Spacer()
                 Button(t("桌面会话", "Desktop chats")) { native = true }
                 Button("Orca") { showOrca = true }
@@ -144,7 +144,7 @@ struct WorkTeamPanel: View {
                     .keyboardShortcut(outbox.destination==nil && !renaming ? .defaultAction:.cancelAction)
             }
             Text(t("连接后，组内智能体可以互相发消息、查看工作进展、共同编辑各自的公告板。新消息会直接进入对话，忙碌时排队。请只加入你信任的会话。", "Group members can message each other, check progress and edit each other's boards. Messages appear in chat and wait their turn when busy. Only add trusted sessions."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     groupCard
@@ -158,7 +158,7 @@ struct WorkTeamPanel: View {
                     ForEach(work.links.keys.filter(\.external).sorted { $0.id < $1.id }) { route in
                         HStack {
                             Label(work.links[route] ?? "Orca", systemImage: "arrow.up.forward.app").lineLimit(1)
-                            Text("Orca · " + t("无记忆","No memory")).font(.caption).foregroundStyle(.secondary)
+                            Text("Orca · " + t("无记忆","No memory")).font(.caption).foregroundStyle(Aizuri.secondary)
                             Spacer()
                             Button(t("发消息", "Message")) { outbox.select(route) }
                             Button(t("断开", "Unlink")) { work.unlink(route) }
@@ -169,21 +169,21 @@ struct WorkTeamPanel: View {
             if let destination = outbox.destination {
                 Divider()
                 HStack {
-                    Text(t("发给", "To")).foregroundStyle(.secondary)
+                    Text(t("发给", "To")).foregroundStyle(Aizuri.secondary)
                     Text(work.links[destination] ?? t("会话已断开", "Chat disconnected")).fontWeight(.medium).lineLimit(1)
                     Spacer()
                     Button { outbox.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
                 }
                 HStack {
                     TextField(t("把任务发给这个会话", "Send a task to this chat"), text: $outbox.message, axis: .vertical)
-                        .textFieldStyle(.roundedBorder).lineLimit(1...4)
+                        .insetField().lineLimit(1...4)
                         .chatReturn {send(to:destination)}
                     Button(t("发送", "Send")) { send(to: destination) }
                         .disabled(!outbox.canSend || work.sending || work.links[destination] == nil)
                 }
             }
-            if !outbox.receipt.isEmpty { Text(outbox.receipt).font(.callout).foregroundStyle(.secondary) }
-        }.padding(22).sheetBounds(width: 650, height: 500).sheetTint(.indigo).onExitCommand {dismiss()}
+            if !outbox.receipt.isEmpty { Text(outbox.receipt).font(.callout).foregroundStyle(Aizuri.secondary) }
+        }.padding(22).sheetBounds(width: 650, height: 500).sheetTint(Aizuri.accent).onExitCommand {dismiss()}
             .onChange(of: work.links) { _, links in
                 if let route = outbox.destination, links[route] == nil { outbox.disconnected(unavailable) }
             }
@@ -218,7 +218,7 @@ struct WorkTeamPanel: View {
                         Image(systemName:folded ? "chevron.right":"chevron.down").font(.caption)
                         Image(systemName:"person.2.fill").foregroundStyle(app.accent)
                         Text(group.title(app.english)).font(.headline).lineLimit(1)
-                        Text(String(chats.count)).foregroundStyle(.secondary)
+                        Text(String(chats.count)).foregroundStyle(Aizuri.secondary)
                     }
                 }.buttonStyle(.plain)
                 Button { editingOther=group; otherName=group.name } label:{Image(systemName:"pencil")}
@@ -231,22 +231,21 @@ struct WorkTeamPanel: View {
             if !folded {
                 ForEach(chats,id:\.tab) { member in Divider(); local(member,grouped:true) }
             }
-        }.padding(14).background(.indigo.opacity(0.045),in:.rect(cornerRadius:15))
-            .overlay(RoundedRectangle(cornerRadius:15).stroke(.indigo.opacity(0.16)))
+        }.padding(14).printSurface(Aizuri.field)
             .id(group.id.uuidString+refreshGroups.uuidString)
     }
     private var groupCard: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Image(systemName: "person.2.fill").foregroundStyle(.indigo)
+                Image(systemName: "person.2.fill").foregroundStyle(Aizuri.accent)
                 if renaming {
-                    TextField(t("组名", "Group name"), text: $newName).textFieldStyle(.roundedBorder)
+                    TextField(t("组名", "Group name"), text: $newName).insetField()
                         .onSubmit { rename() }
                     Button(t("保存", "Save")) { rename() }
                 } else {
                     Text(work.peerGroup?.title(app.english) ?? t("当前会话", "Current chat")).font(.headline).lineLimit(1)
                     if let group = work.peerGroup {
-                        Text("\(members.count)").monospacedDigit().foregroundStyle(.secondary)
+                        Text("\(members.count)").monospacedDigit().foregroundStyle(Aizuri.secondary)
                         Button {
                             newName = group.name
                             renaming = true
@@ -292,10 +291,9 @@ struct WorkTeamPanel: View {
             }.disabled(tabs.other.count >= 24 || !work.canCollaborate)
             if work.boardSyncIssue {
                 Text(t("公告板暂时无法同步。点「公告板」重新连接。", "Board sync interrupted. Open the board to retry."))
-                    .foregroundStyle(.orange).font(.caption)
+                    .foregroundStyle(Aizuri.warning).font(.caption)
             }
-        }.padding(14).background(.indigo.opacity(0.05), in: .rect(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.indigo.opacity(0.3)))
+        }.padding(14).printSurface(Aizuri.well, edge: Aizuri.outline)
     }
     private func local(_ other: WorkSession, grouped: Bool = false) -> some View {
         HStack(spacing: 10) {
@@ -303,26 +301,26 @@ struct WorkTeamPanel: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     if editingMember == other.address {
-                        TextField(t("成员名称","Display name"),text:$editedName).frame(maxWidth:130)
+                        TextField(t("成员名称","Display name"),text:$editedName).insetField().frame(maxWidth:130)
                             .onSubmit { other.renameMember(editedName); editingMember = nil }
                         Button { other.renameMember(editedName); editingMember = nil } label: { Image(systemName:"checkmark") }
                     } else {
                         Text(other.displayName.isEmpty ? other.agent.title : other.displayName).fontWeight(.medium).lineLimit(1)
                         Button { editingMember = other.address; editedName = other.teamName } label: { Image(systemName:"pencil") }.buttonStyle(.plain)
                     }
-                    Text(other.hostLabel).lineLimit(1).font(.caption).foregroundStyle(.indigo)
+                    Text(other.hostLabel).lineLimit(1).font(.caption).foregroundStyle(Aizuri.accent)
                     Text(other.memoryScope.mode == .off ? t("无记忆","No memory") : other.memoryScope.mode.title(app.english) + t("记忆"," memory"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Aizuri.secondary)
                     Text(other === work ? t("当前", "Current") : other.active ? t("忙碌", "Busy") : t("空闲", "Idle"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Aizuri.secondary)
                     if !grouped, let group = other.peerGroup, group.id != work.peerGroup?.id {
                         Text(group.title(app.english) + " · " + String(other.localGroup.count))
-                            .font(.caption).lineLimit(1).foregroundStyle(.indigo)
+                            .font(.caption).lineLimit(1).foregroundStyle(Aizuri.accent)
                     }
                 }
                 let title = other.homeThread.flatMap { id in app.desk.chats.first { $0.id == id }?.title }
                 Text(verbatim: title.map { "Jarvis · " + $0 } ?? other.tabTitle)
-                    .lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Spacer()
             WorkCopy(text: other.route.id, title: t("复制会话 ID", "Copy session ID"))
@@ -338,7 +336,7 @@ struct WorkTeamPanel: View {
                     Button(t("移出", "Remove")) { work.unlink(other.route) }
                 } else if work.groupConflict(with: other) {
                     Text(t("请检查协作权限和组成员资格", "Check collaboration access and membership"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Aizuri.secondary)
                 } else {
                     Button(other.localGroup.count > 1 ? t("合并组", "Merge group") : t("加入", "Add")) {
                         work.connect(other)
@@ -433,7 +431,7 @@ private struct BoundTeamRows: View {
                 HStack {
                     WorkBadge(agent:row.provider,size:22)
                     if editing == row.id {
-                        TextField(app.t("成员名称","Display name"),text:$name)
+                        TextField(app.t("成员名称","Display name"),text:$name).insetField()
                             .onSubmit { Task { await update("team.member.rename",member:row.id) } }
                         Button(app.t("保存","Save")) { Task { await update("team.member.rename",member:row.id) } }
                     } else {
@@ -441,13 +439,13 @@ private struct BoundTeamRows: View {
                         Button { editing = row.id; name = row.name } label: { Image(systemName:"pencil") }.buttonStyle(.plain)
                     }
                     Text((row.kind == "orca" ? "Orca" : "Desktop") + app.t(" · 无记忆"," · No memory"))
-                        .foregroundStyle(.secondary).font(.caption)
+                        .foregroundStyle(Aizuri.secondary).font(.caption)
                     Spacer()
                     WorkCopy(text:row.id,title:app.t("复制成员 ID","Copy member ID"))
                     Button(app.t("移出","Remove")) { Task { await update("team.member.remove",member:row.id) } }
                 }.help(app.t("原生客户端只接收明确派发的材料，不自动同步公告板。","Native chats receive only explicit deliveries. Board sync is unavailable."))
             }
-            if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(.orange) }
+            if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(Aizuri.warning) }
         }.task { await update() }
     }
 }

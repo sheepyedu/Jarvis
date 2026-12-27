@@ -12,10 +12,10 @@ extension WorkJournal.Phase {
     }
     var tint: Color {
         switch self {
-        case .running: .indigo
-        case .done: .green
-        case .failed: .orange
-        default: .secondary
+        case .running: Aizuri.lake
+        case .done: Aizuri.jade
+        case .failed: Aizuri.warning
+        default: Aizuri.caption
         }
     }
     func title(_ en: Bool) -> String {
@@ -44,19 +44,19 @@ struct WorkRunGroup: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: folded ? "chevron.right" : "chevron.down").font(.caption2)
-                        Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(.indigo)
+                        Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(Aizuri.accent)
                         Text(en ? "Agents" : "智能体协作").fontWeight(.semibold)
                         if active > 0 {
                             let count = "\(active)/\(journal.children.count)"
-                            Text(en ? "\(count) running" : "\(count) 进行中").monospacedDigit().foregroundStyle(.indigo)
+                            Text(en ? "\(count) running" : "\(count) 进行中").monospacedDigit().foregroundStyle(Aizuri.accent)
                         } else {
-                            Text("\(journal.children.count)").monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(journal.children.count)").monospacedDigit().foregroundStyle(Aizuri.secondary)
                         }
                     }
                 }.buttonStyle(.plain)
                 Spacer()
                 if let tokens = journal.tokens {
-                    Text("\(tokens.formatted()) tokens").monospacedDigit().foregroundStyle(.secondary)
+                    Text("\(tokens.formatted()) tokens").monospacedDigit().foregroundStyle(Aizuri.secondary)
                 }
                 Button(en ? "Activity" : "执行记录") { selected = journal.root }.buttonStyle(.borderless)
             }
@@ -72,21 +72,22 @@ struct WorkRunGroup: View {
                     } label: {
                         HStack(spacing: 10) {
                             if member.parent != journal.root {
-                                Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary)
+                                Image(systemName: "arrow.turn.down.right").foregroundStyle(Aizuri.caption)
                             }
                             Image(systemName: member.phase.icon).foregroundStyle(member.phase.tint)
                             Text(verbatim: member.title).fontWeight(.medium).lineLimit(1).frame(
                                 maxWidth: 145, alignment: .leading)
-                            Text(verbatim: member.note).foregroundStyle(.secondary).lineLimit(1).frame(
+                            Text(verbatim: member.note).foregroundStyle(Aizuri.secondary).lineLimit(1).frame(
                                 maxWidth: .infinity, alignment: .leading)
-                            Text(member.phase.title(en)).foregroundStyle(member.phase.tint)
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary).font(.caption)
+                            Text(member.phase.title(en)).font(.caption.weight(.medium)).foregroundStyle(member.phase.tint)
+                                .padding(.horizontal, 6).padding(.vertical, 3)
+                                .background(member.phase.tint.opacity(0.10), in: .rect(cornerRadius: 4))
+                            Image(systemName: "chevron.right").foregroundStyle(Aizuri.caption).font(.caption)
                         }.frame(height: 24).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
             }
-        }.font(.callout).padding(13).background(.primary.opacity(0.032), in: .rect(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.primary.opacity(0.075)))
+        }.font(.callout).padding(13).printSurface(Aizuri.field)
             .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
                 WorkRunPanel(journal: journal, initial: selected ?? journal.root, en: en, driver: driver)
             }
@@ -130,11 +131,11 @@ struct WorkRunPanel: View {
                                             member.id == journal.root
                                                 ? (en ? "Lead" : "主智能体") : member.phase.title(en)
                                         )
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Aizuri.secondary)
                                     }
                                     Spacer(minLength: 0)
                                 }.padding(10).background(
-                                    member.id == current?.id ? Color.indigo.opacity(0.12) : .clear,
+                                    member.id == current?.id ? Aizuri.selected : Aizuri.field,
                                     in: .rect(cornerRadius: 10)
                                 )
                                 .contentShape(Rectangle())
@@ -145,18 +146,18 @@ struct WorkRunPanel: View {
                 Divider()
                 if let member = current { detail(member).id(member.id) }
             }
-        }.frame(width: 786, height: 530).sheetTint(.indigo)
+        }.frame(width: 786, height: 530).sheetTint(Aizuri.accent)
     }
     private func detail(_ item: WorkJournal.Member) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(verbatim: item.title).font(.headline).lineLimit(1)
-                Text(verbatim: item.model).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: item.model).font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1)
                 Spacer()
                 if let finish = item.finished {
-                    Text("\(Int(max(0,finish.timeIntervalSince(item.started))))s").foregroundStyle(.secondary)
+                    Text("\(Int(max(0,finish.timeIntervalSince(item.started))))s").foregroundStyle(Aizuri.secondary)
                 } else {
-                    Text(item.started, style: .timer).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    Text(item.started, style: .timer).monospacedDigit().foregroundStyle(Aizuri.secondary).fixedSize()
                 }
                 WorkCopy(text: item.id, title: en ? "Copy ID" : "复制智能体 ID")
             }
@@ -174,7 +175,7 @@ struct WorkRunPanel: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if !item.task.isEmpty {
                         Text(verbatim: item.task).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.indigo.opacity(0.07), in: .rect(cornerRadius: 12))
+                            .printSurface(Aizuri.well, radius: 8)
                     }
                     ForEach(item.entries) { entry in
                         if entry.body != item.result || entry.label != "Message" {
@@ -191,7 +192,7 @@ struct WorkRunPanel: View {
                                                 ][entry.label] ?? entry.label)
                                         ).fontWeight(.medium)
                                         Spacer()
-                                        Text(entry.time, style: .time).font(.caption).foregroundStyle(.tertiary)
+                                        Text(entry.time, style: .time).font(.caption).foregroundStyle(Aizuri.caption)
                                     }
                                     if entry.label == "Message" && !entry.body.isEmpty {
                                         if entry.phase == .running {
@@ -202,7 +203,7 @@ struct WorkRunPanel: View {
                                     } else if !entry.body.isEmpty {
                                         Text(verbatim: entry.body).font(
                                             entry.label == "Shell" ? .system(.caption, design: .monospaced) : .callout
-                                        ).foregroundStyle(.secondary)
+                                        ).foregroundStyle(Aizuri.secondary)
                                     }
                                 }
                             }
@@ -216,13 +217,13 @@ struct WorkRunPanel: View {
             }
             if item.phase == .running, item.turn != nil, let driver {
                 HStack {
-                    TextField(en ? "Message this agent" : "向此智能体补充信息", text: $draft).chatReturn(enabled:!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) {send(item,driver)}
+                    TextField(en ? "Message this agent" : "向此智能体补充信息", text: $draft).insetField().chatReturn(enabled:!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) {send(item,driver)}
                     Button(en ? "Send" : "发送") { send(item, driver) }.disabled(draft.isEmpty)
                     Button(en ? "Stop" : "停止", role: .destructive) {
                         if !driver.control(item.id, body: "", stop: true) { notice = en ? "Turn ended" : "当前轮已结束" }
                     }
                 }
-                if !notice.isEmpty { Text(notice).foregroundStyle(.secondary).font(.caption) }
+                if !notice.isEmpty { Text(notice).foregroundStyle(Aizuri.secondary).font(.caption) }
             }
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

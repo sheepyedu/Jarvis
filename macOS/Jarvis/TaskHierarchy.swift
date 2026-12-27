@@ -78,12 +78,12 @@ struct ProjectChildren: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Text(app.t("子任务", "Subtasks")).font(.headline)
-                Text("\(tasks.count)").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(tasks.count)").foregroundStyle(Aizuri.secondary).monospacedDigit()
                 Spacer()
                 if counts.total > 0 {
                     Text(app.t("已完成 \(counts.done)/\(counts.total)", "\(counts.done)/\(counts.total) done")).font(
                         .caption
-                    ).foregroundStyle(.secondary)
+                    ).foregroundStyle(Aizuri.secondary)
                 }
                 if !preview {
                     Button(action: add) { Label(app.t("新建子任务", "Add subtask"), systemImage: "plus") }
@@ -91,7 +91,7 @@ struct ProjectChildren: View {
                 }
             }
             if all.isEmpty {
-                Text(app.t("暂无子任务", "No subtasks yet")).font(.callout).foregroundStyle(.secondary)
+                Text(app.t("暂无子任务", "No subtasks yet")).font(.callout).foregroundStyle(Aizuri.secondary)
             } else {
                 ForEach(all) { task in
                     Button {
@@ -99,18 +99,18 @@ struct ProjectChildren: View {
                     } label: {
                         HStack(spacing: 9) {
                             Image(systemName: task.topicArea.icon).foregroundStyle(
-                                task.topicArea == .life ? Color.pink : .secondary
+                                task.topicArea == .life ? Aizuri.jade : Aizuri.secondary
                             ).frame(width: 17)
                             Text(task.title).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer()
                             MemoryChip(title: task.topicStatus(app.english), color: task.topicInk)
-                            Image(systemName: "arrow.up.right").foregroundStyle(.tertiary).font(.caption)
+                            Image(systemName: "arrow.up.right").foregroundStyle(Aizuri.caption).font(.caption)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain).help(app.t("在任务中打开", "Open in Tasks")).accessibilityIdentifier(
                         "project.task." + task.id.uuidString)
                 }
             }
-        }.padding(12).background(project.topicInk.opacity(0.06), in: .rect(cornerRadius: 14))
+        }.padding(12).background(project.topicInk.opacity(0.06), in: .rect(cornerRadius: 7))
     }
 }
 
@@ -134,7 +134,7 @@ struct TaskAreaBoards: View {
             }
             ForEach(TopicArea.allCases, id: \.self) { area in
                 if let list = groups[area] {
-                    let color: Color = area == .life ? .pink : area == .work ? .indigo : .secondary
+                    let color: Color = area == .life ? Aizuri.jade : area == .work ? Aizuri.accent : Aizuri.secondary
                     let scoped = TopicActions(
                         preview: actions.preview, open: actions.open,
                         add: { row in
@@ -150,7 +150,7 @@ struct TaskAreaBoards: View {
                         HStack(spacing: 8) {
                             Image(systemName: area.icon).foregroundStyle(color)
                             Text(area.label(app.english)).font(.system(size: 16, weight: .semibold))
-                            Text("\(list.count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(list.count)").font(.callout).monospacedDigit().foregroundStyle(Aizuri.secondary)
                             Spacer()
                             if !actions.preview {
                                 Button {
@@ -169,10 +169,10 @@ struct TaskAreaBoards: View {
                     }.padding(11)
                         .background(
                             color.opacity(area == .life ? (scheme == .dark ? 0.105 : 0.065) : 0.025),
-                            in: .rect(cornerRadius: 21)
+                            in: .rect(cornerRadius: 10)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 21).strokeBorder(
+                            RoundedRectangle(cornerRadius: 10).strokeBorder(
                                 color.opacity(area == .life ? 0.13 : 0.07)
                             ).allowsHitTesting(false))
                 }

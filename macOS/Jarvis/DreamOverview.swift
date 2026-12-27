@@ -70,12 +70,12 @@ struct DreamProgressDetails: View {
                         .font(.callout.weight(.medium))
                     if !progress.todayFirstReviewDelivered && !progress.revisingReview {
                         Text(app.t("今日首版日报尚未交付", "Today’s first review is pending"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                 }
-                if let scanText { Text(scanText).font(.caption).foregroundStyle(.secondary) }
+                if let scanText { Text(scanText).font(.caption).foregroundStyle(Aizuri.secondary) }
                 if issue != nil, let attempt {
-                    Text(attemptText(attempt)).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+                    Text(attemptText(attempt)).font(.caption).foregroundStyle(Aizuri.warning).textSelection(.enabled)
                 }
             }
             .monospacedDigit().fixedSize(horizontal: false, vertical: true)
@@ -138,6 +138,7 @@ struct DreamDaySummary {
 
 /// Hourly local event volume, never an estimate of reading or work duration.
 private struct DreamDayBars: View {
+    @Environment(\.colorScheme) private var scheme
     let bins: [Int]
     let english: Bool
     var body: some View {
@@ -146,13 +147,9 @@ private struct DreamDayBars: View {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(bins.indices, id: \.self) { hour in
                     let count = bins[hour]
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [.indigo.opacity(0.86), .blue.opacity(0.48)], startPoint: .top,
-                                endPoint: .bottom)
-                        )
-                        .opacity(count == 0 ? 0.16 : 1)
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(count == 0 ? Aizuri.outline : Aizuri.heat(count, peak: Int(peak), dark: scheme == .dark))
+                        .opacity(count == 0 ? 0.64 : 1)
                         .frame(maxWidth: 8)
                         .frame(height: count == 0 ? 3 : 5 + CGFloat(58 * sqrt(Double(count) / peak)))
                         .help(String(format: "%02d:00  ·  %d", hour, count))
@@ -169,7 +166,7 @@ private struct DreamDayBars: View {
                 Spacer()
                 Text("24")
             }
-            .font(.system(size: 10, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
+            .font(.system(size: 10, design: .monospaced)).monospacedDigit().foregroundStyle(Aizuri.secondary)
         }.accessibilityElement(children: .ignore)
             .accessibilityLabel(english ? "Recorded events per hour" : "每小时记录数量")
             .accessibilityValue(
@@ -186,7 +183,6 @@ struct DreamOverview: View {
     let reply: (DreamMessage) -> Void
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var library: MemoryStore
-    @Environment(\.colorScheme) private var scheme
     @State private var expanded = false
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     private var heading: String {
@@ -203,7 +199,7 @@ struct DreamOverview: View {
                         "\(snapshot.withheld) events were indexed locally only. See Timeline."),
                     systemImage: "info.circle"
                 )
-                .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
+                .font(.callout).foregroundStyle(Aizuri.secondary).padding(.horizontal, 4)
             }
             HStack(alignment: .top, spacing: 16) {
                 highlights.frame(maxWidth: .infinity, alignment: .topLeading)
@@ -215,14 +211,14 @@ struct DreamOverview: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Label(t("待回应", "For you"), systemImage: "bubble.left.fill").foregroundStyle(
-                                        .indigo)
+                                        Aizuri.accent)
                                     Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").foregroundStyle(Aizuri.caption)
                                 }.font(.callout.weight(.medium))
                                 Text(note.title).font(.headline).lineLimit(2)
-                                Text(note.text).font(.callout).lineSpacing(3).foregroundStyle(.secondary).lineLimit(3)
+                                Text(note.text).font(.callout).lineSpacing(3).foregroundStyle(Aizuri.secondary).lineLimit(3)
                             }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.indigo.opacity(0.073), in: .rect(cornerRadius: 17)).contentShape(
+                                .printSurface(Aizuri.field, edge: Aizuri.outline).contentShape(
                                     Rectangle())
                         }.buttonStyle(.plain)
                     }
@@ -237,8 +233,8 @@ struct DreamOverview: View {
                         Button(t("阅读全文", "Read more"), action: openReview).buttonStyle(.borderless)
                     }
                     Text(review.replacingOccurrences(of: "## ", with: "").replacingOccurrences(of: "**", with: ""))
-                        .lineSpacing(4).lineLimit(4).foregroundStyle(.secondary).textSelection(.enabled)
-                }.padding(18).modifier(MemoryPanel(radius: 18))
+                        .lineSpacing(4).lineLimit(4).foregroundStyle(Aizuri.secondary).textSelection(.enabled)
+                }.padding(18).modifier(MemoryPanel())
             }
         }
     }
@@ -253,7 +249,7 @@ struct DreamOverview: View {
                         ?? (snapshot.events > 0
                             ? t("资料已收录，可以在时间线查看原始记录。", "Recorded events are available in Timeline.")
                             : t("这一天还没有整理记录。", "No events have been organized for this day."))
-                    Text(body).font(.body).foregroundStyle(.primary.opacity(0.84)).lineSpacing(4)
+                    Text(body).font(.body).foregroundStyle(Aizuri.secondary).lineSpacing(4)
                         .lineLimit(expanded ? nil : 3).fixedSize(horizontal: false, vertical: true).textSelection(
                             .enabled)
                     if body.count > (app.english ? 170 : 65) {
@@ -276,21 +272,12 @@ struct DreamOverview: View {
                     Label(t("查看时间线", "Timeline"), systemImage: "arrow.right").labelStyle(.titleAndIcon)
                 }.buttonStyle(QuietPill(compact: true))
             }
-        }.padding(20).background {
-            let shape = RoundedRectangle(cornerRadius: 21, style: .continuous)
-            shape.fill(
-                LinearGradient(
-                    colors: [
-                        .indigo.opacity(scheme == .dark ? 0.21 : 0.09), .blue.opacity(0.045), .teal.opacity(0.07),
-                    ], startPoint: .leading, endPoint: .bottomTrailing)
-            )
-            .overlay(shape.strokeBorder(Color.indigo.opacity(0.1)))
-        }
+        }.padding(20).printSurface(Aizuri.surface, radius: Aizuri.paneRadius)
     }
     private func metric(_ value: Int, _ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(value.formatted()).font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit()
-            Text(label).font(.callout).foregroundStyle(.secondary)
+            Text(value.formatted()).font(.system(size: 19, weight: .semibold)).monospacedDigit()
+            Text(label).font(.callout).foregroundStyle(Aizuri.secondary)
         }.lineLimit(1).minimumScaleFactor(0.78)
     }
     private var highlights: some View {
@@ -307,26 +294,26 @@ struct DreamOverview: View {
                     t("暂无关键节点。整理后，最近发生的事会排在最前面。", "No key moments yet. After processing, you’ll see the most recent ones first."),
                     systemImage: "clock"
                 )
-                .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 85)
+                .font(.callout).foregroundStyle(Aizuri.secondary).frame(maxWidth: .infinity, minHeight: 85)
             } else {
                 ForEach(snapshot.moments.prefix(4)) { moment in
                     Button(action: openTimeline) {
                         HStack(alignment: .top, spacing: 12) {
                             Text(moment.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                                .font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit()
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                                .foregroundStyle(Aizuri.secondary)
                                 .padding(.top, 1)
-                            Circle().fill(.indigo.opacity(0.8)).frame(width: 7, height: 7).padding(.top, 5)
+                            Rectangle().fill(Aizuri.accent).frame(width: 5, height: 10).padding(.top, 4)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(moment.title).font(.body.weight(.medium)).lineLimit(2)
-                                Text(moment.detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                                Text(moment.detail).font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(2)
                                     .lineSpacing(2)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
             }
-        }.padding(18).modifier(MemoryPanel(radius: 18))
+        }.padding(18).modifier(MemoryPanel())
     }
 
     private var libraryLinks: some View {
@@ -335,7 +322,7 @@ struct DreamOverview: View {
                 Text(t("记忆库", "Memory")).font(.headline)
                 Spacer()
                 if let days = snapshot.historyDays, days > 0 {
-                    Text(t("时间线 \(days) 天", "\(days)-day timeline")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("时间线 \(days) 天", "\(days)-day timeline")).font(.caption).foregroundStyle(Aizuri.secondary)
                 }
             }.padding(.bottom, 3)
             ForEach(MemoryCategory.allCases) { category in
@@ -347,11 +334,11 @@ struct DreamOverview: View {
                         Text(category.name(app.english))
                         Spacer()
                         Text("\(library.records.filter{$0.category==category}.count)").monospacedDigit()
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                            .foregroundStyle(Aizuri.secondary)
+                        Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Aizuri.caption)
                     }.frame(minHeight: 24).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }.padding(17).modifier(MemoryPanel(radius: 18))
+        }.padding(17).modifier(MemoryPanel())
     }
 }

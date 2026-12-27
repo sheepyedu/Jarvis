@@ -84,10 +84,10 @@ struct BriefingDesk<Dashboard: View>: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if kind == .review {
                         Text(app.t("每天 22:00 生成日报 · 每周日 22:00 生成周报", "Daily at 22:00 · Weekly on Sundays at 22:00"))
-                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                            .font(.caption).foregroundStyle(Aizuri.secondary).multilineTextAlignment(.trailing)
                     }
                     Text(description).font(.caption)
-                        .foregroundStyle(book.issues[key] == nil ? Color.secondary : Color.orange)
+                        .foregroundStyle(book.issues[key] == nil ? Aizuri.caption : Aizuri.warning)
                         .lineLimit(2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 }
                 BriefingAction(label: actionsLabel, running: busy) {
@@ -152,40 +152,40 @@ private struct BriefingPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                BriefingGlyph(symbol: "sparkles", color: .indigo)
+                BriefingGlyph(symbol: "sparkles", color: Aizuri.accent)
                 Text(request.key.kind.name(app.english)).font(.title2.weight(.semibold))
                 Spacer()
-                Text("Codex").font(.callout).foregroundStyle(.secondary)
+                Text("Codex").font(.callout).foregroundStyle(Aizuri.secondary)
             }
             Text(
                 app.t(
                     "确认后将下方文本发给已登录的 Codex，生成结果保存在这台 Mac。",
                     "Only the text below goes to your signed-in Codex account. The result stays on this Mac.")
             )
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             if replacing {
                 Text(app.t("生成成功后会替换这一天的旧稿。", "On success, this will replace the previous version for this date."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
             ScrollView {
                 Text(verbatim: request.prompt).textSelection(.enabled).lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(15)
-            }.background(.primary.opacity(0.042), in: .rect(cornerRadius: 14))
+            }.printSurface(Aizuri.field)
             HStack {
                 if app.draft.isEmpty {
                     Button(app.t("转为对话草稿", "Edit in chat")) {
                         dismiss()
                         app.ask(request.prompt)
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(QuietPill(compact: true))
                 Button(app.t("确认并发送", "Confirm and send")) {
                     dismiss()
                     BriefingStore.shared.start(request)
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(SheetPrimary())
             }
-        }.padding(24).sheetBounds(width: 560, height: 506).sheetTint(.indigo)
+        }.padding(24).sheetBounds(width: 560, height: 506).sheetTint(Aizuri.accent)
     }
 }
 
@@ -206,11 +206,10 @@ struct BriefingReader: View {
         HStack(spacing: 10) {
             Image(systemName: kind == .review ? "book.pages.fill" : "sparkles")
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [.cyan, .indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .foregroundStyle(Aizuri.accent)
             Text("Jarvis · " + title).font(.system(size: 17, weight: .semibold))
             Spacer()
+            AizuriRegister()
             copy
         }.padding(.horizontal, 10)
     }
@@ -255,19 +254,12 @@ struct BriefingArticle: View {
     }
 
     private func chapter(_ blocks: [WorkMarkdown.Block], number: Int) -> some View {
-        let colors: [Color] =
-            number % 3 == 1 ? [.cyan, .blue] : number % 3 == 2 ? [.blue, .indigo] : [.indigo, .purple]
         return HStack(alignment: .top, spacing: 14) {
             Text(String(format: "%02d", number))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .monospacedDigit().foregroundStyle(.white)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .monospacedDigit().foregroundStyle(Aizuri.onAction)
                 .frame(width: 30, height: 30)
-                .background(
-                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: 10)
-                )
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.32)))
-                .shadow(color: colors[0].opacity(0.13), radius: 7, y: 3)
+                .background(Aizuri.action, in: .rect(cornerRadius: 5))
             paragraphs(blocks)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -279,10 +271,7 @@ struct BriefingArticle: View {
                 paragraphs(lead)
                     .padding(.leading, 16).padding(.vertical, 4)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [.cyan, .indigo, .purple], startPoint: .top, endPoint: .bottom)
-                        ).frame(width: 3)
+                        Rectangle().fill(Aizuri.accent).frame(width: 3)
                     }
             }
             ForEach(rows.indices.dropFirst(), id: \.self) { i in

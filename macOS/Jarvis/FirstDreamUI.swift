@@ -22,7 +22,7 @@ struct FirstDreamButton: View {
                     Image(systemName: "chevron.right").font(.caption)
                 }
             }.foregroundStyle(app.accent).padding(.horizontal, 12).padding(.vertical, 9)
-                .background(app.accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
+                .printSurface(Aizuri.well, radius: 7)
         }.buttonStyle(.plain).accessibilityIdentifier("dream.first.open")
     }
 }
@@ -93,7 +93,7 @@ struct FirstDreamPanel: View {
                 "已选 \(selected.count) 个来源，\(selected.count-missing.count) 个已就绪。还会核对 Jarvis 自身活动和已有记忆。请在连接器中调整「用于 Jarvis」。",
                 "\(selected.count-missing.count) of \(selected.count) sources ready. Includes Jarvis activity and existing memories. Adjust Use in Jarvis in Connectors."
             )
-        ).foregroundStyle(.secondary)
+        ).foregroundStyle(Aizuri.secondary)
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(selected) { source in
@@ -103,15 +103,15 @@ struct FirstDreamPanel: View {
                         Spacer()
                         if FirstDreamReadiness.needsSync(source) {
                             Label(t("先完成同步", "Sync first"), systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Aizuri.warning)
                                 .help(hub.failureHint(for: source, english: app.english)
                                     ?? t("在连接器中点「立即同步」。", "Use Sync now in Connectors."))
                         } else if source.id==RecordingSync.id {
-                            Label(t("已连接 · 转写可与整理同时进行","Connected · transcription runs alongside Dreaming"),systemImage:"waveform").foregroundStyle(.secondary)
+                            Label(t("已连接 · 转写可与整理同时进行","Connected · transcription runs alongside Dreaming"),systemImage:"waveform").foregroundStyle(Aizuri.secondary)
                         } else if let d = source.lastSync {
-                            Text(d, style: .date).foregroundStyle(.secondary)
-                            Text(d, style: .time).foregroundStyle(.secondary)
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            Text(d, style: .date).foregroundStyle(Aizuri.secondary)
+                            Text(d, style: .time).foregroundStyle(Aizuri.secondary)
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Aizuri.jade)
                         }
                     }.padding(10)
                     Divider()
@@ -122,7 +122,7 @@ struct FirstDreamPanel: View {
         if !missing.isEmpty && !checking && !hub.refreshing {
             Text(t("授权后，请在标为橙色的连接器中点「立即同步」，再回来刷新检查。",
                    "After granting access, use Sync now for each source marked in orange, then return and recheck."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if checking || hub.refreshing {
             ProgressView().controlSize(.small)
@@ -167,18 +167,18 @@ struct FirstDreamPanel: View {
             t(
                 FirstDreamHelp.estimate(false),
                 FirstDreamHelp.estimate(true)), systemImage: "clock"
-        ).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        ).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
         Label(t("Jarvis 会停留在首页。仍可使用其他应用。", "Jarvis stays on Home. You can use other apps."), systemImage: "macwindow")
         Text(
             (ConnectorAI.enabled ? "API" : "Codex") + "  ·  "
                 + selected.map { $0.title(app.english) }.joined(separator: " · ")
-        ).font(.callout).foregroundStyle(.secondary)
+        ).font(.callout).foregroundStyle(Aizuri.secondary)
         if checking || hub.refreshing {
             ProgressView().controlSize(.small)
         } else if !ready {
             Text(t("登录、权限或来源状态有变化。请返回核对后再开始。",
                    "Your account, access or source status changed. Review your sources before starting."))
-                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Aizuri.warning).fixedSize(horizontal: false, vertical: true)
         }
         HStack {
             Button(t("返回核对", "Review sources")) { app.firstPanel = .sources }
@@ -272,7 +272,7 @@ struct FirstDreamHelp:View {
             Label(english ? "About First Dreaming":"首次 Dreaming 是什么？",systemImage:"moon.stars.fill").font(.headline)
             Text(english ? "Jarvis indexes your authorized history, highlights the last 30 days, and follows people, projects and events to save memories in batches. It then checks evidence, reviews duplicates and fills gaps.":"Jarvis 会为已授权的历史建立时间线，标出近 30 天，沿人物、项目和事件分批写入记忆。第二轮会回查原文、合并重复项并补正遗漏。")
             Text(english ? "Indexed records are searchable. Retrieved records count unique source excerpts across both rounds and retries. Saved batches survive a pause. Final counts reflect merges.":"已索引是可搜索的记录总量。累计查阅按记录去重，涵盖两轮和重试。已写入的记忆在暂停后仍保留，合并后数量可能减少。")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Aizuri.secondary)
             Divider()
             Label(Self.estimate(english),systemImage:"bell").font(.callout)
         }.fixedSize(horizontal:false,vertical:true).padding(18).frame(width:350)
@@ -288,12 +288,12 @@ struct FirstDreamCaption: View {
     var body: some View {
         HStack(spacing: 12) {
             if paused {
-                Image(systemName:"pause.circle.fill").foregroundStyle(.purple)
+                Image(systemName:"pause.circle.fill").foregroundStyle(Aizuri.slate)
             } else if let info, info.total > 0, info.discovery == nil {
-                Circle().stroke(.purple.opacity(0.20), lineWidth: 2)
+                Circle().stroke(Aizuri.outline.opacity(0.55), lineWidth: 2)
                     .overlay(
                         Circle().trim(from: 0, to: CGFloat(min(info.processed, info.total)) / CGFloat(info.total))
-                            .stroke(.purple, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(
+                            .stroke(Aizuri.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(
                                 .degrees(-90))
                     )
                     .frame(width: 14, height: 14)
@@ -307,7 +307,7 @@ struct FirstDreamCaption: View {
                     Text(paused ? (english ? "Paused" : "已暂停") : progress.detail(english))
                         .font(.callout.weight(.semibold))
                     if progress.indexed > 0 {
-                        Text(progress.counts(english)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        Text(progress.counts(english)).font(.caption).foregroundStyle(Aizuri.secondary).monospacedDigit()
                     }
                 }.fixedSize(horizontal: false, vertical: true)
             } else {
@@ -318,21 +318,21 @@ struct FirstDreamCaption: View {
                         info.processed >= info.total
                             ? (info.detail(english) ?? (english ? "Saving memories" : "正在保存记忆"))
                             : "\(info.processed) / \(info.total)"
-                    ).monospacedDigit().foregroundStyle(.secondary)
+                    ).monospacedDigit().foregroundStyle(Aizuri.secondary)
                 }
             }
             Divider().frame(height: 14)
             Button {showDetails.toggle()} label:{
                 Image(systemName:"info.circle").font(.system(size:15)).frame(width:22,height:24).contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                 .accessibilityLabel(english ? "About First Dreaming":"首次 Dreaming 详情")
                 .help(english ? "About First Dreaming":"首次 Dreaming 详情")
                 .popover(isPresented:$showDetails,arrowEdge:.top){FirstDreamHelp(english:english)}
             Button(paused ? (english ? "Resume" : "继续") : (english ? "Pause" : "暂停"), action: toggle)
-                .buttonStyle(.plain).foregroundStyle(.purple).fixedSize()
+                .buttonStyle(.plain).foregroundStyle(Aizuri.slate).fixedSize()
         }
         .padding(.horizontal, 20).padding(.vertical, 11)
-        .background(.regularMaterial, in: .rect(cornerRadius: 20))
+        .foregroundStyle(Aizuri.ink).printSurface(Aizuri.field, edge: Aizuri.outline)
     }
 }
 
@@ -395,16 +395,16 @@ struct FirstDreamRepairCard:View {
     var body:some View {
         if let entry=original,let coverage=entry.discovery {
             HStack(spacing:14) {
-                Image(systemName:"text.badge.plus").font(.title2).foregroundStyle(.orange)
+                Image(systemName:"text.badge.plus").font(.title2).foregroundStyle(Aizuri.warning)
                 VStack(alignment:.leading,spacing:5) {
                     if runtime.supplementing {
                         Text(info?.detail(app.english) ?? app.t("正在补充整理","Supplementing memories")).fontWeight(.semibold)
-                        if let detail=info?.discovery {Text(detail.counts(app.english)).monospacedDigit().foregroundStyle(.secondary)}
+                        if let detail=info?.discovery {Text(detail.counts(app.english)).monospacedDigit().foregroundStyle(Aizuri.secondary)}
                     } else {
                         Text(app.t("首次整理结果较少","First Dreaming produced few memories")).fontWeight(.semibold)
                         Text(app.t("已索引 \(coverage.indexed) 条记录，新增 \(entry.inserted.count) 条记忆。可从原时间范围补查遗漏，保留已有记忆和后续进度。",
                                    "\(coverage.indexed) indexed, \(entry.inserted.count) memories created. Check for gaps without resetting your library or later progress."))
-                            .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                            .foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                 }
                 Spacer()
@@ -416,7 +416,7 @@ struct FirstDreamRepairCard:View {
                         confirm=true
                     }.disabled(runtime.running != nil || runtime.paused)
                 }
-            }.padding(15).background(.orange.opacity(0.08),in:.rect(cornerRadius:15))
+            }.padding(15).printSurface(Aizuri.field, radius: 8, edge: Aizuri.warning.opacity(0.60))
             .task(id:runtime.supplementing) {
                 while runtime.supplementing && !Task.isCancelled {
                     info=try? runtime.engine.firstProgress(app.home,supplement:true)

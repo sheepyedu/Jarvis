@@ -11,10 +11,10 @@ struct TodoOriginIcon: View {
                 id == "legacy"
                 ? "clock" : (id == "manual" ? "pencil" : (id == "tasks" ? "square.stack.3d.up.fill" : "checkmark"))
             RoundedRectangle(cornerRadius: size * 0.27).fill(
-                (id == "done" ? Color.teal : id == "tasks" ? Color.indigo : Color.gray).gradient
+                id == "done" ? Aizuri.azurite : id == "tasks" ? Aizuri.indigo : Aizuri.secondary
             )
             .overlay(
-                Image(systemName: symbol).font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: symbol).font(.system(size: size * 0.48, weight: .semibold)).foregroundStyle(id == "manual" || id == "legacy" ? Aizuri.onAction : Aizuri.washi)
             )
             .frame(width: size, height: size)
         default: ConnectorLogo(id: id, size: size)
@@ -46,8 +46,7 @@ struct TodoSourceButton: View {
                     if sources.count > 1 {
                         Text("+\(sources.count-1)").font(.system(size: 9, weight: .bold, design: .rounded))
                             .padding(.horizontal, 3).frame(height: 14)
-                            .background(.regularMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(.primary.opacity(0.15)))
+                            .foregroundStyle(Aizuri.ink).printSurface(Aizuri.surface, radius: 4)
                             .offset(x: 4, y: 2)
                     }
                 }.contentShape(Rectangle())
@@ -77,12 +76,12 @@ struct TodoOrigins: View {
                 Text(english ? "Sources" : "来源摘要").font(.system(size: 16, weight: .semibold))
                 Spacer()
                 Text(String(proofs.count)).font(.caption.weight(.semibold)).monospacedDigit()
-                    .padding(.horizontal, 7).padding(.vertical, 3).background(.primary.opacity(0.065), in: Capsule())
+                    .padding(.horizontal, 7).padding(.vertical, 3).background(Aizuri.well, in: .rect(cornerRadius: 5))
             }
             Text(verbatim: title).font(.system(size: 14, weight: .medium)).lineLimit(3).fixedSize(
                 horizontal: false, vertical: true)
             if let reason, !reason.isEmpty {
-                Text(verbatim: reason).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: reason).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             ScrollView {
@@ -109,22 +108,22 @@ private struct TodoProofRow: View {
                 Text(TrackingPolicy.name(proof.appID, english)).font(.system(size: 13, weight: .semibold))
                 if let mine = proof.mine, !["manual", "done", "github", "jarvis"].contains(proof.appID) {
                     Text(mine ? (english ? "Sent" : "我发出") : (english ? "Received" : "收到")).font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
                 }
                 Spacer(minLength: 4)
                 Text(
                     proof.date.formatted(
                         Date.FormatStyle().month(.abbreviated).day().hour().minute()
                             .locale(Locale(identifier: english ? "en_US" : "zh_CN")))
-                ).font(.caption).foregroundStyle(.secondary)
+                ).font(.caption).foregroundStyle(Aizuri.secondary)
             }
             Text(verbatim: proof.summary).font(.system(size: 13)).lineSpacing(3).fixedSize(
                 horizontal: false, vertical: true)
             if !proof.excerpt.isEmpty {
                 Text(verbatim: "“" + proof.excerpt + "”").font(.system(size: 12)).lineSpacing(2)
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 11).overlay(alignment: .leading) {
-                        Capsule().fill(.indigo.opacity(0.55)).frame(width: 2)
+                        Rectangle().fill(Aizuri.accent).frame(width: 2)
                     }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)

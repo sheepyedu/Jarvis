@@ -128,8 +128,12 @@ struct WorkPreview: NSViewRepresentable {
                     :where(img,video,svg){max-width:100%}
                     :where(pre){white-space:pre-wrap}
                     :where(table){width:100%;border-collapse:collapse;font-size:14px}
-                    :where(th,td){padding:8px 10px;text-align:start;vertical-align:top;border:1px solid #dde1ec}
-                    :where(th){background:#f4f6fb}
+                    :where(th,td){padding:8px 10px;text-align:start;vertical-align:top;border:1px solid #C4CEC5}
+                    :where(th){background:#E8EDE5;color:#1D3657}
+                    @media (prefers-color-scheme:dark){
+                        :where(th,td){border-color:#527187}
+                        :where(th){background:#203750;color:#F4EEDF}
+                    }
                     </style>
                     """
                 view.loadHTMLString(policy + source, baseURL: nil)
@@ -196,17 +200,18 @@ struct WorkPreviewSheet: View {
                     Image(systemName: "iphone").tag(true).accessibilityLabel(english ? "Narrow" : "手机宽度")
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 86)
                 WorkCopy(text: html, title: english ? "Copy source" : "复制源码")
-                Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(SheetPrimary())
             }
             Group {
                 if diagram {ChatDiagram(source:html,en:english,large:true)}
                 else { WorkPreview(html: html) }
             }
                 .frame(maxWidth: narrow ? 390 : .infinity, maxHeight: .infinity)
-                .clipShape(.rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.11)))
-            Text(WorkPreview.note(english)).font(.caption).foregroundStyle(.secondary)
+                .clipShape(.rect(cornerRadius: Aizuri.radius))
+                .printSurface(Aizuri.field)
+            Text(WorkPreview.note(english)).font(.caption).foregroundStyle(Aizuri.secondary)
         }
         .padding(18).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
+        .sheetTint()
     }
 }

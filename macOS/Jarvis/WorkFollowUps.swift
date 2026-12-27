@@ -155,7 +155,7 @@ struct HomeQueue: View {
                         if app.pending == nil { app.flash(app.t("请核对设置和回执后编辑重发。","Check settings and receipts before editing and resending.")) }
                     }
                 }
-            }.foregroundStyle(.secondary)
+            }.foregroundStyle(Aizuri.secondary)
             ScrollView {
                 VStack(spacing:7) {
                     ForEach(app.upNext) { card in
@@ -166,7 +166,7 @@ struct HomeQueue: View {
                             }
                             Spacer()
                             if card.guiding { ProgressView().controlSize(.small) }
-                            if card.uncertain { Text(app.t("未确认","Unconfirmed")).foregroundStyle(.orange) }
+                            if card.uncertain { Text(app.t("未确认","Unconfirmed")).foregroundStyle(Aizuri.warning) }
                             if app.canGuide(card) {
                                 Button { app.guide(card) } label: {
                                     Label(app.t("引导当前轮","Steer now"),systemImage:"arrow.turn.down.right")
@@ -182,7 +182,7 @@ struct HomeQueue: View {
                 }
             }.frame(height:CGFloat(min(3,app.upNext.count)*30))
         }.buttonStyle(.borderless).font(.callout)
-          .padding(10).background(.primary.opacity(0.04),in:.rect(cornerRadius:12))
+          .padding(10).printSurface(Aizuri.field, radius: 8)
     }
 }
 
@@ -203,7 +203,7 @@ struct WorkQueue: View {
                 Text("\(work.followUps.count)").monospacedDigit()
                 Spacer()
                 if work.followUps.first?.unconfirmed == true {
-                    Text(t("核对后可手动发送", "Check before resending")).foregroundStyle(.orange)
+                    Text(t("核对后可手动发送", "Check before resending")).foregroundStyle(Aizuri.warning)
                 } else {
                     Button(work.queuePaused ? t("继续", "Resume") : t("暂停", "Pause")) {
                         work.queuePaused.toggle()
@@ -211,17 +211,16 @@ struct WorkQueue: View {
                         focus = true
                     }.buttonStyle(.borderless)
                 }
-            }.font(.caption).foregroundStyle(.secondary)
+            }.font(.caption).foregroundStyle(Aizuri.secondary)
             ScrollView {
                 LazyVStack(spacing: 3) {
                     ForEach(work.followUps) { card in row(card) }
                 }
             }.frame(height: CGFloat(min(3, work.followUps.count)) * 30).scrollBounceBehavior(.basedOnSize)
-        }.padding(.horizontal, 12).padding(.vertical, 8).background(
-            .primary.opacity(0.035), in: .rect(cornerRadius: 13))
+        }.padding(.horizontal, 12).padding(.vertical, 8).printSurface(Aizuri.field, radius: 8)
             .sheet(item: $editing) { item in
                 VStack(alignment: .leading, spacing: 12) {
-                    SheetHeading(t("编辑排队消息", "Edit queued message"), "text.bubble", tone: .indigo)
+                    SheetHeading(t("编辑排队消息", "Edit queued message"), "text.bubble", tone: Aizuri.accent)
                     TextEditor(text: $proposed).font(.body).frame(height: 130)
                         .scrollContentBackground(.hidden).sheetInset(10)
                         .accessibilityLabel(t("消息内容", "Message"))
@@ -249,9 +248,9 @@ struct WorkQueue: View {
                             if work.reviseCard(item.id, text: proposed) { editing = nil }
                             else { revisionFailed = true }
                         }.disabled(proposed.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || proposed.utf8.count > 512000)
-                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                            .buttonStyle(SheetPrimary()).keyboardShortcut(.defaultAction)
                     }.sheetControls()
-                }.padding(20).frame(width: 440).sheetTint(.indigo)
+                }.padding(20).frame(width: 440).sheetTint(Aizuri.accent)
             }
     }
     private func row(_ card: WorkFollowUp) -> some View {
@@ -260,15 +259,15 @@ struct WorkQueue: View {
                 ProgressView().controlSize(.mini)
                 Text(t("正在引导", "Steering")).font(.caption)
             } else if card.unconfirmed {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Aizuri.warning)
             } else {
-                Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+                Image(systemName: "line.3.horizontal").foregroundStyle(Aizuri.caption)
                     .draggable(card.id.uuidString)
                     .help(t("拖动排序", "Drag to reorder"))
             }
             Text(verbatim: card.text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).help(card.text)
             if !card.files.isEmpty {
-                Label("\(card.files.count)", systemImage: "paperclip").foregroundStyle(.secondary)
+                Label("\(card.files.count)", systemImage: "paperclip").foregroundStyle(Aizuri.secondary)
             }
             if !card.guiding {
                 if work.canSteer && card.files.isEmpty && !card.unconfirmed {

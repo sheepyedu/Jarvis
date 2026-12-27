@@ -136,7 +136,7 @@ struct DreamTimeline: View {
                     app.t("以下来源暂不可用  \(missing)", "Unavailable sources  \(missing)"),
                     systemImage: "exclamationmark.circle"
                 )
-                .lineLimit(1).help(missing).font(.callout).foregroundStyle(.secondary)
+                .lineLimit(1).help(missing).font(.callout).foregroundStyle(Aizuri.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if raw && app.homeAccess != .full {
@@ -155,7 +155,7 @@ struct DreamTimeline: View {
                             : app.t("这一天还没有整理出的事件", "No highlights for this day yet"))
                 } else {
                     VStack(spacing: 12) {
-                        Text(app.t("没有符合条件的事件", "No matching events")).foregroundStyle(.secondary)
+                        Text(app.t("没有符合条件的事件", "No matching events")).foregroundStyle(Aizuri.secondary)
                         Button(app.t("清除筛选", "Clear filters")) {
                             query = ""
                             source = nil
@@ -191,7 +191,7 @@ struct DreamTimeline: View {
                 Text(app.t("整理事件", "Highlights")).tag(false)
                 Text(app.t("原始记录", "Source records")).tag(true)
             }.pickerStyle(.segmented).labelsHidden().frame(width: app.english ? 216 : 166)
-            Text(String(count)).monospacedDigit().foregroundStyle(.secondary)
+            Text(String(count)).monospacedDigit().foregroundStyle(Aizuri.secondary)
             Spacer(minLength: 0)
             MemorySearch(text: $query, hint: app.t("搜索当天内容", "Search this day"))
                 .frame(minWidth: 125, idealWidth: 190, maxWidth: 230)
@@ -224,7 +224,7 @@ struct DreamTimeline: View {
         VStack(spacing: 12) {
             Image(systemName: icon).font(.system(size: 30, weight: .light))
             Text(text).font(.headline)
-        }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.foregroundStyle(Aizuri.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func stream(_ events: [TimelineEvent]) -> some View {
@@ -256,10 +256,10 @@ struct DreamTimeline: View {
                 .frame(width: app.english ? 76 : 54, alignment: .trailing)
                 .padding(.top, 15)
             VStack(spacing: 4) {
-                Rectangle().fill(.primary.opacity(0.10)).frame(width: 1, height: 14)
-                Circle().fill(tint).frame(width: 7, height: 7)
-                    .background(Circle().fill(tint.opacity(0.12)).frame(width: 15, height: 15))
-                Rectangle().fill(.primary.opacity(0.10)).frame(width: 1)
+                Rectangle().fill(Aizuri.rule).frame(width: 1, height: 14)
+                Rectangle().fill(tint).frame(width: 7, height: 7)
+                    .background(Rectangle().fill(Aizuri.well).frame(width: 13, height: 13))
+                Rectangle().fill(Aizuri.rule).frame(width: 1)
             }.frame(width: 16)
             Button {
                 selected = event
@@ -268,11 +268,11 @@ struct DreamTimeline: View {
                     HStack(spacing: 10) {
                         Text(event.title.isEmpty ? names : (event.raw?.displayTitle(app.english) ?? event.title)).font(.headline).lineLimit(2)
                         Spacer(minLength: 4)
-                        if event.replay { MemoryChip(title: app.t("回放", "Replay"), color: .orange) }
+                        if event.replay { MemoryChip(title: app.t("回放", "Replay"), color: Aizuri.warning) }
                         if let stage = event.stage, stage == .late {
-                            MemoryChip(title: stage.label(app.english), color: .teal)
+                            MemoryChip(title: stage.label(app.english), color: Aizuri.jade)
                         }
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                     if !event.detail.isEmpty {
                         Text(event.raw?.displayDetail(app.english) ?? event.detail).lineSpacing(3).lineLimit(3)
@@ -287,10 +287,10 @@ struct DreamTimeline: View {
                                 systemImage: "doc.text.magnifyingglass"
                             ).fixedSize()
                         }
-                    }.font(.callout).foregroundStyle(.secondary)
+                    }.font(.callout).foregroundStyle(Aizuri.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
-                .padding(15).modifier(MemoryPanel(radius: 15)).contentShape(Rectangle())
+                .padding(15).modifier(MemoryPanel(radius: 8)).contentShape(Rectangle())
             }.buttonStyle(.plain).padding(.bottom, 12)
         }.fixedSize(horizontal: false, vertical: true)
     }
@@ -343,7 +343,7 @@ struct TimelineEvidence: View {
                 } label: {
                     Image(systemName: "xmark")
                 }
-                .buttonStyle(.glass).keyboardShortcut(.cancelAction).accessibilityLabel(app.t("关闭", "Close"))
+                .buttonStyle(.bordered).keyboardShortcut(.cancelAction).accessibilityLabel(app.t("关闭", "Close"))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -382,21 +382,21 @@ struct TimelineEvidence: View {
                                 MemoryChip(title: TimelineEvent.source(item.source, app.english), color: app.accent)
                                 Text(item.date, format: .dateTime.year().month().day().hour().minute().second())
                                 if item.mine == true { Text(app.t("· 我", "· Me")) }
-                            }.foregroundStyle(.secondary)
+                            }.foregroundStyle(Aizuri.secondary)
                             if !item.title.isEmpty { Text(item.displayTitle(app.english)).fontWeight(.medium) }
                             if !item.text.isEmpty { Text(item.displayDetail(app.english)).lineSpacing(4) }
                         } else if failed == ref {
                             Text(app.t("未找到原始记录，请检查来源是否仍已连接。", "Record unavailable. Check the source connection."))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Aizuri.secondary)
                         } else {
                             ProgressView().controlSize(.small)
                         }
-                        Text(ref).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Text(ref).font(.caption.monospaced()).foregroundStyle(Aizuri.secondary)
                     }
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
             }
         }
-        .padding(22).sheetBounds(width: 540, height: 430).sheetTint(.indigo)
+        .padding(22).sheetBounds(width: 540, height: 430).sheetTint(Aizuri.accent)
         .task(id: ref) {
             guard let ref, app.homeAccess == .full, event.raw == nil, cached[ref] == nil else { return }
             failed = nil

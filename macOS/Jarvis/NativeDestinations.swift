@@ -1208,12 +1208,12 @@ struct NativeTargetPicker: View {
                     "只连接你选定的原窗口。允许首页向它发送任务并取回带回执的回复。外部应用无法检索 Jarvis 记忆。",
                     "Only selected original windows are eligible for Home dispatch. No memory access is granted.")
             )
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Aizuri.secondary)
             if agent == .antigravity {
                 Text(app.t(
                     "投递时将切换到 Antigravity，临时使用本机剪贴板粘贴任务。剪贴板管理工具可能记录内容。已有草稿时不会发送。",
                     "Delivery activates Antigravity and temporarily uses the local clipboard. Clipboard managers may retain the task. Existing drafts block delivery."
-                )).font(.callout).foregroundStyle(.secondary)
+                )).font(.callout).foregroundStyle(Aizuri.secondary)
             }
             HStack {
                 Picker("", selection: $agent) {
@@ -1249,7 +1249,7 @@ struct NativeTargetPicker: View {
                         "No original window exposes a stable session and a unique composer. Direct delivery unavailable."
                     )
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(Aizuri.warning)
             }
             ForEach(routes) { entry in
                 Button(
@@ -1266,7 +1266,7 @@ struct NativeTargetPicker: View {
                 }
             }
             Spacer()
-        }.padding(22).sheetBounds(width: 540, height: 410).sheetTint(.indigo)
+        }.padding(22).sheetBounds(width: 540, height: 410).sheetTint(Aizuri.accent)
     }
 }
 

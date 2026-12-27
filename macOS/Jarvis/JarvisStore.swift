@@ -47,12 +47,12 @@ enum Tone: String, CaseIterable {
     case system, blue, violet, jade, coral, graphite
     var color: Color {
         switch self {
-        case .system: Color(nsColor: .controlAccentColor)
-        case .blue: Color(red: 0.15, green: 0.43, blue: 0.99)
-        case .violet: Color(red: 0.49, green: 0.31, blue: 0.96)
-        case .jade: Color(red: 0.02, green: 0.62, blue: 0.52)
-        case .coral: Color(red: 0.95, green: 0.36, blue: 0.28)
-        case .graphite: Color.gray
+        case .system: Aizuri.system
+        case .blue: Aizuri.lake
+        case .violet: Aizuri.slate
+        case .jade: Aizuri.jade
+        case .coral: Aizuri.danger
+        case .graphite: Aizuri.secondary
         }
     }
     func label(_ en: Bool) -> String {
@@ -286,7 +286,7 @@ struct PersonalDesk: Codable {
     @Published var english = JarvisLanguage.english {
         didSet { UserDefaults.standard.set(english ? "en" : "zh-Hans", forKey: "language") }
     }
-    @Published var theme = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark {
+    @Published var theme = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .light {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "appearance") }
     }
     @Published var tone = Tone(rawValue: UserDefaults.standard.string(forKey: "tone") ?? "") ?? .system {

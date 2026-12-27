@@ -143,7 +143,7 @@ struct WorkDiscoveryRows: View {
                         login = agent
                     } label: {
                         Label(status, systemImage: ready ? "checkmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(ready ? Color.green : Color.secondary)
+                            .foregroundStyle(ready ? Aizuri.jade : Aizuri.secondary)
                     }.buttonStyle(.plain)
                 }.help(WorkBridge.resolve(agent.command) ?? agent.command)
                 if let account = discovery.accounts[agent] {

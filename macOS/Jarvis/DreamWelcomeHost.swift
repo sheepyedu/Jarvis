@@ -17,7 +17,7 @@ struct DreamHomeGate: View {
                     Button(app.t("检查权限","Permissions")) { app.firstPanel = .permissions }
                     Button(app.t("核对来源","Check sources")) { app.returnToFirstDream() }
                 }.buttonStyle(.borderless).padding(.horizontal,14).padding(.vertical,6)
-                .background(.regularMaterial,in:Capsule())
+                .printSurface(Aizuri.field, radius: 7)
             }
             DeskHome()
         }
@@ -50,7 +50,7 @@ struct DreamFirstProgress: View {
                     Label(info?.discovery != nil || app.firstDream?.runID != nil
                         ? app.t("首次整理 · 全部历史", "First pass · All history")
                         : app.t("首次整理 · \(days) 天", "First pass · \(days) days"), systemImage: "moon.stars.fill")
-                        .font(.headline).foregroundStyle(.indigo)
+                        .font(.headline).foregroundStyle(Aizuri.accent)
                     Spacer()
                     if app.account?.signedIn != true {
                         Button(app.t("登录 Codex", "Sign in to Codex")) { app.showLogin = true }
@@ -68,9 +68,9 @@ struct DreamFirstProgress: View {
                         if !runtime.paused {ProgressView().controlSize(.small)}
                         Text(progress.detail(app.english)).fontWeight(.medium)
                     }
-                    Text(FirstDreamHelp.estimate(app.english)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Text(FirstDreamHelp.estimate(app.english)).font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
                     if progress.indexed>0 {
-                        Text(progress.counts(app.english)).monospacedDigit().foregroundStyle(.secondary)
+                        Text(progress.counts(app.english)).monospacedDigit().foregroundStyle(Aizuri.secondary)
                     }
                 } else if let info, info.total > 0 {
                     if let plan=info.distribution,let phase=info.detail(app.english) {
@@ -79,7 +79,7 @@ struct DreamFirstProgress: View {
                             Spacer()
                             Text(app.t("近 \(plan.days) 天 \(plan.recent) 条 · 更早 \(plan.earlier) 条",
                                        "Last \(plan.days) days \(plan.recent) · Earlier \(plan.earlier)"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Aizuri.secondary)
                         }.font(.callout).monospacedDigit()
                     }
                     ProgressView(value: Double(min(info.processed, info.total)), total: Double(info.total))
@@ -89,21 +89,21 @@ struct DreamFirstProgress: View {
                             "\(info.processed) of \(info.total) events · \(info.created) memories affected"
                         )
                     )
-                    .monospacedDigit().foregroundStyle(.secondary)
+                    .monospacedDigit().foregroundStyle(Aizuri.secondary)
                 } else {
                     Text(
                         app.t(
                             "正在检查资料。仅整理已授权且已同步到本机的记录。",
                             "Checking locally synced, authorized records.")
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                 }
                 if let missing = info?.missing, !missing.isEmpty {
                     Text(app.t("等待来源恢复 · ", "Waiting for sources · ") + missing.joined(separator: ", "))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Aizuri.warning)
                 }
             }
-            .padding(18).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+            .padding(18).printSurface(Aizuri.field)
             .task(id: app.home) {
                 while !Task.isCancelled {
                     info = try? DreamingEngine.shared.firstProgress(app.home)

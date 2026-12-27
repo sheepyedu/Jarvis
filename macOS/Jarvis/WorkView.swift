@@ -1207,7 +1207,7 @@ private struct RemoteChatStatus: View {
                 }
             }
         }.font(.callout).controlSize(.small).padding(10)
-            .background(Color.orange.opacity(0.09),in:.rect(cornerRadius:10))
+            .printSurface(Aizuri.field, radius: 7, edge: Aizuri.warning)
     }
 }
 
@@ -1276,7 +1276,7 @@ private struct WorkTabLabel: View {
                     Text(verbatim:history.rows.first{$0.id==tab.address}?.customTitle ?? tab.tabTitle).font(.callout).lineLimit(1).frame(maxWidth: 160)
                     ReplyDot(work:tab.address)
                     if tab.active { ProgressView().controlSize(.mini) }
-                    if !tab.inbox.isEmpty { Text("\(tab.inbox.count)").foregroundStyle(.indigo) }
+                    if !tab.inbox.isEmpty { Text("\(tab.inbox.count)").foregroundStyle(Aizuri.accent) }
                 }
             }.buttonStyle(.plain)
             Button(action: close) {
@@ -1285,9 +1285,9 @@ private struct WorkTabLabel: View {
              .accessibilityIdentifier("work.tab.close")
              .accessibilityLabel(JarvisLanguage.text("关闭对话","Close conversation"))
         }.padding(.horizontal, 10).frame(height: 31)
-            .background(
-                tabs.current === tab ? Color.indigo.opacity(0.12) : .primary.opacity(0.04),
-                in: .rect(cornerRadius: 10))
+            .foregroundStyle(tabs.current === tab ? Aizuri.ink : Aizuri.secondary)
+            .printSurface(tabs.current === tab ? Aizuri.selected : Aizuri.field, radius: 6,
+                          edge: tabs.current === tab ? Aizuri.accent : Aizuri.rule)
     }
 }
 
@@ -1317,7 +1317,7 @@ struct WorkStage: View {
             if split {
                 HStack {
                     HStack(spacing:5) {
-                        Image(systemName:"line.3.horizontal").foregroundStyle(.tertiary)
+                        Image(systemName:"line.3.horizontal").foregroundStyle(Aizuri.secondary)
                         WorkBadge(agent:work.agent,size:16)
                         Text(verbatim:captions.rows.first{$0.id==work.address}?.customTitle ?? work.tabTitle).lineLimit(1).truncationMode(.tail).font(.caption)
                         Spacer(minLength:0)
@@ -1331,7 +1331,8 @@ struct WorkStage: View {
                     Button { team = true } label: {Image(systemName:"person.2")}.buttonStyle(.plain)
                     Button { tabs.removePane(work) } label:{Image(systemName:"rectangle.compress.vertical")}.buttonStyle(.plain)
                     .help(t("移出分屏，保留标签","Remove from split and keep tab"))
-                }.padding(.horizontal,4)
+                }.padding(.horizontal, 5).padding(.vertical, 3)
+                    .background(tabs.current === work ? Aizuri.selected : Aizuri.well, in: .rect(cornerRadius: 5))
             } else { controls }
             if work.surface != .desktop && (split || work.cli) {
                 HStack(spacing:8) {
@@ -1339,7 +1340,7 @@ struct WorkStage: View {
                     folder
                     if let name = work.remoteBranch { Label(name,systemImage:"arrow.triangle.branch").lineLimit(1) }
                     Spacer(minLength:0)
-                }.font(.caption).foregroundStyle(.secondary)
+                }.font(.caption).foregroundStyle(Aizuri.secondary)
             }
             if work.remoteBannerVisible || work.remoteGaveUp || work.remoteMissingAgent != nil {
                 RemoteChatStatus(work:work,en:app.english)
@@ -1355,7 +1356,7 @@ struct WorkStage: View {
                     } else { transcript }
                     if let err = work.error {
                         HStack(spacing: 10) {
-                            Text(err).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                            Text(err).font(.callout).foregroundStyle(Aizuri.danger).textSelection(.enabled)
                             if work.canRecoverDSH {
                                 Button(t("新建对话并选择模型","New chat and model")) {work.newDSHDraft(in:tabs)}
                                     .disabled(tabs.other.count>=24)
@@ -1446,7 +1447,7 @@ struct WorkStage: View {
         HStack(spacing: 10) {
             if work.surface == .desktop {
                 Label("Desktop", systemImage: "macwindow.on.rectangle")
-                    .font(.headline).foregroundStyle(.secondary).labelStyle(.iconOnly)
+                    .font(.headline).foregroundStyle(Aizuri.secondary).labelStyle(.iconOnly)
             } else {
             Menu {
                 ForEach(work.remoteServerID == nil ? WorkAgent.allCases : WorkAgent.remoteCases) { agent in
@@ -1483,7 +1484,7 @@ struct WorkStage: View {
                     Label(t("新对话","New chat"),systemImage:"square.and.pencil").fixedSize()
                     Image(systemName: "square.and.pencil")
                 }.padding(.horizontal,10).frame(height:29)
-                    .background(.primary.opacity(0.06),in:Capsule())
+                    .printSurface(Aizuri.field, radius: Aizuri.smallRadius)
             }.buttonStyle(.plain).accessibilityIdentifier("work.newChat").accessibilityLabel(t("新对话","New chat")).help(t("新对话","New chat"))
              .disabled(tabs.other.count>=24)
             Spacer(minLength: 0)
@@ -1496,10 +1497,12 @@ struct WorkStage: View {
             Spacer(minLength: 0)
             if work.surface == .desktop {
                 Label(t("记忆关闭", "Memory off"), systemImage: "lock.shield")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
                     .help(t("只发送本次输入，不提供 Jarvis 记忆。", "Only your message is sent. Jarvis memory stays private."))
             } else if work.remoteServerID != nil {
-                Label(work.hostLabel,systemImage:"server.rack").lineLimit(1).font(.callout)
+                Label(work.hostLabel,systemImage:"server.rack").lineLimit(1).font(.callout.weight(.medium))
+                    .foregroundStyle(Aizuri.accent).padding(.horizontal, 8).frame(height: 28)
+                    .background(Aizuri.well, in: .rect(cornerRadius: 6))
             } else {
             Button {
                 orca = true
@@ -1547,19 +1550,20 @@ struct WorkStage: View {
                         select(agent)
                     } label: {
                         VStack(spacing: 9) {
-                            WorkBadge(agent: agent, size: 48)
+                            WorkBadge(agent: agent, size: 40)
                             Text(agent.label(app.english)).font(
                                 .system(size: 12, weight: current ? .semibold : .regular)
                             )
-                            .foregroundStyle(current ? .primary : .secondary)
-                        }.frame(width: 110, height: 100).contentShape(Rectangle())
-                            .background {
+                            .foregroundStyle(current ? Aizuri.ink : Aizuri.secondary)
+                        }.frame(width: 110, height: 96).contentShape(Rectangle())
+                            .printSurface(current ? Aizuri.well : Aizuri.field, focused: current)
+                            .overlay(alignment: .bottom) {
                                 if current {
-                                    RoundedRectangle(cornerRadius: 23).fill(.clear).glassEffect(
-                                        .regular, in: .rect(cornerRadius: 23))
+                                    Rectangle().fill(Aizuri.accent).frame(width: 26, height: 3)
+                                        .accessibilityHidden(true).allowsHitTesting(false)
                                 }
                             }
-                    }.buttonStyle(.plain).scaleEffect(current ? 1 : 0.93).disabled(work.active)
+                    }.buttonStyle(.plain).disabled(work.active)
                 }
             }
             Text(t("今天要完成什么？", "What shall we build?")).font(.system(size: 27, weight: .semibold)).tracking(-0.45)
@@ -1737,14 +1741,7 @@ struct WorkStage: View {
                     }
                 } else { toolbar(false) }
             }.padding(.horizontal, 16).padding(.vertical, 12)
-                .background {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(scheme == .dark ? Color(white: 0.135).opacity(0.95) : .white.opacity(0.9))
-                        .glassEffect(.regular, in: .rect(cornerRadius: 22)).allowsHitTesting(false)
-                }.overlay(
-                    RoundedRectangle(cornerRadius: 22).stroke(
-                        Color.primary.opacity(focus ? 0.19 : 0.10), lineWidth: 1)
-                )
+                .printSurface(Aizuri.surface, radius: split ? 8 : Aizuri.paneRadius, edge: Aizuri.outline, focused: focus)
             if !split { HStack(spacing: 15) {
                 WorkHostPicker(work:work)
                 folder.layoutPriority(2)
@@ -1771,7 +1768,7 @@ struct WorkStage: View {
                 } label: {
                     Label(t("多智能体","Multi-agent")+" · "+String(work.address.uuidString.prefix(8)), systemImage: "link").fixedSize()
                 }.buttonStyle(.plain).help(work.route.id).tourTarget(.team, when:!split)
-            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10) }
+            }.font(.callout).foregroundStyle(Aizuri.secondary).padding(.horizontal, 10) }
         }.padding(.bottom, 3)
     }
     @State private var showRemoteMemoryInfo = false
@@ -1810,7 +1807,7 @@ struct WorkStage: View {
                     Button { showRemoteMemoryInfo.toggle() } label: {
                         Image(systemName: "info.circle").frame(width: 18, height: 22).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                     .accessibilityLabel(t("远程主机无法使用记忆", "Remote hosts cannot use local memory"))
                     .popover(isPresented: $showRemoteMemoryInfo) {
                         VStack(alignment: .leading, spacing: 6) {
@@ -1818,7 +1815,7 @@ struct WorkStage: View {
                                 .font(.callout)
                             Text(t("为保护隐私，远程服务器上的对话不会读取或同步 Jarvis 本机记忆。",
                                    "For privacy, conversations on remote servers never access local Jarvis memory."))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Aizuri.secondary)
                         }
                         .frame(width: 280, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(12)
                     }
@@ -1831,8 +1828,8 @@ struct WorkStage: View {
                     Image(systemName: "rectangle.and.paperclip")
                     if work.documentUnread > 0 {
                         Text(String(work.documentUnread)).font(.caption2.bold()).monospacedDigit()
-                            .foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(app.accent, in: Capsule())
+                            .foregroundStyle(Aizuri.onAction).padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(Aizuri.action, in: .rect(cornerRadius: 4))
                     }
                 }
             }.buttonStyle(.plain).help(t("公告板", "Bulletin board"))
@@ -1843,7 +1840,7 @@ struct WorkStage: View {
                 } label: {
                     Image(systemName: "terminal").font(.system(size: 14))
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help(t("原生终端", "Native Terminal"))
+                .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).help(t("原生终端", "Native Terminal"))
             }
             Spacer(minLength: 3)
             WorkModelMenu(work: work, en: app.english, compact: compact)
@@ -1864,7 +1861,7 @@ struct WorkStage: View {
                 } label: {
                     Image(systemName: "stop.fill").frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).background(.primary.opacity(0.07), in: Circle())
+                .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).background(Aizuri.well, in: .rect(cornerRadius: 7))
                 .help(t("停止并暂停队列", "Stop and pause queue"))
             }
             if work.canSteer && work.files.isEmpty && hasPrompt {
@@ -1876,10 +1873,8 @@ struct WorkStage: View {
                     Image(systemName: waiting ? "text.append" : "arrow.up").font(.system(size: 15, weight: .bold))
                         .frame(width: 32, height: 32)
                 }.buttonStyle(.plain)
-                    .foregroundStyle(scheme == .dark ? Color.black : Color.white)
-                    .background(scheme == .dark ? Color.white : Color.black, in: Circle()).opacity(
-                        hasPrompt ? 0.9 : 0.26
-                    )
+                    .foregroundStyle(hasPrompt ? Aizuri.onAction : Aizuri.caption)
+                    .background(hasPrompt ? Aizuri.action : Aizuri.well, in: .rect(cornerRadius: 7))
                     .disabled(!hasPrompt || work.pendingTransfers > 0).help(label).accessibilityLabel(label)
             }
         }
@@ -1936,14 +1931,9 @@ struct WorkStage: View {
                 Image(systemName: access.symbol).font(.system(size: 12, weight: .medium))
                 Text(title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }.foregroundStyle(
-                full
-                    ? (scheme == .dark
-                        ? Color(red: 1, green: 0.75, blue: 0.47) : Color(red: 0.60, green: 0.31, blue: 0.05))
-                    : Color.secondary
-            )
+            }.foregroundStyle(full ? Aizuri.warning : Aizuri.secondary)
             .padding(.horizontal, 9).frame(height: 26)
-            .background((full ? Color.orange : Color.primary).opacity(full ? 0.09 : 0.04), in: Capsule())
+            .background(full ? Aizuri.warning.opacity(0.10) : Aizuri.well, in: .rect(cornerRadius: 5))
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).tint(.primary).fixedSize().disabled(work.active)
             .accessibilityLabel(title)
             .help(
@@ -2076,9 +2066,9 @@ struct WorkStage: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 9) {
                         Text(WorkBridge.resolve(work.agent.command) ?? t("未安装 CLI", "CLI not installed"))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Aizuri.secondary)
                         Text(t("输入任务直接执行，/help 查看命令。", "Type a task to run or /help to list commands."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Aizuri.secondary)
                         ForEach(work.output.indices, id: \.self) { i in
                             let line = work.output[i]
                             if let reply = replies[i] {
@@ -2088,10 +2078,10 @@ struct WorkStage: View {
                             } else {
                                 Text(verbatim: line).foregroundStyle(
                                     line.hasPrefix("!")
-                                        ? Color.red
+                                        ? Aizuri.danger
                                         : line.hasPrefix("✓")
-                                            ? Color.green
-                                            : line.hasPrefix("$") ? Color.secondary : .primary)
+                                            ? Aizuri.jade
+                                            : line.hasPrefix("$") ? Aizuri.secondary : Aizuri.ink)
                             }
                         }
                         if work.active {
@@ -2116,9 +2106,8 @@ struct WorkStage: View {
                         en: app.english))
             }
             Divider()
-            if let error = work.error { Text(error).font(.callout).foregroundStyle(.orange) }
+            if let error = work.error { Text(error).font(.callout).foregroundStyle(Aizuri.warning) }
             composer.padding(10)
-        }.background(.regularMaterial, in: .rect(cornerRadius: 22))
-            .clipShape(.rect(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(.quaternary))
+        }.clipShape(.rect(cornerRadius: 9)).printSurface(Aizuri.field, radius: 9)
     }
 }

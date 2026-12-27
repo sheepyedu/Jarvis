@@ -119,7 +119,7 @@ struct AgentQuestionOverlay: View {
         if let row = inbox.queue.first {
             if inbox.expanded {
                 ZStack {
-                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { inbox.expanded = false }
+                    Aizuri.night.opacity(0.22).ignoresSafeArea().onTapGesture { inbox.expanded = false }
                     AgentQuestionCard(inbox: inbox, row: row).id(row.id).padding(22)
                 }
             } else {
@@ -204,7 +204,7 @@ struct AgentQuestionCard: View {
                         "未能确认提交。请核对原会话，不要重复发送。",
                         "Submission unconfirmed. Check the original conversation before retrying.")
                 )
-                .foregroundStyle(.orange).font(.callout)
+                .foregroundStyle(Aizuri.warning).font(.callout)
             }
             HStack {
                 Button(t("查看会话", "View conversation")) {
@@ -222,14 +222,12 @@ struct AgentQuestionCard: View {
                             ? t("下一题", "Next question") : t("提交回答", "Submit answers")
                 ) { advance(editing) }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(ConnectorPrimary()).controlSize(.large)
                 .disabled(row.questions.count == 1 && row.nextUnanswered(after: editing) != nil)
                 .accessibilityIdentifier("agent.question.submit")
             }
         }.disabled(row.sending).padding(22).frame(maxWidth: 530)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 21))
-            .overlay(RoundedRectangle(cornerRadius: 21).stroke(.quaternary))
-            .shadow(color: .black.opacity(0.15), radius: 20, y: 6)
+            .foregroundStyle(Aizuri.ink).printSurface(Aizuri.surface, radius: Aizuri.paneRadius, edge: Aizuri.outline)
     }
     private var questions: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -249,22 +247,22 @@ struct AgentQuestionCard: View {
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(on ? app.accent : .secondary)
+                                    .foregroundStyle(on ? app.accent : Aizuri.secondary)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: option.label)
                                     if !option.detail.isEmpty {
-                                        Text(verbatim: option.detail).font(.callout).foregroundStyle(.secondary)
+                                        Text(verbatim: option.detail).font(.callout).foregroundStyle(Aizuri.secondary)
                                     }
                                 }
                                 Spacer()
                             }.padding(10).background(
-                                on ? app.accent.opacity(0.1) : .secondary.opacity(0.07),
-                                in: RoundedRectangle(cornerRadius: 10))
+                                on ? Aizuri.selected : Aizuri.field,
+                                in: RoundedRectangle(cornerRadius: 7))
                         }.buttonStyle(.plain)
                     }
                     if q.externalOnly {
                         Text(t("请在原窗口核对这个问题并作答。", "Review this question and respond in the original window."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Aizuri.secondary)
                     }
                     if q.allowsText {
                         let value = Binding(

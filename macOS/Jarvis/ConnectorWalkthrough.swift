@@ -104,7 +104,7 @@ struct GuideFigureCard: View {
                         .aspectRatio(image.size.width/max(image.size.height,1),contentMode:.fit)
                         .frame(maxWidth:figure.dialog ? 286 : .infinity,maxHeight:196)
                         .clipShape(.rect(cornerRadius:figure.dialog ? 33 : 0,style:.circular))
-                        .frame(maxWidth: .infinity).background(Color(white: 0.966))
+                        .frame(maxWidth: .infinity).background(.background)
                         .clipShape(.rect(cornerRadius: 8))
                     HStack {
                         Text(figure.dialog ? (english ? "Mac screenshot" : "实机截图") : (english ? "Example" : "操作示例")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -112,7 +112,7 @@ struct GuideFigureCard: View {
                         Spacer()
                         Image(systemName: "arrow.up.left.and.arrow.down.right").imageScale(.small)
                     }
-                }.padding(9).background(.quaternary.opacity(0.45), in:.rect(cornerRadius:12))
+                }.padding(9).background(.tint.opacity(0.065), in: .rect(cornerRadius: 8))
             }.buttonStyle(.plain).textSelection(.disabled).contentShape(Rectangle())
                 .transaction{$0.animation=nil}
                 .padding(.leading,31)

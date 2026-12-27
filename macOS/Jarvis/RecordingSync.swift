@@ -156,7 +156,7 @@ struct RecordingControls<Leading: View>: View {
                             })
                     ).toggleStyle(.checkbox).font(.callout).disabled(worker.busy && !full)
                     if full {
-                        Text(accessInfo).font(.caption).foregroundStyle(.secondary).fixedSize(
+                        Text(accessInfo).font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(
                             horizontal: false, vertical: true)
                     } else if item.connected
                         && ConnectorBridge.statusFile(
@@ -171,7 +171,7 @@ struct RecordingControls<Leading: View>: View {
                             app.t(
                                 "本次录音操作未完成，请核对授权和同步状态。",
                                 "Recording operation incomplete. Check authorization and sync status.")
-                        ).font(.caption).foregroundStyle(.orange)
+                        ).font(.caption).foregroundStyle(Aizuri.warning)
                     }
                 }
                 .alert(app.t("允许录音服务读写记忆？", "Allow recording memory access?"), isPresented: $confirmMemory) {
@@ -188,7 +188,7 @@ struct RecordingControls<Leading: View>: View {
                         "Install an audio-capable Codex client. Check sign-in and model access in Settings → Agent setup, then retry."
                     ),
                     systemImage: "exclamationmark.triangle"
-                ).font(.callout).foregroundStyle(.orange)
+                ).font(.callout).foregroundStyle(Aizuri.warning)
             }
             HStack(spacing: 8) {
                 leading()
@@ -245,7 +245,7 @@ struct RecordingControls<Leading: View>: View {
                     app.t("已连接，首次 Dreaming 开始后转写", "Connected · transcription starts with First Dream"),
                     systemImage: "clock"
                 )
-                .foregroundStyle(.secondary).font(.callout)
+                .foregroundStyle(Aizuri.secondary).font(.callout)
             } else {
                 Button(item.connected
                     ? (item.recordingInterrupted ? app.t("继续转写", "Resume transcription") : app.t("立即同步", "Sync now"))
@@ -298,19 +298,19 @@ struct RecordingSummary: View {
         if waiting + undated > 0 {
             Text(app.t("等待下载或写入 \(waiting) 份 · 时间未知 \(undated) 份",
                        "Waiting for download or save \(waiting) · Undated \(undated)"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Aizuri.secondary)
         }
         if created + updated + skipped > 0 {
             Text(
                 app.t(
                     "本次录音记忆 · 新增 \(created) · 修改 \(updated) · 未采用 \(skipped)",
                     "Recording memories · \(created) added · \(updated) updated · \(skipped) skipped")
-            ).font(.caption).foregroundStyle(.secondary)
+            ).font(.caption).foregroundStyle(Aizuri.secondary)
             if let unmatched = info["memory_quote_mismatch"] as? Int, unmatched > 0 {
                 Text(app.t(
                     "其中 \(unmatched) 条未在本段逐字稿中匹配到原话，已保留逐字稿。",
                     "\(unmatched) proposed changes had no matching quote. The transcript is saved."
-                )).font(.caption).foregroundStyle(.secondary)
+                )).font(.caption).foregroundStyle(Aizuri.secondary)
             }
         }
         Text(
@@ -318,7 +318,7 @@ struct RecordingSummary: View {
                 "暂停后保留原件和逐字稿，停止发送新片段。",
                 "Switching off stops new segments and keeps originals and transcripts.")
         )
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(Aizuri.secondary)
         if let skipped = info["incomplete"] as? Int, skipped > 0 {
             Label(
                 app.t(
@@ -326,10 +326,10 @@ struct RecordingSummary: View {
                     "Skipped \(skipped) incomplete recordings. Originals are intact. Changed files will be checked again."
                 ), systemImage: "exclamationmark.triangle"
             )
-            .font(.caption).foregroundStyle(.orange)
+            .font(.caption).foregroundStyle(Aizuri.warning)
         }
         if !errors.isEmpty {
-            Text(diagnosis(errors) + " · " + errors).font(.caption).foregroundStyle(.orange)
+            Text(diagnosis(errors) + " · " + errors).font(.caption).foregroundStyle(Aizuri.warning)
         }
     }
     private func diagnosis(_ errors: String) -> String {

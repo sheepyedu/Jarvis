@@ -120,22 +120,8 @@ private struct DesktopUI: App {
 }
 
 struct DeskBackground: View {
-    @EnvironmentObject var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            Color(white: dark ? 0.149 : 0.994)
-            if !opaque {
-                // A neutral working surface. Only the far edges pick up a trace of the selected accent.
-                LinearGradient(
-                    colors: [Color.white.opacity(dark ? 0.017 : 0.45), .clear], startPoint: .top, endPoint: .bottom)
-                RadialGradient(
-                    colors: [app.accent.opacity(app.tone == .system ? 0.012 : 0.043), .clear],
-                    center: .bottomTrailing, startRadius: 5, endRadius: 510)
-            }
-        }.ignoresSafeArea().animation(.easeInOut(duration: 0.38), value: app.tone)
+        Aizuri.paper.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -245,6 +231,9 @@ struct DeskSurface: View {
         }
         .onChange(of: app.homeAccess) { _,_ in transcripts.clear() }
         .onChange(of: app.chatID) { _,id in if id == nil { transcripts.clear() } }
+        .foregroundStyle(Aizuri.ink)
+        .backgroundStyle(Aizuri.field)
+        .tint(app.accent)
         .modifier(TourLayer(app, space:app.tourSpace, ready:app.firstDream != nil))
         .ignoresSafeArea(.container, edges: .top)
         .animation(reduced ? nil : .easeOut(duration: 0.12), value: app.section)
@@ -263,14 +252,14 @@ struct RootDesk: View {
         .overlay(alignment: .bottom) {
             if let msg = app.notify {
                 Text(msg).font(.callout.weight(.medium)).padding(.horizontal, 18).padding(.vertical, 10)
-                    .glassEffect(.regular).padding(.bottom, 28).transition(.opacity).allowsHitTesting(false)
+                    .foregroundStyle(Aizuri.onAction).printSurface(Aizuri.action, radius: Aizuri.smallRadius).padding(.bottom, 28).transition(.opacity).allowsHitTesting(false)
             }
         }
         .overlay(alignment: .top) {
             if app.storageProblem {
                 Text(app.t("本地数据读写失败，请检查磁盘权限", "Local storage unavailable. Check file permissions.")).foregroundStyle(
-                    .red
-                ).padding(6)
+                    Aizuri.danger
+                ).padding(6).printSurface()
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -415,10 +404,10 @@ struct ToolGlyph: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 15, weight: .medium)).frame(width: 30, height: 30).background(
-                .primary.opacity(over ? 0.07 : 0), in: Circle()
-            ).contentShape(Circle())
+                Aizuri.selected.opacity(over ? 0.8 : 0), in: .rect(cornerRadius: Aizuri.smallRadius)
+            ).contentShape(Rectangle())
         }
-        .buttonStyle(GlyphPress()).foregroundStyle(over ? .primary : .secondary)
+        .buttonStyle(GlyphPress()).foregroundStyle(over ? Aizuri.ink : Aizuri.secondary)
         .animation(reduce ? nil : .easeOut(duration:0.11),value:over)
         .onHover { over = $0 }.accessibilityLabel(hint).help(hint)
     }
@@ -434,7 +423,6 @@ struct TopBar: View {
     @EnvironmentObject var app: JarvisStore
     @Namespace var current
     @ObservedObject private var permissions = SystemPermissionStatus.shared
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             HStack(spacing: 12) {
@@ -487,17 +475,15 @@ struct TopBar: View {
                                 Text(mode.name(app.english))
                             }
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(mode == app.mode ? .primary : .secondary)
+                            .foregroundStyle(mode == app.mode ? Aizuri.onAction : Aizuri.secondary)
                             .padding(.horizontal, app.english ? 10 : 13).frame(height: 30)
                             .background {
                                 if mode == app.mode {
-                                    Capsule().fill(
-                                        scheme == .dark ? Color.white.opacity(0.13) : Color.white.opacity(0.95)
-                                    )
-                                    .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
-                                    .matchedGeometryEffect(id: "mode", in: current)
+                                    RoundedRectangle(cornerRadius: Aizuri.smallRadius, style: .continuous)
+                                        .fill(Aizuri.action)
+                                        .matchedGeometryEffect(id: "mode", in: current)
                                 }
-                            }.contentShape(Capsule())
+                            }.contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         .accessibilityLabel(mode.name(app.english))
                         .accessibilityAddTraits(mode == app.mode ? .isSelected : [])
@@ -505,15 +491,7 @@ struct TopBar: View {
                         .tourTarget(.todos, when:mode == .tasks)
                     }
                 }.padding(3)
-                    .background {
-                        if app.mode == .chat && app.activeChat == nil {
-                            Capsule().fill(.regularMaterial)
-                                .overlay(Capsule().fill(.primary.opacity(0.022)))
-                        } else {
-                            Capsule().fill(.primary.opacity(scheme == .dark ? 0.05 : 0.045))
-                        }
-                    }
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.045)))
+                    .printSurface(Aizuri.field, radius: 9)
                     .animation(reduceMotion ? nil : .snappy(duration: 0.23, extraBounce: 0.025), value: app.mode)
             }
         }.padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)

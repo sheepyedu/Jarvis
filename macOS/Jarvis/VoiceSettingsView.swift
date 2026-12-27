@@ -90,27 +90,25 @@ struct VoiceSettingsView: View {
         let title = engine.title(app.english)
         let badge = engine.recommended ? app.t("推荐", "Recommended")
             : settings.localReady ? app.t("已就绪", "Ready") : app.t("开源离线", "Open-source local")
-        let tint = engine.recommended ? app.accent : settings.localReady ? Color.green : Color.secondary
-        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let tint = engine.recommended ? app.accent : settings.localReady ? Aizuri.jade : Aizuri.secondary
+        let shape = RoundedRectangle(cornerRadius: Aizuri.radius, style: .continuous)
         return Button(action: select) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(selected ? app.accent : Color.secondary.opacity(0.5))
+                        .foregroundStyle(selected ? app.accent : Aizuri.secondary)
                         .accessibilityHidden(true)
                     Text(title).font(.headline)
                 }.padding(.trailing, 26)
                 Text(badge).font(.caption.weight(.semibold))
                     .foregroundStyle(tint).padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(tint.opacity(0.10), in: Capsule())
-                Text(engine.summary(app.english)).font(.callout).foregroundStyle(.secondary)
+                    .background(tint.opacity(0.10), in: .rect(cornerRadius: 5))
+                Text(engine.summary(app.english)).font(.callout).foregroundStyle(Aizuri.secondary)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background((selected ? app.accent : Color.primary).opacity(selected ? 0.065 : 0.025), in: shape)
-            .overlay(shape.strokeBorder(selected ? app.accent : Color.primary.opacity(0.12),
-                                        lineWidth: selected ? 2 : 1))
+            .printSurface(selected ? Aizuri.well : Aizuri.field, focused: selected)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -129,7 +127,7 @@ struct VoiceSettingsView: View {
     static func engineDetails(_ engine: VoiceEngineKind, app: JarvisStore) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(engine.title(app.english)).font(.title3.weight(.semibold))
-            Text(engine.stackDetail(app.english)).font(.callout).foregroundStyle(.secondary)
+            Text(engine.stackDetail(app.english)).font(.callout).foregroundStyle(Aizuri.secondary)
                 .textSelection(.enabled)
             Divider()
             Text(engine.recommended ? app.t("为什么推荐", "Why we recommend it") : app.t("主要优势", "Advantages"))
@@ -141,19 +139,17 @@ struct VoiceSettingsView: View {
             if engine == .local {
                 Text(app.t("约 373 MB，支持多种推理后端。离线处理仅限语音识别与合成。",
                            "About 373 MB. Works with multiple backends. Only speech recognition and synthesis run offline."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             }
         }
         .fixedSize(horizontal: false, vertical: true).padding(18).frame(width: 315)
+        .foregroundStyle(Aizuri.ink).background(Aizuri.field)
     }
 
     private func panel<Content: View>(highlight: Bool = false, @ViewBuilder content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return VStack(alignment: .leading, spacing: 10, content: content)
             .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-            .background((highlight ? app.accent : Color.primary).opacity(highlight ? 0.055 : 0.023), in: shape)
-            .overlay(shape.strokeBorder(highlight ? app.accent : Color.primary.opacity(0.085),
-                                        lineWidth: highlight ? 1.5 : 1))
+            .printSurface(highlight ? Aizuri.well : Aizuri.field, focused: highlight)
     }
 
     private var installer: some View {
@@ -168,11 +164,11 @@ struct VoiceSettingsView: View {
             }
             if !settings.localReady {
                 Text(app.t("开源语音模型约 373 MB，运行环境另计。", "Open-source speech models take about 373 MB, plus the runtime."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             }
             if wantsLocal {
                 Text(app.t("安装完成后将启用本地语音。", "Local voice will be selected after installation."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
             checklist
             Divider()
@@ -200,20 +196,20 @@ struct VoiceSettingsView: View {
             if settings.checkingLocal {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text(app.t("正在检查环境…", "Checking environment…")).foregroundStyle(.secondary)
+                    Text(app.t("正在检查环境…", "Checking environment…")).foregroundStyle(Aizuri.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(settings.localComponents) { item in
                 HStack(spacing: 8) {
                     Image(systemName: item.ready ? "checkmark.circle.fill" : "circle.dashed")
-                        .foregroundStyle(item.ready ? Color.green : Color.secondary)
+                        .foregroundStyle(item.ready ? Aizuri.jade : Aizuri.secondary)
                     Text(componentName(item.id, fallback: app.t(item.titleZh, item.titleEn)))
                     Spacer(minLength: 4)
                     Text(item.ready ? app.t("已安装", "Installed")
                          : settings.installing && settings.installStage == item.id ? app.t("安装中", "Installing")
                          : app.t("缺失", "Missing"))
-                        .foregroundStyle(.secondary)
-                    Text(verbatim: sizeLabel(item.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
+                    Text(verbatim: sizeLabel(item.sizeBytes)).monospacedDigit().foregroundStyle(Aizuri.secondary)
                         .frame(minWidth: 68, alignment: .trailing)
                 }
                 .font(.callout).accessibilityElement(children: .combine)
@@ -247,7 +243,7 @@ struct VoiceSettingsView: View {
                         Spacer(minLength: 4)
                         Text(settings.installProgress, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit()
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(Aizuri.secondary)
                     ProgressView(value: settings.installProgress).progressViewStyle(.linear)
                         .accessibilityLabel(app.t("安装进度", "Installation progress"))
                 }
@@ -256,14 +252,14 @@ struct VoiceSettingsView: View {
         } else {
             if let error = settings.installError {
                 HStack {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Aizuri.warning)
                     Text(verbatim: error).font(.callout).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 2)
                     Button(app.t("重试", "Retry"), action: retryDownload ? install : checkEnvironment)
                         .buttonStyle(QuietPill(compact: true))
                 }
-                .padding(9).background(.orange.opacity(0.09), in: .rect(cornerRadius: 10))
+                .padding(9).background(Aizuri.warning.opacity(0.09), in: .rect(cornerRadius: 6))
             }
             HStack {
                 Button(app.t("检查环境", "Check Environment"), action: checkEnvironment)
@@ -272,23 +268,17 @@ struct VoiceSettingsView: View {
                 if !settings.localReady {
                     Button(action: install) {
                         Label(app.t("一键下载安装", "Download & Install"), systemImage: "arrow.down.circle")
-                            .font(.callout.weight(.medium)).foregroundStyle(.primary)
-                            .padding(.horizontal, 12).frame(height: 30)
-                            .background {
-                                Capsule().fill(app.accent.opacity(0.18))
-                                    .glassEffect(.regular.tint(app.accent.opacity(0.14)).interactive(), in: Capsule())
-                            }.contentShape(Capsule())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(ConnectorPrimary())
                 }
             }
             .disabled(settings.checkingLocal)
             if settings.localTotalBytes > 0 {
                 HStack {
                     Button(app.t("清理本地模型", "Remove Models"), role: .destructive) { confirmRemoval = true }
-                        .buttonStyle(.borderless).foregroundStyle(.red)
+                        .buttonStyle(.borderless).foregroundStyle(Aizuri.danger)
                     Spacer(minLength: 4)
                     let size = sizeLabel(settings.localTotalBytes)
-                    Text(app.t("可释放 \(size)", "Reclaim \(size)")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("可释放 \(size)", "Reclaim \(size)")).font(.caption).foregroundStyle(Aizuri.secondary)
                 }
                 .disabled(settings.checkingLocal)
                 .confirmationDialog(app.t("清理本地语音模型？", "Remove local voice models?"),
@@ -406,7 +396,7 @@ struct VoiceSettingsView: View {
             Label(app.t("通话时启用 macOS 硬件回声消除（VoiceProcessing AEC），使用扬声器也能随时打断。",
                         "macOS VoiceProcessing echo cancellation lets you interrupt even on speakerphone."),
                   systemImage: "waveform.badge.mic")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -419,7 +409,7 @@ struct VoiceSettingsView: View {
             Label(title, systemImage: granted ? "checkmark.circle.fill" : "mic.slash.fill")
                 .font(.caption.weight(.medium))
                 .padding(.vertical, 4).padding(.horizontal, 8)
-                .background((granted ? Color.green : Color.orange).opacity(0.12), in: Capsule())
+                .background((granted ? Aizuri.jade : Aizuri.warning).opacity(0.12), in: .rect(cornerRadius: 5))
             Spacer(minLength: 4)
             if !granted {
                 Button(request ? app.t("请求麦克风权限", "Request microphone access") : app.t("打开系统设置", "Open System Settings")) {

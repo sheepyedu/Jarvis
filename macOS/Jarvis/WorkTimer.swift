@@ -85,7 +85,7 @@ struct WorkScheduleBar:View {
                                 Text(verbatim:job.prompt).lineLimit(1).frame(maxWidth:150)
                                 Text(status(job)).foregroundStyle(.secondary)
                             }.font(.callout).padding(.horizontal,10).padding(.vertical,6)
-                                .background(.quaternary,in:Capsule())
+                                .background(Aizuri.well, in: .rect(cornerRadius: Aizuri.smallRadius))
                         }.buttonStyle(.plain).disabled(job.running).help(job.prompt)
                     }
                 }

@@ -75,7 +75,7 @@ struct WorkPaneDeck: View {
                     BalancePanes(count:tabs.panes.count,vertical:tabs.split.vertical)
                 }
             }
-            .overlay { if split { RoundedRectangle(cornerRadius:12).stroke(tabs.current === work ? Color.indigo.opacity(0.58):.secondary.opacity(0.16)).allowsHitTesting(false) } }
+            .modifier(WorkPaneSurface(split: split, selected: tabs.current === work))
             .simultaneousGesture(TapGesture().onEnded { if split { tabs.selected = work === WorkSession.shared ? nil:work.tab } })
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: {
                 tabs.paneDrag.frames[work.tab]=$0

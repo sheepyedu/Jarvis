@@ -52,7 +52,7 @@ private struct PortraitInk {
     }
 
     func draw() {
-        let background = ink([0xb2a4e5, 0x82afd3, 0xe7b994, 0x8dc8c4, 0xefb0bc, 0xb5b7e2, 0x9db3e3, 0x88cbc6][i])
+        let background = ink([0x8FADAE, 0xABC1CA, 0xC2CCB9, 0x91B4AB, 0xD1C5AD, 0x9EB1C1, 0xACBDBC, 0xC6D3CC][i])
         wash(
             Path(CGRect(x: 0, y: 0, width: 100, height: 100)), background.opacity(0.66), background, from: 0, to: 100)
         oval(45, 22, 78, 61, .white.opacity(0.1))
@@ -76,7 +76,7 @@ private struct PortraitInk {
         case 7: oval(50, 47, 29, 25, dark)
         default: break
         }
-        let coat = ink([0x37354e, 0x405499, 0xa86d74, 0x315068, 0x424263, 0x2a6869, 0xb3564a, 0x8e65b9][i])
+        let coat = ink([0x1D3657, 0x426A7D, 0x52694F, 0x315068, 0x435772, 0x346663, 0x965D4A, 0x547E89][i])
         let shoulders = Path { p in
             p.start(10, 102)
             p.bend(14, 77, 35, 70, 50, 70)
@@ -97,7 +97,7 @@ private struct PortraitInk {
         }
         let cream = ink(0xfff1df)
         if i == 0 || i == 3 || i == 7 {
-            patch(i == 0 ? cream : i == 7 ? ink(0xf3b4ce) : ink(0x1d3448)) { p in
+            patch(i == 0 ? cream : i == 7 ? ink(0xBFCCC4) : ink(0x1d3448)) { p in
                 p.start(37, 68)
                 p.curve(50, 72, 63, 68)
                 p.edge(64, 77)
@@ -113,7 +113,7 @@ private struct PortraitInk {
                 }
             }
         } else if i == 5 || i == 1 {
-            line(ink(i == 1 ? 0x718de2 : 0x62aaa2), 6) { p in
+            line(ink(i == 1 ? 0x87A9B7 : 0x79A39A), 6) { p in
                 p.start(30, 74)
                 p.curve(50, 90, 70, 74)
             }
@@ -310,7 +310,7 @@ private struct PortraitInk {
                 p.edge(43, 34)
                 p.edge(29, 34)
             }
-            line(ink(0xfcb9bc), 3.5) { p in
+            line(ink(0xD5C39D), 3.5) { p in
                 p.start(31, 25)
                 p.edge(35, 21)
             }

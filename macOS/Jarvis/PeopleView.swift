@@ -119,11 +119,11 @@ struct PeopleView: View {
             .accessibilityIdentifier("people.group")
             if !preview, standaloneSearch == nil {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(1)
             }
             if preview {
                 if librarySample {
-                    Text(app.t("示例", "Sample")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("示例", "Sample")).font(.caption).foregroundStyle(Aizuri.secondary)
                 } else {
                     sample
                 }
@@ -138,7 +138,7 @@ struct PeopleView: View {
             } label: {
                 Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 26, height: 28)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                 .help(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
                 .accessibilityLabel(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
             if !librarySample {
@@ -180,7 +180,7 @@ struct PeopleView: View {
             HStack(spacing: 6) {
                 Text(app.t("示例", "Sample"))
                 Image(systemName: "xmark").font(.caption2.weight(.semibold))
-            }.font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            }.font(.system(size: 12, weight: .medium)).foregroundStyle(Aizuri.secondary)
                 .padding(.horizontal, 10).frame(height: 27)
 
         }.buttonStyle(.plain)
@@ -192,15 +192,15 @@ struct PeopleView: View {
         VStack(spacing: 15) {
             Image(systemName: "person.2")
                 .font(.system(size: 27, weight: .regular))
-                .frame(width: 68, height: 68).background(.primary.opacity(0.055), in: Circle())
+                .frame(width: 68, height: 68).background(Aizuri.well, in: Circle())
             Text(app.t("还没有" + group.name(false), "No " + group.name(true).lowercased() + " yet")).font(
                 .title3.weight(.semibold))
             Text(app.t("可以添加人物、导入联系人或编辑现有人物的分组。", "Add a person, import contacts or change someone’s group in Edit."))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Aizuri.secondary)
             if !store.records.contains(where: { $0.category == .people }) {
                 Button(app.t("查看关系示例", "Explore sample")) { hideSample = false }.buttonStyle(QuietPill())
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(MemoryPanel(radius: 25))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(MemoryPanel(radius: Aizuri.paneRadius))
     }
 
     var body: some View {
@@ -340,21 +340,18 @@ struct PeopleView: View {
                             MemoryAvatar(row: person, size: 42, tint: PeopleInk.graphite)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(person.personName).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                                Text(person.fields["0"] ?? person.stateName(app.english)).foregroundStyle(.secondary)
+                                Text(person.fields["0"] ?? person.stateName(app.english)).foregroundStyle(Aizuri.secondary)
                                     .lineLimit(1)
                             }
                             Spacer()
                             if person.isPrivate {
-                                Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                                Image(systemName: "lock.fill").font(.caption).foregroundStyle(Aizuri.secondary)
                             }
                             ActivityTag(activity: person.activity(counts, sample: preview))
-                            Text(person.formattedDate(app.english)).font(.subheadline).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
+                            Text(person.formattedDate(app.english)).font(.subheadline).foregroundStyle(Aizuri.secondary)
+                            Image(systemName: "chevron.right").foregroundStyle(Aizuri.caption).imageScale(.small)
                         }.padding(13).contentShape(Rectangle())
-                            .background(
-                                chosen ? Color.primary.opacity(0.055) : .clear, in: RoundedRectangle(cornerRadius: 16)
-                            )
-                            .modifier(MemoryPanel(radius: 16, selected: chosen, color: Color.secondary.opacity(0.4)))
+                            .modifier(MemoryPanel(radius: 8, selected: chosen))
                     }.buttonStyle(.plain)
                         .modifier(PersonActions(row: person, preview: preview))
                 }
@@ -381,18 +378,18 @@ private struct PeopleProfile: View {
                         .overlay(alignment: .topTrailing) {
                             Button(action: close) {
                                 Image(systemName: "xmark").frame(width: 22, height: 22)
-                                    .background(.primary.opacity(0.06), in: Circle())
+                                    .background(Aizuri.well, in: Circle())
                             }
                             .buttonStyle(.plain).help(app.t("收起详情", "Close details"))
                         }
                     Text(item.personName).font(.system(size: 19, weight: .semibold)).multilineTextAlignment(.center)
                     if !item.personSubtitle.isEmpty && item.personSubtitle != item.fields["0"] {
-                        Text(item.personSubtitle).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text(item.personSubtitle).font(.callout).foregroundStyle(Aizuri.secondary).multilineTextAlignment(.center)
                     }
                     if !preview {
                         PersonEditActions(row: item)
                     }
-                    Text(item.fields["0"] ?? item.stateName(app.english)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(item.fields["0"] ?? item.stateName(app.english)).foregroundStyle(Aizuri.secondary).lineLimit(2)
                     HStack(spacing: 6) {
                         if preview {
                             MemoryChip(title: app.t("示例资料", "Sample profile"), color: .secondary, icon: "sparkles")
@@ -409,20 +406,20 @@ private struct PeopleProfile: View {
                         ActivityTag(activity: activity)
                     }
                     Text(activity.basis(app.english))
-                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption).foregroundStyle(Aizuri.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     Divider().padding(.vertical, 4)
                     HStack {
                         Text(app.t("人物笔记", "Notes")).font(.headline)
                         Spacer()
-                        Text(item.formattedDate(app.english)).font(.caption).foregroundStyle(.secondary)
+                        Text(item.formattedDate(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                     Text(item.body.isEmpty ? app.t("暂无笔记", "No notes yet") : item.body)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(.system(size: 13)).foregroundStyle(.secondary).lineSpacing(4).lineLimit(4)
+                        .font(.system(size: 13)).foregroundStyle(Aizuri.secondary).lineSpacing(4).lineLimit(4)
                     let related = item.related(in: all)
                     HStack {
                         Text(app.t("关联记忆", "Linked memories")).font(.headline)
-                        Text(String(related.count)).foregroundStyle(.secondary)
+                        Text(String(related.count)).foregroundStyle(Aizuri.secondary)
                         Spacer()
                         if !preview {
                             Button(action: add) { Image(systemName: "plus").frame(width: 22, height: 22) }
@@ -431,7 +428,7 @@ private struct PeopleProfile: View {
                         }
                     }.padding(.top, 9)
                     if related.isEmpty {
-                        Text(app.t("暂无关联", "No links yet")).foregroundStyle(.tertiary).frame(
+                        Text(app.t("暂无关联", "No links yet")).foregroundStyle(Aizuri.caption).frame(
                             maxWidth: .infinity, alignment: .leading)
                     } else {
                         ForEach(related) { memory in
@@ -444,7 +441,7 @@ private struct PeopleProfile: View {
                                         tint: memory.category == .people ? PeopleInk.graphite : nil)
                                     Text(memory.title).lineLimit(1)
                                     Spacer()
-                                    Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Aizuri.caption)
                                 }.contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }
@@ -457,7 +454,7 @@ private struct PeopleProfile: View {
                 Text(app.t("查看详情", "View details")).frame(maxWidth: .infinity)
             }.buttonStyle(QuietPill()).controlSize(.large)
         }
-        .padding(18).modifier(MemoryPanel(radius: 24))
+        .padding(18).modifier(MemoryPanel(radius: Aizuri.paneRadius))
     }
 }
 
@@ -535,8 +532,8 @@ private struct PersonEditActions: View {
                 Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
             }.buttonStyle(QuietPill(compact:true)).font(.caption)
             Button(role: .destructive) { confirmRemoval = true } label: {
-                Image(systemName:"trash").foregroundStyle(.red).frame(width:26,height:26)
-                    .background(.red.opacity(0.08),in:Circle())
+                Image(systemName:"trash").foregroundStyle(Aizuri.danger).frame(width:26,height:26)
+                    .background(Aizuri.danger.opacity(0.08),in:.rect(cornerRadius:5))
             }.buttonStyle(.plain).help(app.t("删除人物","Delete person"))
                 .accessibilityLabel(app.t("删除人物","Delete person"))
         }.sheet(isPresented: $edit) { PersonNameEditor(row: row) }
@@ -561,7 +558,7 @@ struct PersonNameEditor: View {
         let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 16) {
             Label(app.t("重命名与分组", "Rename and group"), systemImage: "person.crop.circle").font(.title3.bold())
-            TextField(app.t("显示名称", "Display name"), text: $name).textFieldStyle(.roundedBorder)
+            TextField(app.t("显示名称", "Display name"), text: $name).insetField()
             Picker(app.t("分组", "Group"), selection: $group) {
                 ForEach(PeopleGroup.allCases) { Text($0.name(app.english)).tag($0) }
             }.pickerStyle(.segmented)
@@ -571,10 +568,10 @@ struct PersonNameEditor: View {
                     "Only your Jarvis display name changes. Old names stay searchable and contact links are preserved."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             if error {
                 Text(app.t("资料已变化或保存失败，请重新打开。", "Record changed or failed to save. Reopen it and retry."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Aizuri.warning)
             }
             HStack {
                 Spacer()

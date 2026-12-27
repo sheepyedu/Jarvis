@@ -254,11 +254,12 @@ struct StreamText: View, Equatable {
         lhs.text == rhs.text && lhs.compact == rhs.compact && lhs.english == rhs.english
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 9) {
+        VStack(alignment: .leading, spacing: compact ? 7 : 11) {
             ForEach(document.current(text)) { block in
                 WorkParagraph(block: block, english: english, preview: false, streaming: true).equatable()
             }
         }
+        .foregroundStyle(Aizuri.ink)
         .lineLimit(nil).frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.openURL, OpenURLAction { _ in .discarded })
         .onAppear { document.submit(text) }

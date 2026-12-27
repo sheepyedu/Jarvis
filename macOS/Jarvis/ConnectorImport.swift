@@ -19,7 +19,7 @@ struct ConnectorImport: View {
                 dropArea
                 if let failure {
                     Label(failure.message(app.english), systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).font(.callout).textSelection(.enabled)
+                        .foregroundStyle(Aizuri.warning).font(.callout).textSelection(.enabled)
                 }
                 if let candidate {
                     preview(candidate)
@@ -44,10 +44,10 @@ struct ConnectorImport: View {
                                         : (row.connected
                                             ? app.t("已绑定快照", "Snapshot linked") : app.t("仅指南", "Guide only"))
                                 )
-                                .foregroundStyle(.secondary)
-                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                .foregroundStyle(Aizuri.secondary)
+                                Image(systemName: "chevron.right").foregroundStyle(Aizuri.caption)
                             }.padding(.horizontal, 16).frame(height: 52).background(
-                                .quaternary.opacity(0.4), in: .rect(cornerRadius: 14))
+                                Aizuri.field, in: .rect(cornerRadius: 7))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -57,17 +57,17 @@ struct ConnectorImport: View {
     }
 
     private var dropArea: some View {
-        let face = RoundedRectangle(cornerRadius: 23, style: .continuous)
+        let face = RoundedRectangle(cornerRadius: Aizuri.paneRadius, style: .continuous)
         return VStack(spacing: 11) {
             ZStack {
                 ForEach([-1, 1], id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 10).fill((i > 0 ? Color.indigo : Color.cyan).opacity(0.17))
+                    RoundedRectangle(cornerRadius: 5).fill(i > 0 ? Aizuri.celadon : Aizuri.pale)
                         .frame(width: 43, height: 48).rotationEffect(.degrees(Double(i) * 23)).offset(
                             x: CGFloat(i) * 17, y: 3)
                 }
                 Image(systemName: "square.and.arrow.down")
-                    .font(.system(size: 26, weight: .medium)).foregroundStyle(.primary.opacity(0.82))
-                    .frame(width: 51, height: 55).glassEffect(.regular, in: .rect(cornerRadius: 14))
+                    .font(.system(size: 26, weight: .medium)).foregroundStyle(Aizuri.washi)
+                    .frame(width: 51, height: 55).background(Aizuri.indigo, in: .rect(cornerRadius: 7))
             }.padding(.bottom, 6)
             Text(target ? app.t("松开以预览", "Drop to preview") : app.t("导入连接器", "Import a connector"))
                 .font(.system(size: 21, weight: .semibold))
@@ -77,20 +77,16 @@ struct ConnectorImport: View {
                     "Drop a .md, .json or compatible legacy .zip. For website kits, unzip first and choose connector.json."
                 )
             )
-            .foregroundStyle(.secondary).font(.callout).multilineTextAlignment(.center)
+            .foregroundStyle(Aizuri.secondary).font(.callout).multilineTextAlignment(.center)
             HStack(spacing: 12) {
                 Button(app.t("选择文件", "Choose file"), action: choose).buttonStyle(ConnectorPrimary())
                 Button(app.t("保存模板", "Save template"), action: template).buttonStyle(QuietPill(compact: true))
             }.controlSize(.large).padding(.top, 7)
         }.frame(maxWidth: .infinity).padding(30)
-            .background(
-                LinearGradient(
-                    colors: [.indigo.opacity(target ? 0.18 : 0.078), .cyan.opacity(0.034)], startPoint: .topLeading,
-                    endPoint: .bottomTrailing), in: face
-            )
+            .background(target ? Aizuri.selected : Aizuri.well, in: face)
             .overlay(
                 face.strokeBorder(
-                    target ? app.accent : .primary.opacity(0.18),
+                    target ? app.accent : Aizuri.outline,
                     style: StrokeStyle(lineWidth: target ? 1.8 : 1, dash: [6, 5]))
             )
             .contentShape(face)
@@ -175,7 +171,7 @@ struct ConnectorImport: View {
                 }.buttonStyle(ConnectorPrimary())
             }
             SourceWarning()
-            Text(detail).foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            Text(detail).foregroundStyle(Aizuri.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             if let guide = item.wechatPackage?.guide(app.english ? "en-human.md" : "zh-Hans-human.md") {
                 DisclosureGroup(app.t("核对范围与指南", "Review scope and guide")) {
                     Text(verbatim: guide).font(.callout).textSelection(.enabled)
@@ -191,7 +187,7 @@ struct ConnectorImport: View {
                     .font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-        }.padding(18).background(.quaternary.opacity(0.42), in: .rect(cornerRadius: 17))
+        }.padding(18).printSurface(Aizuri.field)
     }
 
     private func choose() {
@@ -279,7 +275,7 @@ struct LocalConnectorPanel: View {
                 ConnectorLogo(id: item.id, size: 43)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {Text(verbatim: source.name).font(.title2.bold()).lineLimit(1);ThirdPartyMark()}
-                    Text(verbatim: source.scope).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: source.scope).foregroundStyle(Aizuri.secondary).lineLimit(1)
                 }
                 Spacer()
                 if item.connected {
@@ -300,7 +296,7 @@ struct LocalConnectorPanel: View {
             }
             SourceWarning()
             if item.connected {
-                TimingControl(hub:hub,item:item).padding(12).background(.quaternary.opacity(0.5),in:RoundedRectangle(cornerRadius:12))
+                TimingControl(hub:hub,item:item).padding(12).printSurface(Aizuri.well, radius: 8)
             }
             Picker("", selection: $tab) {
                 Text(app.t("用户指南", "User guide")).tag(0)
@@ -312,7 +308,7 @@ struct LocalConnectorPanel: View {
                     URL(fileURLWithPath: path).lastPathComponent + "  ·  " + (source.synced?.formatted() ?? "—"),
                     systemImage: "doc"
                 )
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(path)
+                .font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1).truncationMode(.middle).help(path)
             }
             if tab == 2 && !loaded {
                 ContentUnavailableView(
@@ -328,7 +324,7 @@ struct LocalConnectorPanel: View {
                             ForEach(rows.indices, id: \.self) { idx in
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: rows[idx].title).font(.headline)
-                                    Text(verbatim: rows[idx].summary).foregroundStyle(.secondary)
+                                    Text(verbatim: rows[idx].summary).foregroundStyle(Aizuri.secondary)
                                 }
                                 Divider()
                             }
@@ -336,7 +332,7 @@ struct LocalConnectorPanel: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 }
             }
-            if let failure { Text(failure.message(app.english)).foregroundStyle(.orange) }
+            if let failure { Text(failure.message(app.english)).foregroundStyle(Aizuri.warning) }
             Divider()
             HStack {
                 Button(app.t("移除", "Remove"), role: .destructive) { removing = true }.buttonStyle(.plain)
@@ -359,7 +355,7 @@ struct LocalConnectorPanel: View {
                     }
                 }
             }
-        }.padding(24).sheetBounds(width: 600, height: 486).sheetTint(.teal)
+        }.padding(24).sheetBounds(width: 600, height: 486).sheetTint(Aizuri.jade)
             .alert(app.t("移除这个连接器？", "Remove this connector?"), isPresented: $removing) {
                 Button(app.t("取消", "Cancel"), role: .cancel) {}
                 Button(app.t("移除", "Remove"), role: .destructive) {
@@ -401,15 +397,4 @@ struct LocalConnectorPanel: View {
     }
 }
 
-struct ConnectorPrimary: ButtonStyle {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 15).frame(height: 31)
-            .foregroundStyle(scheme == .dark ? Color(white: 0.1) : .white)
-            .background(.primary.opacity(configuration.isPressed ? 0.7 : 0.92), in: Capsule())
-            .contentShape(Capsule())
-            .opacity(enabled ? 1 : 0.5)
-    }
-}
+typealias ConnectorPrimary = SheetPrimary

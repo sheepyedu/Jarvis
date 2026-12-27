@@ -98,6 +98,6 @@ struct WorkGoalBar:View {
             }
             Button {work.startGoal("clear",english:en)} label:{Image(systemName:"xmark")}
                 .help(en ? "Clear goal":"移除目标").disabled(work.active && !running)
-        }.buttonStyle(.borderless).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
+        }.buttonStyle(.borderless).padding(10).printSurface(Aizuri.well, radius: 8)
     }
 }

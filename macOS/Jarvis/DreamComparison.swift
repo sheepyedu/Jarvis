@@ -99,22 +99,19 @@ struct DreamComparison: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: "rectangle.split.2x1").font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white).frame(width: 40, height: 40)
-                    .background(
-                        LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    )
+                    .foregroundStyle(Aizuri.onAction).frame(width: 40, height: 40)
+                    .background(Aizuri.action, in: .rect(cornerRadius: 7))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(t("首次追溯对比", "First review comparison"))
-                        .font(.system(size: 21, weight: .semibold, design: .rounded)).accessibilityAddTraits(
+                        .font(.system(size: 21, weight: .semibold)).accessibilityAddTraits(
                             .isHeader)
                     Text(t("回放验收", "Replay") + "  ·  " + DreamHistory.stamp(day))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer()
                 Label(t("本机只读快照", "Read-only local snapshot"), systemImage: "lock")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
                 Button(t("完成", "Done")) { dismiss() }
                     .buttonStyle(QuietPill(compact: true)).keyboardShortcut(.defaultAction)
             }
@@ -130,7 +127,7 @@ struct DreamComparison: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(22).frame(width: 824, height: 566).sheetTint(.indigo)
+        .padding(22).frame(width: 824, height: 566).sheetTint(Aizuri.accent)
         .task(id: url) {
             let file = url
             data = nil
@@ -151,9 +148,8 @@ struct DreamComparisonPanel: View {
     @State var length = 30
     @State var category: MemoryCategory? = .people
     @State private var query = ""
-    @Environment(\.colorScheme) private var scheme
-    private let shortInk = Color.blue
-    private let longInk = Color.indigo
+    private let shortInk = Aizuri.jade
+    private let longInk = Aizuri.lake
     private var ink: Color { length == 7 ? shortInk : longInk }
     private var run: DreamComparisonData.Run { length == 7 ? data.short : data.long }
     private func t(_ zh: String, _ en: String) -> String { english ? en : zh }
@@ -177,13 +173,13 @@ struct DreamComparisonPanel: View {
                     "未整理的事件只在本地建了索引。实际用量请查看 Codex 账户。",
                     "Unprocessed events remain indexed locally. Check Codex for actual usage."
                 )
-            ).font(.caption).foregroundStyle(.secondary)
+            ).font(.caption).foregroundStyle(Aizuri.secondary)
         }
     }
 
     private func summary(_ report: DreamComparisonData.Run, color: Color) -> some View {
         let selected = length == report.days
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Aizuri.radius, style: .continuous)
         return Button {
             length = report.days
         } label: {
@@ -192,10 +188,10 @@ struct DreamComparisonPanel: View {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16, weight: .medium)).foregroundStyle(selected ? color : Color.secondary)
                         .accessibilityHidden(true)
-                    Text(days(report.days)).font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text(days(report.days)).font(.system(size: 17, weight: .semibold))
                     Spacer(minLength: 2)
                     if let period = report.period(english: english) {
-                        Text(verbatim: period).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: period).font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(1)
                     }
                 }
                 HStack(spacing: 2) {
@@ -207,15 +203,7 @@ struct DreamComparisonPanel: View {
                 }
             }
             .padding(14)
-            .background(
-                LinearGradient(
-                    colors: [color.opacity(selected ? 0.15 : 0.06), color.opacity(selected ? 0.045 : 0.012)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape
-            )
-            .overlay(
-                shape.strokeBorder(
-                    selected ? color.opacity(0.82) : .primary.opacity(0.1), lineWidth: selected ? 1.4 : 1)
-            )
+            .printSurface(selected ? Aizuri.well : Aizuri.field, edge: selected ? color : Aizuri.rule)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -225,10 +213,10 @@ struct DreamComparisonPanel: View {
 
     private func metric(_ n: Int, _ label: String, alert: Bool = false) -> some View {
         VStack(spacing: 3) {
-            Text(verbatim: String(n)).font(.system(size: 17, weight: .semibold, design: .rounded))
+            Text(verbatim: String(n)).font(.system(size: 17, weight: .semibold))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
-                .foregroundStyle(alert ? (scheme == .dark ? Color.orange : Color.brown) : Color.primary)
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                .foregroundStyle(alert ? Aizuri.warning : Aizuri.ink)
+            Text(label).font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1).minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity)
     }
@@ -240,7 +228,7 @@ struct DreamComparisonPanel: View {
                 Spacer()
                 Text(days(7)).frame(width: 44)
                 Text(days(30)).frame(width: 46)
-            }.font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 10).frame(height: 28)
+            }.font(.caption.weight(.medium)).foregroundStyle(Aizuri.secondary).padding(.horizontal, 10).frame(height: 28)
             ForEach(MemoryCategory.allCases) { type in group(type) }
             Divider().padding(.vertical, 3)
             group(nil)
@@ -275,10 +263,10 @@ struct DreamComparisonPanel: View {
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Text(title(category)).font(.headline)
-                Text(days(length) + "  ·  " + String(rows.count)).font(.callout).foregroundStyle(.secondary)
+                Text(days(length) + "  ·  " + String(rows.count)).font(.callout).foregroundStyle(Aizuri.secondary)
                 Spacer()
                 HStack(spacing: 7) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
                     TextField(t("搜索本类内容", "Search this category"), text: $query).textFieldStyle(.plain)
                     if !query.isEmpty {
                         Button {
@@ -286,7 +274,7 @@ struct DreamComparisonPanel: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                         }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                         .accessibilityLabel(t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 11).frame(width: 205, height: 30).background(
@@ -313,17 +301,17 @@ struct DreamComparisonPanel: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 if row.isPrivate {
-                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Aizuri.secondary)
                         .accessibilityLabel(t("私密", "Private"))
                 }
                 Text(verbatim: row.title).font(.system(size: 14, weight: .semibold))
             }
             if !row.body.isEmpty {
-                Text(verbatim: row.body).lineSpacing(3).foregroundStyle(.secondary)
+                Text(verbatim: row.body).lineSpacing(3).foregroundStyle(Aizuri.secondary)
             }
         }
         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .printSurface(Aizuri.field, radius: 8)
     }
 }

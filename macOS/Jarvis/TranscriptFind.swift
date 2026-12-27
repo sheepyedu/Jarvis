@@ -96,8 +96,8 @@ private struct TranscriptFindRow: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if row == current {
-                RoundedRectangle(cornerRadius: 12).fill(.orange.opacity(0.085))
-                    .stroke(.orange.opacity(0.8),lineWidth:1.25).padding(-3)
+                RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.08))
+                    .stroke(.tint.opacity(0.8),lineWidth:1.25).padding(-3)
                     .allowsHitTesting(false)
             }
         }
@@ -216,7 +216,7 @@ struct TranscriptFindPanel: ViewModifier {
         let left = text.substring(with:NSRange(location:context.location,length:hit.range.location-context.location))
         let right = text.substring(with:NSRange(location:NSMaxRange(hit.range),length:NSMaxRange(context)-NSMaxRange(hit.range)))
         let match = text.substring(with:hit.range)
-        return Text("\(Text(verbatim:left))\(Text(verbatim:match).bold().foregroundColor(.orange))\(Text(verbatim:right))")
+        return Text("\(Text(verbatim:left))\(Text(verbatim:match).bold().underline())\(Text(verbatim:right))")
     }
     private var bar: some View {
         VStack(alignment:.leading,spacing:7) {
@@ -245,8 +245,7 @@ struct TranscriptFindPanel: ViewModifier {
                 excerpt(hit).font(.callout).lineLimit(1).truncationMode(.middle)
             }
         }.buttonStyle(.plain).padding(11).frame(maxWidth:350)
-            .background(.regularMaterial,in:.rect(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(.quaternary))
-            .shadow(color:.black.opacity(0.12),radius:6,y:3)
+            .background(.background,in:.rect(cornerRadius:8))
+            .overlay(RoundedRectangle(cornerRadius:8).strokeBorder(.tint.opacity(0.5)).allowsHitTesting(false))
     }
 }

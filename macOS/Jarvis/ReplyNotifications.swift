@@ -120,7 +120,7 @@ struct ReplyDot: View {
     var work: UUID? = nil
     var body: some View {
         if inbox.unread(home: home, work: work) {
-            Circle().fill(.blue).frame(width: 8, height: 8)
+            Circle().fill(Aizuri.lake).frame(width: 8, height: 8)
                 .accessibilityLabel(app.t("有未读回复", "Unread reply"))
         }
     }

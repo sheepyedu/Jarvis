@@ -158,7 +158,7 @@ struct ConnectorAIView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                SheetHeading(t("智能体接入","Agent setup"), "sparkles", tone: .indigo)
+                SheetHeading(t("智能体接入","Agent setup"), "sparkles", tone: Aizuri.accent)
                 Spacer()
                 Button(t("完成","Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -176,7 +176,7 @@ struct ConnectorAIView: View {
                 }
             }.pickerStyle(.segmented)
             Text(t("仅影响 Jarvis 未指定执行端的 CLI 派发。已有会话和 Dreaming 保持原设置。","Applies to new CLI tasks from Jarvis when no agent is specified. Existing chats and Dreaming keep their settings."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Aizuri.secondary)
             Divider()
             WorkDiscoveryRows()
             Divider()
@@ -185,19 +185,19 @@ struct ConnectorAIView: View {
                 ConnectorAI.enabled
                     ? t("当前使用已保存的 API 配置", "Using a saved API profile")
                     : t("当前使用 Codex 本机登录", "Using local Codex login")
-            ).foregroundStyle(.secondary)
+            ).foregroundStyle(Aizuri.secondary)
             Text(
                 t(
                     "两种方式均需 Codex CLI。Work 继续使用各客户端自己的登录。",
                     "Both modes require Codex CLI. Work keeps its own sign-ins.")
-            ).font(.callout).foregroundStyle(.secondary)
+            ).font(.callout).foregroundStyle(Aizuri.secondary)
             Divider()
             if WorkBridge.resolve("codex") == nil || !fallbackCLI.isEmpty {
                 VStack(alignment:.leading, spacing:6) {
                     if WorkBridge.resolve("codex") == nil {
                         Text(t("未找到 Codex CLI。请先安装，或选择本机已有的可执行文件。仅填写 API Key 无法运行首页和 Dreaming。",
                                "Codex CLI wasn’t found. Install it or select a local executable. Home and Dreaming need it even with an API key."))
-                            .fixedSize(horizontal:false, vertical:true).foregroundStyle(.orange)
+                            .fixedSize(horizontal:false, vertical:true).foregroundStyle(Aizuri.warning)
                     }
                     HStack {
                         Button(t("选择 Codex CLI…","Choose Codex CLI…")) { chooseCLI() }
@@ -215,17 +215,17 @@ struct ConnectorAIView: View {
             Grid(alignment: .leading, verticalSpacing: 9) {
                 GridRow {
                     Text("Base URL")
-                    TextField("https://api.openai.com/v1", text: $url)
+                    TextField("https://api.openai.com/v1", text: $url).insetField()
                 }
                 GridRow {
                     Text("Model ID")
-                    TextField("Model ID", text: $model)
+                    TextField("Model ID", text: $model).insetField()
                 }
                 GridRow {
                     Text("API Key")
-                    SecureField(t("更改时须重新填写", "Required for changes"), text: $key)
+                    SecureField(t("更改时须重新填写", "Required for changes"), text: $key).insetField()
                 }
-            }.textFieldStyle(.roundedBorder)
+            }
             Text(
                 t(
                     "测试会向所填地址发送一条简短请求，可能计费。启用后，首页和自动整理会将所需的个人资料与工具结果发给该服务商。密钥保存在本机钥匙串。",
@@ -249,7 +249,7 @@ struct ConnectorAIView: View {
             }
             }.padding(.trailing,8)
             }
-        }.padding(24).sheetBounds(width: 590, height: 598).sheetTint(.indigo).disabled(busy).interactiveDismissDisabled(busy)
+        }.padding(24).sheetBounds(width: 590, height: 598).sheetTint(Aizuri.accent).disabled(busy).interactiveDismissDisabled(busy)
             .onChange(of: [url, model, key]) { _, _ in
                 tested = false
                 approved = false

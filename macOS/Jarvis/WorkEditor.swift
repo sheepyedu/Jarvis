@@ -13,7 +13,7 @@ import SwiftUI
         let origin = textContainerOrigin
         (hint as NSString).draw(in: NSRect(origin: origin, size: NSSize(
             width: max(0, bounds.width - 2 * origin.x), height: bounds.height - origin.y)),
-            withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.placeholderTextColor])
+            withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor(Aizuri.caption)])
     }
     // A long streaming reply can invalidate the SwiftUI host many times
     // without changing the draft. Never retain draft text in this cache.
@@ -257,8 +257,8 @@ private struct WorkEditorField: NSViewRepresentable {
         v.isAutomaticTextReplacementEnabled = false
         v.isAutomaticSpellingCorrectionEnabled = false
         v.drawsBackground = false
-        v.textColor = .labelColor
-        v.insertionPointColor = .labelColor
+        v.textColor = NSColor(Aizuri.ink)
+        v.insertionPointColor = NSColor(Aizuri.accent)
         v.font = cli ? .monospacedSystemFont(ofSize: 14, weight: .regular) : .systemFont(ofSize: 15)
         v.isVerticallyResizable = true
         v.isHorizontallyResizable = false
@@ -433,7 +433,7 @@ struct WorkEditor: View {
                         work.requestFocus()
                     } label: {
                         Text(name).font(.callout.weight(.medium)).padding(.horizontal, 7).frame(height: 22)
-                            .background(.primary.opacity(category == tab ? 0.08 : 0), in: .rect(cornerRadius: 7))
+                            .background(category == tab ? Aizuri.selected : Color.clear, in: .rect(cornerRadius: Aizuri.smallRadius))
                     }.buttonStyle(.plain).foregroundStyle(category == tab ? Color.primary : .secondary)
                         .accessibilityIdentifier("chat.group." + String(tab))
                 }
@@ -463,7 +463,7 @@ struct WorkEditor: View {
                                         Image(systemName: "return").foregroundStyle(.secondary).font(.caption)
                                     }
                                 }.padding(.horizontal, 10).frame(height: 46).background(
-                                    .primary.opacity(index == choice ? 0.105 : index == hover ? 0.05 : 0),
+                                    index == choice ? Aizuri.selected : index == hover ? Aizuri.well : Color.clear,
                                     in: .rect(cornerRadius: 9)
                                 ).contentShape(Rectangle())
                             }.buttonStyle(.plain).onHover { over in
@@ -482,9 +482,7 @@ struct WorkEditor: View {
             if rows.isEmpty {
                 Text(en ? "No matching skills" : "当前客户端暂无匹配的技能").font(.caption).foregroundStyle(.secondary)
             }
-        }.padding(9).background(.regularMaterial, in: .rect(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.primary.opacity(0.11))).shadow(
-                color: .black.opacity(0.10), radius: 12, y: 5)
+        }.padding(9).printSurface(edge: Aizuri.outline)
     }
 
     private func keyboard(_ key: UInt16) -> Bool {
@@ -546,7 +544,7 @@ struct WorkEditor: View {
                                         maxWidth: .infinity, alignment: .leading
                                     )
                                     .padding(5).background(
-                                        index == choice ? Color.indigo.opacity(0.11) : .clear,
+                                        index == choice ? Aizuri.selected : .clear,
                                         in: .rect(cornerRadius: 7))
                                 }.buttonStyle(.plain).id(index)
                             }
@@ -608,7 +606,7 @@ struct WorkEditor: View {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
             }
             .buttonStyle(.plain).accessibilityLabel(en ? "Remove" : "移除")
-        }.font(.callout).padding(7).background(.primary.opacity(0.055), in: .rect(cornerRadius: 10)).help(file.path)
+        }.font(.callout).padding(7).background(Aizuri.well, in: .rect(cornerRadius: 6)).help(file.path)
     }
 }
 

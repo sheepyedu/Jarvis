@@ -5,36 +5,29 @@ struct MemorySearch: View {
     var hint: String
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
             TextField(hint, text: $text).textFieldStyle(.plain)
             if !text.isEmpty {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 12).frame(height: 32)
-        .background(.quaternary.opacity(0.55), in: Capsule())
-        .overlay(Capsule().stroke(.primary.opacity(0.045)))
+        .printSurface(Aizuri.field, radius: 7)
     }
 }
 
 struct MemoryPanel: ViewModifier {
-    @Environment(\.colorScheme) var scheme
-    var radius: CGFloat = 20
+    var radius: CGFloat = Aizuri.radius
     var selected = false
-    var color = Color.clear
+    var color = Aizuri.accent
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
-            .background(.regularMaterial, in: shape)
-            .background(Color.white.opacity(scheme == .dark ? 0.03 : 0.65), in: shape)
-            .background(color.opacity(selected ? 0.3 : 0), in: shape)
-            .overlay(shape.stroke(selected ? color.opacity(0.5) : Color.primary.opacity(0.065), lineWidth: 1))
-            .shadow(color: Color.black.opacity(selected ? 0.055 : 0.023), radius: 6, x: 0, y: 3)
+        content.printSurface(selected ? Aizuri.well : Aizuri.field, radius: radius,
+                             edge: selected ? color : Aizuri.rule)
     }
 }
 
@@ -45,12 +38,7 @@ struct MemoryAvatar: View {
     var color: Color {
         if let tint { return tint }
         if row.category != .people { return row.category.color }
-        let palette: [Color] = [
-            Color(red: 0.47, green: 0.42, blue: 0.65), Color(red: 0.28, green: 0.55, blue: 0.52),
-            Color(red: 0.42, green: 0.54, blue: 0.65), Color(red: 0.73, green: 0.50, blue: 0.32),
-            Color(red: 0.60, green: 0.46, blue: 0.59), Color(red: 0.37, green: 0.60, blue: 0.65),
-            Color(red: 0.73, green: 0.42, blue: 0.44), Color(red: 0.47, green: 0.57, blue: 0.39),
-        ]
+        let palette = [Aizuri.slate, Aizuri.jade, Aizuri.lake, Aizuri.accent, Aizuri.moss, Aizuri.secondary]
         let index = Int(row.id.uuid.15) % palette.count
         return palette[index]
     }
@@ -58,14 +46,12 @@ struct MemoryAvatar: View {
         ZStack {
             if row.hasPortrait {
                 PersonPortrait(row: row, diameter: size)
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.10), lineWidth: 0.8))
+                    .overlay(Circle().strokeBorder(Aizuri.outline, lineWidth: 0.8))
             } else if row.category == .people {
-                Circle().fill(color.gradient)
-                Circle().stroke(.white.opacity(0.3), lineWidth: 1)
-                PersonNameLabel(row: row, diameter: size).foregroundStyle(.white)
+                Circle().fill(color)
+                PersonNameLabel(row: row, diameter: size).foregroundStyle(Aizuri.onAction)
             } else {
                 MemoryMotif(type: row.category).frame(width: size, height: size)
-                    .shadow(color: row.category.illustrationTint.opacity(0.14), radius: 2, y: 2)
             }
         }.frame(width: size, height: size)
     }
@@ -73,7 +59,7 @@ struct MemoryAvatar: View {
 
 struct MemoryChip: View {
     var title: String
-    var color: Color = .secondary
+    var color: Color = Aizuri.secondary
     var icon: String? = nil
     var body: some View {
         HStack(spacing: 4) {
@@ -81,7 +67,7 @@ struct MemoryChip: View {
             Text(title).lineLimit(1)
         }
         .font(.system(size: 11.5, weight: .medium)).foregroundStyle(color)
-        .padding(.horizontal, 9).padding(.vertical, 4).background(color.opacity(0.105), in: Capsule())
+        .padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.095), in: .rect(cornerRadius: 4))
     }
 }
 
@@ -186,6 +172,7 @@ struct MemoryView: View {
                     VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
                         MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
                             .environmentObject(app).environmentObject(store)
+                            .foregroundStyle(Aizuri.ink).tint(app.accent)
                             .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
                             .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
                             .accessibilityHidden(!front)
@@ -488,10 +475,10 @@ private struct MemoryPage: View {
                         : (category?.name(app.english) ?? app.t("记忆更新", "Memory updates"))
                 ).font(
                     .system(size: 17, weight: .semibold))
-                Text(String(results.count)).foregroundStyle(.secondary).monospacedDigit()
+                Text(String(results.count)).foregroundStyle(Aizuri.secondary).monospacedDigit()
                 if category == nil, let days = DreamRuntime.shared.history.baselineDays {
                     MemoryChip(
-                        title: app.t("时间线 \(days) 天", "\(days)-day timeline"), color: .indigo,
+                        title: app.t("时间线 \(days) 天", "\(days)-day timeline"), color: Aizuri.accent,
                         icon: "clock.arrow.circlepath")
                 }
                 if category != nil {
@@ -499,7 +486,7 @@ private struct MemoryPage: View {
                         reset()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
                         .accessibilityLabel(app.t("清除分类", "Clear category"))
                 }
             }
@@ -598,7 +585,7 @@ private struct MemoryPage: View {
             Text(copy.0)
                 .font(.system(size: 20, weight: .semibold))
             Text(copy.1)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Aizuri.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 9)
@@ -646,19 +633,19 @@ private struct TopicFilters: View {
                     } label: {
                         HStack(spacing: 6) {
                             Text(title(state)).font(.system(size: 13, weight: current ? .semibold : .regular))
-                            Text(String(count(state))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(String(count(state))).font(.caption).monospacedDigit()
+                                .foregroundStyle(current ? Aizuri.onAction : Aizuri.secondary)
                         }
                         .padding(.horizontal, 11).frame(height: 29)
-                        .foregroundStyle(current ? Color.primary : Color.secondary)
-                        .background(type.illustrationTint.opacity(current ? 0.16 : 0), in: Capsule())
+                        .foregroundStyle(current ? Aizuri.onAction : Aizuri.secondary)
+                        .background(current ? Aizuri.action : Color.clear, in: .rect(cornerRadius: 5))
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(current ? .isSelected : [])
                 }
             }
-            .padding(3).background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.06))).fixedSize()
+            .padding(3).printSurface(Aizuri.field, radius: 7).fixedSize()
             Menu {
                 ForEach(choices, id: \.self) { state in
                     Button {
@@ -672,7 +659,7 @@ private struct TopicFilters: View {
                 Text(title(selection) + "  " + String(count(selection)))
             }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
                 .padding(.horizontal, 11).frame(height: 30)
-                .background(type.illustrationTint.opacity(0.13), in: Capsule())
+                .printSurface(Aizuri.well, radius: 6)
         }
     }
 }
@@ -680,7 +667,6 @@ private struct TopicFilters: View {
 struct MemoryTile: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.accessibilityReduceMotion) var reduce
-    @Environment(\.colorScheme) private var scheme
     let item: MemoryRecord
     let grid: Bool
     let links: Int
@@ -690,9 +676,7 @@ struct MemoryTile: View {
     @State private var hovered = false
     private var accent: Color {
         if item.category == .projects { return item.topicInk }
-        guard focused else { return item.category.color }
-        let tint = item.category.illustrationTint
-        return scheme == .dark ? tint.mix(with: .white, by: 0.24) : tint.mix(with: .black, by: 0.29)
+        return item.category.color
     }
     private var stateLabel: some View {
         MemoryChip(
@@ -716,7 +700,7 @@ struct MemoryTile: View {
         HStack(spacing: 6) {
             Image(systemName: context.icon)
             Text(context.text).lineLimit(1)
-        }.font(.subheadline).foregroundStyle(.secondary)
+        }.font(.subheadline).foregroundStyle(Aizuri.secondary)
     }
     var body: some View {
         let showsChat = focused && !grid && (item.category == .projects || item.category == .tasks)
@@ -729,7 +713,7 @@ struct MemoryTile: View {
                             if let context {
                                 caption(context)
                             } else {
-                                Text(item.category.name(app.english)).foregroundStyle(.secondary).font(.subheadline)
+                                Text(item.category.name(app.english)).foregroundStyle(Aizuri.secondary).font(.subheadline)
                             }
                             Spacer()
                             flags
@@ -737,7 +721,7 @@ struct MemoryTile: View {
                         Text(item.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                         Text(item.previewText.isEmpty ? item.stateName(app.english) : item.previewText)
                             .lineLimit(2, reservesSpace: true).lineSpacing(3).multilineTextAlignment(.leading)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Aizuri.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Spacer(minLength: 0)
                         HStack(spacing: 9) {
@@ -745,7 +729,7 @@ struct MemoryTile: View {
                             Spacer()
                             if links > 0 { Label(String(links), systemImage: "link") }
                             Text(item.formattedDate(app.english))
-                        }.font(.caption).foregroundStyle(.secondary)
+                        }.font(.caption).foregroundStyle(Aizuri.secondary)
                     }.frame(maxWidth: .infinity, minHeight: 146, maxHeight: 146, alignment: .topLeading)
                 } else {
                     HStack(spacing: 14) {
@@ -753,7 +737,7 @@ struct MemoryTile: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                             Text(item.previewText.isEmpty ? item.category.name(app.english) : item.previewText)
-                                .lineLimit(1).foregroundStyle(.secondary)
+                                .lineLimit(1).foregroundStyle(Aizuri.secondary)
                             if let context { caption(context) }
                         }
                         Spacer()
@@ -763,13 +747,13 @@ struct MemoryTile: View {
                             TopicRankBadge(rank: item.topicRank)
                         }
                         stateLabel
-                        Text(item.formattedDate(app.english)).foregroundStyle(.secondary).frame(
+                        Text(item.formattedDate(app.english)).foregroundStyle(Aizuri.secondary).frame(
                             width: 64, alignment: .trailing)
                     }
                 }
             }.padding(.trailing, showsChat ? 34 : 0)
                 .padding(grid ? 16 : 13)
-                .modifier(MemoryPanel(radius: grid ? 19 : 15, selected: hovered, color: accent))
+                .modifier(MemoryPanel(radius: grid ? 10 : 7, selected: hovered, color: accent))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -781,7 +765,7 @@ struct MemoryTile: View {
         }
     }
     @ViewBuilder var flags: some View {
-        if item.isPrivate { Image(systemName: "lock.fill").foregroundStyle(.secondary).imageScale(.small) }
+        if item.isPrivate { Image(systemName: "lock.fill").foregroundStyle(Aizuri.secondary).imageScale(.small) }
         if item.pinned {
             Image(systemName: "pin.fill").foregroundStyle(app.accent).imageScale(.small).rotationEffect(.degrees(30))
         }
@@ -817,13 +801,12 @@ private struct OverviewTile: View {
     let count: Int
     let active, english: Bool
     let choose: () -> Void
-    @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var app: JarvisStore
     @State private var over = false
     var body: some View {
         let title = app.t("总览", "Overview")
         let color = app.accent
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: english ? 4 : 7) {
@@ -833,8 +816,8 @@ private struct OverviewTile: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.system(size: english ? 12.5 : 14, weight: .semibold)).lineLimit(1)
                             .minimumScaleFactor(0.8)
-                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
-                            .monospacedDigit().foregroundStyle(.secondary)
+                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .monospacedDigit().foregroundStyle(Aizuri.secondary)
                     }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
@@ -846,11 +829,7 @@ private struct OverviewTile: View {
                 }.padding(.horizontal, 13).frame(height: 25).padding(.bottom, 5)
             }.frame(maxWidth: .infinity).contentShape(shape)
         }.buttonStyle(.plain)
-            .background(shape.fill(color.opacity(active ? 0.13 : (over ? 0.09 : 0.035))))
-            .overlay(
-                shape.strokeBorder(
-                    active ? color.opacity(0.75) : Color.primary.opacity(0.1), lineWidth: active ? 1.4 : 1)
-            )
+            .printSurface(active ? Aizuri.selected : over ? Aizuri.well : Aizuri.field, radius: 8, focused: active)
             .onHover { over = $0 }
             .accessibilityIdentifier("memory.overview").accessibilityLabel(title).accessibilityValue(String(count))
             .accessibilityAddTraits(active ? .isSelected : [])
@@ -864,13 +843,11 @@ private struct CategoryTile: View {
     let active, pinned, english: Bool
     let choose, pin: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
     @State private var over = false
     @State private var pinOver = false
     var body: some View {
         let tone = type.illustrationTint
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
-        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         let pinLabel =
             english
             ? (pinned ? "Remove \(type.name(true)) from sidebar" : "Add \(type.name(true)) to sidebar")
@@ -886,7 +863,7 @@ private struct CategoryTile: View {
                                 ForEach(Array(portraits.enumerated()), id: \.element.id) { i, person in
                                     PersonPortrait(row: person, diameter: portraits.count == 1 ? 30 : 24)
                                         .overlay(
-                                            Circle().strokeBorder((dark ? Color(white: 0.19) : .white), lineWidth: 1)
+                                            Circle().strokeBorder(Aizuri.field, lineWidth: 1)
                                         )
                                         .offset(
                                             x: portraits.count == 1 ? 0 : i == 0 ? 5 : -5,
@@ -896,13 +873,12 @@ private struct CategoryTile: View {
                         }
                     }
                     .frame(width: english ? 25 : 31, height: 33)
-                    .shadow(color: tone.opacity(active || over ? 0.24 : 0.1), radius: 3, y: 2)
                     .scaleEffect(over && !reduce ? 1.06 : 1)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(type.name(english)).font(.system(size: english ? 12.5 : 14, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.77)
-                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
-                            .monospacedDigit().foregroundStyle(.secondary)
+                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .monospacedDigit().foregroundStyle(Aizuri.secondary)
                     }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
@@ -919,10 +895,10 @@ private struct CategoryTile: View {
                     Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
                     Image(systemName: pinned ? "checkmark" : "plus")
                         .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(pinned ? .white : tone)
-                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(pinned ? Aizuri.onAction : tone)
+                        .contentTransition(reduce ? .identity : .symbolEffect(.replace))
                         .frame(width: 20, height: 20)
-                        .background(tone.opacity(pinned ? 1 : pinOver ? 0.26 : 0.135), in: Circle())
+                        .background(tone.opacity(pinned ? 1 : pinOver ? 0.26 : 0.12), in: .rect(cornerRadius: 5))
                         .scaleEffect(pinOver && !reduce ? 1.12 : 1)
                     Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
                 }.frame(height: 25).padding(.horizontal, 13).padding(.bottom, 5).contentShape(Rectangle())
@@ -930,24 +906,7 @@ private struct CategoryTile: View {
                 .onHover { pinOver = $0 }
                 .help(pinLabel).accessibilityLabel(pinLabel)
         }
-        .background {
-            shape.fill(Color.white.opacity(dark ? 0.04 : 0.56))
-                .overlay(
-                    shape.fill(
-                        LinearGradient(
-                            colors: [
-                                tone.opacity(active ? 0.22 : over ? 0.145 : 0.062),
-                                tone.opacity(active ? 0.08 : 0.01),
-                            ],
-                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                )
-                .overlay(
-                    shape.strokeBorder(
-                        active ? tone.opacity(0.85) : over ? tone.opacity(0.37) : .primary.opacity(0.08),
-                        lineWidth: active ? 1.4 : 0.85)
-                )
-                .shadow(color: tone.opacity(active ? 0.12 : 0.04), radius: 6, y: 3)
-        }
+        .printSurface(active ? Aizuri.selected : over ? Aizuri.well : Aizuri.field, radius: 8, focused: active)
         .animation(reduce ? nil : .smooth(duration: 0.16), value: over)
         .animation(reduce ? nil : .smooth(duration: 0.16), value: pinOver)
         .animation(reduce ? nil : .smooth(duration: 0.20), value: pinned)

@@ -739,7 +739,7 @@ struct DesktopWorkView: View {
                               systemImage:linked ? "link.badge.plus" : "link")
                     }.disabled(session.locked || (target.indexed != nil && target.desktop == nil)).buttonStyle(.borderless).fixedSize()
                      .help(t("允许首页向此会话派发任务，直到解除绑定或退出 Jarvis。","Allow Home to send tasks here until unlinked or Jarvis exits."))
-                }.font(.caption).foregroundStyle(.secondary)
+                }.font(.caption).foregroundStyle(Aizuri.secondary)
                 thread(target)
             } else if session.lostTarget {
                 VStack(spacing:12) {
@@ -753,16 +753,16 @@ struct DesktopWorkView: View {
             draftsMenu
             if session.agent == .dsh {
                 Text(t("DSH 通过原生协议创建和续聊。已有会话沿用原权限，请选择匹配的权限后发送。","Native DSH sessions keep their original permissions. Select matching access to resume."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             } else if session.agent == .antigravity && session.nativeProtocol {
                 Text(t("使用 Antigravity 桌面会话。原应用的侧边栏可能在下次启动时才显示新对话。","Using Antigravity desktop history. Its sidebar may show new conversations after the next launch."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             } else if let provider=session.agent,!session.nativeProtocol {
                 Label(t("发送时会切换到 ","Sending switches to ") + provider.title +
                     t("，由客户端处理消息。请先保存原窗口中的草稿。"," and uses the app’s editor. Save any draft there first."),
-                    systemImage:"macwindow").font(.caption).foregroundStyle(.secondary)
+                    systemImage:"macwindow").font(.caption).foregroundStyle(Aizuri.secondary)
             }
-            if fileError { Text(t("请选择 28 KB 以内的 UTF-8 文本，消息总长不得超过 30 KB。","Choose a UTF-8 file up to 28 KB. The complete message must fit in 30 KB.")).foregroundStyle(.orange).font(.caption) }
+            if fileError { Text(t("请选择 28 KB 以内的 UTF-8 文本，消息总长不得超过 30 KB。","Choose a UTF-8 file up to 28 KB. The complete message must fit in 30 KB.")).foregroundStyle(Aizuri.warning).font(.caption) }
             composer
             footer
         }
@@ -771,10 +771,10 @@ struct DesktopWorkView: View {
             VStack(alignment:.leading,spacing:12) {
                 Text(t("选择 DSH 渠道和模型","Choose a DSH provider and model")).font(.headline)
                 Text(t("选择后返回发送。此偏好仅用于新建的 DSH 桌面会话。","Return to send after choosing. This preference applies to new DSH Desktop conversations only."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
                 if session.models.contains(where:{!DSHRuntime.explicitID($0).isEmpty}) {
                     TextField(t("搜索渠道或模型","Search providers and models"),text:$dshSearch)
-                        .textFieldStyle(.roundedBorder)
+                        .insetField()
                     List(session.models.filter {dshSearch.isEmpty || modelTitle($0).localizedCaseInsensitiveContains(dshSearch) ||
                         $0.id.localizedCaseInsensitiveContains(dshSearch)}) { model in
                         Button {
@@ -786,7 +786,7 @@ struct DesktopWorkView: View {
                         }.buttonStyle(.plain).disabled(DSHRuntime.explicitID(model).isEmpty)
                     }.frame(height:305)
                 } else if let problem=dshCatalogError {
-                    Text(problem.message(app.english)).foregroundStyle(.orange)
+                    Text(problem.message(app.english)).foregroundStyle(Aizuri.warning)
                 } else {
                     ProgressView(t("正在查找模型…","Looking for models…")).controlSize(.small)
                 }
@@ -848,7 +848,7 @@ struct DesktopWorkView: View {
                         Text(verbatim: session.target?.channel?.name ?? session.target?.name ?? t("最近对话","Recent conversations"))
                             .lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        if let item = session.target { Text(item.id.suffix(6)).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                        if let item = session.target { Text(item.id.suffix(6)).font(.caption.monospaced()).foregroundStyle(Aizuri.secondary) }
                     }
                 }.menuStyle(.borderlessButton).frame(maxWidth:.infinity,alignment:.leading).disabled(session.targets.isEmpty)
                 if session.canToggleWindow {
@@ -874,7 +874,7 @@ struct DesktopWorkView: View {
                 }.buttonStyle(.borderless).help(t("刷新可用会话","Refresh conversations"))
                 .accessibilityLabel(t("刷新可用会话","Refresh conversations"))
             }.disabled(session.locked).padding(.horizontal,14).frame(height:43)
-             .background(.primary.opacity(0.045),in:.rect(cornerRadius:13))
+             .printSurface(Aizuri.field, radius: 8)
     }
     @ViewBuilder private var draftsMenu:some View {
             if !session.otherDrafts.isEmpty {
@@ -906,15 +906,15 @@ struct DesktopWorkView: View {
                     default: Text(t("请在原窗口显示新会话，检查工作目录后重试。","Show a new chat in the current window and check the working folder."))
                     }
                     Button { session.openingError = nil } label: { Image(systemName:"xmark") }.buttonStyle(.plain)
-                }.font(.callout).foregroundStyle(.orange)
+                }.font(.callout).foregroundStyle(Aizuri.warning)
             }
             if session.historyFailed == session.selected {
                 Text(t("暂时读不到这条对话的最新记录，请点击刷新重试。","Could not update this conversation. Click Refresh to retry."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Aizuri.warning)
             }
             if session.loadingIssue {
                 Text(t("读取桌面记录失败。可以刷新重试，或选择「前台窗口」。","Could not load desktop history. Refresh or use Foreground window."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Aizuri.warning)
             }
             if session.busyElsewhere {
                 HStack {
@@ -924,7 +924,7 @@ struct DesktopWorkView: View {
             }
             if session.issue {
                 Text(t("未能确认本次操作。请检查原应用和权限，避免重复发送。","Action unconfirmed. Check the original app and permissions before retrying."))
-                    .foregroundStyle(.orange).font(.callout)
+                    .foregroundStyle(Aizuri.warning).font(.callout)
             }
     }
     @ViewBuilder private var footer:some View {
@@ -955,21 +955,21 @@ struct DesktopWorkView: View {
                     Text(t("草稿","Draft"))
                 }
                 identifier("Jarvis",address.uuidString)
-            }.font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal,12)
+            }.font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1).padding(.horizontal,12)
     }
     private var recentList:some View {
         VStack(spacing:8) {
             HStack {
                 Text(t("最近对话","Recent conversations")).font(.headline)
-                Text(String(session.targets.count)).monospacedDigit().foregroundStyle(.secondary)
+                Text(String(session.targets.count)).monospacedDigit().foregroundStyle(Aizuri.secondary)
                 Spacer()
                 TextField(t("搜索对话","Search conversations"),text:$session.filter)
-                    .textFieldStyle(.roundedBorder).frame(maxWidth:200)
+                    .insetField().frame(maxWidth:200)
             }
             if session.filtered.isEmpty {
                 Spacer(minLength:4)
                 Text(session.filter.isEmpty ? t("在下方写下第一条消息，发送时创建对话。","Write the first message below to start a conversation.") : t("没有匹配的对话","No matching conversation"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                 Spacer(minLength:4)
             } else {
                 ScrollView {
@@ -984,16 +984,16 @@ struct DesktopWorkView: View {
                                     VStack(alignment:.leading,spacing:3) {
                                         Text(verbatim:item.channel?.name ?? item.name).lineLimit(1)
                                         if let path=item.channel?.folder ?? item.indexed?.folder {
-                                            Text(path.lastPathComponent).font(.caption).foregroundStyle(.secondary)
+                                            Text(path.lastPathComponent).font(.caption).foregroundStyle(Aizuri.secondary)
                                         }
                                     }
                                     Spacer()
                                     if let when=item.channel?.updated ?? item.indexed?.updated,when != .distantPast {
-                                        Text(when,format:.dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                        Text(when,format:.dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Aizuri.secondary)
                                     }
-                                    Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                                    Image(systemName:"chevron.right").font(.caption2).foregroundStyle(Aizuri.caption)
                                 }.padding(.horizontal,12).padding(.vertical,8)
-                                    .background(.primary.opacity(0.035),in:.rect(cornerRadius:9)).contentShape(Rectangle())
+                                    .background(Aizuri.well,in:.rect(cornerRadius:6)).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityIdentifier("desktop.recent."+item.id)
                         }
                     }
@@ -1029,14 +1029,14 @@ struct DesktopWorkView: View {
                 Text(String(session.enqueued.count)).monospacedDigit()
                 Spacer()
                 if !session.locked { Button(t("继续","Resume")) { session.drain() } }
-            }.foregroundStyle(.secondary)
+            }.foregroundStyle(Aizuri.secondary)
             ScrollView {
                 VStack(spacing:7) {
                     ForEach(session.enqueued) { card in
                         HStack {
                             Text(verbatim:card.text).lineLimit(1).help(card.text)
                             Spacer()
-                            if card.uncertain { Text(t("引导未确认","Unconfirmed")).foregroundStyle(.orange) }
+                            if card.uncertain { Text(t("引导未确认","Unconfirmed")).foregroundStyle(Aizuri.warning) }
                             if session.canGuide && session.busy && !card.uncertain {
                                 Button(t("立即引导","Steer now")) { session.steer(card) }
                             }
@@ -1050,7 +1050,7 @@ struct DesktopWorkView: View {
                 }
             }.frame(height:CGFloat(min(3,session.enqueued.count)*29))
         }.buttonStyle(.borderless).font(.callout)
-          .padding(11).background(.primary.opacity(0.04),in:.rect(cornerRadius:14))
+          .padding(11).printSurface(Aizuri.field, radius: 8)
     }
     @ViewBuilder private func failedTurn(_ item:WorkDesktopSession.Turn, target:WorkDesktopSession.Target) -> some View {
         let failure = target.provider == .dsh && item.state == .unconfirmed ? item.failure.map(ChatFailure.init) : nil
@@ -1058,7 +1058,7 @@ struct DesktopWorkView: View {
             ? t("已停止等待。原客户端可能仍在运行。","Stopped waiting. The app may still be working.")
             : failure?.message(app.english) ?? t("未能确认送达或回复，请先检查原会话和草稿。","Delivery or reply unconfirmed. Check the original conversation and its draft.")
         HStack {
-            Text(message).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+            Text(message).foregroundStyle(Aizuri.warning).fixedSize(horizontal:false,vertical:true)
             Spacer()
             if failure?.canReselectDSH == true, session.models.count>1 {
                 Menu(t("新对话换模型","New chat with model")) {
@@ -1082,12 +1082,11 @@ struct DesktopWorkView: View {
         } label: {
             HStack(spacing:7) {
                 if let agent { WorkBadge(agent:agent,size:22) }
-                else { Image(systemName:"square.stack.3d.up.fill").font(.system(size:18)).foregroundStyle(.indigo) }
+                else { Image(systemName:"square.stack.3d.up.fill").font(.system(size:18)).foregroundStyle(Aizuri.accent) }
                 Text(agent?.title ?? "Orca").font(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.82)
             }
             .frame(maxWidth:.infinity,minHeight:44)
-            .background(active ? app.accent.opacity(0.11) : Color.primary.opacity(0.035), in:.rect(cornerRadius:13))
-            .overlay(RoundedRectangle(cornerRadius:13).stroke(active ? app.accent.opacity(0.65) : Color.secondary.opacity(0.14)))
+            .printSurface(active ? Aizuri.selected : Aizuri.field, radius: 8, focused: active)
         }.buttonStyle(.plain).accessibilityAddTraits(active ? [.isSelected] : [])
     }
     private var empty: some View {
@@ -1172,13 +1171,13 @@ struct DesktopWorkView: View {
                     }
                     if rows.isEmpty && earlier.isEmpty && session.loadingHistory==nil {
                         Label(t("客户端暂未返回历史消息。发送时继续当前会话。","History unavailable. Sending continues the selected conversation."),
-                              systemImage:"bubble.left.and.bubble.right").foregroundStyle(.secondary).padding(.top,8)
+                              systemImage:"bubble.left.and.bubble.right").foregroundStyle(Aizuri.secondary).padding(.top,8)
                     }
                     ForEach(rows) { item in
                         WorkBubble(row:WorkLine(sentAt:item.started,mine:true,text:item.text),agent:target.provider,showFooter:true,quote:quoteAction(target,mine:true))
                             .id(item.id)
                         if item.nativeQueue && item.state == .pending {
-                            Text(t("补充消息已提交，等待原应用确认。","Follow-up submitted. Waiting for the app to confirm.")).font(.caption).foregroundStyle(.secondary)
+                            Text(t("补充消息已提交，等待原应用确认。","Follow-up submitted. Waiting for the app to confirm.")).font(.caption).foregroundStyle(Aizuri.secondary)
                         }
                         ForEach(item.guidance.indices,id:\.self) { i in
                             Label(item.guidance[i],systemImage:"arrow.turn.down.right").font(.callout)
@@ -1220,7 +1219,7 @@ struct DesktopWorkView: View {
                                 } else {
                                     Text(t("已提交，等待原会话回复…","Submitted, waiting for the original conversation…"))
                                 }
-                                Text(item.started,style:.timer).monospacedDigit().foregroundStyle(.secondary)
+                                Text(item.started,style:.timer).monospacedDigit().foregroundStyle(Aizuri.secondary)
                             }
                         } else {
                             failedTurn(item,target:target)
@@ -1299,7 +1298,7 @@ struct DesktopWorkView: View {
                 .font(.system(size:15)).textFieldStyle(.plain).lineLimit(2...7).focused($focused)
                 .disabled(session.opening || session.lostTarget)
                 .chatReturn(enabled:session.canSend) { if session.canSend {session.send()} }
-            if session.message.utf8.count > 30000 { Text(t("内容过长","Message too long")).font(.caption).foregroundStyle(.orange) }
+            if session.message.utf8.count > 30000 { Text(t("内容过长","Message too long")).font(.caption).foregroundStyle(Aizuri.warning) }
             HStack(spacing:12) {
                 Button {
                     let dialog=NSOpenPanel()
@@ -1337,14 +1336,13 @@ struct DesktopWorkView: View {
                 if session.locked { session.cancel() } else { session.send() }
             } label: {
                 Image(systemName:(session.busy || session.guiding != nil) ? "stop.fill" : "arrow.up")
-                    .font(.system(size:15,weight:.semibold)).foregroundStyle(.white)
-                    .frame(width:34,height:34).background(session.locked || session.canSend ? app.accent : Color.gray.opacity(0.5),in:Circle())
+                    .font(.system(size:15,weight:.semibold)).foregroundStyle(session.locked || session.canSend ? Aizuri.onAction : Aizuri.caption)
+                    .frame(width:34,height:34).background(session.locked || session.canSend ? Aizuri.action : Aizuri.well,in:.rect(cornerRadius:7))
             }.buttonStyle(.plain).disabled(session.opening || session.busyElsewhere || (!session.locked && !session.canSend))
             .accessibilityLabel(session.locked ? t("停止等待","Stop waiting") : t("发送到桌面会话","Send to desktop conversation"))
-            }.font(.callout).foregroundStyle(.secondary).buttonStyle(.plain)
+            }.font(.callout).foregroundStyle(Aizuri.secondary).buttonStyle(.plain)
         }
-        .padding(15).background(.background,in:.rect(cornerRadius:20))
-        .overlay(RoundedRectangle(cornerRadius:20).stroke(.secondary.opacity(0.24)))
+        .padding(15).printSurface(Aizuri.surface, radius: Aizuri.paneRadius, edge: Aizuri.outline)
     }
 }
 

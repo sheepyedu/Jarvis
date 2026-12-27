@@ -34,10 +34,10 @@ struct MemoryDetail: View {
                         _ = path.popLast()
                     } label: {
                         Image(systemName: "chevron.left")
-                    }.buttonStyle(.glass)
+                    }.buttonStyle(.bordered)
                 }
-                Text(item.category.name(app.english)).foregroundStyle(.secondary)
-                if preview { MemoryChip(title: app.t("示例", "Sample"), color: .orange) }
+                Text(item.category.name(app.english)).foregroundStyle(Aizuri.secondary)
+                if preview { MemoryChip(title: app.t("示例", "Sample"), color: Aizuri.warning) }
                 Spacer()
                 if !preview {
                     Button {
@@ -46,14 +46,14 @@ struct MemoryDetail: View {
                         store.save(draft)
                     } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                    }.buttonStyle(.glass)
-                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(.glass)
+                    }.buttonStyle(.bordered)
+                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(.bordered)
                 }
                 Button {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -84,7 +84,7 @@ struct MemoryDetail: View {
                             ActivityTag(activity: activity)
                             Spacer()
                             Text(activity.basis(app.english))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Aizuri.secondary)
                         }
                     }
                     let relations = item.related(in: library)
@@ -109,7 +109,7 @@ struct MemoryDetail: View {
                         Label(
                             due.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale)),
                             systemImage: "calendar"
-                        ).foregroundStyle(.secondary)
+                        ).foregroundStyle(Aizuri.secondary)
                     }
                     if !item.body.isEmpty {
                         WorkReply(source: item.readingBody, english: app.english).equatable().id(item.readingBody)
@@ -119,13 +119,13 @@ struct MemoryDetail: View {
                             app.t("导入时的互动消息 · \(count) 条", "Messages at import · \(count)"),
                             systemImage: "bubble.left.and.bubble.right"
                         )
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Aizuri.secondary)
                     }
                     ForEach(item.category.prompts.indices, id: \.self) { i in
                         if let value = item.fields[String(i)], !value.isEmpty {
                             let pair = item.category.prompts[i]
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(app.t(pair.0, pair.1)).font(.caption).foregroundStyle(.secondary)
+                                Text(app.t(pair.0, pair.1)).font(.caption).foregroundStyle(Aizuri.secondary)
                                 WorkReply(source: value, english: app.english).equatable().id(value)
                             }
                         }
@@ -151,7 +151,7 @@ struct MemoryDetail: View {
                         if let origins = item.originNotes?.filter({ $0 != item.source }), !origins.isEmpty {
                             DisclosureGroup(app.t("原始出处", "Earlier sources")) {
                                 Text(origins.joined(separator: "\n")).textSelection(.enabled)
-                                    .font(.callout).foregroundStyle(.secondary)
+                                    .font(.callout).foregroundStyle(Aizuri.secondary)
                             }
                         }
                         if let date = item.occurred {
@@ -162,7 +162,7 @@ struct MemoryDetail: View {
                         LabeledContent(app.t("更新时间", "Updated")) {
                             Text(item.updated, format: .dateTime.year().month().day().hour().minute())
                         }
-                    }.foregroundStyle(.secondary)
+                    }.foregroundStyle(Aizuri.secondary)
                     let related = relations.filter { row in
                         !(item.category == .projects && row.category == .tasks
                             || item.category == .tasks && row.category == .projects)
@@ -182,9 +182,9 @@ struct MemoryDetail: View {
                                             title: linked.topicStatus(app.english), color: linked.topicInk,
                                             icon: linked.category == .projects ? linked.projectSymbol : nil)
                                     }
-                                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").foregroundStyle(Aizuri.caption)
                                 }.padding(.horizontal, 10).padding(.vertical, 8)
-                                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 13))
+                                    .background(Aizuri.well, in: .rect(cornerRadius: 7))
                             }.buttonStyle(.plain)
                         }
                     }
@@ -197,7 +197,7 @@ struct MemoryDetail: View {
                     } label: {
                         Label(app.t("删除", "Delete"), systemImage: "trash")
                     }
-                    .buttonStyle(.plain).foregroundStyle(.red)
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.danger)
                     Spacer()
                     if item.category != .people {
                         Menu {
@@ -218,7 +218,7 @@ struct MemoryDetail: View {
                                 summarizing = item
                             } label: {
                                 Label(app.t("AI 整理", "Summarize"), systemImage: "text.badge.star")
-                            }.buttonStyle(.glass)
+                            }.buttonStyle(.bordered)
                         }
                         Button {
                             let current = item
@@ -301,7 +301,7 @@ private struct PersonOptions: View {
             HStack(spacing: 10) {
                 ActivityTag(activity: draft.activity(counts))
                 if draft.heatOverride != nil {
-                    Text(app.t("远", "Far")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("远", "Far")).font(.caption).foregroundStyle(Aizuri.secondary)
                     Slider(
                         value: Binding(
                             get: { Double(draft.heatOverride ?? 50) }, set: { draft.heatOverride = Int($0) }),
@@ -309,12 +309,12 @@ private struct PersonOptions: View {
                     )
                     .tint(PeopleInk.graphite)
                     .accessibilityLabel(app.t("手动调整距离，越大越近", "Higher values place this person closer"))
-                    Text(app.t("近", "Near")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("近", "Near")).font(.caption).foregroundStyle(Aizuri.secondary)
                 } else {
-                    Text(draft.activity(counts).basis(app.english)).font(.caption).foregroundStyle(.secondary)
+                    Text(draft.activity(counts).basis(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
                 }
             }
-        }.padding(12).background(.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 14))
+        }.padding(12).printSurface(Aizuri.field)
     }
 }
 
@@ -459,7 +459,7 @@ struct MemoryEditor: View {
                             Spacer()
                         }
                         TextField(app.t("来源或证据（可选）", "Source or evidence (optional)"), text: $draft.source)
-                            .textFieldStyle(.roundedBorder)
+                            .insetField()
                         Divider()
                         DisclosureGroup(app.t("补充细节", "Additional details"), isExpanded: $showDetails) {
                             VStack(spacing: 9) {
@@ -471,7 +471,7 @@ struct MemoryEditor: View {
                                             get: { draft.fields[String(i)] ?? "" }, set: { draft.fields[String(i)] = $0 }),
                                         axis: .vertical
                                     )
-                                    .textFieldStyle(.roundedBorder).lineLimit(1...4)
+                                    .insetField().lineLimit(1...4)
                                 }
                             }.padding(.top, 6)
                         }
@@ -503,12 +503,12 @@ struct MemoryEditor: View {
             HStack {
                 if conflict {
                     Text(app.t("记忆已变更或移除，请重新打开。", "Memory changed or removed. Reopen to edit."))
-                        .font(.callout).foregroundStyle(.orange)
+                        .font(.callout).foregroundStyle(Aizuri.warning)
                 } else if failed {
-                    Text(app.t("未保存，请检查文件权限。", "Could not save. Check permissions.")).foregroundStyle(.red)
+                    Text(app.t("未保存，请检查文件权限。", "Could not save. Check permissions.")).foregroundStyle(Aizuri.danger)
                 }
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save")) {
                     guard !conflict else { return }
                     draft.occurred = dateEnabled ? date : nil
@@ -519,7 +519,7 @@ struct MemoryEditor: View {
                         failed = true
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SheetPrimary())
                 .disabled(
                     conflict || photoLoading || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
@@ -604,7 +604,7 @@ private struct PeopleSummary: View {
                             "Only after you confirm, the text below will be sent through your Codex account. Private memories are excluded."
                         )
                     )
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                     if !model.related.isEmpty {
                         Text(app.t("选择关联记忆（可选）", "Include linked memories (optional)")).font(.headline)
                         ScrollView {
@@ -648,15 +648,15 @@ private struct PeopleSummary: View {
                             "请核对并编辑摘要。确认后追加到原笔记末尾。",
                             "Review and edit the draft. Saving appends it to the original notes.")
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                     TextEditor(text: $response).font(.system(size: 14)).lineSpacing(5)
                         .scrollContentBackground(.hidden).padding(10)
-                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 13))
+                        .background(Aizuri.well, in: .rect(cornerRadius: 7))
                 }
             } else {
                 Text(app.t("这条人物记忆已不可用。", "This person is no longer available."))
             }
-            if !error.isEmpty { Text(error).foregroundStyle(.red).lineLimit(3) }
+            if !error.isEmpty { Text(error).foregroundStyle(Aizuri.danger).lineLimit(3) }
             HStack {
                 Spacer()
                 Button(app.t("取消", "Cancel")) {

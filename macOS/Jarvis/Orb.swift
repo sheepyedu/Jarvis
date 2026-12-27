@@ -1,114 +1,123 @@
 import SwiftUI
 
-/// A closed ribbon built from parallel, gently twisted contours.
-struct Prism: View {
-    private static func points(_ numbers:[CGFloat]) -> [CGPoint] {
-        stride(from:0,to:numbers.count,by:2).map { CGPoint(x:numbers[$0],y:numbers[$0+1]) }
+/// Fixed sRGB pigments shared by the application mark and the standalone icon tool.
+/// The adaptive paper, text and control roles live in SheetDesign.
+enum Aizuri {
+    static func pigment(_ rgb: Int) -> CGColor {
+        CGColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                blue: CGFloat(rgb & 255) / 255, alpha: 1)
     }
-    private static let outer = points([
-        117,64, 131,70, 137,78,
-        151,80, 189,85, 211,102,
-        210,133, 209,159, 192,179,
-        167,190, 143,201, 109,209,
-        84,191, 69,180, 61,165,
-        63,143, 65,126, 70,128,
-        62,116, 48,95, 63,68,
-        83,61, 95,56, 107,59
-    ])
-    private static let hook = points([
-        137,85, 148,85, 155,92,
-        155,103, 155,115, 155,126,
-        155,136, 155,163, 137,179,
-        113,179, 95,179, 80,168,
-        77,154, 74,143, 79,134,
-        89,132, 102,129, 105,144,
-        113,144, 119,144, 119,137,
-        119,103, 119,92, 126,85
-    ])
+
+    fileprivate enum Ink {
+        static let washi = Aizuri.pigment(0xF4EEDF)
+        static let pale = Aizuri.pigment(0xC6D3CC)
+        static let celadon = Aizuri.pigment(0x8FADAE)
+        static let azurite = Aizuri.pigment(0x426A7D)
+        static let indigo = Aizuri.pigment(0x1D3657)
+        static let seal = Aizuri.pigment(0xDC4A2C)
+    }
+
+    static let washi = Color(cgColor: Ink.washi)
+    static let pale = Color(cgColor: Ink.pale)
+    static let celadon = Color(cgColor: Ink.celadon)
+    static let azurite = Color(cgColor: Ink.azurite)
+    static let indigo = Color(cgColor: Ink.indigo)
+    static let seal = Color(cgColor: Ink.seal)
+}
+
+/// V2-2 Converge. All coordinates are in a top-left, 1024-unit plate.
+/// Draw the tiles to their gutter centerlines to avoid subpixel cracks.
+enum AizuriPlate {
+    static let side: CGFloat = 1024
+    private static let tiles = [Aizuri.Ink.pale, Aizuri.Ink.celadon, Aizuri.Ink.azurite, Aizuri.Ink.indigo]
+
+    // Each corner is a cubic shoulder, a true circular arc, and its reflected shoulder.
+    // Rotate the first quadrant so the seams and tangents are identical on every edge.
+    private static let outline: CGPath = {
+        let path = CGMutablePath()
+        let r = side * 0.2237
+        let smooth: CGFloat = 0.6
+        let p = (1 + smooth) * r
+        let beta = CGFloat.pi * smooth / 4
+        let arc = sin(.pi / 4 - beta) * r * sqrt(2)
+        let c = r * tan(beta / 2) * cos(beta)
+        let d = c * tan(beta)
+        let b = (p - arc - c - d) / 3
+        let x = side - p
+        path.move(to: CGPoint(x: x, y: 0))
+        for i in 0..<4 {
+            let t = CGAffineTransform(translationX: side / 2, y: side / 2)
+                .rotated(by: CGFloat(i) * .pi / 2).translatedBy(x: -side / 2, y: -side / 2)
+            path.addLine(to: CGPoint(x: x, y: 0), transform: t)
+            path.addCurve(to: CGPoint(x: x + 3 * b + c, y: d),
+                          control1: CGPoint(x: x + 2 * b, y: 0), control2: CGPoint(x: x + 3 * b, y: 0), transform: t)
+            path.addArc(center: CGPoint(x: side - r, y: r), radius: r, startAngle: -.pi / 2 + beta,
+                        endAngle: -beta, clockwise: false, transform: t)
+            path.addCurve(to: CGPoint(x: side, y: p),
+                          control1: CGPoint(x: side, y: p - 3 * b), control2: CGPoint(x: side, y: p - 2 * b), transform: t)
+        }
+        path.closeSubpath()
+        return path.copy()!
+    }()
+
+    static func draw(_ ctx: CGContext, small: Bool, phase: CGFloat = 0, energy: CGFloat = 0) {
+        let u: CGFloat = small ? 64 : 32
+        let gap = u * (1 + 0.20 * energy * sin(phase))
+        let half = side / 2
+        let first = half + gap / 2
+        let second = first + side / 4
+        let center = (first + second) / 2
+        let radius = 160 + 11 * energy * sin(phase - .pi / 3)
+        let rects = [
+            CGRect(x: 0, y: 0, width: first, height: side),
+            CGRect(x: first, y: 0, width: side - first, height: first),
+            CGRect(x: second, y: first, width: side - second, height: side - first),
+            CGRect(x: first, y: second, width: second - first, height: side - second),
+        ]
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.addPath(outline)
+        ctx.clip()
+        for (i, rect) in rects.enumerated() {
+            ctx.setFillColor(tiles[i])
+            ctx.fill(rect)
+        }
+        ctx.setStrokeColor(Aizuri.Ink.washi)
+        ctx.setLineWidth(gap)
+        ctx.setLineCap(.butt)
+        ctx.strokeLineSegments(between: [
+            CGPoint(x: first, y: 0), CGPoint(x: first, y: side),
+            CGPoint(x: first, y: first), CGPoint(x: side, y: first),
+            CGPoint(x: second, y: first), CGPoint(x: second, y: side),
+            CGPoint(x: first, y: second), CGPoint(x: second, y: second),
+        ])
+        func disk(_ r: CGFloat, _ ink: CGColor) {
+            ctx.setFillColor(ink)
+            ctx.fillEllipse(in: CGRect(x: center - r, y: center - r, width: 2 * r, height: 2 * r))
+        }
+        disk(radius + gap, Aizuri.Ink.washi)
+        disk(radius, Aizuri.Ink.seal)
+    }
+}
+
+struct Prism: View {
     var moving = false
     var engaged = false
     var icon = false
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.controlActiveState) private var active
 
     var body: some View {
-        TimelineView(
-            .animation(minimumInterval: engaged ? 1 / 36 : 1 / 24, paused: !moving || reduce || active == .inactive)
-        ) { frame in
-            let t = moving && !reduce ? frame.date.timeIntervalSinceReferenceDate * (engaged ? 1.45 : 0.34) : 1.05
-            Canvas(rendersAsynchronously: moving) { ctx, size in
-                let radius = min(size.width, size.height) * 0.48
-                let dark = scheme == .dark
-                ctx.translateBy(x: size.width / 2, y: size.height / 2)
-                ctx.scaleBy(x: radius, y: radius)
-                let full = Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2))
-                let base: [Color] = [
-                    Color(red: 0.13, green: 0.52, blue: 1), Color(red: 0.08, green: 0.88, blue: 0.99),
-                    Color(red: 0.32, green: 0.57, blue: 1), Color(red: 0.26, green: 0.21, blue: 0.94),
-                    Color(red: 0.62, green: 0.30, blue: 1), Color(red: 0.96, green: 0.58, blue: 0.95),
-                    Color(red: 0.38, green: 0.39, blue: 1), Color(red: 0.13, green: 0.52, blue: 1),
-                ]
-                let stops =
-                    icon
-                    ? [
-                        Color(red:0.98,green:0.93,blue:1),Color(red:0.67,green:0.76,blue:1),
-                        Color(red:0.28,green:0.87,blue:1),Color(red:0.81,green:1,blue:1),
-                        Color(red:0.60,green:0.74,blue:1),Color(red:0.78,green:0.90,blue:1),
-                        Color.white, Color(red:0.81,green:0.69,blue:1),Color(red:0.98,green:0.93,blue:1),
-                    ] : base
-                let inner =
-                    icon ? Color.white.opacity(0.03) : dark ? Color.indigo.opacity(0.23) : .white.opacity(0.94)
-                ctx.fill(
-                    full,
-                    with: .radialGradient(
-                        Gradient(colors: [inner, base[1].opacity(0.08), base[3].opacity(0.16), .clear]),
-                        center: .zero, startRadius: 0.23, endRadius: 1))
-                // Keep the outer ribbon intact. Carry the inner contours toward
-                // a rounded, open hook. The negative space stays legible at Dock sizes.
-                let lineCount = radius < 24 ? 24 : (moving ? 42 : 68)
-                for k in 0...lineCount {
-                    let v = Double(k) / Double(lineCount)
-                    let phase = 2.0 * Double.pi * v
-                    var path = Path()
-                    // The two silhouettes use matching cubic segments, specified
-                    // in the original 256 point icon's coordinates.
-                    let outer = Self.outer, inner = Self.hook
-                    let band = v * v * (3 - 2 * v)
-                    func knot(_ i: Int) -> CGPoint {
-                        let a = inner[i], b = outer[i]
-                        let theta = Double(i) / Double(inner.count) * 2 * .pi
-                        let drift = sin(theta * 3 + t) * (moving ? 0.026 : 0)
-                        let blend = band + sin(v * .pi) * 0.13 * sin(theta * 2 + phase + t)
-                        let twist = sin(v * .pi) * 0.157 * sin(phase + theta + t)
-                        let px = (a.x + blend * (b.x - a.x) - 122) / 85
-                        let py = (a.y + blend * (b.y - a.y) - 132) / 85
-                        let alpha = -0.115 * band
-                        return CGPoint(x: px * cos(alpha) - (twist+sin(alpha)) * py + drift,
-                                       y: py * cos(alpha) + (twist+sin(alpha)) * px + drift * 0.5)
-                    }
-                    path.move(to: knot(0))
-                    for i in stride(from: 1, to: outer.count, by: 3) {
-                        path.addCurve(to: knot((i + 2) % outer.count), control1:knot(i), control2:knot(i+1))
-                    }
-                    path.closeSubpath()
-                    let sheen = 0.5 + 0.5 * cos(phase * 2.25 - t * 0.65)
-                    let turn = 0.20 * sin(t) + 0.35 * sin(phase - 1.2) + v * 0.36
-                    ctx.opacity = (icon ? 0.36 : (dark ? 0.19 : 0.18)) + 0.12 * sheen
-                    let shading = GraphicsContext.Shading.conicGradient(
-                        Gradient(colors: stops), center: .zero, angle: .radians(turn))
-                    ctx.stroke(path, with: shading, lineWidth: 1.58 / Double(lineCount) + 0.009)
-                    if k % 4 == 0 || k == lineCount {
-                        let glint = Gradient(colors:[.clear, .white, .clear, .white.opacity(0.07), .white, .clear, .clear])
-                        let silver = GraphicsContext.Shading.conicGradient(glint, center:.zero,
-                             angle:.radians(t * 0.56 + v * 2.15))
-                        ctx.opacity = (icon ? 0.71 : 0.51) * (0.57 + 0.43 * sheen)
-                        ctx.stroke(path, with:silver, lineWidth:0.013 + 0.009 * sheen)
-                    }
-                    if k == 0 || k == lineCount || k == lineCount / 3 || k == lineCount * 4 / 5 {
-                        ctx.opacity = icon ? 0.53 : 0.33
-                        ctx.stroke(path, with:.color(.white), lineWidth:0.008)
-                    }
+        let animate = moving && !icon && !reduce && active != .inactive
+        TimelineView(.animation(minimumInterval: engaged ? 1 / 30 : 1 / 24, paused: !animate)) { frame in
+            let t = frame.date.timeIntervalSinceReferenceDate * (engaged ? 2.9 : 1.35)
+            Canvas { context, size in
+                let side = min(size.width, size.height)
+                let scale = side / AizuriPlate.side
+                context.withCGContext { ctx in
+                    ctx.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+                    ctx.scaleBy(x: scale, y: scale)
+                    AizuriPlate.draw(ctx, small: side <= 32, phase: t, energy: animate ? (engaged ? 1 : 0.52) : 0)
                 }
             }
         }.aspectRatio(1, contentMode: .fit).accessibilityHidden(true)

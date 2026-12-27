@@ -88,14 +88,14 @@ struct PeopleFlowBackdrop: View {
                 let bends = PeopleRibbon.bends(size: size, time: time, waves: waves)
                 for top in [true, false] {
                     let ribbon = PeopleRibbon(size: size, time: time, top: top, bends: bends)
-                    let blue = dark ? PeopleInk.sky : Color(red: 0.10, green: 0.51, blue: 0.94)
-                    let violet = dark ? PeopleInk.iris : Color(red: 0.41, green: 0.35, blue: 0.89)
+                    let ink = dark ? Aizuri.pale : Aizuri.azurite
+                    let mid = dark ? Aizuri.celadon : Aizuri.indigo
                     let stops: [Gradient.Stop] = [
-                        .init(color: blue.opacity(0), location: 0),
-                        .init(color: violet.opacity(0.28), location: 0.32),
-                        .init(color: blue.opacity(0.88), location: 0.64),
-                        .init(color: violet, location: 0.91),
-                        .init(color: violet.opacity(0.68), location: 1),
+                        .init(color: ink.opacity(0), location: 0),
+                        .init(color: mid.opacity(0.28), location: 0.32),
+                        .init(color: ink.opacity(0.85), location: 0.64),
+                        .init(color: mid, location: 0.91),
+                        .init(color: mid.opacity(0.64), location: 1),
                     ]
                     let shade = GraphicsContext.Shading.linearGradient(
                         Gradient(stops: stops), startPoint: CGPoint(x: size.width * (top ? 0.08 : 0.92), y: 0),
@@ -104,7 +104,7 @@ struct PeopleFlowBackdrop: View {
                         let t = Double(line) / 12 - 1
                         var layer = ctx
                         let silk = 0.68 + 0.32 * cos(8.4 * t + time * 0.49)
-                        layer.opacity = (dark ? 0.34 : 0.30) * silk
+                        layer.opacity = (dark ? 0.30 : 0.31) * silk
                         let path = ribbon.path(strand: t)
                         layer.stroke(path, with: shade, lineWidth: line.isMultiple(of: 8) ? 0.93 : 0.61)
                     }
@@ -207,20 +207,18 @@ private struct PeopleWash: View, Equatable {
             let w = size.width
             let h = size.height
             let stage = Path(CGRect(origin: .zero, size: size))
-            let paper =
-                dark ? Color(red: 0.099, green: 0.100, blue: 0.117) : Color(red: 0.988, green: 0.987, blue: 0.997)
+            let paper = dark ? Aizuri.night : Aizuri.daylight
             ctx.fill(stage, with: .color(paper))
-            let sky = PeopleInk.sky
-            let violet = PeopleInk.iris
-            let wash: [(CGPoint, Color, CGFloat)] = [
-                (CGPoint(x: w * 0.08, y: h * 0.88), sky, h * 0.54),
-                (CGPoint(x: w * 0.96, y: h * 0.12), violet, h * 0.58),
-                (CGPoint(x: w * 0.5, y: h * 0.5), PeopleInk.haze, min(w, h) * 0.21),
-            ]
-            for (point, color, radius) in wash {
-                let light = Gradient(colors: [color.opacity(dark ? 0.12 : 0.19), color.opacity(0)])
-                ctx.fill(stage, with: .radialGradient(light, center: point, startRadius: 0, endRadius: radius))
+            // Pale coordinate marks on the plate. Keep them independent of the
+            // animated waves, contacts and pointer so they cannot shimmer.
+            let ink = dark ? Aizuri.celadon : Aizuri.azurite
+            var ticks = Path()
+            for x in stride(from: CGFloat(15), to: w, by: 32) {
+                for y in stride(from: CGFloat(15), to: h, by: 32) {
+                    ticks.addRect(CGRect(x: x, y: y, width: 1.2, height: 1.2))
+                }
             }
+            ctx.fill(ticks, with: .color(ink.opacity(dark ? 0.19 : 0.16)))
         }
     }
 }

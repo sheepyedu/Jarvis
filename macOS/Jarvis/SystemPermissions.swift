@@ -94,12 +94,12 @@ struct SettingsPermissionRow: View {
             HStack(spacing: 10) {
                 Image(systemName: status.needsReview ? "exclamationmark.shield.fill" :
                       (status.complete ? "checkmark.shield" : "shield"))
-                    .font(.title3).foregroundStyle(status.needsReview ? Color.orange : Color.secondary)
+                    .font(.title3).foregroundStyle(status.needsReview ? Aizuri.warning : Aizuri.secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.t("系统权限", "System permissions")).font(.headline)
                     if let state = status.snapshot, status.needsReview {
                         Text(state.pending.map { $0.title(app.english) }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Aizuri.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -109,15 +109,14 @@ struct SettingsPermissionRow: View {
                          ? app.t("\(state.pending.count) 项待检查", "\(state.pending.count) to review")
                          : app.t("已全部开启", "All allowed"))
                         .font(.callout.weight(.medium)).fixedSize()
-                        .foregroundStyle(status.needsReview ? Color.orange : Color.secondary)
+                        .foregroundStyle(status.needsReview ? Aizuri.warning : Aizuri.secondary)
                 } else {
-                    Text(app.t("检查权限", "Check permissions")).foregroundStyle(.secondary)
+                    Text(app.t("检查权限", "Check permissions")).foregroundStyle(Aizuri.secondary)
                 }
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Aizuri.secondary)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
-            .background(status.needsReview ? Color.orange.opacity(0.10) : Color.secondary.opacity(0.06),
-                        in: .rect(cornerRadius: 12))
+            .printSurface(Aizuri.field, radius: 8, edge: status.needsReview ? Aizuri.warning : Aizuri.rule)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -142,7 +141,7 @@ struct SettingsPermissionBadge: View {
     var body: some View {
         if status.needsReview {
             Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12, weight: .bold))
-                .symbolRenderingMode(.palette).foregroundStyle(.white, .orange)
+                .symbolRenderingMode(.palette).foregroundStyle(Aizuri.daylight, Aizuri.seal)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -180,7 +179,7 @@ struct PermissionChecklist: View {
             Image(systemName: symbol).foregroundStyle(app.accent).font(.title3).frame(width: 26)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.body.bold()).fixedSize(horizontal:false,vertical:true)
-                Text(explanation).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(explanation).font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Button(button, action: action).buttonStyle(QuietPill(compact: true)).fixedSize()
@@ -214,7 +213,7 @@ struct PermissionChecklist: View {
         HStack {
             Text(t("检查系统权限", "Review macOS permissions")).font(.title2.bold())
             Spacer()
-            if let checked = status.checked { Text(checked, format:.dateTime.hour().minute().second()).monospacedDigit().font(.caption).foregroundStyle(.secondary) }
+            if let checked = status.checked { Text(checked, format:.dateTime.hour().minute().second()).monospacedDigit().font(.caption).foregroundStyle(Aizuri.secondary) }
             Button { Task { await refresh() } } label: {
                 Label(t("刷新检查","Recheck"), systemImage:"arrow.clockwise")
             }.disabled(status.checking).accessibilityIdentifier("setup.permissions.refresh")
@@ -232,7 +231,7 @@ struct PermissionChecklist: View {
         VStack(alignment:.leading,spacing:7) {
             Text(t("只需开启你要使用的功能。点右侧按钮，或按下方路径在 Mac 上设置。",
                    "Enable only what you need. Use the buttons or follow these paths on your Mac."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             route(t("系统设置 → 通知 → Jarvis","System Settings → Notifications → Jarvis"))
         permission(
             "bell", t("允许通知", "Allow Notifications"), notices.optedOut && status.snapshot?.notifications == true
@@ -256,8 +255,8 @@ struct PermissionChecklist: View {
                 HStack(spacing:6) {
                     Prism().frame(width:26,height:26)
                     Text("Jarvis.app").fontWeight(.semibold)
-                    Image(systemName:"hand.draw").foregroundStyle(.secondary)
-                }.padding(7).background(.background,in:RoundedRectangle(cornerRadius:10))
+                    Image(systemName:"hand.draw").foregroundStyle(Aizuri.secondary)
+                }.padding(7).background(Aizuri.well,in:RoundedRectangle(cornerRadius:6))
                     .fixedSize().contentShape(Rectangle()).onDrag { NSItemProvider(object:applicationURL as NSURL) }
                     .accessibilityIdentifier("setup.permissions.drag")
                     .help(applicationURL.path)
@@ -311,7 +310,7 @@ struct PermissionChecklist: View {
         }
         Text(applicationURL.pathExtension == "app" ? applicationURL.path : "Jarvis.app")
             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
-            .foregroundStyle(.secondary).textSelection(.enabled).help(applicationURL.path)
+            .foregroundStyle(Aizuri.secondary).textSelection(.enabled).help(applicationURL.path)
         }
     }
 }

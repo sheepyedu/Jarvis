@@ -355,15 +355,24 @@ struct AuroraBackdrop: View {
                         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduced || activity == .inactive)) { context in
                             let time = reduced ? 0 : context.date.timeIntervalSinceReferenceDate
                             let offset = AuroraFrame.drift(time, bounds.size)
-                            Circle().fill(.black.opacity(scheme == .dark ? 0.93:0.46)).frame(width: size * 0.125)
-                                .overlay(Circle().stroke(AngularGradient(colors:[.indigo,.cyan,.indigo,.purple,.indigo],center:.center),lineWidth:1.5))
-                                .rotationEffect(.radians(time * 0.58))
-                                .position(x:bounds.size.width/2 + offset.x,y:bounds.size.height*0.52 + offset.y)
+                            ZStack {
+                                ForEach(0..<3, id: \.self) { i in
+                                    Ellipse().stroke(Aizuri.celadon, lineWidth: 1)
+                                        .frame(width: size * (0.23 + CGFloat(i) * 0.032),
+                                               height: size * (0.08 + CGFloat(i) * 0.014))
+                                }
+                                Circle().fill(Aizuri.indigo).frame(width: size * 0.125)
+                                    .overlay(Circle().stroke(Aizuri.washi, lineWidth: 1.4))
+                                Circle().fill(Aizuri.seal).frame(width: size * 0.03)
+                                    .overlay(Circle().stroke(Aizuri.washi, lineWidth: 1.4))
+                            }
+                            .rotationEffect(.radians(-0.18 + 0.08 * sin(time * 0.18)))
+                            .position(x: bounds.size.width / 2 + offset.x, y: bounds.size.height * 0.52 + offset.y)
                         }
                     } else {
-                    Prism(moving: !reduced, engaged: editing).scaleEffect(editing ? 0.2 : 1.1)
-                        .opacity(editing ? 1 : 0.7)
-                        .position(x: bounds.size.width / 2, y: bounds.size.height / 2 - (editing ? size * 0.22 : 0))
+                        Prism(moving: !reduced, engaged: editing)
+                            .frame(width: min(66, size * 0.1), height: min(66, size * 0.1))
+                            .position(x: bounds.size.width / 2, y: bounds.size.height * 0.29)
                     }
                 }.contentShape(Rectangle()).onTapGesture { if editing { dismiss() } }
             }

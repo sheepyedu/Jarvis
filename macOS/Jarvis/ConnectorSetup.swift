@@ -349,10 +349,10 @@ struct ConnectorSetup: View {
                 }.labelsHidden().pickerStyle(.segmented)
             }
             if id == "feishu" && mode == 0 {
-                TextField("App ID · cli_…", text: $account)
-                SecureField("App Secret", text: $secret)
+                TextField("App ID · cli_…", text: $account).insetField()
+                SecureField("App Secret", text: $secret).insetField()
                 HStack(spacing: 8) {
-                    Text(t("回调地址：", "Redirect URL:")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("回调地址：", "Redirect URL:")).font(.caption).foregroundStyle(Aizuri.secondary)
                     Text(verbatim: "http://127.0.0.1:56330/feishu/callback")
                         .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                     Button(t("复制", "Copy")) {
@@ -361,7 +361,7 @@ struct ConnectorSetup: View {
                     }.buttonStyle(.link).font(.caption)
                 }
                 Text(t("在飞书应用的「安全设置 → 重定向 URL」添加上方地址，并开通 6 项只读权限及 offline_access。授权后自动续期，开箱即用。", "Add the redirect URL above under Security Settings in your Feishu app and enable the 6 read scopes plus offline_access. Renews automatically once authorized."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
                 HStack {
                     Button(t("在浏览器授权飞书", "Authorize in browser")) { perform("feishu_oauth") }
                         .buttonStyle(.borderedProminent)
@@ -369,11 +369,11 @@ struct ConnectorSetup: View {
                     Link(t("打开飞书开放平台", "Open Feishu Console"), destination: URL(string: "https://open.feishu.cn/app")!)
                 }
             } else if (id == "feishu" && mode == 1) || (id != "feishu" && mode == 0) {
-                if id == "feishu" { TextField("App ID · cli_…", text: $account) }
+                if id == "feishu" { TextField("App ID · cli_…", text: $account).insetField() }
                 SecureField(
                     id == "notion"
                         ? "Integration token" : id == "github" ? "GitHub personal access token" : "User access token",
-                    text: $secret)
+                    text: $secret).insetField()
                 Text(
                     id == "notion"
                         ? t("先把目标页面共享给集成。", "Share pages with your integration first.")
@@ -382,7 +382,7 @@ struct ConnectorSetup: View {
                                 "使用临时用户令牌（约 2 小时过期）。推荐改用「浏览器授权」自动续期。",
                                 "Temporary user token (~2h expiry). Prefer Browser OAuth for auto-renewal.")
                             : t("只选目标仓库及所需读取权限。", "Restrict to the intended repositories and read permissions.")
-                ).foregroundStyle(.secondary)
+                ).foregroundStyle(Aizuri.secondary)
                 HStack {
                     Button(t("验证并保存", "Verify & save")) { perform("token") }.disabled(
                         secret.isEmpty || (id == "feishu" && account.isEmpty))
@@ -415,10 +415,10 @@ struct ConnectorSetup: View {
                 Text(t("Google OAuth 配置", "Google OAuth JSON")).tag(1)
             }.labelsHidden().pickerStyle(.segmented)
             if mode == 0 {
-                TextField(t("Gmail 邮箱地址", "Gmail address"), text: $account)
-                SecureField(t("16 位 Google 应用专用密码", "16-character Google app password"), text: $secret)
+                TextField(t("Gmail 邮箱地址", "Gmail address"), text: $account).insetField()
+                SecureField(t("16 位 Google 应用专用密码", "16-character Google app password"), text: $secret).insetField()
                 Text(t("个人 Gmail 默认已开启 IMAP，开启两步验证后生成 16 位应用专用密码即可连接；如账号未提供该选项，请切换至「Google OAuth 配置」。", "Personal Gmail has IMAP enabled by default. Turn on 2-Step Verification and create a 16-character app password, or switch to Google OAuth JSON if unavailable."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
                 HStack {
                     Button(t("验证并保存", "Verify & save")) { perform("gmail_app") }
                         .buttonStyle(.borderedProminent)
@@ -430,7 +430,7 @@ struct ConnectorSetup: View {
                     t(
                         "导入 Google 桌面应用 OAuth 配置。如为测试应用，请确认当前邮箱在测试用户中。仅在 Google 网页完成登录，允许只读邮件。",
                         "Choose a Google desktop OAuth configuration. For a test app, make sure your email is an approved test user. Sign in on Google and allow read-only mail."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
                 fileField("google")
                 Link(t("打开 Google 客户端管理", "Open Google clients"), destination: URL(string:"https://console.cloud.google.com/auth/clients")!)
                 Button(t("使用 Google 登录", "Sign in with Google")) { perform("google") }.disabled(path.isEmpty)
@@ -444,7 +444,7 @@ struct ConnectorSetup: View {
                 }.labelsHidden().pickerStyle(.segmented)
             }
             if id == "zoom" && mode == 0 {
-                TextField("Zoom OAuth Client ID", text: $account)
+                TextField("Zoom OAuth Client ID", text: $account).insetField()
                 Button(t("在浏览器授权", "Authorize in browser")) { perform("zoom") }.disabled(account.isEmpty)
                 Stepper(t("最近 \(days) 天", "Last \(days) days"), value: $days, in: 1...30)
                 Toggle(t("包含 Team Chat", "Include Team Chat"), isOn: $chat)
@@ -466,7 +466,7 @@ struct ConnectorSetup: View {
             Button(t("重新配置邮箱", "Configure mailbox")) { imap = true }
         }
         if cloud && !(id == "zoom" && mode == 1) {
-            Text(t("连接后先同步，再检查钥匙串能否静默读取。检查通过后仍需核对下次自动同步时间。","After connecting, sync first and check silent Keychain access. Verify the next automatic sync separately.")).font(.callout).foregroundStyle(.secondary)
+            Text(t("连接后先同步，再检查钥匙串能否静默读取。检查通过后仍需核对下次自动同步时间。","After connecting, sync first and check silent Keychain access. Verify the next automatic sync separately.")).font(.callout).foregroundStyle(Aizuri.secondary)
             Divider()
             HStack {
                 Button(t("同步", "Sync")) { ask("sync") }.buttonStyle(.borderedProminent)
@@ -485,7 +485,7 @@ struct ConnectorSetup: View {
             Button(kind == "folder" ? t("选择目录", "Choose folder") : t("选择文件", "Choose file")) { pick(kind) }
             Text(path.isEmpty ? t("尚未选择", "None selected") : URL(fileURLWithPath: path).lastPathComponent).lineLimit(
                 1
-            ).foregroundStyle(.secondary)
+            ).foregroundStyle(Aizuri.secondary)
         }
     }
     @ViewBuilder var selection: some View {
@@ -497,20 +497,20 @@ struct ConnectorSetup: View {
                 ))
         }
         if id == "x" {
-            TextField(t("X 用户名", "X handle"), text: $account)
+            TextField(t("X 用户名", "X handle"), text: $account).insetField()
             fileField("zip")
             Text(t("直接选择 X 官方导出的 ZIP 数据包即可导入。", "Select your official X data archive ZIP to import directly."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Aizuri.secondary)
             Link(t("前往 X 申请官方数据存档", "Request official X data archive"), destination: URL(string: "https://x.com/settings/download_your_data")!)
         }
         if let result {
             if social, let who=result.account { Label(who,systemImage:"person.crop.circle").font(.headline) }
             if result.dynamic == true {
                 Text(t("原范围包含未来新增项。保存后会改成下方固定清单。", "Saving replaces the dynamic selection with a fixed list."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Aizuri.warning)
             }
             HStack {
-                TextField(t("搜索名称或标识", "Search name or ID"), text: $query)
+                TextField(t("搜索名称或标识", "Search name or ID"), text: $query).insetField()
                 Text(t("已选 \(selected.count)", "\(selected.count) selected")).monospacedDigit()
                 Button(t("全选结果", "Select results")) { selected.formUnion(visible.map(\.id)) }
                 Button(t("清空", "Clear")) { selected.removeAll() }
@@ -525,7 +525,7 @@ struct ConnectorSetup: View {
                         HStack {
                             Text(verbatim: label(r)).lineLimit(1).truncationMode(.middle)
                             Spacer()
-                            Text(verbatim: r.detail).foregroundStyle(.secondary).font(.caption)
+                            Text(verbatim: r.detail).foregroundStyle(Aizuri.secondary).font(.caption)
                         }.contentShape(Rectangle())
                     }.toggleStyle(.checkbox).help(r.id).padding(.vertical, 7)
                     Divider()
@@ -539,7 +539,7 @@ struct ConnectorSetup: View {
                 ConnectorLogo(id: id, size: 40)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(id == "jarvis" ? t("后台同步", "Background sync") : item.title(app.english)).font(.title2.bold())
-                    Text(t("设置仅保存在这台 Mac", "Settings stay on this Mac")).foregroundStyle(.secondary)
+                    Text(t("设置仅保存在这台 Mac", "Settings stay on this Mac")).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer()
                 if choices {
@@ -558,7 +558,7 @@ struct ConnectorSetup: View {
                                 t(
                                     "点右上角「读取范围」查看可选项目，勾选后再保存。已有登录可直接读取。",
                                     "Load choices at top right, select and save. Existing logins can load directly.")
-                            ).foregroundStyle(.secondary)
+                            ).foregroundStyle(Aizuri.secondary)
                         }
                         selection
                     }
@@ -574,11 +574,11 @@ struct ConnectorSetup: View {
             }
             if let other = editingHub.busyID, other != item.id {
                 Text(t("另一项同步正在进行。你可以先核对设置，等同步结束后再保存。", "Another sync is running. Review settings now and save when it finishes."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
             if !feedback.isEmpty {
                 Label(feedback, systemImage: failed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(
-                    failed ? Color.orange : Color.green
+                    failed ? Aizuri.warning : Aizuri.jade
                 ).textSelection(.enabled)
                 if failed, let permissionURL {
                     Link(id=="calendar" ? t("打开日历权限", "Open Calendar access") : t("打开完全磁盘访问", "Open Full Disk Access"), destination:permissionURL)
@@ -600,7 +600,7 @@ struct ConnectorSetup: View {
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
             }.disabled(busy)
-        }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(.teal).controlSize(.regular).textFieldStyle(.roundedBorder)
+        }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(Aizuri.jade).controlSize(.regular)
             .interactiveDismissDisabled(busy)
             .onAppear {
                 guard !attemptedDefaults else { return }

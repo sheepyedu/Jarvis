@@ -110,7 +110,7 @@ private struct HomeTeamStatus: View {
             ToolGlyph("list.bullet.rectangle", app.t("公告板", "Board")) { show(true) }
                 .overlay(alignment: .topTrailing) {
                     if work.documentUnread > 0 || work.boardSyncIssue {
-                        Circle().fill(work.boardSyncIssue ? Color.orange : Color.blue).frame(width: 7, height: 7)
+                        Circle().fill(work.boardSyncIssue ? Aizuri.warning : Aizuri.lake).frame(width: 7, height: 7)
                     }
                 }
         }

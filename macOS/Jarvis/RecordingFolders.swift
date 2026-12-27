@@ -129,19 +129,19 @@ struct RecordingFolderPreview:View {
                     Text(location.custom ? app.t("自定义目录","Custom folder"):app.t("默认目录","Default folder")).fontWeight(.medium)
                     if let snapshot=inventory {
                         if snapshot.unreadable {
-                            Text(app.t("目录不可用，请检查下载和访问权限。","Folder unavailable. Check downloads and access.")).foregroundStyle(.orange)
+                            Text(app.t("目录不可用，请检查下载和访问权限。","Folder unavailable. Check downloads and access.")).foregroundStyle(Aizuri.warning)
                         } else {
-                            Text(app.t("找到 \(snapshot.found)\(snapshot.clipped ? "+":"") 个文件","Found \(snapshot.found)\(snapshot.clipped ? "+":"") files")).foregroundStyle(.secondary)
+                            Text(app.t("找到 \(snapshot.found)\(snapshot.clipped ? "+":"") 个文件","Found \(snapshot.found)\(snapshot.clipped ? "+":"") files")).foregroundStyle(Aizuri.secondary)
                         }
                     } else if waitingForPermission {
                         Text(app.t("正在等待读取文件夹，请检查系统授权弹窗。", "Waiting for the folder. Check for a macOS permission prompt."))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Aizuri.warning)
                     } else { ProgressView().controlSize(.mini) }
                 }
                 Text(verbatim:location.source=="just-press-record" && !location.custom
                     ? app.t("iCloud 云盘 › Just Press Record","iCloud Drive › Just Press Record")
                     : (location.url.path as NSString).abbreviatingWithTildeInPath)
-                    .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(location.url.path)
+                    .lineLimit(1).truncationMode(.middle).foregroundStyle(Aizuri.secondary).help(location.url.path)
                     .textSelection(.enabled)
             }
             Spacer()

@@ -24,11 +24,11 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .people: return Color(red: 0.56, green: 0.48, blue: 0.74)
-        case .projects: return Color(red: 0.34, green: 0.58, blue: 0.71)
-        case .tasks: return .orange
-        case .knowledge: return .purple
-        case .life: return .teal
+        case .people: return Aizuri.slate
+        case .projects: return Aizuri.lake
+        case .tasks: return Aizuri.accent
+        case .knowledge: return Aizuri.jade
+        case .life: return Aizuri.moss
         }
     }
 

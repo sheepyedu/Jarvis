@@ -46,7 +46,7 @@ struct ExtraSourcePanel:View {
                     if item.connected {
                         TimingControl(hub:hub,item:item)
                         if let rec=source.receipt(hub.root){
-                            Label("\(rec.count) "+t("条记录","records")+" · "+rec.date.formatted(),systemImage:"checkmark.circle").foregroundStyle(.secondary)
+                            Label("\(rec.count) "+t("条记录","records")+" · "+rec.date.formatted(),systemImage:"checkmark.circle").foregroundStyle(Aizuri.secondary)
                         }
                         if item.enabled {
                             DisclosureGroup(t("最近的本机记录","Recent local records"),isExpanded:$loaded) {
@@ -95,7 +95,7 @@ struct ExtraSourcePanel:View {
                             }
                         }
                     }
-                }.buttonStyle(.borderedProminent).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
+                }.buttonStyle(SheetPrimary()).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
             }.sheetControls()
         }.padding(23).sheetBounds(width: 650, height: 645).sheetTint(app.accent)
             .onAppear {
@@ -146,11 +146,11 @@ struct ExtraSourcePanel:View {
                 HStack {
                     Label(wecomConfigured ? t("已保存授权","Authorization saved") : t("需要扫码授权","Authorization required"),
                           systemImage:wecomConfigured ? "checkmark.shield.fill":"qrcode.viewfinder")
-                        .font(.headline).foregroundStyle(wecomConfigured ? Color.green : Color.secondary)
+                        .font(.headline).foregroundStyle(wecomConfigured ? Aizuri.jade : Aizuri.secondary)
                     Spacer()
                     if wecomBound || item.connected {
                         Text(t("如需重新扫码，请先断开。","Disconnect before scanning again."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Aizuri.secondary)
                     } else {
                         Button(t("企业微信扫码","Scan with WeCom")){
                             wecomLogin=true
@@ -171,10 +171,10 @@ struct ExtraSourcePanel:View {
                 }
                 Text(t("只读所选项目，不含聊天正文。扫码将绑定智能机器人，官方工具随请求向企业微信提供调用链进程名。",
                        "Selected scopes only, no chat text. Scanning pairs a bot. The official client reports calling process names to WeCom."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             }.sheetInset()
         case "apple-reminders","apple-notes":
-            TextField(source.id=="apple-notes" ? t("文件夹名称 · 留空读取所有未锁定笔记","Folder name · blank includes all unlocked notes"):t("列表名称 · 留空读取全部可见列表","List name · blank includes all visible lists"),text:$scope)
+            TextField(source.id=="apple-notes" ? t("文件夹名称 · 留空读取所有未锁定笔记","Folder name · blank includes all unlocked notes"):t("列表名称 · 留空读取全部可见列表","List name · blank includes all visible lists"),text:$scope).insetField()
         case "google-workspace":
             Picker(t("服务","Service"),selection:$scope){
                 Text("Drive").tag("drive");Text("Gmail").tag("gmail");Text("Calendar").tag("calendar")
@@ -188,31 +188,31 @@ struct ExtraSourcePanel:View {
                     scope = next==1 ? "shortcut" : (scope=="shortcut" ? "" : scope)
                 }
                 if weatherMode==0 {
-                    TextField(t("输入城市名（如 北京、上海、San Francisco）","City name (e.g. Beijing, Tokyo, San Francisco)"),text:$scope)
+                    TextField(t("输入城市名（如 北京、上海、San Francisco）","City name (e.g. Beijing, Tokyo, San Francisco)"),text:$scope).insetField()
                     HStack(spacing:8){
                         ForEach(["北京","上海","深圳","杭州","San Francisco"],id:\.self){ city in
                             Button(city){scope=city}.buttonStyle(.bordered).controlSize(.small)
                         }
                     }
-                    Text(t("直接通过 Open-Meteo 获取实时天气与未来 3 日预报，输入城市名即可使用。","Fetches current conditions and a 3-day forecast via Open-Meteo—just enter a city name.")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("直接通过 Open-Meteo 获取实时天气与未来 3 日预报，输入城市名即可使用。","Fetches current conditions and a 3-day forecast via Open-Meteo—just enter a city name.")).font(.caption).foregroundStyle(Aizuri.secondary)
                 } else {
                     HStack{
                         Button(t("打开快捷指令","Open Shortcuts")){NSWorkspace.shared.open(URL(string:"shortcuts://")!)}
-                        Text(t("运行名为 Jarvis Weather 的快捷指令并读取文本输出。","Runs the shortcut named Jarvis Weather and reads its text output.")).font(.caption).foregroundStyle(.secondary)
+                        Text(t("运行名为 Jarvis Weather 的快捷指令并读取文本输出。","Runs the shortcut named Jarvis Weather and reads its text output.")).font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                 }
             }
         case "ms-teams":
             VStack(alignment:.leading,spacing:8){
-                TextField(t("聊天或频道链接、聊天 ID 或 团队 ID/频道 ID","Chat/channel link, Chat ID or Team ID/Channel ID"),text:$scope)
+                TextField(t("聊天或频道链接、聊天 ID 或 团队 ID/频道 ID","Chat/channel link, Chat ID or Team ID/Channel ID"),text:$scope).insetField()
                 Picker("",selection:$oauthMode){
                     Text(t("浏览器一键授权（推荐）","Browser OAuth")).tag(0)
                     Text(t("手动粘贴令牌 / JSON","Manual token / JSON")).tag(1)
                 }.labelsHidden().pickerStyle(.segmented)
                 if oauthMode==0 {
-                    TextField("Microsoft Entra Client ID",text:$clientID)
+                    TextField("Microsoft Entra Client ID",text:$clientID).insetField()
                     HStack(spacing:8){
-                        Text(t("重定向 URI：","Redirect URI:")).font(.caption).foregroundStyle(.secondary)
+                        Text(t("重定向 URI：","Redirect URI:")).font(.caption).foregroundStyle(Aizuri.secondary)
                         Text(verbatim:"http://localhost").font(.system(size:11,design:.monospaced)).textSelection(.enabled)
                         Button(t("复制","Copy")){
                             NSPasteboard.general.clearContents()
@@ -242,7 +242,7 @@ struct ExtraSourcePanel:View {
             }
         case "slack":
             VStack(alignment:.leading,spacing:6){
-                TextField(t("频道链接或 ID","Channel link or ID"),text:$scope)
+                TextField(t("频道链接或 ID","Channel link or ID"),text:$scope).insetField()
                 Link(t("打开 Slack 应用管理","Open Slack apps"),destination:URL(string:"https://api.slack.com/apps")!)
             }
         case "wechat-export":
@@ -250,7 +250,7 @@ struct ExtraSourcePanel:View {
                 Text(t(
                     "支持本地桥接自动同步，或直接导入明文文件（CSV / JSON / JSONL / ChatLab，最大 64 MB）。下载解压完整工具包后，先点下方「打开完全磁盘访问」将「终端」和包内的「JarvisWeChatBridge.app」一起添加到权限中，再依次双击「1-安装环境.command」「2-提取微信密钥.command」「3-开启自动同步.command」（首次提示安全限制时右键选「打开」），最后点「使用桥接文件」即可自动同步最新微信聊天。",
                     "Use the local bridge for automatic sync, or choose a plain export (CSV, JSON, JSONL or ChatLab, up to 64 MB). After unzipping the full kit, click Open Full Disk Access below and add both Terminal and JarvisWeChatBridge.app first, then double-click the 1/2/3 .command launchers (right-click and choose Open if macOS prompts), and click Use bridge file."
-                )).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                )).font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button(t("使用桥接文件", "Use bridge file")) {
                         let bridge = FileManager.default.homeDirectoryForCurrentUser
@@ -297,7 +297,7 @@ struct ExtraSourcePanel:View {
                         Link(t("打开 Google 客户端管理","Open Google clients"),destination:URL(string:"https://console.cloud.google.com/auth/clients")!)
                     }
                     HStack{
-                        TextField(t("或填 Client ID（可选）","Or Client ID (optional)"),text:$clientID)
+                        TextField(t("或填 Client ID（可选）","Or Client ID (optional)"),text:$clientID).insetField()
                         Button(t("在浏览器授权 Google","Authorize with Google")){
                             Task {
                                 authorizing=true; defer{authorizing=false}
@@ -310,13 +310,13 @@ struct ExtraSourcePanel:View {
                             }
                         }.disabled(clientJSONPath.isEmpty && clientID.trimmingCharacters(in:.whitespaces).isEmpty)
                     }
-                    Text(t("在 Google Auth Platform 的「受众」页点「发布应用」可避免测试态 7 天过期。","Publish the app under Audience in Google Auth Platform to avoid 7-day test expiry.")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("在 Google Auth Platform 的「受众」页点「发布应用」可避免测试态 7 天过期。","Publish the app under Audience in Google Auth Platform to avoid 7-day test expiry.")).font(.caption).foregroundStyle(Aizuri.secondary)
                 }
             }
         }
         if source.cloud && (!["google-workspace","ms-teams"].contains(source.id) || oauthMode==1) {
-            SecureField(item.connected ? t("留空沿用钥匙串中的授权","Leave blank to reuse Keychain authorization"):t("访问令牌或授权 JSON · 存在本机钥匙串","Access token or OAuth JSON · saved to Keychain"),text:$secret)
-            Text(t("仅向对应服务的官方接口发送授权。短期令牌到期后需重新授权。","Credentials go only to the selected provider. Temporary tokens expire.")).font(.caption).foregroundStyle(.secondary)
+            SecureField(item.connected ? t("留空沿用钥匙串中的授权","Leave blank to reuse Keychain authorization"):t("访问令牌或授权 JSON · 存在本机钥匙串","Access token or OAuth JSON · saved to Keychain"),text:$secret).insetField()
+            Text(t("仅向对应服务的官方接口发送授权。短期令牌到期后需重新授权。","Credentials go only to the selected provider. Temporary tokens expire.")).font(.caption).foregroundStyle(Aizuri.secondary)
         }
     }
     func message(_ code:String?)->String{

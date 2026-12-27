@@ -68,7 +68,7 @@ struct RemoteCodexConnectorCard: View {
                         "No remote servers configured yet. Add an SSH host in Settings → Remote Servers first."
                     )
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Aizuri.secondary)
             } else {
                 ForEach(store.profiles) { profile in
                     let status = servers[profile.id]
@@ -76,7 +76,7 @@ struct RemoteCodexConnectorCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(profile.label).font(.callout.weight(.medium)).lineLimit(1)
                             Text(profile.endpoint + "  ·  " + (profile.resolvedCodexHome ?? profile.codexDataDir))
-                                .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                .font(.caption2.monospaced()).foregroundStyle(Aizuri.secondary).lineLimit(1).truncationMode(.middle)
                             serverStatus(status, profile: profile)
                         }
                         Spacer()
@@ -92,7 +92,7 @@ struct RemoteCodexConnectorCard: View {
                                 .disabled(!profile.sshEnabled || hub.busyID != nil)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(8).background(Aizuri.well, in: .rect(cornerRadius: 6))
                 }
             }
 
@@ -102,11 +102,11 @@ struct RemoteCodexConnectorCard: View {
                     "Syncs plain-text transcripts incrementally. Attachments stay as remote references (jarvis-remote://) without copying large files. Filtered before storage when the privacy filter is active."
                 )
             )
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
 
         }
         .padding(14)
-        .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 16))
+        .printSurface(Aizuri.field)
         .onAppear { hub.refresh() }
     }
 
@@ -114,7 +114,7 @@ struct RemoteCodexConnectorCard: View {
         HStack(spacing: 8) {
             if status?.failed == true {
                 Label(t("同步失败", "Sync failed"), systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Aizuri.warning)
             }
             if let date = status?.lastSync {
                 let stamp = date.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(app.locale))
@@ -124,12 +124,12 @@ struct RemoteCodexConnectorCard: View {
                      ? t("未启用同步", "Sync off") : t("尚未同步", "Not synced yet"))
             }
         }
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(Aizuri.secondary)
     }
 
     private func exampleRow(_ label: String, _ path: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 145, alignment: .leading)
+            Text(label).font(.caption).foregroundStyle(Aizuri.secondary).frame(width: 145, alignment: .leading)
             Text(verbatim: path).font(.caption.monospaced()).textSelection(.enabled)
             Spacer(minLength: 0)
         }

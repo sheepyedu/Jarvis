@@ -26,7 +26,7 @@ struct WorkConsoleReply: View {
             }
         }
         .padding(14)
-        .background(.primary.opacity(0.035), in: .rect(cornerRadius: 14))
+        .printSurface(Aizuri.field, radius: 8)
     }
 }
 
@@ -67,7 +67,7 @@ struct WorkReply: View, Equatable {
             if numberedSections {
                 BriefingArticle(document: document, english: english)
             } else {
-                TranscriptStack(count:document.blocks.count,spacing:9) {
+                TranscriptStack(count:document.blocks.count,spacing:11) {
                     ForEach(document.blocks) { block in
                         WorkParagraph(block: block, english: english, preview: preview == block.id)
                     }
@@ -116,7 +116,7 @@ struct WorkParagraph: View, Equatable {
         case .task(let done):
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 14, weight: .medium)).foregroundStyle(
-                    done ? Color.green : Color.secondary
+                    done ? Aizuri.jade : Aizuri.secondary
                 )
                 .accessibilityLabel(done ? (english ? "Done" : "完成") : (english ? "Open" : "未完成"))
         case .ordinal(let n):
@@ -134,8 +134,8 @@ struct WorkParagraph: View, Equatable {
 
     private func heading(_ level: Int) -> Font {
         switch level {
-        case 1: return .system(size: 22, weight: .bold, design: .rounded)
-        case 2: return .system(size: 18, weight: .semibold, design: .rounded)
+        case 1: return .system(size: 22, weight: .bold)
+        case 2: return .system(size: 18, weight: .semibold)
         case 3: return .system(size: 16, weight: .semibold)
         default: return .system(size: 14, weight: .semibold)
         }
@@ -152,10 +152,10 @@ struct WorkParagraph: View, Equatable {
                 Text(value).font(heading(level)).lineSpacing(3).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             } else {
-                Text(value).font(.system(size: 14)).lineSpacing(4)
+                Text(value).font(.system(size: 14.5)).lineSpacing(4.5)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-        case .rule: Rectangle().fill(.primary.opacity(0.14)).frame(height: 1).padding(.vertical, 5)
+        case .rule: Rectangle().fill(Aizuri.rule).frame(height: 1).padding(.vertical, 5)
         case .snippet(let snippet):
             WorkCodePanel(snippet: snippet, english: english, showPreview: preview, streaming: streaming)
         case .table(let table): WorkTable(table: table)
@@ -184,12 +184,13 @@ struct WorkParagraph: View, Equatable {
         .padding(.vertical, block.nest.quote ? 10 : 0)
         .background {
             if block.nest.quote {
-                RoundedRectangle(cornerRadius: 8).fill((block.nest.callout?.color ?? .indigo).opacity(0.06))
+                RoundedRectangle(cornerRadius: 5).fill(Aizuri.well)
                     .overlay(alignment: .leading) {
-                        Capsule().fill((block.nest.callout?.color ?? .indigo).opacity(0.74)).frame(width: 3)
+                        Rectangle().fill(block.nest.callout?.color ?? Aizuri.accent).frame(width: 3)
                     }
             }
         }
+        .foregroundStyle(Aizuri.ink)
         .padding(.top, topSpace)
     }
     private var topSpace: CGFloat {
@@ -239,7 +240,7 @@ private struct WorkTable: View {
     }
     var body: some View {
         let sizes = widths()
-        let round = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let round = RoundedRectangle(cornerRadius: 7, style: .continuous)
         // Most tables already fit. A nested NSScrollView per table doubles
         // layout and event tracking even when it can never scroll.
         let needsScroll = width == 0 ? sizes.count > 3 : 92 * CGFloat(sizes.count) > width
@@ -253,7 +254,7 @@ private struct WorkTable: View {
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: { width = $0 }
-        .clipShape(round).overlay(round.strokeBorder(.primary.opacity(0.12)))
+        .clipShape(round).overlay(round.strokeBorder(Aizuri.rule).allowsHitTesting(false))
         if pages > 1 {
             HStack(spacing: 12) {
                 Button(JarvisLanguage.english ? "Previous rows" : "上一组") { selectedPage = page - 1 }.disabled(page == 0)
@@ -289,7 +290,7 @@ private struct WorkTable: View {
                                 alignment: a == .center ? .center : (a == .trailing ? .trailing : .leading))
                         }
                     }
-                    .background(.primary.opacity(row == 0 ? 0.065 : (row.isMultiple(of: 2) ? 0.022 : 0)))
+                    .background(row == 0 ? Aizuri.selected : row.isMultiple(of: 2) ? Aizuri.field : Aizuri.surface)
                     if row < table.rows.count - 1 { Divider().opacity(0.6) }
                 }
             }

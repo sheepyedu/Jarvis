@@ -108,10 +108,10 @@ struct DailyReview: View {
     private var dateBar: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(dayLabel).font(.system(size: 23, weight: .semibold, design: .rounded)).lineLimit(1)
+                Text(dayLabel).font(.system(size: 23, weight: .semibold)).lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(app.t("本地时间 · 仅汇总已启用的来源", "Local time · Enabled sources only"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
             BriefingDusk().frame(minWidth: 12, maxWidth: .infinity).layoutPriority(-1)
             Button {
@@ -130,13 +130,13 @@ struct DailyReview: View {
                 ToolGlyph("chevron.right", app.t("后一天", "Next day")) {
                     date = min(Date(), calendar.date(byAdding: .day, value: 1, to: date) ?? date)
                 }.disabled(calendar.isDateInToday(date))
-            }.padding(3).background(.primary.opacity(0.048), in: Capsule())
+            }.padding(3).background(Aizuri.well, in: .rect(cornerRadius: 7))
             DatePicker(app.t("选择日期", "Choose date"), selection: $date, in: ...Date(), displayedComponents: .date)
                 .labelsHidden().datePickerStyle(.compact)
         }
         .padding(.horizontal, 20)
         .frame(height: 88)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Aizuri.radius, style: .continuous))
         .modifier(BriefingSurface())
         .padding(.horizontal, 4)
     }
@@ -144,18 +144,18 @@ struct DailyReview: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
-                BriefingGlyph(symbol: "checkmark.circle", color: .teal)
+                BriefingGlyph(symbol: "checkmark.circle", color: Aizuri.jade)
                 Text(app.t("完成的待办", "Completed")).font(.headline)
                 Spacer()
-                Text("\(done.count)").font(.system(size: 19, weight: .medium, design: .rounded))
+                Text("\(done.count)").font(.system(size: 19, weight: .medium))
             }
             if done.isEmpty {
-                Text(app.t("这一天还没有完成记录", "No completed tasks on this date")).foregroundStyle(.secondary)
+                Text(app.t("这一天还没有完成记录", "No completed tasks on this date")).foregroundStyle(Aizuri.secondary)
                     .padding(.vertical, 5)
             }
             ForEach(done) { todo in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.teal)
+                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Aizuri.jade)
                     Text(todo.text).lineLimit(2)
                 }
             }
@@ -164,7 +164,7 @@ struct DailyReview: View {
                 Label(app.t("更新记忆", "Memories updated"), systemImage: "square.stack.3d.up").foregroundStyle(
                     .secondary)
                 Spacer()
-                Text("\(newCount)").font(.system(size: 15, weight: .medium, design: .rounded))
+                Text("\(newCount)").font(.system(size: 15, weight: .medium))
             }
         }.padding(18).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
             .modifier(BriefingSurface())
@@ -173,11 +173,11 @@ struct DailyReview: View {
     private var journal: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
-                BriefingGlyph(symbol: "pencil.line", color: .purple)
+                BriefingGlyph(symbol: "pencil.line", color: Aizuri.slate)
                 Text(app.t("今日手记", "Daily notes")).font(.headline)
                 Spacer()
                 if !notes.wrappedValue.isEmpty {
-                    Text(app.t("本地手记", "On this Mac")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("本地手记", "On this Mac")).font(.caption).foregroundStyle(Aizuri.secondary)
                 }
             }
             TextField(app.t("今天有什么值得记住？", "What stood out today?"), text: notes, axis: .vertical)
@@ -204,7 +204,8 @@ struct DailyRhythm: View {
     let unavailable: [String]
     let reload: () -> Void
     @State private var hoverHour: Int?
-    private static let palette: [Color] = [.blue, .teal, .green, .purple, .indigo, .orange, .pink, .cyan]
+    @Environment(\.colorSchemeContrast) private var contrast
+
     private var emptyLabel: String {
         if loading { return app.t("正在读取活动…", "Loading activity…") }
         if !hasSelection { return app.t("点击「选择来源」添加小时统计。", "Choose Sources to add hourly totals.") }
@@ -216,69 +217,76 @@ struct DailyRhythm: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 10) {
                 Image(systemName: "chart.bar.xaxis").font(.system(size: 18, weight: .medium)).foregroundStyle(
-                    .indigo)
+                    Aizuri.accent)
                 Text(app.t("活动分布", "Activity by hour")).font(.system(size: 16, weight: .semibold))
                 Spacer()
                 if !signals.isEmpty {
                     Text(hoverHour.map { String(format: "%02d:00", $0) } ?? app.t("全天", "All day"))
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .font(.callout).monospacedDigit().foregroundStyle(Aizuri.secondary)
                 }
                 ReviewSourcesButton(inReview: true)
                 ToolGlyph("arrow.clockwise", app.t("重读缓存", "Reload cache"), action: reload)
             }
             if signals.isEmpty {
                 Text(emptyLabel)
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 126)
+                    .foregroundStyle(Aizuri.secondary).frame(maxWidth: .infinity, minHeight: 126)
             } else {
                 VStack(spacing: 7) {
                     ForEach(signals) { row in rowView(row) }
-                    HStack(spacing: 0) {
+                    GeometryReader { bounds in
+                        // Match the centers of the 24 tiles, including the 3 pt gutters.
+                        let pitch = (bounds.size.width + 3) / 24
                         ForEach([0, 6, 12, 18, 23], id: \.self) { hour in
-                            if hour != 0 { Spacer(minLength: 0) }
-                            Text(String(format: "%02d:00", hour))
+                            Text(String(format: "%02d:00", hour)).fixedSize()
+                                .position(x: (CGFloat(hour) + 0.5) * pitch - 1.5, y: bounds.size.height / 2)
                         }
-                    }.font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 153).padding(
-                        .trailing, 52)
+                    }
+                    .frame(height: 15).font(.caption).monospacedDigit().foregroundStyle(Aizuri.secondary)
+                    .padding(.leading, 153).padding(.trailing, 52)
                 }
             }
             if !unavailable.isEmpty {
                 Text(app.t("暂不可用 · ", "Unavailable · ") + unavailable.joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(Aizuri.warning).fixedSize(horizontal: false, vertical: true)
             }
             if !signals.isEmpty && signals.allSatisfy({ $0.count == 0 }) {
                 Text(app.t("所选来源在这一天没有匹配的记录。", "No matching records for these sources on this day."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
             }
         }.padding(.horizontal, 20).padding(.vertical, 16).modifier(BriefingSurface())
     }
 
     private func rowView(_ row: DaySignal) -> some View {
         let peak = max(1, row.hours.max() ?? 0)
-        let tint = Self.palette[(ReviewActivitySelection.ids.firstIndex(of: row.id) ?? 0) % Self.palette.count]
+        let crest = row.hours.firstIndex(of: peak)
         return HStack(spacing: 8) {
             HStack(spacing: 6) {
                 ConnectorLogo(id: row.id, size: 17)
                 Text(row.title(app.english)).font(.callout).lineLimit(1).minimumScaleFactor(0.85)
             }.frame(width: 145, alignment: .leading).help(DaySignal.basis(row.id, english: app.english))
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 ForEach(row.hours.indices, id: \.self) { h in
                     let count = row.hours[h]
-                    let fill: Color = count == 0
-                        ? Color.primary.opacity(scheme == .dark ? 0.065 : 0.045)
-                        : tint.opacity(0.21 + 0.79 * sqrt(Double(count) / Double(peak)))
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(fill)
+                    let tile = RoundedRectangle(cornerRadius: 2)
+                    tile.fill(Aizuri.heat(count, peak: peak, dark: scheme == .dark))
                         .frame(height: 20)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4).strokeBorder(tint.opacity(hoverHour == h ? 0.85 : 0))
-                        )
+                        .overlay {
+                            if h == crest {
+                                Circle().fill(Aizuri.seal).frame(width: 6, height: 6)
+                                    .background(Circle().fill(Aizuri.daylight).padding(-1.5))
+                                    .accessibilityHidden(true)
+                            }
+                            if hoverHour == h || contrast == .increased {
+                                tile.strokeBorder(Aizuri.ink, lineWidth: hoverHour == h ? 2 : 0.75)
+                            }
+                        }
                         .onHover { over in hoverHour = over ? h : nil }
                         .help(row.title(app.english) + String(format: " · %02d:00 · %d", h, count))
                         .accessibilityLabel(row.title(app.english) + String(format: " · %02d:00 · %d", h, count))
                 }
             }
             Text(String(hoverHour.map { row.hours[$0] } ?? row.count)).font(
-                .system(size: 13, weight: .medium, design: .rounded)
+                .system(size: 13, weight: .medium)
             )
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(width: 44, alignment: .trailing)
         }

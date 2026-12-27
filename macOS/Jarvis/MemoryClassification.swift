@@ -10,9 +10,9 @@ enum TopicRank: Int, CaseIterable {
     var stored: Int? { self == .unassigned ? nil : rawValue }
     var color: Color {
         switch self {
-        case .important: .red
-        case .normal: .blue
-        case .low: .teal
+        case .important: Aizuri.slate
+        case .normal: Aizuri.lake
+        case .low: Aizuri.jade
         case .unassigned: .secondary
         }
     }
@@ -118,13 +118,10 @@ enum TopicOrder {
 
 struct TopicRankBadge: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     let rank: TopicRank
 
     var body: some View {
-        let ink =
-            scheme == .dark
-            ? rank.color.mix(with: .white, by: 0.28) : rank.color.mix(with: .black, by: 0.32)
+        let ink = rank.color
         MemoryChip(title: rank.label(app.english), color: ink, icon: rank.icon)
             .fixedSize().accessibilityLabel(app.t("重要程度", "Importance") + " · " + rank.label(app.english))
     }
@@ -136,7 +133,7 @@ struct TopicDomainLabel: View {
 
     var body: some View {
         Label(area.label(app.english), systemImage: area.icon)
-            .font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+            .font(.caption.weight(.medium)).foregroundStyle(Aizuri.secondary).lineLimit(1)
             .help(area.label(app.english)).accessibilityLabel(area.label(app.english))
     }
 }
@@ -236,7 +233,7 @@ struct TopicRefinementBar: View {
     }
     private var ranks: some View {
         HStack(spacing: 1) {
-            Text(importance).font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
+            Text(importance).font(.callout.weight(.medium)).foregroundStyle(Aizuri.secondary).padding(.trailing, 5)
             option(all, nil, selected: selection.rank == nil, tint: type.illustrationTint) { selection.rank = nil }
             ForEach(TopicRank.allCases, id: \.self) { rank in
                 option(rank.label(app.english), rank.icon, selected: selection.rank == rank, tint: rank.color) {
@@ -247,11 +244,11 @@ struct TopicRefinementBar: View {
     }
     private var areas: some View {
         HStack(spacing: 1) {
-            Text(area).font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
+            Text(area).font(.callout.weight(.medium)).foregroundStyle(Aizuri.secondary).padding(.trailing, 5)
             option(all, nil, selected: selection.area == nil, tint: type.illustrationTint) { selection.area = nil }
             ForEach(TopicArea.allCases, id: \.self) { item in
                 option(item.label(app.english), item.icon, selected: selection.area == item,
-                       tint: item == .life ? .pink : .indigo) {
+                       tint: item == .life ? Aizuri.jade : Aizuri.accent) {
                     selection.area = selection.area == item ? nil : item
                 }.accessibilityIdentifier("tasks." + item.rawValue)
             }
@@ -298,8 +295,8 @@ struct TopicRefinementBar: View {
                 Text(title).lineLimit(1).font(.callout.weight(selected ? .semibold : .regular))
             }
             .padding(.horizontal, 10).frame(height: 27)
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(tint.opacity(selected ? 0.14 : 0), in: Capsule()).contentShape(Capsule())
+            .foregroundStyle(selected ? Aizuri.ink : Aizuri.secondary)
+            .background(tint.opacity(selected ? 0.14 : 0), in: .rect(cornerRadius: 6)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

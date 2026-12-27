@@ -212,7 +212,7 @@ struct PeopleImport: View {
                     "Import direct chat names, totals and last activity as private records. With Feishu enabled, People counts the last 30 days of cached messages for selected chats without reading content."
                 )
             )
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             Label(
                 app.t("导入分组", "Import group") + " · " + group.name(app.english),
                 systemImage: group == .family ? "house" : "person.2"
@@ -261,7 +261,7 @@ struct PeopleImport: View {
                                     } else {
                                         Label(String(row.interactions ?? 0), systemImage: "bubble.left")
                                     }
-                                    Text(row.formattedDate(app.english)).foregroundStyle(.secondary)
+                                    Text(row.formattedDate(app.english)).foregroundStyle(Aizuri.secondary)
                                 }
                             }.disabled(imported)
                         }
@@ -270,7 +270,7 @@ struct PeopleImport: View {
             }
             HStack {
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
                 Button(app.t("导入 \(selected.count) 人", "Import \(selected.count)")) {
                     guard enabled else { return }
                     let contacts = available.filter { selected.contains($0.id) }.map { item in

@@ -181,10 +181,10 @@ struct WeeklyPopup: View {
                 app.showReport(week)
             } label: {
                 HStack(spacing: 11) {
-                    Image(systemName: "calendar.badge.checkmark").font(.title2).foregroundStyle(.indigo)
+                    Image(systemName: "calendar.badge.checkmark").font(.title2).foregroundStyle(Aizuri.accent)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(app.t("本周周报已生成", "Your weekly report is ready")).font(.headline)
-                        Text(week.range(app.english)).font(.caption).foregroundStyle(.secondary)
+                        Text(week.range(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
                     }
                     Text(app.t("查看", "Read")).foregroundStyle(app.accent).padding(.leading, 10)
                 }.contentShape(Rectangle())
@@ -192,10 +192,10 @@ struct WeeklyPopup: View {
             Button {
                 app.dismissReport(week)
             } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
             }
             .buttonStyle(.plain).accessibilityLabel(app.t("关闭", "Close"))
-        }.padding(15).glassEffect(.regular, in: .rect(cornerRadius: 18)).padding(.top, 52).padding(.trailing, 18)
+        }.padding(15).foregroundStyle(Aizuri.ink).printSurface(edge: Aizuri.outline).padding(.top, 52).padding(.trailing, 18)
     }
 }
 
@@ -214,10 +214,10 @@ struct WeeklyHistory: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text(app.t("周报历史", "Weekly reports")).font(.title2.bold())
+                SheetHeading(app.t("周报历史", "Weekly reports"), "calendar.badge.clock")
                 Spacer()
-                Text(app.t("每周日 22:00 自动生成", "Sundays at 22:00")).foregroundStyle(.secondary)
-                Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Text(app.t("每周日 22:00 自动生成", "Sundays at 22:00")).foregroundStyle(Aizuri.secondary)
+                Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(SheetPrimary())
             }
             Divider()
             if weeks.isEmpty {
@@ -236,11 +236,11 @@ struct WeeklyHistory: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(week.sunday, format: .dateTime.year().month().day()).font(.headline)
-                                        Text(week.range(app.english)).font(.caption).foregroundStyle(.secondary)
+                                        Text(week.range(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
                                     }.frame(maxWidth: .infinity, alignment: .leading).padding(11)
                                         .background(
-                                            .indigo.opacity(week == app.reportSelection ? 0.12 : 0),
-                                            in: .rect(cornerRadius: 11)
+                                            week == app.reportSelection ? Aizuri.selected : Aizuri.field,
+                                            in: .rect(cornerRadius: 6)
                                         ).contentShape(Rectangle())
                                 }.buttonStyle(.plain)
                             }
@@ -257,7 +257,7 @@ struct WeeklyHistory: View {
                     }
                 }
             }
-        }.padding(22).frame(width: 820, height: 540).sheetTint(.indigo).onAppear { reload() }
+        }.padding(22).frame(width: 820, height: 540).sheetTint(Aizuri.accent).onAppear { reload() }
             .onChange(of: book.pages.keys.filter { $0.kind == .weekly }.count) { _, _ in reload() }
     }
 }

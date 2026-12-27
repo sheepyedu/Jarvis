@@ -43,11 +43,11 @@ enum WorkCodeColors {
                 srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
                 blue: CGFloat(rgb & 255) / 255, alpha: 1)
         }
-        let keyword = color(0x7935B9, 0xDE9DFE)
-        let string = color(0x006C58, 0x75D6BE)
-        let number = color(0x9F4812, 0xFDB781)
-        let name = color(0x165DAB, 0x8AB8FF)
-        let comment = color(0x616C7E, 0xABB6C6)
+        let keyword = color(0x1D4776, 0x9ECBE4)
+        let string = color(0x236353, 0xA9D2BD)
+        let number = color(0x80562B, 0xE1B87F)
+        let name = color(0x215B6A, 0xA0D2CF)
+        let comment = color(0x526A72, 0xAEBFC4)
         let source = code as NSString
         let rich = NSMutableAttributedString(string: code)
         var count = 0
@@ -100,7 +100,7 @@ struct WorkCopy: View {
                 .frame(width: 22, height: 21).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(copied ? Color.green : Color.secondary)
+        .foregroundStyle(copied ? Aizuri.jade : Aizuri.secondary)
         .help(title)
         .accessibilityLabel(title)
         .task(id: copied) {
@@ -178,14 +178,13 @@ struct WorkCodePanel: View {
     @State private var textSize: CGFloat = 13
     @Environment(\.transcriptQuote) private var quote
     @State private var visible = false
-    @Environment(\.colorScheme) private var scheme
 
     private var sourceControls: some View {
         HStack(spacing:8) {
             let label = wrapped ? (english ? "Disable line wrap" : "取消自动换行") : (english ? "Wrap lines" : "自动换行")
             Button { wrapped.toggle() } label: {
                 Image(systemName:"return").frame(width:20,height:20)
-                    .foregroundStyle(wrapped ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(wrapped ? Aizuri.accent : Aizuri.secondary)
             }.buttonStyle(.plain).help(label).accessibilityLabel(label)
             Menu {
                 if let quote {
@@ -211,7 +210,7 @@ struct WorkCodePanel: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         let raw = snippet.code
         let supportsPreview = snippet.supportsPreview && !streaming
         VStack(alignment: .leading, spacing: 0) {
@@ -244,7 +243,7 @@ struct WorkCodePanel: View {
                 if !streaming && !(preview && supportsPreview) { sourceControls }
                 WorkCopy(text: raw, title: english ? "Copy code" : "复制代码")
             }.padding(.horizontal, 12).frame(height: 36)
-                .background(.primary.opacity(0.035))
+                .background(Aizuri.well)
             Divider()
             if preview && supportsPreview {
                 Group {
@@ -279,8 +278,9 @@ struct WorkCodePanel: View {
                 }
             }
         }
-        .background(scheme == .dark ? Color.white.opacity(0.047) : Color.primary.opacity(0.03))
-        .clipShape(shape).overlay(shape.strokeBorder(.primary.opacity(0.09)))
+        .foregroundStyle(Aizuri.ink)
+        .background(Aizuri.field)
+        .clipShape(shape).overlay(shape.strokeBorder(Aizuri.rule).allowsHitTesting(false))
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .sheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english,diagram:snippet.diagram) }

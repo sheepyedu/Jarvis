@@ -82,7 +82,7 @@ struct ImportManual: View {
                     Text(verbatim: ConnectorImport.sample(english: app.english)).font(
                         .system(.callout, design: .monospaced)
                     ).padding(13).frame(maxWidth: .infinity, alignment: .leading).background(
-                        .black.opacity(0.06), in: .rect(cornerRadius: 10))
+                        Aizuri.well, in: .rect(cornerRadius: 6))
                     Text(
                         t(
                             "保存为 reading-log.json。导入后应看到 1 条示例。修改 summary 后同步并核对内容。若失败，请检查必填字段、大小和路径。",
@@ -91,7 +91,7 @@ struct ImportManual: View {
                     ).foregroundStyle(.secondary)
                 }
             }.textSelection(.enabled)
-        }.padding(19).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+        }.padding(19).printSurface(Aizuri.field)
     }
     private func step(_ number: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {

@@ -23,11 +23,11 @@ struct WorkMarkdown {
         }
         var color: Color {
             switch self {
-            case .note: return .blue
-            case .tip: return .green
-            case .important: return .indigo
-            case .warning: return .orange
-            case .caution: return .red
+            case .note: return Aizuri.lake
+            case .tip: return Aizuri.jade
+            case .important: return Aizuri.slate
+            case .warning: return Aizuri.warning
+            case .caution: return Aizuri.danger
             }
         }
         func title(_ en: Bool) -> String {
@@ -193,8 +193,8 @@ struct WorkMarkdown {
             } else {
                 if style.contains(.code) || style.contains(.inlineHTML) {
                     part.font = Font.system(size: 13, design: .monospaced)
-                    part.foregroundColor = Color.primary
-                    part.backgroundColor = Color.indigo.opacity(0.08)
+                    part.foregroundColor = Aizuri.ink
+                    part.backgroundColor = Aizuri.selected.opacity(0.55)
                 }
                 if style.contains(.strikethrough) { part.strikethroughStyle = .init(pattern: .solid) }
                 part.inlinePresentationIntent = style.intersection([.emphasized, .stronglyEmphasized])

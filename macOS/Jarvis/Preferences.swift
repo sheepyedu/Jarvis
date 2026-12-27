@@ -18,7 +18,7 @@ struct PreferencePane: View {
                              tone: app.accent)
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    .buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction)
             }
             Picker(app.t("设置页面", "Settings page"), selection: $page) {
                 Text(app.t("通用", "General")).tag(0)
@@ -70,23 +70,23 @@ struct PreferencePane: View {
                             VStack(spacing: 7) {
                                 ZStack {
                                     HStack(spacing: 0) {
-                                        Rectangle().fill(theme == .dark ? Color(white: 0.16) : .white)
-                                        Rectangle().fill(theme == .light ? .white : Color(white: 0.16))
+                                        Rectangle().fill(theme == .dark ? Aizuri.night : Aizuri.daylight)
+                                        Rectangle().fill(theme == .light ? Aizuri.daylight : Aizuri.night)
                                     }
                                     HStack(spacing: 10) {
-                                        RoundedRectangle(cornerRadius: 6).fill(app.accent.opacity(0.30)).frame(
+                                        RoundedRectangle(cornerRadius: 4).fill(theme == .dark ? Aizuri.indigo : Aizuri.pale).frame(
                                             width: 32)
                                         VStack(alignment: .leading, spacing: 5) {
-                                            Capsule().fill(app.accent).frame(width: 30, height: 5)
+                                            Rectangle().fill(theme == .light ? Aizuri.indigo : Aizuri.pale).frame(width: 30, height: 5)
                                             ForEach(0..<3, id: \.self) { _ in
-                                                Capsule().fill(.gray.opacity(0.32)).frame(height: 4)
+                                                Rectangle().fill(Aizuri.celadon.opacity(0.64)).frame(height: 4)
                                             }
                                         }
                                     }.padding(9)
-                                }.frame(height: 72).clipShape(RoundedRectangle(cornerRadius: 12))
+                                }.frame(height: 72).clipShape(RoundedRectangle(cornerRadius: 8))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 12).strokeBorder(
-                                            selected ? app.accent : Color.gray.opacity(0.25),
+                                        RoundedRectangle(cornerRadius: 8).strokeBorder(
+                                            selected ? app.accent : Aizuri.rule,
                                             lineWidth: selected ? 2 : 1))
                                 Text(theme.label(app.english)).foregroundStyle(selected ? app.accent : Color.primary)
                             }
@@ -98,23 +98,18 @@ struct PreferencePane: View {
                 HStack(spacing: 11) {
                     Text(app.t("强调色", "Accent color"))
                     Spacer()
-                    Text(app.tone.label(app.english)).font(.caption).foregroundStyle(.secondary)
+                    Text(app.tone.label(app.english)).font(.caption).foregroundStyle(Aizuri.secondary)
                     ForEach(Tone.allCases, id: \.self) { choice in
                         Button {
                             app.tone = choice
                         } label: {
-                            Circle().fill(
-                                choice == .system
-                                    ? AnyShapeStyle(
-                                        AngularGradient(
-                                            colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)
-                                    ) : AnyShapeStyle(choice.color)
-                            )
-                            .frame(width: 22, height: 22)
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(choice.color)
+                                .frame(width: 22, height: 22)
                             .overlay {
                                 if choice == app.tone {
-                                    Image(systemName: "checkmark").foregroundStyle(.white).font(.caption.weight(.bold))
-                                        .shadow(radius: 1)
+                                    Image(systemName: "checkmark").foregroundStyle(Aizuri.onAction)
+                                        .font(.caption.weight(.bold))
                                 }
                             }
                         }.buttonStyle(.plain).help(choice.label(app.english)).accessibilityLabel(
@@ -143,7 +138,7 @@ struct PreferencePane: View {
                             : app.account?.signedIn == true
                                 ? app.t("已复用本机登录", "Using local sign-in")
                                 : app.t("使用自己的订阅", "Use your own subscription")
-                    ).foregroundStyle(.secondary)
+                    ).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer()
                 Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(.bordered)
@@ -156,7 +151,7 @@ struct PreferencePane: View {
                     HStack(spacing: 5) {
                         Text("Jarvis  ·  " + UpdateControls.version)
                         Image(systemName: "chevron.right").imageScale(.small)
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(Aizuri.secondary)
                 }
                 .buttonStyle(.plain).help(app.t("软件更新", "Software Update"))
                 Spacer()
@@ -200,7 +195,7 @@ private struct IdentityCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: display).font(.system(size: 16, weight: .semibold))
                         .lineLimit(1).truncationMode(.middle).help(display)
-                    Text(verbatim: source).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(verbatim: source).font(.system(size: 12)).foregroundStyle(Aizuri.secondary)
                         .lineLimit(1).truncationMode(.middle).help(source)
                 }
                 Spacer(minLength: 1)
@@ -228,18 +223,18 @@ private struct IdentityCard: View {
                         "Turning off removes the local profile and keeps GitHub sign-in and connector settings."))
             }
             if let note {
-                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Text(app.t("自定义称呼", "Display name")).foregroundStyle(.secondary).font(.callout)
+                Text(app.t("自定义称呼", "Display name")).foregroundStyle(Aizuri.secondary).font(.callout)
                 Spacer()
                 TextField(profile.login ?? app.t("使用系统名称", "System name"), text: $app.name)
                     .textFieldStyle(.plain)
                     .accessibilityLabel(app.t("自定义称呼", "Display name"))
                     .padding(.horizontal, 10).padding(.trailing, hasName ? 20 : 0)
                     .frame(width: 218, height: 28)
-                    .background(.background.opacity(0.62), in: RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.075)))
+                    .background(Aizuri.surface, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Aizuri.rule))
                     .overlay(alignment: .trailing) {
                         if hasName {
                             Button {
@@ -247,19 +242,13 @@ private struct IdentityCard: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                             }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).padding(.trailing, 8)
+                            .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).padding(.trailing, 8)
                             .accessibilityLabel(app.t("恢复自动称呼", "Restore automatic name"))
                             .help(app.t("恢复自动称呼", "Restore automatic name"))
                         }
                     }
             }
-        }.padding(14)
-            .background(
-                LinearGradient(
-                    colors: [.indigo.opacity(0.105), .primary.opacity(0.025), .cyan.opacity(0.05)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 19)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(.primary.opacity(0.08)))
+        }.padding(14).printSurface(Aizuri.well)
     }
 }
 
@@ -273,12 +262,12 @@ struct QuickSearch: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
                 TextField(app.t("搜索页面、对话、待办与记忆", "Search pages, chats, to-dos and memories"), text: $query)
                     .textFieldStyle(.plain).font(.title3).focused($focus)
                 if !query.isEmpty {
                     Button { query = ""; focus = true } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
                     }.buttonStyle(.plain).accessibilityLabel(app.t("清除搜索", "Clear search"))
                 }
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -338,8 +327,8 @@ struct QuickSearch: View {
                 Image(systemName: icon).foregroundStyle(app.accent).frame(width: 20)
                 Text(title).lineLimit(1)
                 Spacer()
-                Text(category).font(.caption).foregroundStyle(.secondary)
-            }.padding(10).background(.primary.opacity(0.037), in: RoundedRectangle(cornerRadius: 10))
+                Text(category).font(.caption).foregroundStyle(Aizuri.secondary)
+            }.padding(10).background(Aizuri.field, in: .rect(cornerRadius: Aizuri.smallRadius))
         }.buttonStyle(.plain)
     }
 }

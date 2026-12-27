@@ -252,17 +252,14 @@ struct IdentityAvatar: View {
             if let image = profile.avatar {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
             } else {
-                LinearGradient(
-                    colors: [Color(red: 0.44, green: 0.47, blue: 0.68), Color(red: 0.23, green: 0.23, blue: 0.32)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
+                Aizuri.indigo
                 Text(String((app.userName.isEmpty ? "J" : app.userName).prefix(1)).uppercased())
-                    .font(.system(size: size * 0.41, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white).lineLimit(1)
+                    .font(.system(size: size * 0.41, weight: .semibold))
+                    .foregroundStyle(Aizuri.washi).lineLimit(1)
             }
         }
-        .frame(width: size, height: size).clipShape(Circle())
-        .overlay(Circle().strokeBorder(.white.opacity(0.27), lineWidth: 0.8))
-        .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
+        .frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.23))
+        .overlay(RoundedRectangle(cornerRadius: size * 0.23).strokeBorder(Aizuri.outline.opacity(0.45), lineWidth: 0.8))
         .animation(reduced ? nil : .smooth(duration: 0.22), value: profile.avatar != nil)
         .accessibilityHidden(true)
     }

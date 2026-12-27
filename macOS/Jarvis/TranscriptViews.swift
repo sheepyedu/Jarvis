@@ -23,11 +23,11 @@ struct TranscriptUserText: View {
                     } icon: {
                         Image(systemName:expanded ? "chevron.down" : "arrowshape.turn.up.left")
                     }
-                }.buttonStyle(.plain).font(.caption.weight(.medium))
+                }.buttonStyle(.plain).font(.caption.weight(.medium)).foregroundStyle(Aizuri.accent)
                 Text(verbatim:reply.excerpt)
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(expanded ? nil : 2)
+                    .font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(expanded ? nil : 2)
                     .textSelection(.enabled).padding(.leading,9)
-                    .overlay(alignment:.leading) { Capsule().fill(.secondary.opacity(0.38)).frame(width:3) }
+                    .overlay(alignment:.leading) { Rectangle().fill(Aizuri.accent).frame(width:2) }
                 if !reply.rest.isEmpty { Text(verbatim:reply.rest).textSelection(.enabled) }
             }
         } else {
@@ -64,9 +64,9 @@ struct TranscriptFiles: View {
                                 }.help(item.path)
                                 if downloadable.contains(item.id) { FileActions(file:item,root:base,en:english) }
                             }
-                            .buttonStyle(.plain).font(.callout).foregroundStyle(.tint)
+                            .buttonStyle(.plain).font(.callout.weight(.medium)).foregroundStyle(Aizuri.accent)
                             .padding(.horizontal,10).padding(.vertical,7)
-                            .background(.primary.opacity(0.05),in:.rect(cornerRadius:8))
+                            .printSurface(Aizuri.field, radius: Aizuri.smallRadius)
                             .contextMenu {
                                 Button(english ? "Show in Finder":"在访达中显示") {
                                     if let url=item.resolve(in:base) {NSWorkspace.shared.activateFileViewerSelecting([url])}

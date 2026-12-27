@@ -10,7 +10,6 @@ struct DreamWelcomeCard: View {
     let onLater: () -> Void
 
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let days = DreamSetup.defaultDays
 
@@ -20,7 +19,6 @@ struct DreamWelcomeCard: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 DreamWelcomeMark(waiting: waiting)
@@ -30,9 +28,9 @@ struct DreamWelcomeCard: View {
                             ? app.t("等待首次追溯", "Waiting to get started")
                             : app.t("首次追溯 · 全部历史", "First pass · All history")
                     )
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .font(.system(size: 21, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                    Text(sources).font(.callout).foregroundStyle(.secondary)
+                    Text(sources).font(.callout).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -65,7 +63,7 @@ struct DreamWelcomeCard: View {
             } icon: {
                 Image(systemName: "info.circle")
             }
-            .font(.callout).foregroundStyle(.secondary)
+            .font(.callout).foregroundStyle(Aizuri.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     later
@@ -86,18 +84,14 @@ struct DreamWelcomeCard: View {
         .padding(23)
         .frame(maxWidth: 560, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.regularMaterial, in: shape)
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.92), in: shape)
-        .background {
-            shape.fill(.black.opacity(scheme == .dark ? 0.20 : 0.07)).blur(radius: 18).offset(y: 7)
-        }
-        .overlay(shape.strokeBorder(.primary.opacity(0.09)))
+        .foregroundStyle(Aizuri.ink)
+        .printSurface(Aizuri.field, radius: Aizuri.paneRadius, edge: Aizuri.outline)
         .tint(app.accent)
     }
 
     private var later: some View {
         Button(app.t("稍后", "Later"), action: onLater)
-            .buttonStyle(.plain).foregroundStyle(.secondary).fixedSize()
+            .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).fixedSize()
             .accessibilityIdentifier("dream.later")
     }
     private var connect: some View {
@@ -109,22 +103,18 @@ struct DreamWelcomeCard: View {
     }
     private var start: some View {
         Button(app.t("开始首次追溯", "Start review")) { onStart(days) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).fixedSize()
+            .buttonStyle(ConnectorPrimary()).controlSize(.large).fixedSize()
             .accessibilityIdentifier("dream.start")
     }
 }
 
 private struct DreamWelcomeMark: View {
-    @EnvironmentObject private var app: JarvisStore
     let waiting: Bool
     var body: some View {
         Image(systemName: waiting ? "clock" : "moon.stars.fill")
-            .font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
+            .font(.system(size: 20, weight: .medium)).foregroundStyle(Aizuri.onAction)
             .frame(width: 42, height: 42)
-            .background(
-                LinearGradient(colors: [app.accent, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-            )
+            .background(Aizuri.action, in: .rect(cornerRadius: 8))
             .accessibilityHidden(true)
     }
 }
@@ -152,6 +142,6 @@ struct DreamPickHeader: View {
             .accessibilityIdentifier("dream.home")
         }
         .padding(.vertical, 12).padding(.horizontal, 16)
-        .background(app.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .printSurface(Aizuri.well)
     }
 }

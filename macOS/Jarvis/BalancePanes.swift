@@ -35,3 +35,29 @@ struct BalancePanes:NSViewRepresentable {
     func makeNSView(context:Context)->Probe { Probe() }
     func updateNSView(_ view:Probe,context:Context) {view.refresh(count:count,vertical:vertical)}
 }
+
+/// Draw inside the existing six-point pane padding. NSSplitView still owns
+/// the real divider, its hit target and all resizing/balancing behavior.
+struct WorkPaneSurface: ViewModifier {
+    let split: Bool
+    let selected: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous).inset(by: 3)
+        content
+            .background {
+                if split {
+                    Aizuri.gutter
+                    shape.fill(Aizuri.field)
+                }
+            }
+            .overlay {
+                if split {
+                    shape.strokeBorder(selected ? Aizuri.accent : Aizuri.rule,
+                                       lineWidth: selected || contrast == .increased ? 1.5 : 0.8)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+    }
+}

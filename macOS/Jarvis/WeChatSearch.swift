@@ -374,7 +374,7 @@ struct WeChatSearch: View {
                         }.buttonStyle(.plain).accessibilityLabel(app.t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 13).frame(height: 36)
-                    .background(.quaternary.opacity(0.54), in: Capsule())
+                    .background(Aizuri.well, in: .rect(cornerRadius: Aizuri.smallRadius))
                 if running != nil {
                     Button(app.t("取消", "Cancel"), action: stop).buttonStyle(QuietPill())
                 } else {

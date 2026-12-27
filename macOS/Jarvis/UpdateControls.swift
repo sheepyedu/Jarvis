@@ -49,11 +49,11 @@ struct UpdateButton: View {
                 } else {
                     Image(systemName: state.symbol)
                         .font(.system(size: highlight ? 18 : 16, weight: .medium))
-                        .foregroundStyle(highlight ? app.accent : Color.secondary)
+                        .foregroundStyle(highlight ? app.accent : Aizuri.secondary)
                 }
             }
             .frame(width: 30, height: 29)
-            .background(.primary.opacity(over || presented ? 0.08 : 0), in: .rect(cornerRadius: 8))
+            .background(over || presented ? Aizuri.selected : Color.clear, in: .rect(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { over = $0 }
@@ -93,15 +93,15 @@ struct UpdateControls: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.title(app.english)).font(.system(size: 16, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Jarvis  ·  " + Self.version).foregroundStyle(.secondary).font(.callout)
+                    Text("Jarvis  ·  " + Self.version).foregroundStyle(Aizuri.secondary).font(.callout)
                 }
                 Spacer(minLength: 0)
                 if state.busy {
                     ProgressView().controlSize(.small)
                 } else if state == .current {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title2)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Aizuri.jade).font(.title2)
                 } else if state == .failed {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.title2)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Aizuri.warning).font(.title2)
                 }
             }
             if let offer = updater.offer, [.available, .downloading, .waiting, .installing].contains(state) {
@@ -111,11 +111,11 @@ struct UpdateControls: View {
                             .font(.headline).lineLimit(2)
                         Spacer(minLength: 4)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(offer.bytes), countStyle: .file))
-                            .foregroundStyle(.secondary).font(.callout).fixedSize()
+                            .foregroundStyle(Aizuri.secondary).font(.callout).fixedSize()
                     }
                     let notes = offer.notes.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !notes.isEmpty {
-                        Text(t("更新内容", "Release notes")).font(.caption).foregroundStyle(.secondary)
+                        Text(t("更新内容", "Release notes")).font(.caption).foregroundStyle(Aizuri.secondary)
                         ScrollView {
                             Text(verbatim: notes).textSelection(.enabled).lineSpacing(3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,7 +124,7 @@ struct UpdateControls: View {
                     }
                 }
                 .padding(13).frame(maxWidth: .infinity, alignment: .leading)
-                .background(app.accent.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+                .printSurface(Aizuri.well, radius: 8)
             }
             if state == .downloading {
                 HStack {
@@ -139,11 +139,11 @@ struct UpdateControls: View {
                     ?? (state == .failed
                         ? t("请稍后重试。", "Please try again later.")
                         : t("待当前工作结束后安装。", "Installation will resume when Jarvis is idle."))
-                Text(verbatim: explanation).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: explanation).font(.callout).foregroundStyle(Aizuri.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(checked).font(.caption).foregroundStyle(.secondary)
+                Text(checked).font(.caption).foregroundStyle(Aizuri.secondary)
                 buttons
             }
             Divider()
@@ -151,7 +151,7 @@ struct UpdateControls: View {
                 if inSettings {
                     if Self.localSignature {
                         Label(t("本机构建更新后，系统可能再次要求授予磁盘访问或辅助功能权限。","This local build may need disk access or Accessibility approval again after updating."),systemImage:"info.circle")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                            .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                     Toggle(
                         t("官方更新站超时时允许直连重试一次", "Allow one direct retry if the official site times out"),
@@ -167,7 +167,7 @@ struct UpdateControls: View {
                         "启动时及每 4 小时检查更新。关闭后仍会检查，需手动下载。验证通过后，将在空闲时安装并重启。",
                         "Checks on launch and every four hours. When off, download manually. Verified updates install and restart when idle."
                     )
-                ).font(.callout).lineSpacing(2).foregroundStyle(.secondary)
+                ).font(.callout).lineSpacing(2).foregroundStyle(Aizuri.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

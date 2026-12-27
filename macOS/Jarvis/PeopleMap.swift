@@ -1,10 +1,9 @@
 import SwiftUI
 
 enum PeopleInk {
-    static let graphite = Color(red: 0.34, green: 0.36, blue: 0.42)
-    static let iris = Color(red: 0.61, green: 0.56, blue: 1.0)
-    static let sky = Color(red: 0.38, green: 0.75, blue: 1.0)
-    static let haze = Color(red: 0.81, green: 0.80, blue: 1.0)
+    static let graphite = Aizuri.slate
+    static let current = Aizuri.accent
+    static let sky = Aizuri.lake
 }
 
 struct ActivityTag: View {
@@ -19,10 +18,10 @@ struct ActivityTag: View {
     }
     var body: some View {
         Label(activity.label(app.english), systemImage: icon)
-            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
+            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(Aizuri.secondary)
             .lineLimit(1).minimumScaleFactor(0.83).fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.primary.opacity(0.055), in: Capsule())
+            .background(Aizuri.well, in: .rect(cornerRadius: 5))
             .help(activity.basis(app.english))
     }
 }
@@ -270,8 +269,8 @@ struct PeopleMap: View {
                             ForEach([0.43, 0.69, 0.96], id: \.self) { ratio in
                                 let size = min(layout.size.width, layout.size.height) * ratio
                                 Circle().strokeBorder(
-                                    PeopleInk.iris.opacity(dark ? 0.19 : 0.13),
-                                    style: StrokeStyle(lineWidth: 1, dash: [3, 6])
+                                    PeopleInk.current.opacity(dark ? 0.26 : 0.19),
+                                    style: StrokeStyle(lineWidth: 0.85, dash: [2, 5])
                                 )
                                 .frame(width: size, height: size).position(layout.center).allowsHitTesting(false)
                             }
@@ -298,8 +297,8 @@ struct PeopleMap: View {
             )
             .overlay(alignment: .bottomLeading) { legend.padding(12) }
             .overlay(alignment: .bottomTrailing) { controls.padding(12) }
-            .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.primary.opacity(0.065)))
+            .clipShape(.rect(cornerRadius: Aizuri.radius))
+            .overlay(RoundedRectangle(cornerRadius: Aizuri.radius).strokeBorder(Aizuri.rule).allowsHitTesting(false))
         }
         .onChange(of: visible.map(\.id)) { _, ids in
             feedback.pointer = nil
@@ -336,7 +335,7 @@ struct PeopleMap: View {
             select(chosen ? nil : row.id)
         } label: {
             PeopleBadge(
-                feedback: feedback, index: index, row: row, d: d, dark: dark, chosen: chosen)
+                feedback: feedback, index: index, row: row, d: d, chosen: chosen)
         }
         .accessibilityLabel(row.personName)
         .accessibilityValue(details)
@@ -360,8 +359,8 @@ struct PeopleMap: View {
             help = true
         } label: {
             Image(systemName: "info.circle").font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.secondary).frame(width: 27, height: 27)
-                .background(.thinMaterial, in: Circle())
+                .foregroundStyle(Aizuri.secondary).frame(width: 27, height: 27)
+                .printSurface(Aizuri.surface, radius: 6)
         }.buttonStyle(.plain)
             .help(app.t("联系频率", "Contact frequency"))
             .accessibilityLabel(app.t("联系频率", "Contact frequency"))
@@ -379,7 +378,7 @@ struct PeopleMap: View {
                             "Uses authorized direct message counts from Feishu or WeChat and falls back to 30-day import counts. Search and list view include everyone."
                         )
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                     Text(
                         app.t(
                             "手动位置会覆盖统计结果。示例人物使用虚构数据。", "Manual positions override counts. Sample data is fictional.")
@@ -408,9 +407,8 @@ struct PeopleMap: View {
             .disabled(step == PeopleZoom.levels.count - 1).help(app.t("放大，聚焦常联系人", "Zoom in on frequent contacts"))
             .accessibilityIdentifier("people.zoom.in")
         }
-        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-        .buttonStyle(.plain).padding(3).background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.06)))
+        .font(.system(size: 12, weight: .medium)).foregroundStyle(Aizuri.secondary)
+        .buttonStyle(.plain).padding(3).printSurface(Aizuri.surface, radius: 7)
     }
     private func setStep(_ next: Int) {
         guard PeopleZoom.levels.indices.contains(next) else { return }
@@ -478,17 +476,17 @@ private struct PeopleSpokes: View {
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
                 let target = layout.positions[index]
                 let selected = active == id
-                let color = Color.primary.opacity(
-                    focused == index ? 0.52 : (ids.count > 10 ? (dark ? 0.18 : 0.13) : (dark ? 0.23 : 0.20)))
+                let color = PeopleInk.current.opacity(
+                    focused == index ? 0.85 : (ids.count > 10 ? (dark ? 0.30 : 0.27) : (dark ? 0.47 : 0.42)))
                 let endpoint = UnitPoint(
                     x: target.x / max(1, layout.size.width), y: target.y / max(1, layout.size.height))
                 ContactSpoke(center: layout.center, person: target, diameter: layout.diameter)
                     .stroke(
                         LinearGradient(
-                            colors: selected ? [PeopleInk.sky, PeopleInk.iris] : [color, color],
+                            colors: selected ? [PeopleInk.sky, Aizuri.ink] : [color, color],
                             startPoint: .center, endPoint: endpoint),
                         style: StrokeStyle(
-                            lineWidth: selected ? 1.45 : 1, lineCap: .round, dash: selected ? [] : [2, 5]))
+                            lineWidth: selected ? 1.8 : 0.9, lineCap: .butt, dash: selected ? [] : [3, 4]))
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
@@ -502,11 +500,11 @@ private struct PeopleBadge: View {
     let index: Int
     let row: MemoryRecord
     let d: CGFloat
-    let dark, chosen: Bool
+    let chosen: Bool
 
     var body: some View {
         let raised = feedback.focused == index
-        PeopleFace(row: row, d: d, dark: dark, chosen: chosen, raised: raised)
+        PeopleFace(row: row, d: d, chosen: chosen, raised: raised)
             .equatable()
             .animation(reduce ? nil : .easeOut(duration: 0.16), value: raised)
     }
@@ -515,30 +513,21 @@ private struct PeopleBadge: View {
 private struct PeopleFace: View, Equatable {
     let row: MemoryRecord
     let d: CGFloat
-    let dark, chosen, raised: Bool
+    let chosen, raised: Bool
 
     var body: some View {
-        let top = dark ? Color(red: 0.26, green: 0.27, blue: 0.31) : Color.white
-        let bottom = dark ? Color(red: 0.16, green: 0.16, blue: 0.19) : Color(red: 0.92, green: 0.93, blue: 0.97)
-        let rim: [Color] = [
-            .white.opacity(0.88), PeopleInk.sky.opacity(0.36), PeopleInk.graphite.opacity(0.25),
-            PeopleInk.iris.opacity(0.60), .white.opacity(0.7),
-        ]
+        let fill = chosen ? Aizuri.action : raised ? Aizuri.selected : Aizuri.surface
         return Circle()
-            .fill(LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .opacity(dark ? 0.91 : 0.94)
+            .fill(fill)
             .frame(width: d, height: d)
-            .shadow(color: .black.opacity(dark ? 0.22 : 0.08), radius: 8, y: 4)
-            .shadow(color: PeopleInk.iris.opacity(chosen ? 0.30 : raised ? 0.20 : 0.04), radius: chosen ? 16 : 9)
-            .overlay { PersonNameLabel(row: row, diameter: d) }
             .overlay {
-                Circle().strokeBorder(
-                    AngularGradient(
-                        colors: chosen || raised ? [PeopleInk.sky, PeopleInk.iris, PeopleInk.sky] : rim,
-                        center: .center, angle: .degrees(-120)),
-                    lineWidth: chosen ? 1.85 : raised ? 1.45 : 1.05
-                )
-                .allowsHitTesting(false)
+                PersonNameLabel(row: row, diameter: d)
+                    .foregroundStyle(chosen ? Aizuri.onAction : Aizuri.ink)
+            }
+            .overlay {
+                Circle().strokeBorder(chosen || raised ? Aizuri.accent : Aizuri.outline,
+                                      lineWidth: chosen ? 2 : raised ? 1.6 : 1)
+                    .allowsHitTesting(false)
             }
             .contentShape(Circle())
     }
@@ -546,38 +535,28 @@ private struct PeopleFace: View, Equatable {
 
 private struct PeopleCenter: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var profile = GitHubIdentity.shared
     var body: some View {
-        let dark = scheme == .dark
         let name = app.t("我", "Me")
         ZStack {
-            Circle().strokeBorder(.primary.opacity(0.08), lineWidth: 1).frame(width: 87, height: 87)
-            Circle().fill(.primary.opacity(0.045))
-                .overlay(
-                    Circle().strokeBorder(
-                        AngularGradient(
-                            colors: [PeopleInk.sky, .clear, PeopleInk.iris, .clear, PeopleInk.sky], center: .center),
-                        lineWidth: 1)
-                )
-                .frame(width: 73, height: 73)
+            // The radial ticks terminate the spokes at the edge of the center.
+            Circle().strokeBorder(Aizuri.accent.opacity(0.62), style: StrokeStyle(lineWidth: 3, dash: [1, 6]))
+                .frame(width: 82, height: 82)
+            Circle().fill(Aizuri.selected).frame(width: 70, height: 70)
             if profile.avatar != nil {
-                IdentityAvatar(size: 58)
+                IdentityAvatar(size: 54)
                     .overlay(alignment: .bottom) {
                         Text(name).font(.caption.weight(.semibold))
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.regularMaterial, in: Capsule()).offset(y: 16)
+                            .printSurface(Aizuri.field, radius: 5).offset(y: 16)
                     }
             } else {
-                Circle().fill(
-                    LinearGradient(
-                        colors: dark ? [.white, Color(white: 0.86)] : [Color(white: 0.29), Color(white: 0.10)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                ).frame(width: 58, height: 58)
-                    .shadow(color: .black.opacity(0.14), radius: 9, y: 5)
-                Text(name).font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundStyle(dark ? Color.black.opacity(0.8) : Color.white)
+                Circle().fill(Aizuri.action).frame(width: 58, height: 58)
+                Text(name).font(.system(size: 18, weight: .semibold)).foregroundStyle(Aizuri.onAction)
             }
+            Circle().fill(Aizuri.seal).frame(width: 10, height: 10)
+                .background(Circle().fill(Aizuri.washi).padding(-2)).offset(x: 23, y: -23)
+                .accessibilityHidden(true)
         }.allowsHitTesting(false)
     }
 }

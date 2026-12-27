@@ -208,14 +208,14 @@ struct ChatDropZone: ViewModifier {
                 return work.dropped(providers)
             }.overlay {
                 if targeted {
-                    RoundedRectangle(cornerRadius: 20).fill(.indigo.opacity(0.08))
+                    RoundedRectangle(cornerRadius: 10).fill(Aizuri.selected.opacity(0.52))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 20).strokeBorder(
-                                .indigo, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                            RoundedRectangle(cornerRadius: 10).strokeBorder(
+                                Aizuri.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                         )
                         .overlay {
                             Label(app.t("松开以添加附件", "Drop to attach"), systemImage: "paperclip").padding(12)
-                                .background(.regularMaterial, in: Capsule())
+                                .printSurface(Aizuri.surface, radius: 7)
                         }
                         .allowsHitTesting(false)
                 }

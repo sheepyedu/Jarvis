@@ -117,8 +117,8 @@ struct FormulaParagraph: View {
             if let bodyHTML {
                 let html="""
                 <style>html,body{background:transparent;margin:0;padding:0;overflow:hidden}
-                body{font:\(size)px/1.6 system-ui;white-space:pre-wrap;color:\(scheme == .dark ? "#eeeeee":"#202124");width:\(width)px;overflow-x:auto}
-                a{color:#388cff}math{font-size:1.1em}.equation{overflow-x:auto;padding:6px 0}</style>
+                body{font:\(size)px/1.6 system-ui;white-space:pre-wrap;color:\(scheme == .dark ? "#F4EEDF":"#1D3657");width:\(width)px;overflow-x:auto}
+                a{color:\(scheme == .dark ? "#95C3DA":"#295B79")}math{font-size:1.1em}.equation{overflow-x:auto;padding:6px 0}</style>
                 """ + bodyHTML
                 WorkPreview(html:html,measured:{ height=max(20,$0) },open:{openURL($0)})
                     .frame(height:height)

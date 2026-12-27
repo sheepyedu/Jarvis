@@ -65,8 +65,7 @@ private struct HookTestView: View {
     private func section<Content: View>(@ViewBuilder _ body: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 14, content: body)
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.quaternary))
+            .printSurface(Aizuri.field)
     }
 
     private func row(_ points: [JarvisHookPoint], _ symbol: String, _ name: String, _ hint: String) -> some View {
@@ -74,17 +73,17 @@ private struct HookTestView: View {
         let hits = points.reduce(0) { $0 + (counts[$1]?.hits ?? 0) }
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.title3).foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .font(.title3).foregroundStyle(active ? Aizuri.accent : Aizuri.secondary)
                 .frame(width: 32, height: 32)
-                .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
+                .background(active ? Aizuri.selected : Aizuri.well, in: .rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.headline)
-                Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(hint).font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
             if active || hits > 0 {
                 Text(app.t("\(hits) 次", hits == 1 ? "1 hit" : "\(hits) hits")).font(.callout).monospacedDigit()
-                    .foregroundStyle(.secondary).fixedSize().padding(.top, 2)
+                    .foregroundStyle(Aizuri.secondary).fixedSize().padding(.top, 2)
             }
             Toggle(name, isOn: Binding(get: { active }, set: { on in
                 if points.contains(.modelInput) { result = nil }
@@ -126,13 +125,13 @@ private struct HookTestView: View {
                 Divider()
                 Text(app.t("对新回合生效。样例使用固定文字，在本机运行，不调用模型。",
                            "Applies to new turns. The sample uses fixed text locally without calling a model."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Aizuri.secondary)
                 HStack {
                     Button(app.t("运行样例", "Run sample")) { sample() }
                         .buttonStyle(QuietPill(compact: true)).disabled(checking)
                     if checking { ProgressView().controlSize(.small) }
                     if let result {
-                        Text(result).font(.callout).foregroundStyle(blocked ? Color.orange : Color.secondary)
+                        Text(result).font(.callout).foregroundStyle(blocked ? Aizuri.warning : Aizuri.secondary)
                     }
                 }
             }
@@ -171,10 +170,10 @@ private struct HookTestView: View {
                             Text(verbatim: point.rawValue).font(.system(.caption, design: .monospaced))
                             Spacer()
                             if value.failures > 0 {
-                                Text(app.t("失败 \(value.failures)", "\(value.failures) failed")).foregroundStyle(.orange)
+                                Text(app.t("失败 \(value.failures)", "\(value.failures) failed")).foregroundStyle(Aizuri.warning)
                             }
                             if value.dropped > 0 {
-                                Text(app.t("丢弃 \(value.dropped)", "\(value.dropped) dropped")).foregroundStyle(.orange)
+                                Text(app.t("丢弃 \(value.dropped)", "\(value.dropped) dropped")).foregroundStyle(Aizuri.warning)
                             }
                             Text(String(value.hits)).monospacedDigit()
                         }
@@ -191,7 +190,7 @@ private struct HookTestView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Label(app.t("按需开启，退出 Jarvis 后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
                             "Enable tests as needed. They turn off when you quit Jarvis. This panel keeps only counts for this session."),
-                      systemImage: "info.circle").font(.callout).foregroundStyle(.secondary)
+                      systemImage: "info.circle").font(.callout).foregroundStyle(Aizuri.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 model
                 events
@@ -236,7 +235,7 @@ struct ConnectorFilterView: View {
                 service
                 if manager.storageError {
                     Label(app.t("无法安全读取或保存过滤设置。请检查文件权限。", "Cannot securely read or save filter settings. Check file permissions."),
-                          systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                          systemImage: "exclamationmark.triangle").foregroundStyle(Aizuri.warning)
                     Button(app.t("重新读取", "Reload")) { manager.reload() }
                 }
                 pairing
@@ -267,8 +266,7 @@ struct ConnectorFilterView: View {
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 13, content: content)
             .frame(maxWidth: .infinity, alignment: .leading).padding(18)
-            .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.quaternary))
+            .printSurface(Aizuri.field)
     }
 
     private var service: some View {
@@ -280,28 +278,28 @@ struct ConnectorFilterView: View {
                     .font(.headline)
             }.toggleStyle(.switch).disabled(manager.storageError)
             HStack(spacing: 8) {
-                Circle().fill(manager.listening ? Color.green : .secondary).frame(width: 8, height: 8)
+                Circle().fill(manager.listening ? Aizuri.jade : Aizuri.caption).frame(width: 8, height: 8)
                 Text(manager.listening ? app.t("已监听 \(address)", "Listening on \(address)") :
                      manager.config.enabled ? app.t("未监听", "Not listening") : app.t("未启用", "Off"))
                 if manager.listening {
                     Text(manager.clientConnected ? app.t("● 客户端已连接", "● Client connected") :
                             app.t("○ 等待过滤程序", "○ Waiting for filter"))
-                        .foregroundStyle(manager.clientConnected ? Color.green : .secondary)
+                        .foregroundStyle(manager.clientConnected ? Aizuri.jade : Aizuri.secondary)
                 }
             }.font(.callout).textSelection(.enabled)
             HStack {
                 Text(app.t("端口", "Port"))
-                TextField("47890", text: $port).frame(width: 86).monospacedDigit().onSubmit { applyPort() }
+                TextField("47890", text: $port).insetField().frame(width: 86).monospacedDigit().onSubmit { applyPort() }
                 Button(manager.config.enabled ? app.t("重启服务", "Restart service") : app.t("保存端口", "Save port")) {
                     applyPort()
                 }.buttonStyle(QuietPill(compact: true)).disabled(validPort == nil || manager.storageError)
                 if validPort == nil {
-                    Text(app.t("请输入 1024–65535", "Enter 1024–65535")).foregroundStyle(.orange).font(.caption)
+                    Text(app.t("请输入 1024–65535", "Enter 1024–65535")).foregroundStyle(Aizuri.warning).font(.caption)
                 }
             }
             if manager.listenerError {
                 Text(app.t("监听失败。请检查端口是否被占用，受保护来源已暂停。", "Cannot listen. Check whether the port is in use. Protected syncs are paused."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Aizuri.warning)
             }
         }
     }
@@ -317,7 +315,7 @@ struct ConnectorFilterView: View {
         card {
             Label(app.t("配对与授权", "Pairing & authorization"), systemImage: "key").font(.headline)
             HStack {
-                Text("Bearer Token").foregroundStyle(.secondary)
+                Text("Bearer Token").foregroundStyle(Aizuri.secondary)
                 Spacer()
                 Button(reveal ? app.t("隐藏", "Hide") : app.t("显示", "Show")) { reveal.toggle() }
                 Button(app.t("复制", "Copy")) { copy(manager.clientToken, label: "token") }
@@ -326,10 +324,10 @@ struct ConnectorFilterView: View {
             if reveal {
                 Text(verbatim: manager.clientToken).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             } else {
-                Text(verbatim: "••••••••••••••••••••••••").font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: "••••••••••••••••••••••••").font(.callout).foregroundStyle(Aizuri.secondary)
             }
             Text(app.t("只将令牌交给可信的本机程序。程序能看到勾选来源的待过滤原文。", "Pair only a trusted local program. It can read pending records from selected sources."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Aizuri.secondary)
             Divider()
             HStack {
                 Text(app.t("历史内容重检", "Recheck synced history")).font(.headline)
@@ -341,10 +339,10 @@ struct ConnectorFilterView: View {
             }
             Text(app.t("修改过滤规则后，可重新检查已同步的历史记录，移除新规则不允许的内容。",
                        "After updating your filter rules, recheck previously synced records to remove newly blocked items."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Aizuri.secondary)
             if let receipt = rechecked {
                 Label(app.t("已安排重检，将在下次同步时生效", "Recheck scheduled for the next sync"), systemImage: "checkmark.circle")
-                    .font(.caption).foregroundStyle(.green)
+                    .font(.caption).foregroundStyle(Aizuri.jade)
                     .task(id: receipt) {
                         do { try await Task.sleep(for: .seconds(3)) } catch { return }
                         if rechecked == receipt { rechecked = nil }
@@ -354,7 +352,7 @@ struct ConnectorFilterView: View {
                         "When the filter is offline, protected syncs pause. Unfiltered records are never saved."),
                   systemImage: "shield.lefthalf.filled")
                 .font(.callout).padding(11).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                .background(Aizuri.well, in: .rect(cornerRadius: 6))
         }
     }
 
@@ -390,7 +388,7 @@ struct ConnectorFilterView: View {
                 }
             }
             Text(app.t("仅勾选的来源经过过滤。未勾选的来源仍按原设置同步。", "Only selected sources use this filter. Other sources keep their existing sync settings."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Aizuri.secondary)
         }.disabled(manager.storageError)
     }
 
@@ -403,7 +401,7 @@ struct ConnectorFilterView: View {
 
     private func metric(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(name).foregroundStyle(.secondary).font(.caption)
+            Text(name).foregroundStyle(Aizuri.secondary).font(.caption)
             Text(value).font(.title3.weight(.medium)).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -508,7 +506,7 @@ struct ConnectorFilterView: View {
             }
             ScrollView(.horizontal) {
                 Text(verbatim: value).textSelection(.enabled).font(.system(.caption, design: .monospaced)).padding(10)
-            }.background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 9))
+            }.printSurface(Aizuri.well, radius: 6)
         }
     }
 
@@ -551,13 +549,13 @@ struct ConnectorFilterView: View {
                 }.disabled(testing || manager.storageError)
                 Button(app.t("复制 API 信息", "Copy API info")) { copy(api, label: "API") }
                 if testing { ProgressView().controlSize(.small) }
-                if !copied.isEmpty { Text(app.t("已复制 \(copied)", "Copied \(copied)")).foregroundStyle(.secondary) }
+                if !copied.isEmpty { Text(app.t("已复制 \(copied)", "Copied \(copied)")).foregroundStyle(Aizuri.secondary) }
             }.buttonStyle(QuietPill(compact: true))
             if let report {
                 let kind = report.external ? app.t("外部过滤程序", "External filter") : app.t("隔离回环自测", "Isolated loopback test")
                 let outcome = report.success ? app.t("通过", "Passed") : app.t("失败", "Failed")
                 Text("\(kind) · \(outcome) · \(report.latencyMS) ms" + (report.status > 0 ? " · HTTP \(report.status)" : ""))
-                    .foregroundStyle(report.success ? Color.green : .orange)
+                    .foregroundStyle(report.success ? Aizuri.jade : Aizuri.warning)
             }
         }
     }

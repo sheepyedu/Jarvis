@@ -31,10 +31,10 @@ extension ConnectorInfo {
         return intervalTitle(en)
     }
     fileprivate var color: Color {
-        if paused || !selected { return .secondary }
-        if issue { return .orange }
-        if recordingRunning || recordingInterrupted { return .blue }
-        return timed ? .green : .blue
+        if paused || !selected { return Aizuri.caption }
+        if issue { return Aizuri.warning }
+        if recordingRunning || recordingInterrupted { return Aizuri.lake }
+        return timed ? Aizuri.jade : Aizuri.accent
     }
 }
 
@@ -72,12 +72,12 @@ struct ConnectorLogo: View {
     @ViewBuilder private var mark: some View {
         if id == "gmail" {
             ZStack {
-                RoundedRectangle(cornerRadius: size * 0.23).fill(.white)
+                RoundedRectangle(cornerRadius: size * 0.23).fill(Aizuri.daylight)
                 Canvas { ctx, sz in
                     for (color, a, b, c, d) in [
-                        (Color.blue, 0.18, 0.78, 0.18, 0.32), (.green, 0.82, 0.78, 0.82, 0.32),
-                        (.red, 0.18, 0.32, 0.5, 0.56), (.red, 0.5, 0.56, 0.82, 0.32),
-                        (.orange, 0.82, 0.32, 0.82, 0.45),
+                        (Aizuri.azurite, 0.18, 0.78, 0.18, 0.32), (Aizuri.celadon, 0.82, 0.78, 0.82, 0.32),
+                        (Aizuri.indigo, 0.18, 0.32, 0.5, 0.56), (Aizuri.indigo, 0.5, 0.56, 0.82, 0.32),
+                        (Aizuri.azurite, 0.82, 0.32, 0.82, 0.45),
                     ] {
                         var line = Path()
                         line.move(to: CGPoint(x: sz.width * a, y: sz.height * b))
@@ -89,12 +89,16 @@ struct ConnectorLogo: View {
                 }
             }
         } else if id == "x" {
-            RoundedRectangle(cornerRadius: size * 0.23).fill(Color.black)
-                .overlay(Text("𝕏").font(.system(size: size * 0.67, weight: .medium)).foregroundStyle(.white))
+            RoundedRectangle(cornerRadius: size * 0.23).fill(Aizuri.indigo)
+                .overlay(Text("𝕏").font(.system(size: size * 0.67, weight: .medium)).foregroundStyle(Aizuri.washi))
         } else {
             let symbol =
                 [
                     "jarvis": "slider.horizontal.3", "imap": "at", "eml": "envelope.open.fill",
+                    "github": "arrow.triangle.branch", "notion": "doc.richtext.fill",
+                    "whatsapp": "phone.bubble.fill", "feishu": "paperplane.fill",
+                    "tencent-meeting": "video.fill", "usage": "waveform.path.ecg",
+                    "orca": "square.stack.3d.up", "claude": "sunburst.fill", "antigravity": "triangle.fill",
                     "calendar": "calendar", "just-press-record": "waveform",
                     "wechat": "bubble.left.and.bubble.right.fill", "browser": "safari", "zoom": "video.fill",
                     "messages": "message.fill",
@@ -103,17 +107,14 @@ struct ConnectorLogo: View {
                     "apple-notes":"note.text","apple-reminders":"list.bullet","apple-weather":"cloud.sun.fill",
                     "wecom":"bubble.left.and.bubble.right.fill",
                 ][id] ?? "square.stack.3d.up.fill"
-            let fallback:Color = switch id {
-            case "wechat","wechat-export": .green
-            case "linear": Color(red:0.18,green:0.20,blue:0.39)
-            case "slack": Color(red:0.43,green:0.14,blue:0.43)
-            case "wecom": Color(red:0.12,green:0.49,blue:0.99)
-            case "ms-teams","eml": .indigo
-            case "apple-notes": .orange
-            default: id.hasPrefix("local-") ? .indigo : .blue
+            let fallback: Color = switch id {
+            case "wechat", "wechat-export", "wecom", "slack", "whatsapp": Aizuri.jade
+            case "ms-teams", "eml", "linear", "github", "notion": Aizuri.slate
+            case "apple-notes", "apple-reminders": Aizuri.moss
+            default: id.hasPrefix("local-") ? Aizuri.secondary : Aizuri.lake
             }
-            RoundedRectangle(cornerRadius: size * 0.23).fill(fallback.gradient)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.43)).foregroundStyle(.white))
+            RoundedRectangle(cornerRadius: size * 0.20).fill(fallback)
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.43)).foregroundStyle(Aizuri.onAction))
         }
     }
     var body: some View {
@@ -125,14 +126,14 @@ struct ConnectorLogo: View {
                     WorkBadge(agent: .codex, size: size)
                     Image(systemName: "server.rack")
                         .font(.system(size: size * 0.28, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Aizuri.washi)
                         .padding(size * 0.08)
-                        .background(Color.blue, in: Circle())
+                        .background(Aizuri.azurite, in: .rect(cornerRadius: size * 0.07))
                 }
             } else if let icon = Self.icons[id] {
-                Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().scaleEffect(1.2)
+                Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().saturation(0.55).scaleEffect(1.12)
             } else {
-                mark.shadow(color: .black.opacity(0.09), radius: 2, y: 1)
+                mark
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
     }
@@ -212,20 +213,19 @@ struct ConnectorsView: View {
             HStack(spacing: 10) {
                 if !narrowToolbar { Spacer(minLength: 0) }
                 HStack(spacing: 7) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
                     TextField(app.t("搜索所有连接器", "Search all"), text: $query).textFieldStyle(.plain)
                     if !query.isEmpty {
                         Button {
                             query = ""
                         } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
                         }.buttonStyle(.plain).help(app.t("清空", "Clear"))
                     }
                 }.padding(.horizontal, 12).frame(
                     minWidth: 126, idealWidth: 190, maxWidth: narrowToolbar ? .infinity : 208
                 ).frame(height: 32)
-                    .background(
-                        .quaternary.opacity(0.52), in: Capsule())
+                   .printSurface(Aizuri.field, radius: 7)
                 Button {
                     open(.syncSettings)
                 } label: {
@@ -257,7 +257,7 @@ struct ConnectorsView: View {
         let examples = hub.items.filter { $0.group == next }.prefix(3)
         return VStack(spacing: 10) {
             if !term.isEmpty {
-                Image(systemName: "magnifyingglass").font(.system(size: 34)).foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").font(.system(size: 34)).foregroundStyle(Aizuri.secondary)
                 Text(app.t("未找到连接器", "No connectors found")).font(.title3.weight(.semibold))
                 Button(app.t("清空搜索", "Clear search")) { query = "" }.buttonStyle(QuietPill())
             } else {
@@ -285,14 +285,14 @@ struct ConnectorsView: View {
                             "关闭「用于 Jarvis」或暂停同步的来源会留在这里。",
                             "Sources you switch off in Jarvis or pause will appear here.")
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                 } else if group == .active && hasBindings {
                     Text(
                         app.t(
                             "选择已连接的来源。已暂停的来源需要先恢复同步。",
                             "Enable a connected source. Resume paused sources first.")
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Aizuri.secondary)
                 }
                 Button {
                     group = next
@@ -325,11 +325,11 @@ struct ConnectorsView: View {
                             if !rows.isEmpty {
                                 if section == .available {
                                     if !term.isEmpty {
-                                        Text(section.title(app.english)).font(.headline).foregroundStyle(.secondary)
+                                        Text(section.title(app.english)).font(.headline).foregroundStyle(Aizuri.secondary)
                                     }
                                     LazyVGrid(
-                                        columns: [GridItem(.adaptive(minimum: 222, maximum: 330), spacing: 14)],
-                                        spacing: 14
+                                        columns: [GridItem(.adaptive(minimum: 222, maximum: 330), spacing: 10)],
+                                        spacing: 10
                                     ) {
                                         ForEach(rows) { item in
                                             ConnectorTile(item:item) { open(item) }
@@ -424,13 +424,12 @@ struct ConnectorsView: View {
 
 private struct ConnectorList: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rows: [ConnectorInfo]
     let title: String
     let open: (ConnectorInfo) -> Void
     var body: some View {
-        let face = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let face = RoundedRectangle(cornerRadius: Aizuri.radius, style: .continuous)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text(title).frame(maxWidth: .infinity, alignment: .leading)
@@ -439,19 +438,18 @@ private struct ConnectorList: View {
                 Text(app.t("用于 Jarvis", "Use in Jarvis")).frame(width: 88)
                 Spacer().frame(width: 24)
             }
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(Aizuri.secondary)
             .padding(.horizontal, 18).frame(height: 37)
-            .background(.primary.opacity(0.027))
+            .background(Aizuri.well)
             ForEach(rows) { row in
-                Rectangle().fill(.primary.opacity(0.075)).frame(height: 0.5)
+                Rectangle().fill(Aizuri.rule).frame(height: 0.8)
                     .padding(.leading, row.id == rows.first?.id ? 0 : 64)
                 ConnectorLine(item: row) { open(row) }
                     .tourTarget(.codex, when:row.id == "codex").id(row.id)
             }
         }
-        .background(scheme == .dark ? .white.opacity(0.026) : .white)
         .clipShape(face)
-        .overlay(face.strokeBorder(.primary.opacity(0.085), lineWidth: 0.8))
+        .printSurface(Aizuri.field)
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rows.map(\.id))
     }
 }
@@ -490,11 +488,14 @@ private struct ConnectorLine: View {
                 Text(item.id == RecordingSync.id ? app.t("转写中", "Transcribing") : app.t("处理中…", "Working…"))
             } else {
                 Image(systemName: statusIcon).frame(width: 15).accessibilityHidden(true)
-                    .foregroundStyle(item.issue && !item.paused ? Color.orange : Color.secondary)
+                    .foregroundStyle(item.issue && !item.paused ? Aizuri.warning : item.color)
                 Text(item.cadence(app.english))
             }
         }
-        .font(.system(size: 12.5)).foregroundStyle(.secondary).statusColumn()
+        .font(.system(size: 12, weight: .medium)).foregroundStyle(item.color)
+        .padding(.horizontal, 7).padding(.vertical, 4)
+        .background(item.color.opacity(0.10), in: .rect(cornerRadius: 5))
+        .statusColumn()
     }
 
     private func select(_ enabled: Bool) {
@@ -521,7 +522,7 @@ private struct ConnectorLine: View {
                                 Text(item.title(app.english)).font(.system(size: 14, weight: .medium))
                                 if item.thirdParty {ThirdPartyMark()}
                             }
-                            Text(item.scope(app.english)).font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(item.scope(app.english)).font(.system(size: 12)).foregroundStyle(Aizuri.secondary)
                         }.lineLimit(1)
                     }
                     .padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
@@ -538,7 +539,7 @@ private struct ConnectorLine: View {
                 status.overlay(alignment:.trailing) {
                     if item.connected {
                         Image(systemName:"chevron.down").font(.system(size:9,weight:.medium))
-                            .foregroundStyle(.tertiary).padding(.trailing,3)
+                            .foregroundStyle(Aizuri.caption).padding(.trailing,3)
                     }
                 }.frame(height:60).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(item.title(app.english)+" · "+item.cadence(app.english))
@@ -559,14 +560,14 @@ private struct ConnectorLine: View {
              }
             Button(action:open) {
                 Text(item.stamp(app.english)).font(.system(size: 12.5)).monospacedDigit()
-                    .foregroundStyle(.secondary).lineLimit(1).timestampColumn().frame(height:60)
+                    .foregroundStyle(Aizuri.secondary).lineLimit(1).timestampColumn().frame(height:60)
                     .contentShape(Rectangle()).help(item.stamp(app.english, detailed: true))
             }.buttonStyle(.plain)
             Toggle(isOn: Binding(get: { item.selected }, set: select)) {
                 Text(app.t("在 Jarvis 中使用\(item.zh)", "Use \(item.en) in Jarvis"))
             }
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            .tint(app.tone == .system ? Color(red: 0.17, green: 0.61, blue: 0.51) : app.accent)
+            .tint(app.tone == .system ? Aizuri.jade : app.accent)
             .frame(width: 88)
             .help(
                 app.t(
@@ -574,12 +575,12 @@ private struct ConnectorLine: View {
                     "Turning off pauses refresh and retrieval, keeping cache and permissions."))
             Button(action: open) {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(hovered ? .secondary : .tertiary)
+                    .foregroundStyle(hovered ? Aizuri.ink : Aizuri.caption)
                     .frame(width: 24, height: 48).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityHidden(true)
         }
         .padding(.trailing, 18)
-        .background(.primary.opacity(hovered ? 0.043 : 0))
+        .background(hovered ? Aizuri.well : Color.clear)
         .onHover { hovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovered)
         .contextMenu {
@@ -595,40 +596,37 @@ private struct ConnectorLine: View {
 
 struct ConnectorTile: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
     let item: ConnectorInfo
     let open: () -> Void
     var body: some View {
-        let face = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let face = RoundedRectangle(cornerRadius: Aizuri.radius, style: .continuous)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 11) {
                 HStack {
-                    ConnectorLogo(id: item.id, size: 38)
+                    ConnectorLogo(id: item.id, size: 34)
                     if item.thirdParty {ThirdPartyMark()}
                     Spacer()
                     Image(systemName: "plus").font(.system(size: 13, weight: .medium))
                         .foregroundStyle(app.accent).frame(width: 26, height: 26).background(
-                            app.accent.opacity(0.095), in: Circle())
+                            hovered ? Aizuri.selected : Aizuri.well, in: .rect(cornerRadius: 5))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.title(app.english)).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                         .minimumScaleFactor(0.80)
-                    Text(item.scope(app.english)).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1)
-                        .minimumScaleFactor(0.86)
+                    Text(item.scope(app.english)).font(.system(size: 12.5)).foregroundStyle(Aizuri.secondary)
+                        .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading).minimumScaleFactor(0.90)
                 }
                 HStack(spacing: 5) {
                     Image(systemName: "book")
                     Text(app.t("连接指南", "Connection guide")).lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                }.font(.system(size: 12)).foregroundStyle(hovered ? app.accent : .secondary)
-            }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: face)
-                .background(Color.white.opacity(scheme == .dark ? 0.03 : 0.65), in: face)
-                .overlay(face.stroke(hovered ? app.accent.opacity(0.45) : Color.primary.opacity(0.07), lineWidth: 1))
-                .shadow(color: Color.black.opacity(hovered ? 0.06 : 0.022), radius: 6, y: 3)
+                }.font(.system(size: 12, weight: .medium)).foregroundStyle(hovered ? app.accent : Aizuri.secondary)
+                    .padding(.top, 7).overlay(alignment: .top) { Rectangle().fill(Aizuri.rule).frame(height: 1) }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .printSurface(hovered ? Aizuri.surface : Aizuri.field, focused: hovered)
                 .contentShape(face)
         }.buttonStyle(.plain)
             .onHover { hovered = $0 }
@@ -784,7 +782,7 @@ struct ConnectorPanel: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title(app.english)).font(.system(size: 21, weight: .semibold))
                 if item.thirdParty {ThirdPartyMark()}
-                Text(item.scope(app.english)).foregroundStyle(.secondary)
+                Text(item.scope(app.english)).foregroundStyle(Aizuri.secondary)
             }
             Spacer()
             if id == "orca" {
@@ -813,20 +811,20 @@ struct ConnectorPanel: View {
         } label: {
             Label(app.t("接入指南", "Setup guide"), systemImage: "folder")
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
         if id == "wechat" {
             Button(app.t("移除连接器", "Remove connector")) {
                 confirmRemoval = true
-            }.disabled(hub.busyID != nil).buttonStyle(.plain).foregroundStyle(.secondary)
+            }.disabled(hub.busyID != nil).buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
         }
         Spacer(minLength: 0).frame(height: 24).overlay {
             if let notice = panelNotice {
                 Button { showNotice.toggle() } label: {
                     Text(notice).font(.caption).lineLimit(1)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(.quaternary.opacity(0.5), in: Capsule())
+                        .background(Aizuri.well, in: .rect(cornerRadius: 5))
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help(notice)
+                .buttonStyle(.plain).foregroundStyle(Aizuri.secondary).help(notice)
                 .popover(isPresented: $showNotice) {
                     Text(notice).textSelection(.enabled).frame(maxWidth: 320, alignment: .leading).padding(12)
                 }
@@ -843,11 +841,11 @@ struct ConnectorPanel: View {
     @ViewBuilder private var operationButton: some View {
         if hub.busyID == instanceID {
             ProgressView().controlSize(.small)
-            Text(app.t("处理中…", "Working…")).foregroundStyle(.secondary)
+            Text(app.t("处理中…", "Working…")).foregroundStyle(Aizuri.secondary)
         } else if id == "jarvis" {
             if ConnectorInfo.helperInstalled {
                 if hub.members.contains(where: \.legacySchedule) {
-                    Button(app.t("迁移旧任务", "Migrate jobs")) { confirm = true }.buttonStyle(.glassProminent)
+                    Button(app.t("迁移旧任务", "Migrate jobs")) { confirm = true }.buttonStyle(.borderedProminent)
                 }
                 Button(app.t("完全磁盘访问", "Full Disk Access")) {
                     if let url = URL(
@@ -855,11 +853,11 @@ struct ConnectorPanel: View {
                     {
                         NSWorkspace.shared.open(url)
                     }
-                }.buttonStyle(.glass)
+                }.buttonStyle(.bordered)
             } else {
                 Button(app.t("打开安装位置", "Open install folder")) {
                     NSWorkspace.shared.open(ConnectorInfo.helper.deletingLastPathComponent())
-                }.buttonStyle(.glassProminent)
+                }.buttonStyle(.borderedProminent)
             }
         } else if id == "calendar" && !calendarGranted {
             Button(app.t("日历授权", "Allow Calendar")) {
@@ -877,7 +875,7 @@ struct ConnectorPanel: View {
                     }
                     calendarGranted = EKEventStore.authorizationStatus(for: .event) == .fullAccess
                 }
-            }.buttonStyle(.glassProminent)
+            }.buttonStyle(.borderedProminent)
         } else if id == "wechat" {
             if item.selected {
                 Button(app.t("检查归档", "Check archive")) { chooseFile() }.buttonStyle(QuietPill(compact: true))
@@ -893,9 +891,9 @@ struct ConnectorPanel: View {
             }
         } else if id == "eml" && item.selected {
             Button(app.t("导入 EML", "Import EML")) { chooseFile() }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
         } else if id == "imap" && !item.connected {
-            Button(app.t("连接邮箱", "Connect mailbox")) { register = true }.buttonStyle(.glassProminent)
+            Button(app.t("连接邮箱", "Connect mailbox")) { register = true }.buttonStyle(.borderedProminent)
         } else if operation != nil && item.selected {
             if id=="tencent-meeting" || (id=="zoom" && item.zoomDays==nil) {
                 Button(item.connected ? app.t("立即同步","Sync now"):app.t("连接并同步","Connect and sync")) {
@@ -906,7 +904,7 @@ struct ConnectorPanel: View {
                     confirm = true
                 }.buttonStyle(ConnectorPrimary()).tourTarget(.connect, .refresh)
             } else {
-                Button(app.t("立即同步","Sync now")) { confirm = true }.buttonStyle(.glassProminent)
+                Button(app.t("立即同步","Sync now")) { confirm = true }.buttonStyle(.borderedProminent)
             }
         }
     }
@@ -929,7 +927,7 @@ struct ConnectorPanel: View {
         if id == "jarvis" {
             if !ConnectorInfo.helperInstalled {
                 Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Aizuri.warning)
             }
         } else if id == "wechat" && !item.selected {
             Text(
@@ -938,14 +936,14 @@ struct ConnectorPanel: View {
                     "Turn on Use in Jarvis and open Search chats to choose an archive or snapshot. Import does not read chats."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary)
+            .font(.callout).foregroundStyle(Aizuri.secondary)
         } else if item.connected {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     Circle().fill(item.color).frame(width: 7, height: 7)
                     Text(item.cadence(app.english)).fontWeight(.medium)
                     Spacer()
-                    Text(scopeLabel).foregroundStyle(.secondary)
+                    Text(scopeLabel).foregroundStyle(Aizuri.secondary)
                     Text(item.stamp(app.english, detailed: true)).monospacedDigit()
                 }.font(.system(size: 12))
                 if id == "wechat" && item.selected {
@@ -967,7 +965,7 @@ struct ConnectorPanel: View {
                             app.t("快照最新文字", "Latest text"),
                             value: latest.formatted(date: .abbreviated, time: .shortened)
                         )
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.caption.monospacedDigit()).foregroundStyle(Aizuri.secondary)
                     }
                     Text(
                         app.t(
@@ -975,7 +973,7 @@ struct ConnectorPanel: View {
                             "Codex may read direct and group text in the snapshot. Only direct chats count toward contact frequency. Turning off keeps existing memories."
                         )
                     )
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 folderPreview
                 if id == RecordingSync.id {RecordingSummary()} else if id == "wechat", let counts = item.wechatCounts {
@@ -989,17 +987,17 @@ struct ConnectorPanel: View {
                             systemImage: "text.bubble")
                         Spacer()
                         Label(app.t("本机快照 · 只读", "Local snapshot · Read only"), systemImage: "lock")
-                    }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }.font(.caption).foregroundStyle(Aizuri.secondary).monospacedDigit()
                 }
                 Divider()
                 TimingControl(hub:hub,item:item)
-            }.padding(14).background(.quaternary.opacity(0.44), in: RoundedRectangle(cornerRadius: 16))
+            }.padding(14).printSurface(Aizuri.field)
         }
     }
 
     @ViewBuilder private var warnings: some View {
         if id == RecordingSync.id && recording.failed && !item.connected {
-            Text(app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。","Check iCloud downloads or choose your Just Press Record folder.")).font(.caption).foregroundStyle(.orange)
+            Text(app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。","Check iCloud downloads or choose your Just Press Record folder.")).font(.caption).foregroundStyle(Aizuri.warning)
         }
         if let reason = item.backgroundFailure {
             Label(
@@ -1007,13 +1005,13 @@ struct ConnectorPanel: View {
                     ? app.t("后台授权失败。请在「设置连接」检查授权并重试。", "Background authorization failed. Check access in Set up.")
                     : app.t("上次后台刷新未完成", "Last background refresh failed") + " · " + reason,
                 systemImage: "exclamationmark.triangle"
-            ).font(.callout).foregroundStyle(.orange)
+            ).font(.callout).foregroundStyle(Aizuri.warning)
         }
         if id == "wechat" && item.selected && item.issue {
             let error = WeChatQuery.Failure(rawValue: item.wechatError ?? "") ?? .sync_failed
-            Text(error.hint(app.english)).font(.callout).foregroundStyle(.orange)
+            Text(error.hint(app.english)).font(.callout).foregroundStyle(Aizuri.warning)
         } else if panelNotice == nil, let hint = hub.failureHint(for: item, english: app.english) {
-            Text(hint).font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+            Text(hint).font(.callout).foregroundStyle(Aizuri.warning).frame(maxWidth: .infinity, alignment: .leading)
         }
         if let url = hub.errorSettingsURL(for: instanceID) {
             Link(app.t("打开系统设置", "Open System Settings"), destination: url)
@@ -1108,7 +1106,7 @@ struct ConnectorPanel: View {
             footer
                 .frame(minHeight: 32)
                 .padding(.horizontal, 24).padding(.vertical, 16)
-        }.sheetBounds(width: 720, height: 660).sheetTint(.teal)
+        }.sheetBounds(width: 720, height: 660).sheetTint(Aizuri.jade)
             .tint(app.accent)
             .onExitCommand { dismiss() }
             .onReceive(app.tour.$step) { step in
@@ -1233,7 +1231,7 @@ struct ConnectorGuide: View {
                 Text(String(number)).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(
                     Color.accentColor
                 )
-                .frame(width: 21, height: 21).background(Color.accentColor.opacity(0.11), in: Circle())
+                .frame(width: 21, height: 21).background(app.accent.opacity(0.11), in: .rect(cornerRadius: 5))
                 rich(String(s.dropFirst(String(number).count + 2))).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
         } else {
@@ -1314,21 +1312,21 @@ struct ConnectorIMAP: View {
             Text(t("其他邮箱 · IMAP","Other Mail · IMAP")).font(.title2.weight(.semibold))
             Text(t("先填完整邮箱地址。常用邮箱会自动填入收件服务器，其他邮箱可按服务商的说明填写。",
                    "Enter your address first. Jarvis suggests a server for common providers. You can also enter your provider’s IMAP hostname."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             TextField(t("邮箱地址或 IMAP 用户名","Email address or IMAP username"),
-                      text:Binding(get:{form.user},set:{form.changeUser($0)}))
+                      text:Binding(get:{form.user},set:{form.changeUser($0)})).insetField()
                 .accessibilityIdentifier("imap.user")
             if form.provider?.requiresBrowser != true {
                 HStack {
                     Text(t("收件服务器","Incoming server")).font(.callout.weight(.medium))
-                    Text("TLS 993").font(.caption).foregroundStyle(.secondary)
+                    Text("TLS 993").font(.caption).foregroundStyle(Aizuri.secondary)
                     Spacer()
                     if let suggested=form.suggestedHost, form.host.lowercased() != suggested {
                         Button(t("恢复建议","Use suggestion")) { form.changeHost(suggested) }
                             .buttonStyle(.link).font(.callout)
                     }
                 }
-                TextField("imap.example.org",text:Binding(get:{form.host},set:{form.changeHost($0)}))
+                TextField("imap.example.org",text:Binding(get:{form.host},set:{form.changeHost($0)})).insetField()
                     .accessibilityIdentifier("imap.host")
             }
             if let route=form.browserRoute {
@@ -1343,44 +1341,44 @@ struct ConnectorIMAP: View {
                 if !form.host.isEmpty && !IMAPAccountForm.validHost(form.host) {
                     Text(t("请填写服务器域名，如 imap.example.org。端口已设为 993。",
                            "Enter a hostname such as imap.example.org. The port is already set to 993."))
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption.weight(.medium)).foregroundStyle(Aizuri.warning)
                 } else if form.custom && form.suggestedHost != nil {
                     Text(t("服务器与该邮箱的建议地址不同，请先向服务商核对。",
                            "This server differs from the suggestion. Check it with your provider first."))
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption.weight(.medium)).foregroundStyle(Aizuri.warning)
                 } else if !form.user.isEmpty && !form.addressValid {
                     Text(t("请核对邮箱地址或服务商指定的登录名。","Check the address or provider sign-in name."))
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption.weight(.medium)).foregroundStyle(Aizuri.warning)
                 }
                 SecureField(t("客户端授权码或 App 专用密码","Authorization code or app password"),
-                            text:Binding(get:{form.password},set:{form.changePassword($0)}))
+                            text:Binding(get:{form.password},set:{form.changePassword($0)})).insetField()
                     .disabled(!form.canEnterPassword).accessibilityIdentifier("imap.password")
                 if !form.password.isEmpty && form.review == nil {
                     Text(t("请重新核对授权码。此客户端支持可打印的 ASCII 字符。",
                            "Check the authorization code. This client supports printable ASCII characters."))
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption.weight(.medium)).foregroundStyle(Aizuri.warning)
                 }
                 Text(t("连接前可再次核对账号和服务器。首次读取收件箱最近 3 封邮件，凭据存入钥匙串。",
                        "Review the account and server before connecting. Jarvis reads the latest three inbox messages and saves credentials in Keychain."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
             }
             HStack {
                 Spacer()
-                Button(t("取消","Cancel")) { form.clearSecret(); dismiss() }.buttonStyle(.glass)
+                Button(t("取消","Cancel")) { form.clearSecret(); dismiss() }.buttonStyle(QuietPill(compact: true))
                 if let route=form.browserRoute {
                     Button(route == .gmail ? t("打开 Gmail 设置","Open Gmail setup") : t("打开本地邮件","Open Mail Files")) {
                         form.clearSecret()
                         alternative=ConnectorInfo.catalog.first { $0.id == (route == .gmail ? "gmail" : "eml") }
-                    }.buttonStyle(.glassProminent).accessibilityIdentifier("imap.alternative")
+                    }.buttonStyle(SheetPrimary()).accessibilityIdentifier("imap.alternative")
                 } else {
                     Button(t("连接并读取","Connect and read")) {
                         guard let value=form.review else {return}
                         review=value
                         confirming=true
-                    }.buttonStyle(.glassProminent).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
+                    }.buttonStyle(SheetPrimary()).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
                 }
             }
-        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(24).frame(width:420).sheetTint(.teal)
+        }.controlSize(.large).padding(24).frame(width:420).sheetTint(app.accent)
             .alert(t("确认邮箱和收件服务器","Confirm account and server"),isPresented:$confirming,presenting:review) { value in
                 Button(t("返回核对","Go back"),role:.cancel) { review=nil }
                 Button(t("确认连接","Confirm connection")) {

@@ -53,13 +53,13 @@ struct ReviewSourcesSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                BriefingGlyph(symbol: "chart.bar.xaxis", color: .indigo)
+                BriefingGlyph(symbol: "chart.bar.xaxis", color: Aizuri.accent)
                 Text(app.t("复盘来源", "Review sources")).font(.title2.weight(.semibold))
                 Spacer()
                 let count = ordered.filter { selection.sources.contains($0.id) }.count
                 let active = selection.readable(in: items).count
                 Text(app.t("已选 \(count) 项 · 已启用 \(active) 项", "\(count) selected · \(active) active"))
-                    .monospacedDigit().font(.callout).foregroundStyle(.secondary)
+                    .monospacedDigit().font(.callout).foregroundStyle(Aizuri.secondary)
             }
             Text(
                 app.t(
@@ -67,7 +67,7 @@ struct ReviewSourcesSheet: View {
                     "Choose which sources to count by hour in the chart and manual review. You can select a source now and see its totals once it is enabled and authorized."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(Aizuri.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 Toggle(app.t("全选","Select all"),isOn:Binding(
                     get:{selection.allSelected(in:ordered)},set:{selection.selectAll($0,in:ordered)}
@@ -91,22 +91,22 @@ struct ReviewSourcesSheet: View {
             }
             HStack {
                 Text(app.t("仅统计本机已同步的记录。", "Only records synced to this Mac are counted."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
                 Spacer()
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(app.t("完成", "Done")) {
                     save(selection)
                     dismiss()
-                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                }.buttonStyle(SheetPrimary()).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22).sheetBounds(width: 676, height: 524).sheetTint(.indigo)
+        .padding(22).sheetBounds(width: 676, height: 524).sheetTint(Aizuri.accent)
     }
 
     @ViewBuilder
     private func group(_ rows: [ConnectorInfo], title: String) -> some View {
         if !rows.isEmpty {
-            Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Text(title).font(.callout.weight(.medium)).foregroundStyle(Aizuri.secondary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(rows) { item in row(item) }
             }
@@ -139,9 +139,9 @@ struct ReviewSourcesSheet: View {
                     HStack(spacing: 5) {
                         Text(title).font(.callout.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                         if item.thirdParty {ThirdPartyMark()}
-                        if let status { Text(status).font(.caption2).foregroundStyle(.secondary).fixedSize() }
+                        if let status { Text(status).font(.caption2).foregroundStyle(Aizuri.secondary).fixedSize() }
                     }
-                    Text(basis).font(.caption).lineLimit(1).minimumScaleFactor(0.82).foregroundStyle(.secondary)
+                    Text(basis).font(.caption).lineLimit(1).minimumScaleFactor(0.82).foregroundStyle(Aizuri.secondary)
                 }
                 Spacer(minLength: 0)
             }

@@ -9,7 +9,6 @@ private struct TodoWorkspace: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memories: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
     @State private var filter = 0
     @State private var deleting: JournalTodo?
     @State private var day = Date()
@@ -39,7 +38,7 @@ private struct TodoWorkspace: View {
             HStack(spacing: 8) {
                 filters
                 Button { help.toggle() } label: {
-                    Image(systemName:"questionmark.circle").foregroundStyle(.secondary)
+                    Image(systemName:"questionmark.circle").foregroundStyle(Aizuri.secondary)
                 }.buttonStyle(.plain).accessibilityLabel(app.t("待办说明","About to-dos"))
                  .popover(isPresented:$help) { TodoGuideHelp() }
             }
@@ -78,16 +77,16 @@ private struct TodoWorkspace: View {
         return HStack(spacing: 14) {
             BriefingListArt().scaleEffect(0.67).frame(width: 64, height: 67)
             VStack(alignment: .leading, spacing: 5) {
-                Text(app.t("Jarvis 待办", "Jarvis tasks")).font(.system(size: 24, weight: .semibold, design: .rounded))
-                Text(date).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+                Text(app.t("Jarvis 待办", "Jarvis tasks")).font(.system(size: 24, weight: .semibold))
+                Text(date).font(.system(size: 13, weight: .medium)).foregroundStyle(Aizuri.secondary)
             }
             Spacer(minLength: 4)
             Button {
                 showList(2)
             } label: {
                 HStack(spacing: 8) {
-                    metric(completed, app.t("今日完成", "Done today"), symbol: "checkmark.circle.fill", tint: .teal)
-                    Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.tertiary)
+                    metric(completed, app.t("今日完成", "Done today"), symbol: "checkmark.circle.fill", tint: Aizuri.jade)
+                    Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(Aizuri.caption)
                 }.padding(.vertical, 5).contentShape(Rectangle())
             }.buttonStyle(.plain)
                 #if JARVIS_TODO_WINDOW_TEST
@@ -100,11 +99,11 @@ private struct TodoWorkspace: View {
     private func metric(_ count: Int, _ label: String, symbol: String, tint: Color) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).font(.system(size: 15, weight: .medium))
-                .foregroundStyle(tint).frame(width: 32, height: 32).background(tint.opacity(0.105), in: Circle())
+                .foregroundStyle(tint).frame(width: 32, height: 32).background(Aizuri.selected, in: .rect(cornerRadius: 7))
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(count)).font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit().contentTransition(.numericText())
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(String(count)).font(.system(size: 20, weight: .semibold))
+                    .monospacedDigit().contentTransition(reduce ? .identity : .numericText())
+                Text(label).font(.caption).foregroundStyle(Aizuri.secondary)
             }
         }.padding(.horizontal, 3)
     }
@@ -120,7 +119,7 @@ private struct TodoWorkspace: View {
             Spacer()
             if filter != 3 && !items.isEmpty {
                 Text(filter == 2 ? app.t("最近完成", "Latest first") : app.t("按重要程度与进度排序", "Priority and progress"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Aizuri.secondary)
             }
         }.padding(.horizontal, 5)
     }
@@ -128,12 +127,11 @@ private struct TodoWorkspace: View {
     private var rows: some View {
         let displayed = items
         return ScrollView {
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: 6) {
                 ForEach(displayed) { item in
                     row(item)
-                    if item.id != displayed.last?.id { Divider().padding(.leading, 52).opacity(0.55) }
                 }
-            }.padding(.vertical, 4).modifier(BriefingSurface()).padding(.horizontal, 4)
+            }.padding(.vertical, 2).padding(.horizontal, 4)
         }.id(listRequest)
     }
 
@@ -154,7 +152,7 @@ private struct TodoWorkspace: View {
                         "Jarvis 发现需要你跟进的事项后，会把待办和来源放在这里。",
                         "Tasks Jarvis identifies will appear here with their sources.")
                 )
-                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.callout).foregroundStyle(Aizuri.secondary).multilineTextAlignment(.center)
             }
         }
     }
@@ -171,9 +169,9 @@ private struct TodoWorkspace: View {
                 app.persist(updated)
                 app.syncTasks()
             } label: {
-                Image(systemName: item.finished == nil ? "circle" : "checkmark.circle.fill")
+                Image(systemName: item.finished == nil ? "square" : "checkmark.square.fill")
                     .font(.system(size: 19, weight: .regular)).frame(width: 24, height: 30)
-                    .foregroundStyle(item.finished == nil ? Color.secondary : Color.teal)
+                    .foregroundStyle(item.finished == nil ? Aizuri.secondary : Aizuri.jade)
             }.buttonStyle(.plain)
                 #if JARVIS_TODO_WINDOW_TEST
                 .windowTarget("toggle")
@@ -185,8 +183,14 @@ private struct TodoWorkspace: View {
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 7) {
+                        if item.priority && item.finished == nil {
+                            Image(systemName: "flag.fill").font(.caption).foregroundStyle(Aizuri.accent)
+                                .accessibilityLabel(app.t("重要", "Important"))
+                        }
                         Text(verbatim: item.displayAction).lineLimit(3).multilineTextAlignment(.leading)
-                            .font(.system(size: 14, weight: .medium)).strikethrough(item.finished != nil)
+                            .font(.system(size: 14, weight: item.priority ? .semibold : .medium))
+                            .foregroundStyle(item.finished == nil ? Aizuri.ink : Aizuri.caption)
+                            .strikethrough(item.finished != nil)
                     }
                     if let date = item.due {
                         Label(
@@ -194,13 +198,12 @@ private struct TodoWorkspace: View {
                             systemImage: "calendar"
                         )
                         .font(.caption).foregroundStyle(
-                            date < Date() && item.finished == nil ? Color.red : .secondary)
+                            date < Date() && item.finished == nil ? Aizuri.danger : Aizuri.secondary)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
             Button { app.sendToJarvis(item) } label: {
-                Image(systemName:"paperplane.fill").font(.system(size:14)).foregroundStyle(.blue)
-                    .frame(width:29,height:29).background(.blue.opacity(0.10),in:Circle())
+                DispatchPlane()
             }.buttonStyle(.plain).disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
                 .accessibilityLabel(app.t("发送给 Jarvis","Send to Jarvis"))
@@ -217,7 +220,55 @@ private struct TodoWorkspace: View {
             } label: {
                 Image(systemName: "ellipsis").font(.title3)
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        }.padding(.horizontal, 17).padding(.vertical, 13)
+        }.padding(.horizontal, 16).padding(.vertical, 12)
+            .printSurface(item.priority && item.finished == nil ? Aizuri.well : Aizuri.field, radius: 8)
+            .overlay(alignment: .leading) {
+                if item.priority && item.finished == nil {
+                    Rectangle().fill(Aizuri.accent).frame(width: 3).padding(.vertical, 10)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+/// The negative diagonal is the fold of the sheet. A short translation moves
+/// just the paper on hover, keeping the button and its hit region stationary.
+private struct DispatchPlane: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hover = false
+
+    var body: some View {
+        Canvas { context, size in
+            let scale = min(size.width, size.height) / 24
+            context.scaleBy(x: scale, y: scale)
+            var sheet = Path()
+            sheet.move(to: CGPoint(x: 1, y: 10))
+            sheet.addLine(to: CGPoint(x: 23, y: 1))
+            sheet.addLine(to: CGPoint(x: 15, y: 23))
+            sheet.addLine(to: CGPoint(x: 10, y: 14))
+            sheet.addLine(to: CGPoint(x: 19, y: 5))
+            sheet.addLine(to: CGPoint(x: 8, y: 12.8))
+            sheet.closeSubpath()
+            context.fill(sheet, with: .color(Aizuri.daylight))
+            var fold = Path()
+            fold.addLines([CGPoint(x: 9, y: 15), CGPoint(x: 11.2, y: 18.4), CGPoint(x: 8, y: 21)])
+            fold.closeSubpath()
+            context.fill(fold, with: .color(Aizuri.pale))
+        }
+        .frame(width: 18, height: 18)
+        .offset(x: enabled && hover && !reduced ? 1.4 : 0, y: enabled && hover && !reduced ? -1.4 : 0)
+        .frame(width: 31, height: 31)
+        .background(enabled ? Aizuri.seal : Aizuri.azurite, in: .rect(cornerRadius: 7))
+        .overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: 7).strokeBorder(Aizuri.ink, lineWidth: 1.5)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .animation(reduced ? nil : .easeOut(duration: 0.15), value: hover)
     }
 }
 
@@ -231,7 +282,7 @@ struct TodoEditor: View {
     @State var item: JournalTodo
     private var title: String { item.text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool { !title.isEmpty && title.count <= 1600 }
-    private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? .pink : app.accent }
+    private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? Aizuri.jade : app.accent }
     private func save() {
         guard valid else { return }
         var saved = item
@@ -246,7 +297,7 @@ struct TodoEditor: View {
                 SheetHeading(app.t("待办详情", "To-do details"), "checkmark.circle.fill", tone: tint)
                 Spacer()
                 if item.privateTaskID != nil {
-                    Label(app.t("私密", "Private"), systemImage: "lock.fill").foregroundStyle(.secondary)
+                    Label(app.t("私密", "Private"), systemImage: "lock.fill").foregroundStyle(Aizuri.secondary)
                 }
             }
             ScrollView {
@@ -270,7 +321,7 @@ struct TodoEditor: View {
                         Toggle(isOn: $item.priority) {
                             HStack {
                                 Label(app.t("标为重要", "Mark as important"), systemImage: item.priority ? "flag.fill" : "flag")
-                                    .foregroundStyle(item.priority ? Color.orange : Color.primary)
+                                    .foregroundStyle(item.priority ? Aizuri.accent : Aizuri.ink)
                                 Spacer()
                             }
                         }
@@ -309,7 +360,7 @@ struct TodoEditor: View {
                     #if JARVIS_TODO_WINDOW_TEST
                     .windowTarget("save")
                     #endif
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!valid)
+                    .keyboardShortcut(.defaultAction).buttonStyle(SheetPrimary()).disabled(!valid)
             }.sheetControls()
         }
         .padding(22).sheetBounds(width: 488, height: 424).sheetTint(tint)

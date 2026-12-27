@@ -146,13 +146,13 @@ struct SidebarEditor: View {
 
     private func section(_ title: String, links: [SidebarLink]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 5)
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Aizuri.secondary).padding(.leading, 5)
             VStack(spacing: 1) {
                 ForEach(links) { link in
                     row(link)
                     if link != links.last { Divider().opacity(0.45).padding(.leading, 44) }
                 }
-            }.padding(.vertical, 3).background(.quaternary.opacity(0.38), in: RoundedRectangle(cornerRadius: 14))
+            }.padding(.vertical, 3).printSurface(Aizuri.field)
         }
     }
 
@@ -161,7 +161,7 @@ struct SidebarEditor: View {
         let label = link.name(app.english)
         return HStack(spacing: 10) {
             Image(systemName: link.symbol).font(.system(size: 14, weight: .medium))
-                .foregroundStyle(link.tint ?? .primary.opacity(0.75)).frame(width: 21)
+                .foregroundStyle(link.tint ?? Aizuri.accent).frame(width: 21)
             Text(label).lineLimit(1)
             if link.tint != nil {
                 Text(app.t("记忆", "Memory")).font(.caption).foregroundStyle(.tertiary)
@@ -203,7 +203,7 @@ struct SidebarEditor: View {
             }
         }.padding(.horizontal, 12).frame(height: 34)
             .background(
-                highlighted == link ? Color.primary.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 9)
+                highlighted == link ? Aizuri.selected : .clear, in: RoundedRectangle(cornerRadius: 6)
             )
             .dropDestination(for: String.self) { strings, _ in
                 guard let index, strings.count == 1,

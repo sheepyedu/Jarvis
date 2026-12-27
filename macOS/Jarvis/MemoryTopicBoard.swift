@@ -52,13 +52,13 @@ struct TopicActions {
 extension MemoryRecord {
     var topicInk: Color {
         switch (category, topicFilterState) {
-        case (.projects, 0): .indigo
-        case (.projects, 1): .blue
-        case (.projects, 2): .orange
-        case (.tasks, 3): .pink
-        case (.projects, 3), (.tasks, 4): .green
+        case (.projects, 0): Aizuri.slate
+        case (.projects, 1): Aizuri.lake
+        case (.projects, 2): Aizuri.warning
+        case (.tasks, 3): Aizuri.warning
+        case (.projects, 3), (.tasks, 4): Aizuri.jade
         case (.projects, 4), (.tasks, 5): .secondary
-        case (.tasks, 2): .blue
+        case (.tasks, 2): Aizuri.lake
         default: category.illustrationTint
         }
     }
@@ -105,7 +105,7 @@ struct TopicStateMenu: View {
         }
         .font(.system(size: 11.5, weight: .medium))
         .padding(.horizontal, 9).frame(height: 23)
-        .background(row.topicInk.opacity(0.12), in: Capsule())
+        .background(row.topicInk.opacity(0.10), in: .rect(cornerRadius: 5))
         .fixedSize()
     }
 
@@ -186,7 +186,7 @@ struct TopicFlags: View {
     var body: some View {
         Group {
             if row.isPrivate {
-                Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityLabel(app.t("私密", "Private"))
+                Image(systemName: "lock.fill").foregroundStyle(Aizuri.secondary).accessibilityLabel(app.t("私密", "Private"))
             }
             if row.pinned {
                 Image(systemName: "pin.fill").foregroundStyle(row.topicInk).rotationEffect(.degrees(30))
@@ -213,9 +213,9 @@ struct TopicChatButton: View {
         } label: {
             Image(systemName: "paperplane.fill")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(hovered ? Color.white : app.accent)
+                .foregroundStyle(hovered ? Aizuri.daylight : Aizuri.accent)
                 .frame(width: 25, height: 25)
-                .background(app.accent.opacity(hovered ? 1 : 0.11), in: Circle())
+                .background(hovered ? Aizuri.seal : Aizuri.well, in: .rect(cornerRadius: 6))
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(preview)
@@ -233,7 +233,7 @@ struct TopicSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(MemoryPanel(radius: 17, selected: hovered, color: color.opacity(0.56)))
+            .modifier(MemoryPanel(radius: 10, selected: hovered, color: color))
             .onHover { hovered = $0 }
             .animation(reduced ? nil : .easeOut(duration: 0.14), value: hovered)
     }
@@ -258,9 +258,9 @@ enum ProjectProgress {
     var tint: Color {
         switch self {
         case .notStarted: .secondary
-        case .started: .blue
-        case .halfway: .teal
-        case .complete: .green
+        case .started: Aizuri.lake
+        case .halfway: Aizuri.accent
+        case .complete: Aizuri.jade
         }
     }
     var symbol: String {
@@ -334,17 +334,17 @@ private struct ProjectShelf: View {
                         expandInactive = false
                     } label: {
                         HStack(spacing: 9) {
-                            Image(systemName: "archivebox").foregroundStyle(.secondary)
+                            Image(systemName: "archivebox").foregroundStyle(Aizuri.secondary)
                             Text(title).font(.headline)
-                            Text(String(sections.inactive.count)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(String(sections.inactive.count)).monospacedDigit().foregroundStyle(Aizuri.secondary)
                             Spacer()
                             Text(app.t(revealInactive ? "收起" : "展开", revealInactive ? "Collapse" : "Show"))
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(.callout).foregroundStyle(Aizuri.secondary)
                             Image(systemName: revealInactive ? "chevron.up" : "chevron.down")
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .font(.caption.weight(.medium)).foregroundStyle(Aizuri.secondary)
                         }
                         .padding(.horizontal, 14).frame(height: 42)
-                        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
+                        .background(Aizuri.well, in: .rect(cornerRadius: 7))
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
@@ -361,7 +361,7 @@ private struct ProjectShelf: View {
                                         TopicFlags(row: row)
                                         Spacer(minLength: 4)
                                         Text(row.activityDate, format: .dateTime.year().month().day())
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.caption).foregroundStyle(Aizuri.secondary)
                                     }.contentShape(Rectangle())
                                 }.buttonStyle(.plain)
                                 TopicStateMenu(row: row, preview: actions.preview)
@@ -421,7 +421,7 @@ private struct ProjectCard: View {
                         actions.add(TopicActions.draft(.tasks, linkedTo: row))
                     } label: {
                         Label(app.t("添加任务", "Add task"), systemImage: "plus")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(Aizuri.secondary)
                     }.buttonStyle(.plain)
                 }
             }
@@ -432,7 +432,7 @@ private struct ProjectCard: View {
                     HStack(spacing: 13) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(row.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
-                            Text(row.topicField(0) ?? row.readingBody).foregroundStyle(.secondary)
+                            Text(row.topicField(0) ?? row.readingBody).foregroundStyle(Aizuri.secondary)
                                 .lineSpacing(3).lineLimit(2, reservesSpace: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -442,7 +442,7 @@ private struct ProjectCard: View {
                             ZStack {
                                 Circle().stroke(fill.tint.opacity(0.16), lineWidth: 5)
                                 Circle().trim(from: 0, to: progress)
-                                    .stroke(fill.tint.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                    .stroke(fill.tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
                                 VStack(spacing: 2) {
                                     Image(systemName: fill.symbol).font(.caption.weight(.semibold)).foregroundStyle(
@@ -456,7 +456,7 @@ private struct ProjectCard: View {
                             .help(app.t("关联任务完成数，已排除取消项", "Completed linked tasks, excluding cancellations"))
                         } else {
                             Image(systemName: row.projectSymbol).font(.title2)
-                                .foregroundStyle(color.gradient).frame(width: 51, height: 51)
+                                .foregroundStyle(color).frame(width: 51, height: 51)
                                 .background(color.opacity(0.09), in: Circle())
                         }
                     }
@@ -503,14 +503,13 @@ private struct ProjectCard: View {
                     }
                 }.buttonStyle(.plain).fixedSize()
                 TopicChatButton(row: row, preview: actions.preview)
-            }.font(.callout).foregroundStyle(.secondary).frame(height: 28)
+            }.font(.callout).foregroundStyle(Aizuri.secondary).frame(height: 28)
         }
         .padding(16)
-        .background(
-            LinearGradient(colors: [color.opacity(0.065), .clear], startPoint: .topLeading, endPoint: .center),
-            in: RoundedRectangle(cornerRadius: 17)
-        )
         .modifier(TopicSurface(color: color))
+        .overlay(alignment: .leading) {
+            Rectangle().fill(color).frame(width: 3).padding(.vertical, 14).allowsHitTesting(false)
+        }
     }
 }
 
@@ -545,14 +544,14 @@ struct TaskBoard: View {
     private var revealing: Bool {
         expanded || (highlighted != nil && sections.lanes[2].contains { $0.id == highlighted })
     }
-    private var colors: [Color] { [.orange, .blue, .green] }
+    private var colors: [Color] { [Aizuri.slate, Aizuri.lake, Aizuri.jade] }
     private func heading(_ lane: Int) -> some View {
         let titles = [app.t("待开始", "Backlog"), app.t("推进中", "In progress"), app.t("已结束", "Closed")]
         let items = sections.lanes[lane]
         return HStack(spacing: 7) {
-            Circle().fill(colors[lane]).frame(width: 8, height: 8)
+            Rectangle().fill(colors[lane]).frame(width: 4, height: 14)
             Text(titles[lane]).font(.headline)
-            Text(String(items.count)).foregroundStyle(.secondary).monospacedDigit()
+            Text(String(items.count)).foregroundStyle(Aizuri.secondary).monospacedDigit()
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
                 Button {
@@ -583,9 +582,9 @@ struct TaskBoard: View {
                         : app.t("展开其余 \(sections.extra) 项", "Show \(sections.extra) more"))
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
             }.font(.callout.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
-                .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+                .printSurface(Aizuri.field)
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(.secondary)
+        }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
     }
     @ViewBuilder private func card(_ row: MemoryRecord) -> some View {
         let projects = index[row].filter { $0.category == .projects }
@@ -626,7 +625,7 @@ struct TaskBoard: View {
                         LazyVStack(alignment:.leading,spacing:9) {
                             heading(lane)
                             if sections.lanes[lane].isEmpty {
-                                Text(app.t("暂无任务","No tasks")).font(.callout).foregroundStyle(.secondary)
+                                Text(app.t("暂无任务","No tasks")).font(.callout).foregroundStyle(Aizuri.secondary)
                                     .frame(maxWidth:.infinity,minHeight:48)
                             }
                             ForEach(sections.lanes[lane].prefix(heights[lane])) { row in card(row) }
@@ -641,7 +640,7 @@ struct TaskBoard: View {
             if !compact {
                 HStack(spacing: 12) {
                     ForEach(lanes, id: \.self) { lane in
-                        RoundedRectangle(cornerRadius: 18).fill(colors[lane].opacity(0.05))
+                        RoundedRectangle(cornerRadius: 9).fill(Aizuri.well)
                     }
                 }
             }
@@ -711,11 +710,10 @@ private struct TaskCard: View {
                 TopicChatButton(row: row, preview: actions.preview)
             }
         }.padding(13)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07)).allowsHitTesting(false))
+            .printSurface(Aizuri.surface, radius: 8)
     }
 
     private func attribute(_ text: String, _ icon: String) -> some View {
-        Label(text, systemImage: icon).font(.caption).lineLimit(2).foregroundStyle(.secondary)
+        Label(text, systemImage: icon).font(.caption).lineLimit(2).foregroundStyle(Aizuri.secondary)
     }
 }

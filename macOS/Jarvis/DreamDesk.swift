@@ -4,7 +4,6 @@ struct DreamDesk: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memories: MemoryStore
     @ObservedObject private var runtime = DreamRuntime.shared
-    @Environment(\.colorScheme) private var scheme
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var page = 0
     @State private var setup = false
@@ -80,14 +79,14 @@ struct DreamDesk: View {
             if let test = showcase {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        SheetHeading(t("回放档案", "Replay archive"), "archivebox", tone: .indigo)
+                        SheetHeading(t("回放档案", "Replay archive"), "archivebox", tone: Aizuri.accent)
                         Spacer()
                         Button(t("完成", "Done")) { showArchive = false }.keyboardShortcut(.defaultAction)
                     }
                     ScrollView {
                         testPanel(test)
                     }
-                }.padding(22).sheetBounds(width: 690, height: 420).sheetTint(.indigo)
+                }.padding(22).sheetBounds(width: 690, height: 420).sheetTint(Aizuri.accent)
             }
         }
         .sheet(isPresented: $comparison) {
@@ -182,15 +181,14 @@ struct DreamDesk: View {
                     "Only new or revised source data triggers a pass. Consolidate at 21:30, review at 22:00 and reconcile late changes. Sunday and month-end passes revisit older records."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             Text(
                 t(
                     "完全访问时，会将已启用来源的资料提交给登录的 Codex 处理。",
                     "With full access, selected source material is processed by the signed-in Codex account.")
             ).font(.caption).fixedSize(horizontal: false, vertical: true)
             if let error = runtime.issue {
-                Text(issueLabel(error)).font(.caption).fixedSize(horizontal: false, vertical: true).foregroundStyle(
-                    .orange)
+                Text(issueLabel(error)).font(.caption).fixedSize(horizontal: false, vertical: true).foregroundStyle(Aizuri.warning)
             }
             HStack {
                 Button(runtime.paused ? t("恢复整理", "Resume") : t("暂停整理", "Pause")) {
@@ -215,15 +213,15 @@ struct DreamDesk: View {
     private var workspaceHeader: some View {
         HStack(spacing: 10) {
             Image(systemName: "moon.stars.fill").symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.indigo).font(.system(size: 20))
-            Text("Dreaming").font(.system(size: 22, weight: .semibold, design: .rounded))
+                .foregroundStyle(Aizuri.accent).font(.system(size: 20))
+            Text("Dreaming").font(.system(size: 22, weight: .semibold))
             if runtime.running != nil {
                 ProgressView().controlSize(.small)
             } else if !runtime.paused && (runtime.issue != nil || app.account?.signedIn != true || app.homeAccess != .full) {
-                Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(Aizuri.warning)
                     .accessibilityHidden(true)
             }
-            Text(status).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(status)
+            Text(status).font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(1).help(status)
             Spacer(minLength: 6)
             DreamStartControl(
                 next: runtime.nextTrigger, disabled: blocked, paused: runtime.paused, running: runtime.running != nil,
@@ -299,16 +297,16 @@ struct DreamDesk: View {
                     }
                     .disabled(Calendar.current.isDateInToday(day)).accessibilityLabel(t("后一天", "Next day"))
                 }.buttonStyle(.plain).padding(.horizontal, 8).frame(height: 31)
-                    .background(.quaternary.opacity(0.5), in: Capsule())
+                    .background(Aizuri.selected, in: .rect(cornerRadius: 6))
                 Button(action: openReview) { Label(t("复盘", "Review"), systemImage: "doc.text") }
                     .buttonStyle(QuietPill(compact: true))
             } else if page == 2 {
-                Text(t("\(unread) 条待回应", "\(unread) unanswered")).font(.callout).foregroundStyle(.secondary)
+                Text(t("\(unread) 条待回应", "\(unread) unanswered")).font(.callout).foregroundStyle(Aizuri.secondary)
             } else if let scanned = h.lastScan {
                 Text(
                     t("上次检查 ", "Checked ")
                         + scanned.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
-                ).font(.caption).foregroundStyle(.secondary)
+                ).font(.caption).foregroundStyle(Aizuri.secondary)
             }
         }.frame(minHeight: 32)
     }
@@ -327,13 +325,13 @@ struct DreamDesk: View {
                 if let issue = runtime.issue, runtime.running == nil {
                     VStack(alignment: .leading, spacing: 8) {
                         Label(issueLabel(issue), systemImage: h.retry == nil ? "exclamationmark.circle" : "clock.arrow.circlepath")
-                            .foregroundStyle(h.retry == nil ? Color.orange : Color.secondary)
+                            .foregroundStyle(h.retry == nil ? Aizuri.warning : Aizuri.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if let retry = h.retry {
                             let next = retry.next.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
                             Text(runtime.paused ? t("已暂停，恢复后继续。", "Paused. Resume to continue.") :
                                 t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Jarvis will resume when ready."))
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
                             if resuming {
@@ -344,7 +342,7 @@ struct DreamDesk: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
+                    .padding(14).printSurface(Aizuri.field)
                 }
                 DreamOverview(
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
@@ -362,7 +360,7 @@ struct DreamDesk: View {
                     "初始七日 \(test.initial) 条，所选日 \(test.following) 条，经过 \(test.windows) 个时段。已回查 \(test.verifiedRefs) 个时间线引用。",
                     "\(test.initial) initial events, \(test.following) on this day in \(test.windows) windows, \(test.verifiedRefs) timeline references checked."
                 )
-            ).foregroundStyle(.secondary)
+            ).foregroundStyle(Aizuri.secondary)
             let total = test.categories.values.reduce(0, +)
             let held = test.heldCount ?? 0
             Text(
@@ -370,7 +368,7 @@ struct DreamDesk: View {
                     "回放结束时有 \(total) 条记忆、\(test.links) 条关联、\(test.todos) 项待办和 \(test.moments) 个时间线节点。其中仅在本地建索引的原始记录有 \(held) 条。日后补录会更新上方的实时数据。",
                     "At replay end there were \(total) memories, \(test.links) links, \(test.todos) to-dos and \(test.moments) moments. \(held) source events remained local only. Live totals above reflect later arrivals."
                 )
-            ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ).font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if let id = test.chatID {
                     Button(t("查看对话", "View chat")) {
@@ -406,8 +404,7 @@ struct DreamDesk: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 7)
                 }
             }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-            .primary.opacity(0.038), in: .rect(cornerRadius: 16))
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).printSurface(Aizuri.field)
     }
     private var inbox: some View {
         ScrollView {
@@ -426,14 +423,14 @@ struct DreamDesk: View {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack {
                             Image(systemName: msg.kind == "question" ? "questionmark.bubble" : "sparkles")
-                                .foregroundStyle(.indigo)
+                                .foregroundStyle(Aizuri.accent)
                             Text(msg.title).font(.headline)
-                            if msg.replay { Text(t("回放", "Replay")).font(.caption).foregroundStyle(.secondary) }
+                            if msg.replay { Text(t("回放", "Replay")).font(.caption).foregroundStyle(Aizuri.secondary) }
                             Spacer()
                             Text(
                                 msg.at.formatted(
                                     Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
-                            ).font(.caption).foregroundStyle(.secondary)
+                            ).font(.caption).foregroundStyle(Aizuri.secondary)
                         }
                         Text(msg.text).textSelection(.enabled)
                         if msg.resolved == nil {
@@ -445,9 +442,9 @@ struct DreamDesk: View {
                                 Button(t("已阅", "Dismiss")) { runtime.resolve(msg.id, response: nil, app: app) }
                             }
                         } else {
-                            Text(msg.response ?? t("已阅", "Read")).font(.callout).foregroundStyle(.secondary)
+                            Text(msg.response ?? t("已阅", "Read")).font(.callout).foregroundStyle(Aizuri.secondary)
                         }
-                    }.padding(18).background(.primary.opacity(0.043), in: .rect(cornerRadius: 16))
+                    }.padding(18).printSurface(Aizuri.field)
                 }
             }
         }
@@ -484,7 +481,7 @@ struct DreamDesk: View {
                 Button(t("发送给 Jarvis", "Reply to Jarvis")) {sendReply(msg)}
                     .keyboardShortcut(.defaultAction).disabled(!canReply)
             }
-        }.padding(26).frame(width: 480).sheetTint(.indigo)
+        }.padding(26).frame(width: 480).sheetTint(Aizuri.accent)
     }
     private var audit: some View {
         ScrollView {
@@ -493,12 +490,11 @@ struct DreamDesk: View {
                 if let count = h.indexedCount, let pending = h.pendingCount {
                     Text(t("本地索引 \(count) 条，等待整理 \(pending) 条", "\(count) indexed events, \(pending) pending")).font(
                         .callout
-                    ).foregroundStyle(.secondary)
+                    ).foregroundStyle(Aizuri.secondary)
                 }
-                if let issue = runtime.issue { Text(issueLabel(issue)).foregroundStyle(.orange) }
+                if let issue = runtime.issue { Text(issueLabel(issue)).foregroundStyle(Aizuri.warning) }
                 if !h.scanMissing.isEmpty {
-                    Text(t("暂不可用", "Unavailable") + " · " + h.scanMissing.joined(separator: ", ")).foregroundStyle(
-                        .orange)
+                    Text(t("暂不可用", "Unavailable") + " · " + h.scanMissing.joined(separator: ", ")).foregroundStyle(Aizuri.warning)
                 }
                 ForEach(h.entries.reversed()) { r in
                     DisclosureGroup {
@@ -507,7 +503,7 @@ struct DreamDesk: View {
                             Text(
                                 r.sources.keys.sorted().map { "\($0) \(r.sources[$0] ?? 0)" }.joined(
                                     separator: "  ·  ")
-                            ).foregroundStyle(.secondary)
+                            ).foregroundStyle(Aizuri.secondary)
                             Text(
                                 t(
                                     "新建 \(r.inserted.count) · 更新 \(r.updated.count) · 冷冻 \(r.frozen) · 待办 \(r.addedTodos+r.changedTodos) · 保留 \(r.preserved)",
@@ -519,7 +515,7 @@ struct DreamDesk: View {
                                         "合并 \(r.mergedIDs?.count ?? 0) 条 · 清理 \(r.deletedIDs?.count ?? 0) 条",
                                         "Merged \(r.mergedIDs?.count ?? 0) · Removed \(r.deletedIDs?.count ?? 0)")
                                 )
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Aizuri.secondary)
                             }
                             if let reviews = r.identityReviews, !reviews.isEmpty {
                                 let conflicts = reviews.filter { $0.verdict == "conflict" }
@@ -545,16 +541,16 @@ struct DreamDesk: View {
                                                 recoveryNotice=t("无法安全恢复。请检查后续修改和权限。","Cannot restore safely. Check later edits and permissions.")
                                             }
                                         }.disabled(runtime.running != nil || app.homeAccess != .full)
-                                        if !recoveryNotice.isEmpty { Text(recoveryNotice).foregroundStyle(.orange) }
+                                        if !recoveryNotice.isEmpty { Text(recoveryNotice).foregroundStyle(Aizuri.warning) }
                                     }
-                                    if r.restoredAt != nil { Text(t("已撤销","Restored")).foregroundStyle(.secondary) }
+                                    if r.restoredAt != nil { Text(t("已撤销","Restored")).foregroundStyle(Aizuri.secondary) }
                                 }
                             }
                             if let revived=r.reactivatedIDs, !revived.isEmpty {
                                 Text(t("恢复冷冻记忆","Reactivated memories")+" · "+String(revived.count))
                             }
                             if let progress=r.discovery {
-                                Text(progress.counts(app.english)).monospacedDigit().foregroundStyle(.secondary)
+                                Text(progress.counts(app.english)).monospacedDigit().foregroundStyle(Aizuri.secondary)
                                 let first=r.draftTrace?.audit?.readEvents.count ?? 0
                                 let second=r.trace.audit?.readEvents.count ?? 0
                                 if let pairs=progress.pairs {
@@ -562,16 +558,16 @@ struct DreamDesk: View {
                                     let merged=r.mergedIDs?.count ?? 0
                                     Text(t("疑似重复 \(pairs) 组 · 尚未判定 \(pending) 组 · 已合并 \(merged) 条",
                                            "\(pairs) possible pairs · \(pending) undecided · \(merged) merged"))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Aizuri.secondary)
                                 }
                                 Text(t("初稿查阅 \(first) 条 · 提出 \(progress.proposed) 项变更 · 复核查阅 \(second) 条（可重复）",
                                        "Draft retrieved \(first) · \(progress.proposed) proposed changes · Review retrieved \(second), including repeats"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Aizuri.secondary)
                             }
                             if r.trace.tokensIn > 0 {
                                 Text(
                                     "MCP × \(r.trace.tools.count)    ↑ \(r.trace.tokensIn)    ↓ \(r.trace.tokensOut)"
-                                ).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                ).font(.caption.monospaced()).foregroundStyle(Aizuri.secondary)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                     } label: {
@@ -588,11 +584,11 @@ struct DreamDesk: View {
                                             date: Calendar.current.isDate(r.start, inSameDayAs: r.end)
                                                 ? .omitted : .abbreviated, time: .shortened
                                         ).locale(app.locale))
-                            ).foregroundStyle(.secondary)
+                            ).foregroundStyle(Aizuri.secondary)
                             Spacer()
                             Text("\(r.count)").monospacedDigit()
                         }
-                    }.padding(14).background(.primary.opacity(0.04), in: .rect(cornerRadius: 14))
+                    }.padding(14).printSurface(Aizuri.field)
                 }
             }
         }

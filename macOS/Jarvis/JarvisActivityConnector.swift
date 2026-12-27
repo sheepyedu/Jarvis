@@ -105,12 +105,12 @@ struct JarvisActivityCard: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(t("Jarvis 自身活动", "Jarvis activity")).font(.headline)
                     Text(t("本机对话、记忆和待办变更，随整理自动读取。", "Reads local chats, memory and to-do changes during each pass."))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 5)
                 Text(t("最近活动", "Recent activity")).font(.callout)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-            }.padding(15).background(.indigo.opacity(0.045), in: .rect(cornerRadius: 16)).contentShape(Rectangle())
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Aizuri.secondary)
+            }.padding(15).printSurface(Aizuri.well).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("connector.activity")
             .sheet(isPresented: $open) { JarvisActivityHistory() }
     }
@@ -137,8 +137,8 @@ struct JarvisActivityHistory: View {
                     "Reads saved records locally. Replies provide context only. Change history starts with this version."
                 )
             )
-            .foregroundStyle(.secondary).font(.callout)
-            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.roundedBorder)
+            .foregroundStyle(Aizuri.secondary).font(.callout)
+            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).insetField()
             if let events {
                 let shown = events.filter {
                     query.isEmpty || $0.displayTitle(app.english).localizedStandardContains(query)
@@ -156,14 +156,14 @@ struct JarvisActivityHistory: View {
                             ForEach(shown, id: \.ref) { event in
                                 HStack(alignment: .top, spacing: 12) {
                                     Image(systemName: event.mine == true ? "person.crop.circle" : "sparkles")
-                                        .foregroundStyle(.indigo).frame(width: 20)
+                                        .foregroundStyle(Aizuri.accent).frame(width: 20)
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack {
                                             Text(verbatim: event.displayTitle(app.english)).font(.headline).lineLimit(1)
                                             Spacer()
                                             Text(event.date, format: .dateTime.month().day().hour().minute()).font(
                                                 .caption
-                                            ).foregroundStyle(.secondary)
+                                            ).foregroundStyle(Aizuri.secondary)
                                         }
                                         Text(verbatim: event.displayDetail(app.english)).lineLimit(4).textSelection(.enabled)
                                     }
