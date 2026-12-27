@@ -5,15 +5,29 @@ import json
 import re
 import threading
 
-from . import local_path, local_request, loopback_port, now
+from . import (
+    bounded_read,
+    local_path,
+    local_request,
+    loopback_port,
+    now,
+    private_write,
+    strict_json,
+)
 
 MODES = ("allow_all", "drop_sensitive", "drop_all", "offline", "timeout_504")
 DEFAULT_KEYWORDS = ("绝密", "工资", "密码", "SECRET_TOKEN", "PRIVATE_")
 NDJSON = "application/x-ndjson; charset=utf-8"
 
 
-def select_records(wire, count, mode, keywords):
-    if mode not in MODES[:3] or not 1 <= count <= 256 or not wire.endswith(b"\n"):
+def source_key(source):
+    return {"remote-codex": "codex-remote", "local-codex": "codex", "recording": "just-press-record"}.get(
+        source, source
+    )
+
+
+def select_records(wire, count, mode, keywords, sensitive_ids=(), source=None):
+    if mode not in MODES[:3] or type(count) is not int or not 1 <= count <= 256 or not wire.endswith(b"\n"):
         raise ValueError("invalid lease")
     rows = wire.split(b"\n")[:-1]
     if len(rows) != count:
@@ -21,11 +35,21 @@ def select_records(wire, count, mode, keywords):
     mask = []
     kept = []
     for row in rows:
-        obj = json.loads(row.decode("utf-8"))
+        obj = strict_json(row.decode("utf-8"))
         if not isinstance(obj, dict):
             raise TypeError("object required")
         decoded = json.dumps(obj, ensure_ascii=False).casefold()
-        sensitive = any(keyword.casefold() in decoded for keyword in keywords)
+        payload = obj.get("payload")
+        # Some provider formats do not carry a sensitivity field. Keep this
+        # metadata in the simulator, never mutate a leased JSONL line.
+        owner = source_key(source or obj.get("source"))
+        flagged = (owner, str(obj.get("id"))) in sensitive_ids
+        sensitive = (
+            flagged
+            or obj.get("sensitive") is True
+            or (isinstance(payload, dict) and payload.get("sensitive") is True)
+            or any(keyword.casefold() in decoded for keyword in keywords)
+        )
         keep = mode == "allow_all" or (mode == "drop_sensitive" and not sensitive)
         mask.append("1" if keep else "0")
         if keep:
@@ -34,7 +58,29 @@ def select_records(wire, count, mode, keywords):
 
 
 class PrivacyFilter:
-    def __init__(self, world_dir=None, *, url=None, token=None, emit=None, mode="drop_sensitive"):
+    def __init__(
+        self, world_dir=None, *, url=None, token=None, emit=None, mode="drop_sensitive", verify_port=None
+    ):
+        self.world = world_dir
+        self.verify_port = verify_port
+        self.sensitive_ids = set()
+        if world_dir:
+            try:
+                markers = strict_json(bounded_read(self._marker_file(), 8 * 1024 * 1024, credential=True))
+            except FileNotFoundError:
+                markers = []
+            if not isinstance(markers, list):
+                raise ValueError("invalid source markers")
+            for row in markers:
+                if (
+                    not isinstance(row, list)
+                    or len(row) != 2
+                    or row[0] not in ("codex", "codex-remote")
+                    or not isinstance(row[1], str)
+                    or not re.fullmatch(r"[a-f0-9]{32}", row[1])
+                ):
+                    raise ValueError("invalid source marker")
+                self.sensitive_ids.add(tuple(row))
         self.folder = (
             local_path(world_dir, "home/Library/Application Support/Jarvis/filter") if world_dir else None
         )
@@ -50,6 +96,24 @@ class PrivacyFilter:
         self.counters = {"batches_processed": 0, "records_in": 0, "records_kept": 0, "records_dropped": 0}
         self.state = {"connected": False, "lastPoll": None, "lastError": None, "leases_withheld": 0}
         self.configure(mode)
+
+    def _marker_file(self):
+        return local_path(self.world, "home/.sandbox-codex-markers.json")
+
+    def mark_sensitive(self, source, record_id):
+        with self.lock:
+            item = source_key(source), str(record_id)
+            # Only local Codex transcripts survive restart without carrying
+            # the sensitive flag. Remember IDs outside the node, never text.
+            if self.world and item[0] in ("codex", "codex-remote"):
+                if not re.fullmatch(r"[a-f0-9]{32}", item[1]):
+                    raise ValueError("invalid source marker")
+                records = [r for r in self.sensitive_ids if r[0] in ("codex", "codex-remote")]
+                raw = json.dumps(sorted([*records, item]))
+                if len(raw) > 8 * 1024 * 1024:
+                    raise ValueError("too many Codex markers")
+                private_write(self._marker_file(), raw)
+            self.sensitive_ids.add(item)
 
     def configure(self, mode, sensitiveKeywords=None):
         if mode not in MODES:
@@ -92,12 +156,25 @@ class PrivacyFilter:
             return self.fixed
         # Re-read after app startup, server reconfiguration and client token rotation.
         try:
-            cfg = json.loads((self.folder / "config-v1.json").read_bytes())
-            if not cfg.get("enabled") or cfg.get("host", "127.0.0.1") != "127.0.0.1":
+            cfg = strict_json(bounded_read(local_path(self.world, self.folder, "config-v1.json"), 65536))
+            if not isinstance(cfg, dict) or type(cfg.get("enabled")) is not bool:
+                raise ValueError("invalid filter configuration")
+            if not cfg["enabled"]:
                 return None
-            token = (self.folder / "client.token").read_text().strip()
-            if token:
-                return int(cfg["port"]), token
+            port = cfg.get("port")
+            if cfg.get("host", "127.0.0.1") != "127.0.0.1" or type(port) is not int or not 0 < port < 65536:
+                raise ValueError("invalid filter endpoint")
+            # Never present a credential to a stale or not-yet-bound port.
+            if self.verify_port is not None and not self.verify_port(port):
+                return None
+            token = (
+                bounded_read(local_path(self.world, self.folder, "client.token"), 4096, credential=True)
+                .decode("ascii")
+                .strip()
+            )
+            if not token or not token.isprintable():
+                raise ValueError("invalid filter credential")
+            return port, token
         except FileNotFoundError:
             pass
         return None
@@ -115,6 +192,7 @@ class PrivacyFilter:
                 KeyError,
                 TypeError,
                 OverflowError,
+                RecursionError,
             ) as exc:
                 with self.lock:
                     error = type(exc).__name__
@@ -140,15 +218,28 @@ class PrivacyFilter:
             )
             if status != 200 or self.done.is_set():
                 return
+            for key in ("X-Batch", "X-Lease", "X-Policy", "X-Count", "X-Source"):
+                if (
+                    len(h.get_all(key, [])) != 1
+                    or not h[key]
+                    or not h[key].isascii()
+                    or not h[key].isprintable()
+                ):
+                    raise ValueError("invalid lease headers")
             batch, lease, policy = h["X-Batch"], h["X-Lease"], h["X-Policy"]
-            if not batch or not re.fullmatch(r"[\w.-]{1,128}", batch) or not lease or not policy:
-                raise ValueError("invalid lease headers")
+            if batch in (".", "..") or not re.fullmatch(r"[\w.-]{1,128}", batch):
+                raise ValueError("invalid batch ID")
             count = int(h["X-Count"])
             if self.mode in ("offline", "timeout_504"):
                 self.state["leases_withheld"] += 1
                 self.emit("filter.withheld", batch=batch, mode=self.mode, count=count)
                 return
-            mask, subset = select_records(wire, count, self.mode, self.keywords)
+            mask, subset = select_records(
+                wire, count, self.mode, self.keywords, self.sensitive_ids, h["X-Source"]
+            )
+            if self.done.is_set() or target != self._endpoint():
+                self.state.update(connected=False, lastError="endpoint changed")
+                return
             status, _, body = local_request(
                 *target,
                 f"/v1/filter/batches/{batch}/result",
@@ -156,7 +247,8 @@ class PrivacyFilter:
                 timeout=1.5,
                 headers={"X-Keep": mask, "X-Lease": lease, "X-Policy": policy, "Content-Type": NDJSON},
             )
-            if status != 200 or json.loads(body).get("ok") is not True:
+            result = strict_json(body) if status == 200 else None
+            if not isinstance(result, dict) or result.get("ok") is not True:
                 self.state.update(lastError=f"result rejected ({status})")
                 self.emit("filter.rejected", batch=batch, status=status)
                 return

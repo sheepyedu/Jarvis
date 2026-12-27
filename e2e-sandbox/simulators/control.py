@@ -17,7 +17,6 @@ from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True
 if __package__ in ("", None):
@@ -26,6 +25,7 @@ if __package__ in ("", None):
 from simulators import (
     LOOPBACK,
     agents,
+    bounded_read,
     connectors,
     local_path,
     local_request,
@@ -33,6 +33,7 @@ from simulators import (
     privacy_filter,
     private_write,
     remote_cluster,
+    strict_json,
     voice_bus,
 )
 
@@ -46,20 +47,32 @@ class Sandbox:
         self.app_file = Path(
             app_control_file or os.getenv("JARVIS_SANDBOX_CONTROL_FILE") or self.tmp / "app-control.json"
         )
+        if not self.app_file.is_absolute():
+            self.app_file = self.app_file.absolute()
+        # Normalize macOS /var aliases but never follow links inside the world.
+        if not self.app_file.is_relative_to(self.tmp):
+            self.app_file = self.app_file.parent.resolve() / self.app_file.name
+        self.app_file = local_path(self.tmp, self.app_file)
         self.port = port
         self.token = secrets.token_urlsafe(32)
-        self.closed = False
+        self.agent_token = secrets.token_urlsafe(32)
+        self.agent_file = None
+        self.closed = self.started = False
         self.close_lock = threading.Lock()
         self.stop = threading.Event()
         self.lock = threading.RLock()
         self.events = deque(maxlen=4096)
         self.seq = 0
-        self.cfg = agents.configure(agents.DEFAULT, {"mode": os.getenv("JARVIS_SANDBOX_AGENT_MODE", "sim")})
-        self.filter = privacy_filter.PrivacyFilter(self.world, emit=self.emit)
+        self.launch_mode = os.getenv("JARVIS_SANDBOX_AGENT_MODE")
+        self.cfg = agents.configure(agents.DEFAULT, {"mode": self.launch_mode or "sim"})
+        self.filter = privacy_filter.PrivacyFilter(
+            self.world, emit=self.emit, verify_port=self.filter_ready
+        )
         self.voice = voice_bus.VoiceBus(self.world)
         self.hub = connectors.ConnectorHub(self.emit)
         self.remote = self.http = self.thread = self.world_fd = None
-        self.offset = float(os.getenv("JARVIS_SANDBOX_CLOCK_OFFSET_SEC", "0"))
+        self.offset = 0
+        self.clock({"offsetSec": float(os.getenv("JARVIS_SANDBOX_CLOCK_OFFSET_SEC", "0"))})
 
     def emit(self, kind, **fields):
         with self.lock:
@@ -67,6 +80,10 @@ class Sandbox:
             self.events.append(dict(fields, kind=kind, id=self.seq, at=now()))
 
     def start(self):
+        with self.lock:
+            if self.started or self.closed:
+                raise RuntimeError("sandbox instance has already been started or closed")
+            self.started = True
         atexit.register(self.close)
         try:
             self.world_fd = os.open(self.tmp, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -77,10 +94,13 @@ class Sandbox:
             self.http.fabric = self
             self.port = self.http.server_port
             self.url = f"http://{LOOPBACK}:{self.port}"
+            self.agent_file = local_path(self.world, "tmp/shims/agent-control.json")
+            private_write(self.agent_file, json.dumps({"url": self.url, "token": self.agent_token}))
             self.hub.start()
             self.remote = remote_cluster.RemoteCluster(self.world, shims, self.emit).start()
             self.filter.start()
             self.manifest = {
+                "world": self.world.name,
                 "port": self.port,
                 "pid": os.getpid(),
                 "url": self.url,
@@ -124,27 +144,64 @@ class Sandbox:
         self.hub.close()
         if self.remote:
             self.remote.close()
+        if self.agent_file:
+            self.agent_file.unlink(missing_ok=True)
         if self.world_fd is not None:
             try:
                 if (
                     self.manifest_path.is_file()
-                    and json.loads(self.manifest_path.read_bytes()).get("token") == self.token
+                    and strict_json(bounded_read(self.manifest_path, 65536, credential=True)).get("token")
+                    == self.token
                 ):
                     self.manifest_path.unlink()
-            except (ValueError, OSError):
+            except (ValueError, OSError, AttributeError, RecursionError):
                 pass
             os.close(self.world_fd)
             self.world_fd = None
 
     def app(self, path, data=None, timeout=4):
         try:
-            pin = json.loads(self.app_file.read_bytes())
-            if pin["port"] == self.port or not isinstance(pin["token"], str):
+            pin = strict_json(bounded_read(local_path(self.world, self.app_file), 65536, credential=True))
+            if (
+                type(pin["port"]) is not int
+                or not 0 < pin["port"] < 65536
+                or pin["port"] == self.port
+                or not isinstance(pin["token"], str)
+                or not pin["token"]
+                or not pin["token"].isascii()
+                or not pin["token"].isprintable()
+                or type(pin["pid"]) is not int
+                or pin["pid"] < 1
+            ):
                 raise ValueError("incorrect App control manifest")
+            status, _, raw = local_request(pin["port"], pin["token"], "/v1/sandbox/health", timeout=timeout)
+            health = strict_json(raw)
+            if (
+                status != 200
+                or not isinstance(health, dict)
+                or health.get("ok") is not True
+                or type(health.get("pid")) is not int
+                or health["pid"] != pin["pid"]
+                or health.get("bundleId") != "local.jarvis.sandbox"
+                or health.get("world") != self.world.name
+            ):
+                raise ValueError("App control belongs to another world")
             code, _, raw = local_request(pin["port"], pin["token"], path, data, timeout=timeout)
-            return code, json.loads(raw)
-        except (ValueError, OSError, http.client.HTTPException, KeyError, TypeError, OverflowError):
+            return code, strict_json(raw)
+        except (
+            ValueError,
+            OSError,
+            http.client.HTTPException,
+            KeyError,
+            TypeError,
+            OverflowError,
+            RecursionError,
+        ):
             return 503, {"error": "App control unavailable"}
+
+    def filter_ready(self, port):
+        status, state = self.app("/v1/sandbox/state", timeout=0.8)
+        return status == 200 and isinstance(state, dict) and state.get("filterPort") == port
 
     def clock(self, data=None):
         with self.lock:
@@ -153,7 +210,7 @@ class Sandbox:
                     raise ValueError("expected one clock change")
                 if data.get("reset") is True:
                     offset = 0
-                elif "iso" in data:
+                elif isinstance(data.get("iso"), str):
                     stamp = datetime.fromisoformat(data["iso"].replace("Z", "+00:00"))  # noqa: FURB162 - system Python 3.9
                     if stamp.tzinfo is None:
                         raise ValueError("timezone required")
@@ -174,9 +231,12 @@ class Sandbox:
 
     def status(self):
         code, app = self.app("/v1/sandbox/state", timeout=0.6)
-        linked = code == 200
+        linked = code == 200 and isinstance(app, dict)
         if linked and "clockOffsetSec" in app:
-            self.offset = app["clockOffsetSec"]
+            try:
+                self.clock({"offsetSec": app["clockOffsetSec"]})
+            except (ValueError, OverflowError):
+                linked = False
         nodes = self.remote.status()
         with self.lock:
             recent = list(self.events)[-60:]
@@ -184,7 +244,9 @@ class Sandbox:
         return {
             "ok": True,
             "world": self.world.name,
+            "pid": os.getpid(),
             "agents": cfg,
+            "agentModeLocked": self.launch_mode == "sim",
             "connectors": self.hub.status(),
             "remote_cluster": nodes,
             "chaos": {n["name"]: n["action"] for n in nodes},
@@ -196,6 +258,8 @@ class Sandbox:
         }
 
     def route(self, path, body):
+        if self.closed:
+            return 503, {"error": "Simulator is stopping"}
         if path.startswith("/v1/sandbox/"):
             code, result = self.app(path, body)
             if body is not None:
@@ -222,6 +286,8 @@ class Sandbox:
             self.emit(kind, **body)
             return 200, self.cfg
         if path == "/v1/agents/mode":
+            if self.launch_mode == "sim" and body.get("mode") == "real":
+                raise ValueError("real agents must be explicitly enabled at launch")
             with self.lock:
                 self.cfg = agents.configure(self.cfg, body)
                 self.emit(
@@ -233,10 +299,17 @@ class Sandbox:
                 result = self.cfg
         elif path == "/v1/inject/message":
             source = body["source"]
-            if source in connectors.LOCAL:
-                result = connectors.inject_local_source(self.world, source, body)
-            else:
-                result = self.hub.inject_message(source, body)
+            # A provider becomes visible at the same time as its sensitivity
+            # metadata. Leases cannot observe a new ID before it is classified.
+            with self.filter.lock:
+                if source in connectors.LOCAL:
+                    result = connectors.inject_local_source(
+                        self.world, source, body, mark_sensitive=self.filter.mark_sensitive
+                    )
+                else:
+                    result = self.hub.inject_message(source, body)
+                    if body.get("sensitive") is True:
+                        self.filter.mark_sensitive(source, result["id"])
             self.emit(
                 "message.injected",
                 source=source,
@@ -290,7 +363,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self):
         fabric = self.server.fabric
-        path = urlsplit(self.path).path
+        path = self.path.partition("?")[0]
+        if len(self.headers.get_all("Host", [])) != 1 or len(self.headers.get_all("Origin", [])) > 1:
+            return self.respond(403, {"error": "loopback only"})
         if self.headers.get("Host") not in (
             f"{LOOPBACK}:{fabric.port}",
             f"localhost:{fabric.port}",
@@ -299,19 +374,35 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and path == "/":
             return self.respond(200, DASHBOARD)
         auth = self.headers.get_all("Authorization", [])
-        if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), ("Bearer " + fabric.token).encode()):
+        agent_endpoint = (
+            self.command == "POST"
+            and path == "/v1/agents/event"
+            and len(auth) == 1
+            and hmac.compare_digest(auth[0].encode(), ("Bearer " + fabric.agent_token).encode())
+        )
+        if len(auth) != 1 or not (
+            agent_endpoint or hmac.compare_digest(auth[0].encode(), ("Bearer " + fabric.token).encode())
+        ):
             return self.respond(401, {"error": "bearer token required"})
         try:
             body = None
             if self.command == "POST":
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 <= size <= 1048576 or self.headers.get("Transfer-Encoding"):
+                if (
+                    not 0 <= size <= 1048576
+                    or self.headers.get_all("Transfer-Encoding")
+                    or len(self.headers.get_all("Content-Length", [])) > 1
+                ):
                     return self.respond(413, {"error": "invalid length"})
-                body = json.loads(self.rfile.read(size) or b"{}")
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    raise ValueError("truncated request")
+                body = strict_json(raw or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError("expected object")
-                json.dumps(body, allow_nan=False)
             code, data = fabric.route(path, body)
+            if agent_endpoint and code == 200:
+                data = dict(data, mode="sim")
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
             code, data = 400, {"error": "invalid request"}
         except OSError:
@@ -368,7 +459,7 @@ footer{padding-top:16px}#message{color:#f7cc85;min-height:22px;margin-bottom:7px
 <div class="row"><label><input id="steer" type="checkbox" checked> Accept steer</label><button id="applyAgent">Apply</button></div></section>
 <section><h2>Connectors</h2><p id="counts">Awaiting hub</p><div class="row"><select id="source" aria-label="Source">
 <option>feishu</option><option>wecom</option><option>notion</option><option>gmail</option><option>github</option>
-<option>wechat</option><option>recording</option><option>remote-codex</option></select><button id="inject">Inject</button></div>
+<option>wechat</option><option>recording</option><option>codex</option><option>remote-codex</option></select><label><input id="sensitive" type="checkbox"> Sensitive</label><button id="inject">Inject</button></div>
 <div class="row"><input type="text" id="text" placeholder="Synthetic message" aria-label="Synthetic message"></div></section>
 <section><h2>Voice bus</h2><p>Mono PCM16 &nbsp;·&nbsp; 16 and 24 kHz</p><div class="row"><select id="scenario" aria-label="Scenario">
 <option>normal</option><option>mid_pause</option><option>noise_knock</option><option>echo</option><option>stop_cmd</option><option>steer_followup</option>
@@ -392,7 +483,7 @@ function nodeRow(n){
  let state=document.createElement('output');state.id='node-'+n.name;row.append(state);
  for(const action of ['online','offline','latency','drop']){
  let b=document.createElement('button');b.textContent=action[0].toUpperCase()+action.slice(1);
- b.onclick=()=>post('remote/chaos',{node:n.name,action,latencyMs:Number($('latency').value),durationSec:Number($('duration').value)});row.append(b)}
+ b.onclick=()=>post('remote/chaos',{node:n.name,action,latencyMs:Number($('latency').value),durationSec:action==='drop'?Number($('duration').value):0});row.append(b)}
  $('nodes').append(row)
 }
 function draw(s){
@@ -400,6 +491,8 @@ function draw(s){
  for(const n of s.remote_cluster){if(!$('node-'+n.name))nodeRow(n);
  set('node-'+n.name,n.action+(n.latencyMs?' / '+n.latencyMs+' ms':'')+' · '+n.connections+' open')}
  const f=s.privacy_filter,a=s.agents;
+ $('mode').disabled=!!s.agentModeLocked;
+ if(s.agentModeLocked)$('mode').value='sim';
  set('filterStatus',f.mode+' · '+(f.connected?'linked':'idle'));
  set('counters',f.batches_processed+' batches · '+f.records_in+' in · '+f.records_kept+' kept · '+f.records_dropped+' dropped');
  set('agentState',a.mode+' · '+(a.fault||'healthy')+' · steer '+(a.steerAccept?'on':'off'));
@@ -417,7 +510,7 @@ async function post(route,body){try{await api(route,body);set('message','');awai
 $('auth').onsubmit=e=>{e.preventDefault();token=$('key').value.trim();$('key').value='';set('message','');refresh()};
 $('applyFilter').onclick=()=>post('filter/mode',{mode:$('policy').value});
 $('applyAgent').onclick=()=>post('agents/mode',{mode:$('mode').value,fault:$('fault').value||null,steerAccept:$('steer').checked});
-$('inject').onclick=()=>post('inject/message',{source:$('source').value,sender:'Sandbox',title:'Test record',text:$('text').value,sensitive:false});
+$('inject').onclick=()=>post('inject/message',{source:$('source').value,sender:'Sandbox',title:'Test record',text:$('text').value,sensitive:$('sensitive').checked});
 $('clip').onclick=()=>post('voice/clip',{scenario:$('scenario').value});
 $('hour').onclick=()=>post('clock',{advanceSec:3600});$('day').onclick=()=>post('clock',{advanceSec:86400});
 $('reset').onclick=()=>post('clock',{reset:true});$('hud').onclick=()=>post('sandbox/navigate',{hudVisible:true});

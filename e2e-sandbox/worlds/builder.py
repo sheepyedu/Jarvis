@@ -9,6 +9,7 @@ import ctypes
 import fcntl
 import hashlib
 import io
+import itertools
 import json
 import os
 import plistlib
@@ -17,6 +18,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import stat
 import struct
 import subprocess
 import sys
@@ -42,6 +44,7 @@ FILTER_SOURCES = ["feishu", "wecom", "codex", "codex-remote", "gmail", "notion"]
 TEMPLATE_HOME = Path("/__jarvis_synthetic_home__")
 # A changed seed implementation invalidates cached templates, never existing worlds.
 VERSION = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+PERMISSIONS = frozenset(("notifications", "disk", "calendar", "accessibility", "microphone"))
 
 
 def uid(label):
@@ -54,7 +57,7 @@ def swift(at):
 
 
 def iso(at):
-    return at.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    return at.astimezone(timezone.utc).isoformat(timespec="microseconds")  # noqa: UP017 - Python 3.9
 
 
 def write(path, data):
@@ -234,7 +237,7 @@ def seed_desktop(home, now, preset):
         {"id": uid("plot"), "text": "Review latency plot", "priority": True, "due": swift(tomorrow) + 3600},
         {"id": uid("interview"), "text": "完成访谈提纲", "priority": False, "finished": swift(now) - 4800},
     ]
-    midnight = now.replace(hour=0, minute=0)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     desk = {
         "chats": chats,
         "todos": [dict(t, created=swift(now) - 86400) for t in todos],
@@ -244,7 +247,11 @@ def seed_desktop(home, now, preset):
         seed_team(root, chats[0], now)
     write(root / "desktop/desk-v1.json", desk)
     for kind, day, body in [
-        ("review", now, "今天完成访谈提纲。\n## Atlas\n移动版表头待确认。\n## Tomorrow\nCheck the UTC sample."),
+        (
+            "review",
+            now,
+            "今天完成访谈提纲。\n## Atlas\n移动版表头待确认。\n## Tomorrow\nCheck the UTC sample.",
+        ),
         (
             "weekly",
             now - timedelta(days=now.weekday() + 1),
@@ -266,10 +273,11 @@ def seed_desktop(home, now, preset):
         },
     )
     first_end = swift(now) - 604800
+    first_start = first_end - 30 * 86400
     write(
         root / "dreaming/initial-v1.json",
         {
-            "start": first_end - 30 * 86400,
+            "start": first_start,
             "end": first_end,
             "status": "completed",
             "sources": ["feishu", "gmail"],
@@ -286,7 +294,7 @@ def seed_desktop(home, now, preset):
             "processed": 3,
         },
     )
-    cutoff = swift(now.replace(hour=now.hour // 2 * 2, minute=0))
+    cutoff = swift(now.replace(hour=now.hour // 2 * 2, minute=0, second=0, microsecond=0))
     entry = {
         "id": uid("pass"),
         "stage": "increment",
@@ -313,6 +321,9 @@ def seed_desktop(home, now, preset):
         "entries": [entry],
         "messages": [],
         "seen": {},
+        # DreamRuntime.advance rejects an existing cursor without the initial pass anchor.
+        "initialStart": first_start,
+        "nextDaily": swift(midnight),
         "cursor": cutoff,
         "scanCounts": entry["sources"],
         "scanMissing": [],
@@ -386,7 +397,12 @@ def seed_connectors(home, now):
     """,
     ) as db:
         for source, title, body, actor in [
-            ("gmail", "Atlas release checklist", "Please send the time zone sample before stand-up.", "Alice"),
+            (
+                "gmail",
+                "Atlas release checklist",
+                "Please send the time zone sample before stand-up.",
+                "Alice",
+            ),
             ("notion", "访谈提纲 v2", "先让受访者演示日常流程，再提问。", "方宁"),
             ("calendar", "Atlas stand-up", "10:00, Room 2 · export review", "Lan"),
         ]:
@@ -496,7 +512,8 @@ def seed_connectors(home, now):
             (str(folder / "Atlas.wav"), ms),
         )
         db.execute(
-            "INSERT INTO lines VALUES('line1','rec1',?,?,0,1,'我','speech','明天展示 Atlas。')", (ms, ms + 1000)
+            "INSERT INTO lines VALUES('line1','rec1',?,?,0,1,'我','speech','明天展示 Atlas。')",
+            (ms, ms + 1000),
         )
     # Plain export fixture only. Never install or implicitly authorize an external reader.
     write(root / "wechat/status.json", dict(status, sessions=1, messages=1))
@@ -586,7 +603,9 @@ def seed_codex(home, now, cluster):
                                       created_at_ms INTEGER,item_json TEXT,PRIMARY KEY(thread_id,rollout_ordinal));
         """,
         ) as db:
-            db.execute("INSERT INTO thread_items VALUES(?,0,'userMessage',?,?)", (thread, ms, json.dumps(item)))
+            db.execute(
+                "INSERT INTO thread_items VALUES(?,0,'userMessage',?,?)", (thread, ms, json.dumps(item))
+            )
 
     profile(home / ".codex", uid("local"))
     (home / "Projects/Atlas").mkdir(parents=True)
@@ -747,6 +766,8 @@ def worlds_root():
     def validate(candidate):
         if candidate in homes or candidate == Path("/"):
             raise ValueError("Use a dedicated worlds directory")
+        if any(char in str(candidate) for char in (":", "\n", "\r")):
+            raise ValueError("The sandbox path must be usable in PATH and command lines")
         # Guard case-insensitive APFS paths, including aliases into a production profile.
         for home in homes:
             for blocked in (home / SUPPORT, home / ".codex"):
@@ -795,19 +816,46 @@ def locked():
         os.close(fd)
 
 
-def metadata(world):
+def read_json(file, *, limit=1 << 20):
+    """Read a small sandbox-owned manifest without following links or waiting on pipes."""
+    try:
+        with os.fdopen(os.open(file, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as src:
+            props = os.fstat(src.fileno())
+            if not stat.S_ISREG(props.st_mode) or props.st_nlink != 1 or props.st_uid != os.getuid():
+                raise ValueError(f"Invalid manifest file: {file.name}")
+            raw = src.read(limit + 1)
+            if len(raw) > limit:
+                raise ValueError(f"Manifest too large: {file.name}")
+            return json.loads(raw)
+    except RecursionError as exc:
+        raise ValueError(f"Invalid manifest: {file.name}") from exc
+
+
+def metadata(world, *, name=None):
     for path in (world, world / "world.json", world / "tmp", world / "home"):
         if path.is_symlink():
             raise ValueError(f"Refusing symlink at {path}")
     if not (world / "world.json").is_file():
         raise ValueError(f"No sandbox world named {world.name}")
-    info = json.loads((world / "world.json").read_bytes())
+    info = read_json(world / "world.json")
     if (
         not isinstance(info, dict)
-        or info.get("name") != world.name
+        or info.get("name") != (name or world.name)
         or not isinstance(info.get("preset"), str)
         or info["preset"] not in PRESETS
         or not isinstance(info.get("default_permissions"), dict)
+        or set(info["default_permissions"]) != PERMISSIONS
+        or not all(type(value) is bool for value in info["default_permissions"].values())
+        or not isinstance(info.get("created_at"), str)
+        or not isinstance(info.get("description"), str)
+        or (info.get("default_clock_iso") is not None and not isinstance(info["default_clock_iso"], str))
+        or type(info.get("temporary", False)) is not bool
+        or (
+            "world_id" in info
+            and (not isinstance(info["world_id"], str) or not re.fullmatch("[0-9a-f]{32}", info["world_id"]))
+        )
+        or ("world_id" not in info and info["description"] != PRESETS[info["preset"]])
+        or (info.get("temporary") and not info.get("world_id"))
         or not (world / "home").is_dir()
         or not (world / "tmp").is_dir()
     ):
@@ -831,20 +879,27 @@ def running(world):
         if not path.exists():
             continue
         try:
-            data = json.loads(path.read_bytes())
-            if isinstance(data.get("pid"), int) and data["pid"] > 1:
-                try:
-                    os.kill(data["pid"], 0)
-                    return True
-                except ProcessLookupError:
-                    pass
+            data = read_json(path)
+            if not isinstance(data, dict) or type(data.get("pid")) is not int or data["pid"] <= 1:
+                return True
+            if filename != "launcher.json" and (
+                type(data.get("port")) is not int or not 0 < data["port"] < 65536
+            ):
+                return True
+            try:
+                os.kill(data["pid"], 0)
+                return True
+            except ProcessLookupError:
+                pass
             port = data.get("port")
             if isinstance(port, int) and 0 < port < 65536:
                 with socket.socket() as probe:
                     probe.settimeout(0.2)
                     if probe.connect_ex(("127.0.0.1", port)) == 0:
                         return True
-        except (ValueError, AttributeError, PermissionError, OverflowError):
+        except FileNotFoundError:
+            continue  # The service removed its own manifest during shutdown.
+        except (ValueError, OSError, OverflowError):
             return True  # Incomplete ownership information. Never guess when deleting.
     return False
 
@@ -864,9 +919,21 @@ def _template(preset):
     if folder.is_symlink():
         raise ValueError("Invalid template")
     if folder.exists():
-        if (folder / ".version").is_symlink() or not (folder / ".version").is_file():
+        version = folder / ".version"
+        if (
+            version.is_symlink()
+            or not version.is_file()
+            or version.stat().st_size != 16
+            or not re.fullmatch("[0-9a-f]{16}", version.read_text())
+            or (folder / "home").is_symlink()
+            or not (folder / "home").is_dir()
+            or not (folder / "world.json").is_file()
+        ):
             raise ValueError(f"Refusing to replace unmanaged template {folder}")
-        if (folder / ".version").read_text() == VERSION:
+        info = read_json(folder / "world.json")
+        if not isinstance(info, dict) or info.get("preset") != preset:
+            raise ValueError(f"Unexpected template metadata {folder}")
+        if version.read_text() == VERSION:
             return folder
     with tempfile.TemporaryDirectory(dir=cache) as staging:
         dest = Path(staging) / preset
@@ -895,7 +962,7 @@ def _template(preset):
             seed_codex(home, now, preset == "remote-cluster")
             if preset == "privacy-filter":
                 seed_filter(root)
-        perms = dict.fromkeys(("notifications", "disk", "calendar", "accessibility", "microphone"), True)
+        perms = dict.fromkeys(sorted(PERMISSIONS), True)
         write(
             dest / "world.json",
             {
@@ -906,13 +973,33 @@ def _template(preset):
             },
         )
         write(dest / ".version", VERSION.encode())
-        if folder.exists():
-            folder.rename(Path(staging) / "old")
-        dest.rename(folder)
+        _replace(dest, folder)
     return folder
 
 
-def check_home(home):
+def _replace(staged, target):
+    """Rollback publication if the final rename fails after moving the old tree."""
+    # Keep the rollback copy outside TemporaryDirectory. A second I/O failure
+    # while restoring it must not delete the only remaining copy on exit.
+    backup = target.parent / (".rollback-" + uuid.uuid4().hex)
+    if target.exists():
+        target.rename(backup)
+    try:
+        staged.rename(target)
+    except BaseException:
+        if backup.exists():
+            try:
+                if target.exists() or target.is_symlink():
+                    raise FileExistsError(target)
+                backup.rename(target)
+            except OSError as exc:
+                raise OSError(f"Failed to restore {target}. Original preserved at {backup}") from exc
+        raise
+    if backup.exists():
+        shutil.rmtree(backup)
+
+
+def check_home(home, *, allow_sockets=False):
     """Never follow links in a modified profile when copying or binding paths."""
     if home.is_symlink() or not home.is_dir():
         raise ValueError("Invalid world home")
@@ -924,7 +1011,10 @@ def check_home(home):
                     raise ValueError(f"Symlink in sandbox profile: {entry.name}")
                 if entry.is_dir(follow_symlinks=False):
                     queue.append(entry.path)
-                elif not entry.is_file(follow_symlinks=False):
+                elif entry.is_file(follow_symlinks=False):
+                    if entry.stat(follow_symlinks=False).st_nlink != 1:
+                        raise ValueError(f"Hard link in sandbox profile: {entry.name}")
+                elif not (allow_sockets and stat.S_ISSOCK(entry.stat(follow_symlinks=False).st_mode)):
                     raise ValueError(f"Special file in sandbox profile: {entry.name}")
 
 
@@ -948,6 +1038,48 @@ def _copy_home(source, target, *, template=False):
     shutil.copytree(source, target, symlinks=True)
 
 
+def _strip_local_access(home):
+    """Do not give a fork the source world's login, runtime tokens or OS session caches.
+
+    This only identifies known credential/config locations. A user's test documents and
+    transcripts remain private data, not a sanitized export.
+    """
+    # The home is a verified, link-free, unpublished copy in a private staging directory.
+    for path in (
+        SUPPORT / "filter/internal.token",
+        SUPPORT / "filter/client.token",
+        SUPPORT / "wecom/authorization",
+        ".ssh",
+        ".netrc",
+        ".git-credentials",
+        ".npmrc",
+        ".config/gh/hosts.yml",
+        ".claude.json",
+        ".claude/.credentials.json",
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".gemini/oauth_creds.json",
+        ".gemini/google_accounts.json",
+        ".gemini/.env",
+        ".dsh/config.yml",
+        ".dsh/config.yaml",
+        ".dsh/auth.json",
+        "Library/Keychains",
+        "Library/Cookies",
+        "Library/HTTPStorages",
+        "Library/WebKit",
+    ):
+        target = home / path
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink(missing_ok=True)
+    for directory in (home / ".codex", *home.glob("remote-nodes/*/codex-home")):
+        # Codex configuration can carry literal provider credentials or MCP headers.
+        for name in ("auth.json", "credentials.json", ".env", "config.toml"):
+            (directory / name).unlink(missing_ok=True)
+
+
 def _rebase(home, old_home, new_home):
     """Local snapshots contain absolute locators. No clone may read its parent."""
     root = home / SUPPORT
@@ -960,9 +1092,28 @@ def _rebase(home, old_home, new_home):
         if isinstance(value, list):
             return [relocate(v) for v in value]
         if isinstance(value, str):
+            if value == str(old_home):
+                return str(new_home)
+            if value == old_home.as_uri():
+                return new_home.as_uri()
             return value.replace(old, new).replace(old_url, new_url)
         return value
 
+    if old_home != TEMPLATE_HOME and (home / PLIST).is_file():
+        original = plistlib.loads((home / PLIST).read_bytes())
+        if not isinstance(original, dict):
+            raise ValueError("Invalid world preferences")
+        # An assistant configuration may select a Keychain item by UUID or the old
+        # implicit provider account. Never make that choice on behalf of a clone.
+        changed = relocate(
+            {
+                key: val
+                for key, val in original.items()
+                if not key.startswith("jarvis.assistant.") and key != "jarvis.cli.codex.fallback"
+            }
+        )
+        if changed != original:
+            write(home / PLIST, plistlib.dumps(changed, fmt=plistlib.FMT_BINARY))
     for file in [
         root / "just-press-record/settings.json",
         root / "remote/hosts-v1.json",
@@ -978,10 +1129,14 @@ def _rebase(home, old_home, new_home):
     # sandboxd puts the absolute workspace in a rollout's first session_meta line.
     # Keep the transcript itself and any intentionally broken trailing records byte-exact.
     if old_home != TEMPLATE_HOME:
-        for file in home.glob("remote-nodes/*/codex-home/sessions/**/rollout-*.jsonl"):
+        for file in itertools.chain.from_iterable(
+            home.glob(f"{profile}/{folder}/**/rollout-*.jsonl")
+            for profile in (".codex", "remote-nodes/*/codex-home")
+            for folder in ("sessions", "archived_sessions")
+        ):
             with file.open("rb") as stream:
-                header = stream.readline(65536)
-                if not header.endswith(b"\n"):
+                header = stream.readline(1048577)
+                if len(header) > 1048576:
                     continue
                 try:
                     row = json.loads(header)
@@ -991,12 +1146,22 @@ def _rebase(home, old_home, new_home):
                     continue
                 changed = relocate(row)
                 if changed != row:
-                    write(file, json.dumps(changed, ensure_ascii=False).encode() + b"\n" + stream.read())
+                    # Rollouts can be much larger than the in-memory template.
+                    with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as out:
+                        out.write(json.dumps(changed, ensure_ascii=False).encode())
+                        if header.endswith(b"\n"):
+                            out.write(b"\n")
+                        shutil.copyfileobj(stream, out, length=1024 * 1024)
+                    os.replace(out.name, file)
     columns = {
-        "codex/refs.sqlite3": {"threads": ("cwd", "history", "rollout")},
-        "just-press-record/events.sqlite3": {"recordings": ("source", "archive")},
+        "codex/refs.sqlite3": {
+            "threads": ("cwd", "history", "rollout"),
+            "links": ("journal",),
+            "files": ("path",),
+        },
+        "just-press-record/events.sqlite3": {"recordings": ("source", "archive"), "origins": ("path",)},
         "codex-remote/store.sqlite3": {
-            "servers": ("codex_dir", "resolved_dir"),
+            "servers": ("codex_dir", "resolved_dir", "identity_file"),
             "threads": ("cwd", "rollout"),
             "files": ("remote_path",),
         },
@@ -1009,47 +1174,49 @@ def _rebase(home, old_home, new_home):
             for table, fields in tables.items():
                 for column in fields:
                     db.execute(
-                        f"UPDATE {table} SET {column}=replace({column},?,?) WHERE instr({column},?)=1",
-                        (old, new, old),
+                        f"UPDATE {table} SET {column}=? || substr({column}, length(?) + 1) "
+                        f"WHERE {column}=? OR instr({column},?)=1",
+                        (str(new_home), str(old_home), str(old_home), old),
                     )
 
 
-def _publish(world, preset, source=None):
+def _publish(world, preset, source=None, *, temporary=False):
     if source is not None:
         info = _stopped(source)
         old_home = source / "home"
     else:
         source = _template(preset)
-        info = json.loads((source / "world.json").read_bytes())
+        info = read_json(source / "world.json")
         old_home = TEMPLATE_HOME
     with tempfile.TemporaryDirectory(dir=world.parent) as staging:
         dest = Path(staging) / "new"
         dest.mkdir(mode=0o700)
         (dest / "tmp").mkdir(mode=0o700)
         _copy_home(source / "home", dest / "home", template=old_home == TEMPLATE_HOME)
-        # Runtime bearer tokens belong to one instance, even on a stopped-world fork.
-        for role in ("internal", "client"):
-            (dest / "home" / SUPPORT / "filter" / (role + ".token")).unlink(missing_ok=True)
+        check_home(dest / "home")
+        _strip_local_access(dest / "home")
         _rebase(dest / "home", old_home, world / "home")
-        write(dest / "world.json", dict(info, name=world.name, created_at=iso(datetime.now(timezone.utc))))
-        backup = Path(staging) / "previous"
-        if world.exists():
-            world.rename(backup)
-        try:
-            dest.rename(world)
-        except BaseException:
-            if backup.exists():
-                backup.rename(world)
-            raise
+        write(
+            dest / "world.json",
+            dict(
+                info,
+                name=world.name,
+                created_at=iso(datetime.now(timezone.utc)),  # noqa: UP017 - Python 3.9
+                temporary=temporary,
+                world_id=uuid.uuid4().hex,
+            ),
+        )
+        metadata(dest, name=world.name)
+        _replace(dest, world)
     return world
 
 
-def create_world(name, preset=DEFAULT_PRESET):
+def create_world(name, preset=DEFAULT_PRESET, *, temporary=False):
     with locked():
         world = world_path(name)
         if world.exists():
             raise ValueError(f"World {name} already exists")
-        return _publish(world, preset)
+        return _publish(world, preset, temporary=temporary)
 
 
 def ensure_world(name, preset=None):
@@ -1067,7 +1234,7 @@ def reset_world(name, preset=None):
     with locked():
         world = world_path(name)
         current = _stopped(world)
-        return _publish(world, preset or current["preset"])
+        return _publish(world, preset or current["preset"], temporary=current.get("temporary", False))
 
 
 def clone_world(src, dst):
@@ -1078,10 +1245,12 @@ def clone_world(src, dst):
         return _publish(world, None, world_path(src))
 
 
-def delete_world(name):
+def delete_world(name, *, expected_id=None):
     with locked():
         world = world_path(name)
-        _stopped(world)
+        info = _stopped(world)
+        if expected_id is not None and info.get("world_id") != expected_id:
+            raise ValueError(f"World {name} was replaced before cleanup")
         shutil.rmtree(world)
 
 

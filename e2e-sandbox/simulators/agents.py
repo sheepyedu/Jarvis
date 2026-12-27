@@ -18,7 +18,14 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from simulators import local_path, local_request, loopback_port, private_write
+from simulators import (
+    bounded_read,
+    local_path,
+    local_request,
+    loopback_port,
+    private_write,
+    strict_json,
+)
 
 AGENTS = ("codex", "claude", "dsh", "orca", "agy", "antigravity")
 DEFAULT = {"mode": "sim", "fault": None, "steerAccept": True, "script": []}
@@ -39,6 +46,40 @@ def configure(current, changes):
             continue
         if not isinstance(step, dict) or not isinstance(step.get("params", {}), dict):
             raise TypeError("expected a string or script step")
+        kind = step.get("type", step.get("kind", "delta"))
+        if kind not in (
+            "wait",
+            "delay",
+            "sleep",
+            "tool",
+            "tool_call",
+            "toolCall",
+            "summary",
+            "reasoning",
+            "delta",
+            "final",
+            "result",
+        ):
+            raise ValueError("invalid script step")
+        if "method" in step:
+            method = step["method"]
+            if not isinstance(method, str) or not method or "method" in step.get("params", {}):
+                raise ValueError("invalid notification")
+        if not isinstance(step.get("text", step.get("delta", "")), str):
+            raise TypeError("invalid text")
+        if (
+            kind in ("tool", "tool_call", "toolCall")
+            or "tool" in step
+            or step.get("method") == "item/tool/call"
+        ):
+            spec = step.get("params", step)
+            tool = spec.get("tool", spec.get("name"))
+            if (
+                not isinstance(tool, str)
+                or not tool.strip()
+                or not isinstance(spec.get("arguments", {}), dict)
+            ):
+                raise ValueError("invalid tool step")
         delay = step.get("delayMs", step.get("ms", 0))
         if type(delay) not in (int, float) or not math.isfinite(delay) or not 0 <= delay <= 3600000:
             raise ValueError("invalid delay")
@@ -48,7 +89,13 @@ def configure(current, changes):
 def install_shims(world_dir):
     folder = local_path(world_dir, "tmp/shims")
     for name in AGENTS:
-        argv = [sys.executable, "-IBu", str(Path(__file__).resolve()), str(Path(world_dir).resolve()), name]
+        argv = [
+            str(Path(sys.executable).resolve()),
+            "-IBu",
+            str(Path(__file__).resolve()),
+            str(Path(world_dir).resolve()),
+            name,
+        ]
         private_write(folder / name, "#!/bin/sh\nexec " + shlex.join(argv) + ' "$@"\n', 0o700)
     return folder
 
@@ -61,6 +108,13 @@ def exec_real(world, name, args):
     if not binary or Path(binary).resolve().parent == shim.resolve():
         print(f"Real {name} executable not found outside sandbox shims", file=sys.stderr)
         return 127
+    # An interactive simulator command is not a grant to execute an
+    # installed client. Only an explicit real launch may leave the fixture.
+    if os.getenv("JARVIS_SANDBOX_AGENT_MODE") != "real" and not Path(binary).resolve().is_relative_to(
+        Path(world).resolve()
+    ):
+        print("A real agent requires an explicit real-agent launch", file=sys.stderr)
+        return 126
     os.execv(binary, [binary, *args])
 
 
@@ -69,14 +123,24 @@ class Audit:
         self.agent = name
         self.cfg = dict(DEFAULT, mode=os.getenv("JARVIS_SANDBOX_AGENT_MODE", "sim"))
         self.endpoint = None
-        url, token = os.getenv("JARVIS_SANDBOX_SIM_URL"), os.getenv("JARVIS_SANDBOX_SIM_TOKEN")
-        if url and token:
-            self.endpoint = (loopback_port(url), token)
+        url, token = (os.getenv("JARVIS_SANDBOX_SIM_URL"), os.getenv("JARVIS_SANDBOX_SIM_TOKEN"))
+        if os.getenv("SIMULATED_REMOTE_NODE") == "1":
+            # Remote doubles have a dedicated event-only token. They cannot
+            # read the world control manifest or the other nodes' credentials.
+            manifest = local_path(world, "tmp/shims/agent-control.json")
         else:
             manifest = local_path(world, "tmp/sandboxd.json")
-            if manifest.is_file():
-                data = json.loads(manifest.read_bytes())
-                self.endpoint = (loopback_port(data["url"]), data["token"])
+        if url == token == "":
+            return  # Standalone --no-sim deliberately overrides a stale manifest.
+        if bool(url) != bool(token):
+            raise ValueError("incomplete simulator endpoint")
+        if manifest.is_file():
+            data = strict_json(bounded_read(manifest, 65536, credential=True))
+            if url and (data["url"] != url or data["token"] != token):
+                raise ValueError("simulator endpoint belongs to a different world")
+            self.endpoint = (loopback_port(data["url"]), data["token"])
+        elif url:
+            raise ValueError("missing simulator manifest")
 
     def __call__(self, kind, **fields):
         if self.endpoint:
@@ -108,7 +172,7 @@ def steps(config):
     if config["fault"] == "slow":
         yield {"type": "wait", "delayMs": 21000}
     for row in plan:
-        yield {"type": "delta", "text": row, "delayMs": 45} if isinstance(row, str) else row
+        yield ({"type": "delta", "text": row, "delayMs": 45} if isinstance(row, str) else row)
 
 
 def acp_config():
@@ -185,7 +249,23 @@ class RPC:
             raise SystemExit(70)
         if not method:
             if key in self.tools:
-                self.tools.pop(key).set()
+                result = packet.get("result")
+                success = isinstance(result, dict) and result.get("success") is True and "error" not in packet
+                if not success:
+                    self.finish(
+                        "failed", {"code": -32000, "message": "Tool failed or returned no success receipt"}
+                    )
+                else:
+                    self.tools.pop(key).set()
+            return
+        if self.turn and method in (
+            "thread/start",
+            "thread/resume",
+            "session/new",
+            "session/load",
+            "session/resume",
+        ):
+            self.reply(key, error={"code": -32600, "message": "turn already running"})
             return
         if method == "initialize":
             caps = {
@@ -233,17 +313,21 @@ class RPC:
         elif method in ("session/list", "thread/list"):
             self.reply(key, {"sessions": []} if self.acp else {"data": [], "nextCursor": None})
         elif method in ("thread/start", "thread/resume", "thread/read"):
-            self.session = p.get("threadId") or str(uuid.uuid4())
+            if method == "thread/read":
+                requested = p.get("threadId", self.session)
+            else:
+                self.session = p.get("threadId") or str(uuid.uuid4())
+                requested = self.session
             sandbox = {"workspace-write": "workspaceWrite", "danger-full-access": "dangerFullAccess"}
             self.reply(
                 key,
                 {
                     "thread": {
-                        "id": self.session,
+                        "id": requested,
                         "ephemeral": p.get("ephemeral", False),
                         "turns": [],
                         "canAcceptDirectInput": True,
-                        "status": {"type": "idle"},
+                        "status": {"type": "active" if self.turn and requested == self.session else "idle"},
                     },
                     "model": p.get("model") or MODEL,
                     "modelProvider": p.get("modelProvider") or "openai",
@@ -416,7 +500,7 @@ class RPC:
                 packet = json.loads(line)
                 with self.lock:
                     self.handle(packet)
-            except (ValueError, TypeError, AttributeError):
+            except (ValueError, TypeError, AttributeError, RecursionError):
                 self.send(id=None, error={"code": -32700, "message": "Invalid JSON-RPC request"})
         if self.worker:
             self.worker.join(3)
@@ -430,12 +514,24 @@ def one_shot(name, args, audit):
     elif not sys.stdin.isatty():
         sys.stdin.read()
     cfg = audit("agent.exec", method="exec" if name == "codex" else "prompt")
-    if cfg["fault"] == "quota":
+    # Failure mode may have changed while the shim waited on stdin.
+    if cfg["fault"] == "crash":
+        return 70
+    if cfg["fault"] in ("quota", "404"):
+        error = QUOTA if cfg["fault"] == "quota" else {"code": 404, "message": "404 Not Found"}
         if claude:
-            write(type="result", subtype="error_during_execution", is_error=True, result=QUOTA["message"])
+            write(type="result", subtype="error_during_execution", is_error=True, result=error["message"])
+        elif name == "codex":
+            write(type="turn.failed", error=error)
         else:
-            write(type="turn.failed", error=QUOTA)
+            write(status="ERROR", error=error)
         return 1
+    if name == "codex" and any(arg.startswith("mcp_servers.jarvis_dream.command=") for arg in args):
+        from simulators.dream_mcp import run_dream
+
+        if cfg["fault"] == "slow":
+            time.sleep(21)
+        return run_dream(args, audit, write)
     if name == "codex":
         write(type="thread.started", thread_id=str(uuid.uuid4()))
         write(type="turn.started")

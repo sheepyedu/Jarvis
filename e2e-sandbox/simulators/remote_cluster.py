@@ -7,19 +7,23 @@ import contextlib
 import http.client
 import json
 import math
+import os
+import pwd
 import subprocess
 import sys
 import threading
 import time
 import uuid
 import zlib
+from pathlib import Path
 
-from . import LOOPBACK, ROOT, local_path, local_request, private_write
+from . import LOOPBACK, ROOT, local_path, local_request, loopback_port, private_write
 from .connectors import inject_local_source
 from .voice_bus import pcm, wav_bytes
 
 DAEMON = ROOT / "macOS/Resources/JarvisRemote/jarvis_remote_daemon.py"
 NODES = ("gpu-1", "dev-1")
+_DEFAULT_DURATION = object()
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
@@ -97,7 +101,7 @@ class ChaosProxy:
         await asyncio.sleep(duration)
         await self.change("online")
 
-    async def change(self, action, latency=0, duration=1):
+    async def change(self, action, latency=0, duration=0):
         async with self.mutation:
             if self.timer and self.timer is not asyncio.current_task():
                 self.timer.cancel()
@@ -108,14 +112,16 @@ class ChaosProxy:
                 await self.listen()
             self.action = action
             self.latency = latency if action == "latency" else 0
-            if action == "drop":
+            # An explicit outage or latency interval is self-healing even
+            # without dashboard/status polling. The next change supersedes it.
+            if action == "drop" or (action in ("offline", "latency") and duration > 0):
                 self.timer = asyncio.create_task(self.recover(duration))
             self.emit(
                 "remote.chaos",
                 node=self.name,
                 action=action,
                 latencyMs=self.latency,
-                durationSec=duration if action == "drop" else 0,
+                durationSec=duration if self.timer else 0,
             )
             return self.status()
 
@@ -132,6 +138,74 @@ class ChaosProxy:
             if self.timer:
                 self.timer.cancel()
             await self.disconnect()
+
+
+def node_command(home, temp, shims, state, name):
+    command = [
+        str(Path(sys.executable).resolve()),
+        "-IB",
+        str(DAEMON.resolve()),
+        "--state",
+        str(state),
+        "--host-id",
+        name,
+    ]
+    if sys.platform != "darwin":
+        return command
+    profile = Path(__file__).with_name("remote-node.sb").read_text()
+    audit = shims / "agent-control.json"
+    if audit.is_file():
+        port = loopback_port(json.loads(audit.read_bytes())["url"])
+        profile += f'\n(allow network-outbound (remote ip "localhost:{port}"))'
+    roots = {
+        "PY_BASE": Path(sys.base_prefix),
+        "PY_RUNTIME": Path(sys.prefix),
+        "WORLD": home.parents[2],
+        "LOGIN_HOME": Path(pwd.getpwuid(os.getuid()).pw_dir),
+        "DAEMON": DAEMON.parent,
+        "READER": ROOT / "connectors/jarvis_connectors/codex_remote",
+        "SIMS": Path(__file__).parent,
+        "SIMS_PARENT": Path(__file__).parent.parent,
+        "SHIMS": shims,
+        "NODE_HOME": home,
+        "NODE_TMP": temp,
+    }
+    # Resolve every parent via stat while denying file contents and enumeration.
+    parents = sorted({str(p) for root in roots.values() for p in Path(root).resolve().parents})
+    args = ["/usr/bin/sandbox-exec"]
+    # Homebrew puts the stdlib's SQLite / TLS / compression dependencies
+    # outside Python's prefix. Only grant the concrete library files.
+    if Path(sys.base_prefix).resolve().is_relative_to(Path("/opt/homebrew/Cellar")):
+        profile += '\n(allow file-read-metadata (literal "/opt") (literal "/opt/homebrew") (literal "/opt/homebrew/opt"))'
+        version = f"{sys.version_info.major}.{sys.version_info.minor}"
+        interpreter = f"python@{version}/bin/python{version}"
+        dependencies = (
+            interpreter,
+            "sqlite/lib/libsqlite3.dylib",
+            "openssl@3/lib/libssl.3.dylib",
+            "openssl@3/lib/libcrypto.3.dylib",
+            "xz/lib/liblzma.5.dylib",
+            "zstd/lib/libzstd.1.dylib",
+        )
+        for i, dep in enumerate(dependencies):
+            lib = Path("/opt/homebrew/opt") / dep
+            if lib.is_file() and lib.resolve().is_relative_to(Path("/opt/homebrew/Cellar")):
+                if dep == interpreter:
+                    for k, root in enumerate((lib.parents[1], lib.parents[1].resolve())):
+                        args += ["-D", f"PY{k}={root}"]
+                        profile += f'\n(allow file-read* (subpath (param "PY{k}")))'
+                for j, path in enumerate(
+                    (lib, lib.resolve(), lib.parent.resolve() / lib.name, lib.parents[1])
+                ):
+                    args += ["-D", f"LIB{i}_{j}={path}"]
+                    profile += f'\n(allow file-read* (literal (param "LIB{i}_{j}")))'
+    for i, parent in enumerate(parents):
+        key = f"P{i}"
+        args += ["-D", f"{key}={parent}"]
+        profile += f'\n(allow file-read-metadata (literal (param "{key}")))'
+    for key, root in roots.items():
+        args += ["-D", f"{key}={Path(root).resolve()}"]
+    return [*args, "-p", profile, *command]
 
 
 class RemoteNode:
@@ -154,12 +228,14 @@ class RemoteNode:
         self.media = {}
         for ext, data in {"png": PNG, "mp4": MP4, "wav": wav_bytes(pcm("normal", 16000), 16000)}.items():
             path = local_path(world, self.cwd, f"样例 media.{ext}")
-            private_write(path, data)
+            if not path.exists():
+                private_write(path, data)
             if initial_thread:
                 attachment = local_path(
                     world, self.codex, "attachments", initial_thread, "样例 media", path.name
                 )
-                private_write(attachment, data)
+                if not attachment.exists():
+                    private_write(attachment, data)
             self.media[ext] = str(path)
         env = {
             "HOME": str(home),
@@ -168,12 +244,13 @@ class RemoteNode:
             "CODEX_HOME": str(self.codex),
             "PATH": f"{shims}:/usr/bin:/bin:/usr/sbin:/sbin",
             "SHELL": "/bin/sh",
+            "SIMULATED_REMOTE_NODE": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
             "LANG": "en_US.UTF-8",
         }
         self.pin = None
         self.process = subprocess.Popen(
-            [sys.executable, "-IB", str(DAEMON), "--state", str(state), "--host-id", name],
+            node_command(home, temp, shims, state, name),
             cwd=self.cwd,
             env=env,
             start_new_session=True,
@@ -252,6 +329,8 @@ class RemoteCluster:
         return asyncio.run_coroutine_threadsafe(coroutine, self.loop).result(timeout=6)
 
     def start(self):
+        if self.closed or self.thread.ident is not None:
+            raise RuntimeError("cluster already started or closed")
         if not self.shims:
             from .agents import install_shims
 
@@ -293,7 +372,9 @@ class RemoteCluster:
             for name, p in self.proxies.items()
         ]
 
-    def chaos(self, node, action, latencyMs=0, durationSec=1):
+    def chaos(self, node, action, latencyMs=0, durationSec=_DEFAULT_DURATION):
+        if durationSec is _DEFAULT_DURATION:
+            durationSec = 1 if action == "drop" else 0
         if node not in (*NODES, "all") or action not in ("online", "offline", "latency", "drop"):
             raise ValueError("unknown node or chaos action")
         if (
