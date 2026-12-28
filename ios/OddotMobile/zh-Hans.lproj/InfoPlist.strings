@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "奇异点";
+"NSCameraUsageDescription" = "扫描 Mac 上奇异点的配对二维码。";
+"NSLocalNetworkUsageDescription" = "发现并直连附近运行奇异点的 Mac。";
+"NSMicrophoneUsageDescription" = "使用麦克风与奇异点进行语音通话。";

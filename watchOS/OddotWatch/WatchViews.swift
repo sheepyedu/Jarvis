@@ -147,7 +147,7 @@ struct WatchRecorderView: View {
                     Text(time(snap.monitoredSeconds)).monospacedDigit()
                 }.font(.caption.weight(.semibold))
             } else {
-                Text("Oddot Pulse").font(.system(.headline, design: .rounded, weight: .semibold))
+                Text(model.t("奇异点 Pulse", "Oddot Pulse")).font(.system(.headline, design: .rounded, weight: .semibold))
             }
             Button { model.toggleRecording() } label: {
                 ZStack {
@@ -370,7 +370,7 @@ private struct SyncHelp: View {
                   systemImage: model.isCloudConnected ? "icloud" : "icloud.slash")
                 .font(.caption.weight(.semibold)).foregroundStyle(.cyan)
             Text(model.isCloudConnected
-                 ? model.t("在 Mac 连接器中启用 Oddot Pulse，点“立即同步待办”。", "Enable Oddot Pulse on Mac and sync tasks.")
+                 ? model.t("在 Mac 连接器中启用奇异点 Pulse，点“立即同步待办”。", "Enable Oddot Pulse on Mac and sync tasks.")
                  : model.t("两端用同一账号开启 iCloud 云盘。连接后会自动重试。", "Enable iCloud Drive on both devices with the same account. Sync retries automatically."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

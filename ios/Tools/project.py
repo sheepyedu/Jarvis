@@ -55,7 +55,7 @@ core, service, main = "OddotMobileCore", "OddotNotificationService", "OddotMobil
 common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="18.0", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
               TARGETED_DEVICE_FAMILY="1", SUPPORTS_MACCATALYST="NO", SWIFT_VERSION="5.0",
               CLANG_ENABLE_MODULES="YES", ALWAYS_SEARCH_USER_PATHS="NO",
-              MARKETING_VERSION="1.03", CURRENT_PROJECT_VERSION="72", CODE_SIGN_STYLE="Automatic",
+              MARKETING_VERSION="1.03", CURRENT_PROJECT_VERSION="73", CODE_SIGN_STYLE="Automatic",
               # Unsigned simulator apps cannot save the device identity in Keychain.
               **{"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES", "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"})
 groups, products, targets = [], {}, {}
@@ -79,6 +79,17 @@ for name, product, kind, filetype in [
             sources.append(build(str(path), ref))
         if path.suffix == ".xcassets":
             resources.append(build(str(path), ref))
+    if name != core:
+        strings = []
+        for locale in ("en", "zh-Hans"):
+            path = folder / f"{locale}.lproj/InfoPlist.strings"
+            assert path.is_file(), path
+            strings.append(obj(str(path), "PBXFileReference", path=str(path), name=locale,
+                               sourceTree="<group>", lastKnownFileType="text.plist.strings"))
+        localized = obj(name + " prompts", "PBXVariantGroup", name="InfoPlist.strings",
+                        sourceTree="<group>", children=strings)
+        refs.append(localized)
+        resources.append(build(name + " prompts", localized))
     assert sources, name
     groups.append(group(name, refs))
     products[name] = obj(name + " product", "PBXFileReference", sourceTree="BUILT_PRODUCTS_DIR",

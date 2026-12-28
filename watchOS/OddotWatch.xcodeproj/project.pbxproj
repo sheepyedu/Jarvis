@@ -36,74 +36,154 @@ lastKnownFileType = "sourcecode.swift";
 path = "SharedCore/WatchTodoSyncStore.swift";
 sourceTree = "<group>";
 };
-D6C4E85F3BB25508990265C4 = {
+3E2BCEDA204C85A7C25816D4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "OddotWatch/OddotWatchApp.swift";
 sourceTree = "<group>";
 };
-C232337BDA0CA5ED89AF2C44 = {
+FD7815E32064E45F0019395D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "OddotWatch/WatchAppModel.swift";
 sourceTree = "<group>";
 };
-3F750D530129D2E240CF1E78 = {
+9ABC1E5BE14D118495A11E93 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "OddotWatch/WatchAudioRecorder.swift";
 sourceTree = "<group>";
 };
-C0CD22E5CEFF1F3145FCDA5A = {
+2BBF98CE714D3710FDA00DA1 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "OddotWatch/WatchViews.swift";
 sourceTree = "<group>";
 };
-44BC763E9E0586482DA97E65 = {
+7B147E8A96F85F82C89C4C26 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "OddotWatchWidgets/OddotWatchWidgets.swift";
 sourceTree = "<group>";
 };
-9B108F2EEBDDEC1888765831 = {
+1D8B4624662EB4543455CE7E = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.plist.xml";
 path = "OddotWatch/Info.plist";
 sourceTree = "<group>";
 };
-C54BDE12CD7ADA1C19278BB4 = {
+FA6059BAA2B64C37C14897E6 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.plist.entitlements";
 path = "OddotWatch/OddotWatch.entitlements";
 sourceTree = "<group>";
 };
-BD23C1F0A323EA47562FEEEE = {
+5C5B44475420A364256964C6 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.plist.xml";
 path = "OddotWatchWidgets/Info.plist";
 sourceTree = "<group>";
 };
-03B832B42F0A22245A0C5A13 = {
+A1B05D2A07282D92A82DFCA5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.plist.entitlements";
 path = "OddotWatchWidgets/OddotWatchWidgets.entitlements";
 sourceTree = "<group>";
 };
-D3564895EFF421B1D3DE5A9D = {
+04B26A0AD2C22BAD1D5853E1 = {
 isa = "PBXFileReference";
 lastKnownFileType = "folder.assetcatalog";
 path = "OddotWatch/Assets.xcassets";
 sourceTree = "<group>";
 };
-7D33769A9E2AFDBA8D4F4DA7 = {
+D0243CF2BF4D47C83235FB31 = {
+isa = "PBXFileReference";
+name = "en";
+path = "OddotWatch/en.lproj/InfoPlist.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+6006EA5A8E72F2CCAA0635CA = {
+isa = "PBXFileReference";
+name = "zh-Hans";
+path = "OddotWatch/zh-Hans.lproj/InfoPlist.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+1F7F7B289B3F630217B79209 = {
+isa = "PBXVariantGroup";
+name = "InfoPlist.strings";
+sourceTree = "<group>";
+children = ("D0243CF2BF4D47C83235FB31", "6006EA5A8E72F2CCAA0635CA");
+};
+0B03E9F0197B33DEFE7E0840 = {
+isa = "PBXFileReference";
+name = "en";
+path = "OddotWatch/en.lproj/Localizable.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+D8FFA6E87899FB448D8346D7 = {
+isa = "PBXFileReference";
+name = "zh-Hans";
+path = "OddotWatch/zh-Hans.lproj/Localizable.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+EA308ABA405557CF7D826C92 = {
+isa = "PBXVariantGroup";
+name = "Localizable.strings";
+sourceTree = "<group>";
+children = ("0B03E9F0197B33DEFE7E0840", "D8FFA6E87899FB448D8346D7");
+};
+F9B68ACD87E85C2B62078AE5 = {
+isa = "PBXFileReference";
+name = "en";
+path = "OddotWatchWidgets/en.lproj/InfoPlist.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+EA60082F2FEC343035D2A148 = {
+isa = "PBXFileReference";
+name = "zh-Hans";
+path = "OddotWatchWidgets/zh-Hans.lproj/InfoPlist.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+644886E8566C11E837474C1C = {
+isa = "PBXVariantGroup";
+name = "InfoPlist.strings";
+sourceTree = "<group>";
+children = ("F9B68ACD87E85C2B62078AE5", "EA60082F2FEC343035D2A148");
+};
+A6C6F41D345F7F2351AA7C03 = {
+isa = "PBXFileReference";
+name = "en";
+path = "OddotWatchWidgets/en.lproj/Localizable.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+75F8B140A24BB52B389A8593 = {
+isa = "PBXFileReference";
+name = "zh-Hans";
+path = "OddotWatchWidgets/zh-Hans.lproj/Localizable.strings";
+lastKnownFileType = "text.plist.strings";
+sourceTree = "<group>";
+};
+317DC8864D795628E30DDB80 = {
+isa = "PBXVariantGroup";
+name = "Localizable.strings";
+sourceTree = "<group>";
+children = ("A6C6F41D345F7F2351AA7C03", "75F8B140A24BB52B389A8593");
+};
+E7C8A40E06636814B2FEA72B = {
 isa = "PBXFileReference";
 explicitFileType = "wrapper.application";
 includeInIndex = 0;
 path = "OddotWatch.app";
 sourceTree = "BUILT_PRODUCTS_DIR";
 };
-163ADBCD5EDE084F8442A201 = {
+C5F0416706D2D9F5E4A76AE2 = {
 isa = "PBXFileReference";
 explicitFileType = "wrapper.app-extension";
 includeInIndex = 0;
@@ -118,14 +198,14 @@ fileRef = "612473C8C945EB55E32CA972";
 isa = "PBXBuildFile";
 fileRef = "916E79E4D70511DB2174803A";
 };
-52DEBEDA05D5C250A332DAB1 = {
+10FDA135E03D60A264C769FA = {
 isa = "PBXBuildFile";
-fileRef = "44BC763E9E0586482DA97E65";
+fileRef = "7B147E8A96F85F82C89C4C26";
 };
 63CE7886BFE0F651D1CD249B = {
 isa = "PBXSourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ("61EFD243A99323EACA5E2B63", "3A805F662B3FB70FE3636008", "52DEBEDA05D5C250A332DAB1");
+files = ("61EFD243A99323EACA5E2B63", "3A805F662B3FB70FE3636008", "10FDA135E03D60A264C769FA");
 runOnlyForDeploymentPostprocessing = 0;
 };
 23120BCE61A9E306110DC024 = {
@@ -134,10 +214,18 @@ buildActionMask = 2147483647;
 files = ();
 runOnlyForDeploymentPostprocessing = 0;
 };
+5EA72E946DFF32315A2611FC = {
+isa = "PBXBuildFile";
+fileRef = "644886E8566C11E837474C1C";
+};
+18879B475490563D891232D8 = {
+isa = "PBXBuildFile";
+fileRef = "317DC8864D795628E30DDB80";
+};
 B47405A05EA438C6AC43B8A7 = {
 isa = "PBXResourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ();
+files = ("5EA72E946DFF32315A2611FC", "18879B475490563D891232D8");
 runOnlyForDeploymentPostprocessing = 0;
 };
 C5AC832C626C716782E3F0A3 = {
@@ -160,26 +248,26 @@ D0C06454FFF96E8D2E0215A0 = {
 isa = "PBXBuildFile";
 fileRef = "916E79E4D70511DB2174803A";
 };
-4128FADF9F843625B7E824A2 = {
+1557E467CC039AF57178480F = {
 isa = "PBXBuildFile";
-fileRef = "D6C4E85F3BB25508990265C4";
+fileRef = "3E2BCEDA204C85A7C25816D4";
 };
-FBE759A0BD2E630A6FB65123 = {
+433BB4E79AAE9C5583327748 = {
 isa = "PBXBuildFile";
-fileRef = "C232337BDA0CA5ED89AF2C44";
+fileRef = "FD7815E32064E45F0019395D";
 };
-B6066195177BA64634FD98CA = {
+62E37EFFE3CB71D9CAF7ADE4 = {
 isa = "PBXBuildFile";
-fileRef = "3F750D530129D2E240CF1E78";
+fileRef = "9ABC1E5BE14D118495A11E93";
 };
-6DE797FB28872A0C8C9B682B = {
+71398EF8EDCF85FE35C6C4CD = {
 isa = "PBXBuildFile";
-fileRef = "C0CD22E5CEFF1F3145FCDA5A";
+fileRef = "2BBF98CE714D3710FDA00DA1";
 };
 507A349611DBB42F9CF9069B = {
 isa = "PBXSourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ("C5AC832C626C716782E3F0A3", "C6B476EA3E823E5CDE300270", "D0EB0165CAF7D3370ACBC695", "DC670030A345AB8A2DE0D840", "D0C06454FFF96E8D2E0215A0", "4128FADF9F843625B7E824A2", "FBE759A0BD2E630A6FB65123", "B6066195177BA64634FD98CA", "6DE797FB28872A0C8C9B682B");
+files = ("C5AC832C626C716782E3F0A3", "C6B476EA3E823E5CDE300270", "D0EB0165CAF7D3370ACBC695", "DC670030A345AB8A2DE0D840", "D0C06454FFF96E8D2E0215A0", "1557E467CC039AF57178480F", "433BB4E79AAE9C5583327748", "62E37EFFE3CB71D9CAF7ADE4", "71398EF8EDCF85FE35C6C4CD");
 runOnlyForDeploymentPostprocessing = 0;
 };
 2D3446C63F9EEB9172CAE05B = {
@@ -188,19 +276,27 @@ buildActionMask = 2147483647;
 files = ();
 runOnlyForDeploymentPostprocessing = 0;
 };
-0C3BB0835FFBAF8BA487F464 = {
+85BFA16C126FC8C59E9985D2 = {
 isa = "PBXBuildFile";
-fileRef = "D3564895EFF421B1D3DE5A9D";
+fileRef = "1F7F7B289B3F630217B79209";
+};
+28ABC5DFC20E2E523DA50A1E = {
+isa = "PBXBuildFile";
+fileRef = "EA308ABA405557CF7D826C92";
+};
+7A0E04C2BE3F6336F3520DB0 = {
+isa = "PBXBuildFile";
+fileRef = "04B26A0AD2C22BAD1D5853E1";
 };
 4C29BBC16528FEA9E858725B = {
 isa = "PBXResourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ("0C3BB0835FFBAF8BA487F464");
+files = ("85BFA16C126FC8C59E9985D2", "28ABC5DFC20E2E523DA50A1E", "7A0E04C2BE3F6336F3520DB0");
 runOnlyForDeploymentPostprocessing = 0;
 };
 B418D95F1BE5C5531F4B02A3 = {
 isa = "PBXBuildFile";
-fileRef = "163ADBCD5EDE084F8442A201";
+fileRef = "C5F0416706D2D9F5E4A76AE2";
 settings = {
 ATTRIBUTES = ("RemoveHeadersOnCopy");
 };
@@ -229,7 +325,7 @@ SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
 ONLY_ACTIVE_ARCH = "YES";
 MARKETING_VERSION = "1.03";
-CURRENT_PROJECT_VERSION = "72";
+CURRENT_PROJECT_VERSION = "73";
 ODDOT_ICLOUD_CONTAINER = "iCloud.com.oddot.pulse";
 };
 name = "Debug";
@@ -284,7 +380,7 @@ SWIFT_OPTIMIZATION_LEVEL = "-O";
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 ONLY_ACTIVE_ARCH = "NO";
 MARKETING_VERSION = "1.03";
-CURRENT_PROJECT_VERSION = "72";
+CURRENT_PROJECT_VERSION = "73";
 ODDOT_ICLOUD_CONTAINER = "iCloud.com.oddot.pulse";
 };
 name = "Release";
@@ -324,50 +420,50 @@ CODE_SIGN_STYLE = "Automatic";
 };
 name = "Release";
 };
-9FA85133DFFE58651FD4595B = {
+51721D1EC8CE7553C66D3F12 = {
 isa = "XCConfigurationList";
 buildConfigurations = ("C3DF46B02859E5CB545BDC7F", "EB371EA232EE2D972322657E");
 defaultConfigurationIsVisible = 0;
 defaultConfigurationName = "Debug";
 };
-6B6BA9E217D7F019F70046CE = {
+B10C52EE52F92998352140A6 = {
 isa = "PBXNativeTarget";
 name = "OddotWatchWidgets";
 productName = "OddotWatchWidgets";
 productType = "com.apple.product-type.app-extension";
-buildConfigurationList = "9FA85133DFFE58651FD4595B";
-productReference = "163ADBCD5EDE084F8442A201";
+buildConfigurationList = "51721D1EC8CE7553C66D3F12";
+productReference = "C5F0416706D2D9F5E4A76AE2";
 buildPhases = ("63CE7886BFE0F651D1CD249B", "23120BCE61A9E306110DC024", "B47405A05EA438C6AC43B8A7");
 dependencies = ();
 buildRules = ();
 };
-5464CF980D8BC3FAFE7AA063 = {
+1EB7CFB38DBB19F0E36A6B1B = {
 isa = "PBXContainerItemProxy";
-containerPortal = "905A9660360F8194E5C70D18";
+containerPortal = "30AD4270B91F0E9528D42B43";
 proxyType = 1;
-remoteGlobalIDString = "6B6BA9E217D7F019F70046CE";
+remoteGlobalIDString = "B10C52EE52F92998352140A6";
 remoteInfo = "OddotWatchWidgets";
 };
-E4C6457E1412C72AB7D1C250 = {
+C3ECFCFE335FE08B321AFB88 = {
 isa = "PBXTargetDependency";
-target = "6B6BA9E217D7F019F70046CE";
-targetProxy = "5464CF980D8BC3FAFE7AA063";
+target = "B10C52EE52F92998352140A6";
+targetProxy = "1EB7CFB38DBB19F0E36A6B1B";
 };
-5D2A4F693CD39C3AFE111759 = {
+6F90021003F2EC81970542F7 = {
 isa = "XCConfigurationList";
 buildConfigurations = ("5AF9658A696DAD5F919698EB", "BF27E1A2BCDE7FC8155A204D");
 defaultConfigurationIsVisible = 0;
 defaultConfigurationName = "Debug";
 };
-6AE16BF1EE352715010E3693 = {
+BF60BE282B898F194ADB2AF9 = {
 isa = "PBXNativeTarget";
 name = "OddotWatch";
 productName = "OddotWatch";
 productType = "com.apple.product-type.application";
-buildConfigurationList = "5D2A4F693CD39C3AFE111759";
-productReference = "7D33769A9E2AFDBA8D4F4DA7";
+buildConfigurationList = "6F90021003F2EC81970542F7";
+productReference = "E7C8A40E06636814B2FEA72B";
 buildPhases = ("507A349611DBB42F9CF9069B", "2D3446C63F9EEB9172CAE05B", "4C29BBC16528FEA9E858725B", "DA6D36F7AD3D3A33597C2B27");
-dependencies = ("E4C6457E1412C72AB7D1C250");
+dependencies = ("C3ECFCFE335FE08B321AFB88");
 buildRules = ();
 };
 DDBBCE73D67813FABB9CB828 = {
@@ -376,28 +472,28 @@ name = "SharedCore";
 children = ("59F5B11E64B34E4672B240CA", "9358D84920C9D808D638353C", "9155D187B8EA4C2A9CB5ECF2", "612473C8C945EB55E32CA972", "916E79E4D70511DB2174803A");
 sourceTree = "<group>";
 };
-6041EF8EE770344D5B2D6A22 = {
+26CA66860E3A862F793AC093 = {
 isa = "PBXGroup";
 name = "OddotWatch";
-children = ("D6C4E85F3BB25508990265C4", "C232337BDA0CA5ED89AF2C44", "3F750D530129D2E240CF1E78", "C0CD22E5CEFF1F3145FCDA5A", "9B108F2EEBDDEC1888765831", "C54BDE12CD7ADA1C19278BB4", "D3564895EFF421B1D3DE5A9D");
+children = ("3E2BCEDA204C85A7C25816D4", "FD7815E32064E45F0019395D", "9ABC1E5BE14D118495A11E93", "2BBF98CE714D3710FDA00DA1", "1D8B4624662EB4543455CE7E", "FA6059BAA2B64C37C14897E6", "04B26A0AD2C22BAD1D5853E1", "1F7F7B289B3F630217B79209", "EA308ABA405557CF7D826C92");
 sourceTree = "<group>";
 };
-64686BED5820CEB14DFC8FFD = {
+7E48E1A1A8D0A20BB90DA574 = {
 isa = "PBXGroup";
 name = "OddotWatchWidgets";
-children = ("44BC763E9E0586482DA97E65", "BD23C1F0A323EA47562FEEEE", "03B832B42F0A22245A0C5A13");
+children = ("7B147E8A96F85F82C89C4C26", "5C5B44475420A364256964C6", "A1B05D2A07282D92A82DFCA5", "644886E8566C11E837474C1C", "317DC8864D795628E30DDB80");
 sourceTree = "<group>";
 };
 5151B46607EBC8890D8DFCC2 = {
 isa = "PBXGroup";
 name = "Products";
-children = ("7D33769A9E2AFDBA8D4F4DA7", "163ADBCD5EDE084F8442A201");
+children = ("E7C8A40E06636814B2FEA72B", "C5F0416706D2D9F5E4A76AE2");
 sourceTree = "<group>";
 };
 3710CDB789EE8A760764FE5A = {
 isa = "PBXGroup";
 name = "Project";
-children = ("DDBBCE73D67813FABB9CB828", "6041EF8EE770344D5B2D6A22", "64686BED5820CEB14DFC8FFD", "5151B46607EBC8890D8DFCC2");
+children = ("DDBBCE73D67813FABB9CB828", "26CA66860E3A862F793AC093", "7E48E1A1A8D0A20BB90DA574", "5151B46607EBC8890D8DFCC2");
 sourceTree = "<group>";
 };
 3D9126472EB99A9F5312E13E = {
@@ -406,17 +502,17 @@ buildConfigurations = ("6BFDD5F520C2B21B56746682", "D1565967ED5AF67261704652");
 defaultConfigurationIsVisible = 0;
 defaultConfigurationName = "Debug";
 };
-905A9660360F8194E5C70D18 = {
+30AD4270B91F0E9528D42B43 = {
 isa = "PBXProject";
 attributes = {
 BuildIndependentTargetsInParallel = 1;
 LastSwiftUpdateCheck = "2730";
 LastUpgradeCheck = "2730";
 TargetAttributes = {
-6AE16BF1EE352715010E3693 = {
+BF60BE282B898F194ADB2AF9 = {
 CreatedOnToolsVersion = "27.3";
 };
-6B6BA9E217D7F019F70046CE = {
+B10C52EE52F92998352140A6 = {
 CreatedOnToolsVersion = "27.3";
 };
 };
@@ -426,9 +522,9 @@ developmentRegion = "zh-Hans";
 knownRegions = ("zh-Hans", "en", "Base");
 mainGroup = "3710CDB789EE8A760764FE5A";
 productRefGroup = "5151B46607EBC8890D8DFCC2";
-targets = ("6AE16BF1EE352715010E3693", "6B6BA9E217D7F019F70046CE");
+targets = ("BF60BE282B898F194ADB2AF9", "B10C52EE52F92998352140A6");
 buildConfigurationList = "3D9126472EB99A9F5312E13E";
 };
 };
-rootObject = "905A9660360F8194E5C70D18";
+rootObject = "30AD4270B91F0E9528D42B43";
 }

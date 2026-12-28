@@ -6,6 +6,7 @@ umask 077
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR
 dest="$PWD/.build/guide-audit/fixtures"
+mkdir -p "$dest"
 dir=$(mktemp -d "$TMPDIR/OddotGuideFixtures.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/src" "$dir/home" "$dir/tmp" "$dir/project/connectors" "$dir/out"
@@ -31,20 +32,24 @@ path=folder/'ConnectorViews.swift'
 s=path.read_text()
 panel=s.index('struct ConnectorPanel: View')
 start=s.index('    var body: some View {',panel)
-guide=s.index('            HStack {\n                Picker("", selection: $agent)',start)
-controls=s.index('            Divider()\n            HStack {\n                Button {\n                    let guide',guide)
-end=s.index('        }.padding(24).frame(width: 720, height:',controls)
-before=s.index('    private func chooseFile()',end)
-sample=s[start:guide]+s[controls:end]+'''        }.padding(24).frame(width: 680).tint(app.accent)
+before=s.index('    private func chooseFile()',start)
+sample='''    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            Divider()
+            connectionStatus
+            warnings
+            if !item.connected && id != "oddot" && id != "eml" {
+                folderPreview
+                TimingControl(hub: hub, item: item)
+            }
+            Divider()
+            footer
+        }.padding(24).frame(width: 680).tint(app.accent).background(Aizuri.paper)
     }
 
 '''
 path.write_text(s[:start]+sample+s[before:])
-# AppKit never composites Liquid Glass in a hidden window. Keep each real
-# button label/action but render it with the corresponding standard macOS border.
-for f in ("ConnectorViews.swift", "WorkAccount.swift"):
-    p=folder/f
-    p.write_text(p.read_text().replace('.buttonStyle(.glassProminent)', '.buttonStyle(.borderedProminent)').replace('.buttonStyle(.glass)', '.buttonStyle(.bordered)'))
 # Provide the "installed" visual state only. No helper or Python runtime is present.
 replace("ConnectorViews.swift",'return ConnectorInfo.helperInstalled ? ["oddot", id, "sync"] : nil',
         'return ["oddot", id, "sync"]',True)
@@ -68,6 +73,5 @@ env -i HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" TMPDIR="$dir/tmp/" \
     "$dir/probe"
 xcrun swiftc Tools/CheckConnectorGuideFixtures.swift -o "$dir/check"
 "$dir/check" "$dir/out" | tee "$PWD/.build/guide-audit/fixtures-verification.log"
-mkdir -p "$dest"
 cp -R "$dir/out/." "$dest/"
 echo "Synthetic PNGs in $dest"

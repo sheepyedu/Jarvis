@@ -48,7 +48,7 @@ struct PairingView: View {
                 if app.onboarding != nil { Text(app.t("连接你的 Mac", "Connect your Mac")).font(.title.bold()) }
                 Text(
                     app.t(
-                        "在 Mac 上打开 Oddot 的手机连接，\n扫码或粘贴配对码，默认通过远程中继连接。",
+                        "在 Mac 上打开奇异点的手机连接，\n扫码或粘贴配对码，默认通过远程中继连接。",
                         "Enable mobile access in Oddot on Mac. Scan the QR or paste the link. Remote relay is preferred.")
                 )
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(4)

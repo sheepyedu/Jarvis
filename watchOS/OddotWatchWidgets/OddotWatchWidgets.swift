@@ -84,7 +84,7 @@ struct OddotRecordComplicationView: View {
                     .foregroundStyle(.red)
                     .widgetLabel("Pulse")
             case .accessoryInline:
-                Label("Oddot Pulse 录音", systemImage: "waveform")
+                Label("Record with Oddot Pulse", systemImage: "waveform")
             default:
                 HStack(spacing: 8) {
                     Image(systemName: "waveform.circle.fill")
@@ -93,7 +93,7 @@ struct OddotRecordComplicationView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Oddot Pulse")
                             .font(.headline)
-                        Text("过滤静音 · 同步 iCloud")
+                        Text("Filter silence · Sync to iCloud")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -112,8 +112,8 @@ struct OddotRecordComplication: Widget {
         StaticConfiguration(kind: kind, provider: OddotWatchWidgetProvider()) { _ in
             OddotRecordComplicationView()
         }
-        .configurationDisplayName("Oddot Pulse 一键录音")
-        .description("轻点直接启动抗打断交流人声过滤录音并同步至 Mac。")
+        .configurationDisplayName("Oddot Pulse recording")
+        .description("Tap to record clear speech and sync it to your Mac.")
         .supportedFamilies([
             .accessoryCircular,
             .accessoryCorner,
@@ -139,7 +139,7 @@ struct OddotTodosComplicationView: View {
                         Text(entry.hasSnapshot ? "\(entry.todayCount > 0 ? entry.todayCount : entry.openCount)" : "–")
                             .font(.system(.title3, design: .rounded).weight(.bold))
                             .monospacedDigit()
-                        Text("待办")
+                        Text("Tasks")
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
@@ -148,18 +148,18 @@ struct OddotTodosComplicationView: View {
                 Text(entry.hasSnapshot ? "\(entry.todayCount > 0 ? entry.todayCount : entry.openCount)" : "–")
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .widgetLabel {
-                        Text(entry.todayCount > 0 ? "今日待办" : "未完成待办")
+                        Text(entry.todayCount > 0 ? String(localized: "Today") : String(localized: "Open tasks"))
                     }
             case .accessoryInline:
                 if let first = entry.topTodos.first {
                     Label(first.title, systemImage: "checkmark.circle")
                 } else {
-                    Label(entry.hasSnapshot ? "待办已完成" : "等待同步", systemImage: entry.hasSnapshot ? "checkmark.circle.fill" : "icloud")
+                    Label(entry.hasSnapshot ? String(localized: "All done") : String(localized: "Waiting for sync"), systemImage: entry.hasSnapshot ? "checkmark.circle.fill" : "icloud")
                 }
             default:
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Label("Oddot 待办", systemImage: "checkmark.circle.fill")
+                        Label("Oddot tasks", systemImage: "checkmark.circle.fill")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.teal)
                         Spacer()
@@ -168,7 +168,7 @@ struct OddotTodosComplicationView: View {
                             .foregroundStyle(.secondary)
                     }
                     if entry.topTodos.isEmpty {
-                        Text(entry.hasSnapshot ? "今日暂无到期事项" : "等待 Mac 同步")
+                        Text(entry.hasSnapshot ? String(localized: "Nothing due today") : String(localized: "Waiting for Mac"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     } else {
@@ -200,8 +200,8 @@ struct OddotTodosComplication: Widget {
         StaticConfiguration(kind: kind, provider: OddotWatchWidgetProvider()) { entry in
             OddotTodosComplicationView(entry: entry)
         }
-        .configurationDisplayName("Oddot Pulse 待办")
-        .description("在表盘和智能叠放中查看今日与未完成待办。")
+        .configurationDisplayName("Oddot Pulse tasks")
+        .description("See today’s tasks and open items on the watch face and in the Smart Stack.")
         .supportedFamilies([
             .accessoryCircular,
             .accessoryCorner,

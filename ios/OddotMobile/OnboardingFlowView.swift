@@ -39,10 +39,10 @@ struct OnboardingFlowView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkles").font(.system(size: 37, weight: .medium)).foregroundStyle(
                         VoiceAurora.gradient(scheme))
-                    Text("Oddot").font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
+                    Text(app.t("奇异点", "Oddot")).font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
                 }.allowsHitTesting(false)
             }.frame(maxHeight: .infinity)
-            Text(app.t("你的 Oddot，随身同行", "Your Oddot, on the go")).font(
+            Text(app.t("奇异点，随身同行", "Your Oddot, on the go")).font(
                 .system(.title, design: .rounded, weight: .bold)
             )
             .multilineTextAlignment(.center)

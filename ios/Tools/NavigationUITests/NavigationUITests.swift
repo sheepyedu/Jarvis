@@ -44,7 +44,7 @@ final class NavigationUITests: XCTestCase {
     private func checkMemory(_ lang: String) {
         start(lang, route: "home-aurora")
         let memory = nativeTab("memory", lang == "en" ? "Memory" : "记忆")
-        let main = nativeTab("oddot", "Oddot")
+        let main = nativeTab("oddot", lang == "en" ? "Oddot" : "奇异点")
         let category = app.buttons["memory.category.projects"]
         let map = app.buttons["memory.map"]
         let back = app.buttons["memory.back"]
@@ -97,7 +97,7 @@ final class NavigationUITests: XCTestCase {
         require(welcome, "landing-title")
         require(demo, "landing-demo")
         XCTAssertTrue(message.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(nativeTab("oddot", "Oddot").isSelected)
+        XCTAssertTrue(nativeTab("oddot", lang == "en" ? "Oddot" : "奇异点").isSelected)
         capture(lang + "-chat-02-landing")
     }
 
@@ -162,12 +162,12 @@ final class NavigationUITests: XCTestCase {
     func testRepeatedDarkNavigation() {
         start("zh", route: "home-aurora", scheme: "dark")
         require(app.buttons["home.newChat"], "initial-home")
-        XCTAssertTrue(nativeTab("oddot", "Oddot").isSelected)
+        XCTAssertTrue(nativeTab("oddot", "奇异点").isSelected)
         let stops = [
             ("memory", "记忆", "memory.category.projects"),
             ("work", "Work", "work.new"),
             ("settings", "设置", "settings.connection"),
-            ("oddot", "Oddot", "home.newChat")
+            ("oddot", "奇异点", "home.newChat")
         ]
         for lap in 1...4 {
             for (key, label, anchor) in stops {

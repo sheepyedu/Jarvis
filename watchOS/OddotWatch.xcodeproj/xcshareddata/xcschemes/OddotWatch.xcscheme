@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "6AE16BF1EE352715010E3693"
+               BlueprintIdentifier = "BF60BE282B898F194ADB2AF9"
                BuildableName = "OddotWatch.app"
                BlueprintName = "OddotWatch"
                ReferencedContainer = "container:OddotWatch.xcodeproj">
@@ -35,7 +35,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "6AE16BF1EE352715010E3693"
+            BlueprintIdentifier = "BF60BE282B898F194ADB2AF9"
             BuildableName = "OddotWatch.app"
             BlueprintName = "OddotWatch"
             ReferencedContainer = "container:OddotWatch.xcodeproj">

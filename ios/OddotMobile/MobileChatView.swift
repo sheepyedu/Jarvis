@@ -134,7 +134,7 @@ struct MobileChatView: View {
                             }.padding(.leading, 36).frame(maxWidth: .infinity, alignment: .trailing)
                         } else {
                             VStack(alignment: .leading, spacing: 9) {
-                                Label("Oddot", systemImage: "sparkles").font(.subheadline.bold()).foregroundStyle(
+                                Label(app.t("奇异点", "Oddot"), systemImage: "sparkles").font(.subheadline.bold()).foregroundStyle(
                                     app.accent)
                                 if let tools = item.tools, !tools.isEmpty {
                                     DisclosureGroup(app.t("已使用 \(tools.count) 个工具", "\(tools.count) tools")) {

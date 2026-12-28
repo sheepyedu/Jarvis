@@ -129,7 +129,7 @@ struct FirstUseTourOverlay: View {
         switch step {
         case 0:
             return (
-                "bubble.left.and.text.bubble.right", t("和 Oddot 聊聊", "Chat with Oddot"),
+                "bubble.left.and.text.bubble.right", t("和奇异点聊聊", "Chat with Oddot"),
                 t(
                     "试着问「今天有哪些事要跟进？」也可以点输入框下方的推荐问题。",
                     "Ask “What needs my attention today?” or tap a suggestion below the message field.")

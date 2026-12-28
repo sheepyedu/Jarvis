@@ -38,7 +38,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Oddot Watch records only clear human speech and syncs compact audio clips to your iCloud Drive for Oddot on Mac.</string>
+	<string>Oddot Pulse records clear speech and syncs clips to your Mac through iCloud Drive.</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.oddot.pulse</key>

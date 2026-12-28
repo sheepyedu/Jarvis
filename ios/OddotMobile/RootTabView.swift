@@ -53,7 +53,7 @@ struct RootTabView: View {
             .oddotSheet()
         }
         .alert(
-            app.pushPreview?.title ?? "Oddot",
+            app.pushPreview?.title ?? app.t("奇异点", "Oddot"),
             isPresented: Binding(
                 get: { app.pushPreview != nil && scene == .active }, set: { if !$0 { app.pushPreview = nil } })
         ) {

@@ -48,11 +48,11 @@
 		<string>_oddot-mobile._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描 Mac 上的 Oddot 配对二维码。 Scan your Mac’s pairing QR code.</string>
+	<string>Scan the Oddot pairing code on your Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>发现并直连附近的 Oddot Mac。 Discover and connect to your Mac.</string>
+	<string>Discover nearby Macs running Oddot and connect directly.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>使用麦克风与 Oddot 全双工通话。 Talk to Oddot hands-free.</string>
+	<string>Talk to Oddot hands-free.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

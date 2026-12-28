@@ -82,7 +82,7 @@ extension PersonalDesk {
 enum OddotActivityConnector {
     static let source = "oddot"
     static func matches(_ query: String) -> Bool {
-        "奇异点 Oddot Oddot 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
+        "奇异点 Oddot 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
             query)
     }
     static func read(root: URL, start: Date, end: Date) throws -> [DreamEvidence] {

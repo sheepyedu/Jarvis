@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Oddot";
+"NSCameraUsageDescription" = "Scan the Oddot pairing code on your Mac.";
+"NSLocalNetworkUsageDescription" = "Discover nearby Macs running Oddot and connect directly.";
+"NSMicrophoneUsageDescription" = "Talk to Oddot hands-free.";

@@ -60,7 +60,7 @@ enum AizuriPlate {
         return path.copy()!
     }()
 
-    static func draw(_ ctx: CGContext, small: Bool, phase: CGFloat = 0, energy: CGFloat = 0) {
+    static func draw(_ ctx: CGContext, small: Bool, phase: CGFloat = 0, energy: CGFloat = 0, masked: Bool = true) {
         let u: CGFloat = small ? 64 : 32
         let gap = u * (1 + 0.20 * energy * sin(phase))
         let half = side / 2
@@ -76,8 +76,10 @@ enum AizuriPlate {
         ]
         ctx.saveGState()
         defer { ctx.restoreGState() }
-        ctx.addPath(outline)
-        ctx.clip()
+        if masked {
+            ctx.addPath(outline)
+            ctx.clip()
+        }
         for (i, rect) in rects.enumerated() {
             ctx.setFillColor(tiles[i])
             ctx.fill(rect)

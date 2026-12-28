@@ -43,7 +43,7 @@ ICLOUD_CONTAINER = (
     or f"iCloud.{APP_BUNDLE_ID}"
 ).strip()
 MARKETING_VERSION = "1.03"
-BUILD_VERSION = "72"
+BUILD_VERSION = "73"
 WATCHOS_MIN = "11.0"
 
 
@@ -93,6 +93,20 @@ def group(name: str, refs):
 def file_ref(path: Path, kind: str):
     key = str(path)
     return obj(f"file:{key}", "PBXFileReference", lastKnownFileType=kind, path=key, sourceTree="<group>")
+
+
+def localized_files(target: str):
+    groups = []
+    for name in ("InfoPlist.strings", "Localizable.strings"):
+        children = []
+        for language in ("en", "zh-Hans"):
+            path = Path(target) / f"{language}.lproj" / name
+            assert path.is_file(), path
+            children.append(obj(str(path), "PBXFileReference", name=language, path=str(path),
+                                lastKnownFileType="text.plist.strings", sourceTree="<group>"))
+        groups.append(obj(f"{target}:{name}", "PBXVariantGroup", name=name,
+                          sourceTree="<group>", children=children))
+    return groups
 
 
 def build_files(phase_label: str, phase_isa: str, refs_with_settings=None):
@@ -147,6 +161,8 @@ widget_ent_ref = file_ref(Path("OddotWatchWidgets/OddotWatchWidgets.entitlements
 
 assets_path = Path("OddotWatch/Assets.xcassets")
 assets_ref = file_ref(assets_path, "folder.assetcatalog") if assets_path.exists() else None
+app_localized = localized_files("OddotWatch")
+widget_localized = localized_files("OddotWatchWidgets")
 
 # Optional Signing.local.xcconfig
 local_xcconfig = Path("Signing.local.xcconfig")
@@ -175,7 +191,7 @@ widget_sources_phase = build_files(
     "widget-sources", "PBXSourcesBuildPhase", widget_shared_refs + widget_swift_refs
 )
 widget_frameworks_phase = build_files("widget-frameworks", "PBXFrameworksBuildPhase", [])
-widget_resources_phase = build_files("widget-resources", "PBXResourcesBuildPhase", [])
+widget_resources_phase = build_files("widget-resources", "PBXResourcesBuildPhase", widget_localized)
 
 # Build phases: Watch App
 app_sources_phase = build_files(
@@ -183,7 +199,7 @@ app_sources_phase = build_files(
 )
 app_frameworks_phase = build_files("app-frameworks", "PBXFrameworksBuildPhase", [])
 app_resources_phase = build_files(
-    "app-resources", "PBXResourcesBuildPhase", [assets_ref] if assets_ref else []
+    "app-resources", "PBXResourcesBuildPhase", app_localized + ([assets_ref] if assets_ref else [])
 )
 embed_widget_bf = obj(
     "bf:embed-widget",
@@ -319,8 +335,8 @@ app_target = obj(
 # Groups
 shared_group = group("SharedCore", shared_refs)
 app_group_children = app_swift_refs + [app_plist_ref, app_ent_ref] + ([assets_ref] if assets_ref else [])
-app_group = group("OddotWatch", app_group_children)
-widget_group = group("OddotWatchWidgets", widget_swift_refs + [widget_plist_ref, widget_ent_ref])
+app_group = group("OddotWatch", app_group_children + app_localized)
+widget_group = group("OddotWatchWidgets", widget_swift_refs + [widget_plist_ref, widget_ent_ref] + widget_localized)
 products_group = group("Products", [app_product, widget_product])
 main_children = [shared_group, app_group, widget_group, products_group]
 if local_xcconfig_ref:

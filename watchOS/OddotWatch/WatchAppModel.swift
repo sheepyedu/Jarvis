@@ -177,7 +177,7 @@ public final class WatchAppModel: ObservableObject {
         isCloudConnected = true
         activeContainerID = WatchSyncContract.defaultContainerID
         let demoTodos: [WatchTodoItem] = [
-            WatchTodoItem(id: UUID(), title: "评审 Oddot Pulse 商场与高噪音频样本", dueAt: now.addingTimeInterval(-1800), priority: true, createdAt: now.addingTimeInterval(-7200), sourceLabel: "飞书"),
+            WatchTodoItem(id: UUID(), title: t("评审奇异点 Pulse 商场与高噪音频样本", "Review Oddot Pulse recordings in noisy settings"), dueAt: now.addingTimeInterval(-1800), priority: true, createdAt: now.addingTimeInterval(-7200), sourceLabel: "飞书"),
             WatchTodoItem(id: UUID(), title: "确认 Apple Watch 真机签名并安装", dueAt: now.addingTimeInterval(3600), priority: true, createdAt: now.addingTimeInterval(-3600), sourceLabel: "Oddot"),
             WatchTodoItem(id: UUID(), title: "整理下周项目评审日程", dueAt: now.addingTimeInterval(86400 * 2), priority: false, createdAt: now.addingTimeInterval(-10800), sourceLabel: "日历"),
         ]
@@ -324,7 +324,7 @@ public final class WatchAppModel: ObservableObject {
     }
 
     private var microphoneHelp: String {
-        t("请在手表的“设置 → 隐私与安全性 → 麦克风”中允许 Oddot Pulse 录音。",
+        t("请在手表的“设置 → 隐私与安全性 → 麦克风”中允许奇异点 Pulse 录音。",
           "Allow Oddot Pulse in Settings → Privacy & Security → Microphone on Apple Watch.")
     }
 
