@@ -26,6 +26,7 @@ struct SourceWarning: View {
 struct ExchangePackage:Codable,Identifiable {
     let id,name,scope,sha256:String
     var signature:String? = nil
+    var hasKit: Bool? = nil
     static let base=URL(string:"https://syhy.work/oddot-connectors/")!
     var builtin:ExtraSource? { ExtraSource.downloads.first{$0.id==id} }
     var valid:Bool {
@@ -178,7 +179,9 @@ struct ConnectorExchange:View {
                         Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).font(.callout).foregroundStyle(Aizuri.secondary)
                     }
                     Spacer()
-                    Link(app.t("完整包","Full kit"),destination:ExchangePackage.base.appendingPathComponent("packages/"+entry.id+".zip"))
+                    if entry.hasKit != false {
+                        Link(app.t("完整包","Full kit"),destination:ExchangePackage.base.appendingPathComponent("packages/"+entry.id+".zip"))
+                    }
                     if let saved=hub.items.first(where:{$0.id==entry.installedID}) {
                         Button(app.t("打开","Open")){open(saved)}
                     } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}

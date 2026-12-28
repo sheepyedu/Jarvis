@@ -46,6 +46,7 @@ def index():
         buf=package(key).read_bytes()
         data=json.loads(buf)
         item=dict(id=key,name=data["name"],scope=data["scope"],thirdParty=True,
+                  hasKit=key not in IDS or package(key).with_suffix(".zip").is_file(),
                   sha256=hashlib.sha256(buf).hexdigest())
         sig_file=package(key).with_suffix(".sig")
         if sig_file.is_file():

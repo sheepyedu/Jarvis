@@ -93,6 +93,7 @@ assert set(PAGES) == set(known)
 assert len(known) == 22 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
 with tempfile.TemporaryDirectory() as temp:
+    subprocess.run([sys.executable, "-B", mac / "Tools/Exchange/build.py"], check=True)
     fixture = Path(temp) / "Oddot-WeChat.zip"
     subprocess.run(
         [sys.executable, sources / "tools/package_wechat.py", "--fixture", fixture], check=True

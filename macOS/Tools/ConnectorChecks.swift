@@ -206,6 +206,23 @@ import SQLite3
             precondition((try? WeChatQuery.searchArchive(invalid, keyword: "展览")) == nil)
         }
         try checkLocalConnectors(at: test, archive: archive)
+        let catalog = archive.deletingLastPathComponent().appendingPathComponent("catalog")
+        let imported = test.appendingPathComponent("catalog-data")
+        for source in ExtraSource.downloads {
+            let file = catalog.appendingPathComponent(source.id + ".json")
+            let data = try Data(contentsOf: file)
+            guard case .local(let entry) = try LocalConnector.parse(file) else { preconditionFailure() }
+            precondition(entry.id == "local-hub-" + source.id && entry.sourcePath == nil)
+            precondition(ExchangePackage.trusted(data, for: source, signature: nil))
+            precondition(!ExchangePackage.trusted(data + Data([32]), for: source, signature: nil))
+            try ExchangePackage.install(data, source: source, root: imported)
+            precondition(source.installed(imported) && !source.item(imported).connected)
+            for english in [false, true] {
+                let guide = source.guide(imported, en: english)
+                precondition(!guide.isEmpty && guide == ExtraSource.catalogGuide(entry.guide, agent: entry.agent, english: english))
+            }
+        }
+        print("PASS offline catalog pins, bilingual import, tampered package rejection and no implicit connection")
 
         // Exercise a real due local snapshot refresh, including its persisted receipt.
         // No other fixture at this root can launch an external provider.

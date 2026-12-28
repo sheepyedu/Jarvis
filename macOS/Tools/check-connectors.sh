@@ -6,6 +6,7 @@ export DEVELOPER_DIR
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/OddotConnectors.XXXXXX")
 trap 'rm -rf "$snapshot"' EXIT
 /usr/bin/python3 ../connectors/tools/package_wechat.py --fixture "$snapshot/Oddot-WeChat.zip"
+/usr/bin/python3 -B Tools/Exchange/build.py --stage "$snapshot/catalog"
 if [[ "${1:-}" != --swift-only ]]; then
     ../connectors/.venv/bin/python Tools/check-connector-guides.py
 fi

@@ -1,1 +1,73 @@
-:root{color-scheme:dark;--muted:#b8c0d7}*{box-sizing:border-box}body{background:#10111a;color:#f5f6fa;font:16px/1.65 system-ui;margin:auto;max-width:1010px;padding:0 5vw 60px}header{display:flex;justify-content:space-between;align-items:center;padding:24px 0;border-bottom:1px solid #313549}header a:first-child{font-size:23px;letter-spacing:-.7px;font-weight:700;color:white}a{color:#afaaff;text-decoration:none}a:hover{text-decoration:underline}.intro{margin:56px 0 26px}h1{font-size:clamp(36px,6vw,54px);margin:5px 0;letter-spacing:-.04em}small{color:#a8a5ff;font-weight:600;letter-spacing:.13em}p{color:var(--muted);margin:0 0 16px}aside{padding:14px 18px;background:#262135;color:#ddd6f9;font-size:14px;border-radius:14px;border-left:3px solid #ada1ff}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr));gap:14px;margin:24px 0 60px}article,form{padding:24px;border-radius:21px;border:1px solid #303349;background:#1a1c28;overflow-wrap:anywhere}h2{margin:8px 0;font-size:22px}article small{font-size:12px;color:#fec795}article a{display:inline-block;margin-right:19px;font-size:15px}form{padding:32px}label{display:block;margin-top:18px;font-size:15px}input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:5px;border:1px solid #424759;border-radius:10px;background:#11141f;color:#fff;padding:12px;font:inherit}button{border:0;border-radius:12px;padding:11px 18px;margin-top:16px;background:#aaa5ff;color:#141320;font:inherit;cursor:pointer}output{color:#bcb6ff}
+:root {
+  color-scheme: light dark;
+  --paper: #f4eedf;
+  --surface: #fcf9f1;
+  --well: #e8ede5;
+  --ink: #1d3657;
+  --muted: #465d69;
+  --edge: #a6b7b0;
+  --accent: #265b70;
+  --on-accent: #fffdf6;
+  --note: #97401f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0c1420;
+    --surface: #121f31;
+    --well: #1a2d46;
+    --ink: #f4eedf;
+    --muted: #b6c8cf;
+    --edge: #46647d;
+    --accent: #a8d5d1;
+    --on-accent: #102030;
+    --note: #f4b18b;
+  }
+}
+* { box-sizing: border-box }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.65 system-ui;
+  margin: auto;
+  max-width: 1010px;
+  padding: 0 5vw 60px;
+}
+header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--edge) }
+header a:first-child { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 21px; font-weight: 700 }
+header a:first-child::before {
+  content: "";
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 65% 65%, #dc4a2c 0 15%, #f4eedf 16% 19%, transparent 20%),
+    linear-gradient(to right, #c6d3cc 48%, #f4eedf 48% 52%, transparent 52%),
+    linear-gradient(to bottom, #8fadae 48%, #f4eedf 48% 52%, transparent 52%),
+    linear-gradient(to left, #426a7d 22%, #f4eedf 22% 26%, transparent 26%),
+    linear-gradient(to top, #1d3657 22%, #f4eedf 22%);
+}
+a { color: var(--accent); text-decoration: none }
+a:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
+.intro { margin: 44px 0 24px }
+h1 { font-size: clamp(32px, 6vw, 48px); margin: 5px 0; letter-spacing: -.025em }
+small { color: var(--accent); font-weight: 600; letter-spacing: .12em }
+p { color: var(--muted); margin: 0 0 16px }
+aside { padding: 14px 18px; background: var(--well); font-size: 14px; border-radius: 6px; border-left: 3px solid var(--note) }
+#list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(325px,100%),1fr)); gap: 14px; margin: 24px 0 48px }
+article, form { padding: clamp(16px, 3vw, 26px); border-radius: 10px; border: 1px solid var(--edge); background: var(--surface); overflow-wrap: anywhere }
+h2 { margin: 8px 0; font-size: 22px }
+article small { font-size: 12px; color: var(--note) }
+article a { display: inline-block; margin-right: 19px; font-size: 15px }
+label { display: block; margin-top: 18px; font-size: 15px }
+input { accent-color: var(--accent) }
+input:not([type=checkbox]), textarea {
+  display: block; width: 100%; margin-top: 5px; border: 1px solid var(--edge); border-radius: 6px;
+  background: var(--paper); color: var(--ink); padding: 12px; font: inherit;
+}
+button {
+  border: 0; border-radius: 8px; padding: 9px 18px; margin-top: 10px;
+  background: var(--accent); color: var(--on-accent); font: inherit; cursor: pointer;
+}
+button:disabled { opacity: .65; cursor: progress }
+output { color: var(--accent) }
