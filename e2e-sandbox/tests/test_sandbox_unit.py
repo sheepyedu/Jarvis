@@ -314,6 +314,8 @@ class TestFabric(unittest.TestCase):
         self.assertEqual(len(base64.b64decode(signed["signature"])), 64)
         self.assertEqual(len(base64.b64decode(hub("/release/public-key")["publicKey"])), 32)
         meta = json.loads(base64.b64decode(signed["payload"]))
+        self.assertEqual(meta["bundleID"], "local.oddot.desktop")
+        self.assertEqual(meta["archive"], f"Oddot-{meta['build']}.zip")
         _, _, raw = local_request(self.server.hub.port, "", "/release/" + meta["archive"])
         self.assertEqual((meta["bytes"], meta["sha256"]), (len(raw), hashlib.sha256(raw).hexdigest()))
 

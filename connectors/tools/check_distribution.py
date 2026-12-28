@@ -38,7 +38,7 @@ TOKENS = re.compile(
 
 
 
-BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gmail "
+BUILTINS = set(("antigravity browser calendar claude codex codex-remote eml feishu github gmail "
                 "imap oddot oddot-pulse just-press-record messages notion orca tencent-meeting "
                 "usage whatsapp x zoom").split())
 EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
@@ -48,6 +48,15 @@ EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
     required = {"OddotID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    required.update("OddotRelay/" + name for name in (
+        "deploy-ssh.sh", "install-linux.sh", "Dockerfile", "docker-compose.yml", "Caddyfile",
+        ".dockerignore", "oddot-relay.service", "oddot-relay-https.service", "apns.mjs", "apple.mjs",
+        "memory.mjs", "protocol.mjs", "push.mjs", "routing.mjs", "server.mjs", "websocket.mjs",
+    ))
+    required.update(("Oddot.icns", "UpdatePublicKey.txt", "OddotDSH/terminal.py",
+                     "OddotRemote/deploy.py", "OddotRemote/oddot_remote_daemon.py", "OddotRemote/peer_mcp.py",
+                     "OddotVoice/codex_webrtc.py", "OddotVoice/local_voice.py", "OddotVoice/setup_codex_rt.py",
+                     "OddotVoice/setup_local_voice.py", "Math/katex.min.js", "Math/diagram.js"))
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
                      "Connector/modules/oddot_connectors/x/legacy_origin.txt",
                      "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",
@@ -65,7 +74,7 @@ def audit_resources(root):
             if not re.fullmatch(r"illustrations/[a-z0-9-]+\.png", image):
                 raise ValueError("unexpected guide asset " + image)
             required.add(str(Path(page).parent / image))
-    for folder in BUILTINS:
+    for folder in BUILTINS - {"codex-remote"}:  # The SSH walkthrough is text-only.
         if not list((root / "GuideImages" / folder).glob("*.png")):
             raise ValueError("missing setup image for " + folder)
     missing = sorted(name for name in required

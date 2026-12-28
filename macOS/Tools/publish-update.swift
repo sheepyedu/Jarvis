@@ -144,12 +144,29 @@ enum ReleasePublisher {
                 "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/Oddot",
                 "Contents/_CodeSignature/CodeResources",
             ]
-            let directories: Set<String> = [
+            // Match the packaged runtime exactly. In particular, deployment
+            // credentials and a server's local .env never belong in the app.
+            let components: [String: Set<String>] = [
+                "Math": ["DOMPurify-LICENSE.txt", "KaTeX-LICENSE.txt", "Pele-LICENSE.txt", "diagram.js", "katex.min.js"],
+                "OddotDSH": ["terminal.py"],
+                "OddotID": ["runtime.py", "worker.py", "connector_sources.py"],
+                "OddotRemote": ["deploy.py", "oddot_remote_daemon.py", "peer_mcp.py"],
+                "OddotVoice": ["codex_webrtc.py", "local_voice.py", "setup_codex_rt.py", "setup_local_voice.py"],
+                "OddotRelay": [
+                    "deploy-ssh.sh", "install-linux.sh", "Dockerfile", "docker-compose.yml", "Caddyfile",
+                    ".dockerignore", "oddot-relay.service", "oddot-relay-https.service", "apns.mjs", "apple.mjs",
+                    "memory.mjs", "protocol.mjs", "push.mjs", "routing.mjs", "server.mjs", "websocket.mjs",
+                ],
+            ]
+            let allowedComponents = Set(components.flatMap { folder, names in
+                names.map { "Contents/Resources/" + folder + "/" + $0 }
+            })
+            let directories = Set([
                 "Contents", "Contents/MacOS", "Contents/_CodeSignature", "Contents/Resources",
-                "Contents/Resources/Guides", "Contents/Resources/OddotID",
+                "Contents/Resources/Guides",
                 "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages", "Contents/Resources/Terminal",
                 "Contents/Resources/en.lproj", "Contents/Resources/zh-Hans.lproj",
-            ]
+            ]).union(components.keys.map { "Contents/Resources/" + $0 })
             var total = 0
             let prefix = app.resolvingSymlinksInPath().path + "/"
             for case let url as URL in listing {
@@ -182,9 +199,7 @@ enum ReleasePublisher {
                     original = resources.deletingLastPathComponent().deletingLastPathComponent()
                         .appendingPathComponent("connectors/oddot_connectors/wechat_local.py")
                 } else if relative == "Contents/Resources/Oddot.icns"
-                    || relative == "Contents/Resources/OddotID/runtime.py"
-                    || relative == "Contents/Resources/OddotID/worker.py"
-                    || relative == "Contents/Resources/OddotID/connector_sources.py"
+                    || allowedComponents.contains(relative)
                     || relative.wholeMatch(of: #/Contents\/Resources\/SourceGuides\/[a-z0-9-]+\/(?:en|zh-Hans)-human\.md/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/GuideImages\/[a-z0-9-]+\/(?:[a-z0-9-]+\.png|(?:en|zh-Hans)\.svg)/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/Terminal\/(?:index\.html|terminal\.js|xterm\.(?:css|js)|addon-(?:fit|search|unicode11|web-links)\.js|(?:xterm|fit|search|unicode11|web-links)-LICENSE\.txt)/#) != nil

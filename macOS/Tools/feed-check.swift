@@ -36,11 +36,18 @@ import Foundation
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(
             to: app.appendingPathComponent("Contents/Info.plist"))
         try ReleasePublisher.publicBytes(key).write(to: publicFile)
+        let relay = resources.appendingPathComponent("OddotRelay")
+        try fm.createDirectory(at: relay, withIntermediateDirectories: false)
+        try Data("fixture".utf8).write(to: relay.appendingPathComponent("server.mjs"))
         try fm.copyItem(
             at: URL(fileURLWithPath: CommandLine.arguments[0]),
             to: app.appendingPathComponent("Contents/MacOS/Oddot"))
         try ReleasePublisher.command("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
         _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey)
+        let unlisted = relay.appendingPathComponent("local.env")
+        try Data("fixture".utf8).write(to: unlisted)
+        try reject("unlisted relay file") { _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey) }
+        try fm.removeItem(at: unlisted)
         try ReleasePublisher.command(
             "/usr/bin/ditto", ["-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", app.path, zip.path])
         let expanded = root.appendingPathComponent("expanded")
