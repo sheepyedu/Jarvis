@@ -1,6 +1,6 @@
 # Oddot Pulse · Apple Watch
 
-[1.03（72）安装、配对及使用流程](RELEASE-1.03.md)
+[1.03（73）安装、配对及使用流程](RELEASE-1.03.md)
 
 Oddot Pulse 是独立的 watchOS 应用。手表和 Mac 通过同一 iCloud 云盘容器（默认 `iCloud.com.oddot.pulse`）交换文件，无需经过 iPhone 或移动端中继。录音文件和待办 JSON 使用 iCloud 云盘存储，未加上移动端 RPC 的应用层加密。请仅在合适的账号和设备上开启同步。
 

@@ -1,13 +1,13 @@
-# Oddot for Mac 1.03（72）
+# 奇异点 Oddot for Mac 1.03（73）
 
-本版在 Mac 上加入手机网关和 Oddot Pulse 手表同步。Mac 负责保存资料、处理对话和执行 Work。用户可单独选择是否启用这两项连接。
+从旧版首次升级，请先看[迁移和签名清单](../docs/UPGRADE.zh-CN.md)。本版使用新的应用标识和资料目录。Mac 负责保存资料、处理对话和执行 Work。手机网关和奇异点 Pulse 手表同步可以分别启用。
 
 ## 安装与启动
 
-1. 使用 Apple 芯片 Mac 和 macOS 26 或更高版本。下载 Oddot-1.03-72-macOS-arm64.zip 和同名 .sha256 文件，放在同一目录，执行下列命令核对安装包。
+1. 使用 Apple 芯片 Mac 和 macOS 26 或更高版本。下载 Oddot-1.03-73-macOS-arm64.zip 和同名 .sha256 文件，放在同一目录，执行下列命令核对安装包。
 
    ```sh
-   shasum -a 256 -c Oddot-1.03-72-macOS-arm64.zip.sha256
+   shasum -a 256 -c Oddot-1.03-73-macOS-arm64.zip.sha256
    ```
 2. 等待已有任务完成并退出旧版。解压后把 Oddot.app 放入「应用程序」，只保留一个在用副本。构建使用本地签名，未做 Apple 公证。确认下载来源可信再按系统提示打开，必要时在「隐私与安全性」重新授予所需权限。升级无需删除已有资料。
 3. 在 Mac 登录要使用的智能体客户端，打开 Oddot，添加常用连接器。手机和手表可以分别连接。

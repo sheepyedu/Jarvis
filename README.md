@@ -1,28 +1,21 @@
 <p align="center"><strong>English</strong>　 · 　<a href="README.zh-CN.md">简体中文</a></p>
 
-![Oddot for Mac](docs/assets/en-cover.png)
+# Oddot · 奇异点
 
-<!-- DEMO_VIDEO_START -->
-<p align="center"><strong>Oddot in action</strong>　·　1:44　·　1080p60　·　English audio and captions</p>
+Organize local records, build long-term memory and follow up on tasks with Work. Connect an iPhone over your local network or a self-hosted relay. Sync Apple Watch recordings and tasks over iCloud.
 
-https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
-
-<!-- DEMO_VIDEO_END -->
+![Oddot · 奇异点 · macOS](docs/assets/en-cover.png)
 
 <p align="center">
-  <strong>Before you even ask.</strong> Most AI waits for a prompt. When your day moves fast, Oddot has already connected your context, digested what happened, prioritized your to-dos — and with one click, hands work straight to collaborating agents to ship a finished result.
-</p>
-
-<p align="center">
-  <a href="https://github.com/sheepyedu/Oddot/releases/tag/v1.03"><strong>Download 1.03 ↗</strong></a>　·　
-  <a href="#new-in-103">New in 1.03</a>　·　
-  <a href="#why-oddot">Highlights</a>　·　
-  <a href="#connectors">Connectors</a>　·　
-  <a href="#native-audio--video">Native Audio</a>　·　
-  <a href="#dreaming">Dreaming</a>　·　
-  <a href="#to-dos--work">To-dos &amp; Work</a>　·　
-  <a href="#daily--weekly-review">Review</a>　·　
-  <a href="#how-to-install-oddot">Install</a>　·　
+  <a href="docs/UPGRADE.zh-CN.md"><strong>Upgrade checklist (中文)</strong></a>　·
+  <a href="#new-in-103">New in 1.03</a>　·
+  <a href="#why-oddot">Highlights</a>　·
+  <a href="#connectors">Connectors</a>　·
+  <a href="#native-audio--video">Native Audio</a>　·
+  <a href="#dreaming">Dreaming</a>　·
+  <a href="#to-dos--work">To-dos &amp; Work</a>　·
+  <a href="#daily--weekly-review">Review</a>　·
+  <a href="#how-to-install-oddot">Install</a>　·
   <a href="#build-from-source">Build</a>
 </p>
 
@@ -44,14 +37,14 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 
 Use chat, tasks, Work and memory on iPhone through your own relay. Oddot Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.
 
-| Platform | Download | Guide |
+| Platform | Build directory | Guide |
 | --- | --- | --- |
-| Mac | [Apple Silicon app](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [Install and pair](macOS/RELEASE-1.03.md) |
-| iPhone | [Simulator and source](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [Launch and sync](ios/RELEASE-1.03.md) |
-| Apple Watch | [Simulator and source](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
-| Relay | [Self-hosted relay](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [Deploy and configure push](relay/RELEASE-1.03.md) |
+| Mac | [macOS/](macOS/) | [Install and pair](macOS/RELEASE-1.03.md) |
+| iPhone | [ios/](ios/) | [Launch and sync](ios/RELEASE-1.03.md) |
+| Apple Watch | [watchOS/](watchOS/) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
+| Relay | [relay/](relay/) | [Deploy and configure push](relay/RELEASE-1.03.md) |
 
-The mobile binaries run in Xcode simulators. Physical devices require your own Apple team signing. The default queue does not deliver Apple lock screen alerts.
+Simulator builds run only in simulators. Configure signing and capabilities for physical devices. The default relay queue does not deliver lock screen notifications.
 
 ## New in 1.02
 
@@ -67,7 +60,7 @@ The mobile binaries run in Xcode simulators. Physical devices require your own A
 
 Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Oddot pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and Calendar while proactively flagging a supplier contract due at 5 PM today.
 
-[![Oddot pulls cross-source blockers together while flagging a contract due today](docs/assets/en-chat.png)](docs/assets/en-chat.png)
+[![Reviewing preparations for a gallery opening](docs/assets/en-chat.png)](docs/assets/en-chat.png)
 
 | Use case | Try asking |
 | :--- | :--- |
@@ -80,7 +73,7 @@ Skip copying and pasting background context. Ask who’s still blocking tomorrow
 
 Everything you work in, connected once. Control sync scope per source and configure multiple accounts independently.
 
-[![Oddot Dark Mode Available connectors tab showing 20+ built-in connectors](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
+[![Available connectors in dark mode](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
 
 | Source family | Examples |
 | :--- | :--- |
@@ -97,7 +90,7 @@ Everything you work in, connected once. Control sync scope per source and config
 
 The best ideas rarely start in a doc. Powered by **Astra 6.3**, Oddot listens directly to original audio — catching tone, pauses, and passing sparks during lunch breaks or meetings — then files them automatically into the right project.
 
-[![Astra 6.3 listening directly to lunch-break audio and auto-filing an idea into Kitchen Prep](docs/assets/en-audio.png)](docs/assets/en-audio.png)
+[![Voice conversation in dark mode](docs/assets/en-audio.png)](docs/assets/en-audio.png)
 
 - **Hears tone, not just text** — understands hesitation, emphasis, and excitement straight from raw audio.
 - **Auto-filed to active projects** — a passing remark about rainy-day hot soup automatically lands inside **Kitchen Prep** alongside linked context.
@@ -116,14 +109,14 @@ While you focus on your work, Oddot dreams in the background — turning scatter
 | **Ongoing sync** | Checks for new or revised records every two hours by default. Adjust the interval in Dreaming. After a long absence, Oddot prioritizes the last 48 hours. |
 | **Daily &amp; weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
 
-### Not folders. People &amp; living projects.
+### People and projects
 
 Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.
 
 <table>
 <tr>
-<td width="50%"><a href="docs/assets/en-people.png"><img src="docs/assets/en-people.png" alt="Dark Mode people constellation map centered on the user"></a></td>
-<td width="50%"><a href="docs/assets/en-projects.png"><img src="docs/assets/en-projects.png" alt="Projects view showing Mobile Redesign and Kitchen Prep linked to tasks"></a></td>
+<td width="50%"><a href="docs/assets/en-people.png"><img src="docs/assets/en-people.png" alt="People map"></a></td>
+<td width="50%"><a href="docs/assets/en-projects.png"><img src="docs/assets/en-projects.png" alt="Active projects and members"></a></td>
 </tr>
 <tr><td><strong>People map</strong> · Re-enter any thread from a person</td><td><strong>Project threads</strong> · Owners &amp; blockers at a glance</td></tr>
 </table>
@@ -134,17 +127,17 @@ A real assistant doesn’t stop at a checklist. Oddot lines up what matters toda
 
 <table>
 <tr>
-<td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Dark Mode to-do list prioritized for today with paper-plane handoff buttons"></a></td>
-<td width="50%"><a href="docs/assets/en-handoff.png"><img src="docs/assets/en-handoff.png" alt="One-click task handoff sheet with Add to-do, Review today, and Hand off to Work actions"></a></td>
+<td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Tasks by priority"></a></td>
+<td width="50%"><a href="docs/assets/en-handoff.png"><img src="docs/assets/en-handoff.png" alt="A task attached to a conversation"></a></td>
 </tr>
 <tr><td><strong>Prioritized to-dos</strong> · What can’t slip, in order</td><td><strong>One-click handoff</strong> · Straight into Work</td></tr>
 </table>
 
-### One builds. One audits. In sync.
+### Split-pane collaboration
 
-Inside **Work**, **Codex** builds this week’s HTML order dashboard while **Claude Code** independently audits `orders.csv` side by side — syncing through the **Shared Board** so what lands in front of you is a verified deliverable, not a rough draft.
+One session checks the gallery layout while a second counts the prints and signs. You can also ask one agent to implement a task and another to review it.
 
-[![Work split-pane multi-agent collaboration: Codex builds the 1,248-order dashboard while Claude Code audits orders.csv](docs/assets/en-work.png)](docs/assets/en-work.png)
+[![Two Work panes for checking the exhibition layout and signage](docs/assets/en-work.png)](docs/assets/en-work.png)
 
 - **Chat, Terminal &amp; Desktop views** — follow progress conversationally, watch live terminal output, or hand off to desktop apps.
 - **2- or 3-pane split views** — run multiple agents and terminals side by side with resizable dividers.
@@ -159,8 +152,8 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 <table>
 <tr>
-<td width="50%"><a href="docs/assets/en-review.png"><img src="docs/assets/en-review.png" alt="24-hour cross-source activity heatmap, completed tasks, and daily note"></a></td>
-<td width="50%"><a href="docs/assets/en-brief.png"><img src="docs/assets/en-brief.png" alt="Daily brief and weekly reports history generated automatically at 10 PM"></a></td>
+<td width="50%"><a href="docs/assets/en-review.png"><img src="docs/assets/en-review.png" alt="Hourly activity by source"></a></td>
+<td width="50%"><a href="docs/assets/en-brief.png"><img src="docs/assets/en-brief.png" alt="Sample weekly brief"></a></td>
 </tr>
 <tr><td><strong>Daily rhythm</strong> · 24-hour cross-source heatmap</td><td><strong>Daily &amp; weekly briefs</strong> · Auto-generated at 10 PM</td></tr>
 </table>
@@ -175,39 +168,13 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 ## How to Install Oddot
 
-### 1. Download and move to Applications
+Use the build from this branch or build from source below. The internal build is 1.03 (73).
 
-Download [**Oddot-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Oddot/releases/download/v1.03/Oddot-1.03-72-macOS-arm64.zip) from Releases, unzip it, and drag **`Oddot.app`** into **Applications** (`/Applications`).
+1. Save drafts, finish active work, pause scheduled sync and quit the previous app. Back up its entire local data folder.
+2. Verify the distributor’s ZIP checksum and app signature, then move `Oddot.app` to Applications. Public distribution requires release signing and notarization.
+3. First launch imports local history for the same Mac account. Original files stay in place. Preferences and the sidebar start fresh. Check memories, chats and Work before granting access again. Review Dreaming, scheduled jobs and SSH, then pair devices again.
 
-**1.03 (build 72)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
-
-```sh
-shasum -a 256 Oddot-1.03-72-macOS-arm64.zip
-```
-
-`09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
-
-### 2. First launch (unnotarized macOS app)
-
-Because Oddot is not yet Apple-notarized, macOS asks for a one-time confirmation on first launch (for example, *"Apple could not verify Oddot"*, *"Unverified developer"*, or *"Oddot is damaged"*). Pick either option:
-
-- **Option 1 — System Settings (GUI)**
-  1. Double-click `Oddot.app` once and dismiss the dialog (**Done / OK**).
-  2. Open **System Settings → Privacy &amp; Security** and scroll down to the **Security** section.
-  3. Click **Open Anyway** next to Oddot, then confirm with Touch ID or your password.
-
-- **Option 2 — One-line Terminal command (fastest, also fixes the "damaged" prompt — works from any folder)**
-  Type `xattr -dr com.apple.quarantine ` (with a **trailing space**), drag **`Oddot.app`** from Finder straight into Terminal so macOS fills in its exact path (works from Applications, Downloads, Desktop, or anywhere), and press Return:
-  ```sh
-  xattr -dr com.apple.quarantine <drag Oddot.app here>
-  ```
-  If you already moved it to Applications, you can run:
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/Oddot.app
-  ```
-  Then double-click **`Oddot.app`** to open it normally.
-
-### 3. Connect Codex CLI and start your first Dream
+### First use
 
 1. Make sure **Codex CLI** is installed and signed in on your Mac (an active **Codex subscription** is recommended).
 2. Open Oddot, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or Notion).
@@ -218,8 +185,7 @@ Because Oddot is not yet Apple-notarized, macOS asks for a one-time confirmation
 Requires an Apple Silicon Mac, macOS 26 or later, Xcode with the macOS 26 SDK, Homebrew, and Git. The build embeds a standalone Python 3.12 runtime from the checked-in lockfile.
 
 ```sh
-git clone https://github.com/sheepyedu/Oddot.git
-cd Oddot
+# From this checkout’s root directory
 brew install uv zstd
 cd connectors
 uv sync --locked --python 3.12 --managed-python
@@ -269,4 +235,4 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 Oddot is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><a href="https://github.com/sheepyedu/Oddot/releases/tag/v1.03">Release notes</a>　·　<a href="https://github.com/sheepyedu/Oddot/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+[Mac release notes](macOS/RELEASE-1.03.md) · [Upgrade checklist (中文)](docs/UPGRADE.zh-CN.md) · [简体中文](README.zh-CN.md)
