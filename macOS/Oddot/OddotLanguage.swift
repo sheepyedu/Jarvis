@@ -24,7 +24,7 @@ enum OddotLanguage {
     }
 
     static func memorySource(_ source: String, english: Bool) -> String {
-        switch source {
+        switch ProfileMigration.sourceLabel(source) {
         case "Oddot": return SectionID.oddot.title(english)
         case "Oddot · To-do": return english ? "Oddot · To-do" : "奇异点 · 待办"
         default: return source

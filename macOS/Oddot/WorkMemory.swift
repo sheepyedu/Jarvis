@@ -68,7 +68,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
             references.compactMap { raw -> String? in
                 let parts = raw.split(separator: "#")
                 guard parts.count == 2, parts[1].count == 24, parts[1].allSatisfy(\.isHexDigit) else { return nil }
-                return String(parts[0])
+                return ProfileMigration.sourceID(String(parts[0]))
             })
         guard ids.isSubset(of: enabled.union(["oddot"])) else { return false }
         switch mode {

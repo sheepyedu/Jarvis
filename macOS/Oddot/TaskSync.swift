@@ -30,7 +30,7 @@ struct TaskPair: Codable, Equatable {
     func ownsMirror(_ row: MemoryRecord) -> Bool {
         // Older pairs carried no provenance. Keep ambiguous matches, including
         // mirrors with a different ID, rather than deleting an independent task.
-        fromTodo && (createdTask ?? (task == todo && row.source == "Oddot · To-do"))
+        fromTodo && (createdTask ?? (task == todo && row.isTodoMirror))
     }
 }
 
@@ -140,7 +140,7 @@ enum TaskSync {
         for (key,items) in matches where !key.isEmpty && items.count > 1 {
             // Independent manual reminders may intentionally share a title.
             if items.contains(where:{ current[$0].dreamManaged == true || current[$0].insight != nil ||
-                linked[current[$0].id].flatMap { taskIndex[$0] }.map { rows[$0].source != "Oddot · To-do" } == true }) {
+                linked[current[$0].id].flatMap { taskIndex[$0] }.map { !rows[$0].isTodoMirror } == true }) {
                 join(items)
             }
         }
@@ -294,7 +294,7 @@ enum TaskSync {
         var count = 0
         for i in rows.indices {
             let row = rows[i]
-            guard row.category == .tasks, row.source == "Oddot · To-do", !row.isPrivate,
+            guard row.category == .tasks, row.isTodoMirror, !row.isPrivate,
                   !row.isFrozen,let prior = originals[row.id], actionKey(prior.title) == actionKey(row.title),
                   row.body.isEmpty, row.fields.isEmpty, row.links.isEmpty,
                   desk.todos.contains(where: { $0.id == row.id && actionKey($0.text) == actionKey(row.title) }) else {continue}
@@ -315,9 +315,9 @@ enum TaskSync {
             let pair = pairs[item.id]
             let primary:Int? = index[item.id].flatMap { i in
                 guard rows[i].category == .tasks, rows[i].isPrivate else {return nil}
-                if rows[i].source == "Oddot · To-do" {return i}
+                if rows[i].isTodoMirror {return i}
                 guard let pair,pair.fromTodo, let sibling = index[pair.task],
-                      rows[sibling].source == "Oddot · To-do",actionKey(rows[i].title) == actionKey(item.text)
+                      rows[sibling].isTodoMirror,actionKey(rows[i].title) == actionKey(item.text)
                 else {return nil}
                 return i
             }
@@ -325,7 +325,7 @@ enum TaskSync {
             guard let i = primary ?? linked, rows[i].isPrivate, rows[i].category == .tasks,
                   !rows[i].isFrozen, rows[i].reminderArchivedInto == nil else { continue }
             if let j = linked,j != i {
-                guard pair?.fromTodo == true,rows[j].source == "Oddot · To-do",
+                guard pair?.fromTodo == true,rows[j].isTodoMirror,
                       rows[j].category == .tasks,actionKey(rows[j].title) == actionKey(item.text),
                       actionKey(rows[i].title) == actionKey(item.text) else {continue}
                 rows[j].isPrivate = true

@@ -296,7 +296,7 @@ enum DreamPromptBudget {
         let identities = records.compactMap { id, row -> [String]? in
             guard !row.isFrozen, row.category == .tasks || row.category == .projects else { return nil }
             let projects = row.links.compactMap { shortIDs[$0] }.filter { records[$0]?.category == .projects }.sorted()
-            let source = row.source == "Oddot · To-do" ? "todo-mirror" : "record"
+            let source = row.isTodoMirror ? "todo-mirror" : "record"
             let paired = app.desk.taskPairs?.first { $0.task == row.id && $0.muted != true }?.todo
             let origin = todos.first { $0.value.id == paired || $0.value.id == row.id }?.key ?? "-"
             return [id,row.category.rawValue,String(row.title.prefix(110)),String(row.state),

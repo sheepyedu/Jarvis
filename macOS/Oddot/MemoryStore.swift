@@ -110,6 +110,7 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     var category: MemoryCategory
     var updated = Date()
     var source = ""
+    var isTodoMirror: Bool { ProfileMigration.sourceLabel(source) == "Oddot · To-do" }
     var isPrivate = false
     var state = 0
     var fields: [String: String] = [:]

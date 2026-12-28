@@ -132,6 +132,11 @@ enum OddotModel {
     // Existing users resume a fixed checkpoint. An empty legacy waiting state is
     // not evidence that a new user has chosen to start.
     func selection(_ home: URL) throws -> DreamSetup {
+        // A completed checkpoint from a different installation is history,
+        // not consent to send more data under the new app identity.
+        if ProfileMigration.wasImported(home) {
+            return try DreamSetup.load(home)
+        }
         let file = DreamHistory.file(home).deletingLastPathComponent().appendingPathComponent("initial-v1.json")
         if let saved = try Checkpoint.load(file),
             saved.status != "waiting" || saved.processed > 0 || !saved.seen.isEmpty

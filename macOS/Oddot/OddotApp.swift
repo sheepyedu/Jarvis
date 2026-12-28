@@ -13,6 +13,10 @@ import SwiftUI
         AppUpdater.runIfRequested()
         DreamHarness.runIfRequested()
         MemoryTools.runIfRequested()
+        #if !ODDOT_SANDBOX && !ODDOT_PREVIEW && !ODDOT_MEMORY_TEST && !ODDOT_ASSISTANT_FIXTURE
+        // Nothing may create a blank desktop or start a sync before import.
+        guard ProfileMigration.prepareForLaunch() else { return }
+        #endif
         do { try DreamTransaction.recover(home: ConnectorBridge.home.appendingPathComponent("desktop")) } catch {
             RecoveryDesktop.main()
             return

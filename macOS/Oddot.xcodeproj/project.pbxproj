@@ -6,2196 +6,2206 @@ classes = {
 
 };
 objects = {
-62265DD61531D131D72048D1 = {
+A67DA22047B402671254A6A2 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AgentQuestions.swift";
 sourceTree = "<group>";
 };
-BAE965938C2785B503DDC714 = {
+E17DDEDBCF9C9762F01611BD = {
 isa = "PBXBuildFile";
-fileRef = "62265DD61531D131D72048D1";
+fileRef = "A67DA22047B402671254A6A2";
 };
-62F54F1B1DBB64C0737CBDBE = {
+28DDC9C7DD6D2AE5D9167CF4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AgentReviewMark.swift";
 sourceTree = "<group>";
 };
-0C7B87B430F36C2E1A51C74B = {
+71DA2DAC93C638DF8F0383C3 = {
 isa = "PBXBuildFile";
-fileRef = "62F54F1B1DBB64C0737CBDBE";
+fileRef = "28DDC9C7DD6D2AE5D9167CF4";
 };
-2CF3E0F4116187ABEDA74A5E = {
+A34723B1827081A38C912B1F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AgentUsage.swift";
 sourceTree = "<group>";
 };
-993FD6EC4928969522F850C9 = {
+CBA7AB1E9CA45261F643A988 = {
 isa = "PBXBuildFile";
-fileRef = "2CF3E0F4116187ABEDA74A5E";
+fileRef = "A34723B1827081A38C912B1F";
 };
-574A4A58A5FE2B82901A6658 = {
+4C6BB5BBF15970E525864BF3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AppUpdater.swift";
 sourceTree = "<group>";
 };
-858ED5E633571715C8C5DB2E = {
+DA008926D2FE9A969E2CF2CC = {
 isa = "PBXBuildFile";
-fileRef = "574A4A58A5FE2B82901A6658";
+fileRef = "4C6BB5BBF15970E525864BF3";
 };
-13FFCA426A6FDC178C288208 = {
+555C5DB90BA3C67598461BF1 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AssistantChannel.swift";
 sourceTree = "<group>";
 };
-0637F0419CD4B89964A26940 = {
+19657BE07CDF09CEB5C685F6 = {
 isa = "PBXBuildFile";
-fileRef = "13FFCA426A6FDC178C288208";
+fileRef = "555C5DB90BA3C67598461BF1";
 };
-7E413C08AEA24757091049F5 = {
+53B91EA217D8ED1125689E03 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AssistantEdits.swift";
 sourceTree = "<group>";
 };
-7B75B8BDDE2D3937DF3B8947 = {
+D58C37E5C3385154908C8307 = {
 isa = "PBXBuildFile";
-fileRef = "7E413C08AEA24757091049F5";
+fileRef = "53B91EA217D8ED1125689E03";
 };
-DB461CA7200431B361C815A5 = {
+44318B0DA543DC01B0B5C0C0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Aurora.swift";
 sourceTree = "<group>";
 };
-780CFBABDA13238254D72E62 = {
+511B4D0C0C72438357671CDD = {
 isa = "PBXBuildFile";
-fileRef = "DB461CA7200431B361C815A5";
+fileRef = "44318B0DA543DC01B0B5C0C0";
 };
-280F41A6BFE04C47B2A22E8E = {
+5CDD18A85C13CFD5F51CA7AD = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/AuroraView.swift";
 sourceTree = "<group>";
 };
-7C024C44B3E8840CBF850F5F = {
+1EADBE1F5A9BBFE473CE17C4 = {
 isa = "PBXBuildFile";
-fileRef = "280F41A6BFE04C47B2A22E8E";
+fileRef = "5CDD18A85C13CFD5F51CA7AD";
 };
-A3ABF3E1F229B041855F44A9 = {
+6305B78C2458DA2099492488 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/BalancePanes.swift";
 sourceTree = "<group>";
 };
-054EC4D30C95064116F8C687 = {
+EDA819FB65B06D6A0A1B0C82 = {
 isa = "PBXBuildFile";
-fileRef = "A3ABF3E1F229B041855F44A9";
+fileRef = "6305B78C2458DA2099492488";
 };
-4ACCAE04F61963459EE07C7B = {
+D901B7AF4F9780B1F216B8C7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/BriefingArt.swift";
 sourceTree = "<group>";
 };
-000723203015E2D15554F612 = {
+6D0D0E64534EE97D275CD2F7 = {
 isa = "PBXBuildFile";
-fileRef = "4ACCAE04F61963459EE07C7B";
+fileRef = "D901B7AF4F9780B1F216B8C7";
 };
-0064D5788B7CDB6C563EE477 = {
+DC2DE21A565AB3673253D430 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/BriefingStore.swift";
 sourceTree = "<group>";
 };
-788ACEA491685BA923348C79 = {
+7F4DAB600558094CC7C351CE = {
 isa = "PBXBuildFile";
-fileRef = "0064D5788B7CDB6C563EE477";
+fileRef = "DC2DE21A565AB3673253D430";
 };
-03C54E10A79637589551E567 = {
+9678D716FEA70F10D95ABE1D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/BriefingViews.swift";
 sourceTree = "<group>";
 };
-2F28D48300FCD1DB73074AAF = {
+8A6BE52C319E6168C8B1CA79 = {
 isa = "PBXBuildFile";
-fileRef = "03C54E10A79637589551E567";
+fileRef = "9678D716FEA70F10D95ABE1D";
 };
-3CB6022DE8D1E205BD2CD4FB = {
+106397CE8C1C3DCB6CD8C540 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/CalendarReader.swift";
 sourceTree = "<group>";
 };
-5A71A940FFEA040920E3ED20 = {
+9C42728BD707326D14AB8155 = {
 isa = "PBXBuildFile";
-fileRef = "3CB6022DE8D1E205BD2CD4FB";
+fileRef = "106397CE8C1C3DCB6CD8C540";
 };
-7953093CD9FC611127FFA76C = {
+DBF03D7D8B57D7C6416CCA35 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatActivityView.swift";
 sourceTree = "<group>";
 };
-70875572689A6C580A8E56B9 = {
+A6338E122AC4DAFB0B4B6665 = {
 isa = "PBXBuildFile";
-fileRef = "7953093CD9FC611127FFA76C";
+fileRef = "DBF03D7D8B57D7C6416CCA35";
 };
-79193546C721439FECA389F3 = {
+B0C61B4DA8A8B2A112A05E9C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatCommands.swift";
 sourceTree = "<group>";
 };
-C855F36B2E8AE43D8B1C3C24 = {
+86753597A43738116EEA4B37 = {
 isa = "PBXBuildFile";
-fileRef = "79193546C721439FECA389F3";
+fileRef = "B0C61B4DA8A8B2A112A05E9C";
 };
-261D7050BC2757D0644740E4 = {
+08063A671DB9B9C1093E929A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatDiagram.swift";
 sourceTree = "<group>";
 };
-9D295B5663D6639B90EAC07A = {
+318FD30454B14048BBCF5A2F = {
 isa = "PBXBuildFile";
-fileRef = "261D7050BC2757D0644740E4";
+fileRef = "08063A671DB9B9C1093E929A";
 };
-51C25F61EBF4CACC3D4F91F5 = {
+F8809B83075B17D8555F397E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatFailure.swift";
 sourceTree = "<group>";
 };
-FBD8E578193A986B1648BF66 = {
+9053EEE16C0E3F4F703C4D4C = {
 isa = "PBXBuildFile";
-fileRef = "51C25F61EBF4CACC3D4F91F5";
+fileRef = "F8809B83075B17D8555F397E";
 };
-4CDD2FBF4D646FBE40D0720A = {
+04ACA9884D4FD10E2FE3DD73 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatFilePreview.swift";
 sourceTree = "<group>";
 };
-B8C21D3FDD26D4F17B82787A = {
+E3A657E8F5B0C7574F1592C8 = {
 isa = "PBXBuildFile";
-fileRef = "4CDD2FBF4D646FBE40D0720A";
+fileRef = "04ACA9884D4FD10E2FE3DD73";
 };
-787F01DE506FDBF7646F109A = {
+BB5AE090E2B8C4AC2DCB73C5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatHost.swift";
 sourceTree = "<group>";
 };
-1ADD4E6693ACFECA2472B540 = {
+DAE669949B58B5571C2A30B3 = {
 isa = "PBXBuildFile";
-fileRef = "787F01DE506FDBF7646F109A";
+fileRef = "BB5AE090E2B8C4AC2DCB73C5";
 };
-1A66EFFE2BA6D209A7B3519A = {
+1FB464381DE660B600525D41 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatLibrary.swift";
 sourceTree = "<group>";
 };
-36FC725AC4DD01F49F7E9252 = {
+292E3A0A89B8B2FF1E99D102 = {
 isa = "PBXBuildFile";
-fileRef = "1A66EFFE2BA6D209A7B3519A";
+fileRef = "1FB464381DE660B600525D41";
 };
-999F8763A66AD582E3B64656 = {
+4F653641E3FE6C5332EA6E76 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatMedia.swift";
 sourceTree = "<group>";
 };
-D4B26321FABA8C6968143464 = {
+5E602E8284E35CFD7AFA52A2 = {
 isa = "PBXBuildFile";
-fileRef = "999F8763A66AD582E3B64656";
+fileRef = "4F653641E3FE6C5332EA6E76";
 };
-BDDFD4F5B3D87C45081AA11E = {
+EFE70C4C4D8241642F5C778A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatOptions.swift";
 sourceTree = "<group>";
 };
-8CF55AEBD7C75F24BDFF0EBB = {
+A3B86F83C60B9EB74A83DA22 = {
 isa = "PBXBuildFile";
-fileRef = "BDDFD4F5B3D87C45081AA11E";
+fileRef = "EFE70C4C4D8241642F5C778A";
 };
-B3CE46E491A68B3EB55EE422 = {
+3A93C4239CD9C09D3E14CF0B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatPanels.swift";
 sourceTree = "<group>";
 };
-385A66C02C18F312F334FED6 = {
+01AA937D2252D02FE3817BFB = {
 isa = "PBXBuildFile";
-fileRef = "B3CE46E491A68B3EB55EE422";
+fileRef = "3A93C4239CD9C09D3E14CF0B";
 };
-060FE115E89C4A5A8D4E6668 = {
+90CD2B1D8E6500F245BA1996 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatShortcuts.swift";
 sourceTree = "<group>";
 };
-0BEACB7B19C817BBFA783DD8 = {
+9BB3A0DDB649E995BE7B10B1 = {
 isa = "PBXBuildFile";
-fileRef = "060FE115E89C4A5A8D4E6668";
+fileRef = "90CD2B1D8E6500F245BA1996";
 };
-A86A1329F095B31B7D1E802B = {
+E2AFA0471475A5BEB82D19D2 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatStream.swift";
 sourceTree = "<group>";
 };
-CBCD62F07993210287B5DB09 = {
+452E61FC1B2EF7FB672BEDF2 = {
 isa = "PBXBuildFile";
-fileRef = "A86A1329F095B31B7D1E802B";
+fileRef = "E2AFA0471475A5BEB82D19D2";
 };
-C393F71F7FE78B510CDE4474 = {
+B47E14423DED340F7B9449D8 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ChatTransfer.swift";
 sourceTree = "<group>";
 };
-9C4CBCB7E9C18873D6706AF2 = {
+9897BD24E9F2D2D0796868B0 = {
 isa = "PBXBuildFile";
-fileRef = "C393F71F7FE78B510CDE4474";
+fileRef = "B47E14423DED340F7B9449D8";
 };
-E3C662DF228AF3C41571D6AE = {
+DF9CBB22B74331A83456802D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ClaudeLocal.swift";
 sourceTree = "<group>";
 };
-EC4249E114DECFBFBD8BAB56 = {
+756D72CAC8845D045A04492A = {
 isa = "PBXBuildFile";
-fileRef = "E3C662DF228AF3C41571D6AE";
+fileRef = "DF9CBB22B74331A83456802D";
 };
-0A86FC189739A0EC0F3A5328 = {
+81CE095D1DE4A18486619DA3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorAI.swift";
 sourceTree = "<group>";
 };
-59B32FCA056388151D759CE9 = {
+19BBA3FFAC3A25DD98C9C9A9 = {
 isa = "PBXBuildFile";
-fileRef = "0A86FC189739A0EC0F3A5328";
+fileRef = "81CE095D1DE4A18486619DA3";
 };
-975947C012EBE25AF893FF87 = {
+21EBCB7DF6F5590BE23512E0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorExchange.swift";
 sourceTree = "<group>";
 };
-D9ED1252310C00652F8A4A12 = {
+2D39A8D3D7AA49640B990132 = {
 isa = "PBXBuildFile";
-fileRef = "975947C012EBE25AF893FF87";
+fileRef = "21EBCB7DF6F5590BE23512E0";
 };
-B79242BF3E278068F1118752 = {
+CE18DEAEA0EDCB04B55DC278 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorFilterServer.swift";
 sourceTree = "<group>";
 };
-8609C009143139A3A2362FED = {
+19FAA8B3A156AC11E12ACD7B = {
 isa = "PBXBuildFile";
-fileRef = "B79242BF3E278068F1118752";
+fileRef = "CE18DEAEA0EDCB04B55DC278";
 };
-720BD1CB5DC2B840A646C6C6 = {
+9302D9722718E999E8000D49 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorFilterView.swift";
 sourceTree = "<group>";
 };
-A838E338ADDD5D36C57DBE71 = {
+16B50873DD03C8FE09EA70E2 = {
 isa = "PBXBuildFile";
-fileRef = "720BD1CB5DC2B840A646C6C6";
+fileRef = "9302D9722718E999E8000D49";
 };
-82493427CE949759B2FD35CF = {
+89C722B55A303A2712FCBE78 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorHub.swift";
 sourceTree = "<group>";
 };
-F6B6128EE1EBC7F5995B324D = {
+13F01FBB715781A42D6BCFA9 = {
 isa = "PBXBuildFile";
-fileRef = "82493427CE949759B2FD35CF";
+fileRef = "89C722B55A303A2712FCBE78";
 };
-E9A6B44AA468D8BD119368AC = {
+F5162416BAEFC257119E8C4C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorImport.swift";
 sourceTree = "<group>";
 };
-AD8739E0E66ED84CF2FF5461 = {
+4E3B351A710741036124C7BF = {
 isa = "PBXBuildFile";
-fileRef = "E9A6B44AA468D8BD119368AC";
+fileRef = "F5162416BAEFC257119E8C4C";
 };
-40FAC1CAFE87D6D7B99D6C72 = {
+A22010A015D5B9EA7E649C7D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorRuntime.swift";
 sourceTree = "<group>";
 };
-FE2B18C943FCD2AEA40B0E52 = {
+B3A8F3D661FF2157065B2E06 = {
 isa = "PBXBuildFile";
-fileRef = "40FAC1CAFE87D6D7B99D6C72";
+fileRef = "A22010A015D5B9EA7E649C7D";
 };
-57B6DD5095F082CF6356913D = {
+81DBC567928F64761CDA33EC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorSetup.swift";
 sourceTree = "<group>";
 };
-1E20091CBA1A607A08B529A1 = {
+DA4AC177FA552DBCA99C496B = {
 isa = "PBXBuildFile";
-fileRef = "57B6DD5095F082CF6356913D";
+fileRef = "81DBC567928F64761CDA33EC";
 };
-299821498E72E6303314106F = {
+D6C67F0B7D90D015BD4B9DC8 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorTiming.swift";
 sourceTree = "<group>";
 };
-87D509473EA150AFE20359A9 = {
+9FA432932A6ADCF1BD175A1F = {
 isa = "PBXBuildFile";
-fileRef = "299821498E72E6303314106F";
+fileRef = "D6C67F0B7D90D015BD4B9DC8";
 };
-5AB60B41B4A8ADEAFAB65726 = {
+33EB60C462284981BE4092E9 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorUpdates.swift";
 sourceTree = "<group>";
 };
-A9B60EDB688C244D957056FF = {
+D06D0A9DB9C083D8FACA3733 = {
 isa = "PBXBuildFile";
-fileRef = "5AB60B41B4A8ADEAFAB65726";
+fileRef = "33EB60C462284981BE4092E9";
 };
-CCA146CF0F7609ED5E65BD00 = {
+63F201769FAB108182D3CA74 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorViews.swift";
 sourceTree = "<group>";
 };
-35C4FC3E0BA48D240B061317 = {
+FE1CA9FDEDC697581B3067FC = {
 isa = "PBXBuildFile";
-fileRef = "CCA146CF0F7609ED5E65BD00";
+fileRef = "63F201769FAB108182D3CA74";
 };
-C4FA98EC8374913F62E34FD5 = {
+8D43170D1A313A58C89C8DBD = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConnectorWalkthrough.swift";
 sourceTree = "<group>";
 };
-E3E4D7210073899F9729CEEE = {
+C5D32B8731A641FA08B317DE = {
 isa = "PBXBuildFile";
-fileRef = "C4FA98EC8374913F62E34FD5";
+fileRef = "8D43170D1A313A58C89C8DBD";
 };
-9B17C340CF47322376210456 = {
+EFD36479736250CD3DEDBCC5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Conversation.swift";
 sourceTree = "<group>";
 };
-8A7D0392BD2C4AD84CFA7197 = {
+A3BB0CB1CBFAEBBC34D627B4 = {
 isa = "PBXBuildFile";
-fileRef = "9B17C340CF47322376210456";
+fileRef = "EFD36479736250CD3DEDBCC5";
 };
-9D6F80C7482F7E2FE1D04F00 = {
+3185D202B8D06F16A906823C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ConversationConfiguration.swift";
 sourceTree = "<group>";
 };
-7E074F56E4D6FD9262C58D93 = {
+EBA9BFBB90BDED48D7D19160 = {
 isa = "PBXBuildFile";
-fileRef = "9D6F80C7482F7E2FE1D04F00";
+fileRef = "3185D202B8D06F16A906823C";
 };
-C917CE9628D47118CBD36D31 = {
+F55B5D772974E954E6B68176 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DailyReview.swift";
 sourceTree = "<group>";
 };
-8D8E140759390BF51A9F7CA2 = {
+A700893B662CD3AC09E1D064 = {
 isa = "PBXBuildFile";
-fileRef = "C917CE9628D47118CBD36D31";
+fileRef = "F55B5D772974E954E6B68176";
 };
-810AB023CA1F39CA02DC41B5 = {
+B24C4C174056B7AF2D35FA00 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DesktopCatalog.swift";
 sourceTree = "<group>";
 };
-D38AAFDB6D871D8F5D820BC2 = {
+07AAEBD6A32390AC9A5471CE = {
 isa = "PBXBuildFile";
-fileRef = "810AB023CA1F39CA02DC41B5";
+fileRef = "B24C4C174056B7AF2D35FA00";
 };
-F2698847DAED527E22C399BF = {
+71A76FF5F74DA404B41908EF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DesktopChannel.swift";
 sourceTree = "<group>";
 };
-FD62CBD29638B1E8F635C794 = {
+295C939E1C4B140429C0C7D1 = {
 isa = "PBXBuildFile";
-fileRef = "F2698847DAED527E22C399BF";
+fileRef = "71A76FF5F74DA404B41908EF";
 };
-B35FD310A3BB3DE9D059FB22 = {
+6C91DBF7A97BDE63FC600551 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DesktopObservation.swift";
 sourceTree = "<group>";
 };
-CD40D10B92144C1267DDC315 = {
+21E59E4734A1871B5555DD86 = {
 isa = "PBXBuildFile";
-fileRef = "B35FD310A3BB3DE9D059FB22";
+fileRef = "6C91DBF7A97BDE63FC600551";
 };
-13A86C59E06000B16D15E83B = {
+DD2327CA86E0A9EF868060B0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DocumentWindow.swift";
 sourceTree = "<group>";
 };
-80B2880DD2EA4D18F905741A = {
+44C3104637F537BC40D74C49 = {
 isa = "PBXBuildFile";
-fileRef = "13A86C59E06000B16D15E83B";
+fileRef = "DD2327CA86E0A9EF868060B0";
 };
-B8C496F30FB4738555E7D732 = {
+E269189BF28B76E0C83901A3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamArchive.swift";
 sourceTree = "<group>";
 };
-8D71388B249D8EA26AE2F9A9 = {
+F4F7DE232237B8F86D166E42 = {
 isa = "PBXBuildFile";
-fileRef = "B8C496F30FB4738555E7D732";
+fileRef = "E269189BF28B76E0C83901A3";
 };
-C4C788F43DAFDF132261C88B = {
+0672EB3E681E4A93D899A549 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamAttention.swift";
 sourceTree = "<group>";
 };
-5E1BF116D9854A625934F03C = {
+1D97B54CF966A73A9D3F3A13 = {
 isa = "PBXBuildFile";
-fileRef = "C4C788F43DAFDF132261C88B";
+fileRef = "0672EB3E681E4A93D899A549";
 };
-E79808994C9CC032D7D45C8E = {
+91A5930509606FA866DBCAFC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamAttentionView.swift";
 sourceTree = "<group>";
 };
-3D9771CA6830D5B394EF4261 = {
+FF2B5CF35E164350B29AD7D9 = {
 isa = "PBXBuildFile";
-fileRef = "E79808994C9CC032D7D45C8E";
+fileRef = "91A5930509606FA866DBCAFC";
 };
-BCF9C4034019DEE3722B3592 = {
+CF4C229205AF673769CFAFE1 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamComparison.swift";
 sourceTree = "<group>";
 };
-44089BF22ECCEBAAE6A24F93 = {
+2A7DF0787C3355125AF50FAA = {
 isa = "PBXBuildFile";
-fileRef = "BCF9C4034019DEE3722B3592";
+fileRef = "CF4C229205AF673769CFAFE1";
 };
-5C2EA3E83C935FACF919A0D0 = {
+E9A43EE11B4F54D795F379EF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamCompletion.swift";
 sourceTree = "<group>";
 };
-35D63D1E60D3530BF81983B8 = {
+59C5E6473296423910384F63 = {
 isa = "PBXBuildFile";
-fileRef = "5C2EA3E83C935FACF919A0D0";
+fileRef = "E9A43EE11B4F54D795F379EF";
 };
-154F3DBAB54D68DFF6BC4B6E = {
+4F02E89A1F1FDE3BF7F112BF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamCoverage.swift";
 sourceTree = "<group>";
 };
-B0421AD2BC074DC57ED9CFAD = {
+A8D29FBC62C4662C4A21B2CA = {
 isa = "PBXBuildFile";
-fileRef = "154F3DBAB54D68DFF6BC4B6E";
+fileRef = "4F02E89A1F1FDE3BF7F112BF";
 };
-C94A043FD2E8C90EBCEFD34D = {
+43E2D1FF709B8E5E47889CE0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamDeltaIndex.swift";
 sourceTree = "<group>";
 };
-79B4717CBA06273E017E3F39 = {
+3273538ADFB0BCCE1B9FBAA8 = {
 isa = "PBXBuildFile";
-fileRef = "C94A043FD2E8C90EBCEFD34D";
+fileRef = "43E2D1FF709B8E5E47889CE0";
 };
-07300ACCBA7882BE50DD222C = {
+CE32A40B581C5EB4D1D2E0CB = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamDesk.swift";
 sourceTree = "<group>";
 };
-D32781755C1E9260EC53A672 = {
+377330E09116EFB361ECD7AC = {
 isa = "PBXBuildFile";
-fileRef = "07300ACCBA7882BE50DD222C";
+fileRef = "CE32A40B581C5EB4D1D2E0CB";
 };
-BD5D8D721FD7F1FDA2C7AC7C = {
+FD2DF5741FD74765B52AAB09 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamGravity.swift";
 sourceTree = "<group>";
 };
-81E57904678567BB7483B918 = {
+85CFE2F6B145145CC1AD5263 = {
 isa = "PBXBuildFile";
-fileRef = "BD5D8D721FD7F1FDA2C7AC7C";
+fileRef = "FD2DF5741FD74765B52AAB09";
 };
-C4748EEA303C37C28BF94792 = {
+27B909F4BE5C236490E3EF2D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamHarness.swift";
 sourceTree = "<group>";
 };
-659177F09FE54EA7DEA463E1 = {
+2AFF2445E67EB5AAA52CFB18 = {
 isa = "PBXBuildFile";
-fileRef = "C4748EEA303C37C28BF94792";
+fileRef = "27B909F4BE5C236490E3EF2D";
 };
-7C21EE2F85453B18FE93A642 = {
+CFFFFE580989879A6175D6B3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamHistory.swift";
 sourceTree = "<group>";
 };
-D8BF941DFE2D326F6A05D0B2 = {
+A7F3A4A374107C805CD73947 = {
 isa = "PBXBuildFile";
-fileRef = "7C21EE2F85453B18FE93A642";
+fileRef = "CFFFFE580989879A6175D6B3";
 };
-6B1AE6002F0F35BF4E2D4132 = {
+068DC8D4354F54B9FFA4BA40 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamInputs.swift";
 sourceTree = "<group>";
 };
-CAD6B76C71E5966CF981A383 = {
+14742350028F8DFA9F2F83CD = {
 isa = "PBXBuildFile";
-fileRef = "6B1AE6002F0F35BF4E2D4132";
+fileRef = "068DC8D4354F54B9FFA4BA40";
 };
-46D1388793DFACFBBE84068D = {
+BA4C83C37089B0B3E9051A35 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamIntervalPicker.swift";
 sourceTree = "<group>";
 };
-82627B782998C5C9C4502E74 = {
+934A0C98E0A68AE170027EED = {
 isa = "PBXBuildFile";
-fileRef = "46D1388793DFACFBBE84068D";
+fileRef = "BA4C83C37089B0B3E9051A35";
 };
-CBFA87B5919A8DD994B806BC = {
+5E7E60DC1B3B43D8D9E1FA0F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamManifest.swift";
 sourceTree = "<group>";
 };
-45D13ADA65EE92F2E8F6FEF5 = {
+682ED5CD4694AAEFC5FF427D = {
 isa = "PBXBuildFile";
-fileRef = "CBFA87B5919A8DD994B806BC";
+fileRef = "5E7E60DC1B3B43D8D9E1FA0F";
 };
-AFE1C739095653BF0E33503C = {
+11D986BB274D71D1DF0984CA = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamNotifications.swift";
 sourceTree = "<group>";
 };
-6AA074181CEB52E4362D4AB7 = {
+51277F9B7E89B1686CEBF05F = {
 isa = "PBXBuildFile";
-fileRef = "AFE1C739095653BF0E33503C";
+fileRef = "11D986BB274D71D1DF0984CA";
 };
-3DB4CE292A6A5CEEB5828EDE = {
+89BF86C190D8C708F4322DAA = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamOnboarding.swift";
 sourceTree = "<group>";
 };
-DE30D8764AEF47D08AD69322 = {
+7664F0E93A6D5F9567E1F1FE = {
 isa = "PBXBuildFile";
-fileRef = "3DB4CE292A6A5CEEB5828EDE";
+fileRef = "89BF86C190D8C708F4322DAA";
 };
-1764DA328BABB2F2D4C8309B = {
+A696380159BAE00B4E3C9327 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamOverview.swift";
 sourceTree = "<group>";
 };
-18918DA73531291A393B0A95 = {
+E2BF83044F65989DFA83D546 = {
 isa = "PBXBuildFile";
-fileRef = "1764DA328BABB2F2D4C8309B";
+fileRef = "A696380159BAE00B4E3C9327";
 };
-0E9586E467F3DEC52DF75630 = {
+5AF949979281E96147249B7F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamPass.swift";
 sourceTree = "<group>";
 };
-7705D6453B2FED8E3EEF68F7 = {
+63EF831F6694951D529C0A45 = {
 isa = "PBXBuildFile";
-fileRef = "0E9586E467F3DEC52DF75630";
+fileRef = "5AF949979281E96147249B7F";
 };
-8F3DC34B7BA71F9F41445BBF = {
+6A48ABD5CA6C12A208809D69 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamProvenance.swift";
 sourceTree = "<group>";
 };
-EFEADF48A8E0158F08A6E499 = {
+72EE12514F1CE73BA36F45D5 = {
 isa = "PBXBuildFile";
-fileRef = "8F3DC34B7BA71F9F41445BBF";
+fileRef = "6A48ABD5CA6C12A208809D69";
 };
-5A3FA72F2F1553FC5D4CA1C0 = {
+3070C493B70426C29FE7F35C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamRecovery.swift";
 sourceTree = "<group>";
 };
-9AC99D32782DD336868F0AEB = {
+2678D035C1DFC92FC876AF08 = {
 isa = "PBXBuildFile";
-fileRef = "5A3FA72F2F1553FC5D4CA1C0";
+fileRef = "3070C493B70426C29FE7F35C";
 };
-9D78D4F748850B646F899E97 = {
+8CF68DE0481D909B4C917C2A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamRemoteCodexInputs.swift";
 sourceTree = "<group>";
 };
-CC34938127ACD98BB41AECE9 = {
+10EBEA1C2774B50B0718335A = {
 isa = "PBXBuildFile";
-fileRef = "9D78D4F748850B646F899E97";
+fileRef = "8CF68DE0481D909B4C917C2A";
 };
-FBE1772558188B6D2E9B5FC6 = {
+5F3E27B94486E3D8F7477FB5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamReview.swift";
 sourceTree = "<group>";
 };
-248497CA462E49E2187DE099 = {
+58AEB8BE6188EFE03A29D93D = {
 isa = "PBXBuildFile";
-fileRef = "FBE1772558188B6D2E9B5FC6";
+fileRef = "5F3E27B94486E3D8F7477FB5";
 };
-8F470F394C93B960C9231D36 = {
+69F0085C1A4DABED62EDB5A2 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamRuntime.swift";
 sourceTree = "<group>";
 };
-CEEADB8256E14A6E62D5755C = {
+6F506F9A96B774C8D92DF85B = {
 isa = "PBXBuildFile";
-fileRef = "8F470F394C93B960C9231D36";
+fileRef = "69F0085C1A4DABED62EDB5A2";
 };
-9CB05E32D17C3B8D4E7066A0 = {
+B9DD46DD4948B4C8D868C511 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamSchedule2.swift";
 sourceTree = "<group>";
 };
-248F3D1E3E00CB6F13285B38 = {
+5BA250FDEB99F0DE3F316385 = {
 isa = "PBXBuildFile";
-fileRef = "9CB05E32D17C3B8D4E7066A0";
+fileRef = "B9DD46DD4948B4C8D868C511";
 };
-23304C148EB93CF18F559B97 = {
+499EE271FE05EE538B5E726F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamSetup.swift";
 sourceTree = "<group>";
 };
-D487119B82DAB838AF7F57AF = {
+5BDD699F19A69F8353A5A3C5 = {
 isa = "PBXBuildFile";
-fileRef = "23304C148EB93CF18F559B97";
+fileRef = "499EE271FE05EE538B5E726F";
 };
-C87E2BCCE9C7228632614693 = {
+B8E23A14EFE63E20B8F69315 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamSync.swift";
 sourceTree = "<group>";
 };
-C1F94D7534FD78AB76361D3D = {
+D3462A9B5DC6308D65A3959C = {
 isa = "PBXBuildFile";
-fileRef = "C87E2BCCE9C7228632614693";
+fileRef = "B8E23A14EFE63E20B8F69315";
 };
-24F53E450195ABF2A9BFD438 = {
+D91D35C173F5A1C1056B1F29 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamTimeline.swift";
 sourceTree = "<group>";
 };
-5F147B45AEBB0717B215C228 = {
+345C5ED0D342400B247F90D9 = {
 isa = "PBXBuildFile";
-fileRef = "24F53E450195ABF2A9BFD438";
+fileRef = "D91D35C173F5A1C1056B1F29";
 };
-94B8D838465567E5F0140791 = {
+A319EAADB17E9A2D15780D9D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamTransaction.swift";
 sourceTree = "<group>";
 };
-2021583F71A6020B6678D634 = {
+CBC49A96A0F256386F67093B = {
 isa = "PBXBuildFile";
-fileRef = "94B8D838465567E5F0140791";
+fileRef = "A319EAADB17E9A2D15780D9D";
 };
-153796DD11D8CF7DE4DDB3D7 = {
+C8A07A73C93064E3A7400D30 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamWelcomeHost.swift";
 sourceTree = "<group>";
 };
-0899A59C517FE37BEB189FCF = {
+34E343778D10347727A3BD43 = {
 isa = "PBXBuildFile";
-fileRef = "153796DD11D8CF7DE4DDB3D7";
+fileRef = "C8A07A73C93064E3A7400D30";
 };
-3B19D1E38F6AF3F0D0BEA1E9 = {
+FD0CD85A0FC91BFE0ABD26F6 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/DreamingEngine.swift";
 sourceTree = "<group>";
 };
-BFB76219A02126575A49B290 = {
+B5DA883BB7F780702DCBDD24 = {
 isa = "PBXBuildFile";
-fileRef = "3B19D1E38F6AF3F0D0BEA1E9";
+fileRef = "FD0CD85A0FC91BFE0ABD26F6";
 };
-E66A680BFAC08BFCE93655EB = {
+FB1A0330329A7163B664E958 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ExtraSourcePanel.swift";
 sourceTree = "<group>";
 };
-D4DB72C622AA733C6082AEE8 = {
+F708BD245D1DE9FFEAF6A519 = {
 isa = "PBXBuildFile";
-fileRef = "E66A680BFAC08BFCE93655EB";
+fileRef = "FB1A0330329A7163B664E958";
 };
-9358984F16CFC6AA434D040B = {
+96A934125CCFDD4FBECA7615 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ExtraSources.swift";
 sourceTree = "<group>";
 };
-775120BABCECE79D6F0198CC = {
+F5D7AAD16E0B9292E4B64735 = {
 isa = "PBXBuildFile";
-fileRef = "9358984F16CFC6AA434D040B";
+fileRef = "96A934125CCFDD4FBECA7615";
 };
-84F876D6924D74BEFF604624 = {
+45A8DC58E2C432B9A008849E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamBatches.swift";
 sourceTree = "<group>";
 };
-48642FEDDF68AAAD9E23B4BB = {
+11A92D2C71E527FC74ACD639 = {
 isa = "PBXBuildFile";
-fileRef = "84F876D6924D74BEFF604624";
+fileRef = "45A8DC58E2C432B9A008849E";
 };
-D0A7B0FD29522A99C6705185 = {
+298310778B994BA82054EEC3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamIndex.swift";
 sourceTree = "<group>";
 };
-0369B2FD45863004D5E78D73 = {
+861A88DF321294358658BFEE = {
 isa = "PBXBuildFile";
-fileRef = "D0A7B0FD29522A99C6705185";
+fileRef = "298310778B994BA82054EEC3";
 };
-58D7C7CB9D8AA997DAC90414 = {
+18DB0E74E674587E2C5C0E99 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamReviewPlan.swift";
 sourceTree = "<group>";
 };
-DEDCD37E17F1B567F913E8DB = {
+EF563C9B67E5308437ED06C3 = {
 isa = "PBXBuildFile";
-fileRef = "58D7C7CB9D8AA997DAC90414";
+fileRef = "18DB0E74E674587E2C5C0E99";
 };
-FC4CA3EADD91C31D8A9DFC25 = {
+9A268045D1F60D11ACFC0352 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamRound.swift";
 sourceTree = "<group>";
 };
-A81C105FB16A707E9548CE27 = {
+F325E756E3CD2E61EF4CBF87 = {
 isa = "PBXBuildFile";
-fileRef = "FC4CA3EADD91C31D8A9DFC25";
+fileRef = "9A268045D1F60D11ACFC0352";
 };
-2772D370F791EB4EEAB7EEF9 = {
+54F6511CCAD0ABAC3FF9A26B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamStaging.swift";
 sourceTree = "<group>";
 };
-117DA03069E7C2D79AD3F41E = {
+9B8A256AD189EC1F0AC67CC8 = {
 isa = "PBXBuildFile";
-fileRef = "2772D370F791EB4EEAB7EEF9";
+fileRef = "54F6511CCAD0ABAC3FF9A26B";
 };
-EF35E8C5A7A603872AF9651B = {
+FB0B890C5A515BD069A00881 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstDreamUI.swift";
 sourceTree = "<group>";
 };
-4FC6C48B0602598735568D03 = {
+9838E00CAF07E30295684DD3 = {
 isa = "PBXBuildFile";
-fileRef = "EF35E8C5A7A603872AF9651B";
+fileRef = "FB0B890C5A515BD069A00881";
 };
-A8A98F18490CA87AD2813854 = {
+10AED1BA58CBBFC951C4916D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FirstUseTour.swift";
 sourceTree = "<group>";
 };
-5C824BDA1E17C35E62E35CDA = {
+DB3451A2E24FA9495EA5C4B5 = {
 isa = "PBXBuildFile";
-fileRef = "A8A98F18490CA87AD2813854";
+fileRef = "10AED1BA58CBBFC951C4916D";
 };
-1DA52416496C38008509B934 = {
+8326BD3F24DFA76E4DC53DB4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/FrozenMemory.swift";
 sourceTree = "<group>";
 };
-480F1BC33F2B1EC9C2A0A9E0 = {
+A35849AED912614AF5D1BC8B = {
 isa = "PBXBuildFile";
-fileRef = "1DA52416496C38008509B934";
+fileRef = "8326BD3F24DFA76E4DC53DB4";
 };
-87828442158EF127E49F9568 = {
+7506797B38AEBB3007244C30 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/GitHubIdentity.swift";
 sourceTree = "<group>";
 };
-E5EB6ADBC0D69ED0D08D0EE9 = {
+AA5A8911AF7BA77D5BF6A877 = {
 isa = "PBXBuildFile";
-fileRef = "87828442158EF127E49F9568";
+fileRef = "7506797B38AEBB3007244C30";
 };
-2B3F1F698546AD60F1CBA135 = {
+52D2227EA3C4D953CCD14B8B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/HomeChat.swift";
 sourceTree = "<group>";
 };
-277BC3C1D08EC2244B7424AA = {
+8699775FECAA58725A7AE08B = {
 isa = "PBXBuildFile";
-fileRef = "2B3F1F698546AD60F1CBA135";
+fileRef = "52D2227EA3C4D953CCD14B8B";
 };
-002D0DCB4486CC876CEA05EA = {
+F3732E4321F3E73157A80CF0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/HomeCollaboration.swift";
 sourceTree = "<group>";
 };
-19F1157A1594E7FA886A15EA = {
+0C9B5C91BE910BFD67994EC2 = {
 isa = "PBXBuildFile";
-fileRef = "002D0DCB4486CC876CEA05EA";
+fileRef = "F3732E4321F3E73157A80CF0";
 };
-C0C34C8DFE2C809DFFE7DF7A = {
+97C699132BB67EDE59D44373 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/HomeSchedule.swift";
 sourceTree = "<group>";
 };
-64C641A516A522EE48716827 = {
+F05A2023415E3BFBB6B24EAA = {
 isa = "PBXBuildFile";
-fileRef = "C0C34C8DFE2C809DFFE7DF7A";
+fileRef = "97C699132BB67EDE59D44373";
 };
-48DF143737E3F602915A1A16 = {
+3A0267857DC3AF705214EB56 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/HomeTranscriptHost.swift";
 sourceTree = "<group>";
 };
-365B8EC6D991E9265E3A70AB = {
+31757DD473D6CC8DBD6CACCB = {
 isa = "PBXBuildFile";
-fileRef = "48DF143737E3F602915A1A16";
+fileRef = "3A0267857DC3AF705214EB56";
 };
-7B312B4CC3BD408B522EF333 = {
+9575F448444C143DE56C041E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/IMAPAccountForm.swift";
 sourceTree = "<group>";
 };
-FA5053245A74D7F897D3C130 = {
+008BF270392199A0836B698D = {
 isa = "PBXBuildFile";
-fileRef = "7B312B4CC3BD408B522EF333";
+fileRef = "9575F448444C143DE56C041E";
 };
-CE0BD78EC6E775005EFF5FBA = {
+B5CFF0498E2BF9392CE0E556 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ImportManual.swift";
 sourceTree = "<group>";
 };
-08BFCC53C829E46695EDD90B = {
+6B0D7497A9586B05B0694268 = {
 isa = "PBXBuildFile";
-fileRef = "CE0BD78EC6E775005EFF5FBA";
+fileRef = "B5CFF0498E2BF9392CE0E556";
 };
-593D4A080C78E2DA281527B2 = {
+8A29F534D9A147E664A40289 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/InlineMath.swift";
 sourceTree = "<group>";
 };
-B6FB450F83D716CDAA0C6C6D = {
+4663500B75067AF130E35B66 = {
 isa = "PBXBuildFile";
-fileRef = "593D4A080C78E2DA281527B2";
+fileRef = "8A29F534D9A147E664A40289";
 };
-21A4AC410FE78A7AEF69E53C = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotActivityConnector.swift";
-sourceTree = "<group>";
-};
-0090A7DD028AD2517B9E5544 = {
-isa = "PBXBuildFile";
-fileRef = "21A4AC410FE78A7AEF69E53C";
-};
-C19293C66D0A73F04E35C6A7 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotApp.swift";
-sourceTree = "<group>";
-};
-53400A6D45172F4EEADA9C5F = {
-isa = "PBXBuildFile";
-fileRef = "C19293C66D0A73F04E35C6A7";
-};
-A82B52E114B67FE4F9BB7CD6 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotHooks.swift";
-sourceTree = "<group>";
-};
-453903CFDD0AF4C5CA2C7643 = {
-isa = "PBXBuildFile";
-fileRef = "A82B52E114B67FE4F9BB7CD6";
-};
-F4019F858E564BC40CDD4482 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotLanguage.swift";
-sourceTree = "<group>";
-};
-D7701743C395203C9C762D83 = {
-isa = "PBXBuildFile";
-fileRef = "F4019F858E564BC40CDD4482";
-};
-1981B4728475AB0D3CDA922C = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotMCP.swift";
-sourceTree = "<group>";
-};
-BF221BFC774DEC060ED4327A = {
-isa = "PBXBuildFile";
-fileRef = "1981B4728475AB0D3CDA922C";
-};
-490CCAD5A7BF118998D002C5 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotNode.swift";
-sourceTree = "<group>";
-};
-C2AC2493E5723DCD7D0EC5C0 = {
-isa = "PBXBuildFile";
-fileRef = "490CCAD5A7BF118998D002C5";
-};
-81E49AF986381D81A108C527 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotRuntimeCLI.swift";
-sourceTree = "<group>";
-};
-DB996F23E468BB1E032AE0F1 = {
-isa = "PBXBuildFile";
-fileRef = "81E49AF986381D81A108C527";
-};
-281F04911FB44AA3E1A3A81E = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotStore.swift";
-sourceTree = "<group>";
-};
-8E37BB358F2A7E55E4CF6D27 = {
-isa = "PBXBuildFile";
-fileRef = "281F04911FB44AA3E1A3A81E";
-};
-49D7EE4FCE02A1086588C206 = {
-isa = "PBXFileReference";
-lastKnownFileType = "sourcecode.swift";
-path = "Oddot/OddotWatchSync.swift";
-sourceTree = "<group>";
-};
-C9B491BAF11C7B7DAE64F63F = {
-isa = "PBXBuildFile";
-fileRef = "49D7EE4FCE02A1086588C206";
-};
-CA281A5760C95B946D488365 = {
+03DA03F832C9FC33386D263A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/LocalConnector.swift";
 sourceTree = "<group>";
 };
-09760FF67ED623CB817BDBDF = {
+F49DE453BAFE1008F81FE01A = {
 isa = "PBXBuildFile";
-fileRef = "CA281A5760C95B946D488365";
+fileRef = "03DA03F832C9FC33386D263A";
 };
-9DABA0B50187BAB016B44EDD = {
+980532A767C5C4DF924DB49E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MediaIntegrity.swift";
 sourceTree = "<group>";
 };
-1900A510ED735EADB4688A67 = {
+D45E6E93D08EC590C5A1D974 = {
 isa = "PBXBuildFile";
-fileRef = "9DABA0B50187BAB016B44EDD";
+fileRef = "980532A767C5C4DF924DB49E";
 };
-C668BDE0ADD2F9BA64A9B8E8 = {
+7EAB6449B664EE5FAFF36E66 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryArt.swift";
 sourceTree = "<group>";
 };
-95A1BBCF921266EC96739701 = {
+F42435B10A3FD207E08C15F5 = {
 isa = "PBXBuildFile";
-fileRef = "C668BDE0ADD2F9BA64A9B8E8";
+fileRef = "7EAB6449B664EE5FAFF36E66";
 };
-8904826A261CA6003CE90036 = {
+C64B5268ACA396F01F8F7A3D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryChat.swift";
 sourceTree = "<group>";
 };
-8C55A76E5FC22065E278E5F5 = {
+7911077DD74414461ED9D5B4 = {
 isa = "PBXBuildFile";
-fileRef = "8904826A261CA6003CE90036";
+fileRef = "C64B5268ACA396F01F8F7A3D";
 };
-5245A0A844DC3F992813A271 = {
+2A1F90A8D69FCC9DE5D4B4FC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryClassification.swift";
 sourceTree = "<group>";
 };
-FADD14651147E4BF578D9573 = {
+4D465196C27322BA4DD146AB = {
 isa = "PBXBuildFile";
-fileRef = "5245A0A844DC3F992813A271";
+fileRef = "2A1F90A8D69FCC9DE5D4B4FC";
 };
-59ECC8573AC8FFEB3F497CF8 = {
+2C53602BC4CC7AE2FEDEC82E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryConsolidation.swift";
 sourceTree = "<group>";
 };
-958982D747FA1D16835E68CB = {
+FD802190D0CD471B528CCC75 = {
 isa = "PBXBuildFile";
-fileRef = "59ECC8573AC8FFEB3F497CF8";
+fileRef = "2C53602BC4CC7AE2FEDEC82E";
 };
-EC2C1F8644B4317132751A6C = {
+99BFA3935EB5CF6FBADA584D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryDetail.swift";
 sourceTree = "<group>";
 };
-7A7A2B9E7380C0B4B5F6A3CC = {
+6441033A4C27311F47802FF6 = {
 isa = "PBXBuildFile";
-fileRef = "EC2C1F8644B4317132751A6C";
+fileRef = "99BFA3935EB5CF6FBADA584D";
 };
-0A033CAC1E8359C1C5F01781 = {
+794409635FAB6DC75531F3A4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryReading.swift";
 sourceTree = "<group>";
 };
-1A61E853BB07EFE0FB13BC0E = {
+7AF45C7AE6A90C861F3DFA00 = {
 isa = "PBXBuildFile";
-fileRef = "0A033CAC1E8359C1C5F01781";
+fileRef = "794409635FAB6DC75531F3A4";
 };
-837405D3731F94DBB97276F0 = {
+0133274A022FA697521F2CD3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryStore.swift";
 sourceTree = "<group>";
 };
-2EB230C99C7AEC2532EDA462 = {
+8049D7D328CE032AFCCF2280 = {
 isa = "PBXBuildFile";
-fileRef = "837405D3731F94DBB97276F0";
+fileRef = "0133274A022FA697521F2CD3";
 };
-CA733440AD5B220B49973FB1 = {
+FB3E92831B1E17ACF92A74E8 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryTools.swift";
 sourceTree = "<group>";
 };
-0FC0835E15C71051E7FBB584 = {
+F2E630600B4A75A503396121 = {
 isa = "PBXBuildFile";
-fileRef = "CA733440AD5B220B49973FB1";
+fileRef = "FB3E92831B1E17ACF92A74E8";
 };
-F4BEE010C6DBB63589D78599 = {
+2304A287C962C418727C3BA3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryToolsDatabases.swift";
 sourceTree = "<group>";
 };
-EE98E8800656D727882CEDA7 = {
+C279C81A0D907F0BE2DE0249 = {
 isa = "PBXBuildFile";
-fileRef = "F4BEE010C6DBB63589D78599";
+fileRef = "2304A287C962C418727C3BA3";
 };
-07361384F8594F14E0CB123C = {
+D4118474122103FB53E24426 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryToolsDesktop.swift";
 sourceTree = "<group>";
 };
-893C981CDBC144090A0E9F44 = {
+19D05FA964BBDF5A32B5197E = {
 isa = "PBXBuildFile";
-fileRef = "07361384F8594F14E0CB123C";
+fileRef = "D4118474122103FB53E24426";
 };
-257CEFA4F64F7867BA2AD744 = {
+DC48F077EC07D696E71C0A12 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryTopicBoard.swift";
 sourceTree = "<group>";
 };
-D51075350EA08990651B151D = {
+F6FC97D66DAC2D5025B6059F = {
 isa = "PBXBuildFile";
-fileRef = "257CEFA4F64F7867BA2AD744";
+fileRef = "DC48F077EC07D696E71C0A12";
 };
-BFEAB9B0F02204CF4F214292 = {
+31C60A2D6B024F4962433DEC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MemoryViews.swift";
 sourceTree = "<group>";
 };
-D1DBFA3FB1581BB2304A2324 = {
+E5B10D262050EE8356DF446B = {
 isa = "PBXBuildFile";
-fileRef = "BFEAB9B0F02204CF4F214292";
+fileRef = "31C60A2D6B024F4962433DEC";
 };
-A8BFA67E662AC50493CBD772 = {
+A6DB55A1A86DDE5C890E8444 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MobileCrypto.swift";
 sourceTree = "<group>";
 };
-B5F70F439C0214325BB455B7 = {
+7208D0C911403D24E36F8046 = {
 isa = "PBXBuildFile";
-fileRef = "A8BFA67E662AC50493CBD772";
+fileRef = "A6DB55A1A86DDE5C890E8444";
 };
-A3D152711DC7F4E1B7440ACD = {
+30666E5423623D3DB108E7DB = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MobileGateway.swift";
 sourceTree = "<group>";
 };
-5B8649D8E0538660B2B4B0D3 = {
+88B9FE25F7340A119D71C47F = {
 isa = "PBXBuildFile";
-fileRef = "A3D152711DC7F4E1B7440ACD";
+fileRef = "30666E5423623D3DB108E7DB";
 };
-AC32021D5039610D54D163B3 = {
+E84771C17591C5F336C1F092 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MobilePairingStore.swift";
 sourceTree = "<group>";
 };
-0E8F37119168EA8B6DABD0A4 = {
+8435F97D639F91075997D12A = {
 isa = "PBXBuildFile";
-fileRef = "AC32021D5039610D54D163B3";
+fileRef = "E84771C17591C5F336C1F092";
 };
-9089CE3AAEE01DF3B8699EC6 = {
+287622BDD64B28A0606543EE = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MobileSettingsView.swift";
 sourceTree = "<group>";
 };
-0CA210E2CA82EB74946AC4E0 = {
+F1629D91C74E3C95F6C64534 = {
 isa = "PBXBuildFile";
-fileRef = "9089CE3AAEE01DF3B8699EC6";
+fileRef = "287622BDD64B28A0606543EE";
 };
-402D38FD3F7F4927DA176AD3 = {
+BD9A513E05234CF7938D8F07 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/MobileSyncCoordinator.swift";
 sourceTree = "<group>";
 };
-1A2EBC0DBEAC69940F606EE3 = {
+C27EAE6DB14CEC00B32C07FA = {
 isa = "PBXBuildFile";
-fileRef = "402D38FD3F7F4927DA176AD3";
+fileRef = "BD9A513E05234CF7938D8F07";
 };
-515467E886D401EAD11423E7 = {
+A558F4FE24DDE15E7CB8D256 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/NativeDestinations.swift";
 sourceTree = "<group>";
 };
-AB2038E34A987113B6D42496 = {
+7B00EF765587AC02E058F8A2 = {
 isa = "PBXBuildFile";
-fileRef = "515467E886D401EAD11423E7";
+fileRef = "A558F4FE24DDE15E7CB8D256";
 };
-FB53CDFC32164B7F5299911A = {
+BBF0643B29B3AE43DEBA8BAF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/NativeQuestionContinuation.swift";
 sourceTree = "<group>";
 };
-6CE5D090CF49AD8D48730738 = {
+1B5F68F48AD0ED7DE7812EB2 = {
 isa = "PBXBuildFile";
-fileRef = "FB53CDFC32164B7F5299911A";
+fileRef = "BBF0643B29B3AE43DEBA8BAF";
 };
-B48D6A3FE51D8E686C32BE71 = {
+665676BA0AB43D6783BE2E15 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotActivityConnector.swift";
+sourceTree = "<group>";
+};
+7D1C722395C884C0ECF9D277 = {
+isa = "PBXBuildFile";
+fileRef = "665676BA0AB43D6783BE2E15";
+};
+59021D51F6F398E8D65E86C0 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotApp.swift";
+sourceTree = "<group>";
+};
+AE903A63C20BAFAD5A4C981E = {
+isa = "PBXBuildFile";
+fileRef = "59021D51F6F398E8D65E86C0";
+};
+C0F72A2D4AA03BDB7225FF7E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotHooks.swift";
+sourceTree = "<group>";
+};
+DB59CB42C11DF68529BA683F = {
+isa = "PBXBuildFile";
+fileRef = "C0F72A2D4AA03BDB7225FF7E";
+};
+E09EB9908CE9BCDEB65451BD = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotLanguage.swift";
+sourceTree = "<group>";
+};
+565AFADAFBE759205B390662 = {
+isa = "PBXBuildFile";
+fileRef = "E09EB9908CE9BCDEB65451BD";
+};
+413156E4DA566DEF676B105E = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotMCP.swift";
+sourceTree = "<group>";
+};
+D051C483F7EF0D3015EF587F = {
+isa = "PBXBuildFile";
+fileRef = "413156E4DA566DEF676B105E";
+};
+A66DDDED3070397DA2A1E59C = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotNode.swift";
+sourceTree = "<group>";
+};
+1F2D72E4E8DEBFC3A0A8466F = {
+isa = "PBXBuildFile";
+fileRef = "A66DDDED3070397DA2A1E59C";
+};
+740E92EFB307084740568352 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotRuntimeCLI.swift";
+sourceTree = "<group>";
+};
+9385DE5C2AB385B40908D4F0 = {
+isa = "PBXBuildFile";
+fileRef = "740E92EFB307084740568352";
+};
+072F61791E0E3E0C260E2184 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotStore.swift";
+sourceTree = "<group>";
+};
+D023162E9FF3D40B68CF8C75 = {
+isa = "PBXBuildFile";
+fileRef = "072F61791E0E3E0C260E2184";
+};
+C67F7296948631197D275A77 = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/OddotWatchSync.swift";
+sourceTree = "<group>";
+};
+B49360FC57F0A6305E91480E = {
+isa = "PBXBuildFile";
+fileRef = "C67F7296948631197D275A77";
+};
+5FAC0C290C0102B461F2D562 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Orb.swift";
 sourceTree = "<group>";
 };
-63B836474915CFADDFB98A41 = {
+DE74C84BDB9490DEBCFCCED0 = {
 isa = "PBXBuildFile";
-fileRef = "B48D6A3FE51D8E686C32BE71";
+fileRef = "5FAC0C290C0102B461F2D562";
 };
-3DB538262B772C3F73BEC0BB = {
+B08AA98609FE67CFD1637C77 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/OrbitSurface.swift";
 sourceTree = "<group>";
 };
-418296CDE51C85B06709857E = {
+1832EF3E87F9A044ACCA2D66 = {
 isa = "PBXBuildFile";
-fileRef = "3DB538262B772C3F73BEC0BB";
+fileRef = "B08AA98609FE67CFD1637C77";
 };
-D26431226CBCC842FF178AB5 = {
+5FB50D9505736C3B36D2903D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PaneDrag.swift";
 sourceTree = "<group>";
 };
-5CFD4B2490BAD5D12500C14E = {
+98A00A9AB1A1937592CEEC6B = {
 isa = "PBXBuildFile";
-fileRef = "D26431226CBCC842FF178AB5";
+fileRef = "5FB50D9505736C3B36D2903D";
 };
-CACAA829EDCECD2B3F9BD733 = {
+C20195DEC781FC14DDB2E28F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PeerGroup.swift";
 sourceTree = "<group>";
 };
-D63E4A018DB46B1E6FAB5B25 = {
+E2EC933CE5147B56AFC82A2B = {
 isa = "PBXBuildFile";
-fileRef = "CACAA829EDCECD2B3F9BD733";
+fileRef = "C20195DEC781FC14DDB2E28F";
 };
-080A350113196523BD0E3451 = {
+0005EEEC3CDEA05AF92ACE9E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PeopleFlow.swift";
 sourceTree = "<group>";
 };
-2761BED48DBE31E30775CBFE = {
+88A5FC583CD169A5485E1695 = {
 isa = "PBXBuildFile";
-fileRef = "080A350113196523BD0E3451";
+fileRef = "0005EEEC3CDEA05AF92ACE9E";
 };
-65C3EC02C39CE2ED2009D0B8 = {
+C70D8765A448B5D90FA978FA = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PeopleImport.swift";
 sourceTree = "<group>";
 };
-01D312EAAE2030E717851A5A = {
+C5259761EA06BACCF8188BB2 = {
 isa = "PBXBuildFile";
-fileRef = "65C3EC02C39CE2ED2009D0B8";
+fileRef = "C70D8765A448B5D90FA978FA";
 };
-D79A2C0E58DFEBFE931960E4 = {
+DCEE8F92041F0CA4CEC4493C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PeopleMap.swift";
 sourceTree = "<group>";
 };
-F13D636CD1C1076EC6F52002 = {
+0776A3049A72B80A958387D1 = {
 isa = "PBXBuildFile";
-fileRef = "D79A2C0E58DFEBFE931960E4";
+fileRef = "DCEE8F92041F0CA4CEC4493C";
 };
-855D53772873875D8A055FE4 = {
+54E6D4DAE556130360D5CD3D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PeopleView.swift";
 sourceTree = "<group>";
 };
-6FA520A3B17AD727B59FF211 = {
+3F88A16AEFBE7149A41A72BD = {
 isa = "PBXBuildFile";
-fileRef = "855D53772873875D8A055FE4";
+fileRef = "54E6D4DAE556130360D5CD3D";
 };
-7F37F3E6FA05B0D7685E9648 = {
+9F076165B0AB7D207FBE02E9 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PersonPortrait.swift";
 sourceTree = "<group>";
 };
-ABBC1C46AF44EA6EABB71495 = {
+B1306BA5A691EEA4D0AAFD4A = {
 isa = "PBXBuildFile";
-fileRef = "7F37F3E6FA05B0D7685E9648";
+fileRef = "9F076165B0AB7D207FBE02E9";
 };
-DB62B41295AF4D5022011542 = {
+C5E43015D5310096AFA5C12A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Preferences.swift";
 sourceTree = "<group>";
 };
-750151ED1D823B9453C05B25 = {
+6AE7D94C301EADB42B09ABFB = {
 isa = "PBXBuildFile";
-fileRef = "DB62B41295AF4D5022011542";
+fileRef = "C5E43015D5310096AFA5C12A";
 };
-2300948D6215784906B3B453 = {
+7531FBF1664FBDFFDF5B93F7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/PreviousWeChatPackageIndex.swift";
 sourceTree = "<group>";
 };
-95DD7F310A339D4ACA8F4EE4 = {
+9206F6B3FC59BECDC34D3361 = {
 isa = "PBXBuildFile";
-fileRef = "2300948D6215784906B3B453";
+fileRef = "7531FBF1664FBDFFDF5B93F7";
 };
-89F1659BB04FC816813E6E66 = {
+F32E12D3D2E41014C74F324D = {
+isa = "PBXFileReference";
+lastKnownFileType = "sourcecode.swift";
+path = "Oddot/ProfileMigration.swift";
+sourceTree = "<group>";
+};
+8E2AE2EB048A0ED81B30A3A9 = {
+isa = "PBXBuildFile";
+fileRef = "F32E12D3D2E41014C74F324D";
+};
+296BEA89D85EE4B6816834B0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ProviderForms.swift";
 sourceTree = "<group>";
 };
-57375623E80BF1CCCA81DC28 = {
+6F8EFDCE9931DF0864A1B795 = {
 isa = "PBXBuildFile";
-fileRef = "89F1659BB04FC816813E6E66";
+fileRef = "296BEA89D85EE4B6816834B0";
 };
-579530371A120016947415D5 = {
+CB5AA8C9CD6CFD51F89FB788 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Rail.swift";
 sourceTree = "<group>";
 };
-4129D620E4E1F23D7F1ABF22 = {
+8A1894303901616B3EE0B248 = {
 isa = "PBXBuildFile";
-fileRef = "579530371A120016947415D5";
+fileRef = "CB5AA8C9CD6CFD51F89FB788";
 };
-942962AA4C45852C094F8CD3 = {
+146C68054FC95E9585BF1809 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RecordingFolders.swift";
 sourceTree = "<group>";
 };
-554A1C68E2F99B461BD35FD4 = {
+E5AAFE556995172A801E01E1 = {
 isa = "PBXBuildFile";
-fileRef = "942962AA4C45852C094F8CD3";
+fileRef = "146C68054FC95E9585BF1809";
 };
-D1BDE4094906E8C7A7684AF6 = {
+1620E428CC4044DB3B5F22F3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RecordingMedia.swift";
 sourceTree = "<group>";
 };
-E3B6DEFA3EE26F2BFC046F0F = {
+A24C53A89EBC522151F44608 = {
 isa = "PBXBuildFile";
-fileRef = "D1BDE4094906E8C7A7684AF6";
+fileRef = "1620E428CC4044DB3B5F22F3";
 };
-C3AA3BA9C609F8450456111B = {
+33781F72EAA877F7EC5712C9 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RecordingMemory.swift";
 sourceTree = "<group>";
 };
-065BE151B940DCA18773E9EC = {
+AD5022E8DAF4A7264E901203 = {
 isa = "PBXBuildFile";
-fileRef = "C3AA3BA9C609F8450456111B";
+fileRef = "33781F72EAA877F7EC5712C9";
 };
-D0EBE8D550323CFCD1C6B8A4 = {
+D6EC09FF2FB5331D68AE0DC3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RecordingSync.swift";
 sourceTree = "<group>";
 };
-669EE2A61C075299CFDF6812 = {
+462BA567ED3588BA093180AD = {
 isa = "PBXBuildFile";
-fileRef = "D0EBE8D550323CFCD1C6B8A4";
+fileRef = "D6EC09FF2FB5331D68AE0DC3";
 };
-DF1D4D4FAA2101DA001561BE = {
+2C97E256494C947DB1295D17 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ReleaseFeed.swift";
 sourceTree = "<group>";
 };
-F1C5DF7442320D734999CFFB = {
+DF640ACCE1FDDA49852D697A = {
 isa = "PBXBuildFile";
-fileRef = "DF1D4D4FAA2101DA001561BE";
+fileRef = "2C97E256494C947DB1295D17";
 };
-AE7D35B37BE56F8B7FFAA7D9 = {
+EDAC3D6BFFE7B0219BC1CC8C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RemoteCodexPanel.swift";
 sourceTree = "<group>";
 };
-FB3735AB434A07AB3B260969 = {
+E621E33CA667C9009A31FE64 = {
 isa = "PBXBuildFile";
-fileRef = "AE7D35B37BE56F8B7FFAA7D9";
+fileRef = "EDAC3D6BFFE7B0219BC1CC8C";
 };
-8F93E6F19CDBE3B49C30BDEF = {
+F7E6BA443916B777DEE3D7E6 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RemoteHostStore.swift";
 sourceTree = "<group>";
 };
-C143D932B113DB49FDE2AD9A = {
+7FFA927C973C80C71F8ED7CC = {
 isa = "PBXBuildFile";
-fileRef = "8F93E6F19CDBE3B49C30BDEF";
+fileRef = "F7E6BA443916B777DEE3D7E6";
 };
-36CF6C8289ECE9C24D7D02A7 = {
+E960286E5BDAFE0A95EF0500 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RemoteMediaProxy.swift";
 sourceTree = "<group>";
 };
-60FBF6769FF3525519779EBD = {
+B7B606EF5E780C2C649E7F27 = {
 isa = "PBXBuildFile";
-fileRef = "36CF6C8289ECE9C24D7D02A7";
+fileRef = "E960286E5BDAFE0A95EF0500";
 };
-6246BF3EE920938C5B57C5E3 = {
+7EAAE8AD9207C19BD3848D5D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RemoteRuntimeClient.swift";
 sourceTree = "<group>";
 };
-FDE25418255FBC4B11A5FA58 = {
+A69770257BDF3BAAA14694D2 = {
 isa = "PBXBuildFile";
-fileRef = "6246BF3EE920938C5B57C5E3";
+fileRef = "7EAAE8AD9207C19BD3848D5D";
 };
-737F07A09C020B9D6B3C54D4 = {
+94E060F7F15ADA66EA20E7DF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/RemoteSettingsView.swift";
 sourceTree = "<group>";
 };
-351BFFC63803BC2B33EE2582 = {
+8CA9C701CD961836DE5D63F8 = {
 isa = "PBXBuildFile";
-fileRef = "737F07A09C020B9D6B3C54D4";
+fileRef = "94E060F7F15ADA66EA20E7DF";
 };
-EFB05AF0CD7C6E6BB9A7C4AC = {
+ABDB5EDBCE1821A2F2FE3B56 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ReplyNotifications.swift";
 sourceTree = "<group>";
 };
-39A52199FAC446490D4A803B = {
+667DF6404A0FBC826E0236B9 = {
 isa = "PBXBuildFile";
-fileRef = "EFB05AF0CD7C6E6BB9A7C4AC";
+fileRef = "ABDB5EDBCE1821A2F2FE3B56";
 };
-0425C1BDD7390B7080EE2FA2 = {
+57E7901037B15ACFAF76B628 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ReviewActivity.swift";
 sourceTree = "<group>";
 };
-DB108D4152FBE52DEA909447 = {
+A5BD148B7205156EB996DC4D = {
 isa = "PBXBuildFile";
-fileRef = "0425C1BDD7390B7080EE2FA2";
+fileRef = "57E7901037B15ACFAF76B628";
 };
-28BF0FEFC237150B10CF9015 = {
+AD7A4FBB5C13D4613F3FBB16 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ReviewSources.swift";
 sourceTree = "<group>";
 };
-E32A64B2EB0751A62039DEF2 = {
+44328DAD6212964BDA1E7AFB = {
 isa = "PBXBuildFile";
-fileRef = "28BF0FEFC237150B10CF9015";
+fileRef = "AD7A4FBB5C13D4613F3FBB16";
 };
-DA17BFEC35D15F4C7EA51B77 = {
+F6BF848CAE444AEAB1048873 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SamplePortrait.swift";
 sourceTree = "<group>";
 };
-3A839D1157FEB996632C14A6 = {
+FFD5BD4E77080E8BB2935C4C = {
 isa = "PBXBuildFile";
-fileRef = "DA17BFEC35D15F4C7EA51B77";
+fileRef = "F6BF848CAE444AEAB1048873";
 };
-561BBDD3F98FBD97C3CD7DBF = {
+42441D27DA98BA3B1298FF7E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SharedDirectory.swift";
 sourceTree = "<group>";
 };
-132E900F1456C60A34504816 = {
+6162143DB995A4CBDA4F19E1 = {
 isa = "PBXBuildFile";
-fileRef = "561BBDD3F98FBD97C3CD7DBF";
+fileRef = "42441D27DA98BA3B1298FF7E";
 };
-DE2E45514A0549DA2263FE91 = {
+B28CFF840DE05B6808C9110B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SharedWorkspacePanel.swift";
 sourceTree = "<group>";
 };
-79B8EEB4CD4AE686A17A9A9A = {
+4A1EA34BE1DC85291A316BB7 = {
 isa = "PBXBuildFile";
-fileRef = "DE2E45514A0549DA2263FE91";
+fileRef = "B28CFF840DE05B6808C9110B";
 };
-2C98BDA6CB878637BC401852 = {
+6EB7F8192D9635650DA892B2 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SharingGuide.swift";
 sourceTree = "<group>";
 };
-65D91B02B50CF74F85F9FE85 = {
+EEE459B61203CD351B39AF54 = {
 isa = "PBXBuildFile";
-fileRef = "2C98BDA6CB878637BC401852";
+fileRef = "6EB7F8192D9635650DA892B2";
 };
-68C8612F4CFC68B99165399A = {
+70A651AF70CE2BA01AC22B95 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SheetDesign.swift";
 sourceTree = "<group>";
 };
-CB8CBC16E55228BAD09F0444 = {
+1384CDBF65B21FA1C4AFE750 = {
 isa = "PBXBuildFile";
-fileRef = "68C8612F4CFC68B99165399A";
+fileRef = "70A651AF70CE2BA01AC22B95";
 };
-382087E533F0DAEFA395A6A5 = {
+338AA333C2A25B44DD313304 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/Sidebar.swift";
 sourceTree = "<group>";
 };
-3E77CDD07E44E7C555D70FBB = {
+A645C0204EAA5FA5EA65A3E9 = {
 isa = "PBXBuildFile";
-fileRef = "382087E533F0DAEFA395A6A5";
+fileRef = "338AA333C2A25B44DD313304";
 };
-E3C84F15241B5C51A910E9C7 = {
+5F352A4465EC00B848A65496 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SourceDigests.swift";
 sourceTree = "<group>";
 };
-8BC583576D17E12637CACEC0 = {
+A8C95E24108FAE3441B44682 = {
 isa = "PBXBuildFile";
-fileRef = "E3C84F15241B5C51A910E9C7";
+fileRef = "5F352A4465EC00B848A65496";
 };
-B0862BFD07C8212C07F00484 = {
+31333DE7A5BC3C7C359D5660 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/StreamingMarkdown.swift";
 sourceTree = "<group>";
 };
-8A264BC763C99BE2C073B214 = {
+849174E5E22A6C3E206D1167 = {
 isa = "PBXBuildFile";
-fileRef = "B0862BFD07C8212C07F00484";
+fileRef = "31333DE7A5BC3C7C359D5660";
 };
-5A563F411B5BC7AC5A81C7FD = {
+A49CA51F88824C0B5D825A24 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/SystemPermissions.swift";
 sourceTree = "<group>";
 };
-19F1A3964EC3E91B9CA1439E = {
+F473F7E7D6CEBF62253DEE82 = {
 isa = "PBXBuildFile";
-fileRef = "5A563F411B5BC7AC5A81C7FD";
+fileRef = "A49CA51F88824C0B5D825A24";
 };
-EEC531DBC5F1A5BF8D034A26 = {
+DFF6343A5714F4F12A15C379 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TaskHierarchy.swift";
 sourceTree = "<group>";
 };
-88DDC90A83709BF4AFAC076B = {
+5E16C70AE5A2CA5913D0AFDB = {
 isa = "PBXBuildFile";
-fileRef = "EEC531DBC5F1A5BF8D034A26";
+fileRef = "DFF6343A5714F4F12A15C379";
 };
-19DBF6E2095FAA19DCC94AA9 = {
+C4B610037BFDCC6B6F3AE2C0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TaskSync.swift";
 sourceTree = "<group>";
 };
-6C56A71B9B6D941CDE1D90F3 = {
+B293A9D1929E19FA202EC58E = {
 isa = "PBXBuildFile";
-fileRef = "19DBF6E2095FAA19DCC94AA9";
+fileRef = "C4B610037BFDCC6B6F3AE2C0";
 };
-76A1DF1748C13BCD193D8DF4 = {
+ABEC983C7B0EDBBC1BD88112 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoChat.swift";
 sourceTree = "<group>";
 };
-4E042C13CAB4685DE7CE1C85 = {
+F01F58CDF413E3EB9B608493 = {
 isa = "PBXBuildFile";
-fileRef = "76A1DF1748C13BCD193D8DF4";
+fileRef = "ABEC983C7B0EDBBC1BD88112";
 };
-167E8D210B4FCCF51894F879 = {
+D10172E0D9C34563FE963481 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoDesk.swift";
 sourceTree = "<group>";
 };
-E38092C520F62C5697AB79B5 = {
+222EE534CCBEB24B4DBDD73E = {
 isa = "PBXBuildFile";
-fileRef = "167E8D210B4FCCF51894F879";
+fileRef = "D10172E0D9C34563FE963481";
 };
-C1CB73C50827CEA2D17B5A25 = {
+FF962D46690AD0AA1685FEAF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoDiscovery.swift";
 sourceTree = "<group>";
 };
-0AF4B49FDAB2BABC44729BFD = {
+2C2045583A521BB2F9EC3CD6 = {
 isa = "PBXBuildFile";
-fileRef = "C1CB73C50827CEA2D17B5A25";
+fileRef = "FF962D46690AD0AA1685FEAF";
 };
-92708F6F696B0A48DAC57A78 = {
+8492BEEFAC9B89CB649C9B61 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoInputs.swift";
 sourceTree = "<group>";
 };
-2164AE1B49F4BCB0C83CA929 = {
+EC991F2AA3597C014806F3EA = {
 isa = "PBXBuildFile";
-fileRef = "92708F6F696B0A48DAC57A78";
+fileRef = "8492BEEFAC9B89CB649C9B61";
 };
-DC9F4B65F8357B97D55F5C3C = {
+39C913434C9E0B30082A95AF = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoOrigins.swift";
 sourceTree = "<group>";
 };
-71BE0DFBB380E6D391C5A7B8 = {
+D34F0B38DEED4999EA26ADFC = {
 isa = "PBXBuildFile";
-fileRef = "DC9F4B65F8357B97D55F5C3C";
+fileRef = "39C913434C9E0B30082A95AF";
 };
-088AA3AF8367703E6DA7ECDB = {
+980AD91B83E14DBF50BC328B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TodoSchedules.swift";
 sourceTree = "<group>";
 };
-02180C2E8E439D28CCDCA609 = {
+BEA6C0C99FF2E6F270C3D635 = {
 isa = "PBXBuildFile";
-fileRef = "088AA3AF8367703E6DA7ECDB";
+fileRef = "980AD91B83E14DBF50BC328B";
 };
-54A7278F3E9B14B7640330D1 = {
+5AB1FB17CA362376965316B5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/ToolPresentation.swift";
 sourceTree = "<group>";
 };
-D820676F7AB406BD4C918F8E = {
+987F3B07FCB91A16BD31B6D3 = {
 isa = "PBXBuildFile";
-fileRef = "54A7278F3E9B14B7640330D1";
+fileRef = "5AB1FB17CA362376965316B5";
 };
-ED38CE6ED9401A35ADF8BC6F = {
+3A62A77FDC1DB948F3F487E7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TranscriptActions.swift";
 sourceTree = "<group>";
 };
-0195C26DE389BB25AB99250B = {
+6FE1C5221BFD55166A29DD11 = {
 isa = "PBXBuildFile";
-fileRef = "ED38CE6ED9401A35ADF8BC6F";
+fileRef = "3A62A77FDC1DB948F3F487E7";
 };
-A7BB7AD6B4CEC1FC0A0BDFAB = {
+DE6764EBDFE1EDC2D0449CD9 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TranscriptFind.swift";
 sourceTree = "<group>";
 };
-01E19F6E6DD37E99FB199D65 = {
+26D0D40837278C282BF9B16A = {
 isa = "PBXBuildFile";
-fileRef = "A7BB7AD6B4CEC1FC0A0BDFAB";
+fileRef = "DE6764EBDFE1EDC2D0449CD9";
 };
-7ED1A0F19233BAE2A38BCA56 = {
+D398D6E92618B8AAE0F156CC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TranscriptViews.swift";
 sourceTree = "<group>";
 };
-C69B566151815C0336A1D6F3 = {
+18C6524EA084662719FFED10 = {
 isa = "PBXBuildFile";
-fileRef = "7ED1A0F19233BAE2A38BCA56";
+fileRef = "D398D6E92618B8AAE0F156CC";
 };
-5DCB5BC5E35AD908EDBDE27F = {
+134DDE2829C1B8192A847E07 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/TranscriptWindow.swift";
 sourceTree = "<group>";
 };
-D2D386F3C6F9018FE1770706 = {
+5D4C21347D7C68A6CE71749A = {
 isa = "PBXBuildFile";
-fileRef = "5DCB5BC5E35AD908EDBDE27F";
+fileRef = "134DDE2829C1B8192A847E07";
 };
-D44143698BFE708FDBE54631 = {
+89B3F06EA9EA5D662C894CC2 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/UpdateCloud.swift";
 sourceTree = "<group>";
 };
-8139F371D1A7976909653A17 = {
+E6163626284F0025AC80C700 = {
 isa = "PBXBuildFile";
-fileRef = "D44143698BFE708FDBE54631";
+fileRef = "89B3F06EA9EA5D662C894CC2";
 };
-41305BCA09C3127DF04F13FC = {
+915D055658BD87B07FE5A7D7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/UpdateControls.swift";
 sourceTree = "<group>";
 };
-2921168B75AB500BD82D05ED = {
+36DECCA66131D6FC8A07A39C = {
 isa = "PBXBuildFile";
-fileRef = "41305BCA09C3127DF04F13FC";
+fileRef = "915D055658BD87B07FE5A7D7";
 };
-6BA83078A1DF1E30179A7879 = {
+136DDBE59999A29CE2953914 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/VoiceAudioEngine.swift";
 sourceTree = "<group>";
 };
-5AC35D15BF287D1CA4BE5FFE = {
+C6B970EF0013412EB903C443 = {
 isa = "PBXBuildFile";
-fileRef = "6BA83078A1DF1E30179A7879";
+fileRef = "136DDBE59999A29CE2953914";
 };
-0216C6D725C405FD9EB0F8CA = {
+FCA1D13E6E05B93E3CBC500D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/VoiceBarView.swift";
 sourceTree = "<group>";
 };
-22CEBAA91227B85FE6C0A333 = {
+39ADB80576EFA7FC9182C24E = {
 isa = "PBXBuildFile";
-fileRef = "0216C6D725C405FD9EB0F8CA";
+fileRef = "FCA1D13E6E05B93E3CBC500D";
 };
-042587CFBE83157752D12CDE = {
+4895044EA5E507E345845202 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/VoiceSession.swift";
 sourceTree = "<group>";
 };
-F3AE1D919FE48CFB6882D988 = {
+E935A68D4572E7BD84FBD543 = {
 isa = "PBXBuildFile";
-fileRef = "042587CFBE83157752D12CDE";
+fileRef = "4895044EA5E507E345845202";
 };
-A96139159908C012CE3AF633 = {
+BFF9706E080DF981E3718AF4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/VoiceSettings.swift";
 sourceTree = "<group>";
 };
-6641727CF655078BBDCC2A66 = {
+911077637E3E9EAEB3072ADC = {
 isa = "PBXBuildFile";
-fileRef = "A96139159908C012CE3AF633";
+fileRef = "BFF9706E080DF981E3718AF4";
 };
-40ED90121E84F023F461C2E4 = {
+E37ADB894806D9081E2F93C5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/VoiceSettingsView.swift";
 sourceTree = "<group>";
 };
-7DF91D11E6A94E7C24E164BE = {
+EEC6773B051A628C0127765D = {
 isa = "PBXBuildFile";
-fileRef = "40ED90121E84F023F461C2E4";
+fileRef = "E37ADB894806D9081E2F93C5";
 };
-6D91C7764461293909CE4E0A = {
+D65751CDE5E6AF2E1F6F311C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeChatPackageIndex.swift";
 sourceTree = "<group>";
 };
-983700855B6E073DF567DA31 = {
+9EB46DAD1F6DAC14472FF971 = {
 isa = "PBXBuildFile";
-fileRef = "6D91C7764461293909CE4E0A";
+fileRef = "D65751CDE5E6AF2E1F6F311C";
 };
-D50AA0475A6BB2C29D45A16A = {
+1E7383B4EE8A8A48B5A8D905 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeChatRefresh.swift";
 sourceTree = "<group>";
 };
-23636FAE4235B0FCB09E5B3C = {
+5E0C1306D4D642220D707980 = {
 isa = "PBXBuildFile";
-fileRef = "D50AA0475A6BB2C29D45A16A";
+fileRef = "1E7383B4EE8A8A48B5A8D905";
 };
-55AC957C814640330386CAA4 = {
+2B7829BFD95D1D438521F12A = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeChatSearch.swift";
 sourceTree = "<group>";
 };
-639D5F37D1B61ACE8F8C168C = {
+C8E429D4D77D5DC272DD127C = {
 isa = "PBXBuildFile";
-fileRef = "55AC957C814640330386CAA4";
+fileRef = "2B7829BFD95D1D438521F12A";
 };
-ABB5D9C89A645F8DC72D4E59 = {
+F9788300E9E461801317294C = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeChatSnapshot.swift";
 sourceTree = "<group>";
 };
-22DF03E4ACC98972FA1CEBBF = {
+A14C12C0DE1B9F749CE32C0D = {
 isa = "PBXBuildFile";
-fileRef = "ABB5D9C89A645F8DC72D4E59";
+fileRef = "F9788300E9E461801317294C";
 };
-50C284F42269CD79AD0119E0 = {
+91BBD2FD13DD21EFEF992E23 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeComConnection.swift";
 sourceTree = "<group>";
 };
-162EE4DDFCEE9A93D9C0BC4C = {
+441C30323D54218631DC8BF1 = {
 isa = "PBXBuildFile";
-fileRef = "50C284F42269CD79AD0119E0";
+fileRef = "91BBD2FD13DD21EFEF992E23";
 };
-2FF723A878E348C071249FAC = {
+05082C5A486C55BAD7050782 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WeeklyReport.swift";
 sourceTree = "<group>";
 };
-E1746151DEF1E4B19D38DA86 = {
+C4667BF9DBA4D8F2A111D2F8 = {
 isa = "PBXBuildFile";
-fileRef = "2FF723A878E348C071249FAC";
+fileRef = "05082C5A486C55BAD7050782";
 };
-9B7E21936E35DB33FD5D47C8 = {
+4CFFAA94FA854D49A5B76E59 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkAccount.swift";
 sourceTree = "<group>";
 };
-E0ADAB67E89681278E92D109 = {
+644EA57A5F17C1D6664602BE = {
 isa = "PBXBuildFile";
-fileRef = "9B7E21936E35DB33FD5D47C8";
+fileRef = "4CFFAA94FA854D49A5B76E59";
 };
-3C2DABD01F46A315A1127F86 = {
+98491D137DBC0B4BBA6E114F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkBridge.swift";
 sourceTree = "<group>";
 };
-EEF7AC8CBEA3C563F0959714 = {
+6F43CE51A8BAA4E306B5C727 = {
 isa = "PBXBuildFile";
-fileRef = "3C2DABD01F46A315A1127F86";
+fileRef = "98491D137DBC0B4BBA6E114F";
 };
-847B3C2403BAE92D2F2A58F6 = {
+B52E334711869BCF12F9B22D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkChain.swift";
 sourceTree = "<group>";
 };
-716367D1A5673D81533290F1 = {
+62D4653713CA1511F8B3A88F = {
 isa = "PBXBuildFile";
-fileRef = "847B3C2403BAE92D2F2A58F6";
+fileRef = "B52E334711869BCF12F9B22D";
 };
-3945EA45CA15C86920889523 = {
+C2A125B42622572F00F48C28 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkCode.swift";
 sourceTree = "<group>";
 };
-AAB0FE69E2974E88116623E6 = {
+1F1B1DE599F9363CD8E0062E = {
 isa = "PBXBuildFile";
-fileRef = "3945EA45CA15C86920889523";
+fileRef = "C2A125B42622572F00F48C28";
 };
-3A8373C33240F462345CC82F = {
+4637F718D49B8F4D2C1158C7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkContent.swift";
 sourceTree = "<group>";
 };
-6A2CB95FE654B97AE14FC3DF = {
+E011D561F09F2CC4367DD135 = {
 isa = "PBXBuildFile";
-fileRef = "3A8373C33240F462345CC82F";
+fileRef = "4637F718D49B8F4D2C1158C7";
 };
-ADB697356ED900C511F46C3F = {
+1DAE44126DFDF2A2E6539199 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkDSH.swift";
 sourceTree = "<group>";
 };
-A5A10DD0B250F13497108021 = {
+D0A990A71344321785B40F6C = {
 isa = "PBXBuildFile";
-fileRef = "ADB697356ED900C511F46C3F";
+fileRef = "1DAE44126DFDF2A2E6539199";
 };
-E9E3997376902A8A56609DD4 = {
+C04C2F4AC6BD2485B0835707 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkDesktop.swift";
 sourceTree = "<group>";
 };
-7A5C1E1AF936A20F6DC06BBD = {
+2F2D48FFBE38D91F44BB11A7 = {
 isa = "PBXBuildFile";
-fileRef = "E9E3997376902A8A56609DD4";
+fileRef = "C04C2F4AC6BD2485B0835707";
 };
-B96BE1229659573512B56D57 = {
+8560D30EEF7810A8DBAC5FD3 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkDiscovery.swift";
 sourceTree = "<group>";
 };
-74FAFF5FD7BD10294EE7BDB8 = {
+D1833D50C066860336B698D2 = {
 isa = "PBXBuildFile";
-fileRef = "B96BE1229659573512B56D57";
+fileRef = "8560D30EEF7810A8DBAC5FD3";
 };
-15DCA497E3393B00A7D9AAB4 = {
+B2B0D8C431ACEFC7F15DFB5D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkDispatchViews.swift";
 sourceTree = "<group>";
 };
-00A92F9649ED3FE2B841D562 = {
+05A22C9AF62B823753E3299A = {
 isa = "PBXBuildFile";
-fileRef = "15DCA497E3393B00A7D9AAB4";
+fileRef = "B2B0D8C431ACEFC7F15DFB5D";
 };
-8C7F7635DBE32F6B9BE7357C = {
+CA75EEB0E150852DE7D50D2D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkEditor.swift";
 sourceTree = "<group>";
 };
-BF59E4999C281CAE7DBE59D7 = {
+C64D8D597CC81F7A61EB99DD = {
 isa = "PBXBuildFile";
-fileRef = "8C7F7635DBE32F6B9BE7357C";
+fileRef = "CA75EEB0E150852DE7D50D2D";
 };
-2E6F2792AFE47BF0B52DD3C9 = {
+8140AE1B20DE076EC9E6A176 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkFollowUps.swift";
 sourceTree = "<group>";
 };
-59969EECB5A554FB801379E3 = {
+4A05288C4417B3E300BEF747 = {
 isa = "PBXBuildFile";
-fileRef = "2E6F2792AFE47BF0B52DD3C9";
+fileRef = "8140AE1B20DE076EC9E6A176";
 };
-E8BDF6AA6B881B324A0C4DE4 = {
+1D2CA53C0086221850B71869 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkGoal.swift";
 sourceTree = "<group>";
 };
-756E182BF3CBFB33393169B6 = {
+61E62321437CB6B596E5F90E = {
 isa = "PBXBuildFile";
-fileRef = "E8BDF6AA6B881B324A0C4DE4";
+fileRef = "1D2CA53C0086221850B71869";
 };
-02C395AF021B741AAF06D255 = {
+504D72C017E75FCD991BED34 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkHistory.swift";
 sourceTree = "<group>";
 };
-8B5C48F5EEB4573D66B7E588 = {
+D08693DAF60B1069C06F6055 = {
 isa = "PBXBuildFile";
-fileRef = "02C395AF021B741AAF06D255";
+fileRef = "504D72C017E75FCD991BED34";
 };
-6A4A7E797689A20074B49A80 = {
+6DCF3B74BB775983E9BE3DA4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkJournal.swift";
 sourceTree = "<group>";
 };
-218ECE2205F850D389920E44 = {
+31849D00498704342A142774 = {
 isa = "PBXBuildFile";
-fileRef = "6A4A7E797689A20074B49A80";
+fileRef = "6DCF3B74BB775983E9BE3DA4";
 };
-335136C9FDBCDADA56B1A4D1 = {
+2B5A72101A60A7B24222D903 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkMarkdown.swift";
 sourceTree = "<group>";
 };
-95796A17AFC9A7B2C67448DF = {
+6A73898738896EBDC89CCDF3 = {
 isa = "PBXBuildFile";
-fileRef = "335136C9FDBCDADA56B1A4D1";
+fileRef = "2B5A72101A60A7B24222D903";
 };
-B4C54001CBB8CC12B2B72D54 = {
+DEEAF69917C1E7EB5AE9998D = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkMemory.swift";
 sourceTree = "<group>";
 };
-C31E87CEF67503AECAEAE327 = {
+66FC9D974B979B2CB7FAE3F0 = {
 isa = "PBXBuildFile";
-fileRef = "B4C54001CBB8CC12B2B72D54";
+fileRef = "DEEAF69917C1E7EB5AE9998D";
 };
-2ABDF868641E9222C215AEE5 = {
+5FCB50AFF7EA017F5AC93910 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkNetwork.swift";
 sourceTree = "<group>";
 };
-0A895E07A75D8CE0F0CA99C0 = {
+7D557308562C5030745F8EB8 = {
 isa = "PBXBuildFile";
-fileRef = "2ABDF868641E9222C215AEE5";
+fileRef = "5FCB50AFF7EA017F5AC93910";
 };
-66C9D579F469BCD6CAC3D0E4 = {
+F2DB41FF4DA653F66A159BEC = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkOptions.swift";
 sourceTree = "<group>";
 };
-FAEA1B86B689323A78877E54 = {
+6FF769D23A311FB2062BC4DF = {
 isa = "PBXBuildFile";
-fileRef = "66C9D579F469BCD6CAC3D0E4";
+fileRef = "F2DB41FF4DA653F66A159BEC";
 };
-42A677C5DFA1553F4F0480AB = {
+FE75CF19F759956F5543883E = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkPeerMCP.swift";
 sourceTree = "<group>";
 };
-C157EE260F0BEE1E31E9D2C7 = {
+5E74528D6765A094F7779B58 = {
 isa = "PBXBuildFile";
-fileRef = "42A677C5DFA1553F4F0480AB";
+fileRef = "FE75CF19F759956F5543883E";
 };
-DA385C910BD288A71BB5614F = {
+F3AE0943B45371D171B6CD8B = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkPreview.swift";
 sourceTree = "<group>";
 };
-7BFF072DBADB74593BB72B15 = {
+2C3E1D80559E8C5E0453A4B7 = {
 isa = "PBXBuildFile";
-fileRef = "DA385C910BD288A71BB5614F";
+fileRef = "F3AE0943B45371D171B6CD8B";
 };
-41CE7CA52540D24D024B5034 = {
+E382809AFB42363D1CD37069 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkRPC.swift";
 sourceTree = "<group>";
 };
-0B9D5BF4AD24B2FA305B8F64 = {
+7E48638C600D2C4122FC26A5 = {
 isa = "PBXBuildFile";
-fileRef = "41CE7CA52540D24D024B5034";
+fileRef = "E382809AFB42363D1CD37069";
 };
-922D75CA47A070CBC6E3A613 = {
+EBEED9B42D9E4ACB0C1D6382 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkReceiver.swift";
 sourceTree = "<group>";
 };
-7C69A166AFB509D74BD53EF4 = {
+1D11EC695551179D6FFBBAEB = {
 isa = "PBXBuildFile";
-fileRef = "922D75CA47A070CBC6E3A613";
+fileRef = "EBEED9B42D9E4ACB0C1D6382";
 };
-CB4D802983F56698C7047CAB = {
+6B76934739475C91D542C334 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkRecovery.swift";
 sourceTree = "<group>";
 };
-AD9EE7EBB92458772CC3AEF3 = {
+2AC26FFD3FD802D9F2886F71 = {
 isa = "PBXBuildFile";
-fileRef = "CB4D802983F56698C7047CAB";
+fileRef = "6B76934739475C91D542C334";
 };
-B6ADFA56127A5EFE7DD3840E = {
+0E4004CBCEB43383E4C9B0C5 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkRemoteBrowser.swift";
 sourceTree = "<group>";
 };
-10BD23FD1C3F9F692C3841B8 = {
+300E71D0B09DAAE3B514D92F = {
 isa = "PBXBuildFile";
-fileRef = "B6ADFA56127A5EFE7DD3840E";
+fileRef = "0E4004CBCEB43383E4C9B0C5";
 };
-75EA5BC7B487AFF691B88B52 = {
+6416F685DC64B9E2ECC73731 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkReply.swift";
 sourceTree = "<group>";
 };
-2F94BA8E4DB29151B108BA48 = {
+6D5BA89EF61457F6B63970C8 = {
 isa = "PBXBuildFile";
-fileRef = "75EA5BC7B487AFF691B88B52";
+fileRef = "6416F685DC64B9E2ECC73731";
 };
-6E5BCAE85C16CCB5E1A413FC = {
+58EE6DF422C273BF4D0A2AD0 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkSourceScope.swift";
 sourceTree = "<group>";
 };
-D134DF9688EC6EA85133097F = {
+5F947A72539B5E19C0EA0071 = {
 isa = "PBXBuildFile";
-fileRef = "6E5BCAE85C16CCB5E1A413FC";
+fileRef = "58EE6DF422C273BF4D0A2AD0";
 };
-1682B31B61DD7B5E9560EC21 = {
+397A7198AA7495790F3AFA57 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkSplit.swift";
 sourceTree = "<group>";
 };
-85573C947AEFB93B6403329F = {
+B0D8AA9B3C435F2AB57DAFAD = {
 isa = "PBXBuildFile";
-fileRef = "1682B31B61DD7B5E9560EC21";
+fileRef = "397A7198AA7495790F3AFA57";
 };
-ED7EA22CABA14C2E9188BD16 = {
+64A50596611F30CC5D64DE07 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkTeamPanel.swift";
 sourceTree = "<group>";
 };
-8A3D9E6B6C678E6BC0F70722 = {
+A9418E376124751F3EA5C16E = {
 isa = "PBXBuildFile";
-fileRef = "ED7EA22CABA14C2E9188BD16";
+fileRef = "64A50596611F30CC5D64DE07";
 };
-59EB63067D5F4482BFC57053 = {
+476A6165C6FB78D2FD61CC72 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkTeamViews.swift";
 sourceTree = "<group>";
 };
-1930D901BBF0AC706086A1DB = {
+DFD809F603A71C8536C97DCD = {
 isa = "PBXBuildFile";
-fileRef = "59EB63067D5F4482BFC57053";
+fileRef = "476A6165C6FB78D2FD61CC72";
 };
-61F6F0203AD94C58A6C55BEF = {
+9BD88779FF4F984081F2DFC4 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkTerminalPane.swift";
 sourceTree = "<group>";
 };
-BB866C870FAEC49401119C99 = {
+0D6F892D8A591B60116FAC38 = {
 isa = "PBXBuildFile";
-fileRef = "61F6F0203AD94C58A6C55BEF";
+fileRef = "9BD88779FF4F984081F2DFC4";
 };
-BA63580E4423E7DC704D9B95 = {
+8FDEF9F97B40247A5E65C07F = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkTimer.swift";
 sourceTree = "<group>";
 };
-586DD993ED4D4B46DE6DD32A = {
+0409EF5788CACB74362A90AC = {
 isa = "PBXBuildFile";
-fileRef = "BA63580E4423E7DC704D9B95";
+fileRef = "8FDEF9F97B40247A5E65C07F";
 };
-88FA6010C92A1C3E1881AD47 = {
+2FA32CA3D022B782CC2319A7 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkView.swift";
 sourceTree = "<group>";
 };
-ABFD744D5C2AB6C8FDDF17F5 = {
+3081793FB0C10B94CF6E7959 = {
 isa = "PBXBuildFile";
-fileRef = "88FA6010C92A1C3E1881AD47";
+fileRef = "2FA32CA3D022B782CC2319A7";
 };
-97884EC45776D6E9F09A1968 = {
+F4C9363AEAC999364BA50826 = {
 isa = "PBXFileReference";
 lastKnownFileType = "sourcecode.swift";
 path = "Oddot/WorkerQuestion.swift";
 sourceTree = "<group>";
 };
-B0E5D722D826CA464987B854 = {
+23BEAF3D9F3BF336EC52C4F0 = {
 isa = "PBXBuildFile";
-fileRef = "97884EC45776D6E9F09A1968";
+fileRef = "F4C9363AEAC999364BA50826";
 };
-F6097038414AAE97350F0CBF = {
+1D7FA98AA96CC7953A1ECB7B = {
 isa = "PBXGroup";
 name = "Oddot";
-children = ("62265DD61531D131D72048D1", "62F54F1B1DBB64C0737CBDBE", "2CF3E0F4116187ABEDA74A5E", "574A4A58A5FE2B82901A6658", "13FFCA426A6FDC178C288208", "7E413C08AEA24757091049F5", "DB461CA7200431B361C815A5", "280F41A6BFE04C47B2A22E8E", "A3ABF3E1F229B041855F44A9", "4ACCAE04F61963459EE07C7B", "0064D5788B7CDB6C563EE477", "03C54E10A79637589551E567", "3CB6022DE8D1E205BD2CD4FB", "7953093CD9FC611127FFA76C", "79193546C721439FECA389F3", "261D7050BC2757D0644740E4", "51C25F61EBF4CACC3D4F91F5", "4CDD2FBF4D646FBE40D0720A", "787F01DE506FDBF7646F109A", "1A66EFFE2BA6D209A7B3519A", "999F8763A66AD582E3B64656", "BDDFD4F5B3D87C45081AA11E", "B3CE46E491A68B3EB55EE422", "060FE115E89C4A5A8D4E6668", "A86A1329F095B31B7D1E802B", "C393F71F7FE78B510CDE4474", "E3C662DF228AF3C41571D6AE", "0A86FC189739A0EC0F3A5328", "975947C012EBE25AF893FF87", "B79242BF3E278068F1118752", "720BD1CB5DC2B840A646C6C6", "82493427CE949759B2FD35CF", "E9A6B44AA468D8BD119368AC", "40FAC1CAFE87D6D7B99D6C72", "57B6DD5095F082CF6356913D", "299821498E72E6303314106F", "5AB60B41B4A8ADEAFAB65726", "CCA146CF0F7609ED5E65BD00", "C4FA98EC8374913F62E34FD5", "9B17C340CF47322376210456", "9D6F80C7482F7E2FE1D04F00", "C917CE9628D47118CBD36D31", "810AB023CA1F39CA02DC41B5", "F2698847DAED527E22C399BF", "B35FD310A3BB3DE9D059FB22", "13A86C59E06000B16D15E83B", "B8C496F30FB4738555E7D732", "C4C788F43DAFDF132261C88B", "E79808994C9CC032D7D45C8E", "BCF9C4034019DEE3722B3592", "5C2EA3E83C935FACF919A0D0", "154F3DBAB54D68DFF6BC4B6E", "C94A043FD2E8C90EBCEFD34D", "07300ACCBA7882BE50DD222C", "BD5D8D721FD7F1FDA2C7AC7C", "C4748EEA303C37C28BF94792", "7C21EE2F85453B18FE93A642", "6B1AE6002F0F35BF4E2D4132", "46D1388793DFACFBBE84068D", "CBFA87B5919A8DD994B806BC", "AFE1C739095653BF0E33503C", "3DB4CE292A6A5CEEB5828EDE", "1764DA328BABB2F2D4C8309B", "0E9586E467F3DEC52DF75630", "8F3DC34B7BA71F9F41445BBF", "5A3FA72F2F1553FC5D4CA1C0", "9D78D4F748850B646F899E97", "FBE1772558188B6D2E9B5FC6", "8F470F394C93B960C9231D36", "9CB05E32D17C3B8D4E7066A0", "23304C148EB93CF18F559B97", "C87E2BCCE9C7228632614693", "24F53E450195ABF2A9BFD438", "94B8D838465567E5F0140791", "153796DD11D8CF7DE4DDB3D7", "3B19D1E38F6AF3F0D0BEA1E9", "E66A680BFAC08BFCE93655EB", "9358984F16CFC6AA434D040B", "84F876D6924D74BEFF604624", "D0A7B0FD29522A99C6705185", "58D7C7CB9D8AA997DAC90414", "FC4CA3EADD91C31D8A9DFC25", "2772D370F791EB4EEAB7EEF9", "EF35E8C5A7A603872AF9651B", "A8A98F18490CA87AD2813854", "1DA52416496C38008509B934", "87828442158EF127E49F9568", "2B3F1F698546AD60F1CBA135", "002D0DCB4486CC876CEA05EA", "C0C34C8DFE2C809DFFE7DF7A", "48DF143737E3F602915A1A16", "7B312B4CC3BD408B522EF333", "CE0BD78EC6E775005EFF5FBA", "593D4A080C78E2DA281527B2", "21A4AC410FE78A7AEF69E53C", "C19293C66D0A73F04E35C6A7", "A82B52E114B67FE4F9BB7CD6", "F4019F858E564BC40CDD4482", "1981B4728475AB0D3CDA922C", "490CCAD5A7BF118998D002C5", "81E49AF986381D81A108C527", "281F04911FB44AA3E1A3A81E", "49D7EE4FCE02A1086588C206", "CA281A5760C95B946D488365", "9DABA0B50187BAB016B44EDD", "C668BDE0ADD2F9BA64A9B8E8", "8904826A261CA6003CE90036", "5245A0A844DC3F992813A271", "59ECC8573AC8FFEB3F497CF8", "EC2C1F8644B4317132751A6C", "0A033CAC1E8359C1C5F01781", "837405D3731F94DBB97276F0", "CA733440AD5B220B49973FB1", "F4BEE010C6DBB63589D78599", "07361384F8594F14E0CB123C", "257CEFA4F64F7867BA2AD744", "BFEAB9B0F02204CF4F214292", "A8BFA67E662AC50493CBD772", "A3D152711DC7F4E1B7440ACD", "AC32021D5039610D54D163B3", "9089CE3AAEE01DF3B8699EC6", "402D38FD3F7F4927DA176AD3", "515467E886D401EAD11423E7", "FB53CDFC32164B7F5299911A", "B48D6A3FE51D8E686C32BE71", "3DB538262B772C3F73BEC0BB", "D26431226CBCC842FF178AB5", "CACAA829EDCECD2B3F9BD733", "080A350113196523BD0E3451", "65C3EC02C39CE2ED2009D0B8", "D79A2C0E58DFEBFE931960E4", "855D53772873875D8A055FE4", "7F37F3E6FA05B0D7685E9648", "DB62B41295AF4D5022011542", "2300948D6215784906B3B453", "89F1659BB04FC816813E6E66", "579530371A120016947415D5", "942962AA4C45852C094F8CD3", "D1BDE4094906E8C7A7684AF6", "C3AA3BA9C609F8450456111B", "D0EBE8D550323CFCD1C6B8A4", "DF1D4D4FAA2101DA001561BE", "AE7D35B37BE56F8B7FFAA7D9", "8F93E6F19CDBE3B49C30BDEF", "36CF6C8289ECE9C24D7D02A7", "6246BF3EE920938C5B57C5E3", "737F07A09C020B9D6B3C54D4", "EFB05AF0CD7C6E6BB9A7C4AC", "0425C1BDD7390B7080EE2FA2", "28BF0FEFC237150B10CF9015", "DA17BFEC35D15F4C7EA51B77", "561BBDD3F98FBD97C3CD7DBF", "DE2E45514A0549DA2263FE91", "2C98BDA6CB878637BC401852", "68C8612F4CFC68B99165399A", "382087E533F0DAEFA395A6A5", "E3C84F15241B5C51A910E9C7", "B0862BFD07C8212C07F00484", "5A563F411B5BC7AC5A81C7FD", "EEC531DBC5F1A5BF8D034A26", "19DBF6E2095FAA19DCC94AA9", "76A1DF1748C13BCD193D8DF4", "167E8D210B4FCCF51894F879", "C1CB73C50827CEA2D17B5A25", "92708F6F696B0A48DAC57A78", "DC9F4B65F8357B97D55F5C3C", "088AA3AF8367703E6DA7ECDB", "54A7278F3E9B14B7640330D1", "ED38CE6ED9401A35ADF8BC6F", "A7BB7AD6B4CEC1FC0A0BDFAB", "7ED1A0F19233BAE2A38BCA56", "5DCB5BC5E35AD908EDBDE27F", "D44143698BFE708FDBE54631", "41305BCA09C3127DF04F13FC", "6BA83078A1DF1E30179A7879", "0216C6D725C405FD9EB0F8CA", "042587CFBE83157752D12CDE", "A96139159908C012CE3AF633", "40ED90121E84F023F461C2E4", "6D91C7764461293909CE4E0A", "D50AA0475A6BB2C29D45A16A", "55AC957C814640330386CAA4", "ABB5D9C89A645F8DC72D4E59", "50C284F42269CD79AD0119E0", "2FF723A878E348C071249FAC", "9B7E21936E35DB33FD5D47C8", "3C2DABD01F46A315A1127F86", "847B3C2403BAE92D2F2A58F6", "3945EA45CA15C86920889523", "3A8373C33240F462345CC82F", "ADB697356ED900C511F46C3F", "E9E3997376902A8A56609DD4", "B96BE1229659573512B56D57", "15DCA497E3393B00A7D9AAB4", "8C7F7635DBE32F6B9BE7357C", "2E6F2792AFE47BF0B52DD3C9", "E8BDF6AA6B881B324A0C4DE4", "02C395AF021B741AAF06D255", "6A4A7E797689A20074B49A80", "335136C9FDBCDADA56B1A4D1", "B4C54001CBB8CC12B2B72D54", "2ABDF868641E9222C215AEE5", "66C9D579F469BCD6CAC3D0E4", "42A677C5DFA1553F4F0480AB", "DA385C910BD288A71BB5614F", "41CE7CA52540D24D024B5034", "922D75CA47A070CBC6E3A613", "CB4D802983F56698C7047CAB", "B6ADFA56127A5EFE7DD3840E", "75EA5BC7B487AFF691B88B52", "6E5BCAE85C16CCB5E1A413FC", "1682B31B61DD7B5E9560EC21", "ED7EA22CABA14C2E9188BD16", "59EB63067D5F4482BFC57053", "61F6F0203AD94C58A6C55BEF", "BA63580E4423E7DC704D9B95", "88FA6010C92A1C3E1881AD47", "97884EC45776D6E9F09A1968");
+children = ("A67DA22047B402671254A6A2", "28DDC9C7DD6D2AE5D9167CF4", "A34723B1827081A38C912B1F", "4C6BB5BBF15970E525864BF3", "555C5DB90BA3C67598461BF1", "53B91EA217D8ED1125689E03", "44318B0DA543DC01B0B5C0C0", "5CDD18A85C13CFD5F51CA7AD", "6305B78C2458DA2099492488", "D901B7AF4F9780B1F216B8C7", "DC2DE21A565AB3673253D430", "9678D716FEA70F10D95ABE1D", "106397CE8C1C3DCB6CD8C540", "DBF03D7D8B57D7C6416CCA35", "B0C61B4DA8A8B2A112A05E9C", "08063A671DB9B9C1093E929A", "F8809B83075B17D8555F397E", "04ACA9884D4FD10E2FE3DD73", "BB5AE090E2B8C4AC2DCB73C5", "1FB464381DE660B600525D41", "4F653641E3FE6C5332EA6E76", "EFE70C4C4D8241642F5C778A", "3A93C4239CD9C09D3E14CF0B", "90CD2B1D8E6500F245BA1996", "E2AFA0471475A5BEB82D19D2", "B47E14423DED340F7B9449D8", "DF9CBB22B74331A83456802D", "81CE095D1DE4A18486619DA3", "21EBCB7DF6F5590BE23512E0", "CE18DEAEA0EDCB04B55DC278", "9302D9722718E999E8000D49", "89C722B55A303A2712FCBE78", "F5162416BAEFC257119E8C4C", "A22010A015D5B9EA7E649C7D", "81DBC567928F64761CDA33EC", "D6C67F0B7D90D015BD4B9DC8", "33EB60C462284981BE4092E9", "63F201769FAB108182D3CA74", "8D43170D1A313A58C89C8DBD", "EFD36479736250CD3DEDBCC5", "3185D202B8D06F16A906823C", "F55B5D772974E954E6B68176", "B24C4C174056B7AF2D35FA00", "71A76FF5F74DA404B41908EF", "6C91DBF7A97BDE63FC600551", "DD2327CA86E0A9EF868060B0", "E269189BF28B76E0C83901A3", "0672EB3E681E4A93D899A549", "91A5930509606FA866DBCAFC", "CF4C229205AF673769CFAFE1", "E9A43EE11B4F54D795F379EF", "4F02E89A1F1FDE3BF7F112BF", "43E2D1FF709B8E5E47889CE0", "CE32A40B581C5EB4D1D2E0CB", "FD2DF5741FD74765B52AAB09", "27B909F4BE5C236490E3EF2D", "CFFFFE580989879A6175D6B3", "068DC8D4354F54B9FFA4BA40", "BA4C83C37089B0B3E9051A35", "5E7E60DC1B3B43D8D9E1FA0F", "11D986BB274D71D1DF0984CA", "89BF86C190D8C708F4322DAA", "A696380159BAE00B4E3C9327", "5AF949979281E96147249B7F", "6A48ABD5CA6C12A208809D69", "3070C493B70426C29FE7F35C", "8CF68DE0481D909B4C917C2A", "5F3E27B94486E3D8F7477FB5", "69F0085C1A4DABED62EDB5A2", "B9DD46DD4948B4C8D868C511", "499EE271FE05EE538B5E726F", "B8E23A14EFE63E20B8F69315", "D91D35C173F5A1C1056B1F29", "A319EAADB17E9A2D15780D9D", "C8A07A73C93064E3A7400D30", "FD0CD85A0FC91BFE0ABD26F6", "FB1A0330329A7163B664E958", "96A934125CCFDD4FBECA7615", "45A8DC58E2C432B9A008849E", "298310778B994BA82054EEC3", "18DB0E74E674587E2C5C0E99", "9A268045D1F60D11ACFC0352", "54F6511CCAD0ABAC3FF9A26B", "FB0B890C5A515BD069A00881", "10AED1BA58CBBFC951C4916D", "8326BD3F24DFA76E4DC53DB4", "7506797B38AEBB3007244C30", "52D2227EA3C4D953CCD14B8B", "F3732E4321F3E73157A80CF0", "97C699132BB67EDE59D44373", "3A0267857DC3AF705214EB56", "9575F448444C143DE56C041E", "B5CFF0498E2BF9392CE0E556", "8A29F534D9A147E664A40289", "03DA03F832C9FC33386D263A", "980532A767C5C4DF924DB49E", "7EAB6449B664EE5FAFF36E66", "C64B5268ACA396F01F8F7A3D", "2A1F90A8D69FCC9DE5D4B4FC", "2C53602BC4CC7AE2FEDEC82E", "99BFA3935EB5CF6FBADA584D", "794409635FAB6DC75531F3A4", "0133274A022FA697521F2CD3", "FB3E92831B1E17ACF92A74E8", "2304A287C962C418727C3BA3", "D4118474122103FB53E24426", "DC48F077EC07D696E71C0A12", "31C60A2D6B024F4962433DEC", "A6DB55A1A86DDE5C890E8444", "30666E5423623D3DB108E7DB", "E84771C17591C5F336C1F092", "287622BDD64B28A0606543EE", "BD9A513E05234CF7938D8F07", "A558F4FE24DDE15E7CB8D256", "BBF0643B29B3AE43DEBA8BAF", "665676BA0AB43D6783BE2E15", "59021D51F6F398E8D65E86C0", "C0F72A2D4AA03BDB7225FF7E", "E09EB9908CE9BCDEB65451BD", "413156E4DA566DEF676B105E", "A66DDDED3070397DA2A1E59C", "740E92EFB307084740568352", "072F61791E0E3E0C260E2184", "C67F7296948631197D275A77", "5FAC0C290C0102B461F2D562", "B08AA98609FE67CFD1637C77", "5FB50D9505736C3B36D2903D", "C20195DEC781FC14DDB2E28F", "0005EEEC3CDEA05AF92ACE9E", "C70D8765A448B5D90FA978FA", "DCEE8F92041F0CA4CEC4493C", "54E6D4DAE556130360D5CD3D", "9F076165B0AB7D207FBE02E9", "C5E43015D5310096AFA5C12A", "7531FBF1664FBDFFDF5B93F7", "F32E12D3D2E41014C74F324D", "296BEA89D85EE4B6816834B0", "CB5AA8C9CD6CFD51F89FB788", "146C68054FC95E9585BF1809", "1620E428CC4044DB3B5F22F3", "33781F72EAA877F7EC5712C9", "D6EC09FF2FB5331D68AE0DC3", "2C97E256494C947DB1295D17", "EDAC3D6BFFE7B0219BC1CC8C", "F7E6BA443916B777DEE3D7E6", "E960286E5BDAFE0A95EF0500", "7EAAE8AD9207C19BD3848D5D", "94E060F7F15ADA66EA20E7DF", "ABDB5EDBCE1821A2F2FE3B56", "57E7901037B15ACFAF76B628", "AD7A4FBB5C13D4613F3FBB16", "F6BF848CAE444AEAB1048873", "42441D27DA98BA3B1298FF7E", "B28CFF840DE05B6808C9110B", "6EB7F8192D9635650DA892B2", "70A651AF70CE2BA01AC22B95", "338AA333C2A25B44DD313304", "5F352A4465EC00B848A65496", "31333DE7A5BC3C7C359D5660", "A49CA51F88824C0B5D825A24", "DFF6343A5714F4F12A15C379", "C4B610037BFDCC6B6F3AE2C0", "ABEC983C7B0EDBBC1BD88112", "D10172E0D9C34563FE963481", "FF962D46690AD0AA1685FEAF", "8492BEEFAC9B89CB649C9B61", "39C913434C9E0B30082A95AF", "980AD91B83E14DBF50BC328B", "5AB1FB17CA362376965316B5", "3A62A77FDC1DB948F3F487E7", "DE6764EBDFE1EDC2D0449CD9", "D398D6E92618B8AAE0F156CC", "134DDE2829C1B8192A847E07", "89B3F06EA9EA5D662C894CC2", "915D055658BD87B07FE5A7D7", "136DDBE59999A29CE2953914", "FCA1D13E6E05B93E3CBC500D", "4895044EA5E507E345845202", "BFF9706E080DF981E3718AF4", "E37ADB894806D9081E2F93C5", "D65751CDE5E6AF2E1F6F311C", "1E7383B4EE8A8A48B5A8D905", "2B7829BFD95D1D438521F12A", "F9788300E9E461801317294C", "91BBD2FD13DD21EFEF992E23", "05082C5A486C55BAD7050782", "4CFFAA94FA854D49A5B76E59", "98491D137DBC0B4BBA6E114F", "B52E334711869BCF12F9B22D", "C2A125B42622572F00F48C28", "4637F718D49B8F4D2C1158C7", "1DAE44126DFDF2A2E6539199", "C04C2F4AC6BD2485B0835707", "8560D30EEF7810A8DBAC5FD3", "B2B0D8C431ACEFC7F15DFB5D", "CA75EEB0E150852DE7D50D2D", "8140AE1B20DE076EC9E6A176", "1D2CA53C0086221850B71869", "504D72C017E75FCD991BED34", "6DCF3B74BB775983E9BE3DA4", "2B5A72101A60A7B24222D903", "DEEAF69917C1E7EB5AE9998D", "5FCB50AFF7EA017F5AC93910", "F2DB41FF4DA653F66A159BEC", "FE75CF19F759956F5543883E", "F3AE0943B45371D171B6CD8B", "E382809AFB42363D1CD37069", "EBEED9B42D9E4ACB0C1D6382", "6B76934739475C91D542C334", "0E4004CBCEB43383E4C9B0C5", "6416F685DC64B9E2ECC73731", "58EE6DF422C273BF4D0A2AD0", "397A7198AA7495790F3AFA57", "64A50596611F30CC5D64DE07", "476A6165C6FB78D2FD61CC72", "9BD88779FF4F984081F2DFC4", "8FDEF9F97B40247A5E65C07F", "2FA32CA3D022B782CC2319A7", "F4C9363AEAC999364BA50826");
 sourceTree = "<group>";
 };
 618F1122C97F2A4F1196BFB7 = {
 isa = "PBXSourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ("BAE965938C2785B503DDC714", "0C7B87B430F36C2E1A51C74B", "993FD6EC4928969522F850C9", "858ED5E633571715C8C5DB2E", "0637F0419CD4B89964A26940", "7B75B8BDDE2D3937DF3B8947", "780CFBABDA13238254D72E62", "7C024C44B3E8840CBF850F5F", "054EC4D30C95064116F8C687", "000723203015E2D15554F612", "788ACEA491685BA923348C79", "2F28D48300FCD1DB73074AAF", "5A71A940FFEA040920E3ED20", "70875572689A6C580A8E56B9", "C855F36B2E8AE43D8B1C3C24", "9D295B5663D6639B90EAC07A", "FBD8E578193A986B1648BF66", "B8C21D3FDD26D4F17B82787A", "1ADD4E6693ACFECA2472B540", "36FC725AC4DD01F49F7E9252", "D4B26321FABA8C6968143464", "8CF55AEBD7C75F24BDFF0EBB", "385A66C02C18F312F334FED6", "0BEACB7B19C817BBFA783DD8", "CBCD62F07993210287B5DB09", "9C4CBCB7E9C18873D6706AF2", "EC4249E114DECFBFBD8BAB56", "59B32FCA056388151D759CE9", "D9ED1252310C00652F8A4A12", "8609C009143139A3A2362FED", "A838E338ADDD5D36C57DBE71", "F6B6128EE1EBC7F5995B324D", "AD8739E0E66ED84CF2FF5461", "FE2B18C943FCD2AEA40B0E52", "1E20091CBA1A607A08B529A1", "87D509473EA150AFE20359A9", "A9B60EDB688C244D957056FF", "35C4FC3E0BA48D240B061317", "E3E4D7210073899F9729CEEE", "8A7D0392BD2C4AD84CFA7197", "7E074F56E4D6FD9262C58D93", "8D8E140759390BF51A9F7CA2", "D38AAFDB6D871D8F5D820BC2", "FD62CBD29638B1E8F635C794", "CD40D10B92144C1267DDC315", "80B2880DD2EA4D18F905741A", "8D71388B249D8EA26AE2F9A9", "5E1BF116D9854A625934F03C", "3D9771CA6830D5B394EF4261", "44089BF22ECCEBAAE6A24F93", "35D63D1E60D3530BF81983B8", "B0421AD2BC074DC57ED9CFAD", "79B4717CBA06273E017E3F39", "D32781755C1E9260EC53A672", "81E57904678567BB7483B918", "659177F09FE54EA7DEA463E1", "D8BF941DFE2D326F6A05D0B2", "CAD6B76C71E5966CF981A383", "82627B782998C5C9C4502E74", "45D13ADA65EE92F2E8F6FEF5", "6AA074181CEB52E4362D4AB7", "DE30D8764AEF47D08AD69322", "18918DA73531291A393B0A95", "7705D6453B2FED8E3EEF68F7", "EFEADF48A8E0158F08A6E499", "9AC99D32782DD336868F0AEB", "CC34938127ACD98BB41AECE9", "248497CA462E49E2187DE099", "CEEADB8256E14A6E62D5755C", "248F3D1E3E00CB6F13285B38", "D487119B82DAB838AF7F57AF", "C1F94D7534FD78AB76361D3D", "5F147B45AEBB0717B215C228", "2021583F71A6020B6678D634", "0899A59C517FE37BEB189FCF", "BFB76219A02126575A49B290", "D4DB72C622AA733C6082AEE8", "775120BABCECE79D6F0198CC", "48642FEDDF68AAAD9E23B4BB", "0369B2FD45863004D5E78D73", "DEDCD37E17F1B567F913E8DB", "A81C105FB16A707E9548CE27", "117DA03069E7C2D79AD3F41E", "4FC6C48B0602598735568D03", "5C824BDA1E17C35E62E35CDA", "480F1BC33F2B1EC9C2A0A9E0", "E5EB6ADBC0D69ED0D08D0EE9", "277BC3C1D08EC2244B7424AA", "19F1157A1594E7FA886A15EA", "64C641A516A522EE48716827", "365B8EC6D991E9265E3A70AB", "FA5053245A74D7F897D3C130", "08BFCC53C829E46695EDD90B", "B6FB450F83D716CDAA0C6C6D", "0090A7DD028AD2517B9E5544", "53400A6D45172F4EEADA9C5F", "453903CFDD0AF4C5CA2C7643", "D7701743C395203C9C762D83", "BF221BFC774DEC060ED4327A", "C2AC2493E5723DCD7D0EC5C0", "DB996F23E468BB1E032AE0F1", "8E37BB358F2A7E55E4CF6D27", "C9B491BAF11C7B7DAE64F63F", "09760FF67ED623CB817BDBDF", "1900A510ED735EADB4688A67", "95A1BBCF921266EC96739701", "8C55A76E5FC22065E278E5F5", "FADD14651147E4BF578D9573", "958982D747FA1D16835E68CB", "7A7A2B9E7380C0B4B5F6A3CC", "1A61E853BB07EFE0FB13BC0E", "2EB230C99C7AEC2532EDA462", "0FC0835E15C71051E7FBB584", "EE98E8800656D727882CEDA7", "893C981CDBC144090A0E9F44", "D51075350EA08990651B151D", "D1DBFA3FB1581BB2304A2324", "B5F70F439C0214325BB455B7", "5B8649D8E0538660B2B4B0D3", "0E8F37119168EA8B6DABD0A4", "0CA210E2CA82EB74946AC4E0", "1A2EBC0DBEAC69940F606EE3", "AB2038E34A987113B6D42496", "6CE5D090CF49AD8D48730738", "63B836474915CFADDFB98A41", "418296CDE51C85B06709857E", "5CFD4B2490BAD5D12500C14E", "D63E4A018DB46B1E6FAB5B25", "2761BED48DBE31E30775CBFE", "01D312EAAE2030E717851A5A", "F13D636CD1C1076EC6F52002", "6FA520A3B17AD727B59FF211", "ABBC1C46AF44EA6EABB71495", "750151ED1D823B9453C05B25", "95DD7F310A339D4ACA8F4EE4", "57375623E80BF1CCCA81DC28", "4129D620E4E1F23D7F1ABF22", "554A1C68E2F99B461BD35FD4", "E3B6DEFA3EE26F2BFC046F0F", "065BE151B940DCA18773E9EC", "669EE2A61C075299CFDF6812", "F1C5DF7442320D734999CFFB", "FB3735AB434A07AB3B260969", "C143D932B113DB49FDE2AD9A", "60FBF6769FF3525519779EBD", "FDE25418255FBC4B11A5FA58", "351BFFC63803BC2B33EE2582", "39A52199FAC446490D4A803B", "DB108D4152FBE52DEA909447", "E32A64B2EB0751A62039DEF2", "3A839D1157FEB996632C14A6", "132E900F1456C60A34504816", "79B8EEB4CD4AE686A17A9A9A", "65D91B02B50CF74F85F9FE85", "CB8CBC16E55228BAD09F0444", "3E77CDD07E44E7C555D70FBB", "8BC583576D17E12637CACEC0", "8A264BC763C99BE2C073B214", "19F1A3964EC3E91B9CA1439E", "88DDC90A83709BF4AFAC076B", "6C56A71B9B6D941CDE1D90F3", "4E042C13CAB4685DE7CE1C85", "E38092C520F62C5697AB79B5", "0AF4B49FDAB2BABC44729BFD", "2164AE1B49F4BCB0C83CA929", "71BE0DFBB380E6D391C5A7B8", "02180C2E8E439D28CCDCA609", "D820676F7AB406BD4C918F8E", "0195C26DE389BB25AB99250B", "01E19F6E6DD37E99FB199D65", "C69B566151815C0336A1D6F3", "D2D386F3C6F9018FE1770706", "8139F371D1A7976909653A17", "2921168B75AB500BD82D05ED", "5AC35D15BF287D1CA4BE5FFE", "22CEBAA91227B85FE6C0A333", "F3AE1D919FE48CFB6882D988", "6641727CF655078BBDCC2A66", "7DF91D11E6A94E7C24E164BE", "983700855B6E073DF567DA31", "23636FAE4235B0FCB09E5B3C", "639D5F37D1B61ACE8F8C168C", "22DF03E4ACC98972FA1CEBBF", "162EE4DDFCEE9A93D9C0BC4C", "E1746151DEF1E4B19D38DA86", "E0ADAB67E89681278E92D109", "EEF7AC8CBEA3C563F0959714", "716367D1A5673D81533290F1", "AAB0FE69E2974E88116623E6", "6A2CB95FE654B97AE14FC3DF", "A5A10DD0B250F13497108021", "7A5C1E1AF936A20F6DC06BBD", "74FAFF5FD7BD10294EE7BDB8", "00A92F9649ED3FE2B841D562", "BF59E4999C281CAE7DBE59D7", "59969EECB5A554FB801379E3", "756E182BF3CBFB33393169B6", "8B5C48F5EEB4573D66B7E588", "218ECE2205F850D389920E44", "95796A17AFC9A7B2C67448DF", "C31E87CEF67503AECAEAE327", "0A895E07A75D8CE0F0CA99C0", "FAEA1B86B689323A78877E54", "C157EE260F0BEE1E31E9D2C7", "7BFF072DBADB74593BB72B15", "0B9D5BF4AD24B2FA305B8F64", "7C69A166AFB509D74BD53EF4", "AD9EE7EBB92458772CC3AEF3", "10BD23FD1C3F9F692C3841B8", "2F94BA8E4DB29151B108BA48", "D134DF9688EC6EA85133097F", "85573C947AEFB93B6403329F", "8A3D9E6B6C678E6BC0F70722", "1930D901BBF0AC706086A1DB", "BB866C870FAEC49401119C99", "586DD993ED4D4B46DE6DD32A", "ABFD744D5C2AB6C8FDDF17F5", "B0E5D722D826CA464987B854");
+files = ("E17DDEDBCF9C9762F01611BD", "71DA2DAC93C638DF8F0383C3", "CBA7AB1E9CA45261F643A988", "DA008926D2FE9A969E2CF2CC", "19657BE07CDF09CEB5C685F6", "D58C37E5C3385154908C8307", "511B4D0C0C72438357671CDD", "1EADBE1F5A9BBFE473CE17C4", "EDA819FB65B06D6A0A1B0C82", "6D0D0E64534EE97D275CD2F7", "7F4DAB600558094CC7C351CE", "8A6BE52C319E6168C8B1CA79", "9C42728BD707326D14AB8155", "A6338E122AC4DAFB0B4B6665", "86753597A43738116EEA4B37", "318FD30454B14048BBCF5A2F", "9053EEE16C0E3F4F703C4D4C", "E3A657E8F5B0C7574F1592C8", "DAE669949B58B5571C2A30B3", "292E3A0A89B8B2FF1E99D102", "5E602E8284E35CFD7AFA52A2", "A3B86F83C60B9EB74A83DA22", "01AA937D2252D02FE3817BFB", "9BB3A0DDB649E995BE7B10B1", "452E61FC1B2EF7FB672BEDF2", "9897BD24E9F2D2D0796868B0", "756D72CAC8845D045A04492A", "19BBA3FFAC3A25DD98C9C9A9", "2D39A8D3D7AA49640B990132", "19FAA8B3A156AC11E12ACD7B", "16B50873DD03C8FE09EA70E2", "13F01FBB715781A42D6BCFA9", "4E3B351A710741036124C7BF", "B3A8F3D661FF2157065B2E06", "DA4AC177FA552DBCA99C496B", "9FA432932A6ADCF1BD175A1F", "D06D0A9DB9C083D8FACA3733", "FE1CA9FDEDC697581B3067FC", "C5D32B8731A641FA08B317DE", "A3BB0CB1CBFAEBBC34D627B4", "EBA9BFBB90BDED48D7D19160", "A700893B662CD3AC09E1D064", "07AAEBD6A32390AC9A5471CE", "295C939E1C4B140429C0C7D1", "21E59E4734A1871B5555DD86", "44C3104637F537BC40D74C49", "F4F7DE232237B8F86D166E42", "1D97B54CF966A73A9D3F3A13", "FF2B5CF35E164350B29AD7D9", "2A7DF0787C3355125AF50FAA", "59C5E6473296423910384F63", "A8D29FBC62C4662C4A21B2CA", "3273538ADFB0BCCE1B9FBAA8", "377330E09116EFB361ECD7AC", "85CFE2F6B145145CC1AD5263", "2AFF2445E67EB5AAA52CFB18", "A7F3A4A374107C805CD73947", "14742350028F8DFA9F2F83CD", "934A0C98E0A68AE170027EED", "682ED5CD4694AAEFC5FF427D", "51277F9B7E89B1686CEBF05F", "7664F0E93A6D5F9567E1F1FE", "E2BF83044F65989DFA83D546", "63EF831F6694951D529C0A45", "72EE12514F1CE73BA36F45D5", "2678D035C1DFC92FC876AF08", "10EBEA1C2774B50B0718335A", "58AEB8BE6188EFE03A29D93D", "6F506F9A96B774C8D92DF85B", "5BA250FDEB99F0DE3F316385", "5BDD699F19A69F8353A5A3C5", "D3462A9B5DC6308D65A3959C", "345C5ED0D342400B247F90D9", "CBC49A96A0F256386F67093B", "34E343778D10347727A3BD43", "B5DA883BB7F780702DCBDD24", "F708BD245D1DE9FFEAF6A519", "F5D7AAD16E0B9292E4B64735", "11A92D2C71E527FC74ACD639", "861A88DF321294358658BFEE", "EF563C9B67E5308437ED06C3", "F325E756E3CD2E61EF4CBF87", "9B8A256AD189EC1F0AC67CC8", "9838E00CAF07E30295684DD3", "DB3451A2E24FA9495EA5C4B5", "A35849AED912614AF5D1BC8B", "AA5A8911AF7BA77D5BF6A877", "8699775FECAA58725A7AE08B", "0C9B5C91BE910BFD67994EC2", "F05A2023415E3BFBB6B24EAA", "31757DD473D6CC8DBD6CACCB", "008BF270392199A0836B698D", "6B0D7497A9586B05B0694268", "4663500B75067AF130E35B66", "F49DE453BAFE1008F81FE01A", "D45E6E93D08EC590C5A1D974", "F42435B10A3FD207E08C15F5", "7911077DD74414461ED9D5B4", "4D465196C27322BA4DD146AB", "FD802190D0CD471B528CCC75", "6441033A4C27311F47802FF6", "7AF45C7AE6A90C861F3DFA00", "8049D7D328CE032AFCCF2280", "F2E630600B4A75A503396121", "C279C81A0D907F0BE2DE0249", "19D05FA964BBDF5A32B5197E", "F6FC97D66DAC2D5025B6059F", "E5B10D262050EE8356DF446B", "7208D0C911403D24E36F8046", "88B9FE25F7340A119D71C47F", "8435F97D639F91075997D12A", "F1629D91C74E3C95F6C64534", "C27EAE6DB14CEC00B32C07FA", "7B00EF765587AC02E058F8A2", "1B5F68F48AD0ED7DE7812EB2", "7D1C722395C884C0ECF9D277", "AE903A63C20BAFAD5A4C981E", "DB59CB42C11DF68529BA683F", "565AFADAFBE759205B390662", "D051C483F7EF0D3015EF587F", "1F2D72E4E8DEBFC3A0A8466F", "9385DE5C2AB385B40908D4F0", "D023162E9FF3D40B68CF8C75", "B49360FC57F0A6305E91480E", "DE74C84BDB9490DEBCFCCED0", "1832EF3E87F9A044ACCA2D66", "98A00A9AB1A1937592CEEC6B", "E2EC933CE5147B56AFC82A2B", "88A5FC583CD169A5485E1695", "C5259761EA06BACCF8188BB2", "0776A3049A72B80A958387D1", "3F88A16AEFBE7149A41A72BD", "B1306BA5A691EEA4D0AAFD4A", "6AE7D94C301EADB42B09ABFB", "9206F6B3FC59BECDC34D3361", "8E2AE2EB048A0ED81B30A3A9", "6F8EFDCE9931DF0864A1B795", "8A1894303901616B3EE0B248", "E5AAFE556995172A801E01E1", "A24C53A89EBC522151F44608", "AD5022E8DAF4A7264E901203", "462BA567ED3588BA093180AD", "DF640ACCE1FDDA49852D697A", "E621E33CA667C9009A31FE64", "7FFA927C973C80C71F8ED7CC", "B7B606EF5E780C2C649E7F27", "A69770257BDF3BAAA14694D2", "8CA9C701CD961836DE5D63F8", "667DF6404A0FBC826E0236B9", "A5BD148B7205156EB996DC4D", "44328DAD6212964BDA1E7AFB", "FFD5BD4E77080E8BB2935C4C", "6162143DB995A4CBDA4F19E1", "4A1EA34BE1DC85291A316BB7", "EEE459B61203CD351B39AF54", "1384CDBF65B21FA1C4AFE750", "A645C0204EAA5FA5EA65A3E9", "A8C95E24108FAE3441B44682", "849174E5E22A6C3E206D1167", "F473F7E7D6CEBF62253DEE82", "5E16C70AE5A2CA5913D0AFDB", "B293A9D1929E19FA202EC58E", "F01F58CDF413E3EB9B608493", "222EE534CCBEB24B4DBDD73E", "2C2045583A521BB2F9EC3CD6", "EC991F2AA3597C014806F3EA", "D34F0B38DEED4999EA26ADFC", "BEA6C0C99FF2E6F270C3D635", "987F3B07FCB91A16BD31B6D3", "6FE1C5221BFD55166A29DD11", "26D0D40837278C282BF9B16A", "18C6524EA084662719FFED10", "5D4C21347D7C68A6CE71749A", "E6163626284F0025AC80C700", "36DECCA66131D6FC8A07A39C", "C6B970EF0013412EB903C443", "39ADB80576EFA7FC9182C24E", "E935A68D4572E7BD84FBD543", "911077637E3E9EAEB3072ADC", "EEC6773B051A628C0127765D", "9EB46DAD1F6DAC14472FF971", "5E0C1306D4D642220D707980", "C8E429D4D77D5DC272DD127C", "A14C12C0DE1B9F749CE32C0D", "441C30323D54218631DC8BF1", "C4667BF9DBA4D8F2A111D2F8", "644EA57A5F17C1D6664602BE", "6F43CE51A8BAA4E306B5C727", "62D4653713CA1511F8B3A88F", "1F1B1DE599F9363CD8E0062E", "E011D561F09F2CC4367DD135", "D0A990A71344321785B40F6C", "2F2D48FFBE38D91F44BB11A7", "D1833D50C066860336B698D2", "05A22C9AF62B823753E3299A", "C64D8D597CC81F7A61EB99DD", "4A05288C4417B3E300BEF747", "61E62321437CB6B596E5F90E", "D08693DAF60B1069C06F6055", "31849D00498704342A142774", "6A73898738896EBDC89CCDF3", "66FC9D974B979B2CB7FAE3F0", "7D557308562C5030745F8EB8", "6FF769D23A311FB2062BC4DF", "5E74528D6765A094F7779B58", "2C3E1D80559E8C5E0453A4B7", "7E48638C600D2C4122FC26A5", "1D11EC695551179D6FFBBAEB", "2AC26FFD3FD802D9F2886F71", "300E71D0B09DAAE3B514D92F", "6D5BA89EF61457F6B63970C8", "5F947A72539B5E19C0EA0071", "B0D8AA9B3C435F2AB57DAFAD", "A9418E376124751F3EA5C16E", "DFD809F603A71C8536C97DCD", "0D6F892D8A591B60116FAC38", "0409EF5788CACB74362A90AC", "3081793FB0C10B94CF6E7959", "23BEAF3D9F3BF336EC52C4F0");
 runOnlyForDeploymentPostprocessing = 0;
 };
 1934F776089A02BA8F75D00E = {
@@ -2218,56 +2228,6 @@ sourceTree = "<group>";
 isa = "PBXBuildFile";
 fileRef = "75A0FE28294DB545772E1FB6";
 };
-045BC78A1F73DB1BBFDB5537 = {
-isa = "PBXFileReference";
-lastKnownFileType = "image.icns";
-path = "Resources/Oddot.icns";
-sourceTree = "<group>";
-};
-C8BFC596DF0476D1FE4DF336 = {
-isa = "PBXBuildFile";
-fileRef = "045BC78A1F73DB1BBFDB5537";
-};
-097D0266F8FE4901AE9C460F = {
-isa = "PBXFileReference";
-lastKnownFileType = "folder";
-path = "Resources/OddotDSH";
-sourceTree = "<group>";
-};
-5844B9787191C9F931352531 = {
-isa = "PBXBuildFile";
-fileRef = "097D0266F8FE4901AE9C460F";
-};
-86A4C7A351618A490E2ADF1D = {
-isa = "PBXFileReference";
-lastKnownFileType = "folder";
-path = "Resources/OddotRelay";
-sourceTree = "<group>";
-};
-92A7237FE75661C5271F2595 = {
-isa = "PBXBuildFile";
-fileRef = "86A4C7A351618A490E2ADF1D";
-};
-AD82CC0DF6A8E201B9873632 = {
-isa = "PBXFileReference";
-lastKnownFileType = "folder";
-path = "Resources/OddotRemote";
-sourceTree = "<group>";
-};
-EE6AFDB8A84AE952B1D73C8C = {
-isa = "PBXBuildFile";
-fileRef = "AD82CC0DF6A8E201B9873632";
-};
-E9339C9859C1E8E515ADECD2 = {
-isa = "PBXFileReference";
-lastKnownFileType = "folder";
-path = "Resources/OddotVoice";
-sourceTree = "<group>";
-};
-4D768A5B45A223BED12054C1 = {
-isa = "PBXBuildFile";
-fileRef = "E9339C9859C1E8E515ADECD2";
-};
 87A1AA18D7E6571EFF5FF09C = {
 isa = "PBXFileReference";
 lastKnownFileType = "folder";
@@ -2277,6 +2237,56 @@ sourceTree = "<group>";
 777B97490138D23BB51AF444 = {
 isa = "PBXBuildFile";
 fileRef = "87A1AA18D7E6571EFF5FF09C";
+};
+92808F8126062E55EBF64CD2 = {
+isa = "PBXFileReference";
+lastKnownFileType = "image.icns";
+path = "Resources/Oddot.icns";
+sourceTree = "<group>";
+};
+349569A5DBAA1331AFB49BA7 = {
+isa = "PBXBuildFile";
+fileRef = "92808F8126062E55EBF64CD2";
+};
+76650B8EAC3EE580FB73EE4C = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/OddotDSH";
+sourceTree = "<group>";
+};
+4AB4E3DF97CFD1B9CD8A4169 = {
+isa = "PBXBuildFile";
+fileRef = "76650B8EAC3EE580FB73EE4C";
+};
+386D26F0D0083FDD03E53E46 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/OddotRelay";
+sourceTree = "<group>";
+};
+45FB8705A329A24566FF8A7C = {
+isa = "PBXBuildFile";
+fileRef = "386D26F0D0083FDD03E53E46";
+};
+DFD8FA5C485BB8F307AA1827 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/OddotRemote";
+sourceTree = "<group>";
+};
+F3D8882C2729AC9BA1426CD9 = {
+isa = "PBXBuildFile";
+fileRef = "DFD8FA5C485BB8F307AA1827";
+};
+C57B02F5A348BC9803F21167 = {
+isa = "PBXFileReference";
+lastKnownFileType = "folder";
+path = "Resources/OddotVoice";
+sourceTree = "<group>";
+};
+5191C45F6DEF5A0967E20F87 = {
+isa = "PBXBuildFile";
+fileRef = "C57B02F5A348BC9803F21167";
 };
 481AAF34B7B1A1D7657076A3 = {
 isa = "PBXFileReference";
@@ -2358,15 +2368,15 @@ sourceTree = "<group>";
 isa = "PBXBuildFile";
 fileRef = "F8DCBE513FB77B60E4584DC1";
 };
-B0B54C196143348B24D0E6C2 = {
+21BE90403050A0BB87FEE905 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.script.python";
 path = "../connectors/oddot_connectors/wechat_local.py";
 sourceTree = "<group>";
 };
-812D61BF2758E08C48789BB3 = {
+58FB7D18A956520D0C82388E = {
 isa = "PBXBuildFile";
-fileRef = "B0B54C196143348B24D0E6C2";
+fileRef = "21BE90403050A0BB87FEE905";
 };
 D0F2D35CBBD5716B44B3816B = {
 isa = "PBXFileReference";
@@ -2381,55 +2391,55 @@ fileRef = "D0F2D35CBBD5716B44B3816B";
 87DF60DE337FB58864343E39 = {
 isa = "PBXGroup";
 name = "Resources";
-children = ("1934F776089A02BA8F75D00E", "75A0FE28294DB545772E1FB6", "045BC78A1F73DB1BBFDB5537", "097D0266F8FE4901AE9C460F", "86A4C7A351618A490E2ADF1D", "AD82CC0DF6A8E201B9873632", "E9339C9859C1E8E515ADECD2", "87A1AA18D7E6571EFF5FF09C", "481AAF34B7B1A1D7657076A3", "F19D66AF72D9C3D9D4EA2CE3", "CAEA64801B6FDDF3D5CE2A85", "D73DD227BE6832BB68E0E155", "5F7B7AB5EDA73A43BD4B8C24", "E646B2A79838F62870C992F3", "B595F77E49F9AFCBAA4635E8", "F8DCBE513FB77B60E4584DC1", "B0B54C196143348B24D0E6C2", "D0F2D35CBBD5716B44B3816B", "9DFB38E83B38C772C4D794BE");
+children = ("1934F776089A02BA8F75D00E", "75A0FE28294DB545772E1FB6", "87A1AA18D7E6571EFF5FF09C", "92808F8126062E55EBF64CD2", "76650B8EAC3EE580FB73EE4C", "386D26F0D0083FDD03E53E46", "DFD8FA5C485BB8F307AA1827", "C57B02F5A348BC9803F21167", "481AAF34B7B1A1D7657076A3", "F19D66AF72D9C3D9D4EA2CE3", "CAEA64801B6FDDF3D5CE2A85", "D73DD227BE6832BB68E0E155", "5F7B7AB5EDA73A43BD4B8C24", "E646B2A79838F62870C992F3", "B595F77E49F9AFCBAA4635E8", "F8DCBE513FB77B60E4584DC1", "21BE90403050A0BB87FEE905", "D0F2D35CBBD5716B44B3816B", "14D930F759D5CC08DC75FB45");
 sourceTree = "<group>";
 };
 7228B63E0150643C7AB55AED = {
 isa = "PBXResourcesBuildPhase";
 buildActionMask = 2147483647;
-files = ("EC21B7821DDF3D92A024A9CC", "92D0326824A50930CC59942E", "C8BFC596DF0476D1FE4DF336", "5844B9787191C9F931352531", "92A7237FE75661C5271F2595", "EE6AFDB8A84AE952B1D73C8C", "4D768A5B45A223BED12054C1", "777B97490138D23BB51AF444", "0550AAED40E4BA673221A2AC", "F0A6AB35854C590FD4179A2A", "FAA3AEB5C56415476E4B4E4B", "A2781D0AAD86900265C878DA", "7CD3FD027CF3E2D05A3ED95A", "42EBB2630A208DCB783D6CED", "A5B8A781B04FA682C2D178A5", "8F1071199FFD74F3772745E4", "812D61BF2758E08C48789BB3", "6E409DA5A52A0E1A3D4C8EDB");
+files = ("EC21B7821DDF3D92A024A9CC", "92D0326824A50930CC59942E", "777B97490138D23BB51AF444", "349569A5DBAA1331AFB49BA7", "4AB4E3DF97CFD1B9CD8A4169", "45FB8705A329A24566FF8A7C", "F3D8882C2729AC9BA1426CD9", "5191C45F6DEF5A0967E20F87", "0550AAED40E4BA673221A2AC", "F0A6AB35854C590FD4179A2A", "FAA3AEB5C56415476E4B4E4B", "A2781D0AAD86900265C878DA", "7CD3FD027CF3E2D05A3ED95A", "42EBB2630A208DCB783D6CED", "A5B8A781B04FA682C2D178A5", "8F1071199FFD74F3772745E4", "58FB7D18A956520D0C82388E", "6E409DA5A52A0E1A3D4C8EDB");
 runOnlyForDeploymentPostprocessing = 0;
 };
-2112231EDBB40C7E0BF79E6F = {
+3E94BB5FD4F157969DFC1857 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.script.python";
 path = "Resources/OddotID/connector_sources.py";
 sourceTree = "<group>";
 };
-6DAAF9B69B8FFD887D36659C = {
+B6697145A9A699609D4E626E = {
 isa = "PBXBuildFile";
-fileRef = "2112231EDBB40C7E0BF79E6F";
+fileRef = "3E94BB5FD4F157969DFC1857";
 };
-D2FAEB7A28DE09A193D74B5B = {
+752FF4A7ADB97170B21E4EB9 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.script.python";
 path = "Resources/OddotID/runtime.py";
 sourceTree = "<group>";
 };
-E76754D7E8FDA07BAE5841BE = {
+10CD8F8690A96E01DA238637 = {
 isa = "PBXBuildFile";
-fileRef = "D2FAEB7A28DE09A193D74B5B";
+fileRef = "752FF4A7ADB97170B21E4EB9";
 };
-6B2863068A03E8F48E27DE41 = {
+F4721B8696E972E8B8E40038 = {
 isa = "PBXFileReference";
 lastKnownFileType = "text.script.python";
 path = "Resources/OddotID/worker.py";
 sourceTree = "<group>";
 };
-C2980F4AFF75D347075B745C = {
+E15E3A4D9AB0BF151ECF668A = {
 isa = "PBXBuildFile";
-fileRef = "6B2863068A03E8F48E27DE41";
+fileRef = "F4721B8696E972E8B8E40038";
 };
-9DFB38E83B38C772C4D794BE = {
+14D930F759D5CC08DC75FB45 = {
 isa = "PBXGroup";
 name = "OddotID";
-children = ("2112231EDBB40C7E0BF79E6F", "D2FAEB7A28DE09A193D74B5B", "6B2863068A03E8F48E27DE41");
+children = ("3E94BB5FD4F157969DFC1857", "752FF4A7ADB97170B21E4EB9", "F4721B8696E972E8B8E40038");
 sourceTree = "<group>";
 };
 7CC8799834D3091D724037ED = {
 isa = "PBXCopyFilesBuildPhase";
 buildActionMask = 2147483647;
-files = ("6DAAF9B69B8FFD887D36659C", "E76754D7E8FDA07BAE5841BE", "C2980F4AFF75D347075B745C");
+files = ("B6697145A9A699609D4E626E", "10CD8F8690A96E01DA238637", "E15E3A4D9AB0BF151ECF668A");
 runOnlyForDeploymentPostprocessing = 0;
 dstPath = "OddotID";
 dstSubfolderSpec = 7;
@@ -2451,7 +2461,7 @@ ONLY_ACTIVE_ARCH = "YES";
 };
 name = "Debug";
 };
-4DD2A046D1452956DD62B2FD = {
+C4DA6C614F9E5DB4B7AF4EEB = {
 isa = "XCBuildConfiguration";
 buildSettings = {
 PRODUCT_NAME = "Oddot";
@@ -2467,7 +2477,7 @@ CODE_SIGN_ENTITLEMENTS = "Oddot.entitlements";
 CODE_SIGN_INJECT_BASE_ENTITLEMENTS = "NO";
 ENABLE_HARDENED_RUNTIME = "YES";
 MARKETING_VERSION = "1.03";
-CURRENT_PROJECT_VERSION = "72";
+CURRENT_PROJECT_VERSION = "73";
 OTHER_LDFLAGS = ("/opt/homebrew/opt/zstd/lib/libzstd.a", "-Wl,-needed_framework,AVKit");
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) ODDOT_ZSTD";
 ENABLE_APP_SANDBOX = "NO";
@@ -2492,7 +2502,7 @@ ONLY_ACTIVE_ARCH = "NO";
 };
 name = "Release";
 };
-1961A2C0989A7B5A555E5B5D = {
+98B5B83D05B12A1DAC5D5976 = {
 isa = "XCBuildConfiguration";
 buildSettings = {
 PRODUCT_NAME = "Oddot";
@@ -2508,7 +2518,7 @@ CODE_SIGN_ENTITLEMENTS = "Oddot.entitlements";
 CODE_SIGN_INJECT_BASE_ENTITLEMENTS = "NO";
 ENABLE_HARDENED_RUNTIME = "YES";
 MARKETING_VERSION = "1.03";
-CURRENT_PROJECT_VERSION = "72";
+CURRENT_PROJECT_VERSION = "73";
 OTHER_LDFLAGS = ("/opt/homebrew/opt/zstd/lib/libzstd.a", "-Wl,-needed_framework,AVKit");
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) ODDOT_ZSTD";
 ENABLE_APP_SANDBOX = "NO";
@@ -2527,18 +2537,18 @@ name = "Products";
 children = ("7D1043473D55BFA90E8530D3");
 sourceTree = "<group>";
 };
-550E9A0A04BFB824BDCD5EA6 = {
+FF75AD489845BCCE20FBB4E7 = {
 isa = "XCConfigurationList";
-buildConfigurations = ("4DD2A046D1452956DD62B2FD", "1961A2C0989A7B5A555E5B5D");
+buildConfigurations = ("C4DA6C614F9E5DB4B7AF4EEB", "98B5B83D05B12A1DAC5D5976");
 defaultConfigurationIsVisible = 0;
 defaultConfigurationName = "Release";
 };
-8E5CCCB6CF1CE10DABBF1C7B = {
+AF5437CAF8595227FD643836 = {
 isa = "PBXNativeTarget";
 name = "Oddot";
 productName = "Oddot";
 productType = "com.apple.product-type.application";
-buildConfigurationList = "550E9A0A04BFB824BDCD5EA6";
+buildConfigurationList = "FF75AD489845BCCE20FBB4E7";
 productReference = "7D1043473D55BFA90E8530D3";
 buildPhases = ("618F1122C97F2A4F1196BFB7", "7228B63E0150643C7AB55AED", "7CC8799834D3091D724037ED");
 dependencies = ();
@@ -2547,7 +2557,7 @@ buildRules = ();
 F6F4DA8D93E88A08220E03B7 = {
 isa = "PBXGroup";
 name = "Project";
-children = ("F6097038414AAE97350F0CBF", "87DF60DE337FB58864343E39", "FE0A091FDBFB3E9C31B7A1BD");
+children = ("1D7FA98AA96CC7953A1ECB7B", "87DF60DE337FB58864343E39", "FE0A091FDBFB3E9C31B7A1BD");
 sourceTree = "<group>";
 };
 EA5DB5A8434DBA6C0DA8D0FB = {
@@ -2563,7 +2573,7 @@ developmentRegion = "zh-Hans";
 knownRegions = ("zh-Hans", "en", "Base");
 mainGroup = "F6F4DA8D93E88A08220E03B7";
 productRefGroup = "FE0A091FDBFB3E9C31B7A1BD";
-targets = ("8E5CCCB6CF1CE10DABBF1C7B");
+targets = ("AF5437CAF8595227FD643836");
 buildConfigurationList = "EA5DB5A8434DBA6C0DA8D0FB";
 };
 };
