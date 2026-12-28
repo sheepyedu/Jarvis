@@ -17,6 +17,7 @@ import SwiftUI
             app.english = false
             app.account = WorkAccount(signedIn: true)
             precondition(store.add(title: "HIDDEN", body: "manual", category: .life))
+            precondition(store.records.first?.isPrivate == true && store.matching("HIDDEN").isEmpty)
             precondition(store.add(title: "OLD", body: "not needed"))
             app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "HOME_SENTINEL")])]
             app.chatID = app.desk.chats.first!.id

@@ -279,7 +279,9 @@ final class MemoryStore: ObservableObject {
 
     @discardableResult
     func add(title: String, body: String, category: MemoryCategory = .knowledge, source: String = "Oddot") -> Bool {
-        save(MemoryRecord(title: title, body: body, category: category, source: source, isPrivate: false))
+        // The review shortcut promises a private Life memory. Otherwise the
+        // read-only chat used during Dreaming would expose a saved journal.
+        save(MemoryRecord(title: title, body: body, category: category, source: source, isPrivate: category == .life))
     }
 
     @discardableResult
