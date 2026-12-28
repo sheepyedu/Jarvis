@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+
 def _default_reader() -> Path:
     env_bin = os.environ.get("ODDOT_WECHAT_READER")
     if env_bin:
@@ -250,7 +251,55 @@ def _rows(items, limit, chat=""):
     return {"ok": True, "rows": rows}
 
 
+def _import_scope():
+    """Apply the desktop selection to CLI lookups as well as local searches."""
+    path = STATE / "import-scope.json"
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size > 4 * 1024 * 1024:
+        raise ReaderError("storage_error")
+    try:
+        data = json.loads(path.read_bytes())
+    except ValueError:
+        raise ReaderError("storage_error") from None
+    if (
+        not isinstance(data, dict)
+        or data.get("mode") not in ("all", "allow", "deny")
+        or type(data.get("direct")) is not bool
+        or type(data.get("group")) is not bool
+        or not isinstance(data.get("peers"), list)
+        or not all(isinstance(peer, str) and peer for peer in data["peers"])
+    ):
+        raise ReaderError("storage_error")
+    if data["mode"] == "all" and data["direct"] and data["group"]:
+        return None
+    data["peers"] = set(data["peers"])
+    return data
+
+
+def _included(scope, session, group=False):
+    if scope is None:
+        return True
+    if not isinstance(session, str) or not session:
+        return False
+    if not scope["group" if group or session.endswith("@chatroom") else "direct"]:
+        return False
+    return scope["mode"] == "all" or (session in scope["peers"]) == (
+        scope["mode"] == "allow"
+    )
+
+
 def _query(action, query, limit, choice, deadline):
+    scope = _import_scope()
+    result = _scoped_query(action, query, limit, choice, deadline, scope)
+    if _import_scope() != scope:
+        raise ReaderError("unavailable")
+    return result
+
+
+def _scoped_query(action, query, limit, choice, deadline, scope):
     filters = {"refresh": False, "type_": 1, "compact": True, "limit": limit}
     if action == "search":
         result = _rpc(
@@ -261,7 +310,11 @@ def _query(action, query, limit, choice, deadline):
             semantic=False,
             **filters,
         )
-        return _rows(result["results"], limit)
+        rows = [
+            m for m in result["results"]
+            if _included(scope, m.get("session"), m.get("is_group") is True)
+        ]
+        return _rows(rows, limit)
     result = _rpc("resolve_session", deadline, query=query, refresh=False, limit=10)
     candidates = []
     sessions = {}
@@ -269,6 +322,8 @@ def _query(action, query, limit, choice, deadline):
         session = person.get("username") or person.get("session")
         if not isinstance(session, str) or not session:
             raise ReaderError("invalid_response")
+        if not _included(scope, session, person.get("is_group") is True):
+            continue
         token = hashlib.sha256((query + "\0" + session).encode()).hexdigest()[:16]
         sessions[token] = session
         ts = person.get("last_timestamp")

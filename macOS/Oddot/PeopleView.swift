@@ -21,6 +21,7 @@ struct PeopleView: View {
         let latest: Date?
         let package: String?
         let hour: Int
+        var wechatScope: WeChatImportScope?
     }
     struct ActivityRequest: Equatable, Sendable {
         let source: ActivitySource
@@ -55,7 +56,7 @@ struct PeopleView: View {
         for item in hub.items where item.dreamEnabled && !item.issue && item.readFailure == nil {
             guard item.provider == "feishu" || item.id == "wechat" else { continue }
             sources[item.id] = ActivitySource(sync: item.lastSync, latest: item.wechatLatest,
-                                              package: item.wechatPackage?.digest, hour: hour)
+                                              package: item.wechatPackage?.digest, hour: hour, wechatScope: item.wechatScope)
         }
         return sources
     }

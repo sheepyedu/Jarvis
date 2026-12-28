@@ -93,6 +93,7 @@ struct ConnectorInfo: Identifiable, Sendable {
     }
     var remoteCodexServers: [String: RemoteCodexStatus] = [:]
     var wechatPackage: WeChatPackage?
+    var wechatScope: WeChatImportScope?
     var wechatCounts: (chats: Int, messages: Int)?
     var wechatError: String?
     var wechatLatest: Date?
@@ -408,6 +409,7 @@ enum ConnectorBridge {
                 }
             case "wechat":
                 let st = statusFile(base.appendingPathComponent("status.json"))
+                item.wechatScope = try? WeChatImportScope.load(root)
                 item.lastSync = timestamp(st["last_ok"])
                 item.connected = item.lastSync != nil
                 item.issue = errors(st)
@@ -589,6 +591,7 @@ final class ConnectorHub: ObservableObject {
         packageRevision += 1
         var wx = ConnectorInfo.wechat
         wx.wechatPackage = package
+        wx.wechatScope = try? WeChatImportScope.load(root)
         wx.timing = rules["wechat"] ?? ConnectorTiming()
         wx.selected = false
         items.append(wx)
@@ -605,6 +608,16 @@ final class ConnectorHub: ObservableObject {
         packageRevision += 1
         items[i].wechatDreaming = enabled
         if !enabled { items[i].wechatLatest = nil }
+        refresh()
+    }
+
+    func setWeChatScope(_ scope: WeChatImportScope) throws {
+        guard let i = items.firstIndex(where: { $0.id == "wechat" && $0.wechatPackage != nil && $0.selected })
+        else { throw LocalConnector.Problem.invalid }
+        try scope.save(root)
+        packageRevision += 1
+        items[i].wechatScope = scope
+        items[i].wechatLatest = nil
         refresh()
     }
 

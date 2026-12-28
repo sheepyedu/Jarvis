@@ -5,6 +5,39 @@ import SQLite3
 /// A standalone fixture for the already-exported SQLite format. No external
 /// reader, account, platform installation or real profile is involved.
 @MainActor enum WeChatSnapshotChecks {
+    static func checkExport(root: URL) async throws {
+        let source = ExtraSource.info("wechat-export")!
+        let file = root.appendingPathComponent("sample.csv")
+        let csv = """
+            chat,chat_id,timestamp,text
+            Studio,wxid_a,1750000000,one
+            Studio,team@chatroom,1750000001,two
+            """
+        try Data(csv.utf8).write(to: file)
+        let options = try ExtraSource.wechatConversations(path: file.path)
+        precondition(options.map(\.id) == ["id:wxid_a", "id:team@chatroom"] && source.receipt(root) == nil)
+        let refresh = SourceRefresh()
+        let initial = try JSONDecoder().decode(ExtraSource.Receipt.self,
+            from: Data(#"{"scope":"old.csv","count":7,"date":1}"#.utf8))
+        precondition(initial.wechatScope == nil)
+        let allow = WeChatImportScope(mode: .allow, peers: ["id:team@chatroom"])
+        let first = await refresh.refresh(source, root: root, selection: file.path, wechatScope: allow)
+        precondition(first && source.receipt(root)?.count == 1 && source.receipt(root)?.wechatScope == allow)
+        try Data((csv + "\nNew,wxid_b,1750000002,three\nRenamed,team@chatroom,1750000003,four").utf8).write(to: file)
+        let timed = await refresh.refresh(source, root: root)
+        precondition(timed && source.receipt(root)?.count == 2 && source.receipt(root)?.wechatScope == allow)
+        let empty = WeChatImportScope(mode: .allow)
+        let cleared = await refresh.refresh(source, root: root, selection: file.path, wechatScope: empty)
+        precondition(cleared && source.receipt(root)?.count == 0)
+        try Data("bad".utf8).write(to: file)
+        let failed = await refresh.refresh(source, root: root, selection: file.path, wechatScope: .init())
+        precondition(!failed && source.receipt(root)?.wechatScope == empty)
+        try Data(csv.utf8).write(to: file)
+        let resumed = await refresh.refresh(source, root: root)
+        precondition(resumed && source.receipt(root)?.count == 0)
+        print("PASS WeChat export list, manual and scheduled scope, rename, empty cache and failed change")
+    }
+
     static func run(root: URL, hub: ConnectorHub) async throws {
         let fm = FileManager.default
         let folder = root.appendingPathComponent("wechat/snapshot")
@@ -99,6 +132,40 @@ import SQLite3
         precondition((result["items"] as? [MemoryTools.Object])?.first?["ref"] as? String == rows[0].ref)
         precondition(
             MemoryTools(root: root, includePrivate: false, sources: ["wechat"]).invoke(request)["error"] != nil)
+        let chats = try WeChatSnapshot.conversations(root: root)
+        precondition(Set(chats.map(\.id)) == ["p1", "p2", "room@chatroom"])
+        precondition(chats.filter { $0.kind == .group }.map(\.name) == ["Studio"])
+        let allow = WeChatImportScope(mode: .allow, peers: ["p2", "room@chatroom"])
+        try hub.setWeChatScope(allow)
+        try await wait(hub)
+        let saved = try WeChatImportScope.load(root)
+        precondition(saved == allow && hub.items.first { $0.id == "wechat" }?.wechatScope == allow)
+        let included = try window()
+        let blockedHits = try WeChatSnapshot.searchLocal("exhibition", root: root)
+        let counts = try WeChatSnapshot.recent(root: root, names: ["1": "Ada", "2": "Bea"], at: Date())
+        let latest = try WeChatSnapshot.latestText(root)
+        precondition(included.map(\.ref) == rows.dropFirst(2).map(\.ref))
+        precondition(blockedHits.isEmpty && counts == ["2": 2] && latest == d.addingTimeInterval(5))
+        precondition((reader.invoke(request)["items"] as? [MemoryTools.Object])?.isEmpty == true)
+        precondition(tryHours(root, cal, d, d.addingTimeInterval(20)) == 3)
+        try WeChatImportScope(mode: .deny, group: false, peers: ["p2"]).save(root)
+        let blocked = try window()
+        precondition(blocked.map(\.ref) == rows.prefix(2).map(\.ref))
+        try WeChatImportScope(direct: false).save(root)
+        let group = try window()
+        precondition(group.count == 1 && group.first?.text == "group note")
+        try WeChatImportScope(mode: .allow).save(root)
+        let empty = try window()
+        let selectable = try WeChatSnapshot.conversations(root: root)
+        precondition(empty.isEmpty && selectable.count == 3)
+        try Data("{}".utf8).write(to: WeChatImportScope.file(root))
+        precondition(!WeChatSnapshot.permitted(root))
+        precondition((try? WeChatSnapshot.searchLocal("exhibition", root: root)) == nil)
+        try hub.setWeChatScope(.init())
+        try await wait(hub)
+        let restored = try window()
+        precondition(restored.count == rows.count)
+        print("PASS WeChat conversation list, allow/block rules, types, empty scope, invalid rules and filtered reads")
         try hub.setWeChatDreaming(false)
         try await wait(hub)
         precondition(reader.invoke(request)["error"] != nil)

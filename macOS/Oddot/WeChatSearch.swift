@@ -157,7 +157,7 @@ enum WeChatQuery {
             try Task.checkCancellation()
             cached = true
         }
-        if cached {
+        func searchSnapshot() async throws -> [Hit] {
             let worker = Task.detached(priority: .userInitiated) {
                 try WeChatSnapshot.searchLocal(query, root: ConnectorBridge.home)
             }
@@ -167,14 +167,19 @@ enum WeChatQuery {
                 worker.cancel()
             }
         }
+        if cached { return try await searchSnapshot() }
         let child = Process()
-        if !configure(child, operation: "search", cached: cached) {
+        // The reader limits global hits before returning them. When scoped,
+        // refresh only and run the actual search against allowed tables.
+        let scope = try WeChatImportScope.load(ConnectorBridge.home)
+        let scoped = scope != WeChatImportScope()
+        if !configure(child, operation: scoped ? "sync" : "search") {
             #if ODDOT_MEMORY_TEST || ODDOT_PREVIEW || DEBUG
             guard Bundle.main.bundleIdentifier != "local.oddot.desktop" else { throw Failure.not_installed }
             let directory = project.appendingPathComponent("connectors")
             child.currentDirectoryURL = directory
             child.executableURL = directory.appendingPathComponent(".venv/bin/oddot-connect")
-            child.arguments = ["wechat", "search", "--stdin", "--limit", "10"] + (cached ? ["--cached"] : [])
+            child.arguments = scoped ? ["wechat", "sync"] : ["wechat", "search", "--stdin", "--limit", "10"]
             #else
             throw Failure.not_installed
             #endif
@@ -201,7 +206,7 @@ enum WeChatQuery {
             fcntl(fd, F_SETFL, O_NONBLOCK) == 0
         else { throw Failure.unavailable }
         do { try child.run() } catch { throw Failure.not_installed }
-        try writer.write(contentsOf: Data(query.utf8))
+        if !scoped { try writer.write(contentsOf: Data(query.utf8)) }
         try writer.close()
         let deadline = ContinuousClock.now + timeout
         var buffer = [UInt8](repeating: 0, count: 8192)
@@ -218,6 +223,14 @@ enum WeChatQuery {
                 if count < 0, errno != EAGAIN, errno != EINTR { throw Failure.unavailable }
                 try await Task.sleep(for: .milliseconds(50))
             }
+        }
+        guard try WeChatImportScope.load(ConnectorBridge.home) == scope else { throw Failure.unavailable }
+        if scoped {
+            let reply = try JSONDecoder().decode(Reply.self, from: data)
+            guard reply.ok, child.terminationStatus == 0 else {
+                throw Failure(rawValue: reply.error ?? "") ?? .sync_failed
+            }
+            return try await searchSnapshot()
         }
         return try decode(data, status: child.terminationStatus)
     }

@@ -1,10 +1,25 @@
 """Concurrent checks must not depend on a ZIP left by another checkout."""
 
+import json
 import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+
+def test_standalone_archive_probe_without_reader(tmp_path):
+    source = Path(__file__).resolve().parents[1]
+    adapter = tmp_path / "wechat.py"
+    shutil.copyfile(source / "oddot_connectors/wechat.py", adapter)
+    sample = source / "packages/wechat/example.chatlab.json"
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", adapter, "probe", sample],
+        check=True,
+        capture_output=True,
+    )
+    data = json.loads(result.stdout)
+    assert data["messages"] == 2 and "rows" not in data
 
 
 def test_prepare_package_in_clean_checkout(tmp_path):

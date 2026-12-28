@@ -16,6 +16,7 @@ enum WeChatSnapshot {
     static func marker(_ root: URL) -> URL { root.appendingPathComponent("wechat/dreaming-v1") }
     static func permitted(_ root: URL) -> Bool {
         guard let grant = try? LocalConnector.read(marker(root), max: 128),
+            (try? WeChatImportScope.load(root)) != nil,
             let package = try? WeChatPackage(WeChatPackage.path(root)),
             grant == Data(package.digest.utf8),
             !FileManager.default.fileExists(atPath: root.appendingPathComponent("wechat/paused").path)
@@ -156,7 +157,7 @@ enum WeChatSnapshot {
         // A table naming convention in the existing export, never an authentication decision.
         "Msg_" + Insecure.MD5.hash(data: Data(peer.utf8)).map { String(format: "%02x", $0) }.joined()
     }
-    private static func tables(_ db: OpaquePointer) throws -> [String: String] {
+    private static func tables(_ db: OpaquePointer, people: Directory, scope: WeChatImportScope) throws -> [String: String] {
         var names = Set<String>()
         try scan(db, "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'Msg_*'") { s in
             let name = text(s, 0)
@@ -165,11 +166,30 @@ enum WeChatSnapshot {
         var result = [String: String]()
         try scan(db, "SELECT user_name FROM Name2Id WHERE is_session=1") { s in
             let peer = text(s, 0)
-            guard !peer.isEmpty else { return }
+            let group = peer.hasSuffix("@chatroom")
+            guard !peer.isEmpty, !peer.hasPrefix("gh_"),
+                  group || people.names[peer] != nil || peer == "filehelper",
+                  scope.includes(peer, kind: group ? .group : .direct) else { return }
             let key = table(peer)
             if names.contains(key) { result[peer] = key }
         }
         return result
+    }
+
+    /// Let the user change an existing selection without reading message bodies
+    /// or requiring the separate Dreaming grant.
+    static func conversations(root: URL) throws -> [WeChatConversation] {
+        _ = try WeChatPackage(WeChatPackage.path(root))
+        let dir = try directory(root)
+        let people = try names(dir.contacts)
+        var ids = Set<String>()
+        for file in dir.files {
+            try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
+                ids.formUnion(try tables(db, people: people, scope: .init()).keys)
+            }
+        }
+        return ids.map { WeChatConversation(id: $0, name: people.display($0),
+                                            kind: $0.hasSuffix("@chatroom") ? .group : .direct) }
     }
 
     /// A stable account is the one sender common to different private conversations.
@@ -235,19 +255,17 @@ enum WeChatSnapshot {
         consume: (Message) throws -> Void
     ) throws {
         guard start < end else { throw ErrorCode.unavailable }
+        let scope = try WeChatImportScope.load(root)
         let dir = try directory(root)
         let people = try names(dir.contacts)
         let bounds = [Int64(ceil(start.timeIntervalSince1970)), Int64(ceil(end.timeIntervalSince1970))]
         var ids = Set<String>()
         for file in dir.files {
             try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
-                let keys = try tables(db)
+                let keys = try tables(db, people: people, scope: scope)
                 let mine = try owner(db, keys, people)
                 for (peer, t) in keys {
                     let group = peer.hasSuffix("@chatroom")
-                    guard !peer.hasPrefix("gh_"), group || people.names[peer] != nil || peer == "filehelper" else {
-                        continue
-                    }
                     if let chatType, (chatType == "group") != group { continue }
                     let label = people.display(peer)
                     if !chat.isEmpty && !label.localizedCaseInsensitiveContains(chat)
@@ -291,12 +309,13 @@ enum WeChatSnapshot {
                 }
             }
         }
+        guard try WeChatImportScope.load(root) == scope else { throw ErrorCode.unavailable }
     }
 
-    /// Count only outgoing text metadata from the authorized local snapshot.
-    /// A sender that cannot be identified is never counted as the owner.
+    /// Count text metadata from the authorized chats only.
     static func messageHours(root: URL, day: DateInterval, calendar: Calendar) throws -> [Int] {
         guard permitted(root) else { throw ErrorCode.unavailable }
+        let scope = try WeChatImportScope.load(root)
         let dir = try directory(root)
         let people = try names(dir.contacts)
         let bounds = [Int64(ceil(day.start.timeIntervalSince1970)), Int64(ceil(day.end.timeIntervalSince1970))]
@@ -305,9 +324,7 @@ enum WeChatSnapshot {
         for file in dir.files {
             try Task.checkCancellation()
             try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
-                let keys = try tables(db)
-                for (peer, t) in keys where !peer.hasPrefix("gh_") {
-                    guard peer.hasSuffix("@chatroom") || people.names[peer] != nil || peer == "filehelper" else { continue }
+                for t in try tables(db, people: people, scope: scope).values {
                     let sql = """
                         SELECT m.local_id,m.server_id,m.create_time
                         FROM \(t) m
@@ -324,21 +341,19 @@ enum WeChatSnapshot {
                 }
             }
         }
-        guard permitted(root) else { throw ErrorCode.unavailable }
+        guard permitted(root), try WeChatImportScope.load(root) == scope else { throw ErrorCode.unavailable }
         return totals
     }
 
     static func latestText(_ root: URL) throws -> Date? {
         guard permitted(root) else { throw ErrorCode.unavailable }
+        let scope = try WeChatImportScope.load(root)
         let dir = try directory(root)
         let people = try names(dir.contacts)
         var last: Int64 = 0
         for file in dir.files {
             try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
-                for (peer, t) in try tables(db)
-                where !peer.hasPrefix("gh_")
-                    && (peer.hasSuffix("@chatroom") || people.names[peer] != nil || peer == "filehelper")
-                {
+                for t in try tables(db, people: people, scope: scope).values {
                     try scan(
                         db, "SELECT MAX(create_time) FROM \(t) WHERE local_type=1 AND create_time<?1",
                         [Int64(Date().timeIntervalSince1970) + 1]
@@ -348,6 +363,7 @@ enum WeChatSnapshot {
                 }
             }
         }
+        guard permitted(root), try WeChatImportScope.load(root) == scope else { throw ErrorCode.unavailable }
         return last > 0 ? Date(timeIntervalSince1970: Double(last)) : nil
     }
     // A display name may contain decorative punctuation, emoji and spaces.
@@ -359,6 +375,7 @@ enum WeChatSnapshot {
     }
     static func recent(root: URL, names requests: [String: String], at now: Date) throws -> [String: Int] {
         guard permitted(root) else { throw ErrorCode.unavailable }
+        let scope = try WeChatImportScope.load(root)
         let dir = try directory(root)
         let book = try names(dir.contacts)
         var selected = [String: String]()
@@ -377,7 +394,7 @@ enum WeChatSnapshot {
         let period = [Int64(ceil(now.timeIntervalSince1970 - 30 * 86400)), Int64(ceil(now.timeIntervalSince1970))]
         for file in dir.files {
             try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
-                let valid = try tables(db)
+                let valid = try tables(db, people: book, scope: scope)
                 for (id, peer) in selected {
                     guard let t = valid[peer] else { continue }
                     try scan(
@@ -390,7 +407,7 @@ enum WeChatSnapshot {
                 }
             }
         }
-        guard permitted(root) else { throw ErrorCode.unavailable }
+        guard permitted(root), try WeChatImportScope.load(root) == scope else { throw ErrorCode.unavailable }
         return counts
     }
 }

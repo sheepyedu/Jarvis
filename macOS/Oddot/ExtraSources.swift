@@ -32,9 +32,11 @@ struct ExtraSource:Identifiable,Sendable {
         var scope:String
         var count:Int
         var date:Date
+        var wechatScope: WeChatImportScope?
     }
     func receipt(_ root:URL)->Receipt? {
-        guard let bytes=try? LocalConnector.read(file(root,"receipt.json"),max:65536) else{return nil}
+        let limit = id == "wechat-export" ? WeChatImportScope.maxBytes : 65536
+        guard let bytes=try? LocalConnector.read(file(root,"receipt.json"),max:limit) else{return nil}
         return try? JSONDecoder().decode(Receipt.self,from:bytes)
     }
     func installed(_ root:URL)->Bool {
@@ -187,7 +189,18 @@ struct ExtraSource:Identifiable,Sendable {
         }
         return secret
     }
-    func sync(_ root:URL, scope:String, secret:String, interactive:Bool) async throws {
+    static func wechatConversations(path: String) throws -> [WeChatConversation] {
+        guard let resources = Bundle.main.resourceURL else { throw Failure("source") }
+        let input = ["kind": "wechat-export", "scope": path, "action": "list_chats"]
+        let data = try execute(ConnectorRuntime.resources.appendingPathComponent("python/bin/python3.12").path,
+            ["-I", "-S", "-B", resources.appendingPathComponent("OddotID/connector_sources.py").path],
+            input: try JSONEncoder().encode(input), seconds: 60)
+        struct ListResult: Decodable { let chats: [WeChatConversation] }
+        return try JSONDecoder().decode(ListResult.self, from: data).chats
+    }
+
+    func sync(_ root:URL, scope:String, secret:String, interactive:Bool,
+              wechatScope: WeChatImportScope? = nil) async throws {
         guard installed(root),let resources=Bundle.main.resourceURL else {throw Failure("source")}
         let dir=location(root)
         let fm=FileManager.default
@@ -225,6 +238,20 @@ struct ExtraSource:Identifiable,Sendable {
                 request = replaced
             }
         }
+        // Enforce the chosen scope after hooks. Timed refreshes reuse the
+        // last successful selection, including a deliberately empty allowlist.
+        var applied: WeChatImportScope?
+        if id == "wechat-export" {
+            let last = receipt(root)
+            guard request["kind"] as? String == id, request["root"] as? String == staging.path,
+                  request["scope"] as? String == scope, request["action"] == nil else { throw Failure("wechat_scope") }
+            if wechatScope == nil && last == nil && fm.fileExists(atPath: file(root, "receipt.json").path) {
+                throw Failure("wechat_scope")
+            }
+            let rules = wechatScope ?? last?.wechatScope ?? WeChatImportScope()
+            applied = rules
+            request["wechatScope"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(rules))
+        }
         let data=try Self.execute(ConnectorRuntime.resources.appendingPathComponent("python/bin/python3.12").path,
             ["-I","-S","-B",resources.appendingPathComponent("OddotID/connector_sources.py").path],
             input:try JSONSerialization.data(withJSONObject:request),seconds:180)
@@ -234,8 +261,23 @@ struct ExtraSource:Identifiable,Sendable {
         if cloud,let credential=response["updated"] as? String ?? (secret.isEmpty ? nil:secret) {_=try keychain(root,credential)}
         try Task.checkCancellation()
         let source=staging.appendingPathComponent(id+"/snapshot.sqlite3")
-        guard rename(source.path,file(root,"snapshot.sqlite3").path)==0 else{throw Failure("save")}
-        try JSONEncoder().encode(Receipt(scope:scope,count:count,date:Date())).write(to:file(root,"receipt.json"),options:.atomic)
+        let receiptData = try JSONEncoder().encode(Receipt(scope:scope,count:count,date:Date(),wechatScope:applied))
+        let destination = file(root,"snapshot.sqlite3")
+        let previous = staging.appendingPathComponent("previous.sqlite3")
+        if applied != nil {
+            guard receiptData.count <= WeChatImportScope.maxBytes else { throw Failure("size") }
+            if fm.fileExists(atPath: destination.path) { try fm.linkItem(at: destination, to: previous) }
+        }
+        guard rename(source.path,destination.path)==0 else{throw Failure("save")}
+        do {
+            try receiptData.write(to:file(root,"receipt.json"),options:.atomic)
+        } catch {
+            if applied != nil {
+                if fm.fileExists(atPath: previous.path) { _ = rename(previous.path, destination.path) }
+                else { try? fm.removeItem(at: destination) }
+            }
+            throw Failure("save")
+        }
         try? fm.removeItem(at:file(root,"failure"))
         await OddotHookRegistry.shared.emit(
             point: .connectorAfterSync,
@@ -252,13 +294,16 @@ struct ExtraSource:Identifiable,Sendable {
         try await WeComConnection.authorize(root:root,display:display)
         errors["wecom"]=nil
     }
-    @discardableResult func refresh(_ source:ExtraSource,root:URL,selection:String?=nil,secret:String="") async ->Bool {
+    @discardableResult func refresh(_ source:ExtraSource,root:URL,selection:String?=nil,secret:String="",
+                                    wechatScope: WeChatImportScope? = nil) async ->Bool {
         let id=source.id
         guard active.insert(id).inserted else{return false}
         defer {active.remove(id)}
         guard let scope=selection ?? source.receipt(root)?.scope else{return false}
         do {
-            try await Task.detached(priority:.utility){try await source.sync(root,scope:scope,secret:secret,interactive:selection != nil)}.value
+            try await Task.detached(priority:.utility){
+                try await source.sync(root,scope:scope,secret:secret,interactive:selection != nil,wechatScope:wechatScope)
+            }.value
             errors[id]=nil
             return true
         } catch {

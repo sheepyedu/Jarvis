@@ -483,11 +483,53 @@ def collect(kind, token, scope, transport=fetch):
     return list(records.values()),renewed
 
 
-def archive(path):
+def wechat_conversation(row, chat, meta):
+    """Identify the conversation, never a group member or the message ID."""
+    def field(*names):
+        for source in (row, meta):
+            for name in names:
+                value = source.get(name)
+                if value is not None and str(value).strip():
+                    return str(value).strip()
+        return ""
+
+    room = field("groupId", "group_id", "chatroom_id")
+    peer = room or field("chat_id", "chatId", "session", "session_id", "talker", "peer", "会话ID")
+    if not peer and (chat.endswith("@chatroom") or chat.startswith("wxid_")):
+        peer = chat
+    flag = field("is_group", "isGroup", "是否群聊").lower()
+    kind = (field("chat_type", "chatType", "会话类型") or str(meta.get("type", ""))).lower()
+    if room or peer.endswith("@chatroom") or flag in ("1", "true", "yes", "是") or kind in ("group", "chatroom", "群聊"):
+        kind = "group"
+    elif peer.startswith("wxid_") or peer == "filehelper" or flag in ("0", "false", "no", "否") or kind in ("direct", "private", "single", "私聊", "单聊"):
+        kind = "direct"
+    else:
+        kind = "unknown"
+    return {"id": "id:" + peer if peer else "name:" + chat, "name": chat, "kind": kind}
+
+
+def wechat_filter(scope):
+    if (not isinstance(scope, dict) or scope.get("mode") not in ("all", "allow", "deny")
+            or type(scope.get("direct")) is not bool or type(scope.get("group")) is not bool
+            or not isinstance(scope.get("peers"), list)
+            or not all(isinstance(p, str) and p for p in scope["peers"])):
+        raise Failure("wechat_scope")
+    peers = set(scope["peers"])
+
+    def includes(chat):
+        kind = chat["kind"]
+        enabled = scope["direct"] and scope["group"] if kind == "unknown" else scope[kind]
+        return enabled and (scope["mode"] == "all" or (chat["id"] in peers) == (scope["mode"] == "allow"))
+
+    return includes
+
+
+def archive(path, *, scope=None, list_chats=False):
     file=Path(path)
     if file.is_symlink() or not file.is_file() or file.stat().st_size>64*1024*1024:raise Failure("size")
     raw=file.read_text("utf-8-sig")
     default_chat=None
+    chat_meta = {}
     owner_id=None
     is_chatlab=False
     suffix=file.suffix.lower()
@@ -498,19 +540,29 @@ def archive(path):
         for line in raw.split("\n"):
             stripped=line.strip()
             if not stripped:continue
-            rows.append(json.loads(stripped))
+            row = json.loads(stripped)
+            if isinstance(row, dict) and row.get("_type") == "header" and isinstance(row.get("chatlab"), dict):
+                is_chatlab = True
+                chat_meta = row.get("meta") or {}
+                default_chat = str(chat_meta.get("name") or "").strip() or None
+                owner_id = str(chat_meta.get("ownerId") or "").strip() or None
+                continue
+            rows.append(row)
     else:
         parsed=json.loads(raw)
         if isinstance(parsed,dict):
             meta=parsed.get("meta")
             if isinstance(meta,dict) and isinstance(parsed.get("chatlab"),dict):
                 is_chatlab=True
+                chat_meta = meta
                 default_chat=str(meta.get("name") or "").strip() or None
                 owner_id=str(meta.get("ownerId") or "").strip() or None
             rows=parsed.get("messages",parsed.get("records"))
         else:
             rows=parsed
     if rows is None or (not isinstance(rows,(list,csv.DictReader))):raise Failure("format")
+    includes = wechat_filter(scope) if scope is not None else None
+    conversations = {}
     values={}
     for m in rows:
         if not isinstance(m,dict):raise Failure("format")
@@ -526,6 +578,15 @@ def archive(path):
         raw_chat=m.get("chat") or m.get("title") or m.get("会话") or default_chat
         chat=str(raw_chat).strip() if raw_chat is not None else ""
         if not stamp or not chat:raise Failure("format")
+        conversation = wechat_conversation(m, chat, chat_meta)
+        identity = conversation["id"]
+        previous = conversations.get(identity)
+        if previous and previous["kind"] != conversation["kind"]:
+            # An ambiguous identity must not show a different scope at import time.
+            raise Failure("format")
+        conversations[identity] = conversation
+        if list_chats or (includes and not includes(conversation)):
+            continue
         if is_chatlab and m.get("accountName") and owner_id and str(m.get("sender") or "").strip()!=owner_id:
             acc=str(m.get("accountName")).strip()
             if acc and acc!=chat and not text.startswith(f"[{acc}] "):
@@ -538,9 +599,12 @@ def archive(path):
         else:
             mine=None
         key=str(m.get("id") or hashlib.sha256(json.dumps([stamp,mine,text],ensure_ascii=False).encode()).hexdigest())
-        values[(chat,key)]=entry(json.dumps([chat,key],ensure_ascii=False),stamp,chat,text,mine)
-    if not values:raise Failure("empty")
-    return list(values.values())
+        event_id = [chat, key] if identity.startswith("name:") else [identity, chat, key]
+        values[(identity,key)]=entry(json.dumps(event_id,ensure_ascii=False),stamp,chat,text,mine)
+    # A valid file filtered to zero must replace the previous cache, even
+    # though a genuinely empty or damaged export remains a failed sync.
+    if not conversations:raise Failure("empty")
+    return list(conversations.values()) if list_chats else list(values.values())
 
 
 def commit(folder,rows,*,account=None):
@@ -583,7 +647,13 @@ def main():
             rows,account=snapshot(runtime,Path(data["root"]),data["scope"])
         except Problem as error:
             raise Failure(str(error)) from None
-    elif kind=="wechat-export":rows=archive(data["scope"])
+    elif kind=="wechat-export":
+        if data.get("action") == "list_chats":
+            print(json.dumps({"chats": archive(data["scope"], list_chats=True)}, ensure_ascii=False))
+            return
+        if "wechatScope" in data and data["wechatScope"] is None:
+            raise Failure("wechat_scope")
+        rows=archive(data["scope"], scope=data.get("wechatScope"))
     elif kind=="apple-weather" and "rows" not in data:rows=weather_city(data.get("scope",""))
     else:rows=[entry(r["id"],r["time"],r["title"],r["body"]) for r in data["rows"]]
     commit(Path(data["root"])/kind,rows,account=account)

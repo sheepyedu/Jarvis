@@ -261,3 +261,36 @@ def test_cached_search_needs_previous_success_and_health(reader, capsys):
     assert file.read_bytes() == old
     replies["health"]["send_scope"] = "enabled"
     assert invoke(capsys, *args, expected=1)["error"] == "unsafe_reader"
+
+
+def test_desktop_scope_limits_lookup_and_cached_results(reader, capsys):
+    calls, replies = reader
+    invoke(capsys, "sync")
+    path = wx.STATE / "import-scope.json"
+    replies["search_all"]["results"] += [
+        {**MESSAGE, "session": "room@chatroom", "content": "room"},
+        {**MESSAGE, "session": None, "content": "unknown"},
+    ]
+    policy = {
+        "group": True,
+        "direct": True,
+        "mode": "allow",
+        "peers": ["room@chatroom"],
+    }
+    path.write_text(json.dumps(policy))
+    results = invoke(capsys, "search", "--keyword", "room", "--cached")
+    assert [row["body"] for row in results["rows"]] == ["room"]
+    assert invoke(capsys, "recent", "--peer", "研究室")["candidates"] == []
+    assert calls[-1][0] == "resolve_session"
+    path.write_text(json.dumps({**policy, "mode": "deny"}))
+    assert (
+        invoke(capsys, "search", "--keyword", "展览")["rows"][0]["body"]
+        == MESSAGE["content"]
+    )
+    path.write_text(json.dumps({**policy, "group": False}))
+    assert not invoke(capsys, "search", "--keyword", "room")["rows"]
+    path.write_text("{}")
+    assert (
+        invoke(capsys, "search", "--keyword", "room", "--cached", expected=1)["error"]
+        == "storage_error"
+    )

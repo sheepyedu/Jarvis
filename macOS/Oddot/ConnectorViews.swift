@@ -988,8 +988,8 @@ struct ConnectorPanel: View {
                     }
                     Text(
                         app.t(
-                            "开启后，已登录的 Codex 可读取快照中的单聊和群聊文字。仅统计单聊频率。关闭不删除已生成的记忆。",
-                            "Codex may read direct and group text in the snapshot. Only direct chats count toward contact frequency. Turning off keeps existing memories."
+                            "开启后，Codex 可读取导入范围内的聊天文字。仅统计私聊频率。关闭不删除已生成的记忆。",
+                            "Codex can read chats in the import scope. Only direct chats count toward contact frequency. Turning off keeps existing memories."
                         )
                     )
                     .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
@@ -1005,7 +1005,7 @@ struct ConnectorPanel: View {
                                 "\(counts.messages.formatted()) 条消息", "\(counts.messages.formatted()) messages"),
                             systemImage: "text.bubble")
                         Spacer()
-                        Label(app.t("本机快照 · 只读", "Local snapshot · Read only"), systemImage: "lock")
+                        Label(app.t("原始快照总计 · 只读", "Full snapshot · Read only"), systemImage: "lock")
                     }.font(.caption).foregroundStyle(Aizuri.secondary).monospacedDigit()
                 }
                 Divider()
@@ -1076,6 +1076,11 @@ struct ConnectorPanel: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if id == "wechat", item.selected {
+                    WeChatScopeControl(root: hub.root, exportPath: nil, scope: item.wechatScope) { scope in
+                        try hub.setWeChatScope(scope)
+                    }
+                }
                 connectionStatus
                 warnings
                 if id == "codex-remote" {

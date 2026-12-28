@@ -11,6 +11,7 @@ struct ExtraSourcePanel:View {
     let source:ExtraSource
     @State private var secret=""
     @State private var scope=""
+    @State private var wechatScope = WeChatImportScope()
     @State private var consent=false
     @State private var disconnect=false
     @State private var result=""
@@ -81,10 +82,17 @@ struct ExtraSourcePanel:View {
                 if working {ProgressView().controlSize(.small)}
                 Button(item.connected ? t("立即同步","Sync now"):t("连接并同步","Connect and sync")){
                     Task {
-                        let ok=await refresh.refresh(source,root:hub.root,selection:scope.trimmingCharacters(in:.whitespacesAndNewlines),secret:secret)
+                        let ok=await refresh.refresh(source,root:hub.root,selection:scope.trimmingCharacters(in:.whitespacesAndNewlines),
+                                                     secret:secret,wechatScope:source.id=="wechat-export" ? wechatScope : nil)
                         secret="";loaded=false;rows=[]
                         await hub.refreshAndWait()
-                        if ok, source.id=="wecom", let receipt=source.receipt(hub.root) {
+                        if source.id == "wechat-export" {
+                            if ok, let receipt = source.receipt(hub.root) {
+                                result = t("已按所选范围同步 \(receipt.count) 条消息。", "Synced \(receipt.count) messages in the selected scope.")
+                            } else {
+                                result = message(refresh.errors[source.id]) + t(" 本次范围未生效。", " The new scope was not applied.")
+                            }
+                        } else if ok, source.id=="wecom", let receipt=source.receipt(hub.root) {
                             result=receipt.count>0
                                 ? t("已同步 \(receipt.count) 条记录。","Synced \(receipt.count) records.")
                                 : t("已验证连接，所选范围在本次时间窗内没有记录。","Connection verified. No records in the selected time window.")
@@ -101,6 +109,9 @@ struct ExtraSourcePanel:View {
         }.padding(23).sheetBounds(width: 650, height: 645).sheetTint(app.accent)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
+                if source.id == "wechat-export" {
+                    wechatScope = source.receipt(hub.root)?.wechatScope ?? .init()
+                }
                 if source.id=="wecom" {
                     if scope.isEmpty { scope="todo" }
                     wecomConfigured=WeComConnection.configured(hub.root)
@@ -282,6 +293,11 @@ struct ExtraSourcePanel:View {
                     Link(t("浏览连接器市场", "Open connector catalog"), destination: market.base)
                     Link(t("打开完全磁盘访问", "Open Full Disk Access"), destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
                 }.font(.caption)
+                WeChatScopeControl(root: hub.root, exportPath: scope, scope: wechatScope) { selection in
+                    wechatScope = selection
+                    consent = false
+                    result = ""
+                }
             }
         default:EmptyView()
         }
@@ -358,6 +374,7 @@ struct ExtraSourcePanel:View {
         case "auth","keychain": t("检查授权范围、令牌有效期和钥匙串访问。","Check scopes, token expiration and Keychain access.")
         case "rate":t("服务暂时限频，请稍后同步。","Rate limited. Try again later.")
         case "scope":t("未找到该范围，请核对名称或 ID。","Check the selected name or ID.")
+        case "wechat_scope":t("请重新选择微信导入范围。","Please select the WeChat import scope again.")
         case "format","size","empty":t("请核对文件格式、大小或服务返回的内容。","Check the file format, size or service response.")
         default:t("同步未完成，请核对指南中的授权和来源。","Sync did not complete. Review setup and access.")
         }

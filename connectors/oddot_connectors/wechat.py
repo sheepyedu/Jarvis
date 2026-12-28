@@ -226,7 +226,6 @@ def inspect_file(
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="oddot-connect wechat")
-    from . import wechat_local
 
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser(
@@ -285,7 +284,10 @@ def main(argv=None):
     actions.add_parser("read", parents=[archive], help="Read a local archive")
     actions.add_parser("db", parents=[archive], help="Inspect a ChatLab SQLite file")
     a = parser.parse_args(argv)
-    if a.action in wechat_local.ACTIONS:
+    # The desktop archive probe ships without the optional reader module.
+    if a.action not in ("probe", "read", "db"):
+        from . import wechat_local
+
         return wechat_local.run(a)
     if a.action == "db" and a.keyword:
         parser.error("--keyword is only supported by probe/read")
