@@ -15,6 +15,20 @@ concurrency:
 
 jobs:
   regression:
+    # The owner's private Mac reports "Oddot / personal Mac" on the exact PR
+    # revision. Never register a personal runner in this public repository.
+    # Keep workflow_dispatch available for an explicit hosted cross-check.
+    if: >-
+      ${{
+        !(github.event_name == 'pull_request' &&
+          github.repository_id == '1508310734' &&
+          github.event.pull_request.user.id == 95859645 &&
+          (github.event.pull_request.head.repo.id == 1509804674 ||
+           github.event.pull_request.head.repo.id == 1508310734)) &&
+        !(github.event_name == 'push' &&
+          github.repository_id == '1509804674' &&
+          github.actor_id == '95859645')
+      }}
     name: Oddot / ${{ matrix.suite }}
     runs-on: macos-26
     timeout-minutes: 35

@@ -145,7 +145,11 @@ def build(tmp, env):
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
-    run("bash", copy / "build.sh", env=dict(env, CONFIGURATION="Debug"), timeout=1500)
+    build_env = dict(env, CONFIGURATION="Debug")
+    # A local runner can keep the static library outside the Homebrew prefix.
+    if os.environ.get("ODDOT_ZSTD_LIBRARY"):
+        build_env["ODDOT_ZSTD_LIBRARY"] = str(Path(os.environ["ODDOT_ZSTD_LIBRARY"]).resolve(strict=True))
+    run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Oddot.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
 

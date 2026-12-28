@@ -51,7 +51,12 @@ resources,bundlePhase=files('Resources',[(p,'folder' if p.is_dir() else 'image.i
 identity,identityPhase=files('OddotID',[(p,'text.script.python') for p in sorted(Path('Resources/OddotID').glob('*.py'))],'PBXCopyFilesBuildPhase')
 objects[identityPhase].update(dstPath='OddotID',dstSubfolderSpec=7)
 objects[resources]['children'].append(identity)
-zstd = next((p for p in [Path('/opt/homebrew/opt/zstd/lib/libzstd.a'), Path('/usr/local/opt/zstd/lib/libzstd.a')] if p.is_file()),None)
+if os.environ.get('ODDOT_ZSTD_LIBRARY'):
+    zstd = Path(os.environ['ODDOT_ZSTD_LIBRARY']).resolve(strict=True)
+    if not zstd.is_file() or zstd.name != 'libzstd.a':
+        raise SystemExit("Expected ODDOT_ZSTD_LIBRARY to point to libzstd.a")
+else:
+    zstd = next((p for p in [Path('/opt/homebrew/opt/zstd/lib/libzstd.a'), Path('/usr/local/opt/zstd/lib/libzstd.a')] if p.is_file()),None)
 if zstd is None:
     raise SystemExit("Install the zstd static library (brew install zstd) before building Oddot.")
 configs=[]
