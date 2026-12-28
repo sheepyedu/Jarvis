@@ -3,9 +3,9 @@ import Foundation
 /// The assistant fixture uses a private mock executable and synthetic payloads.
 @MainActor enum ModelInputHookChecks {
     static func run(_ root: URL) async throws {
-        let registry = JarvisHookRegistry.shared
+        let registry = OddotHookRegistry.shared
         defer { registry.setTesting([]) }
-        func install(_ handler: @escaping JarvisHookRegistry.Handler) async {
+        func install(_ handler: @escaping OddotHookRegistry.Handler) async {
             await registry.register(point: .modelInput, id: "input-test", handler: handler)
         }
         await install { _ in preconditionFailure("inactive handler ran") }

@@ -1,4 +1,4 @@
-name: jarvis-relay
+name: oddot-relay
 services:
   relay:
     build: .

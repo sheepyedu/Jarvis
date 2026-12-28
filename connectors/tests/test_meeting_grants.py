@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from jarvis_connectors.core import Item, Store
-from jarvis_connectors.tencent_meeting import __main__ as tencent
-from jarvis_connectors.zoom import __main__ as zoom
+from oddot_connectors.core import Item, Store
+from oddot_connectors.tencent_meeting import __main__ as tencent
+from oddot_connectors.zoom import __main__ as zoom
 
 
 @pytest.mark.parametrize("client", [tencent, zoom])
@@ -12,7 +12,7 @@ def test_meeting_switches_are_live(tmp_path, client, monkeypatch):
     cache = Store(tmp_path / "connectors")
     folder = tmp_path / "recordings"
     folder.mkdir()
-    policy = tmp_path / "jarvis" / "timing-v1.json"
+    policy = tmp_path / "oddot" / "timing-v1.json"
     policy.parent.mkdir()
     calls = []
 

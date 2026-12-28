@@ -6,7 +6,7 @@ import SQLite3
     @MainActor static func main() async throws {
         MemoryTools.runIfRequested()
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("Jarvis Home " + UUID().uuidString)
+        let root = fm.temporaryDirectory.appendingPathComponent("Oddot Home " + UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
         let dbDir = root.appendingPathComponent("connectors")
         try fm.createDirectory(at: dbDir, withIntermediateDirectories: true)
@@ -15,15 +15,15 @@ import SQLite3
         let sample = MemoryRecord(title: "晨光展", body: "约定 8 月 10 日交付", category: .projects, isPrivate: true)
         let linked = MemoryRecord(title: "布展", body: "已定色彩为海盐蓝", category: .tasks, links: [sample.id])
         try JSONEncoder().encode([sample, linked]).write(to: library.appendingPathComponent("library-v1.json"))
-        let suite = "jarvis-test-" + UUID().uuidString
+        let suite = "oddot-test-" + UUID().uuidString
         let prefs = UserDefaults(suiteName: suite)!
         defer { prefs.removePersistentDomain(forName: suite) }
         let desk = root.appendingPathComponent("desktop")
-        let store = JarvisStore(dataFolder: desk, sidebarDefaults: prefs)
+        let store = OddotStore(dataFolder: desk, sidebarDefaults: prefs)
         precondition(store.homeAccess == .full)
         store.persist(JournalTodo(text: "晨光展需要订白纸"))
         store.homeAccess = .memory
-        precondition(JarvisStore(dataFolder: desk, sidebarDefaults: prefs).homeAccess == .memory)
+        precondition(OddotStore(dataFolder: desk, sidebarDefaults: prefs).homeAccess == .memory)
         var db: OpaquePointer?
         let sql = """
             CREATE TABLE records(source TEXT,id TEXT,stamp TEXT,payload TEXT);

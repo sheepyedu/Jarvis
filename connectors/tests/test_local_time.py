@@ -6,9 +6,9 @@ from datetime import datetime
 
 import pytest
 
-from jarvis_connectors import browser, github, messages, x
-from jarvis_connectors.feishu import query
-from jarvis_connectors.tencent_meeting import report
+from oddot_connectors import browser, github, messages, x
+from oddot_connectors.feishu import query
+from oddot_connectors.tencent_meeting import report
 
 
 @pytest.fixture(

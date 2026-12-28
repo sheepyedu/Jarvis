@@ -15,7 +15,11 @@ def english(text, label):
 
 def verify(resources, label):
     pages = [p for p in resources if re.fullmatch(r"Guides/[^/]+/en-(human|agent)\.md", p)]
-    assert len(pages) == 40 and len(set(p.split('/')[1] for p in pages)) == 20
+    catalog = (mac / "Oddot/ConnectorHub.swift").read_text().split("static let catalog:")[1].split("enum ConnectorBridge")[0]
+    sources = {"oddot", *re.findall(r'\.init\(\s*"([a-z-]+)"', catalog)}
+    expected = {f"Guides/{source}/en-{role}.md" for source in sources for role in ("human", "agent")}
+    assert len(sources) >= 22 and set(pages) == expected, (label, set(pages) ^ expected)
+    pages += [p for p in resources if re.fullmatch(r"SourceGuides/[^/]+/en-(human|agent)\.md", p)]
     for page in pages + ["QuickStart-en.html"]:
         english(resources[page].decode("utf-8"), page)
     assert '<html lang="en">' in resources["QuickStart-en.html"].decode()
@@ -32,7 +36,7 @@ def verify(resources, label):
 
 verify({p.relative_to(mac / "Resources").as_posix():p.read_bytes()
         for p in (mac / "Resources").rglob("*") if p.is_file() and p.suffix in (".html",".md",".strings")}, "source")
-for src in (mac / "Jarvis").glob("*.swift"):
+for src in (mac / "Oddot").glob("*.swift"):
     code = src.read_text()
     # Detect direct UI literals and the second argument of single-line localized pairs.
     for n,line in enumerate(code.splitlines(),1):
@@ -43,11 +47,11 @@ for src in (mac / "Jarvis").glob("*.swift"):
 print("PASS literal UI labels, notices and English string pairs")
 if len(sys.argv)>1:
     with ZipFile(sys.argv[1]) as archive:
-        root = "Jarvis.app/Contents/Resources/"
+        root = "Oddot.app/Contents/Resources/"
         entries = {n[len(root):]:archive.read(n) for n in archive.namelist()
                    if n.startswith(root) and n.endswith((".html",".md",".strings"))}
         verify(entries, "release")
-        plist = plistlib.loads(archive.read("Jarvis.app/Contents/Info.plist"))
+        plist = plistlib.loads(archive.read("Oddot.app/Contents/Info.plist"))
         for key in plist:
             if key.endswith("UsageDescription"):
                 english(plist[key],key)

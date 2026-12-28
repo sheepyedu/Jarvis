@@ -33,15 +33,15 @@ SYNC = """
 import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from jarvis_connectors.core import Item, Store
-from jarvis_connectors.filter_gate import FilterUnavailableError
+from oddot_connectors.core import Item, Store
+from oddot_connectors.filter_gate import FilterUnavailableError
 source, rows = json.load(sys.stdin)
 class Fixture:
     def identity(self):
         return 'e2e-' + source
     def items(self, limit, previous):
         return [Item(**row) for row in rows]
-store = Store(Path.home() / 'Library/Application Support/Jarvis/connectors')
+store = Store(Path.home() / 'Library/Application Support/Oddot/connectors')
 try:
     print(json.dumps(store.sync(source + ':e2e', Fixture())))
 except FilterUnavailableError as exc:
@@ -297,11 +297,11 @@ def run(ctx) -> dict:
     ctx.set_filter_mode("drop_sensitive")
     # Python Store hooks and the Swift registry are separate processes. Cause a
     # fresh Swift event rather than counting unrelated startup events as proof.
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     known_hooks = {row["id"] for row in ctx.hooks()}
     ctx.send_chat("Summarize the public sandbox review.")
     observed = ctx.eventually(
-        "JarvisHookRegistry captures a new app-side event",
+        "OddotHookRegistry captures a new app-side event",
         lambda: [
             e
             for e in ctx.hooks()
@@ -336,7 +336,7 @@ def run(ctx) -> dict:
         check=False,
         # The controlling CLI is outside the app's HOME. Pass just the
         # explicit root, never the simulator credential or the host agent env.
-        env={"JARVIS_SANDBOX_ROOT": str(ctx.world.parent), "PATH": "/usr/bin:/bin"},
+        env={"ODDOT_SANDBOX_ROOT": str(ctx.world.parent), "PATH": "/usr/bin:/bin"},
         cwd=ROOT,
     )
     ctx.check(

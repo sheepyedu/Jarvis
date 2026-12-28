@@ -13,15 +13,15 @@
 
 3. 在服务商的帮助页面，查找「IMAP 收件服务器」，记下官方域名、登录名格式和端口。这里需支持 TLS 加密的 993 端口。
 
-4. 在 Jarvis 里，打开「连接器 → 其他邮箱」，点「连接邮箱」。
+4. 在 Oddot 里，打开「连接器 → 其他邮箱」，点「连接邮箱」。
 
-5. 在 Jarvis 里，先填完整邮箱地址或服务商指定的登录名。常用邮箱会自动填入「收件服务器」。请对照服务商官网核对，留空或有出入时可手动修改。点「恢复建议」可以换回建议值。
+5. 在 Oddot 里，先填完整邮箱地址或服务商指定的登录名。常用邮箱会自动填入「收件服务器」。请对照服务商官网核对，留空或有出入时可手动修改。点「恢复建议」可以换回建议值。
 
-6. 在 Jarvis 里，服务器一栏只填域名，例如 `imap.example.org`。把第 2 步的授权码填进「客户端授权码或 App 专用密码」，点「连接并读取」。修改账号或服务器后，请重新输入授权码。
+6. 在 Oddot 里，服务器一栏只填域名，例如 `imap.example.org`。把第 2 步的授权码填进「客户端授权码或 App 专用密码」，点「连接并读取」。修改账号或服务器后，请重新输入授权码。
 
-7. 在 Jarvis 里，核对弹窗里的登录名和收件服务器。确认无误后点「确认连接」，需要修改时点「返回核对」。
+7. 在 Oddot 里，核对弹窗里的登录名和收件服务器。确认无误后点「确认连接」，需要修改时点「返回核对」。
 
-8. 在 Jarvis 里，首次同步成功后，点「设置连接 → 检查后台授权」，检查下次能否从钥匙串取得授权。
+8. 在 Oddot 里，首次同步成功后，点「设置连接 → 检查后台授权」，检查下次能否从钥匙串取得授权。
 
 ## 命令行补充
 
@@ -39,20 +39,20 @@ probe 会试读一条。首次示例中的条数仅作起点，请先确认。sy
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli login imap --host IMAP_HOST --port 993 --user MAIL_ADDRESS
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe imap
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync imap --limit 3
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli login imap --host IMAP_HOST --port 993 --user MAIL_ADDRESS
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli probe imap
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli sync imap --limit 3
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli status
 ```
 
 在 status 中核对 `imap:default` 的 last_ok、last_error 和 total。若没有对应记录，先确认已同步且使用相同配置。

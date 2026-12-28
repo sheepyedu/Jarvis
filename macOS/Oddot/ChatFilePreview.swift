@@ -1,0 +1,351 @@
+import SwiftUI
+import PDFKit
+import Quartz
+
+extension TranscriptFile {
+    var ext: String { (path as NSString).pathExtension.lowercased() }
+    var image:Bool { ["jpeg","jpg","png","gif","webp","avif","tiff","tif","bmp","heic","heif","ico"].contains(ext) }
+    var video:Bool { ["mp4","mov","m4v","webm","mpg","mpeg"].contains(ext) }
+    var audio:Bool { ["m4a","mp3","aiff","wav","caf","aac","flac"].contains(ext) }
+    var media:Bool { image || video || audio }
+    var plain:Bool { ["txt","md","markdown","json","log","swift","csv","tsv","py","rs","js","ts","css","sh","xml","yaml","yml","sql","toml","mmd","mermaid"].contains(ext) }
+    var office:Bool { ["doc","docx","ppt","pptx","xls","xlsx","rtf","pages","numbers","key","odt","ods"].contains(ext) }
+    var previewable: Bool { office || media || plain || ["pdf","htm","html","svg"].contains(ext) }
+    var icon: String { image ? "photo" : video ? "film" : audio ? "waveform" : plain ? "doc.text" : ext == "pdf" ? "doc.richtext" : office ? "doc.text" : previewable ? "globe" : "doc" }
+    func regular(in root:URL) -> URL? {
+        guard let file = resolve(in:root), (try? file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true else { return nil }
+        return file
+    }
+    func export(in root:URL, to destination:URL) throws {
+        guard let source = regular(in:root), destination.isFileURL else { throw CocoaError(.fileReadNoPermission) }
+        if destination.resolvingSymlinksInPath().standardizedFileURL == source.standardizedFileURL { return }
+        let fm = FileManager.default
+        let staging = try fm.url(for:.itemReplacementDirectory,in:.userDomainMask,appropriateFor:destination,create:true)
+        defer { try? fm.removeItem(at:staging) }
+        let copy = staging.appendingPathComponent(source.lastPathComponent)
+        try fm.copyItem(at:source,to:copy)
+        guard (try fm.attributesOfItem(atPath:copy.path)[.type] as? FileAttributeType) == .typeRegular,
+              regular(in:root) == source else { throw CocoaError(.fileReadNoPermission) }
+        if fm.fileExists(atPath:destination.path) {
+            guard (try fm.attributesOfItem(atPath:destination.path)[.type] as? FileAttributeType) == .typeRegular else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            _ = try fm.replaceItemAt(destination,withItemAt:copy)
+        } else { try fm.moveItem(at:copy,to:destination) }
+    }
+}
+
+struct ChatFilePreview: View {
+    let file: TranscriptFile
+    let root: URL
+    let en: Bool
+    var remote: ChatRemoteContext? = nil
+    var dismiss: () -> Void = {}
+    @State private var remoteImage:Data?
+    @State private var remoteMarkdown:ChatRemoteContext?
+    @State private var temporaryFolder:URL?
+    @State private var markdownFolder:URL?
+    @State private var officeURL:URL?
+    @State private var html: String?
+    @State private var document: PDFDocument?
+    @State private var mediaURL: URL?
+    @State private var failed = false
+    @State private var documentPage: Int64 = 0
+    @State private var slice: DocumentWindow?
+    private var usesText: Bool { file.previewable && !file.office && !file.media && file.ext != "pdf" }
+    var body: some View {
+        VStack(spacing:10) {
+            HStack {
+                Label((file.path as NSString).lastPathComponent,systemImage:file.icon).lineLimit(1)
+                Spacer()
+                FileActions(file:file,root:root,en:en,toolbar:true,remote:remote)
+                Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Group {
+                if let officeURL { ChatOfficePreview(url:officeURL) }
+                else if let mediaURL {ChatMediaPlayer(url:mediaURL,image:file.image,en:en,remote:remote,remoteImageData:remoteImage,
+                    localSource:{file.regular(in:root)})}
+                else if let document { ChatPDF(document:document) }
+                else if let slice, slice.count > 1 {
+                    VStack(spacing: 10) {
+                        ScrollView([.horizontal,.vertical]) {
+                            Text(verbatim:slice.text).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12)
+                        }.id(slice.index)
+                        HStack {
+                            Text(en ? "Large file · Plain text" : "大文件 · 原文预览").foregroundStyle(.secondary)
+                            Spacer()
+                            Button(en ? "Previous" : "上一页") { documentPage -= 1 }.disabled(documentPage == 0)
+                            Text("\(slice.index + 1) / \(slice.count)").monospacedDigit()
+                            Button(en ? "Next" : "下一页") { documentPage += 1 }.disabled(documentPage + 1 >= slice.count)
+                        }.disabled(documentPage != slice.index)
+                    }
+                }
+                else if let html {
+                    if ["mmd","mermaid"].contains(file.ext) { ChatDiagram(source:html,en:en,large:true) }
+                    else if ["md","markdown"].contains(file.ext) { ScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,markdownFolder ?? root).environment(\.chatProjectRoots,remote == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
+                    else if file.plain {ScrollView([.horizontal,.vertical]) { Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12) }}
+                    else {WorkPreview(html:html)}
+                }
+                else if failed { ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",systemImage:"doc.questionmark") }
+                else { ProgressView() }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
+            if html != nil && !file.plain { Text(WorkPreview.note(en)).font(.caption).foregroundStyle(.secondary) }
+        }
+        .padding(16).frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
+        .task(id: documentPage) {
+            if usesText {
+                let index = documentPage
+                failed = false
+                let old = slice?.version
+                do {
+                    let page = try await DocumentWindow.load(file:file,root:root,remote:remote,page:index,previous:old)
+                    try Task.checkCancellation()
+                    guard documentPage == index else { return }
+                    if let remote {
+                        let path = try RemoteFilePreviewReader.resolve(context:remote,path:file.path)
+                        remoteMarkdown=ChatRemoteContext(serverID:remote.serverID,serverInstanceID:remote.serverInstanceID,
+                            workspacePath:(path as NSString).deletingLastPathComponent)
+                    } else { markdownFolder = file.regular(in:root)?.deletingLastPathComponent() }
+                    slice = page
+                    html = page.count == 1 ? page.text : nil
+                } catch {
+                    guard !Task.isCancelled else {return}
+                    html = nil; slice = nil; failed = true
+                }
+                return
+            }
+            if let remote {
+                do { try await loadRemote(remote) }
+                catch { if !Task.isCancelled { failed=true } }
+                return
+            }
+            guard let url = file.regular(in:root) else { failed=true;return }
+            if file.office {officeURL=url}
+            else if file.media {mediaURL=url}
+            else if file.ext == "pdf" {
+                document = PDFDocument(url:url)
+                failed = document == nil
+            } else { failed=true }
+        }
+        .onDisappear {
+            if remote != nil, let url=mediaURL, file.video || file.audio {
+                Task { await RemoteMediaRangeProxy.shared.unregister(token:url.deletingLastPathComponent().lastPathComponent) }
+            }
+            if let temporaryFolder { try? FileManager.default.removeItem(at:temporaryFolder) }
+            temporaryFolder=nil
+            officeURL=nil
+            mediaURL=nil
+            remoteImage=nil
+        }
+    }
+
+    private func loadRemote(_ context:ChatRemoteContext) async throws {
+        guard file.previewable else {throw RemoteMediaError.invalidPath}
+        let path=try RemoteFilePreviewReader.resolve(context:context,path:file.path)
+        if file.video || file.audio {
+            let proxy=RemoteMediaRangeProxy.shared
+            let url=try await proxy.register(context:context,remotePath:file.path,filename:(path as NSString).lastPathComponent)
+            if Task.isCancelled {
+                await proxy.unregister(token:url.deletingLastPathComponent().lastPathComponent)
+            } else {mediaURL=url}
+            return
+        }
+        let cap = file.image ? Int64(RemoteMediaLimits.maxImageBytes) : RemoteMediaLimits.maxFullReadBytes
+        let data=try await RemoteFilePreviewReader().readAll(context:context,path:file.path,maxBytes:cap)
+        try Task.checkCancellation()
+        if file.image {
+            remoteImage=data
+            mediaURL=root // A stable view identity only. The player decodes the verified bytes.
+        } else if file.office {
+            let url=try await Self.privateCopy(data,ext:file.ext)
+            if Task.isCancelled {
+                try? FileManager.default.removeItem(at:url.deletingLastPathComponent())
+                return
+            }
+            temporaryFolder=url.deletingLastPathComponent()
+            officeURL=url
+        } else if file.ext == "pdf" {
+            document=PDFDocument(data:data)
+            failed=document == nil
+        } else { throw RemoteMediaError.invalidPath }
+    }
+
+    // Quick Look needs a URL. PDFKit and the text/image viewers can consume memory directly.
+    nonisolated private static func privateCopy(_ data:Data,ext:String) async throws -> URL {
+        let fm=FileManager.default
+        #if ODDOT_SANDBOX
+        let folder=SandboxRuntime.scratchDirectory.appendingPathComponent("OddotPreview-"+UUID().uuidString,isDirectory:true)
+        #else
+        let folder=fm.temporaryDirectory.appendingPathComponent("OddotPreview-"+UUID().uuidString,isDirectory:true)
+        #endif
+        try fm.createDirectory(at:folder,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        do {
+            let url=folder.appendingPathComponent("Preview."+ext)
+            guard fm.createFile(atPath:url.path,contents:data,attributes:[.posixPermissions:0o600]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try Task.checkCancellation()
+            return url
+        } catch {
+            try? fm.removeItem(at:folder)
+            throw error
+        }
+    }
+}
+
+private struct ChatOfficePreview: NSViewRepresentable {
+    let url: URL
+    func makeNSView(context:Context) -> QLPreviewView {
+        let view=QLPreviewView(frame:.zero,style:.normal)!
+        view.shouldCloseWithWindow=false
+        return view
+    }
+    func updateNSView(_ view:QLPreviewView,context:Context) {
+        if view.previewItem?.previewItemURL != url {view.previewItem=url as NSURL}
+    }
+    static func dismantleNSView(_ view:QLPreviewView,coordinator:()) {view.close()}
+}
+
+@MainActor final class ChatPreviewWindows: NSObject, NSWindowDelegate {
+    static let shared=ChatPreviewWindows()
+    private struct Key:Hashable {
+        let address:String
+        let instance:String?
+    }
+    private var windows=[Key:NSWindow]()
+    @discardableResult func show(_ file:TranscriptFile,in root:URL,en:Bool,present:Bool=true,remote:ChatRemoteContext?=nil) -> NSWindow? {
+        let url:URL?
+        let key:Key
+        if let remote {
+            guard let path=try? RemoteFilePreviewReader.resolve(context:remote,path:file.path) else {return nil}
+            key=Key(address:"remote://\(remote.serverID)/\(path)",instance:remote.serverInstanceID)
+            url=nil
+        } else if let local=file.resolve(in:root) {
+            guard file.regular(in:root) != nil else {
+                NSWorkspace.shared.activateFileViewerSelecting([local])
+                return nil
+            }
+            key=Key(address:local.absoluteString,instance:nil)
+            url=local
+        } else {
+            guard present else{return nil}
+            let panel=NSOpenPanel()
+            panel.message=en ? "Select the original file to preview it. It may have moved or be outside this workspace." : "文件可能已移动或在当前工作目录之外。请选择原文件进行预览。"
+            panel.canChooseDirectories=false
+            panel.allowsMultipleSelection=false
+            panel.begin { answer in
+                guard answer == .OK,let chosen=panel.url else{return}
+                let parent=chosen.deletingLastPathComponent()
+                let entry=TranscriptFile(path:chosen.lastPathComponent,location:"")
+                guard entry.regular(in:parent) != nil else{ NSSound.beep();return }
+                self.show(entry,in:parent,en:en)
+            }
+            return nil
+        }
+        if let existing=windows[key] {existing.makeKeyAndOrderFront(nil);return existing}
+        let screen=NSApp.keyWindow?.screen ?? NSScreen.main
+        let frame=screen?.visibleFrame ?? CGRect(x:0,y:0,width:1280,height:900)
+        let size=NSSize(width:min(1120,frame.width*0.86),height:min(860,frame.height*0.82))
+        let window=NSWindow(contentRect:NSRect(origin:.zero,size:size),
+                            styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false,screen:screen)
+        window.title=url?.lastPathComponent ?? (file.path as NSString).lastPathComponent
+        window.representedURL=url
+        window.isReleasedWhenClosed=false
+        window.delegate=self
+        let host=NSHostingView(rootView:ChatFilePreview(file:file,root:root,en:en,remote:remote,dismiss:{[weak window] in window?.close()}))
+        host.sizingOptions=[]
+        window.contentView=host
+        window.contentMinSize=NSSize(width:480,height:360)
+        window.setContentSize(size)
+        window.setFrameOrigin(NSPoint(x:frame.midX-window.frame.width/2,y:frame.midY-window.frame.height/2))
+        windows[key]=window
+        if present,NSApp.activationPolicy() != .prohibited {window.makeKeyAndOrderFront(nil)}
+        return window
+    }
+    func windowWillClose(_ notification:Notification) {
+        if let win=notification.object as? NSWindow,let key=windows.first(where:{$0.value === win})?.key {
+            windows.removeValue(forKey:key)
+            if key.instance != nil {win.contentView=nil}
+        }
+    }
+}
+
+struct FileActions:View {
+    let file:TranscriptFile
+    let root:URL
+    let en:Bool
+    var toolbar=false
+    var remote:ChatRemoteContext? = nil
+    private var saveTitle:String { remote == nil ? (en ? "Save As…" : "另存为…") : (en ? "Download & Save As…" : "下载并另存为…") }
+    @State private var error=false
+    var body:some View {
+        ViewThatFits(in:.horizontal) {
+            if toolbar {actions.labelStyle(.titleAndIcon)}
+            actions.labelStyle(.iconOnly)
+        }
+        .font(toolbar ? .body : .callout)
+        .alert(en ? "Could not access the file. Check its location and permissions." : "无法操作文件，请检查文件位置和读写权限。",isPresented:$error){}
+    }
+    private var actions:some View {
+        HStack(spacing:10) {
+            Button {save()} label: {
+                Label(saveTitle,systemImage:"arrow.down.to.line")
+            }.help(saveTitle)
+            if let remote {
+                Button {
+                    guard let path=try? RemoteFilePreviewReader.resolve(context:remote,path:file.path) else {error=true;return}
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(path,forType:.string)
+                } label:{
+                    Label(en ? "Copy remote path":"复制远端路径",systemImage:"doc.on.doc")
+                }.help(en ? "Copy remote path":"复制远端路径")
+            } else {
+                Button {
+                    guard let url=file.resolve(in:root) else{error=true;return}
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                } label:{
+                    Label(en ? "Show in Finder":"在访达中显示",systemImage:"folder")
+                }.help(en ? "Show in Finder":"在访达中显示")
+            }
+        }
+
+    }
+    private func save() {
+        let panel=NSSavePanel()
+        if let remote {
+            guard let path=try? RemoteFilePreviewReader.resolve(context:remote,path:file.path) else {error=true;return}
+            panel.nameFieldStringValue=(path as NSString).lastPathComponent
+        } else {
+            guard let url=file.regular(in:root) else{error=true;return}
+            panel.nameFieldStringValue=url.lastPathComponent
+        }
+        panel.canCreateDirectories=true
+        panel.begin { answer in
+            guard answer == .OK,let destination=panel.url else{return}
+            Task { @MainActor in
+                do {
+                    if let remote {
+                        try await RemoteFilePreviewReader().download(context:remote,path:file.path,to:destination)
+                    } else {
+                        try await Task.detached { [file,root] in try file.export(in:root,to:destination) }.value
+                    }
+                }
+                catch {self.error=true}
+            }
+        }
+    }
+}
+
+private struct ChatPDF: NSViewRepresentable {
+    let document: PDFDocument
+    func makeNSView(context:Context) -> PDFView {
+        let view = PDFView()
+        view.displayMode = .singlePageContinuous
+        view.document = document
+        view.autoScales = true
+        return view
+    }
+    func updateNSView(_ view:PDFView,context:Context) {
+        if view.document !== document { view.document=document }
+    }
+}

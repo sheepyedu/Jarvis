@@ -7,7 +7,7 @@ enum FirstDreamChecks {
         let start = Date()
         func event(_ i: Int, _ date: Date) -> DreamEvidence {
             DreamEvidence(
-                ref: "synthetic-\(i)", source: i % 2 == 0 ? "messages" : "jarvis", date: date, title: "同名",
+                ref: "synthetic-\(i)", source: i % 2 == 0 ? "messages" : "oddot", date: date, title: "同名",
                 text: i == 0 ? "早期承诺" : i == count - 1 ? "交付完成" : String(repeating: "普通记录。", count: 16),
                 mine: i % 2 == 1, directKey: i % 2 == 0 ? "private-account-\(i%4)" : nil)
         }
@@ -87,11 +87,11 @@ enum FirstDreamChecks {
         typealias Object=[String:Any]
         let dir=root.appendingPathComponent("live-writes")
         let home=dir.appendingPathComponent("desktop")
-        let app=JarvisStore(dataFolder:home)
+        let app=OddotStore(dataFolder:home)
         let library=MemoryStore(folder:dir.appendingPathComponent("memory"))
         app.assistantLibrary=library
         let end=Date()
-        let events=(1...120).map{i in DreamEvidence(ref:"receipt-\(i)",source:"jarvis",
+        let events=(1...120).map{i in DreamEvidence(ref:"receipt-\(i)",source:"oddot",
             date:end.addingTimeInterval(Double(i-150)),title:"Test",text:"Evidence \(i)",mine:true)}
         let timeline=try FirstDreamIndex.build(events,boundary:end.addingTimeInterval(-100),end:end)
         defer{timeline.cleanUp()}
@@ -197,7 +197,7 @@ enum FirstDreamChecks {
         print("PASS: JPR readiness, 4096 + 9 cumulative retrievals, retry label and anomalously sparse run detection")
         let dir = root.appendingPathComponent("first-discovery")
         let home = dir.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: home)
+        let app = OddotStore(dataFolder: home)
         let library = MemoryStore(folder: dir.appendingPathComponent("memory"))
         app.assistantLibrary = library
         let end = Date()
@@ -209,8 +209,8 @@ enum FirstDreamChecks {
             ])
         ]
         if scale { try addHistory(home: home, end: end) }
-        try DreamSetup.save(days: 30, home: home, selected: ["jarvis"], account: app.dreamAccountStamp)
-        let engine = DreamingEngine(pageBytes: 32, clock: { end }, sources: { ["jarvis"] })
+        try DreamSetup.save(days: 30, home: home, selected: ["oddot"], account: app.dreamAccountStamp)
+        let engine = DreamingEngine(pageBytes: 32, clock: { end }, sources: { ["oddot"] })
         func invoke() async throws {
             _ = try engine.command("dream_first", args: [:], app: app, memories: library)
             await engine.job?.value
@@ -271,12 +271,12 @@ enum FirstDreamChecks {
         let next = try DreamHistory.read(home)
         precondition(next.entries.count == 1 && next.pendingCount == 0)
         if !scale {
-            let repair=DreamingEngine(clock:{end},sources:{["jarvis"]},answer:{_ in
+            let repair=DreamingEngine(clock:{end},sources:{["oddot"]},answer:{_ in
                 #"{"summary":"supplement","edits":[{"tool":"memory_create","arguments":{"title":"Missing context","body":"early context","category":"projects"},"evidence":["e1"]}]}"#
             })
             let activeFile=dir.appendingPathComponent("dreaming/initial-v1.json")
             let oldState=try Data(contentsOf:activeFile)
-            try await repair.supplement(saved!,app:app,library:library,scope:["jarvis"])
+            try await repair.supplement(saved!,app:app,library:library,scope:["oddot"])
             let renewed=try DreamHistory.read(home)
             let newState=try Data(contentsOf:activeFile)
             precondition(oldState==newState && renewed.cursor==next.cursor && renewed.nextDaily==next.nextDaily && renewed.seen.count==next.seen.count)

@@ -1,5 +1,5 @@
 import Foundation
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 @MainActor func recovery(_ lab: RelayLab) async throws {

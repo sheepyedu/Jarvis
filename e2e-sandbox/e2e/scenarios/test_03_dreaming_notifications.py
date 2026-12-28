@@ -118,7 +118,7 @@ def _ids(inbox):
 
 def run(ctx) -> dict:
     ctx.set_permissions(notifications=True)
-    ctx.navigate("jarvis", "review")
+    ctx.navigate("oddot", "review")
     start = datetime.fromisoformat(ctx.meta["default_clock_iso"])
     tomorrow = start + timedelta(days=1)
     _clock(ctx, start.replace(hour=22, minute=0).isoformat())
@@ -200,7 +200,7 @@ def run(ctx) -> dict:
 
     def opened():
         state = ctx.state()
-        return state["section"] == "jarvis" and state["mode"] == "dream"
+        return state["section"] == "oddot" and state["mode"] == "dream"
 
     ctx.eventually("Notification opens the Dreaming desk", opened)
     ctx.eventually(

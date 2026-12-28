@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 import pytest
-from jarvis_connectors.codex_remote import RemoteCodexConnector, fetch, reader
-from jarvis_connectors.codex_remote.__main__ import parser
+from oddot_connectors.codex_remote import RemoteCodexConnector, fetch, reader
+from oddot_connectors.codex_remote.__main__ import parser
 
 UID = "01926262-5252-7200-aaaa-112233445566"
 
@@ -102,7 +102,7 @@ def test_fetch_and_recheck(sample, tmp_path):
     c, _root, _log, file = sample
     c.sync("test")
     ref = c.files("test")[0]
-    assert ref["uri"] == "jarvis-remote://test/" + ref["ref_id"]
+    assert ref["uri"] == "oddot-remote://test/" + ref["ref_id"]
     dest = tmp_path / "download"
     c.fetch_file("test", ref["ref_id"], dest)
     assert (
@@ -181,7 +181,7 @@ def test_filter_withdrawal_and_atomicity(sample):
 
 
 def test_registered_filter(sample):
-    from jarvis_connectors.hooks import registry
+    from oddot_connectors.hooks import registry
 
     c, _root, _log, _file = sample
     c.sync("test")
@@ -336,7 +336,7 @@ def test_rebound_host_cannot_fetch_or_replace_cache(sample, tmp_path):
 
 
 def test_filter_protocol_policy_and_previous_decisions(sample, tmp_path, monkeypatch):
-    from jarvis_connectors import filter_gate
+    from oddot_connectors import filter_gate
 
     c, _root, _log, _file = sample
     c.sync("test")

@@ -67,7 +67,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", required=True, type=Path)
     parser.add_argument("--samples", required=True, type=Path)
-    parser.add_argument("--script", type=Path, default=Path(__file__).resolve().parents[1]/"Resources/JarvisVoice/local_voice.py")
+    parser.add_argument("--script", type=Path, default=Path(__file__).resolve().parents[1]/"Resources/OddotVoice/local_voice.py")
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--acoustics", action="store_true",
                         help="Run the separate fixed-noise and quiet-barge challenge only")

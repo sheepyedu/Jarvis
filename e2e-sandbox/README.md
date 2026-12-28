@@ -1,6 +1,6 @@
-# Jarvis E2E Sandbox
+# Oddot E2E Sandbox
 
-在独立的 `JarvisSandbox.app` 里测试真实 SwiftUI 界面。每个世界都有自己的桌面、记忆、偏好、Codex 配置和临时目录。默认使用合成数据和本机模拟服务。
+在独立的 `OddotSandbox.app` 里测试真实 SwiftUI 界面。每个世界都有自己的桌面、记忆、偏好、Codex 配置和临时目录。默认使用合成数据和本机模拟服务。
 
 Run the real SwiftUI app against synthetic profiles. Each world owns its desktop, memory, preferences, Codex home and temporary files. Simulated providers run on loopback by default.
 
@@ -12,7 +12,7 @@ Run these commands from the repository root. A cached build starts directly with
 
 ```sh
 cd e2e-sandbox
-export JARVIS_SANDBOX_SIGNING=adhoc
+export ODDOT_SANDBOX_SIGNING=adhoc
 ./sandbox build
 ./sandbox open --world demo --preset daily-rich
 ```
@@ -35,24 +35,24 @@ In another terminal in the same directory, simulate denial and recovery. Press *
 
 ## 为什么无需反复授权 · Why prompts go away
 
-沙盒把麦克风、通知、磁盘、辅助功能和日历权限作为可切换的测试状态，通知点击和语音输入也可模拟。重置世界无需更改 macOS 隐私设置。测试使用独立应用标识 `local.jarvis.sandbox`。上面的临时签名模式不会查询登录钥匙串。自动模式只会查找现成的签名身份，找不到时用临时签名。仅在确实需要稳定签名时，取消上述环境变量并手动运行 `./sandbox setup-cert`。它可创建并导入开发证书，信任设置由用户决定。
+沙盒把麦克风、通知、磁盘、辅助功能和日历权限作为可切换的测试状态，通知点击和语音输入也可模拟。重置世界无需更改 macOS 隐私设置。测试使用独立应用标识 `local.oddot.sandbox`。上面的临时签名模式不会查询登录钥匙串。自动模式只会查找现成的签名身份，找不到时用临时签名。仅在确实需要稳定签名时，取消上述环境变量并手动运行 `./sandbox setup-cert`。它可创建并导入开发证书，信任设置由用户决定。
 
-The sandbox virtualizes microphone, notification, disk, accessibility and calendar decisions. With `JARVIS_SANDBOX_SIGNING=adhoc`, builds skip the login keychain. Automatic mode looks for an existing signing identity and falls back to ad-hoc signing. For a stable identity, unset that variable and explicitly run `./sandbox setup-cert`. Only this command can create and import the certificate. Trust remains a manual decision. Real hardware and native accessibility checks still follow macOS policy.
+The sandbox virtualizes microphone, notification, disk, accessibility and calendar decisions. With `ODDOT_SANDBOX_SIGNING=adhoc`, builds skip the login keychain. Automatic mode looks for an existing signing identity and falls back to ad-hoc signing. For a stable identity, unset that variable and explicitly run `./sandbox setup-cert`. Only this command can create and import the certificate. Trust remains a manual decision. Real hardware and native accessibility checks still follow macOS policy.
 
 ## 结构与隔离 · Architecture and isolation
 
 ```text
 sandbox ─┬─ worlds/builder.py ── template → world.json + home/ + tmp/
          ├─ simulators/control.py ── dashboard, providers, agents, remote nodes, voice
-         └─ .build/JarvisSandbox.app ── SwiftUI, app control, connector filter
+         └─ .build/OddotSandbox.app ── SwiftUI, app control, connector filter
 ```
 
-默认世界根目录为 `~/Library/Application Support/JarvisSandbox/worlds`，模板位于同级 `templates`。自定义 `JARVIS_SANDBOX_ROOT` 时，值直接指向世界根目录，模板放在其下的 `.templates`。在所有终端使用相同设置。
+默认世界根目录为 `~/Library/Application Support/OddotSandbox/worlds`，模板位于同级 `templates`。自定义 `ODDOT_SANDBOX_ROOT` 时，值直接指向世界根目录，模板放在其下的 `.templates`。在所有终端使用相同设置。
 
-Worlds default to `~/Library/Application Support/JarvisSandbox/worlds`, with a sibling `templates` cache. An override points directly to the worlds directory and keeps its cache under `.templates`. Use the same setting in each terminal.
+Worlds default to `~/Library/Application Support/OddotSandbox/worlds`, with a sibling `templates` cache. An override points directly to the worlds directory and keeps its cache under `.templates`. Use the same setting in each terminal.
 
 ```sh
-export JARVIS_SANDBOX_ROOT="$(mktemp -d)/worlds"
+export ODDOT_SANDBOX_ROOT="$(mktemp -d)/worlds"
 ./sandbox world create lab --preset remote-cluster
 ./sandbox world clone lab experiment
 ./sandbox world list --json
@@ -64,7 +64,7 @@ export JARVIS_SANDBOX_ROOT="$(mktemp -d)/worlds"
 - APFS clones bounded templates with `clonefile` and existing profiles with `cp -c -R -p`. Ordinary copies are the fallback. A clone preserves edits and a reset restores the preset. Both rebind paths, start with an empty `tmp/` and omit runtime filter tokens. Stop a world before cloning, resetting or deleting it.
 - 应用和模拟器分别将端口及令牌写到世界的 `tmp/app-control.json` 和 `tmp/sandboxd.json`。打开启动器打印的控制台地址，将后者的 `token` 粘贴到页面。令牌仅供本机使用，避免分享清单、日志或敏感截屏。
 - The app and simulator write separate bearer credentials to `tmp/app-control.json` and `tmp/sandboxd.json`. Open the printed dashboard URL and paste the latter's `token` locally. Keep manifests, logs and sensitive captures private. See [CONTRACT.md](CONTRACT.md) for paths, environment variables and HTTP endpoints.
-- 每个世界使用自己的偏好域，保存到 `home/Library/Preferences/local.jarvis.sandbox.plist`。克隆会去掉已知授权配置、Codex 登录与 SSH 目录。用户放进项目、聊天或文档里的内容仍会复制，分享前请另行检查。
+- 每个世界使用自己的偏好域，保存到 `home/Library/Preferences/local.oddot.sandbox.plist`。克隆会去掉已知授权配置、Codex 登录与 SSH 目录。用户放进项目、聊天或文档里的内容仍会复制，分享前请另行检查。
 - Each world mirrors a separate preferences domain to its own plist. Clones omit known credential files including Codex auth and SSH configuration. Review any custom projects, conversations and documents before sharing a clone.
 
 ## 五套预设 · Presets
@@ -79,7 +79,7 @@ export JARVIS_SANDBOX_ROOT="$(mktemp -d)/worlds"
 
 四套非空世界均包含飞书、企微、微信导出、Gmail、Notion、GitHub、日历、Just Press Record、本地和远端 Codex 快照。笔记和偏好按 Swift 定义保存为 `knowledge` 的状态 0 和 3。微信仅有合成导出，没有安装或授权外部读取器。
 
-All populated presets include these ten synthetic sources. Notes and preferences use the native `knowledge` states 0 and 3. The WeChat fixture is an offline export with no external reader grant. Native stores read `remote/hosts-v1.json` and `filter/config-v1.json` under the world's Jarvis support directory. The initial mirrors are `remote-hosts.json` and `filter-config.json`.
+All populated presets include these ten synthetic sources. Notes and preferences use the native `knowledge` states 0 and 3. The WeChat fixture is an offline export with no external reader grant. Native stores read `remote/hosts-v1.json` and `filter/config-v1.json` under the world's Oddot support directory. The initial mirrors are `remote-hosts.json` and `filter-config.json`.
 
 ## 实时注入 · Live injection
 
@@ -127,9 +127,9 @@ Live additional-source sync, OAuth and WeCom sign-in are disabled in the sandbox
 python3 -B -m unittest discover -s tests -v
 python3 -B ../macOS/Tools/check-voice-turns.py
 ./sandbox test 01 02 03 --strict
-./sandbox test all --strict --repeat 2 --release-app /path/to/Jarvis.app --report-dir "$PWD/review"
+./sandbox test all --strict --repeat 2 --release-app /path/to/Oddot.app --report-dir "$PWD/review"
 python3 -B e2e/verify_report.py "$PWD/review" --full --repeat 2
-./sandbox test 06 --strict --release-app /path/to/Jarvis.zip
+./sandbox test 06 --strict --release-app /path/to/Oddot.zip
 ```
 
 | 编号 | 验证内容 | Evidence |
@@ -167,6 +167,6 @@ Use `--keep-world` for debugging. Cleanup removes stopped temporary profiles and
 
 ## 发布安全边界 · Release boundary
 
-仅沙盒构建定义 `JARVIS_SANDBOX`。正式 Debug 和 Release 工程不得定义它。应用控制服务、虚拟权限与测试界面必须由编译条件隔离。发布前要对真实 Release 包执行分发检查。
+仅沙盒构建定义 `ODDOT_SANDBOX`。正式 Debug 和 Release 工程不得定义它。应用控制服务、虚拟权限与测试界面必须由编译条件隔离。发布前要对真实 Release 包执行分发检查。
 
-Only the sandbox build defines `JARVIS_SANDBOX`. Production Debug and Release configurations must omit it. Sandbox-only code is compile-time gated. Run `./sandbox test 06` and check the result for skips. Without a Release bundle, static checks alone cannot verify the shipped binary. The distribution gate in `connectors/tools/check_distribution.py` must reject sandbox identifiers and control artifacts.
+Only the sandbox build defines `ODDOT_SANDBOX`. Production Debug and Release configurations must omit it. Sandbox-only code is compile-time gated. Run `./sandbox test 06` and check the result for skips. Without a Release bundle, static checks alone cannot verify the shipped binary. The distribution gate in `connectors/tools/check_distribution.py` must reject sandbox identifiers and control artifacts.

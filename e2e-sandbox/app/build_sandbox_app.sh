@@ -5,7 +5,7 @@ export PYTHONDONTWRITEBYTECODE=1
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 out="$root/e2e-sandbox/.build"
-app="$out/JarvisSandbox.app"
+app="$out/OddotSandbox.app"
 [[ ! -L "$out" ]] || { echo 'Refusing a linked build directory.' >&2; exit 1; }
 mkdir -p "$out"
 [[ ! -L "$app" && ! -L "$out/build.lock" && ! -L "$out/build.sha256" ]] || exit 1
@@ -16,13 +16,13 @@ esac
 
 # Concurrent world launches share one build. Hold the lock across compilation,
 # signing and publication, and release it automatically even on interruption.
-if [[ ${JARVIS_SANDBOX_BUILD_LOCKED:-} != 1 ]]; then
+if [[ ${ODDOT_SANDBOX_BUILD_LOCKED:-} != 1 ]]; then
     exec /usr/bin/python3 -B -c '
 import fcntl, os, sys
 lock = open(sys.argv[1], "a")
 fcntl.flock(lock, fcntl.LOCK_EX)
 os.set_inheritable(lock.fileno(), True)
-os.environ["JARVIS_SANDBOX_BUILD_LOCKED"] = "1"
+os.environ["ODDOT_SANDBOX_BUILD_LOCKED"] = "1"
 os.execv("/bin/bash", ["bash", *sys.argv[2:]])
 ' "$out/build.lock" "$root/e2e-sandbox/app/build_sandbox_app.sh" "$@"
 fi
@@ -35,11 +35,11 @@ zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
 [[ -f "$zstd" ]] || { echo 'Install static zstd with brew install zstd.' >&2; exit 1; }
 connector=macOS/.build/Connector
 if [[ ! -x "$connector/python/bin/python3.12" || ! -f "$connector/run.py" ]]; then
-    (cd connectors && .venv/bin/python -B -m jarvis_connectors.jarvis.pack ../macOS/.build/Connector) >&2
+    (cd connectors && .venv/bin/python -B -m oddot_connectors.oddot.pack ../macOS/.build/Connector) >&2
 fi
-plist=macOS/Jarvis/Info.plist
+plist=macOS/Oddot/Info.plist
 [[ -f "$plist" ]] || plist=macOS/Info.plist
-wechat=connectors/jarvis_connectors/wechat_local.py
+wechat=connectors/oddot_connectors/wechat_local.py
 identity=$(e2e-sandbox/cert/ensure_dev_cert.sh --print-identity)
 stage=$(mktemp -d "$out/staging.XXXXXXXX")
 cleanup() {
@@ -53,7 +53,7 @@ trap 'exit 130' HUP INT TERM
 # Other teams may edit the live tree during the whole-module compile. Hash and
 # build the same unmodified snapshot, never a mixture of successive reads.
 mkdir "$stage/sources"
-cp macOS/Jarvis/*.swift e2e-sandbox/app/SandboxOverlay.swift "$stage/sources/"
+cp macOS/Oddot/*.swift e2e-sandbox/app/SandboxOverlay.swift "$stage/sources/"
 compiler_key=$({
     xcrun swiftc --version 2>&1
     printf '%s\n' "$SDKROOT"
@@ -77,29 +77,29 @@ print(h.hexdigest())
 }
 package_key=$(package_fingerprint)
 stamp="$out/build.sha256"
-if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/JarvisSandbox" ]] &&
+if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/OddotSandbox" ]] &&
     [[ $(cat "$stamp") == "$compiler_key $package_key" ]] && codesign --verify --deep --strict "$app"; then
     printf '%s\n' "$app"
     exit 0
 fi
-bundle="$stage/JarvisSandbox.app"
+bundle="$stage/OddotSandbox.app"
 resources="$bundle/Contents/Resources"
-binary="$bundle/Contents/MacOS/JarvisSandbox"
+binary="$bundle/Contents/MacOS/OddotSandbox"
 mkdir -p "$resources/Connector" "$bundle/Contents/MacOS"
-if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/JarvisSandbox" ]] &&
+if [[ ${1:-} != --force && -f "$stamp" && -x "$app/Contents/MacOS/OddotSandbox" ]] &&
     [[ $(cut -d' ' -f1 "$stamp") == "$compiler_key" ]] && codesign --verify --deep --strict "$app"; then
-    cp "$app/Contents/MacOS/JarvisSandbox" "$binary"
+    cp "$app/Contents/MacOS/OddotSandbox" "$binary"
 else
     xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
-        -whole-module-optimization -Onone -num-threads 4 -D JARVIS_SANDBOX -D JARVIS_ZSTD \
+        -whole-module-optimization -Onone -num-threads 4 -D ODDOT_SANDBOX -D ODDOT_ZSTD \
         "$stage/sources/"*.swift "$zstd" -framework AVKit -Xlinker -needed_framework -Xlinker AVKit -o "$binary"
 fi
 /usr/bin/python3 -B -c '
 import plistlib, sys
 from pathlib import Path
 info = plistlib.loads(Path(sys.argv[1]).read_bytes())
-info.update(CFBundleIdentifier="local.jarvis.sandbox", CFBundleName="JarvisSandbox",
-            CFBundleDisplayName="Jarvis Sandbox", CFBundleExecutable="JarvisSandbox",
+info.update(CFBundleIdentifier="local.oddot.sandbox", CFBundleName="OddotSandbox",
+            CFBundleDisplayName="Oddot Sandbox", CFBundleExecutable="OddotSandbox",
             CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
             LSMinimumSystemVersion="26.0", LSUIElement=True, NSPrincipalClass="NSApplication")
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
@@ -116,7 +116,7 @@ check_sources() {
     /usr/bin/python3 -B - "$stage/sources" <<'PYEND'
 from pathlib import Path
 import sys
-files = [*Path('macOS/Jarvis').glob('*.swift'), Path('e2e-sandbox/app/SandboxOverlay.swift')]
+files = [*Path('macOS/Oddot').glob('*.swift'), Path('e2e-sandbox/app/SandboxOverlay.swift')]
 snapshot = Path(sys.argv[1])
 if ({f.name for f in files} != {f.name for f in snapshot.glob('*.swift')} or
         any(f.read_bytes() != (snapshot / f.name).read_bytes() for f in files)):
@@ -136,7 +136,7 @@ except subprocess.TimeoutExpired:
 }
 if ! sign "$identity"; then
     [[ "$identity" != - ]] || exit 1
-    echo 'Jarvis Sandbox: keychain signing unavailable, falling back to ad-hoc.' >&2
+    echo 'Oddot Sandbox: keychain signing unavailable, falling back to ad-hoc.' >&2
     sign -
     package_key=retry-identity
 fi

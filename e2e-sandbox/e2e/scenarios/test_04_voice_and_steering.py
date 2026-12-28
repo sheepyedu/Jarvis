@@ -117,11 +117,11 @@ def run(ctx) -> dict:
     ctx.set_agent_mode(
         "sim", script=[{"type": "wait", "delayMs": 18000}, "Ready."], fault=None, steerAccept=True
     )
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     initial = ctx.state()
     ctx.check(
         "New chat has an empty landing",
-        initial["section"] == "jarvis"
+        initial["section"] == "oddot"
         and initial["mode"] == "chat"
         and initial["pending"] is None
         and not initial["voiceActive"]
@@ -208,7 +208,7 @@ def run(ctx) -> dict:
     background = ctx.send_chat("Keep the Home chat running for the parallel voice test.", new_chat=True)
     pending = background["pending"]
     ctx.check("A different Home chat is running", bool(pending) and pending != chat)
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     parallel = _start(ctx)
     ctx.check(
         "Voice unlocks in a new chat while Home is busy",

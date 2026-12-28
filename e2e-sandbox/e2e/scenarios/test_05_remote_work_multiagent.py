@@ -1,4 +1,4 @@
-"""Two local JarvisRemote daemons, production media proxy and Jarvis ID authority."""
+"""Two local OddotRemote daemons, production media proxy and Oddot ID authority."""
 
 import base64
 import hashlib
@@ -107,7 +107,7 @@ def _agent(ctx, cleanup, api, node):
         ctx.check(f"{method} succeeds", "result" in response, response.get("error"))
         return response["result"]
 
-    rpc("initialize", 1, clientInfo={"name": "jarvis_e2e", "version": "1.0"})
+    rpc("initialize", 1, clientInfo={"name": "oddot_e2e", "version": "1.0"})
     rpc("initialized")
     thread = rpc("thread/start", 2, cwd=node["cwd"])["thread"]["id"]
     rpc(
@@ -216,12 +216,12 @@ def _boards(ctx, nodes, actors):
     # Use the product's replica queue and authorization engine. Both remote
     # replicas are isolated under their own simulated homes. The transport binds
     # the same authoritative store in place of opening an actual SSH connection.
-    runtime = runpy.run_path(str(REPO / "macOS/Resources/JarvisID/runtime.py"))
+    runtime = runpy.run_path(str(REPO / "macOS/Resources/OddotID/runtime.py"))
     authority = ctx.tmp / "board-authority"
-    owner = "jarvis_session_id:" + str(uuid4())
+    owner = "oddot_session_id:" + str(uuid4())
     # Tie participant IDs to the actual daemon sessions, with UUID normalization.
     members = {
-        "jarvis_session_id:" + str(UUID(sid)): node for node, sid in zip(nodes, actors)
+        "oddot_session_id:" + str(UUID(sid)): node for node, sid in zip(nodes, actors)
     }
     gpu, dev = members
 
@@ -237,7 +237,7 @@ def _boards(ctx, nodes, actors):
         if actor == owner:
             response = runtime["execute"](authority, packet)
         else:
-            replica = ctx.home / "remote-nodes" / members[actor] / ".jarvis-id"
+            replica = ctx.home / "remote-nodes" / members[actor] / ".oddot-id"
             response = runtime["route"](
                 replica,
                 dict(packet, remote="sandbox"),
@@ -388,7 +388,7 @@ def _media(ctx, node, api):
     binary = ctx.tmp / "range-check"
     # Reuse the real context and reconnect policy declarations without linking
     # the application's persistent host store or its SSH transport.
-    host_store = (REPO / "macOS/Jarvis/RemoteHostStore.swift").read_text()
+    host_store = (REPO / "macOS/Oddot/RemoteHostStore.swift").read_text()
     declarations = host_store[: host_store.index("struct CalmStatusReveal")]
     developer = subprocess.check_output(
         ["bash", REPO / "macOS/Tools/developer-dir.sh"], text=True
@@ -401,7 +401,7 @@ def _media(ctx, node, api):
             "5",
             "-parse-as-library",
             "-whole-module-optimization",
-            REPO / "macOS/Jarvis/RemoteMediaProxy.swift",
+            REPO / "macOS/Oddot/RemoteMediaProxy.swift",
             "-",
             "-o",
             binary,

@@ -1,4 +1,4 @@
-"""Offline completeness and integrity check for strict Jarvis E2E evidence.
+"""Offline completeness and integrity check for strict Oddot E2E evidence.
 
 This detects missing or changed files, not forgery of the entire evidence directory.
 """

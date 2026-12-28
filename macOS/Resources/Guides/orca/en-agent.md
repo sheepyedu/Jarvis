@@ -2,7 +2,7 @@
 
 - id · `orca`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/local_agents/ORCA.md`
+- Source reference (optional) · `oddot_connectors/local_agents/ORCA.md`
 - Data · Index current local session references in Orca.
 
 ## What to do
@@ -11,11 +11,11 @@
 
 2. In the Orca workspace, open an existing chat or complete a short exchange. Check that it appears in the conversation list.
 
-3. In Jarvis, open Connectors → Orca and turn on Connect Orca at the top right. The setting applies to this Mac.
+3. In Oddot, open Connectors → Orca and turn on Connect Orca at the top right. The setting applies to this Mac.
 
-4. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
+4. In Oddot, click Sync now. Check what Oddot will read and the period covered, then click Sync and wait for the time on the card to update.
 
-5. In Jarvis, to continue a chat, open Work → Desktop → Orca. Choose the device and verify the workspace and conversation. Sending posts your message to that original conversation.
+5. In Oddot, to continue a chat, open Work → Desktop → Orca. Choose the device and verify the workspace and conversation. Sending posts your message to that original conversation.
 
 ## CLI notes
 
@@ -31,19 +31,19 @@ Select this source for scheduled sync. Legacy local_agents jobs include all thre
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli orca probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli orca sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli orca status
 ```
 
 Check the source and refresh time under providers. Look for a known session with `orca list`. Add --all to inspect metadata-only entries.

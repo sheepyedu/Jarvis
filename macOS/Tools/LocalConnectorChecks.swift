@@ -2,9 +2,9 @@ import Foundation
 
 private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     let legacy: [(String?, String)] = [
-        ("../output/0.993/Jarvis-WeChat.zip", PreviousWeChatPackageIndex.sha256),
-        ("../output/0.994/Jarvis-WeChat.zip", Released994WeChatPackageIndex.sha256),
-        (ProcessInfo.processInfo.environment["JARVIS_WECHAT_PACKAGE_62658610"], GuidePack62658610Index.sha256),
+        ("../output/0.993/Oddot-WeChat.zip", PreviousWeChatPackageIndex.sha256),
+        ("../output/0.994/Oddot-WeChat.zip", Released994WeChatPackageIndex.sha256),
+        (ProcessInfo.processInfo.environment["ODDOT_WECHAT_PACKAGE_62658610"], GuidePack62658610Index.sha256),
     ]
     precondition(!WeChatPackage.approved(nil) && !WeChatPackage.approved(String(repeating: "0", count: 64)))
     precondition(WeChatPackage.approved(latest.digest))
@@ -30,13 +30,13 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
 }
 
 @MainActor func checkLocalConnectors(
-    at test: URL, archive: URL = URL(fileURLWithPath: "../connectors/packages/Jarvis-WeChat.zip")
+    at test: URL, archive: URL = URL(fileURLWithPath: "../connectors/packages/Oddot-WeChat.zip")
 ) throws {
     let root = test.appendingPathComponent("local-fixtures")
-    let zh = "在 Jarvis 中打开 Jarvis Weather"
-    let en = "Open Jarvis Weather in Jarvis"
-    precondition(ExtraSource.catalogGuide(zh, agent: en, english: false) == "在奇异点中打开 Jarvis Weather")
-    precondition(ExtraSource.catalogGuide(zh, agent: en, english: true) == "Open Jarvis Weather in Oddot")
+    let zh = "在 Oddot 中打开 Oddot Weather"
+    let en = "Open Oddot Weather in Oddot"
+    precondition(ExtraSource.catalogGuide(zh, agent: en, english: false) == "在奇异点中打开 Oddot Weather")
+    precondition(ExtraSource.catalogGuide(zh, agent: en, english: true) == "Open Oddot Weather in Oddot")
     let fm = FileManager.default
     try fm.createDirectory(at: root, withIntermediateDirectories: true)
     let pkg = root.appendingPathComponent("connector.json")

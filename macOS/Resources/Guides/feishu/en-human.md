@@ -10,17 +10,17 @@ Choose Feishu direct and group chats to review decisions and follow-ups. Built-i
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth (recommended), paste the App ID and App Secret.
+4. In Oddot, open Connectors → Feishu → Set up. Under Browser OAuth (recommended), paste the App ID and App Secret.
 
-5. In Jarvis, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
+5. In Oddot, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 
 ![Enter the app ID and authorize](../../GuideImages/feishu/authorize.png)
 
-6. In Jarvis, click Load choices, verify your account and organization, search for groups or people and select conversations.
+6. In Oddot, click Load choices, verify your account and organization, search for groups or people and select conversations.
 
 ![Select Feishu chats](../../GuideImages/feishu/chats.png)
 
-7. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+7. In Oddot, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Oddot may clear local copies of excluded items.
 
 ## Permissions
 
@@ -34,10 +34,10 @@ Syncs only the selected chats visible to your account. Browser OAuth renews auto
 
 ## Verification
 
-In Jarvis, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
+In Oddot, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
 
-In Jarvis, if OAuth fails, confirm `http://127.0.0.1:56330/feishu/callback` and `offline_access` are configured in Feishu. Check release status for missing chats.
+In Oddot, if OAuth fails, confirm `http://127.0.0.1:56330/feishu/callback` and `offline_access` are configured in Feishu. Check release status for missing chats.
 
 Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only.
 
-In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
+In Oddot, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

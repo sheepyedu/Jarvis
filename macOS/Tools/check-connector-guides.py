@@ -18,10 +18,10 @@ sources = mac.parent / "connectors"
 sys.path.insert(0, str(sources))
 sys.path.insert(0, str(mac))
 from Tools.connector_human import PAGES, render
-from jarvis_connectors.cli import run
-from jarvis_connectors.feishu.transport import SCOPES as FEISHU_SCOPES
-from jarvis_connectors.jarvis import NAME, SOURCES
-from jarvis_connectors.zoom.oauth import ALLOWED as ZOOM_SCOPES
+from oddot_connectors.cli import run
+from oddot_connectors.feishu.transport import SCOPES as FEISHU_SCOPES
+from oddot_connectors.oddot import NAME, SOURCES
+from oddot_connectors.zoom.oauth import ALLOWED as ZOOM_SCOPES
 
 
 class Parsed(BaseException):
@@ -39,7 +39,7 @@ scripts = tomllib.loads((sources / "pyproject.toml").read_text())["project"]["sc
 entrypoints = {
     name: EntryPoint(name=name, value=target, group="console_scripts").load()
     for name, target in scripts.items()
-    if name.startswith("jarvis-") and target.startswith("jarvis_connectors.")
+    if name.startswith("oddot-") and target.startswith("oddot_connectors.")
 }
 
 
@@ -58,12 +58,12 @@ def check_argv(argv, path):
     raise AssertionError((path, "parser not reached", argv))
 
 
-hub = (mac / "Jarvis/ConnectorHub.swift").read_text()
+hub = (mac / "Oddot/ConnectorHub.swift").read_text()
 catalog = hub.split("static let catalog:")[1].split("enum ConnectorBridge")[0]
 known = set(re.findall(r'\.init\(\s*"([a-z-]+)"', catalog))
 assert "managedSources = Set(catalog.map(" in hub
 assert set(SOURCES) <= known
-assert re.search(r'static let syncSettings\s*=\s*ConnectorInfo\(\s*"jarvis"', hub)
+assert re.search(r'static let syncSettings\s*=\s*ConnectorInfo\(\s*"oddot"', hub)
 descriptor = run(argparse.Namespace(op="describe"))
 wecom = descriptor["native_sources"]["wecom"]
 assert wecom["read_only"] and not wecom["message_bodies"]
@@ -72,8 +72,8 @@ for language in ("en","zh-Hans"):
     assert (mac / "Resources/SourceGuides/wecom" / f"{language}-human.md").is_file()
     assert (mac / "Resources/GuideImages/wecom" / f"{language}.svg").is_file()
 assert set(descriptor["sources"]) == known
-assert set(descriptor["groups"]["jarvis"]["members"]) == known
-known.add("jarvis")  # Settings help is separate from the data-source catalog.
+assert set(descriptor["groups"]["oddot"]["members"]) == known
+known.add("oddot")  # Settings help is separate from the data-source catalog.
 root = mac / "Resources/Guides"
 docs = set(root.glob("*/*.md"))
 expected = {
@@ -85,7 +85,7 @@ expected = {
 assert docs == expected and known, (docs - expected, expected - docs)
 commands = set()
 references = {
-    sources / "jarvis_connectors/local_agents/ONBOARDING.md",
+    sources / "oddot_connectors/local_agents/ONBOARDING.md",
     sources / "docs/WECHAT_LOCAL.md",
 }
 scopes = {"zoom": ZOOM_SCOPES, "feishu": FEISHU_SCOPES, "gmail": ["gmail.readonly"]}
@@ -93,7 +93,7 @@ assert set(PAGES) == set(known)
 assert len(known) == 22 and {"ncepu", "wechat"}.isdisjoint(known)
 assert set(descriptor["optional_packages"]) == {"wechat"}
 with tempfile.TemporaryDirectory() as temp:
-    fixture = Path(temp) / "Jarvis-WeChat.zip"
+    fixture = Path(temp) / "Oddot-WeChat.zip"
     subprocess.run(
         [sys.executable, sources / "tools/package_wechat.py", "--fixture", fixture], check=True
     )
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as temp:
                     assert token in body
 for path in docs:
     body = path.read_text()
-    assert not re.search(r"Jarvis 连接器|内置连接器|内置来源|Jarvis Connector\b", body), path
+    assert not re.search(r"Oddot 连接器|内置连接器|内置来源|Oddot Connector\b", body), path
     assert body.startswith("# ") and "## " in body
     member = path.parent.name
     if path.name.startswith("zh-Hans"):
@@ -121,9 +121,9 @@ for path in docs:
     assert not re.search(
         r"微信|wechat|local-wx-reader|ncepu|华电邮箱", body, re.IGNORECASE
     ), path
-    if member == "jarvis" or member in SOURCES:
-        assert "~/Applications/Jarvis.app" in body or member == "calendar", path
-        assert not re.search(r"Jarvis (Messages|Browser|WhatsApp)", body), path
+    if member == "oddot" or member in SOURCES:
+        assert "~/Applications/Oddot.app" in body or member == "calendar", path
+        assert not re.search(r"Oddot (Messages|Browser|WhatsApp)", body), path
     assert not re.search(
         r"/Users/|(?:ya29\.|1//|gh[pousr]_|ntn_|sk-)[A-Za-z0-9_-]{12,}|\d{9,}|BEGIN [A-Z]+ KEY|[a-zA-Z0-9_-]+@\S+\.\w+",
         body,
@@ -154,13 +154,13 @@ for path in docs:
         ref = re.search(r"(?:源码参考（运行时无需此文件）|Source reference \(optional\)) · `([^`]+)`", body)[1]
         assert (sources / ref).is_file(), ref
         references.add(sources / ref)
-        prefix = '"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli '
-        lines = ["jarvis-connect " + line[len(prefix):] for line in body.splitlines() if line.startswith(prefix)]
-        assert ".venv/bin/" not in body and "Jarvis 连接器.app" not in body
+        prefix = '"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli '
+        lines = ["oddot-connect " + line[len(prefix):] for line in body.splitlines() if line.startswith(prefix)]
+        assert ".venv/bin/" not in body and "Oddot 连接器.app" not in body
         assert lines and body.count("```") == 4
         if member in SOURCES and member != "calendar":
             assert all(
-                shlex.split(line)[1:3] == ["jarvis", member] for line in lines
+                shlex.split(line)[1:3] == ["oddot", member] for line in lines
             ), path
         commands.update(lines)
 
@@ -175,7 +175,7 @@ for path in sorted(docs | references):
         if link and "://" not in link:
             assert (path.parent / link).exists(), (path, "missing link", target)
     for value in re.findall(
-        r"(?m)(?:^\s*|`)((?:\.venv/bin/)?jarvis-[\w-]+[ \t]+[^`\n]+)", body
+        r"(?m)(?:^\s*|`)((?:\.venv/bin/)?oddot-[\w-]+[ \t]+[^`\n]+)", body
     ):
         raw = shlex.split(value)
         examples.setdefault((Path(raw[0]).name, *raw[1:]), path)
@@ -187,9 +187,9 @@ with (
 ):
     for argv, path in sorted(examples.items()):
         parsed = check_argv(argv, path)
-        if argv[0] != "jarvis-connect":
+        if argv[0] != "oddot-connect":
             # Alias and unified CLI must accept the same arguments and defaults.
-            routed = ("jarvis-connect", argv[0].removeprefix("jarvis-"), *argv[1:])
+            routed = ("oddot-connect", argv[0].removeprefix("oddot-"), *argv[1:])
             assert parsed == check_argv(routed, path), (path, "alias mismatch", argv)
             argv = routed
         normalized.add(argv)

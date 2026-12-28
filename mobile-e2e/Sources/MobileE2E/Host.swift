@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 func sendWire(_ socket: URLSessionWebSocketTask, _ value: Wire) async throws {

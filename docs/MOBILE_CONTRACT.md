@@ -1,23 +1,23 @@
-# Jarvis Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
+# Oddot Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
 
-> **Authoritative specification** for `relay/` (Node/Docker + Cloudflare Workers), `ios/Packages/JarvisMobileCore/`, `macOS/Jarvis/Mobile*.swift`, `ios/JarvisMobile/`, `ios/JarvisNotificationService/`, and `mobile-e2e/`.
+> **Authoritative specification** for `relay/` (Node/Docker + Cloudflare Workers), `ios/Packages/OddotMobileCore/`, `macOS/Oddot/Mobile*.swift`, `ios/OddotMobile/`, `ios/OddotNotificationService/`, and `mobile-e2e/`.
 > **Privacy Deadline (Hard Invariant)**: The relay server MUST NEVER possess session keys, device private keys, or plaintext user content (chats, memories, todos, Work output, audio, or notification bodies). All plaintext stays strictly on Mac and paired iOS devices.
 
 ---
 
 ## 1. Pairing & Cryptography (Bit-for-Bit Identical Across Mac, iOS, Core)
 
-### 1.1 Pairing QR URI (`jarvis://pair`)
+### 1.1 Pairing QR URI (`oddot://pair`)
 Generated on Mac (`MobilePairingStore`), scanned or pasted on iOS:
 
 ```text
-jarvis://pair?v=1&relay=<url_encoded_wss_or_https>&lan=<optional_ws_host_port>&rid=<64_hex_routing_id>&pk=<base64url_32B_mac_x25519_pub>&ik=<base64url_32B_mac_ed25519_pub>&code=<base64url_32B_pair_secret>&exp=<unix_sec>&name=<url_encoded_mac_name>
+oddot://pair?v=1&relay=<url_encoded_wss_or_https>&lan=<optional_ws_host_port>&rid=<64_hex_routing_id>&pk=<base64url_32B_mac_x25519_pub>&ik=<base64url_32B_mac_ed25519_pub>&code=<base64url_32B_pair_secret>&exp=<unix_sec>&name=<url_encoded_mac_name>
 ```
 
 - `v`: `"1"` (required)
-- `relay`: Optional HTTPS/WSS URL of self-hosted `jarvis-relay` (e.g. `https://relay.example.com` or `wss://relay.example.com`). At least one of `relay` or `lan` MUST be present.
+- `relay`: Optional HTTPS/WSS URL of self-hosted `oddot-relay` (e.g. `https://relay.example.com` or `wss://relay.example.com`). At least one of `relay` or `lan` MUST be present.
 - `lan`: Optional LAN direct endpoint (e.g. `ws://192.168.1.10:47910`).
-- `rid`: Routing ID (`64` lowercase hex chars) = `hex(SHA256("jarvis-route-v1:" || pair_secret_raw_32B))`.
+- `rid`: Routing ID (`64` lowercase hex chars) = `hex(SHA256("oddot-route-v1:" || pair_secret_raw_32B))`.
   - **The relay ONLY sees `rid`**, never `code` (`pair_secret`).
 - `pk`: Mac static X25519 public key (32 bytes, base64url without `=`).
 - `ik`: Mac static Ed25519 identity public key (32 bytes, base64url without `=`).
@@ -29,10 +29,10 @@ jarvis://pair?v=1&relay=<url_encoded_wss_or_https>&lan=<optional_ws_host_port>&r
 
 1. **Pairing Authentication (First Connection)**:
    - iOS generates its own long-term Ed25519 identity keypair `(client_ik_priv, client_ik_pub)` and X25519 static keypair `(client_pk_priv, client_pk_pub)` stored in iOS Keychain (and App Group Keychain for the `push_key`).
-   - Derive `pair_psk = HKDF-SHA256(ikm: pair_secret, salt: "jarvis-pair-v1", info: mac_ik_pub || mac_pk_pub, len: 32)`.
-   - Derive persistent `device_routing_id = hex(SHA256("jarvis-device-route-v1:" || mac_ik_pub || client_ik_pub))` and host `host_routing_id = hex(SHA256("jarvis-host-route-v1:" || mac_ik_pub))`.
+   - Derive `pair_psk = HKDF-SHA256(ikm: pair_secret, salt: "oddot-pair-v1", info: mac_ik_pub || mac_pk_pub, len: 32)`.
+   - Derive persistent `device_routing_id = hex(SHA256("oddot-device-route-v1:" || mac_ik_pub || client_ik_pub))` and host `host_routing_id = hex(SHA256("oddot-host-route-v1:" || mac_ik_pub))`.
    - Derive **E2EE Push Key** (stored in both Mac device record and iOS App Group Keychain):
-     `push_key = HKDF-SHA256(ikm: X25519(client_pk_priv, mac_pk_pub), salt: "jarvis-push-v1", info: mac_ik_pub || client_ik_pub, len: 32)`.
+     `push_key = HKDF-SHA256(ikm: X25519(client_pk_priv, mac_pk_pub), salt: "oddot-push-v1", info: mac_ik_pub || client_ik_pub, len: 32)`.
    - iOS sends `client_hello` (wrapped in relay outer envelope; handshake fields are public keys + ephemeral key + HMAC/signature proof over `pair_psk` so relay never learns `pair_secret`):
      ```json
      {
@@ -48,8 +48,8 @@ jarvis://pair?v=1&relay=<url_encoded_wss_or_https>&lan=<optional_ws_host_port>&r
        "pair_proof": "<b64url HMAC-SHA256(pair_psk, client_ik||client_pk||client_eph||nonce||ts)>"
      }
      ```
-     (For reconnections after pairing is persisted, `pair_proof` is omitted and `sig = Ed25519.Sign(client_ik_priv, "jarvis-reauth-v1:" || mac_ik_pub || client_eph || nonce || ts)` is sent instead; Mac checks `device_id` is in paired registry and NOT revoked!)
-   - Mac verifies `pair_proof` (or `sig` for already-paired device), generates ephemeral X25519 `(mac_eph_priv, mac_eph_pub)`, signs `server_sig = Ed25519.Sign(mac_ik_priv, "jarvis-srv-hello-v1:" || client_ik || client_eph || mac_eph_pub || nonce || server_nonce)` and replies `server_hello`:
+     (For reconnections after pairing is persisted, `pair_proof` is omitted and `sig = Ed25519.Sign(client_ik_priv, "oddot-reauth-v1:" || mac_ik_pub || client_eph || nonce || ts)` is sent instead; Mac checks `device_id` is in paired registry and NOT revoked!)
+   - Mac verifies `pair_proof` (or `sig` for already-paired device), generates ephemeral X25519 `(mac_eph_priv, mac_eph_pub)`, signs `server_sig = Ed25519.Sign(mac_ik_priv, "oddot-srv-hello-v1:" || client_ik || client_eph || mac_eph_pub || nonce || server_nonce)` and replies `server_hello`:
      ```json
      {
        "t": "server_hello",
@@ -67,8 +67,8 @@ jarvis://pair?v=1&relay=<url_encoded_wss_or_https>&lan=<optional_ws_host_port>&r
      - `shared2 = X25519(static_priv, peer_static_pub)`
      - `ikm = shared1 || shared2`
      - `salt = nonce || server_nonce`
-     - `c2s_key = HKDF-SHA256(ikm, salt, info: "jarvis-c2s-v1:" || session_id, len: 32)` (iOS -> Mac)
-     - `s2c_key = HKDF-SHA256(ikm, salt, info: "jarvis-s2c-v1:" || session_id, len: 32)` (Mac -> iOS)
+     - `c2s_key = HKDF-SHA256(ikm, salt, info: "oddot-c2s-v1:" || session_id, len: 32)` (iOS -> Mac)
+     - `s2c_key = HKDF-SHA256(ikm, salt, info: "oddot-s2c-v1:" || session_id, len: 32)` (Mac -> iOS)
 
 ### 1.3 Encrypted Data Frame Format
 Every post-handshake payload is encrypted with **AES-256-GCM**:
@@ -100,26 +100,26 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
     "silent": false
   }
   ```
-- Encrypt with `push_key` using AES-256-GCM: random 12-byte `iv`, AAD = `"jarvis-push-v1:" || device_id`.
+- Encrypt with `push_key` using AES-256-GCM: random 12-byte `iv`, AAD = `"oddot-push-v1:" || device_id`.
 - Output `enc_payload = base64url(iv || ciphertext || tag)` (max 3000 bytes so APNs 4KB limit is respected).
 - Relay sends APNs payload:
   ```json
   {
     "aps": {
       "alert": {
-        "title": "Jarvis",
+        "title": "Oddot",
         "body": "有新的进展，点击查看"
       },
       "mutable-content": 1,
       "sound": "default",
-      "category": "JARVIS_UPDATE"
+      "category": "ODDOT_UPDATE"
     },
-    "jarvis_v": 1,
+    "oddot_v": 1,
     "device_id": "<uuid>",
     "enc": "<enc_payload>"
   }
   ```
-- On iOS, `JarvisNotificationService` (`UNNotificationServiceExtension`) reads `push_key` from App Group Keychain (`group.local.jarvis.mobile`), decrypts `enc`, and replaces `content.title`, `content.body`, and `userInfo["route"]`. If decryption fails or user enabled "Hide lockscreen preview", the generic fallback alert is shown safely without error.
+- On iOS, `OddotNotificationService` (`UNNotificationServiceExtension`) reads `push_key` from App Group Keychain (`group.local.oddot.mobile`), decrypts `enc`, and replaces `content.title`, `content.body`, and `userInfo["route"]`. If decryption fails or user enabled "Hide lockscreen preview", the generic fallback alert is shown safely without error.
 
 ---
 
@@ -128,7 +128,7 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
 Both the **Node/Docker server** (`relay/server/`) and **Cloudflare Workers Durable Objects** (`relay/cloudflare/`) MUST implement the EXACT same HTTP & WebSocket API:
 
 ### 2.1 Endpoints
-- `GET /health` -> `200 OK` JSON: `{"ok":true,"service":"jarvis-relay","version":"1.0.0","apnsMode":"apns|mock|queue","uptimeSec":123}`
+- `GET /health` -> `200 OK` JSON: `{"ok":true,"service":"oddot-relay","version":"1.0.0","apnsMode":"apns|mock|queue","uptimeSec":123}`
 - `GET /` -> Lightweight bilingual setup status page (no secrets, shows server URL & readiness).
 - `GET /v1/ws?role=host|client&rid=<64_hex>&conn=<optional_id>` (WebSocket Upgrade):
   - `rid`: 64 lowercase hex characters (validates regex `^[0-9a-f]{64}$`).
@@ -142,7 +142,7 @@ Both the **Node/Docker server** (`relay/server/`) and **Cloudflare Workers Durab
 - `POST /v1/push/register` (authenticated by `rid` + `host_secret_hash` or `RELAY_ACCESS_TOKEN`):
   - Registers opaque APNs device token for `(rid, device_id)` in memory / DO storage (never logs raw device token).
 - `POST /v1/push/send`:
-  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"Jarvis","fallback_body":"有新的进展","sandbox":true}`
+  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"Oddot","fallback_body":"有新的进展","sandbox":true}`
   - If `APNS_MODE=apns` (cert `.p8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` configured): signs ES256 JWT (cached 50 min) and dispatches HTTP/2 POST to `api.sandbox.push.apple.com` or `api.push.apple.com`.
   - If `APNS_MODE=mock` or `queue` (when Apple cert not yet supplied): stores encrypted push item (TTL 24h, max 100/device, ZERO plaintext) in pending encrypted queue; returns `{"ok":true,"delivered":"queued","mode":"queue|mock","id":"..."}`.
 - `GET /v1/push/pending?rid=<64_hex>&device_id=<uuid>`:
@@ -195,7 +195,7 @@ All inner decrypted JSON payloads share a uniform envelope:
   - `review.get` (`date_iso`) -> Hourly activity, completed todos, daily/weekly summary.
 - **Work & Multi-Agent**:
   - `work.list` -> All active & recent Work sessions (Codex, Antigravity, Claude, DSH, remote hosts), live status, pending questions/gates.
-  - `work.stream` (`session_id`, `direction: "hydrate|older|after"`, `seq`, `limit`) -> Matches Jarvis's existing pagination contract!
+  - `work.stream` (`session_id`, `direction: "hydrate|older|after"`, `seq`, `limit`) -> Matches Oddot's existing pagination contract!
   - `work.launch` (`op_id`, `agent`, `cwd`, `access`, `memory_scope`, `prompt`, `model?`) -> Enforces Mac's configured `maxMobileAccess` cap!
   - `work.steer` (`op_id`, `session_id`, `text`), `work.stop` (`session_id`), `work.answer_gate` (`op_id`, `session_id`, `gate_id`, `choice`)
 - **Full-Duplex Mobile Voice (`kind: "voice"` + RPC)**:

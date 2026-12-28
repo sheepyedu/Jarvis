@@ -18,7 +18,7 @@ import Foundation
         let root = fm.temporaryDirectory.appendingPathComponent("AssistantTests-" + UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
-        #if JARVIS_ASSISTANT_FIXTURE
+        #if ODDOT_ASSISTANT_FIXTURE
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
         if CommandLine.arguments.count == 1 || CommandLine.arguments.contains("--recovery-only") || CommandLine.arguments.contains("--hooks-only") {
@@ -115,7 +115,7 @@ import Foundation
         try await ChannelChecks.run(root: root)
         try await queueTest(root.appendingPathComponent("queued/desktop"))
         try await firstRun(root: root.appendingPathComponent("first"))
-        #if JARVIS_ASSISTANT_FIXTURE
+        #if ODDOT_ASSISTANT_FIXTURE
             try await FirstDreamChecks.run(root)
             try await CompletionChecks.run(root: root)
             try await cliFlow(root: root.appendingPathComponent("cli"))
@@ -125,7 +125,7 @@ import Foundation
     }
 
     @MainActor static func queueTest(_ home: URL) async throws {
-        let app = JarvisStore(dataFolder:home)
+        let app = OddotStore(dataFolder:home)
         app.homeAccess = .selected
         app.chatInput.agent = .codex
         app.chatInput.options = .standard(.codex)
@@ -165,10 +165,10 @@ import Foundation
         print("PASS Home overload, sanitized retry, acknowledged steer, ordered send, preserved draft, cancel, scope and chat isolation")
     }
 
-    #if JARVIS_ASSISTANT_FIXTURE
+    #if ODDOT_ASSISTANT_FIXTURE
         @MainActor static func cliFlow(root: URL) async throws {
             let home = root.appendingPathComponent("desktop")
-            let app = JarvisStore(dataFolder: home)
+            let app = OddotStore(dataFolder: home)
             let library = MemoryStore(folder: root.appendingPathComponent("memory"))
             app.assistantLibrary = library
             app.desk.chats = [
@@ -197,7 +197,7 @@ import Foundation
     @MainActor static func firstRun(root: URL) async throws {
         typealias Object = [String: Any]
         let home = root.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: home)
+        let app = OddotStore(dataFolder: home)
         let library = MemoryStore(folder: root.appendingPathComponent("memory"))
         let end = Date(timeIntervalSince1970: 1_797_652_800)
         var now = end
@@ -274,7 +274,7 @@ import Foundation
         precondition(done["end_exclusive"] as? String == end.formatted(.iso8601))
         precondition(calls == 4 && library.records.count == 1 && app.desk.todos.count == 1)
         let record = library.records[0]
-        precondition(record.source.contains("jarvis#") && record.body.contains("PAGE_TWO"))
+        precondition(record.source.contains("oddot#") && record.body.contains("PAGE_TWO"))
         precondition(record.occurred == end.addingTimeInterval(-604800))
         precondition(record.evidenceIDs.count == 2)
         let resolved = try await DreamingEngine.evidence(
@@ -311,7 +311,7 @@ import Foundation
             preconditionFailure()
         } catch {}
         let arguments = WorkBridge.arguments(.codex, access: .restricted, assistant: true)
-        precondition(JarvisModel.options.allSatisfy(arguments.contains))
+        precondition(OddotModel.options.allSatisfy(arguments.contains))
         precondition(arguments.contains("features.shell_tool=false") && arguments.contains("read-only"))
         for scope in HomeAccess.allCases {
             var client = HomeChat(access: scope, sources: [], directory: home)
@@ -323,7 +323,7 @@ import Foundation
             precondition(prompt.contains("PAGE_ONE") == (scope == .full))
             precondition(prompt.contains("work_send") == (scope == .full))
             precondition(args.joined().contains("--assistant-channel") == (scope == .full))
-            precondition(JarvisModel.options.allSatisfy(args.contains))
+            precondition(OddotModel.options.allSatisfy(args.contains))
         }
         try Data("broken".utf8).write(to: path)
         do {
@@ -334,7 +334,7 @@ import Foundation
     }
 
     @MainActor static func authorization(root: URL) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: root.appendingPathComponent("memory"))
         app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Test", time: Date().addingTimeInterval(-60))])]
         let engine = DreamingEngine(sources: { [] }, initialDays: 7) { _ in

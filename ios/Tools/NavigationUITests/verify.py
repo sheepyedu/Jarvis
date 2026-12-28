@@ -11,7 +11,7 @@ import sys
 def verify(out, *, legacy_four=False, legacy_five=False, people_only=False):
     summary = json.loads((out / "summary.json").read_text())
     receipt = json.loads((out / "device.json").read_text())
-    devices = {"Jarvis-AppChecks72", "Jarvis-PeopleTest103"} if people_only else {"Jarvis-AppChecks72"}
+    devices = {"Oddot-AppChecks72", "Oddot-PeopleTest103"} if people_only else {"Oddot-AppChecks72"}
     assert receipt["name"] in devices and receipt["state"] == "Shutdown"
     assert sum((legacy_four, legacy_five, people_only)) <= 1
     dark = not (legacy_four or people_only)
@@ -54,14 +54,14 @@ def verify(out, *, legacy_four=False, legacy_five=False, people_only=False):
     # XCTest can report the accessibility label before SwiftUI attaches the
     # identifier to a native tab. Preserve the original log strings as well.
     tab_names = {"记忆":"tab.memory","Memory":"tab.memory","Work":"tab.work","设置":"tab.settings",
-                 "Settings":"tab.settings","Jarvis":"tab.jarvis"}
+                 "Settings":"tab.settings","Oddot":"tab.oddot"}
     taps = [tab_names.get(x,x) for x in raw_taps]
     if dark:
-        cycle = ["tab.memory", "tab.work", "tab.settings", "tab.jarvis"] * 4
+        cycle = ["tab.memory", "tab.work", "tab.settings", "tab.oddot"] * 4
         assert any(taps[i:i+16] == cycle for i in range(len(taps)-15))
     if not people_only:
         assert taps.count("tab.memory") == (10 if dark else 6) and taps.count("home.newChat") == 2
-        assert taps.count("memory.category.projects") == 4 and taps.count("tab.jarvis") == (6 if dark else 2)
+        assert taps.count("memory.category.projects") == 4 and taps.count("tab.oddot") == (6 if dark else 2)
     if people:
         assert taps.count("memory.category.people") == 1 and taps.count("memory.map") == 1
         assert taps.count("people.layout") == 2 and taps.count("people.info") == 1

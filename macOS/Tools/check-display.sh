@@ -2,18 +2,18 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-src="${1:-Jarvis}"
+src="${1:-Oddot}"
 base="$PWD/Tools"
 mkdir -p .build
 dest=$(mktemp -d "$PWD/.build/display.XXXXXX")
 trap 'rm -rf "$dest"' EXIT
 cp "$src"/*.swift "$dest/"
 cd "$dest"
-sed -i '' '/@main struct JarvisDesktop/,/^}/d' JarvisApp.swift
+sed -i '' '/@main struct OddotDesktop/,/^}/d' OddotApp.swift
 /usr/bin/python3 - <<'PY'
 from pathlib import Path
 # No user account loading, bootstrapping, background sync, app activation, or model calls.
-p=Path("JarvisApp.swift")
+p=Path("OddotApp.swift")
 s=p.read_text()
 p.write_text(s[:s.index("        .task { await GitHubIdentity.shared.bootstrap() }")]+s[s.index("\n    }\n}\n\nstruct ToolGlyph"):])
 p=Path("ConnectorHub.swift")

@@ -82,7 +82,7 @@ class PrivacyFilter:
                     raise ValueError("invalid source marker")
                 self.sensitive_ids.add(tuple(row))
         self.folder = (
-            local_path(world_dir, "home/Library/Application Support/Jarvis/filter") if world_dir else None
+            local_path(world_dir, "home/Library/Application Support/Oddot/filter") if world_dir else None
         )
         self.fixed = (loopback_port(url), token) if url and token else None
         if not self.fixed and (url or token or not self.folder):

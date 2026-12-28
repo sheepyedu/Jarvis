@@ -10,8 +10,8 @@ from pathlib import Path
 def test_prepare_package_in_clean_checkout(tmp_path):
     source = Path(__file__).resolve().parents[1]
     script = tmp_path / "connectors/tools/package_wechat.py"
-    index = tmp_path / "macOS/Jarvis/WeChatPackageIndex.swift"
-    package = tmp_path / "connectors/packages/Jarvis-WeChat.zip"
+    index = tmp_path / "macOS/Oddot/WeChatPackageIndex.swift"
+    package = tmp_path / "connectors/packages/Oddot-WeChat.zip"
     script.parent.mkdir(parents=True)
     index.parent.mkdir(parents=True)
     shutil.copyfile(source / "tools/package_wechat.py", script)

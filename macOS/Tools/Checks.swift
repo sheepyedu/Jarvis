@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-@MainActor func checkDesk(_ app: JarvisStore, _ library: MemoryStore) throws {
+@MainActor func checkDesk(_ app: OddotStore, _ library: MemoryStore) throws {
     let file = app.home.appendingPathComponent("desk-v1.json")
     let perms = try FileManager.default.attributesOfItem(atPath: file.path)
     precondition(perms[.posixPermissions] as? Int == 0o600)
@@ -9,7 +9,7 @@ import SwiftUI
     var item = backup
     item.finished = Date()
     app.persist(item)
-    let after = JarvisStore(dataFolder: app.home)
+    let after = OddotStore(dataFolder: app.home)
     precondition(after.desk.todos.count == 1 && after.desk.todos[0].finished != nil)
     app.handoff("Replacement")
     precondition(app.workApproval == "Replacement" && app.workDraft == "Review this plan")
@@ -19,11 +19,11 @@ import SwiftUI
     precondition(matches.count == 1 && matches[0].title == "Project Orion")
     app.ask("Plan Orion", memoryID: matches[0].id)
     precondition(
-        app.composing && app.mode == .chat && app.section == .jarvis && app.chosen == [matches[0].id]
+        app.composing && app.mode == .chat && app.section == .oddot && app.chosen == [matches[0].id]
             && app.pending == nil)
     let data = Data("unreadable-test".utf8)
     try data.write(to: file)
-    let broken = JarvisStore(dataFolder: app.home)
+    let broken = OddotStore(dataFolder: app.home)
     precondition(broken.storageProblem)
     broken.persist(item)
     let following = try Data(contentsOf: file)
@@ -52,7 +52,7 @@ import SwiftUI
 }
 
 @MainActor func checkWorkAccess() {
-    let suite = "local.jarvis.access.check." + UUID().uuidString
+    let suite = "local.oddot.access.check." + UUID().uuidString
     let scratch = UserDefaults(suiteName: suite)!
     defer { scratch.removePersistentDomain(forName: suite) }
     let work = WorkSession(defaults: scratch)

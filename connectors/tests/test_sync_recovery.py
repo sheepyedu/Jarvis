@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from unittest.mock import Mock
 
 import pytest
-from jarvis_connectors.core import Item, Store
+from oddot_connectors.core import Item, Store
 
 SOURCE = "notion:work"
 OTHER = "notion:personal"

@@ -14,7 +14,7 @@ def invoke(*args):
     return subprocess.check_output(args, timeout=10, text=True)
 
 
-contract = json.loads(invoke(exe, "--jarvis-id", "capabilities"))
+contract = json.loads(invoke(exe, "--oddot-id", "capabilities"))
 assert contract["memory"] is False
 print("Installed Orca", invoke(orca, "--version").strip())
 assert set(contract["orca_contract"]["bot"]) == {"list", "chats"}
@@ -38,12 +38,12 @@ for group in ("agent", "orchestration"):
     print("PASS", group, len(declared), "help contracts, runtime behavior untested")
 if not contract["orca_enabled"]:
     p = subprocess.run(
-        [exe, "--jarvis-id", "orca", "agent", "list"],
+        [exe, "--oddot-id", "orca", "agent", "list"],
         capture_output=True,
         text=True,
         timeout=10,
         check=False,
     )
     assert p.returncode == 77 and json.loads(p.stdout)["error"] == "orca_disconnected"
-    print("PASS disconnected Jarvis refused discovery")
-print("PASS executable self-check", invoke(exe, "--jarvis-id", "self-check").strip())
+    print("PASS disconnected Oddot refused discovery")
+print("PASS executable self-check", invoke(exe, "--oddot-id", "self-check").strip())

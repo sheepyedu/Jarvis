@@ -17,12 +17,12 @@ def probe(resources):
     assert sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode
     # ExtraSource launches these files without the connector import paths.
     for file in ("connector_sources.py", "runtime.py", "worker.py"):
-        runpy.run_path(str(resources / "JarvisID" / file), run_name="audit_module")
+        runpy.run_path(str(resources / "OddotID" / file), run_name="audit_module")
     sys.path.insert(0, str(runtime / "modules"))
     sys.path.append(str(runtime / "dependencies"))
     from packaging.requirements import Requirement
     from packaging.utils import canonicalize_name
-    import jarvis_connectors
+    import oddot_connectors
     import certifi
 
     distributions = {canonicalize_name(d.name): d for d in metadata.distributions()}
@@ -36,7 +36,7 @@ def probe(resources):
             edges += 1
     ssl.create_default_context(cafile=certifi.where())
     names = []
-    for info in pkgutil.walk_packages(jarvis_connectors.__path__, "jarvis_connectors."):
+    for info in pkgutil.walk_packages(oddot_connectors.__path__, "oddot_connectors."):
         if info.name.endswith(".__main__"):
             continue
         importlib.import_module(info.name)
@@ -53,7 +53,7 @@ def probe(resources):
 
 def check(app):
     resources = Path(app).resolve() / "Contents/Resources"
-    with tempfile.TemporaryDirectory(prefix="Jarvis 干净环境 ") as home:
+    with tempfile.TemporaryDirectory(prefix="Oddot 干净环境 ") as home:
         subprocess.run(
             [resources / "Connector/python/bin/python3.12", "-I", "-S", "-B", "-",
              "--probe", resources],

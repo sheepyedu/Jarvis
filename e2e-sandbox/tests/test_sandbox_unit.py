@@ -104,7 +104,7 @@ class Wire:
 class TestFabric(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        temp = tempfile.TemporaryDirectory(prefix="Jarvis 模拟 ")
+        temp = tempfile.TemporaryDirectory(prefix="Oddot 模拟 ")
         cls.addClassCleanup(temp.cleanup)
         cls.world = Path(temp.name).resolve()
         cls.server = Sandbox(cls.world).start()
@@ -138,7 +138,7 @@ class TestFabric(unittest.TestCase):
             },
         )
         cli = self.agent()
-        self.assertIn("result", cli.call(1, "initialize", clientInfo={"name": "jarvis_mac"}))
+        self.assertIn("result", cli.call(1, "initialize", clientInfo={"name": "oddot_mac"}))
         cli.send(method="initialized")
         self.assertIn("config", cli.call(2, "config/read")["result"])
         start = cli.call(
@@ -307,7 +307,7 @@ class TestFabric(unittest.TestCase):
         key = self.api("/inject/message", {"source": "gmail", "text": msg})["id"]
         self.assertEqual(hub("/gmail/v1/users/me/messages")["messages"][0]["id"], key)
         self.assertIn(msg.encode(), base64.urlsafe_b64decode(hub("/gmail/messages/" + key)["raw"]))
-        self.assertTrue(hub("/github/repos/sandbox/jarvis/issues"))
+        self.assertTrue(hub("/github/repos/sandbox/oddot/issues"))
         self.assertTrue(hub("/github/graphql", {})["data"]["node"]["pullRequests"]["nodes"])
         signed, unsigned = hub("/release/signed/manifest.json"), hub("/release/unsigned/manifest.json")
         self.assertNotIn("signature", unsigned)
@@ -524,7 +524,7 @@ class TestFilter(unittest.TestCase):
     def test_exact_subset_drop_all_offline_timeout_and_recovery(self):
         with tempfile.TemporaryDirectory() as world, local_server(Gateway) as gate:
             gate.pending, gate.token, gate.lock, gate.polls = None, "client", threading.Lock(), 0
-            folder = Path(world) / "home/Library/Application Support/Jarvis/filter"
+            folder = Path(world) / "home/Library/Application Support/Oddot/filter"
             private_write(folder / "client.token", gate.token)
             private_write(folder / "config-v1.json", json.dumps({"enabled": True, "port": gate.server_port}))
             worker = PrivacyFilter(world).start()
@@ -618,8 +618,8 @@ class TestVoice(unittest.TestCase):
             report = voice_bus.smoke_local_voice(clip)
             if not report["available"]:
                 self.assertFalse(
-                    (Path.home() / "Library/Application Support/Jarvis/voice/local/venv/bin/python").is_file()
-                    and (Path.home() / "Library/Application Support/Jarvis/voice/local/models").is_dir()
+                    (Path.home() / "Library/Application Support/Oddot/voice/local/venv/bin/python").is_file()
+                    and (Path.home() / "Library/Application Support/Oddot/voice/local/models").is_dir()
                 )
                 return
             self.assertEqual(report["events"][:1], ["ready"])
@@ -640,7 +640,7 @@ class AppStub(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         result = {"route": self.path, "payload": payload, "clockOffsetSec": 120}
         if self.path == "/v1/sandbox/health":
-            result = {"ok": True, "bundleId": "local.jarvis.sandbox", "pid": os.getpid(), "world": self.server.world}
+            result = {"ok": True, "bundleId": "local.oddot.sandbox", "pid": os.getpid(), "world": self.server.world}
         raw = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(raw)))
@@ -662,7 +662,7 @@ class TestLifecycle(unittest.TestCase):
                     ("wechat", "wechat/messages.jsonl"),
                     ("recording", "just-press-record/recordings.jsonl"),
                 ):
-                    target = world / "home/Library/Application Support/Jarvis" / name
+                    target = world / "home/Library/Application Support/Oddot" / name
                     target.parent.mkdir(parents=True, exist_ok=True)
                     if source == "wechat":
                         target.symlink_to(other)

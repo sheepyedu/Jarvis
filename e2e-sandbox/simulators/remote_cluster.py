@@ -1,4 +1,4 @@
-"""Real JarvisRemote subprocesses behind independently switchable loopback listeners."""
+"""Real OddotRemote subprocesses behind independently switchable loopback listeners."""
 
 import asyncio
 import atexit
@@ -21,7 +21,7 @@ from . import LOOPBACK, ROOT, local_path, local_request, loopback_port, private_
 from .connectors import inject_local_source
 from .voice_bus import pcm, wav_bytes
 
-DAEMON = ROOT / "macOS/Resources/JarvisRemote/jarvis_remote_daemon.py"
+DAEMON = ROOT / "macOS/Resources/OddotRemote/oddot_remote_daemon.py"
 NODES = ("gpu-1", "dev-1")
 _DEFAULT_DURATION = object()
 PNG = base64.b64decode(
@@ -163,7 +163,7 @@ def node_command(home, temp, shims, state, name):
         "WORLD": home.parents[2],
         "LOGIN_HOME": Path(pwd.getpwuid(os.getuid()).pw_dir),
         "DAEMON": DAEMON.parent,
-        "READER": ROOT / "connectors/jarvis_connectors/codex_remote",
+        "READER": ROOT / "connectors/oddot_connectors/codex_remote",
         "SIMS": Path(__file__).parent,
         "SIMS_PARENT": Path(__file__).parent.parent,
         "SHIMS": shims,

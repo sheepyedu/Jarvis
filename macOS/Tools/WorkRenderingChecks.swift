@@ -242,7 +242,7 @@ import WebKit
                 print(station, "verified", 1200, 2200, 360, 9999, 1895, 1765, 138, 362, 374, 126, 125, 88888)
             ~~~
             """#
-        let app = JarvisStore(
+        let app = OddotStore(
             dataFolder: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("fixtures/desktop"))
         let library = MemoryStore(folder: app.home.deletingLastPathComponent().appendingPathComponent("memory"))
         let row = MemoryRecord(title: "城市图册", body: progress, category: .projects)

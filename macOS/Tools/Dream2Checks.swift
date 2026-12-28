@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-#if !JARVIS_ASSISTANT_FIXTURE || !JARVIS_MEMORY_TEST
+#if !ODDOT_ASSISTANT_FIXTURE || !ODDOT_MEMORY_TEST
 #error("Run check-dream2.sh with the isolated mock CLI")
 #endif
 
@@ -43,7 +43,7 @@ import SQLite3
     }
 
     static func deadlines(_ root: URL) throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("settings/desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("settings/desktop"))
         let runtime = DreamRuntime(engine: DreamingEngine(clock: { now }, sources: { [] }, replay: true))
         for (minutes, deadline) in [(15, 5), (30, 6), (60, 8), (120, 10), (240, 15), (360, 20)] {
             try expect(runtime.setInterval(minutes, app: app), "set interval \(minutes)")
@@ -145,7 +145,7 @@ import SQLite3
         let morning = monday.addingTimeInterval(9 * 3600)
         for hasEarlier in [true, false] {
             let base = root.appendingPathComponent("period-end-\(hasEarlier)")
-            let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+            let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
             let library = MemoryStore(folder: base.appendingPathComponent("memory"))
             app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Sunday", time: day.addingTimeInterval(3600))])]
             var history = DreamHistory()
@@ -157,11 +157,11 @@ import SQLite3
             history.manualAnchor = morning
             if hasEarlier {
                 history.entries = [DreamEntry(stage: .increment, start: day.addingTimeInterval(-3600),
-                    end: day, replay: true, sources: ["jarvis": 1])]
+                    end: day, replay: true, sources: ["oddot": 1])]
             }
             history.backgroundQueue = [DreamDeferredItem(id: "bulkLate/" + DreamHistory.stamp(day),
                 kind: .bulkLate, day: day, enqueuedAt: morning.addingTimeInterval(-90_000),
-                sources: ["jarvis"], nextAttemptAt: morning.addingTimeInterval(60))]
+                sources: ["oddot"], nextAttemptAt: morning.addingTimeInterval(60))]
             try history.save(app.home)
             var clock = morning
             let engine = DreamingEngine(book: BriefingStore { _ in "# Daily" }, clock: { clock },
@@ -295,7 +295,7 @@ import SQLite3
     }
 
     static func edits(_ root: URL) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("edits/desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("edits/desktop"))
         let folder = root.appendingPathComponent("edits/memory")
         let library = MemoryStore(folder: folder)
         let old = now.addingTimeInterval(-7200)
@@ -334,7 +334,7 @@ import SQLite3
     static func unrestrictedReductions(_ root: URL) async throws {
         // Bug #1 regression: Dreaming 2.0 must NEVER silently block merges/deletions due to
         // status/archive, privacy (upgrade to private), people, active_dependents, or taskPairs.
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("unrestricted/desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("unrestricted/desktop"))
         let folder = root.appendingPathComponent("unrestricted/memory")
         let library = MemoryStore(folder: folder)
         let old = now.addingTimeInterval(-3600)
@@ -438,7 +438,7 @@ import SQLite3
         let oldDay = cal.date(byAdding: .day, value: -3, to: cal.startOfDay(for: today))!
         let oldEventTime = oldDay.addingTimeInterval(10 * 3600)
         let base = root.appendingPathComponent("bg-partial")
-        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: base.appendingPathComponent("memory"))
         app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Old day real work", time: oldEventTime)])]
         // Create an unreadable/corrupted gmail database so `gmail` is reported in batch.unavailable.
@@ -453,7 +453,7 @@ import SQLite3
         history.nextDaily = cal.startOfDay(for: today)
         history.backgroundQueue = [
             DreamDeferredItem(id: "bulkLate/" + DreamHistory.stamp(oldDay), kind: .bulkLate, day: oldDay,
-                enqueuedAt: today.addingTimeInterval(-90_000), sources: ["jarvis", "gmail"], eventCount: 1)
+                enqueuedAt: today.addingTimeInterval(-90_000), sources: ["oddot", "gmail"], eventCount: 1)
         ]
         try history.save(app.home)
 
@@ -469,7 +469,7 @@ import SQLite3
         let runtime = DreamRuntime(engine: engine)
         try await runtime.advance(to: clock, app: app, library: library)
         let afterPartial = try DreamHistory.read(app.home)
-        try expect(stages.count == 1, "bulkLate digested available jarvis rows despite gmail unavailable")
+        try expect(stages.count == 1, "bulkLate digested available oddot rows despite gmail unavailable")
         try expect(afterPartial.has(.daily, day: oldDay) && afterPartial.has(.review, day: oldDay),
                    "oldDay daily and review completed")
         let queue1 = afterPartial.backgroundQueue ?? []
@@ -517,7 +517,7 @@ import SQLite3
         let day2_02 = day1.addingTimeInterval(26 * 3600)
 
         let base = root.appendingPathComponent("coalesce")
-        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: base.appendingPathComponent("memory"))
         app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Evening work item", time: t19)])]
         var history = DreamHistory()
@@ -570,7 +570,7 @@ import SQLite3
 
         // (C) Missed yesterday (no daily yet) waking at 02:00 MUST still run daily + review for yesterday!
         let missedBase = root.appendingPathComponent("missed-day")
-        let missedApp = JarvisStore(dataFolder: missedBase.appendingPathComponent("desktop"))
+        let missedApp = OddotStore(dataFolder: missedBase.appendingPathComponent("desktop"))
         let missedLib = MemoryStore(folder: missedBase.appendingPathComponent("memory"))
         missedApp.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Missed day work", time: t19)])]
         var missedHistory = DreamHistory()
@@ -607,7 +607,7 @@ import SQLite3
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
         }
-        let suite = "local.jarvis.dream2.notif." + UUID().uuidString
+        let suite = "local.oddot.dream2.notif." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var sent = [String]()
@@ -615,7 +615,7 @@ import SQLite3
             install: { _ in }, access: { .allowed }, request: { true },
             send: { sent.append($0.identifier) }, activate: {})
         let service = DreamNotifications(client: client, defaults: defaults, calendar: cal)
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("notif/desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("notif/desktop"))
         app.homeAccess = .full
         service.attach(app: app)
 
@@ -663,7 +663,7 @@ import SQLite3
         try expect(mixed?.id == early.id && mixed?.created == [earlyTodo.id], "late wake, earlier missed but newer delivered")
         try expect(split.pendingNighttimeAttention(at: at(29, 8), calendar: cal, delivered: []) == nil, "no stale previous night")
 
-        let isolatedName = "local.jarvis.merge." + UUID().uuidString
+        let isolatedName = "local.oddot.merge." + UUID().uuidString
         let isolated = UserDefaults(suiteName: isolatedName)!
         defer { isolated.removePersistentDomain(forName: isolatedName) }
         var tokens: [String] = []

@@ -27,8 +27,8 @@ import ApplicationServices
         @objc func record() {
             try? Data(box.string.utf8).write(to: mailbox, options: .atomic)
             box.string = ""
-            let request = NSTextField(labelWithString: "[Jarvis JVR-qafinal]")
-            let answer = NSTextField(labelWithString: "proof from target\nJVR-qafinal")
+            let request = NSTextField(labelWithString: "[Oddot ODT-qafinal]")
+            let answer = NSTextField(labelWithString: "proof from target\nODT-qafinal")
             request.frame = NSRect(x: 10, y: 72, width: 290, height: 18)
             answer.frame = NSRect(x: 10, y: 96, width: 290, height: 34)
             contentView?.addSubview(request)
@@ -114,7 +114,7 @@ import ApplicationServices
                         stage = 5
                         browser.evaluateJavaScript("""
                             document.getElementById("messages").innerHTML =
-                              '<p>[Jarvis JVR-00000000-0000-0000-0000-000000007318]</p><p>just now</p><p>Working</p><h3 class="sr-only" aria-label="Codex said">Codex said</h3><p>Receipt</p>';
+                              '<p>[Oddot ODT-00000000-0000-0000-0000-000000007318]</p><p>just now</p><p>Working</p><h3 class="sr-only" aria-label="Codex said">Codex said</h3><p>Receipt</p>';
                             const oldField=document.querySelector('[role=textbox]');
                             oldField.replaceWith(oldField.cloneNode(false));
                             """)
@@ -123,12 +123,12 @@ import ApplicationServices
                         stage=6
                         browser.evaluateJavaScript("""
                             const messages=document.getElementById("messages")
-                            messages.insertAdjacentHTML("beforeend",'<p>second chunk</p><p>JVR-0000</p>');
+                            messages.insertAdjacentHTML("beforeend",'<p>second chunk</p><p>ODT-0000</p>');
                             messages.insertAdjacentHTML("afterend",'<section role="group" aria-label="Question" id="ask"><h2>Which output?</h2><input aria-label="Your answer"><button>Submit answers</button></section>');
                             document.querySelector("#ask button").onclick=()=>{
                               if(document.querySelector("#ask input").value==="document") {
                                 document.querySelector("#ask").remove();
-                                messages.lastElementChild.textContent="JVR-00000000-0000-0000-0000-000000007318";
+                                messages.lastElementChild.textContent="ODT-00000000-0000-0000-0000-000000007318";
                               }
                             }
                             """)
@@ -146,7 +146,7 @@ import ApplicationServices
                         stage = 8
                         browser.evaluateJavaScript("""
                             document.getElementById("messages").innerHTML = '<p>Different message</p><p>Unrelated reply</p>';
-                            document.querySelector('[role=textbox]').textContent = '[Jarvis JVR-00000000-0000-0000-0000-000000007318]';
+                            document.querySelector('[role=textbox]').textContent = '[Oddot ODT-00000000-0000-0000-0000-000000007318]';
                             """)
                     }
                     if fm.fileExists(atPath: dir.appendingPathComponent("switch").path) {
@@ -173,10 +173,10 @@ import ApplicationServices
             precondition(!DesktopRoute.emptyDraft("\n", classes: []))
             precondition(!DesktopRoute.emptyDraft(" work ", classes: ["ProseMirror"]))
             precondition(!DesktopRoute.emptyDraft(" ", classes: [], antigravity: true))
-            precondition(DesktopRoute.finishedAgentReply(["one", "two JVR-abc"], key: "JVR-abc") == "one\ntwo")
-            precondition(DesktopRoute.finishedAgentReply(["one JVR-abc."], key: "JVR-abc") == nil)
-            precondition(DesktopRoute.finishedAgentReply(["one JVR-xyz"], key: "JVR-abc") == nil)
-            precondition(DesktopRoute.finishedAgentReply(["JVR-abc"], key: "JVR-abc") == nil)
+            precondition(DesktopRoute.finishedAgentReply(["one", "two ODT-abc"], key: "ODT-abc") == "one\ntwo")
+            precondition(DesktopRoute.finishedAgentReply(["one ODT-abc."], key: "ODT-abc") == nil)
+            precondition(DesktopRoute.finishedAgentReply(["one ODT-xyz"], key: "ODT-abc") == nil)
+            precondition(DesktopRoute.finishedAgentReply(["ODT-abc"], key: "ODT-abc") == nil)
             print("PASS placeholder, nonempty draft and agent-only soft line break rules")
             let folder = URL(fileURLWithPath: CommandLine.arguments[2])
             let fm = FileManager.default
@@ -207,7 +207,7 @@ import ApplicationServices
             guard got == "sent to A", !fm.fileExists(atPath: folder.appendingPathComponent("bbbbbbbb").path) else {
                 exit(4)
             }
-            guard try a.response("JVR-qafinal") == "proof from target", try a.response("JVR-unrelated") == nil else {
+            guard try a.response("ODT-qafinal") == "proof from target", try a.response("ODT-unrelated") == nil else {
                 exit(8)
             }
             print("PASS read back a matching multi-line receipt and reject an unrelated nonce")
@@ -221,8 +221,8 @@ import ApplicationServices
             print(
                 "PASS macOS AX test process, two identical titles, exact window delivery, draft preserved, stale session refused"
             )
-            guard NSRunningApplication(processIdentifier:pid)?.bundleIdentifier == "local.jarvis.tests.receiver",
-                  WorkAgent.codex.applicationIdentifier == "local.jarvis.tests.receiver" else {exit(9)}
+            guard NSRunningApplication(processIdentifier:pid)?.bundleIdentifier == "local.oddot.tests.receiver",
+                  WorkAgent.codex.applicationIdentifier == "local.oddot.tests.receiver" else {exit(9)}
             do { _ = try await DesktopRoute.fresh(.codex);exit(10) }
             catch DesktopRoute.NewChatIssue.ambiguous {}
             fm.createFile(atPath:folder.appendingPathComponent("single").path,contents:nil)
@@ -252,12 +252,12 @@ import ApplicationServices
                 try await advance("transcript")
                 guard let pin = DesktopRoute.pinned(first.content), pin.valid() else {exit(16)}
                 let previous = pin.input
-                pin.confirm("[Jarvis JVR-00000000-0000-0000-0000-000000007318]")
+                pin.confirm("[Oddot ODT-00000000-0000-0000-0000-000000007318]")
                 try await advance("remount")
                 guard let next = DesktopRoute.pinned(first.content), !CFEqual(previous,next.input),
                       pin.valid(), pin.matchesComposer(next.input,in:first.content) else {exit(17)}
                 let live=DesktopRoute(id:"fixture",provider:.codex,name:"",pid:pid,window:first.window,content:first.content,path:"fixture",anchor:pin)
-                let key="JVR-00000000-0000-0000-0000-000000007318"
+                let key="ODT-00000000-0000-0000-0000-000000007318"
                 var chunks=[String]()
                 guard try live.response(key,preview:{chunks.append($0)})==nil, chunks==["Receipt"] else {print("first",chunks);exit(20)}
                 try await advance("partial")

@@ -33,7 +33,7 @@ import SQLite3
         checkMeetingGrants()
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        precondition(home.path == ProcessInfo.processInfo.environment["JARVIS_TEST_RECORDING_HOME"])
+        precondition(home.path == ProcessInfo.processInfo.environment["ODDOT_TEST_RECORDING_HOME"])
         precondition(!fm.fileExists(atPath: ConnectorBridge.home.path))
         func makeFolder(_ url: URL) throws {
             try fm.createDirectory(at: url, withIntermediateDirectories: true)
@@ -104,7 +104,7 @@ import SQLite3
         print("PASS default locations, inventory, symlinks, custom and unavailable bindings, Zoom options")
         NSApp = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
-        let app = JarvisStore(dataFolder: home.appendingPathComponent("test-desktop"))
+        let app = OddotStore(dataFolder: home.appendingPathComponent("test-desktop"))
         app.english = false
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         try makeFolder(folder)

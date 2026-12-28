@@ -13,12 +13,12 @@ from e2e.ax_driver import REPO
 SCENARIO_ID = "06"
 SCENARIO_NAME = "Release security boundary"
 WORLD_PRESET = None
-SYMBOL = "JARVIS_SANDBOX"
+SYMBOL = "ODDOT_SANDBOX"
 SEAM = re.compile(
-    r"\b(?:SandboxRuntime|SandboxHUD|SandboxPermissionToggle|JARVIS_SANDBOX|JarvisSandbox)\w*\b|local\.jarvis\.sandbox|/v1/sandbox/"
+    r"\b(?:SandboxRuntime|SandboxHUD|SandboxPermissionToggle|ODDOT_SANDBOX|OddotSandbox)\w*\b|local\.oddot\.sandbox|/v1/sandbox/"
 )
 DIRECTIVE = re.compile(r"^\s*#(if|elseif|else|endif)\b(.*)")
-FORBIDDEN = (b"local.jarvis.sandbox", b"JARVIS_SANDBOX", b"JarvisSandbox")
+FORBIDDEN = (b"local.oddot.sandbox", b"ODDOT_SANDBOX", b"OddotSandbox")
 
 
 def project_violations(source):
@@ -107,15 +107,15 @@ def swift_violations(source):
 def run(ctx) -> dict:
     mac = REPO / "macOS"
     issues = project_violations((mac / "Tools/project.py").read_text(encoding="utf-8"))
-    ctx.check("Debug and Release do not define JARVIS_SANDBOX", not issues, issues)
-    generated = mac / "Jarvis.xcodeproj/project.pbxproj"
+    ctx.check("Debug and Release do not define ODDOT_SANDBOX", not issues, issues)
+    generated = mac / "Oddot.xcodeproj/project.pbxproj"
     if generated.is_file():
         pbx = generated.read_text()
         ctx.check(
             "Generated project excludes sandbox flags and source files",
             not SEAM.search(pbx) and "SandboxOverlay.swift" not in pbx,
         )
-    files = sorted((mac / "Jarvis").rglob("*.swift"))
+    files = sorted((mac / "Oddot").rglob("*.swift"))
     violations = []
     for file in files:
         violations.extend(
@@ -124,12 +124,12 @@ def run(ctx) -> dict:
         )
     ctx.metrics["swift_files"] = len(files)
     ctx.check(
-        "Swift sandbox references require #if JARVIS_SANDBOX",
+        "Swift sandbox references require #if ODDOT_SANDBOX",
         bool(files) and not violations,
         violations,
     )
 
-    app = ctx.release_app or mac / ".build/Derived/Build/Products/Release/Jarvis.app"
+    app = ctx.release_app or mac / ".build/Derived/Build/Products/Release/Oddot.app"
     app = app.expanduser().resolve()
     if ctx.release_app:
         ctx.check("Explicit distribution exists", app.exists())
@@ -157,13 +157,13 @@ def run(ctx) -> dict:
     ctx.metrics["distribution_exit_code"] = audit.returncode
     ctx.check("Distribution audit passed", audit.returncode == 0, audit.stderr[-2000:])
     hits = []
-    for name in ("MacOS/Jarvis", "Info.plist"):
+    for name in ("MacOS/Oddot", "Info.plist"):
         if app.suffix == ".zip":
             with zipfile.ZipFile(app) as archive:
-                data = archive.read(f"Jarvis.app/Contents/{name}")
+                data = archive.read(f"Oddot.app/Contents/{name}")
         else:
             data = (app / "Contents" / name).read_bytes()
-        if name == "MacOS/Jarvis":
+        if name == "MacOS/Oddot":
             ctx.metrics["release_sha256"] = hashlib.sha256(data).hexdigest()
         if not data:
             hits.append(f"{name} is empty")
@@ -173,8 +173,8 @@ def run(ctx) -> dict:
             ctx.metrics["release_build"] = info.get("CFBundleVersion")
             ctx.check(
                 "Production bundle and executable identity",
-                info["CFBundleIdentifier"] == "local.jarvis.desktop"
-                and info["CFBundleExecutable"] == "Jarvis",
+                info["CFBundleIdentifier"] == "local.oddot.desktop"
+                and info["CFBundleExecutable"] == "Oddot",
             )
             data += plistlib.dumps(info)
         for mark in FORBIDDEN:

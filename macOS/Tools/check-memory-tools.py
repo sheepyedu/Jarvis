@@ -54,10 +54,10 @@ def build(directory):
     main = directory / "Main.swift"
     main.write_text("@main enum Test { static func main() { MemoryTools.runIfRequested() } }\n")
     swift = directory / "Sources"
-    shutil.copytree(ROOT / "Jarvis", swift)
-    ui = (swift / "JarvisApp.swift").read_text()
+    shutil.copytree(ROOT / "Oddot", swift)
+    ui = (swift / "OddotApp.swift").read_text()
     root = directory / "Root.swift"
-    root.write_text(ui[:ui.index("@main struct JarvisDesktop")] + ui[ui.index("private struct DesktopUI"):])
+    root.write_text(ui[:ui.index("@main struct OddotDesktop")] + ui[ui.index("private struct DesktopUI"):])
     exe = directory / "server"
     subprocess.run(
         [
@@ -67,9 +67,9 @@ def build(directory):
             "-swift-version",
             "5",
             "-D",
-            "JARVIS_MEMORY_TEST",
+            "ODDOT_MEMORY_TEST",
             "-whole-module-optimization", "-Onone", "-target", os.uname().machine + "-apple-macos26.0",
-            *sorted(p for p in swift.glob("*.swift") if p.name != "JarvisApp.swift"),
+            *sorted(p for p in swift.glob("*.swift") if p.name != "OddotApp.swift"),
             root,
             main,
             "-o",
@@ -402,6 +402,6 @@ def exercise(exe, root):
 
 if __name__ == "__main__":
     os.environ["TZ"] = "Asia/Shanghai"
-    with tempfile.TemporaryDirectory(prefix="Jarvis-Memory-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="Oddot-Memory-") as tmp:
         directory = Path(tmp)
         exercise(build(directory), directory / "test data")

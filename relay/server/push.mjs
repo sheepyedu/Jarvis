@@ -16,7 +16,7 @@ export async function digest(value) {
 async function storageKey(rid, device) {
   const material = await crypto.subtle.importKey('raw', bytes(rid), 'HKDF', false, ['deriveKey'])
   return crypto.subtle.deriveKey({
-    name: 'HKDF', hash: 'SHA-256', salt: bytes(device), info: bytes('jarvis-relay-storage-v1'),
+    name: 'HKDF', hash: 'SHA-256', salt: bytes(device), info: bytes('oddot-relay-storage-v1'),
   }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
 

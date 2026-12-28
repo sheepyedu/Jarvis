@@ -12,10 +12,10 @@ from threading import Thread
 import pytest
 import trustme
 
-from jarvis_connectors.core import Item, Store, reason
-from jarvis_connectors.gmail import Gmail
-from jarvis_connectors.mail import Eml, Imap, parse
-from jarvis_connectors.notion import Notion
+from oddot_connectors.core import Item, Store, reason
+from oddot_connectors.gmail import Gmail
+from oddot_connectors.mail import Eml, Imap, parse
+from oddot_connectors.notion import Notion
 
 
 @contextlib.contextmanager
@@ -38,7 +38,7 @@ def local_imap(raw, validity=123):
         def handle(self):
             logged = False
             selected = False
-            self.wfile.write(b"* OK Jarvis test\r\n")
+            self.wfile.write(b"* OK Oddot test\r\n")
             for line in self.rfile:
                 tag, command = line.rstrip().split(b" ", 1)
                 commands.append(
@@ -166,7 +166,7 @@ def test_store(tmp_path):
 
 
 def test_notion(monkeypatch):
-    monkeypatch.setattr("jarvis_connectors.notion.time.sleep", lambda _: None)
+    monkeypatch.setattr("oddot_connectors.notion.time.sleep", lambda _: None)
 
     def request(path, **params):
         if path == "/search":
@@ -229,7 +229,7 @@ def test_gmail():
 def test_cli_probe_and_catalog(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from jarvis_connectors import cli
+    from oddot_connectors import cli
 
     monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path))
     catalog = cli.run(SimpleNamespace(op="describe"))
@@ -244,7 +244,7 @@ def test_cli_probe_and_catalog(tmp_path, monkeypatch):
 def test_expired_gmail_can_refresh(monkeypatch):
     from unittest.mock import Mock
 
-    from jarvis_connectors import auth
+    from oddot_connectors import auth
 
     fake = Mock(valid=False, token="updated")
     fake.to_json.return_value = "{}"
@@ -260,12 +260,12 @@ def test_expired_gmail_can_refresh(monkeypatch):
 def test_notion_no_overwrite_on_bad_token(monkeypatch):
     from unittest.mock import Mock
 
-    from jarvis_connectors import auth
+    from oddot_connectors import auth
 
     save = Mock()
     monkeypatch.setattr(auth, "save", save)
     monkeypatch.setattr(Notion, "identity", Mock(side_effect=RuntimeError("http_401")))
-    monkeypatch.setattr("jarvis_connectors.core.Store", Mock())
+    monkeypatch.setattr("oddot_connectors.core.Store", Mock())
     with pytest.raises(RuntimeError, match="http_401"):
         auth.save_notion("test", "invalid")
     save.assert_not_called()
@@ -274,7 +274,7 @@ def test_notion_no_overwrite_on_bad_token(monkeypatch):
 def test_tls_eof_moves_to_second_address(monkeypatch):
     # A real TCP accept followed by a close during the TLS handshake reproduces
     # the failing route. The second endpoint is the existing verified IMAP server.
-    from jarvis_connectors import mail as mail_module
+    from oddot_connectors import mail as mail_module
 
     attempts = []
 
@@ -302,7 +302,7 @@ def test_tls_eof_moves_to_second_address(monkeypatch):
 
 
 def test_rejected_login_does_not_retry(monkeypatch):
-    from jarvis_connectors import mail as mail_module
+    from oddot_connectors import mail as mail_module
 
     with local_imap(mail()) as (obj, commands):
         rows = mail_module._addresses(obj.host, obj.port)

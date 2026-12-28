@@ -5,7 +5,7 @@ import SwiftUI
 @main @MainActor
 enum TopicChecks {
     static func checkTopicChat(in folder: URL) throws {
-        let app = JarvisStore(dataFolder: folder)
+        let app = OddotStore(dataFolder: folder)
         app.chatInput.toolsEnabled = true
         app.homeAccess = .full
         var project = MemoryRecord(
@@ -20,7 +20,7 @@ enum TopicChecks {
         app.chosen = [project.id]
         app.navigate(.topic(.tasks))
         app.openTopicChat(task)
-        precondition(app.section == .jarvis && app.mode == .chat && app.composing)
+        precondition(app.section == .oddot && app.mode == .chat && app.composing)
         precondition(app.chatID == nil && app.pending == nil && app.draft.isEmpty)
         precondition(app.desk.chats.count == 1 && app.desk.chats[0].entries.isEmpty)
         precondition(app.chosen == [task.id])
@@ -55,10 +55,10 @@ enum TopicChecks {
         let reminder=JournalTodo(text:"交付附录",due:Date(timeIntervalSince1970:1798005600))
         app.chosen=[]
         app.desk.todos.append(reminder)
-        app.sendToJarvis(reminder)
+        app.sendToOddot(reminder)
         let attachment=app.chatAttachments(in:[])
         precondition(attachment.count==1 && attachment.first?.id==reminder.id)
-        let context=JarvisStore.context(attachment[0])
+        let context=OddotStore.context(attachment[0])
         precondition(context.contains("交付附录") && context.contains("2026-12-23"))
         app.chosen=[]
         print("PASS project and task handoff, retained draft, current context, no auto-send, privacy and freeze.")
@@ -141,7 +141,7 @@ enum TopicChecks {
         NSApplication.shared.setActivationPolicy(.accessory)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("TopicChecks-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         try checkTopicChat(in: root.appendingPathComponent("topic-chat"))
         try checkClassifications(in: root.appendingPathComponent("classifications"))
         let store = MemoryStore(folder: root.appendingPathComponent("memory"))
@@ -280,7 +280,7 @@ enum TopicChecks {
         try await render(.tasks, "filtered", dark: true, pinned: false)
         print("Topic checks passed: navigation, dates, project links, state updates, privacy and isolated renders.")
 
-        let fixture = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JARVIS_PROJECT_ROOT"]!)
+        let fixture = URL(fileURLWithPath: ProcessInfo.processInfo.environment["ODDOT_PROJECT_ROOT"]!)
         precondition(fixture.standardizedFileURL.path == app.projectRoot.standardizedFileURL.path)
         let day = Calendar.current.startOfDay(for: Date())
         let end = Calendar.current.date(byAdding: .day, value: 1, to: day)!

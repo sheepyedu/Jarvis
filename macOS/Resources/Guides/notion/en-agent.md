@@ -11,13 +11,13 @@
 
 2. On the new connection page, open Configuration. Under Capabilities, enable Read content and save your settings.
 
-3. On the connection’s Content access tab, add the pages or databases Jarvis should read. Check which subpages are included and save. Start with one recognizable page.
+3. On the connection’s Content access tab, add the pages or databases Oddot should read. Check which subpages are included and save. Start with one recognizable page.
 
-4. On Notion’s Configuration tab, copy the connection’s API token. Keep the token private and enter it only in Jarvis.
+4. On Notion’s Configuration tab, copy the connection’s API token. Keep the token private and enter it only in Oddot.
 
-5. In Jarvis, open Connectors → Notion → Set up, paste the token into Integration token and click Verify & save.
+5. In Oddot, open Connectors → Notion → Set up, paste the token into Integration token and click Verify & save.
 
-6. In Jarvis, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Jarvis can retrieve the saved sign-in from Keychain next time.
+6. In Oddot, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Oddot can retrieve the saved sign-in from Keychain next time.
 
 ## CLI notes
 
@@ -35,20 +35,20 @@ A probe reads up to one item. Confirm the sample limit before first sync. Succes
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli login notion --form
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe notion
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync notion --limit 3
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli login notion --form
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli probe notion
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli sync notion --limit 3
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli status
 ```
 
 Inspect last_ok, last_error and total for `notion:default` in status. If missing, check that you synced the same profile.

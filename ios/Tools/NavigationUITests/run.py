@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the real application in an isolated XCTest project on Jarvis-AppChecks72."""
+"""Run the real application in an isolated XCTest project on Oddot-AppChecks72."""
 import json, os, pathlib, shutil, subprocess, sys, tempfile, runpy, datetime, hashlib
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -7,8 +7,8 @@ from xml.etree import ElementTree as ET
 HERE = Path(__file__).resolve().parent
 IOS = HERE.parents[1]
 os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
-DEVICE = "Jarvis-AppChecks72"
-NAME = "JarvisMobileUITests"
+DEVICE = "Oddot-AppChecks72"
+NAME = "OddotMobileUITests"
 
 def sim(*args):
     return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
@@ -17,11 +17,11 @@ def device():
     choices = [d for runtime, devices in json.loads(sim("list", "devices", "available", "-j"))["devices"].items()
                if "iOS-27-3" in runtime for d in devices if d["name"] == DEVICE]
     if len(choices) != 1:
-        raise RuntimeError("Exactly one dedicated Jarvis-AppChecks72 simulator is required")
+        raise RuntimeError("Exactly one dedicated Oddot-AppChecks72 simulator is required")
     return choices[0]
 
 def stage(work):
-    for name in ("JarvisMobile", "JarvisNotificationService", "Packages/JarvisMobileCore/Sources"):
+    for name in ("OddotMobile", "OddotNotificationService", "Packages/OddotMobileCore/Sources"):
         shutil.copytree(IOS / name, work / name)
     (work / "Tools").mkdir()
     shutil.copy2(IOS / "Tools/project.py", work / "Tools/project.py")
@@ -31,13 +31,13 @@ def stage(work):
     context = runpy.run_path(str(work / "Tools/project.py"))
     obj, group, phase, build, configs, encode = (context[k] for k in ("obj", "group", "phase", "build", "configs", "encode"))
     project, objects = context["project"], context["objects"]
-    app, root = context["targets"]["JarvisMobile"], context["root"]
+    app, root = context["targets"]["OddotMobile"], context["root"]
     src = obj("ui-test-source", "PBXFileReference", path="NavigationUITests.swift", sourceTree="<group>", lastKnownFileType="sourcecode.swift")
     product = obj("ui-test-product", "PBXFileReference", path=NAME+".xctest", sourceTree="BUILT_PRODUCTS_DIR", explicitFileType="wrapper.cfbundle")
-    proxy = obj("ui-proxy", "PBXContainerItemProxy", containerPortal=root, proxyType=1, remoteGlobalIDString=app, remoteInfo="JarvisMobile")
+    proxy = obj("ui-proxy", "PBXContainerItemProxy", containerPortal=root, proxyType=1, remoteGlobalIDString=app, remoteInfo="OddotMobile")
     dependency = obj("ui-dep", "PBXTargetDependency", target=app, targetProxy=proxy)
-    options = dict(PRODUCT_NAME=NAME, PRODUCT_BUNDLE_IDENTIFIER="local.jarvis.mobile.navigationUITests",
-                   TEST_TARGET_NAME="JarvisMobile", GENERATE_INFOPLIST_FILE="YES", SKIP_INSTALL="YES")
+    options = dict(PRODUCT_NAME=NAME, PRODUCT_BUNDLE_IDENTIFIER="local.oddot.mobile.navigationUITests",
+                   TEST_TARGET_NAME="OddotMobile", GENERATE_INFOPLIST_FILE="YES", SKIP_INSTALL="YES")
     target = obj(NAME, "PBXNativeTarget", name=NAME, productName=NAME, productReference=product,
                  productType="com.apple.product-type.bundle.ui-testing", buildConfigurationList=configs(NAME, options),
                  buildRules=[], dependencies=[dependency],
@@ -48,11 +48,11 @@ def stage(work):
     objects[objects[root]["productRefGroup"]]["children"].append(product)
     (project/"project.pbxproj").write_text("// !$*UTF8*$!\n"+encode(dict(
         archiveVersion=1, objectVersion=56, classes={}, objects=objects, rootObject=root))+"\n")
-    scheme = ET.parse(project/"xcshareddata/xcschemes/JarvisMobile.xcscheme")
+    scheme = ET.parse(project/"xcshareddata/xcschemes/OddotMobile.xcscheme")
     entry = ET.SubElement(scheme.find("BuildAction/BuildActionEntries"),"BuildActionEntry",
         buildForTesting="YES",buildForRunning="NO",buildForProfiling="NO",buildForArchiving="NO",buildForAnalyzing="NO")
     ref = dict(BuildableIdentifier="primary",BlueprintIdentifier=target,BuildableName=NAME+".xctest",
-        BlueprintName=NAME,ReferencedContainer="container:JarvisMobile.xcodeproj")
+        BlueprintName=NAME,ReferencedContainer="container:OddotMobile.xcodeproj")
     ET.SubElement(entry,"BuildableReference",**ref)
     test_action = scheme.find("TestAction")
     test_action.set("shouldUseLaunchSchemeArgsEnv","NO")
@@ -71,11 +71,11 @@ def main():
     out.mkdir(parents=True)
     print("Evidence",out,flush=True)
     bundle = out/"Navigation.xcresult"
-    with tempfile.TemporaryDirectory(prefix="jarvis-navigation-") as directory:
+    with tempfile.TemporaryDirectory(prefix="oddot-navigation-") as directory:
         work = Path(directory)
         hashes = stage(work)
         (out/"sources.json").write_text(json.dumps(hashes,indent=2,sort_keys=True))
-        cmd=["xcodebuild","test","-project","JarvisMobile.xcodeproj","-scheme","NavigationUITests",
+        cmd=["xcodebuild","test","-project","OddotMobile.xcodeproj","-scheme","NavigationUITests",
              "-configuration","Debug","-destination","platform=iOS Simulator,id="+uid,
              "-derivedDataPath",str(work/"Derived"),"-resultBundlePath",str(bundle),
              "-parallel-testing-enabled","NO","-maximum-concurrent-test-simulator-destinations","1",

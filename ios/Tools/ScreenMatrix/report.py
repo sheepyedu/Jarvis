@@ -45,11 +45,11 @@ def evaluate(raw,out,partial=False):
         root=(observed['onboarding']=='-' and observed['panel']=='-' and
               not plan['route'].startswith(('editor-', 'alert-')))
         if root:
-            titles=['Jarvis','Work']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
+            titles=['Oddot','Work']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
             expectedTab = ('work' if plan['route'] in ('work-list','tour-work','tour-gate') else
                            'memory' if plan['route'] in ('memory-overview','tour-memory','memory-search','memory-projects') else
-                           'settings' if plan['route'] in ('settings','tour-settings') else 'jarvis')
-            expectedTitle=dict(zip(('jarvis','work','memory','settings'),titles))[expectedTab]
+                           'settings' if plan['route'] in ('settings','tour-settings') else 'oddot')
+            expectedTitle=dict(zip(('oddot','work','memory','settings'),titles))[expectedTab]
             plan['expected'].update(nativeBar='UITabBar',barTitles='|'.join(titles),barSelection=expectedTitle)
             for name in ['nativeBar','barTitles','barSelection']:
                 if observed.get(name)!=plan['expected'][name]:errors.append('state.'+name)
@@ -86,7 +86,7 @@ def evaluate(raw,out,partial=False):
         if emptyChooser and len({match['expected'] for match in matched})!=2:errors.append('missing-host-title-or-action')
         if plan['route']=='memory-search':
             # Both the query and its matching card should be visible, not the overview grid.
-            if len([r for r in scene['regions'] if 'jarvismobile' in norm(r['text'])]) < 2:
+            if len([r for r in scene['regions'] if 'oddotmobile' in norm(r['text'])]) < 2:
                 errors.append('missing-query-or-matching-card')
             if any(norm(t) in norm(r['text']) for r in scene['regions'] for t in ('最近更新','Recently updated')):
                 errors.append('search-shows-overview')

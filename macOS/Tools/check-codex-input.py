@@ -33,7 +33,7 @@ class Model(BaseHTTPRequestHandler):
             # The desktop build advertises tools inside the input, the standalone binary in tools.
             first_goal=home_mode and Model.rounds==1
             if first_goal:
-                assert "jarvis_schedule" in str(data)
+                assert "oddot_schedule" in str(data)
             if home_mode and any(x.get("type")=="additional_tools" for x in data["input"]):
                 # Desktop CLI exposes lazy namespaces. The round trip below must
                 # still create a durable goal and produce a completion receipt.
@@ -56,9 +56,9 @@ class Model(BaseHTTPRequestHandler):
                     if desktop:part.update(input='text(await tools.goals__create_goal({objective:"LOOPBACK_CONTEXT"}))')
                     else:part.update(name="create_goal",arguments=json.dumps(dict(objective="LOOPBACK_CONTEXT")))
                 elif home_mode and Model.rounds==2:
-                    part=dict(type="function_call",name="jarvis_schedule",arguments=json.dumps(dict(prompt="LOCAL_TIMER",minutes=2,frequency="once")),call_id="call_schedule",id="fc_schedule",status="completed")
+                    part=dict(type="function_call",name="oddot_schedule",arguments=json.dumps(dict(prompt="LOCAL_TIMER",minutes=2,frequency="once")),call_id="call_schedule",id="fc_schedule",status="completed")
                 elif home_mode:
-                    assert "Saved in Jarvis" in str(data["input"])
+                    assert "Saved in Oddot" in str(data["input"])
             emit("output_item.added",output_index=0,item={**part,("arguments" if "arguments" in part else "input"):"","status":"in_progress"})
         else:
             assert Model.rounds == (4 if home_mode else 2)
@@ -112,7 +112,7 @@ supports_websockets = false
             proc.stdin.write(json.dumps(obj)+"\n")
             proc.stdin.flush()
         try:
-            send(id=1,method="initialize",params=dict(clientInfo=dict(name="jarvis_mac",version="1"),capabilities=dict(experimentalApi=True)))
+            send(id=1,method="initialize",params=dict(clientInfo=dict(name="oddot_mac",version="1"),capabilities=dict(experimentalApi=True)))
             answered=resolved=success=streamed=False
             for line in proc.stdout:
                 obj=json.loads(line)

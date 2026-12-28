@@ -18,7 +18,7 @@ for arg in "$@"; do
 done
 out="$PWD/.build/guide-audit/preview"
 mkdir -p "$out"
-dir=$(mktemp -d "$TMPDIR/JarvisGuideWalkthrough.XXXXXXXX")
+dir=$(mktemp -d "$TMPDIR/OddotGuideWalkthrough.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 app="$dir/GuideChecks.app/Contents"
 mkdir -p "$dir/src" "$dir/home" "$dir/tmp" "$dir/project" "$app/MacOS" "$app/Resources"
@@ -27,28 +27,28 @@ cp -R Resources/GuideImages Resources/Guides Resources/SourceGuides "$app/Resour
 python3 - <<'PY'
 from pathlib import Path
 import re
-views=Path("Jarvis/ConnectorViews.swift").read_text()
+views=Path("Oddot/ConnectorViews.swift").read_text()
 assert re.search(r'ConnectorGuide\(\s*text:\s*guide,\s*raw:\s*raw,\s*source:\s*agent\s*\?\s*nil\s*:\s*id\s*\)',views), "Agent audience must not receive the connector ID"
 assert 'agent ? "agent.md" : "human.md"' in views
-keys=re.findall(r'\badd\(\s*"([^"]+)"\s*,\s*(\d+)\s*,',Path("Jarvis/ConnectorWalkthrough.swift").read_text())
+keys=re.findall(r'\badd\(\s*"([^"]+)"\s*,\s*(\d+)\s*,',Path("Oddot/ConnectorWalkthrough.swift").read_text())
 assert len(keys)==len(set(keys)), "A later figure overwrites an earlier registration"
 PY
 if [[ $component = 1 ]];then
-    cp Jarvis/ConnectorWalkthrough.swift "$dir/src/"
+    cp Oddot/ConnectorWalkthrough.swift "$dir/src/"
     {
         echo 'import SwiftUI'
-        sed -n '/^private struct GuideCommand:/,/^struct ConnectorIMAP:/p' Jarvis/ConnectorViews.swift | sed '/^struct ConnectorIMAP:/d'
+        sed -n '/^private struct GuideCommand:/,/^struct ConnectorIMAP:/p' Oddot/ConnectorViews.swift | sed '/^struct ConnectorIMAP:/d'
     } >"$dir/src/Guide.swift"
     cat >"$dir/src/TestStore.swift" <<'SWIFT'
 import SwiftUI
-@MainActor final class JarvisStore: ObservableObject {
+@MainActor final class OddotStore: ObservableObject {
     init(dataFolder:URL) {}
     @Published var english=false
     var locale:Locale {Locale(identifier:english ? "en":"zh-Hans")}
     var accent:Color {.blue}
     func t(_ cn:String, _ en:String)->String {english ? en:cn}
 }
-enum JarvisLanguage {static func text(_ cn:String,_ en:String) -> String {cn}}
+enum OddotLanguage {static func text(_ cn:String,_ en:String) -> String {cn}}
 SWIFT
     python3 - >>"$dir/src/TestStore.swift" <<'PYTHON'
 from pathlib import Path
@@ -57,15 +57,15 @@ ids = sorted(p.name for p in Path("Resources/SourceGuides").iterdir() if p.is_di
 print("enum ExtraSource { static let ids = Set(" + json.dumps(ids) + ") }")
 PYTHON
 else
-    cp Jarvis/*.swift "$dir/src/"
-    sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift >"$dir/src/JarvisApp.swift"
+    cp Oddot/*.swift "$dir/src/"
+    sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift >"$dir/src/OddotApp.swift"
 fi
 cp Tools/ConnectorWalkthroughChecks.swift "$dir/src/"
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -whole-module-optimization -Onone \
+xcrun swiftc -parse-as-library -D ODDOT_MEMORY_TEST -whole-module-optimization -Onone \
     -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/src/"*.swift -o "$app/MacOS/GuideChecks"
 env -i HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" TMPDIR="$dir/tmp/" \
-    PATH=/usr/bin:/bin LANG=zh_CN.UTF-8 JARVIS_PROJECT_ROOT="$dir/project" \
-    JARVIS_SYNTHETIC_FIXTURE="$dir" "$app/MacOS/GuideChecks" "$out" | tee "$out/render.log"
+    PATH=/usr/bin:/bin LANG=zh_CN.UTF-8 ODDOT_PROJECT_ROOT="$dir/project" \
+    ODDOT_SYNTHETIC_FIXTURE="$dir" "$app/MacOS/GuideChecks" "$out" | tee "$out/render.log"
 if [[ $online = 1 ]];then
     python3 - "$out" <<'PY'
 from concurrent.futures import ThreadPoolExecutor

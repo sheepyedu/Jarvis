@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor enum TransactionChecks {
     private enum Probe: Error { case abort }
-    private static func update(_ app: JarvisStore, _ library: MemoryStore, _ marker: String) throws -> String {
+    private static func update(_ app: OddotStore, _ library: MemoryStore, _ marker: String) throws -> String {
         let row = try AssistantEdits.apply(
             name: "memory_create",
             args: ["title": "Memory " + marker, "body": "Private synthetic text", "category": "life"],
@@ -25,7 +25,7 @@ import Foundation
         let store = memory.appendingPathComponent("library-v1.json")
         let log = DreamHistory.file(home)
         let intent = base.appendingPathComponent("dreaming/transaction-v1.json")
-        let app = JarvisStore(dataFolder: home)
+        let app = OddotStore(dataFolder: home)
         let library = MemoryStore(folder: memory)
         try DreamTransaction.recover(home: home)
         do {
@@ -74,7 +74,7 @@ import Foundation
         try before[2].write(to: log, options: .atomic)
         let rollback = try [store, desk, log].map { try Data(contentsOf: $0) }
         precondition(rollback == before && !fm.fileExists(atPath: intent.path))
-        #if JARVIS_MEMORY_TEST
+        #if ODDOT_MEMORY_TEST
             // Interrupt after each of the three atomic installs. Simulate both
             // first creation and replacement of already existing documents.
             for i in 0...2 {
@@ -82,7 +82,7 @@ import Foundation
                 let liveHome = directory.appendingPathComponent("desktop")
                 let folder = directory.appendingPathComponent("memory")
                 let journal = directory.appendingPathComponent("dreaming/transaction-v1.json")
-                let liveApp = JarvisStore(dataFolder: liveHome)
+                let liveApp = OddotStore(dataFolder: liveHome)
                 let liveLibrary = MemoryStore(folder: folder)
                 if i > 0 {
                     _ = try DreamTransaction.commit(app: liveApp, library: liveLibrary) {
@@ -123,7 +123,7 @@ import Foundation
                 }
                 try DreamTransaction.recover(home: liveHome)
                 try DreamTransaction.recover(home: liveHome)
-                let freshApp = JarvisStore(dataFolder: liveHome)
+                let freshApp = OddotStore(dataFolder: liveHome)
                 let freshLibrary = MemoryStore(folder: folder)
                 let restored = try DreamHistory.read(liveHome)
                 let count = i == 0 ? 1 : 2

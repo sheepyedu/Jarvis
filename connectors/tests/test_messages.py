@@ -5,15 +5,15 @@ from contextlib import closing
 
 import pytest
 
-from jarvis_connectors.messages import MessagesConnector, Problem
-from jarvis_connectors.messages.engine import (
+from oddot_connectors.messages import MessagesConnector, Problem
+from oddot_connectors.messages.engine import (
     attributed,
     card,
     readonly,
     sensitive,
     stamp,
 )
-from jarvis_connectors.messages_source import MessagesSource
+from oddot_connectors.messages_source import MessagesSource
 
 
 def rich(s):
@@ -199,7 +199,7 @@ def test_formats_and_bounds():
         "token=abc",
         "付款口令",
     ]:
-        from jarvis_connectors.messages.engine import norm
+        from oddot_connectors.messages.engine import norm
 
         assert sensitive(norm(text))
 
@@ -207,17 +207,17 @@ def test_formats_and_bounds():
 def test_cli_boundary(sample, monkeypatch, capsys):
     import sys
 
-    from jarvis_connectors import cli
-    from jarvis_connectors.messages import __main__ as entry
+    from oddot_connectors import cli
+    from oddot_connectors.messages import __main__ as entry
 
     sample.bind(all_chats=True)
     sample.sync()
     monkeypatch.setattr(entry, "MessagesConnector", lambda: sample)
     monkeypatch.setattr(
-        sys, "argv", ["jarvis-connect", "messages", "search", "--received"]
+        sys, "argv", ["oddot-connect", "messages", "search", "--received"]
     )
     assert cli.main() == 0
     assert len(json.loads(capsys.readouterr().out)) == 2
-    monkeypatch.setattr(sys, "argv", ["jarvis-connect", "describe"])
+    monkeypatch.setattr(sys, "argv", ["oddot-connect", "describe"])
     cli.main()
     assert "messages" in json.loads(capsys.readouterr().out)["sources"]

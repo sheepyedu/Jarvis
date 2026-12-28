@@ -3,8 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from jarvis_connectors.core import Store
-from jarvis_connectors.mac import (
+from oddot_connectors.core import Store
+from oddot_connectors.mac import (
     EPOCH,
     CalendarSource,
     UsageSource,
@@ -13,7 +13,7 @@ from jarvis_connectors.mac import (
     normalize,
     segments,
 )
-from jarvis_connectors.mac.commands import parser, run
+from oddot_connectors.mac.commands import parser, run
 
 
 def event(start, end):
@@ -140,7 +140,7 @@ def test_selection_and_now(monkeypatch, tmp_path):
     store = Store(tmp_path)
     store.sync("usage:default", sample(0, 100), options={"exclude": ["hidden"]})
     monkeypatch.setattr(
-        "jarvis_connectors.mac.commands.foreground",
+        "oddot_connectors.mac.commands.foreground",
         lambda: {"bundle_id": "hidden", "sampled_at": "now"},
     )
     assert run("usage", parser("usage").parse_args(["now"]), store) == {

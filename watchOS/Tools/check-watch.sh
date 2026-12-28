@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$ROOT/.." && pwd)"
 export DEVELOPER_DIR="$(bash "$REPO_ROOT/macOS/Tools/developer-dir.sh")"
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-watch-checks.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/oddot-watch-checks.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 export WATCH_AUDIO_FIXTURE_DIR="$TMP/synthetic-pairs"
 
@@ -24,10 +24,10 @@ xcrun swiftc \
   -o "$TMP/watch-core-checks"
 "$TMP/watch-core-checks"
 
-echo "==> 2. macOS JarvisWatchSync bidirectional integration checks"
+echo "==> 2. macOS OddotWatchSync bidirectional integration checks"
 SRC="$TMP/mac-src"
-cp -R "$REPO_ROOT/macOS/Jarvis" "$SRC"
-sed '/@main struct JarvisDesktop/,/^}/d' "$REPO_ROOT/macOS/Jarvis/JarvisApp.swift" > "$SRC/JarvisApp.swift"
+cp -R "$REPO_ROOT/macOS/Oddot" "$SRC"
+sed '/@main struct OddotDesktop/,/^}/d' "$REPO_ROOT/macOS/Oddot/OddotApp.swift" > "$SRC/OddotApp.swift"
 cp "$REPO_ROOT/macOS/Tools/WatchMacSyncChecks.swift" "$ROOT/SharedCore/WatchSyncModels.swift" "$ROOT/SharedCore/WatchTodoSyncStore.swift" "$SRC/"
 
 ZSTD=""
@@ -35,9 +35,9 @@ for candidate in /opt/homebrew/opt/zstd/lib/libzstd.a /usr/local/opt/zstd/lib/li
   if [[ -f "$candidate" ]]; then ZSTD="$candidate"; break; fi
 done
 
-SWIFTC_FLAGS=(-parse-as-library -swift-version 5 -Onone -whole-module-optimization -target "$(uname -m)-apple-macos26.0" -D WATCH_SHARED_INTEROP -D JARVIS_MEMORY_TEST -D JARVIS_ASSISTANT_FIXTURE)
+SWIFTC_FLAGS=(-parse-as-library -swift-version 5 -Onone -whole-module-optimization -target "$(uname -m)-apple-macos26.0" -D WATCH_SHARED_INTEROP -D ODDOT_MEMORY_TEST -D ODDOT_ASSISTANT_FIXTURE)
 if [[ -n "$ZSTD" ]]; then
-  SWIFTC_FLAGS+=(-D JARVIS_ZSTD "$ZSTD")
+  SWIFTC_FLAGS+=(-D ODDOT_ZSTD "$ZSTD")
 fi
 
 xcrun swiftc "${SWIFTC_FLAGS[@]}" "$SRC"/*.swift -o "$TMP/watch-mac-checks"
@@ -56,7 +56,7 @@ DERIVED_DIR="$TMP/Derived" bash "$ROOT/build.sh" >/dev/null
 DERIVED_DIR="$TMP/Derived" SDK=watchos bash "$ROOT/build.sh" >/dev/null
 
 # Verify Info.plist has concrete expanded iCloud container key (no unexpanded $(VAR))
-PLIST="$TMP/Derived/Build/Products/Debug-watchos/JarvisWatch.app/Info.plist"
+PLIST="$TMP/Derived/Build/Products/Debug-watchos/OddotWatch.app/Info.plist"
 python3 - "$PLIST" <<'PY'
 import plistlib, sys
 info = plistlib.loads(open(sys.argv[1], "rb").read())
@@ -68,4 +68,4 @@ assert "WKRunsIndependentlyOfCompanionApp" not in info, "Must not combine WKWatc
 print("PASS Watch Info.plist verified:", list(containers.keys()))
 PY
 
-echo "ALL JARVIS WATCH CHECKS PASSED"
+echo "ALL ODDOT WATCH CHECKS PASSED"

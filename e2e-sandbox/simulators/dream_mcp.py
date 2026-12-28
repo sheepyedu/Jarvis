@@ -12,11 +12,11 @@ from pathlib import Path
 
 from simulators import ROOT, bounded_read
 
-APP = ROOT / "e2e-sandbox/.build/JarvisSandbox.app/Contents/MacOS/JarvisSandbox"
+APP = ROOT / "e2e-sandbox/.build/OddotSandbox.app/Contents/MacOS/OddotSandbox"
 
 
 def _setting(args, key):
-    prefix = "mcp_servers.jarvis_dream." + key + "="
+    prefix = "mcp_servers.oddot_dream." + key + "="
     values = [x[len(prefix) :] for x in args if x.startswith(prefix)]
     if len(values) != 1:
         raise ValueError("expected exactly one Dream server setting")
@@ -27,8 +27,8 @@ def _command(args):
     # Only invoke this build's dedicated Dream mode. Never execute an arbitrary
     # CLI binary or flags supplied by a model, the dashboard or a profile.
     if (
-        os.environ.get("JARVIS_SANDBOX") != "1"
-        or os.environ.get("JARVIS_SANDBOX_AGENT_MODE") != "sim"
+        os.environ.get("ODDOT_SANDBOX") != "1"
+        or os.environ.get("ODDOT_SANDBOX_AGENT_MODE") != "sim"
     ):
         raise ValueError("not an isolated simulation")
     binary = _setting(args, "command")
@@ -45,7 +45,7 @@ def _command(args):
     ):
         raise ValueError("unrecognized Dream server")
     profile = (
-        Path(os.environ["JARVIS_SANDBOX_ROOT"]) / os.environ["JARVIS_SANDBOX_WORLD"]
+        Path(os.environ["ODDOT_SANDBOX_ROOT"]) / os.environ["ODDOT_SANDBOX_WORLD"]
     )
     if (
         profile.resolve() != profile
@@ -54,7 +54,7 @@ def _command(args):
     ):
         raise ValueError("world mismatch")
     work = Path.cwd()
-    if work.name != "Jarvis-Dream-" + flags[1] or work.parent != profile / "tmp":
+    if work.name != "Oddot-Dream-" + flags[1] or work.parent != profile / "tmp":
         raise ValueError("unexpected Dream workspace")
     return [str(APP), *flags]
 

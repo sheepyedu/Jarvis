@@ -42,7 +42,7 @@ import UserNotifications
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
         let home = folder.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: home)
+        let app = OddotStore(dataFolder: home)
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         app.english = false
         app.assistantLibrary = memory
@@ -124,7 +124,7 @@ import UserNotifications
         app.discardTodo(temp)
         try sync()
         try check(!memory.records.contains { $0.id == temp.id }, "delete plain mirror")
-        let loaded = JarvisStore(dataFolder: home)
+        let loaded = OddotStore(dataFolder: home)
         try check(
             loaded.desk.taskPairs == app.desk.taskPairs && loaded.desk.todos.count == 3, "reopen with relationships")
         let sorted = app.desk.todos.sorted(by: TaskOrder.before)
@@ -159,7 +159,7 @@ import UserNotifications
         try check(snapshot.digest == "moment-5","fallback digest uses the newest moment")
         try await render(MemoryDetail(initial: row(project.id), preview: false), "project", 710, 760)
         app.openChat()
-        try check(app.mode == .chat && app.section == .jarvis && app.chatID == nil, "new home chat")
+        try check(app.mode == .chat && app.section == .oddot && app.chatID == nil, "new home chat")
         app.homeAccess = .full
         var history = DreamHistory()
         history.initialStart = time(0, 0, -30)
@@ -220,7 +220,7 @@ import UserNotifications
         try check(app.weeklyPopup == nil, "acknowledged popup stays dismissed")
         try await render(WeeklyHistory(), "weekly", 590, 870)
         try await render(DreamDesk(), "dream", 820)
-        let suite = "jarvis.org." + UUID().uuidString
+        let suite = "oddot.org." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var sent = [UNNotificationRequest]()
@@ -282,7 +282,7 @@ import UserNotifications
         try check(!input.configurationLocked && input.agent == .claude, "unlock new chat")
         app.openChat(log.id)
         try check(input.configuration == config, "opening an existing conversation restores its settings")
-        let read = JarvisStore(dataFolder: home)
+        let read = OddotStore(dataFolder: home)
         read.openChat(log.id)
         try check(read.chatInput.configuration == config, "reload conversation after restart")
         let legacy = ChatLog(entries: [
@@ -340,7 +340,7 @@ import UserNotifications
             app.desk.todos.contains { $0.text == "整理材料" && $0.due == time(0, 0, 1).addingTimeInterval(-1) }
                 && memory.records.contains { $0.title == "修剪花草" && $0.taskDomain == "life" && $0.importance == 2 },
             "AI tools preserve due date, domain and priority in both directions")
-        let simulated = JarvisStore(dataFolder: folder.appendingPathComponent("other/desktop"))
+        let simulated = OddotStore(dataFolder: folder.appendingPathComponent("other/desktop"))
         let local = MemoryStore(folder: folder.appendingPathComponent("other/memory"))
         simulated.assistantLibrary = local
         simulated.bindTaskSync(local)
@@ -391,19 +391,19 @@ import UserNotifications
         try check(
             app.chatID == nil && !app.recentChats.contains { $0.id == log.id } && app.archivedChats.count == 1,
             "archive removes active chat from recent list")
-        let loadedArchive = JarvisStore(dataFolder: home)
+        let loadedArchive = OddotStore(dataFolder: home)
         try check(loadedArchive.archivedChats.first?.title == "周末工作安排", "archive survives relaunch")
         app.archiveChat(log.id, false)
         app.openChat(log.id)
         try check(app.chatInput.configuration == config && app.draft == "待补充", "unarchive restores draft and model")
         app.togglePin(log.id)
         try await render(ChatLibraryView(delete: .constant(nil)), "chats", 250, 282)
-        try await render(JarvisActivityCard(), "self", 140, 680)
+        try await render(OddotActivityCard(), "self", 140, 680)
         let memoryChat = [Entry(user: true, text: "查一下今天的修改"), Entry(user: false, text: "已为你整理修改记录。")]
         try JSONEncoder().encode(["full": memoryChat]).write(to: home.appendingPathComponent("memory-chat-v1.json"))
-        try await render(JarvisActivityHistory(), "history", 570, 700)
+        try await render(OddotActivityHistory(), "history", 570, 700)
         let interval = Date().addingTimeInterval(-1800)..<Date().addingTimeInterval(1)
-        let eventsHere = try JarvisActivityConnector.read(
+        let eventsHere = try OddotActivityConnector.read(
             root: folder, start: interval.lowerBound, end: interval.upperBound)
         try check(
             eventsHere.contains { $0.text == "查一下今天的修改" && $0.mine == true }
@@ -412,7 +412,7 @@ import UserNotifications
         try check(
             eventsHere.contains { $0.title.contains("归档对话") } && eventsHere.filter { $0.text == "整理一下日程" }.count == 1,
             "chat actions tracked without duplicating turns")
-        let edits = try JarvisActivityConnector.read(
+        let edits = try OddotActivityConnector.read(
             root: folder.appendingPathComponent("other"), start: interval.lowerBound, end: interval.upperBound)
         try check(
             edits.contains { $0.title.contains("修改任务") && $0.text.contains("状态") }
@@ -421,9 +421,9 @@ import UserNotifications
             ["day": DreamHistory.stamp(Date()), "query": "查一下今天的修改"], app: app, selection: [])
         try check(
             (found["items"] as? [[String: Any]])?.count == 1,
-            "full-access assistant recalls Jarvis records without any external source")
+            "full-access assistant recalls Oddot records without any external source")
         app.removeChat(log.id)
-        let afterDelete = try JarvisActivityConnector.read(
+        let afterDelete = try OddotActivityConnector.read(
             root: folder, start: interval.lowerBound, end: interval.upperBound)
         try check(
             !afterDelete.contains { $0.text.contains("先确认发布清单") || $0.text.contains("周末工作安排") },
@@ -435,9 +435,9 @@ import UserNotifications
 // Task link checks use separate stores so each restart reads the actual synchronized files.
 extension OrganizationChecks {
     static func taskLinks(in folder: URL, at now: Date) throws {
-        func stores(_ name: String) -> (JarvisStore, MemoryStore) {
+        func stores(_ name: String) -> (OddotStore, MemoryStore) {
             let root = folder.appendingPathComponent(name)
-            let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+            let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
             let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
             app.assistantLibrary = memory
             return (app, memory)
@@ -519,7 +519,7 @@ extension OrganizationChecks {
 
         var planned = JournalTodo(text: "提交预算。")
         planned.plan = TodoPlan(action: "发送预算表", importance: 1, progress: 80, sameAs: nil)
-        planned.suggestCompletion(at: now, reason: "已交付", evidence: ["记录"], sources: ["jarvis"])
+        planned.suggestCompletion(at: now, reason: "已交付", evidence: ["记录"], sources: ["oddot"])
         var related = JournalTodo(text: "转交预算单")
         related.plan = TodoPlan(action: "转交预算", importance: 1, progress: 80, sameAs: planned.id)
         rows = [MemoryRecord(title: "提交预算", body: "", category: .tasks, state: 1)]

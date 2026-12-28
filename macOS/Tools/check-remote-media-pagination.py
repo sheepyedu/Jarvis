@@ -17,7 +17,7 @@ import wave
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-DAEMON = ROOT / "Resources/JarvisRemote/jarvis_remote_daemon.py"
+DAEMON = ROOT / "Resources/OddotRemote/oddot_remote_daemon.py"
 CHUNK = 384 * 1024
 
 
@@ -272,7 +272,7 @@ private struct Checks {
     let video:Data
     let session:URLSession
     init() throws {
-        let dir=URL(fileURLWithPath:ProcessInfo.processInfo.environment["JARVIS_WORK_FIXTURE"]!)
+        let dir=URL(fileURLWithPath:ProcessInfo.processInfo.environment["ODDOT_WORK_FIXTURE"]!)
         root=dir
         let pin=try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("state/daemon.json"))) as! [String:Any]
         context=ChatRemoteContext(serverID:"local-fixture",serverInstanceID:pin["server_instance_id"] as! String,workspacePath:dir.path)
@@ -449,12 +449,12 @@ def build(root):
         env=dict(os.environ, DEVELOPER_DIR=developer),
     ).strip()).resolve()
     print(f"Compiling with {sdk.name}", flush=True)
-    app = ROOT / "Jarvis/JarvisApp.swift"
+    app = ROOT / "Oddot/OddotApp.swift"
     sources = sorted(str(p) for p in app.parent.glob("*.swift") if p != app)
-    program = re.sub(r"@main struct JarvisDesktop .*?^}", "", app.read_text(), count=1, flags=re.M | re.S)
+    program = re.sub(r"@main struct OddotDesktop .*?^}", "", app.read_text(), count=1, flags=re.M | re.S)
     binary = root / "media-check"
-    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "JARVIS_ASSISTANT_FIXTURE", "-D", "JARVIS_WORK_TEST",
-                    "-D", "JARVIS_MEMORY_TEST", "-whole-module-optimization", "-Onone", "-swift-version", "5",
+    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "ODDOT_ASSISTANT_FIXTURE", "-D", "ODDOT_WORK_TEST",
+                    "-D", "ODDOT_MEMORY_TEST", "-whole-module-optimization", "-Onone", "-swift-version", "5",
                     "-sdk", str(sdk), "-target", os.uname().machine + "-apple-macos26.0", *sources, "-", "-o", str(binary)],
                    input=program + "\n" + SWIFT, text=True, check=True, cwd=ROOT, env=dict(os.environ, DEVELOPER_DIR=developer))
     return str(binary)
@@ -463,7 +463,7 @@ def build(root):
 def main(root):
     binary = build(root)
     env = dict(HOME=str(root), CFFIXED_USER_HOME=str(root), TMPDIR=str(root), PATH=str(root)+":/usr/bin:/bin",
-               JARVIS_WORK_FIXTURE=str(root), JARVIS_PROJECT_ROOT=str(root), NSUnbufferedIO="YES", LANG="en_US.UTF-8")
+               ODDOT_WORK_FIXTURE=str(root), ODDOT_PROJECT_ROOT=str(root), NSUnbufferedIO="YES", LANG="en_US.UTF-8")
     subprocess.run([binary, "timing"], env=env, cwd=root, check=True, timeout=20)
     fixtures(root)
     process = subprocess.Popen([sys.executable, "-I", "-B", str(DAEMON), "--state", str(root / "state")],
@@ -492,5 +492,5 @@ def main(root):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with Python assertions enabled")
-    with tempfile.TemporaryDirectory(prefix="Jarvis-Remote-Media-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="Oddot-Remote-Media-") as tmp:
         main(Path(tmp).resolve())

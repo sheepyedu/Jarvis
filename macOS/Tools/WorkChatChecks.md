@@ -11,7 +11,7 @@ bash Tools/check-transcript-find.sh
 bash Tools/check-timing-people.sh
 ```
 
-For video decoding, set `JARVIS_SAMPLE_VIDEO` to a short local MP4 fixture before running the first script. The test captures the first frame and checks AVFoundation playback support. Use synthetic material for any screenshots you intend to share.
+For video decoding, set `ODDOT_SAMPLE_VIDEO` to a short local MP4 fixture before running the first script. The test captures the first frame and checks AVFoundation playback support. Use synthetic material for any screenshots you intend to share.
 
 The chat tests create four PDFs and four images in a second synthetic project to check streaming links, preview windows and file access boundaries.
 
@@ -19,13 +19,13 @@ The chat tests create four PDFs and four images in a second synthetic project to
 
 ```sh
 fixture=$(mktemp -d)
-JARVIS_TEST_COPY="$fixture" Tools/check-work-chat.sh --drag
+ODDOT_TEST_COPY="$fixture" Tools/check-work-chat.sh --drag
 /usr/bin/python3 Tools/check-codex-input.py "$fixture/check"
 /usr/bin/python3 Tools/check-codex-input.py --goal "$fixture/check"
 /usr/bin/python3 Tools/check-codex-input.py --home "$fixture/check"
 ```
 
-The loopback server returns a fixed Responses API exchange. The Home case verifies a native goal, a confirmed local schedule and the completion receipt in one turn. These checks cover the installed CLI and Jarvis RPC bridge, including goal activation, prior context, completion, resuming the persisted thread and clearing it. They do not check remote availability or model quality. The normal test suite separately exercises pause, resume, controls, usage and multiple turns with a test double.
+The loopback server returns a fixed Responses API exchange. The Home case verifies a native goal, a confirmed local schedule and the completion receipt in one turn. These checks cover the installed CLI and Oddot RPC bridge, including goal activation, prior context, completion, resuming the persisted thread and clearing it. They do not check remote availability or model quality. The normal test suite separately exercises pause, resume, controls, usage and multiple turns with a test double.
 
 ## Page benchmark
 

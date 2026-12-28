@@ -4,9 +4,9 @@ import sqlite3
 
 import pytest
 
-from jarvis_connectors.local_agent_source import LocalAgentSource
-from jarvis_connectors.local_agents import LocalAgents, service, sources
-from jarvis_connectors.local_agents.__main__ import parser
+from oddot_connectors.local_agent_source import LocalAgentSource
+from oddot_connectors.local_agents import LocalAgents, service, sources
+from oddot_connectors.local_agents.__main__ import parser
 
 ID = "11111111-1111-1111-1111-111111111111"
 ORCA = "22222222-2222-2222-2222-222222222222"

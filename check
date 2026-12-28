@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Run Jarvis checks with synthetic data. Default: python and swift."""
+"""Run Oddot checks with synthetic data. Default: python and swift."""
 
 import argparse
 import os
@@ -58,12 +58,12 @@ def run(*args, cwd=ROOT, env, timeout=900):
 def window(tmp, env):
     # Same alternate entry point convention as the existing Swift checks.
     sources = tmp / "src"
-    shutil.copytree(MAC / "Jarvis", sources)
+    shutil.copytree(MAC / "Oddot", sources)
     shutil.copy2(TOOLS / "TodoWindowChecks.swift", sources)
-    entry = sources / "JarvisApp.swift"
+    entry = sources / "OddotApp.swift"
     with entry.open("wb") as output:
         subprocess.run(
-            ["sed", "/@main struct JarvisDesktop/,/^}/d", MAC / "Jarvis/JarvisApp.swift"],
+            ["sed", "/@main struct OddotDesktop/,/^}/d", MAC / "Oddot/OddotApp.swift"],
             stdout=output,
             env=env,
             check=True,
@@ -75,7 +75,7 @@ def window(tmp, env):
         plistlib.dumps(
             {
                 "CFBundleExecutable": binary.name,
-                "CFBundleIdentifier": "local.jarvis.tests.todo",
+                "CFBundleIdentifier": "local.oddot.tests.todo",
                 "CFBundlePackageType": "APPL",
                 "LSUIElement": True,
             }
@@ -92,11 +92,11 @@ def window(tmp, env):
         "-target",
         os.uname().machine + "-apple-macos26.0",
         "-D",
-        "JARVIS_TODO_WINDOW_TEST",
+        "ODDOT_TODO_WINDOW_TEST",
         "-D",
-        "JARVIS_MEMORY_TEST",
+        "ODDOT_MEMORY_TEST",
         "-D",
-        "JARVIS_ASSISTANT_FIXTURE",
+        "ODDOT_ASSISTANT_FIXTURE",
         *sorted(sources.glob("*.swift")),
         "-o",
         binary,
@@ -140,13 +140,13 @@ def build(tmp, env):
     connectors = tmp / "connectors"
     connectors.mkdir()
     shutil.copytree(
-        CON / "jarvis_connectors",
-        connectors / "jarvis_connectors",
+        CON / "oddot_connectors",
+        connectors / "oddot_connectors",
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
     run("bash", copy / "build.sh", env=dict(env, CONFIGURATION="Debug"), timeout=1500)
-    app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
+    app = copy / ".build/Derived/Build/Products/Debug/Oddot.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
 
 
@@ -156,7 +156,7 @@ def mobile_relay(tmp, env):
     relay = tmp / "relay"
     for folder in ("tests", "cloudflare/src"):
         shutil.copytree(ROOT / "relay" / folder, relay / folder)
-    server = MAC / "Resources/JarvisRelay"
+    server = MAC / "Resources/OddotRelay"
     for item in server.iterdir():
         if item.is_symlink() or item.read_bytes() != (ROOT / "relay/server" / item.name).read_bytes():
             raise OSError(f"Stale or invalid bundled relay file: {item.name}")
@@ -181,7 +181,7 @@ def main():
     results = []
     scratch = ROOT / ".build"
     scratch.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="JarvisChecks.", dir=scratch) as folder:
+    with tempfile.TemporaryDirectory(prefix="OddotChecks.", dir=scratch) as folder:
         tmp = Path(folder).resolve()
         env = environment(tmp / "home")
         if sys.platform == "darwin":
@@ -218,7 +218,7 @@ def main():
                 ),
             ),
             ("python", "guides", lambda: run(PYTHON, TOOLS / "check-connector-guides.py", env=env)),
-            ("python", "jarvis-remote", lambda: run(PYTHON, TOOLS / "check-jarvis-remote.py", env=env)),
+            ("python", "oddot-remote", lambda: run(PYTHON, TOOLS / "check-oddot-remote.py", env=env)),
             ("swift", "feed", script("feed-check.sh")),
             ("swift", "messages", script("check-message-actions.sh", tmp / "messages")),
             ("swift", "native sources", script("check-connectors.sh", "--swift-only")),
@@ -235,7 +235,7 @@ def main():
             (integration, "voice", script("check-voice.sh")),
             (integration, "watch", lambda: run("bash", ROOT / "watchOS/Tools/check-watch.sh", env=env)),
             ("swift", "iOS core", lambda: run("xcrun", "swift", "test", "-j", "3", "--package-path",
-                  ROOT / "ios/Packages/JarvisMobileCore", "--scratch-path", tmp / "ios-core", env=env)),
+                  ROOT / "ios/Packages/OddotMobileCore", "--scratch-path", tmp / "ios-core", env=env)),
             ("swift", "mobile gateway", script("check-mobile-gateway.sh")),
             ("python", "mobile relay", lambda: mobile_relay(tmp, mobile_env)),
         ]
@@ -262,7 +262,7 @@ def main():
             else:
                 status = "PASS"
             results.append((status, name, f"{time.monotonic() - start:.1f}s"))
-    print("\nJarvis checks")
+    print("\nOddot checks")
     for status, name, note in results:
         print(f"{status:4} {name:16} {note}")
     return int(any(status == "FAIL" for status, _, _ in results))

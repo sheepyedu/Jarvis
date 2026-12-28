@@ -13,7 +13,7 @@ enum RecoveryBoundaryChecks {
     @MainActor private final class Profile {
         let root: URL
         let pageBytes: Int
-        let app: JarvisStore
+        let app: OddotStore
         let library: MemoryStore
         var runtime: DreamRuntime!
         var reviews = 0
@@ -23,7 +23,7 @@ enum RecoveryBoundaryChecks {
         init(_ root: URL, pageBytes: Int = 320000) throws {
             self.root = root
             self.pageBytes = pageBytes
-            app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+            app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
             library = MemoryStore(folder: root.appendingPathComponent("memory"))
             var history = DreamHistory()
             history.initialStart = time(0)
@@ -144,7 +144,7 @@ enum RecoveryBoundaryChecks {
         precondition(retained.dailyRevisions[stamp] == amended.dailyRevisions[stamp])
     }
 
-    #if JARVIS_ASSISTANT_FIXTURE && JARVIS_MEMORY_TEST
+    #if ODDOT_ASSISTANT_FIXTURE && ODDOT_MEMORY_TEST
         /// Use the executable fixture and its MCP child. Leave a valid draft on disk as if
         /// the app quit between receiving dream_complete and installing the transaction.
         private static func pendingDraft(_ stage: DreamStage, _ root: URL, changed: Bool = false) async throws {
@@ -155,9 +155,9 @@ enum RecoveryBoundaryChecks {
             // The first pass retains the checkpoint's seven-day window on restart.
             let next = stage == .initial ? cutoff : time(22)
             let evidence = DreamEvidence(
-                ref: "fixture-event", source: "jarvis", date: time(20, 1), title: "Fixture",
+                ref: "fixture-event", source: "oddot", date: time(20, 1), title: "Fixture",
                 text: "CLI_SOURCE", mine: true)
-            func pass(_ app: JarvisStore, _ library: MemoryStore, through: Date) throws -> DreamPass {
+            func pass(_ app: OddotStore, _ library: MemoryStore, through: Date) throws -> DreamPass {
                 DreamPass(
                     app, library, stage: stage, start: start, end: through, replay: true, rows: [evidence],
                     history: try DreamHistory.read(home), answer: nil, allowed: { true })
@@ -174,13 +174,13 @@ enum RecoveryBoundaryChecks {
                 }
                 try history.save(home)
             }
-            let original = try pass(JarvisStore(dataFolder: home), MemoryStore(folder: memory), through: cutoff)
+            let original = try pass(OddotStore(dataFolder: home), MemoryStore(folder: memory), through: cutoff)
             let prepared = try await original.prepare()
             let ticket = try original.ticket.read()
             precondition(ticket.used == 1 && ticket.pending != nil && prepared.entry.trace.completion != nil)
             precondition(original.library.records.isEmpty)
 
-            let app = JarvisStore(dataFolder: home)
+            let app = OddotStore(dataFolder: home)
             let library = MemoryStore(folder: memory)
             app.desk.todos = [JournalTodo(text: "User change", created: changed ? time(21) : time(21, 45))]
             if changed {
@@ -218,7 +218,7 @@ enum RecoveryBoundaryChecks {
         defer { try? FileManager.default.removeItem(at: area) }
         try await interruptedDaily(area.appendingPathComponent("daily"))
         try await interruptedReview(area.appendingPathComponent("report"))
-        #if JARVIS_ASSISTANT_FIXTURE && JARVIS_MEMORY_TEST
+        #if ODDOT_ASSISTANT_FIXTURE && ODDOT_MEMORY_TEST
             for stage in [DreamStage.initial, .increment, .daily, .late] {
                 try await pendingDraft(stage, area.appendingPathComponent(stage.rawValue + "-pending"))
             }

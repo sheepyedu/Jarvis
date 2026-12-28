@@ -1,10 +1,10 @@
 // Simulate Chrome APIs and a minimal DOM using invented posts only.
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
-const dir=__dirname+'/../jarvis_connectors/x/extension/';
+const dir=__dirname+'/../oddot_connectors/x/extension/';
 let clock=0, route='/i/history', tab='Bookmarks', who='alice', author='peer',bookmark=true,like=false,reply=false,hidden=false;
 let tick,worker,accepted=[];
 const context={URL,chrome:{runtime:{id:'test',onMessage:{addListener:f=>worker=f},onInstalled:{addListener(){}},sendNativeMessage(host,msg,callback){
-  assert.equal(host,'local.jarvis.x');
+  assert.equal(host,'local.oddot.x');
   if(msg.op==='probe')callback({ok:true,account:'alice',kinds:['post','reply','bookmark','like','history']});
   else {accepted.push(msg);callback({ok:true,new:1,observed:1});}
 }},action:{onClicked:{addListener(){}},setTitle:async()=>{},setBadgeText:async()=>{}}}};

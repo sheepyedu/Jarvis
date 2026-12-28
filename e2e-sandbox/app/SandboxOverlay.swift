@@ -1,4 +1,4 @@
-#if JARVIS_SANDBOX
+#if ODDOT_SANDBOX
 import AppKit
 import Darwin
 import Network
@@ -14,7 +14,7 @@ private typealias JSONObject = [String: Any]
 final class UserDefaults: Foundation.UserDefaults {
     private static let home = FileManager.default.homeDirectoryForCurrentUser
     private static let domain = home.deletingLastPathComponent().appendingPathComponent("tmp/app-defaults").path
-    private static let file = home.appendingPathComponent("Library/Preferences/local.jarvis.sandbox.plist")
+    private static let file = home.appendingPathComponent("Library/Preferences/local.oddot.sandbox.plist")
     private static let world: UserDefaults = {
         let store = UserDefaults(suiteName: domain)!
         let initial = (try? Data(contentsOf: file)).flatMap {
@@ -44,7 +44,7 @@ final class UserDefaults: Foundation.UserDefaults {
                 let data = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
                 try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: Self.file, options: .atomic)
-            } catch { fputs("Jarvis Sandbox cannot persist world preferences.\n", stderr) }
+            } catch { fputs("Oddot Sandbox cannot persist world preferences.\n", stderr) }
         }
     }
 }
@@ -79,23 +79,23 @@ struct VirtualNotice: Identifiable {
 @MainActor final class SandboxRuntime: ObservableObject {
     static let shared = SandboxRuntime()
     private static let env = ProcessInfo.processInfo.environment
-    static let enabled = env["JARVIS_SANDBOX"] == "1"
-    static let headless = env["JARVIS_SANDBOX_HEADLESS"] == "1"
+    static let enabled = env["ODDOT_SANDBOX"] == "1"
+    static let headless = env["ODDOT_SANDBOX_HEADLESS"] == "1"
     static let keys = ["notifications", "disk", "calendar", "accessibility", "microphone"]
-    let world = env["JARVIS_SANDBOX_WORLD"] ?? "sandbox"
+    let world = env["ODDOT_SANDBOX_WORLD"] ?? "sandbox"
     @Published private(set) var permissions = Dictionary(uniqueKeysWithValues: keys.map { ($0, true) })
     @Published private(set) var offsetSec: Double = 0
     @Published private(set) var delivered = [VirtualNotice]()
     @Published private(set) var hooks = [[String: String]]()
     @Published var hudVisible = false
-    private weak var app: JarvisStore?
+    private weak var app: OddotStore?
     private weak var memories: MemoryStore?
     weak var window: NSWindow?
     private var server: SandboxServer?
     private var dream: DreamRuntime { .shared }
     private var dreamCheckCount = 0
     private var deliveryCount = 0
-    static let dismissSheets = Notification.Name("JarvisSandbox.dismissSheets")
+    static let dismissSheets = Notification.Name("OddotSandbox.dismissSheets")
     private var lastDreamCheck: Date?
     private var lastDreamStarted = false
     private var lastDreamSkip: String?
@@ -120,12 +120,12 @@ struct VirtualNotice: Identifiable {
               canonical(home) == canonical(FileManager.default.homeDirectoryForCurrentUser.path),
               let real = getpwuid(getuid())?.pointee.pw_dir, canonical(home) != canonical(String(cString: real))
         else {
-            fputs("Jarvis Sandbox requires an isolated world with HOME and CFFIXED_USER_HOME.\n", stderr)
+            fputs("Oddot Sandbox requires an isolated world with HOME and CFFIXED_USER_HOME.\n", stderr)
             exit(64)
         }
-        guard let rootPath = env["JARVIS_SANDBOX_ROOT"], rootPath.hasPrefix("/"),
-              let name = env["JARVIS_SANDBOX_WORLD"], !name.isEmpty, !name.hasPrefix("."),
-              !name.contains("/"), ["sim", "real"].contains(env["JARVIS_SANDBOX_AGENT_MODE"] ?? "sim")
+        guard let rootPath = env["ODDOT_SANDBOX_ROOT"], rootPath.hasPrefix("/"),
+              let name = env["ODDOT_SANDBOX_WORLD"], !name.isEmpty, !name.hasPrefix("."),
+              !name.contains("/"), ["sim", "real"].contains(env["ODDOT_SANDBOX_AGENT_MODE"] ?? "sim")
         else { exit(64) }
         let root = URL(fileURLWithPath: canonical(rootPath), isDirectory: true)
         let dir = root.appendingPathComponent(name, isDirectory: true)
@@ -142,23 +142,23 @@ struct VirtualNotice: Identifiable {
               let codex = env["CODEX_HOME"], (codex as NSString).lastPathComponent == ".codex",
               canonical((codex as NSString).deletingLastPathComponent) == expected.path,
               let scratch = env["TMPDIR"], canonical(scratch) == tmp.path,
-              let control = env["JARVIS_SANDBOX_CONTROL_FILE"],
+              let control = env["ODDOT_SANDBOX_CONTROL_FILE"],
               (control as NSString).lastPathComponent == "app-control.json",
               canonical((control as NSString).deletingLastPathComponent) == tmp.path,
               owned(meta,.typeRegular), let data = try? LocalConnector.read(meta,max:262144),
               let info = try? JSONSerialization.jsonObject(with:data) as? JSONObject,
               info["name"] as? String == name, info["preset"] is String
         else {
-            fputs("Jarvis Sandbox requires a matching world profile and private temporary directory.\n", stderr)
+            fputs("Oddot Sandbox requires a matching world profile and private temporary directory.\n", stderr)
             exit(64)
         }
         // Protect against symlinks when invoking the binary outside the launcher.
         for child in ["Library", "Library/Preferences", "Library/Application Support",
-                      "Library/Application Support/Jarvis", ".codex"] {
+                      "Library/Application Support/Oddot", ".codex"] {
             let entry = expected.appendingPathComponent(child)
             if (try? fm.attributesOfItem(atPath:entry.path)) != nil && !owned(entry,.typeDirectory) { exit(64) }
         }
-        for file in [expected.appendingPathComponent("Library/Preferences/local.jarvis.sandbox.plist"),
+        for file in [expected.appendingPathComponent("Library/Preferences/local.oddot.sandbox.plist"),
                      tmp.appendingPathComponent("app-defaults.plist"), tmp.appendingPathComponent("app-control.json")] {
             guard let attrs = try? fm.attributesOfItem(atPath:file.path) else { continue }
             guard owned(file,.typeRegular), (attrs[.referenceCount] as? NSNumber)?.intValue == 1 else { exit(64) }
@@ -176,22 +176,22 @@ struct VirtualNotice: Identifiable {
     nonisolated static func ownsIndexDirectory(_ path: String, prefix: String) -> Bool {
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         guard folder.deletingLastPathComponent().resolvingSymlinksInPath().path == scratchDirectory.path else { return false }
-        return [prefix, "Jarvis-Dream-"].contains { stem in
+        return [prefix, "Oddot-Dream-"].contains { stem in
             let name = folder.lastPathComponent
             return name.hasPrefix(stem) && UUID(uuidString: String(name.dropFirst(stem.count))) != nil
         }
     }
 
     private init() {
-        if let raw = Self.env["JARVIS_SANDBOX_PERMS_JSON"],
+        if let raw = Self.env["ODDOT_SANDBOX_PERMS_JSON"],
            let initial = try? JSONDecoder().decode([String: Bool].self, from: Data(raw.utf8)) {
             permissions.merge(initial.filter { Self.keys.contains($0.key) }) { _, new in new }
         }
-        if let raw = Self.env["JARVIS_SANDBOX_CLOCK_OFFSET_SEC"], let value = Double(raw),
+        if let raw = Self.env["ODDOT_SANDBOX_CLOCK_OFFSET_SEC"], let value = Double(raw),
            Self.validOffset(value) { offsetSec = value }
     }
 
-    func attach(app: JarvisStore, memories: MemoryStore) {
+    func attach(app: OddotStore, memories: MemoryStore) {
         self.app = app
         self.memories = memories
         guard server == nil else { return }
@@ -199,31 +199,31 @@ struct VirtualNotice: Identifiable {
         let service = SandboxServer()
         server = service
         Task { [self] in
-            let registry = JarvisHookRegistry.shared
-            for point in JarvisHookPoint.allCases {
+            let registry = OddotHookRegistry.shared
+            for point in OddotHookPoint.allCases {
                 await registry.register(point: point, id: "sandbox.observer") { [weak self] payload in
                     // Keep model prompts, tool parameters, messages and source documents out of telemetry.
                     await self?.capture(point, source: payload.source, size: payload.body.count)
                     return payload
                 }
             }
-            HookTestSession.shared.enable(JarvisHookPoint.allCases, true)
+            HookTestSession.shared.enable(OddotHookPoint.allCases, true)
             await refreshPermissions()
             do {
-                guard let port = UInt16(Self.env["JARVIS_SANDBOX_CONTROL_PORT"] ?? "0") else {
+                guard let port = UInt16(Self.env["ODDOT_SANDBOX_CONTROL_PORT"] ?? "0") else {
                     throw ControlError("Invalid control port")
                 }
-                let path = Self.env["JARVIS_SANDBOX_CONTROL_FILE"] ??
+                let path = Self.env["ODDOT_SANDBOX_CONTROL_FILE"] ??
                     Self.scratchDirectory.appendingPathComponent("app-control.json").path
                 try service.start(port: port, file: URL(fileURLWithPath: path))
             } catch {
-                fputs("Jarvis Sandbox control startup failed: \(error.localizedDescription)\n", stderr)
+                fputs("Oddot Sandbox control startup failed: \(error.localizedDescription)\n", stderr)
                 terminate()
             }
         }
     }
 
-    private func capture(_ point: JarvisHookPoint, source: String, size: Int) {
+    private func capture(_ point: OddotHookPoint, source: String, size: Int) {
         if hooks.count >= 200 { hooks.removeFirst() }
         hooks.append(["id": UUID().uuidString, "kind": point.rawValue, "at": iso.string(from: now()),
                       "summary": "\(source.prefix(64)) · \(size) B"])
@@ -291,7 +291,7 @@ struct VirtualNotice: Identifiable {
         return true
     }
 
-    private func checkNotices(_ app: JarvisStore) async throws {
+    private func checkNotices(_ app: OddotStore) async throws {
         let history = try DreamHistory.read(app.home)
         let notices = DreamNotifications.shared
         let date = now()
@@ -308,7 +308,7 @@ struct VirtualNotice: Identifiable {
         }
     }
 
-    func startVoice(app: JarvisStore, memories: MemoryStore, engine: VoiceEngineKind) throws {
+    func startVoice(app: OddotStore, memories: MemoryStore, engine: VoiceEngineKind) throws {
         guard micPermission == .authorized else { throw ControlError("Microphone denied", 403) }
         guard !app.voice.active else {
             guard app.voice.activeEngine == engine else { throw ControlError("Voice engine mismatch",409) }
@@ -318,7 +318,7 @@ struct VirtualNotice: Identifiable {
         guard app.chatID == nil || app.pending != app.chatID, !app.voice.finishingInChat else {
             throw ControlError("Chat busy", 409)
         }
-        app.navigate(.page(.jarvis))
+        app.navigate(.page(.oddot))
         app.mode = .chat
         do { try app.voice.openFixture(app: app, memory: memories, engine: engine) }
         catch { app.voice.cancel(); throw error }
@@ -333,7 +333,7 @@ struct VirtualNotice: Identifiable {
         }
     }
 
-    private func voiceEvent(_ body: JSONObject, _ app: JarvisStore, _ library: MemoryStore) throws {
+    private func voiceEvent(_ body: JSONObject, _ app: OddotStore, _ library: MemoryStore) throws {
         try checkFields(body,keys:["event","action"])
         guard let event = (body["event"] ?? JSONObject()) as? JSONObject,
               let action = body["action"] as? String,
@@ -411,7 +411,7 @@ struct VirtualNotice: Identifiable {
     // WorkBridge also searches system-wide installations. Never send a simulated
     // request to an installed provider if the isolated launcher is missing.
     private func requireAgent(_ agent: WorkAgent) throws {
-        guard Self.env["JARVIS_SANDBOX_AGENT_MODE"] != "real" else { return }
+        guard Self.env["ODDOT_SANDBOX_AGENT_MODE"] != "real" else { return }
         let home = FileManager.default.homeDirectoryForCurrentUser.deletingLastPathComponent()
         guard let path = WorkBridge.resolve(agent.command),
               URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(home.standardizedFileURL.path + "/")
@@ -420,7 +420,7 @@ struct VirtualNotice: Identifiable {
 
     private var clockState: JSONObject { ["clockIso": iso.string(from: now()), "clockOffsetSec": offsetSec] }
 
-    private func state(_ app: JarvisStore, _ library: MemoryStore) -> JSONObject {
+    private func state(_ app: OddotStore, _ library: MemoryStore) -> JSONObject {
         let phase: String
         if case .error = app.voice.phase { phase = "error" } else { phase = String(describing: app.voice.phase) }
         var result: JSONObject = [
@@ -482,7 +482,7 @@ struct VirtualNotice: Identifiable {
         setOffset(offset)
     }
 
-    private func navigate(_ body: JSONObject, _ app: JarvisStore) throws {
+    private func navigate(_ body: JSONObject, _ app: OddotStore) throws {
         try checkFields(body,keys:["section","mode","newChat","showSettings","hudVisible"],
                         booleans:["newChat","showSettings","hudVisible"])
         guard !body.isEmpty else { throw ControlError("Missing navigation target") }
@@ -702,7 +702,7 @@ struct VirtualNotice: Identifiable {
     }
 
     private func fail(_ error: Error) {
-        fputs("Jarvis Sandbox control unavailable: \(error.localizedDescription)\n", stderr)
+        fputs("Oddot Sandbox control unavailable: \(error.localizedDescription)\n", stderr)
         stop()
     }
 
@@ -865,7 +865,7 @@ private struct SandboxWindowProbe: NSViewRepresentable {
 }
 
 struct SandboxHUDView: View {
-    @EnvironmentObject private var app: JarvisStore
+    @EnvironmentObject private var app: OddotStore
     @ObservedObject private var runtime = SandboxRuntime.shared
     private let mint = Color(red: 0.29, green: 0.89, blue: 0.73)
     private var permissionLabels: [String] {

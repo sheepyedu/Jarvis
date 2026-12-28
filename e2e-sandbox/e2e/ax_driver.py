@@ -1,4 +1,4 @@
-"""Isolated loopback control of a real JarvisSandbox process and its simulator."""
+"""Isolated loopback control of a real OddotSandbox process and its simulator."""
 
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ from worlds import builder, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
-APP = ROOT / ".build/JarvisSandbox.app/Contents/MacOS/JarvisSandbox"
-BUNDLE = "local.jarvis.sandbox"
+APP = ROOT / ".build/OddotSandbox.app/Contents/MacOS/OddotSandbox"
+BUNDLE = "local.oddot.sandbox"
 PERMISSIONS = ("notifications", "disk", "calendar", "accessibility", "microphone")
 
 
@@ -288,7 +288,7 @@ class SandboxSession:
     def _start(self):
         if not APP.is_file():
             raise FileNotFoundError(
-                f"Build JarvisSandbox.app before running GUI journeys: {APP}"
+                f"Build OddotSandbox.app before running GUI journeys: {APP}"
             )
         self._clone()
         # Non-report journeys model a returning user who already saw last
@@ -307,7 +307,7 @@ class SandboxSession:
                 aliases.add(str(desktop).removeprefix("/private"))
             for alias in aliases:
                 prefs[
-                    "jarvis.weekly.seen." + hashlib.sha256(alias.encode()).hexdigest()
+                    "oddot.weekly.seen." + hashlib.sha256(alias.encode()).hexdigest()
                 ] = weeks[0].name[:10]
             private_write(file, plistlib.dumps(prefs))
             self.metrics["previously_read_week"] = weeks[0].name[:10]
@@ -350,8 +350,8 @@ class SandboxSession:
         ):
             raise RuntimeError("Missing world-local Codex executable")
         self.env.update(
-            JARVIS_SANDBOX_SIM_URL=self.sim.url,
-            JARVIS_SANDBOX_SIM_TOKEN=self.sim.token,
+            ODDOT_SANDBOX_SIM_URL=self.sim.url,
+            ODDOT_SANDBOX_SIM_TOKEN=self.sim.token,
             PATH=f"{shim}:{self.env['PATH']}",
         )
         self._launch_app()
@@ -367,7 +367,7 @@ class SandboxSession:
         self._secrets.add(self.app.token)
         while time.monotonic() < deadline:
             if self.app_proc.poll() is not None:
-                raise RuntimeError(f"JarvisSandbox exited ({self.app_proc.returncode})")
+                raise RuntimeError(f"OddotSandbox exited ({self.app_proc.returncode})")
             try:
                 health = self.app.json("/v1/sandbox/health", timeout=1)
                 if health.get("ok") is True:
@@ -377,7 +377,7 @@ class SandboxSession:
                 pass
             time.sleep(0.1)
         else:
-            raise TimeoutError("JarvisSandbox health did not become ready in 25s")
+            raise TimeoutError("OddotSandbox health did not become ready in 25s")
         self.check(
             "Control server belongs to the isolated app and world",
             health["bundleId"] == BUNDLE
@@ -489,7 +489,7 @@ class SandboxSession:
     def _reap_detached(self):
         # The real daemon gives each owner its own session. If sandboxd dies
         # before its normal shutdown, its process group cannot reap these.
-        daemon = str(REPO / "macOS/Resources/JarvisRemote/jarvis_remote_daemon.py")
+        daemon = str(REPO / "macOS/Resources/OddotRemote/oddot_remote_daemon.py")
         state = str(self.tmp / "remote") + "/"
         agent = str(ROOT / "simulators/agents.py") + " " + str(self.world) + " "
 

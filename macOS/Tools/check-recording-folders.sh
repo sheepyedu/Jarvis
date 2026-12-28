@@ -10,13 +10,13 @@ testdir=$(cd "$testdir" && pwd -P)
 mkdir -p "$testdir/home" "$testdir/project/connectors"
 mkdir -p "$testdir/project/macOS"
 ln -s "$PWD/Resources" "$testdir/project/macOS/Resources"
-sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$testdir/Root.swift"
+sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift > "$testdir/Root.swift"
 sources=()
-for file in Jarvis/*.swift; do
-  if [[ "$file" != "Jarvis/JarvisApp.swift" ]]; then sources+=("$file"); fi
+for file in Oddot/*.swift; do
+  if [[ "$file" != "Oddot/OddotApp.swift" ]]; then sources+=("$file"); fi
 done
-xcrun swiftc -parse-as-library -D JARVIS_ASSISTANT_FIXTURE -D JARVIS_MEMORY_TEST \
+xcrun swiftc -parse-as-library -D ODDOT_ASSISTANT_FIXTURE -D ODDOT_MEMORY_TEST \
   -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
   "${sources[@]}" "$testdir/Root.swift" Tools/RecordingFolderChecks.swift -o "$PWD/.build/RecordingFolderTests"
-HOME="$testdir/home" CFFIXED_USER_HOME="$testdir/home" JARVIS_TEST_RECORDING_HOME="$testdir/home" \
-  JARVIS_PROJECT_ROOT="$testdir/project" "$PWD/.build/RecordingFolderTests" "$output"
+HOME="$testdir/home" CFFIXED_USER_HOME="$testdir/home" ODDOT_TEST_RECORDING_HOME="$testdir/home" \
+  ODDOT_PROJECT_ROOT="$testdir/project" "$PWD/.build/RecordingFolderTests" "$output"

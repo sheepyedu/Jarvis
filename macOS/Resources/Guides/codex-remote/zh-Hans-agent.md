@@ -2,18 +2,18 @@
 
 - id · `codex-remote`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/codex_remote/ONBOARDING.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/codex_remote/ONBOARDING.md`
 - 数据 · 通过 SSH 增量拉取远程 Codex 纯文本对话并保留文件位置引用。
 
 ## 用户操作
 
-1. 在 Jarvis 里，先在「设置 → 远程服务器」导入 SSH 别名或填写主机信息，核对主机指纹并开启「同步远程 Codex」。
+1. 在 Oddot 里，先在「设置 → 远程服务器」导入 SSH 别名或填写主机信息，核对主机指纹并开启「同步远程 Codex」。
 
-2. 在 Jarvis 里，打开「连接器 → 远程 Codex」，选择服务器并确认远端 Codex 数据目录（默认 `~/.codex`，或填写自定义路径如 `/data/dev/codex-profile`）。
+2. 在 Oddot 里，打开「连接器 → 远程 Codex」，选择服务器并确认远端 Codex 数据目录（默认 `~/.codex`，或填写自定义路径如 `/data/dev/codex-profile`）。
 
-3. 在 Jarvis 里，点「探测目录」核对解析出的路径和可读会话数，确认无误后点「立即同步」。启用本地隐私过滤器时，内容会先经过滤再入库。
+3. 在 Oddot 里，点「探测目录」核对解析出的路径和可读会话数，确认无误后点「立即同步」。启用本地隐私过滤器时，内容会先经过滤再入库。
 
-4. 在 Jarvis 里，回到首页，按项目名、日期或讨论内容检索远程对话。需要查看远端文件时再按需点击获取。
+4. 在 Oddot 里，回到首页，按项目名、日期或讨论内容检索远程对话。需要查看远端文件时再按需点击获取。
 
 ## 命令行补充
 
@@ -25,17 +25,17 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。将占位符替换为用户确认的服务器 ID、SSH 别名和远端目录。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。将占位符替换为用户确认的服务器 ID、SSH 别名和远端目录。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote probe --server-id SERVER_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote sync-all
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote probe --server-id SERVER_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote sync-all
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote status --server-id SERVER_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote status --server-id SERVER_ID
 ```
 
 核对解析后的远端路径、最近成功时间、线程与消息计数。离线时保留已有缓存，不清空历史。

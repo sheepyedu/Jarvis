@@ -2,7 +2,7 @@
 
 - id · `tencent-meeting`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/tencent_meeting/ONBOARDING.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/tencent_meeting/ONBOARDING.md`
 - 数据 · 整理本地录制信息和选定的参会报表。
 
 ## 用户操作
@@ -11,11 +11,11 @@
 
 2. 在「访达」里，打开这个文件夹，找到最近的一份 MP4，试播几秒。若使用移动硬盘，先确保硬盘已连接。
 
-3. 在 Jarvis 里，打开「连接器 → 腾讯会议」，核对目录和文件数。默认查找 `~/Documents/TencentMeeting`。位置正确时点「连接并同步」，核对弹窗后点「同步」。
+3. 在 Oddot 里，打开「连接器 → 腾讯会议」，核对目录和文件数。默认查找 `~/Documents/TencentMeeting`。位置正确时点「连接并同步」，核对弹窗后点「同步」。
 
-4. 在 Jarvis 里，位置不同就点「设置连接 → 修改目录」。选腾讯会议的录制文件夹，点「同步此目录」，核对路径后点「确认」。以后会记住这次选择。
+4. 在 Oddot 里，位置不同就点「设置连接 → 修改目录」。选腾讯会议的录制文件夹，点「同步此目录」，核对路径后点「确认」。以后会记住这次选择。
 
-5. 在 Jarvis 里，下次可点「立即同步」。如需换回默认目录，在「设置连接」点「恢复默认」，再点「同步此目录」。
+5. 在 Oddot 里，下次可点「立即同步」。如需换回默认目录，在「设置连接」点「恢复默认」，再点「同步此目录」。
 
 ## 命令行补充
 
@@ -31,21 +31,21 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting sync
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting probe --report "FILE.xlsx"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting sync --report "FILE.xlsx"
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting probe --report "FILE.xlsx"
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting sync --report "FILE.xlsx"
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting status
 ```
 
 在 status 中分别核对 tencent-meeting 和 tencent-report 的时间和数量。身份不唯一时停止报表导入，重新核对姓名。

@@ -2,12 +2,12 @@
 
 - id · `github`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/github/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/github/ONBOARDING.md`
 - Data · Link commit messages, pull requests, issues, reviews and releases.
 
 ## What to do
 
-1. In Jarvis, open Connectors → GitHub → Set up. Choose Access token and click Open provider to reach the token settings on GitHub.
+1. In Oddot, open Connectors → GitHub → Set up. Choose Access token and click Open provider to reach the token settings on GitHub.
 
 2. On GitHub, sign in, open your profile menu and choose Settings → Developer settings → Personal access tokens → Fine-grained tokens. Click Generate new token.
 
@@ -15,15 +15,15 @@
 
 4. On the token form, under Repository access choose Only select repositories and add the repositories. Set the read permissions described below. Review the selection, click Generate token and copy the new token.
 
-5. In Jarvis, paste the token into GitHub personal access token and click Verify & save. Treat it like a password and use only the designated field.
+5. In Oddot, paste the token into GitHub personal access token and click Verify & save. Treat it like a password and use only the designated field.
 
-6. In Jarvis, click Load choices if needed and verify the account. Search by owner/repository and select the matching entries.
+6. In Oddot, click Load choices if needed and verify the account. Search by owner/repository and select the matching entries.
 
-7. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+7. In Oddot, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Oddot may clear local copies of excluded items.
 
 ## CLI notes
 
-Use an access token in Jarvis and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.
+Use an access token in Oddot and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.
 
 ## Permissions
 
@@ -35,21 +35,21 @@ Verify the account with probe. If needed, have the user enter a token in the app
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github bind --include OWNER/REPO
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli github probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli github discover
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli github bind --include OWNER/REPO
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli github sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli github status
 ```
 
 Compare login, selected and active_repos. Use github repos to check last_ok and error per repository. Check organization approval for missing private repos.

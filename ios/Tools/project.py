@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parents[1])
-project = Path("JarvisMobile.xcodeproj")
+project = Path("OddotMobile.xcodeproj")
 project.mkdir(exist_ok=True)
 objects = {}
 
@@ -51,7 +51,7 @@ def build(label, ref, **extra):
     return obj("build " + label, "PBXBuildFile", fileRef=ref, **extra)
 
 
-core, service, main = "JarvisMobileCore", "JarvisNotificationService", "JarvisMobile"
+core, service, main = "OddotMobileCore", "OddotNotificationService", "OddotMobile"
 common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="18.0", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
               TARGETED_DEVICE_FAMILY="1", SUPPORTS_MACCATALYST="NO", SWIFT_VERSION="5.0",
               CLANG_ENABLE_MODULES="YES", ALWAYS_SEARCH_USER_PATHS="NO",
@@ -60,11 +60,11 @@ common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="18.0", SUPPORTED_P
               **{"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES", "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"})
 groups, products, targets = [], {}, {}
 for name, product, kind, filetype in [
-    (core, "libJarvisMobileCore.a", "library.static", "archive.ar"),
+    (core, "libOddotMobileCore.a", "library.static", "archive.ar"),
     (service, service + ".appex", "app-extension", "wrapper.app-extension"),
     (main, main + ".app", "application", "wrapper.application"),
 ]:
-    folder = Path("Packages/JarvisMobileCore/Sources/JarvisMobileCore" if name == core else name)
+    folder = Path("Packages/OddotMobileCore/Sources/OddotMobileCore" if name == core else name)
     refs, sources, resources, links, deps = [], [], [], [], []
     options = dict(PRODUCT_NAME=name)
     for path in sorted(folder.rglob("*")):
@@ -88,7 +88,7 @@ for name, product, kind, filetype in [
     if name == core:
         options.update(DEFINES_MODULE="YES", SWIFT_VERSION="6.0", PRODUCT_MODULE_NAME=core)
     else:
-        options.update(PRODUCT_BUNDLE_IDENTIFIER="local.jarvis.mobile" + (".notification-service" if name == service else ""),
+        options.update(PRODUCT_BUNDLE_IDENTIFIER="local.oddot.mobile" + (".notification-service" if name == service else ""),
                        INFOPLIST_FILE=name + "/Info.plist", GENERATE_INFOPLIST_FILE="NO",
                        CODE_SIGN_ENTITLEMENTS=name + "/" + name + ".entitlements")
         links.append(build(name + " lib", products[core]))

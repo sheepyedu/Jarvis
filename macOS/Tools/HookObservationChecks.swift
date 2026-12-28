@@ -5,14 +5,14 @@ import os
 @MainActor enum HookObservationChecks {
     private enum Probe: Error { case stop }
     private struct Event: Sendable {
-        let point: JarvisHookPoint
+        let point: OddotHookPoint
         let fields: [String: String]
         var id: String? { fields["id"] }
     }
     private final class Recorder: Sendable {
         private let rows = OSAllocatedUnfairLock(initialState: [Event]())
         var events: [Event] { rows.withLock { $0 } }
-        func append(_ point: JarvisHookPoint, _ payload: JarvisHookPayload) {
+        func append(_ point: OddotHookPoint, _ payload: OddotHookPayload) {
             precondition(payload.body.isEmpty)
             if point == .memoryChanged {
                 precondition(payload.source == "memory" && payload.scope.isEmpty && payload.metadata.isEmpty)
@@ -36,8 +36,8 @@ import os
     }
 
     static func run(_ root: URL) async throws {
-        let hooks = JarvisHookRegistry.shared
-        let chatPoints: Set<JarvisHookPoint> = [.chatStarted, .chatFinished, .homeToolStarted, .homeToolFinished]
+        let hooks = OddotHookRegistry.shared
+        let chatPoints: Set<OddotHookPoint> = [.chatStarted, .chatFinished, .homeToolStarted, .homeToolFinished]
         let points = chatPoints.union([.dreamAfterCommit, .memoryChanged])
         let recorder = Recorder()
         let observer = UUID().uuidString
@@ -63,7 +63,7 @@ import os
     }
 
     private static func memory(_ root: URL, _ recorder: Recorder) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: root.appendingPathComponent("memory"))
         let bridge = HookMemoryObservation.shared
         bridge.bind(library)
@@ -96,7 +96,7 @@ import os
     }
 
     private static func dreaming(_ root: URL, _ recorder: Recorder) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: root.appendingPathComponent("memory"))
         func install(_ key: String, replay: Bool = false, allowed: Bool = true) throws -> UUID {
             let end = Date()
@@ -124,7 +124,7 @@ import os
     }
 
     private static func chat(_ root: URL, _ recorder: Recorder) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: root.appendingPathComponent("memory"))
         app.homeAccess = .selected
         app.chatInput.agent = .codex
@@ -177,7 +177,7 @@ import os
         precondition(oversized.map(\.point) == [.chatStarted, .chatFinished])
         precondition(oversized[0].id == oversized[1].id && oversized[1].fields["status"] == "incomplete")
 
-        let hooks = JarvisHookRegistry.shared
+        let hooks = OddotHookRegistry.shared
         app.openChat()
         app.draft = "STREAM_ABORT"
         app.send(records: [])

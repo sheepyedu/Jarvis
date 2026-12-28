@@ -25,7 +25,7 @@ def session(kind="organize", stage="increment"):
     # DreamHarness resolves the caller's unique directory under NSTemporaryDirectory().
     with tempfile.TemporaryDirectory() as sandbox, contextlib.ExitStack() as cleanup:
         home = Path(sandbox)
-        directory = Path(mcp_tempdir()) / ("Jarvis-Dream-" + suffix)
+        directory = Path(mcp_tempdir()) / ("Oddot-Dream-" + suffix)
         directory.mkdir(mode=0o700)
         cleanup.callback(shutil.rmtree,directory)
         rows = [dict(collection="event", id=f"e{i}", ref=f"ref{i}", source="mock",

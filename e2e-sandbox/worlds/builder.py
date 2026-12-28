@@ -1,4 +1,4 @@
-"""Build immutable synthetic templates and materialize independent Jarvis worlds."""
+"""Build immutable synthetic templates and materialize independent Oddot worlds."""
 
 from __future__ import annotations
 
@@ -37,18 +37,18 @@ PRESETS = {
     "edge-faults": "Quiet hours, Sunday month end, interrupted chat and quota recovery",
 }
 DEFAULT_PRESET = "daily-rich"
-SUPPORT = Path("Library/Application Support/Jarvis")
-PLIST = Path("Library/Preferences/local.jarvis.sandbox.plist")
+SUPPORT = Path("Library/Application Support/Oddot")
+PLIST = Path("Library/Preferences/local.oddot.sandbox.plist")
 NODES = {"gpu-1": "GPU Server", "dev-1": "Dev Server", "offline-1": "Offline Lab"}
 FILTER_SOURCES = ["feishu", "wecom", "codex", "codex-remote", "gmail", "notion"]
-TEMPLATE_HOME = Path("/__jarvis_synthetic_home__")
+TEMPLATE_HOME = Path("/__oddot_synthetic_home__")
 # A changed seed implementation invalidates cached templates, never existing worlds.
 VERSION = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 PERMISSIONS = frozenset(("notifications", "disk", "calendar", "accessibility", "microphone"))
 
 
 def uid(label):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "local.jarvis.sandbox/" + label)).upper()
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "local.oddot.sandbox/" + label)).upper()
 
 
 def swift(at):
@@ -160,7 +160,7 @@ def seed_memory(root, now):
             "title": title,
             "body": body,
             "updated": updated,
-            "source": "Jarvis",
+            "source": "Oddot",
             "isPrivate": i == 13,
             "fields": {"0": field},
             "links": [uid("memory/" + str(j)) for j in links],
@@ -180,14 +180,14 @@ def seed_desktop(home, now, preset):
         plistlib.dumps(
             {
                 "userName": "江岚 · Lan",
-                "jarvis.home.access.v1": "full",
-                "jarvis.voice.engine.v1": "codex",
-                "jarvis.voice.codexModel.v1": "gpt-6.3-astra",
-                "jarvis.voice.codexVoice.v1": "marin",
-                "jarvis.dream.notifications.enabled.v1": True,
+                "oddot.home.access.v1": "full",
+                "oddot.voice.engine.v1": "codex",
+                "oddot.voice.codexModel.v1": "gpt-6.3-astra",
+                "oddot.voice.codexVoice.v1": "marin",
+                "oddot.dream.notifications.enabled.v1": True,
                 **{
-                    "jarvis.tour." + page + ".v1": "finished"
-                    for page in ("jarvis", "memory", "connectors", "work")
+                    "oddot.tour." + page + ".v1": "finished"
+                    for page in ("oddot", "memory", "connectors", "work")
                 },
             }
         ),
@@ -362,7 +362,7 @@ def seed_desktop(home, now, preset):
                     "replay": False,
                 }
             )
-        # Pending is an in-memory UUID in JarvisStore, never a serialized desk field.
+        # Pending is an in-memory UUID in OddotStore, never a serialized desk field.
         write(
             root / "fixtures/background-chat.json",
             {
@@ -381,7 +381,7 @@ def seed_connectors(home, now):
     root = home / SUPPORT
     # Keep the local receipts readable without scheduling production readers on launch.
     sources = FILTER_SOURCES + ["github", "calendar", "just-press-record", "wechat"]
-    write(root / "jarvis/timing-v1.json", {key: {"enabled": True, "minutes": 0} for key in sources})
+    write(root / "oddot/timing-v1.json", {key: {"enabled": True, "minutes": 0} for key in sources})
     at = now - timedelta(minutes=18)
     stamp, ms = iso(at), int(at.timestamp() * 1000)
     status = {"ok": True, "last_ok": stamp, "time": stamp}
@@ -707,7 +707,7 @@ def seed_codex(home, now, cluster):
                             str(node_dir(node) / relative),
                             len(data),
                             ms,
-                            f"jarvis-remote://{sid}/{ref}",
+                            f"oddot-remote://{sid}/{ref}",
                         ),
                     )
     if cluster:
@@ -759,8 +759,8 @@ def seed_filter(root):
 
 
 def worlds_root():
-    default = Path.home() / "Library/Application Support/JarvisSandbox/worlds"
-    raw = Path(os.environ.get("JARVIS_SANDBOX_ROOT") or default).expanduser()
+    default = Path.home() / "Library/Application Support/OddotSandbox/worlds"
+    raw = Path(os.environ.get("ODDOT_SANDBOX_ROOT") or default).expanduser()
     homes = {Path.home(), Path(pwd.getpwuid(os.getuid()).pw_dir)}
 
     def validate(candidate):
@@ -784,7 +784,7 @@ def worlds_root():
 
 def templates_root():
     root = worlds_root()
-    return root / ".templates" if os.getenv("JARVIS_SANDBOX_ROOT") else root.parent / "templates"
+    return root / ".templates" if os.getenv("ODDOT_SANDBOX_ROOT") else root.parent / "templates"
 
 
 def world_path(name):
@@ -1109,7 +1109,7 @@ def _rebase(home, old_home, new_home):
             {
                 key: val
                 for key, val in original.items()
-                if not key.startswith("jarvis.assistant.") and key != "jarvis.cli.codex.fallback"
+                if not key.startswith("oddot.assistant.") and key != "oddot.cli.codex.fallback"
             }
         )
         if changed != original:

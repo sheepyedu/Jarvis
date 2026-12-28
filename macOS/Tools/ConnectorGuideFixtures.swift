@@ -5,16 +5,16 @@ import SwiftUI
 @main @MainActor enum ConnectorGuideFixtures {
     static func main() async throws {
         let fm = FileManager.default
-        guard CommandLine.arguments.count == 1, let prefix = ProcessInfo.processInfo.environment["JARVIS_SYNTHETIC_FIXTURE"]
+        guard CommandLine.arguments.count == 1, let prefix = ProcessInfo.processInfo.environment["ODDOT_SYNTHETIC_FIXTURE"]
         else { exit(64) }
         let base = URL(fileURLWithPath:prefix,isDirectory:true).resolvingSymlinksInPath()
         let home = base.appendingPathComponent("home",isDirectory:true)
-        precondition(base.lastPathComponent.hasPrefix("JarvisGuideFixtures."))
+        precondition(base.lastPathComponent.hasPrefix("OddotGuideFixtures."))
         precondition(fm.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path == home.path)
         precondition(ConnectorBridge.home.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"))
         precondition(!ConnectorRuntime.installed)
         let _ = NSApplication.shared
-        let app = JarvisStore(dataFolder:home.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder:home.appendingPathComponent("desktop"))
         app.english = false
         let out = base.appendingPathComponent("out")
         let win = NSWindow(contentRect:NSRect(x:0,y:0,width:680,height:450),styleMask:.borderless,backing:.buffered,defer:false)
@@ -23,7 +23,7 @@ import SwiftUI
         var names = Set<String>()
         var sources = Set<String>()
         func render<V:View>(_ id:String, _ name:String,_ body:V,_ width:CGFloat, top:CGFloat?=nil) async throws {
-            precondition(id != "wechat" && (id == "jarvis" || ConnectorInfo.managedSources.contains(id)))
+            precondition(id != "wechat" && (id == "oddot" || ConnectorInfo.managedSources.contains(id)))
             let path = out.appendingPathComponent(id,isDirectory:true)
             try fm.createDirectory(at:path,withIntermediateDirectories:true)
             precondition(names.insert(id+"/"+name).inserted)
@@ -59,7 +59,7 @@ import SwiftUI
         let catalog = ConnectorInfo.catalog
         precondition(!catalog.contains{ $0.id == "wechat" })
         func source(_ id:String) -> ConnectorInfo {
-            if id == "jarvis" {return .syncSettings}
+            if id == "oddot" {return .syncSettings}
             return catalog.first { $0.id==id }!
         }
         func row(_ title:String,_ detail:String = "") -> SetupRow {
@@ -74,7 +74,7 @@ import SwiftUI
 
         // The folder indicator uses its normal scan against empty placeholder files inside the isolated home.
         for (id,files) in ["just-press-record":["sample1.m4a","sample2.m4a","sample3.m4a"],
-                           "jarvis-pulse":["14-05-00.m4a","16-20-00.m4a"],
+                           "oddot-pulse":["14-05-00.m4a","16-20-00.m4a"],
                            "zoom":["sample.mp4","sample.vtt"],"tencent-meeting":["sample1.mp4","sample2.mp4"]] {
             let folder = RecordingFolder.standard(id)!
             precondition(folder.path.hasPrefix(home.path+"/"))
@@ -83,10 +83,10 @@ import SwiftUI
             precondition(RecordingFolder(id,saved:nil)?.scan().found == files.count)
         }
         let pending = SystemPermissionStatus(probe:{.init(notifications:true,disk:.denied,calendar:false,accessibility:false)})
-        try await render("jarvis","permissions",PermissionChecklist(status:pending,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app"))
+        try await render("oddot","permissions",PermissionChecklist(status:pending,applicationURL:URL(fileURLWithPath:"/Applications/Oddot.app"))
             .padding(24),570)
         let jobs = ["messages","whatsapp","browser","usage","calendar","github","codex","feishu","orca","claude","antigravity"]
-        try await render("jarvis","background",range("jarvis",jobs.map{row($0)},[0,3,4,6]),580)
+        try await render("oddot","background",range("oddot",jobs.map{row($0)},[0,3,4,6]),580)
         try await render("calendar","request",ConnectorPanel(id:"calendar"),680)
         try await render("calendar","choose",range("calendar",[row("工作"),row("个人"),row("共享项目"),row("节假日")],[0,2]),580)
         try await render("messages","choose",range("messages",[row("项目小组","iMessage"),row("活动通知","SMS"),row("读书会","iMessage")],[0,2]),580)
@@ -106,7 +106,7 @@ import SwiftUI
         cloud.zoomDays=7
         try await render("zoom","cloud",ConnectorSetup(item:cloud),580,top:388)
         try await render("tencent-meeting","directory",ConnectorSetup(item:source("tencent-meeting")),580,top:227)
-        try await render("jarvis-pulse","recordings",ConnectorPanel(id:"jarvis-pulse"),680)
+        try await render("oddot-pulse","recordings",ConnectorPanel(id:"oddot-pulse"),680)
         try await render("just-press-record","recordings",ConnectorPanel(id:"just-press-record"),680)
         let xRows = ["post","reply","like","bookmark"].map {row($0)}
         try await render("x","archive",range("x",xRows,[0,3],user:"sample_user",path:"x-archive.zip"),580)
@@ -129,7 +129,7 @@ import SwiftUI
         let activity=configured.filter {["usage","browser","calendar","codex","claude","antigravity","orca"].contains($0.id)}
         try await render("usage","review", ReviewSourcesSheet(items:activity,
             initial:ReviewActivitySelection("usage,calendar,browser,codex")){_ in preconditionFailure("Unexpected save")},676)
-        precondition(sources == ConnectorInfo.managedSources.union(["jarvis"]))
+        precondition(sources == ConnectorInfo.managedSources.union(["oddot"]))
         print("PASS",sources.count,"sources",names.count,"offscreen examples")
     }
 }

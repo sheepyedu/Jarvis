@@ -7,10 +7,10 @@ from contextlib import closing
 
 import pytest
 
-from jarvis_connectors.github import GitHubConnector, Problem, UserTokenHTTP
-from jarvis_connectors.github.api import API, checked
-from jarvis_connectors.github.engine import clean
-from jarvis_connectors.github_source import GitHubSource
+from oddot_connectors.github import GitHubConnector, Problem, UserTokenHTTP
+from oddot_connectors.github.api import API, checked
+from oddot_connectors.github.engine import clean
+from oddot_connectors.github_source import GitHubSource
 
 SELF = {"id": "usr", "login": "owner"}
 OTHER = {"id": "peer", "login": "peer"}

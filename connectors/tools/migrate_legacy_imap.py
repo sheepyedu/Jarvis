@@ -5,9 +5,9 @@ import json
 import re
 import sys
 
-from jarvis_connectors import auth
-from jarvis_connectors.core import Store, digest
-from jarvis_connectors.mail import Imap
+from oddot_connectors import auth
+from oddot_connectors.core import Store, digest
+from oddot_connectors.mail import Imap
 
 
 class MigrationError(RuntimeError):

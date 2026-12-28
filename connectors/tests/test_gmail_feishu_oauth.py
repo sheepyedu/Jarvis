@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from jarvis_connectors import auth, cli
-from jarvis_connectors.feishu import oauth as feishu_oauth
-from jarvis_connectors.feishu.transport import Problem
-from jarvis_connectors.gmail import GmailImap
-from jarvis_connectors.jarvis import onboarding as setup
+from oddot_connectors import auth, cli
+from oddot_connectors.feishu import oauth as feishu_oauth
+from oddot_connectors.feishu.transport import Problem
+from oddot_connectors.gmail import GmailImap
+from oddot_connectors.oddot import onboarding as setup
 
 
 def test_gmail_imap_normalizes_identity_and_strips_spaces():
@@ -32,7 +32,7 @@ def test_gmail_app_password_login_saves_and_connects(monkeypatch):
         def check_account(self, name, ident):
             checked.append((name, ident))
 
-    monkeypatch.setattr("jarvis_connectors.core.Store", FakeStore)
+    monkeypatch.setattr("oddot_connectors.core.Store", FakeStore)
     monkeypatch.setattr(GmailImap, "items", lambda self, limit, prev: iter([]))
     monkeypatch.setattr(auth, "save", lambda kind, profile, data: saved.update(kind=kind, profile=profile, data=data))
     monkeypatch.setattr(auth, "load", lambda kind, profile: saved["data"])

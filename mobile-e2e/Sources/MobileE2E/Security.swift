@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 // A second socket using the public core cipher allows deliberately invalid input
@@ -241,7 +241,7 @@ import JarvisMobileCore
                           "host_secret_hash":Native.digest(Data(uid().utf8))]
         _ = try await lab.request(lab.base+"/v1/push/register",post:body,status:403)
     }
-    for (i,kind) in JarvisMobileCore.MobileNotificationPayload.Kind.allCases.enumerated() {
+    for (i,kind) in OddotMobileCore.MobileNotificationPayload.Kind.allCases.enumerated() {
         let p = [a,b,c][i%3]
         try await ev.test("A","encrypted push","Round trip \(kind.rawValue)") {
             let text = ev.tag("push") + String(i)

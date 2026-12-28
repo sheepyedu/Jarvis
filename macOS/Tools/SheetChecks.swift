@@ -4,7 +4,7 @@ import SwiftUI
 /// Only render synthetic data in an offscreen window. Exercise production views, including native controls.
 @main @MainActor enum SheetChecks {
     static func sidebarChecks(_ home: URL) throws {
-        let state = JarvisStore(dataFolder: home)
+        let state = OddotStore(dataFolder: home)
         let root = home.appendingPathComponent("work-history-v1")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let peer = WorkPeerGroup(name: "Pair")
@@ -88,7 +88,7 @@ import SwiftUI
     }
 
     static func routeChecks(_ home: URL) async throws {
-        let state = JarvisStore(dataFolder: home)
+        let state = OddotStore(dataFolder: home)
         let root = home.appendingPathComponent("work-history-v1")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         var rows: [WorkRecent] = []
@@ -122,11 +122,11 @@ import SwiftUI
         state.openChat()
         history.openFromUI(rows[2].id, in: state) { ok in replies.append(ok ? "wrong" : "corrupt") }
         try await wait()
-        precondition(replies == ["second", "corrupt"] && state.section == .jarvis && tabs.other.count == before + 1)
+        precondition(replies == ["second", "corrupt"] && state.section == .oddot && tabs.other.count == before + 1)
         history.openFromUI(rows[0].id, in: state) { _ in replies.append("stale") }
         state.showSettings = true
         try await wait()
-        precondition(replies.count == 2 && state.section == .jarvis && tabs.other.count == before + 1)
+        precondition(replies.count == 2 && state.section == .oddot && tabs.other.count == before + 1)
         state.showSettings = false
         tabs.other.removeLast()
         tabs.selected = nil
@@ -184,7 +184,7 @@ import SwiftUI
         var received: [URL] = []
         editor.accept = { received = $0 }
         board.clearContents()
-        let url = URL(fileURLWithPath: "/tmp/Jarvis-preview.txt")
+        let url = URL(fileURLWithPath: "/tmp/Oddot-preview.txt")
         precondition(board.writeObjects([url as NSURL]))
         precondition(editor.performKeyEquivalent(with: paste) && received == [url] && editor.string == message)
         var imageCount = 0
@@ -268,7 +268,7 @@ import SwiftUI
         system.setActivationPolicy(.prohibited)
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let home = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-        let folder = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let folder = home.appendingPathComponent("Library/Application Support/Oddot")
         precondition(FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath() == home.resolvingSymlinksInPath())
         SystemPermissionStatus.shared = SystemPermissionStatus(probe: {
             .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
@@ -277,7 +277,7 @@ import SwiftUI
         try await composerChecks()
         try sidebarChecks(home.appendingPathComponent("sidebar"))
         try await routeChecks(home.appendingPathComponent("routes"))
-        let state = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let state = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         state.assistantLibrary = memory
         state.account = WorkAccount(signedIn: true)
@@ -290,7 +290,7 @@ import SwiftUI
         precondition(!state.persist(JournalTodo(text: "Stale", privateTaskID: UUID())))
         let todo = JournalTodo(text: "Check")
         precondition(state.persist(todo))
-        let disk = JarvisStore(dataFolder: state.home)
+        let disk = OddotStore(dataFolder: state.home)
         precondition(disk.desk.todos.first?.text == todo.text)
         state.searchDestination = .todo(todo.id)
         var newer = todo
@@ -311,7 +311,7 @@ import SwiftUI
         print("PASS search sheet queue, latest to-do, collision guard")
         let blocked = home.appendingPathComponent("blocked")
         try Data([0]).write(to: blocked)
-        let broken = JarvisStore(dataFolder: blocked)
+        let broken = OddotStore(dataFolder: blocked)
         precondition(!broken.persist(todo) && broken.storageProblem && broken.desk.todos.isEmpty)
         print("PASS private task removed, disk round trip and failed to-do write rollback")
         let plan = TodoSchedule(prompt: "Review", date: .now.addingTimeInterval(-30), frequency: .once, web: true, todos: true)

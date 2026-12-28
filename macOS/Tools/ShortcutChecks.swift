@@ -11,7 +11,7 @@ private struct SampleView:View {
     @FocusState var focus:Bool
     var body:some View {
         VStack(spacing:0){
-            Button {sample.open+=1} label:{Text("Jarvis").frame(width:300,height:50)}
+            Button {sample.open+=1} label:{Text("Oddot").frame(width:300,height:50)}
                 .buttonStyle(RecentChatStyle(rename:{sample.rename+=1},renameLabel:"Rename"))
             TextField("Message",text:$sample.draft,axis:.vertical)
                 .lineLimit(1...3).frame(width:296,height:50)
@@ -29,7 +29,7 @@ private struct SampleView:View {
         let sample=Sample()
         w.contentView=NSHostingView(rootView:SampleView(sample:sample))
         w.isReleasedWhenClosed=false
-        w.title="Jarvis test"
+        w.title="Oddot test"
         w.alphaValue=0.01
         w.orderBack(nil)
         w.makeKey()

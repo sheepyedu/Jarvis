@@ -36,7 +36,7 @@ enum WeChatChecks {
         print("WeChat passed keyword bounds, attribution, result count, status and private errors")
     }
 
-    #if JARVIS_PREVIEW
+    #if ODDOT_PREVIEW
         @MainActor static func example() -> WeChatSearch {
             WeChatSearch(
                 keyword: "展板",

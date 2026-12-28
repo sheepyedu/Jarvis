@@ -9,8 +9,8 @@ import SQLite3
 
     static func main() async throws {
         let fm = FileManager.default
-        let home = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("JarvisSync-" + UUID().uuidString)
-        let root = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let home = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("OddotSync-" + UUID().uuidString)
+        let root = home.appendingPathComponent("Library/Application Support/Oddot")
         try fm.createDirectory(at: root.appendingPathComponent("connectors"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
 
@@ -146,7 +146,7 @@ import SQLite3
         try touch(pause)
         try check(try worker.due(gmail, at: now) == nil, "Pause marker")
         try fm.removeItem(at: pause)
-        let plist = home.appendingPathComponent("Library/LaunchAgents/local.jarvis.gmail.sync.plist")
+        let plist = home.appendingPathComponent("Library/LaunchAgents/local.oddot.gmail.sync.plist")
         try touch(plist)
         try check(try worker.due(gmail, at: now) == nil, "Registered schedule")
         try fm.removeItem(at: plist)

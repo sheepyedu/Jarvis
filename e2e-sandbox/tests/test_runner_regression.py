@@ -235,11 +235,11 @@ class RunnerChecks(unittest.TestCase):
 
     def test_dream_only_invokes_sandbox_binary(self):
         with patch.dict(
-            os.environ, JARVIS_SANDBOX="1", JARVIS_SANDBOX_AGENT_MODE="sim"
+            os.environ, ODDOT_SANDBOX="1", ODDOT_SANDBOX_AGENT_MODE="sim"
         ):
             args = [
-                'mcp_servers.jarvis_dream.command="/bin/false"',
-                'mcp_servers.jarvis_dream.args=["--dream-mcp","091CC493-659A-452F-9368-1D250B627F81"]',
+                'mcp_servers.oddot_dream.command="/bin/false"',
+                'mcp_servers.oddot_dream.args=["--dream-mcp","091CC493-659A-452F-9368-1D250B627F81"]',
             ]
             with self.assertRaises(ValueError):
                 dream_mcp._command(args)
@@ -248,9 +248,9 @@ class RunnerChecks(unittest.TestCase):
 
     def test_swift_guard(self):
         for condition in (
-            "!JARVIS_SANDBOX",
-            "DEBUG || JARVIS_SANDBOX",
-            "(DEBUG && JARVIS_SANDBOX) || os(macOS)",
+            "!ODDOT_SANDBOX",
+            "DEBUG || ODDOT_SANDBOX",
+            "(DEBUG && ODDOT_SANDBOX) || os(macOS)",
         ):
             self.assertTrue(
                 release.swift_violations(
@@ -259,12 +259,12 @@ class RunnerChecks(unittest.TestCase):
             )
         self.assertFalse(
             release.swift_violations(
-                "#if os(macOS) && JARVIS_SANDBOX\nSandboxRuntime.shared\n#endif"
+                "#if os(macOS) && ODDOT_SANDBOX\nSandboxRuntime.shared\n#endif"
             )
         )
         self.assertTrue(
             release.swift_violations(
-                "#if JARVIS_SANDBOX\n#else\nSandboxRuntime.shared\n#endif"
+                "#if ODDOT_SANDBOX\n#else\nSandboxRuntime.shared\n#endif"
             )
         )
         self.assertTrue(
@@ -276,13 +276,13 @@ class RunnerChecks(unittest.TestCase):
             str(release.REPO / "connectors/tools/check_distribution.py")
         )["validate_archive"]
         for name, kind in (
-            ("Jarvis.app/../escape", stat.S_IFREG),
-            ("Jarvis.app/alias", stat.S_IFLNK),
-            ("Jarvis.app/contents", stat.S_IFREG),
+            ("Oddot.app/../escape", stat.S_IFREG),
+            ("Oddot.app/alias", stat.S_IFLNK),
+            ("Oddot.app/contents", stat.S_IFREG),
             ("bad", stat.S_IFREG),
         ):
             with zipfile.ZipFile(self.directory / "bad.zip", "w") as archive:
-                archive.writestr("Jarvis.app/Contents", b"path")
+                archive.writestr("Oddot.app/Contents", b"path")
                 member = zipfile.ZipInfo(name)
                 member.external_attr = (kind | 0o600) << 16
                 archive.writestr(member, b"bad")

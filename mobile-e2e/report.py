@@ -107,7 +107,7 @@ labels = {
     "codex_fixture_http_ms":"Mac to fixture HTTP", "operation_ms":"Whole recorded operation",
 }
 scope = [
-    "The Swift executable uses JarvisMobileCore on macOS, a real Node relay and compiled Mac pairing, crypto, sync, push and voice code. A separate smoke test exercises MobileGateway. Authoritative records use MobileTestBackend in an isolated home.",
+    "The Swift executable uses OddotMobileCore on macOS, a real Node relay and compiled Mac pairing, crypto, sync, push and voice code. A separate smoke test exercises MobileGateway. Authoritative records use MobileTestBackend in an isolated home.",
     "The lab uses a loopback WS adapter to reach the relay’s actual client room. The adapter forwards encrypted frames. No public TLS, Keychain sharing, physical iPhone or production user data was used.",
     "Private-memory lease and volatile outbox checks use a legacy grant injected by the test harness. The current iPhone app only shows non-private memories. These protocol checks do not exercise a biometric sensor or a mobile unlock screen.",
     "The 105 seeded voice cases use real encrypted traffic and virtual packet and thinking clocks. The five real-wait controls use a timed TCP proxy and a separate local HTTP Codex fixture. Audio is synthetic PCM. The radio switch and sleep are simulated by disconnecting sessions.",
@@ -132,7 +132,7 @@ timing_rows = [[label,latency[k]["n"],*[number(latency[k][q]) for q in ("p50","p
 wall_rows = [[v["rtt_ms"],v["sample_rate"],number(v["first_pcm_arrival_ms"]),number(v["first_playout_ms"]),number(v["recovery_ms"])] for v in wall]
 sinks = [[s["path"],s["bytes"],s["hits"]] for s in privacy.get("sinks",[])]
 headline = f'{counts["passed"]}/{counts["total"]} passed · {counts["failed"]} failed · {privacy.get("hits","unknown")} relay canary hits'
-md = ["# Jarvis Mobile · "+status,headline, data["recorded_at"]+" · "+number(data["elapsed_ms"]/1000)+" s wall time",
+md = ["# Oddot Mobile · "+status,headline, data["recorded_at"]+" · "+number(data["elapsed_ms"]/1000)+" s wall time",
       "## Five suites",table(columns,suite_rows),
       "One row represents a verified operation or an entire chained scenario. Retries, individual assertions and packets add no rows.",
       "\n".join("- "+s for s in summary),

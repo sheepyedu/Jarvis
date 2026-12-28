@@ -22,7 +22,7 @@ enum RuntimeChecks {
     }
 
     @MainActor private final class Profile {
-        let app: JarvisStore
+        let app: OddotStore
         let library: MemoryStore
         let root: URL
         var now: Date
@@ -38,7 +38,7 @@ enum RuntimeChecks {
         init(root: URL, cursor: Date) throws {
             self.root = root
             now = cursor
-            app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+            app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
             library = MemoryStore(folder: root.appendingPathComponent("memory"))
             var history = DreamHistory()
             history.cursor = cursor

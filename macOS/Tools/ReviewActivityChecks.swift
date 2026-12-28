@@ -240,7 +240,7 @@ import SwiftUI
     }
 
     static func render(root: URL, out: URL, items: [ConnectorInfo], rows: [DaySignal]) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 740, height: 530), styleMask: .borderless, backing: .buffered,
             defer: false)

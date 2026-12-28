@@ -32,7 +32,7 @@ class SimRegression(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         for key in list(os.environ):
-            if key.startswith("JARVIS_SANDBOX"):
+            if key.startswith("ODDOT_SANDBOX"):
                 del os.environ[key]
 
     def test_sensitive_marker_without_keywords(self):
@@ -76,7 +76,7 @@ class SimRegression(unittest.TestCase):
         private_write(pin, json.dumps({"port": 41414, "pid": 44, "token": "app-only"}))
         server = Sandbox(self.world, pin)
         self.addCleanup(server.close)
-        healthy = {"ok": True, "bundleId": "local.jarvis.sandbox", "world": self.world.name, "pid": 44}
+        healthy = {"ok": True, "bundleId": "local.oddot.sandbox", "world": self.world.name, "pid": 44}
         for changes in ({"pid": 45}, {"world": "other"}, {"bundleId": "other"}, {"ok": False}):
             payload = json.dumps({**healthy, **changes}).encode()
             with patch("simulators.control.local_request", return_value=(200, {}, payload)) as request:
@@ -85,7 +85,7 @@ class SimRegression(unittest.TestCase):
                 self.assertEqual(request.call_args.args[-1], "/v1/sandbox/health")
 
     def test_explicit_sim_cannot_flip_into_real(self):
-        os.environ["JARVIS_SANDBOX_AGENT_MODE"] = "sim"
+        os.environ["ODDOT_SANDBOX_AGENT_MODE"] = "sim"
         service = Sandbox(self.world)
         self.addCleanup(service.close)
         with self.assertRaises(ValueError):
@@ -126,7 +126,7 @@ class SimRegression(unittest.TestCase):
 
     def test_no_sim_does_not_consume_stale_manifest(self):
         private_write(self.world / "tmp/sandboxd.json", '{"url":"invalid"}')
-        os.environ.update(JARVIS_SANDBOX_SIM_URL="", JARVIS_SANDBOX_SIM_TOKEN="")
+        os.environ.update(ODDOT_SANDBOX_SIM_URL="", ODDOT_SANDBOX_SIM_TOKEN="")
         self.assertIsNone(agents.Audit(self.world, "codex").endpoint)
 
     def test_second_start_does_not_steal_world_or_leak_handles(self):

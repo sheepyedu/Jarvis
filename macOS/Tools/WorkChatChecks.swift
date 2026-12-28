@@ -22,7 +22,7 @@ import AVFoundation
             var client=HomeChat(access:.full,sources:[],directory:home)
             client.fixture=home
             client.goalScope="loopback"
-            let planner=TodoPlanner(home:home.appendingPathComponent("jarvis-test"))
+            let planner=TodoPlanner(home:home.appendingPathComponent("oddot-test"))
             client.scheduleSave={job in planner.save(job)}
             var bridge=try ChatHost(client)
             bridge.provider="local_test"
@@ -43,7 +43,7 @@ import AVFoundation
             let result=try driver.result()
             precondition(driver.savedSchedules.count==1 && planner.jobs.first?.id==driver.savedSchedules.first)
             precondition(result=="INPUT_OK" && driver.snapshot.goal?.status=="complete")
-            print("PASS installed app-server → Home durable thread → create_goal → confirmed jarvis_schedule → update_goal → completed answer")
+            print("PASS installed app-server → Home durable thread → create_goal → confirmed oddot_schedule → update_goal → completed answer")
             return
         }
         if CommandLine.arguments.contains("--loopback-goal") {
@@ -62,14 +62,14 @@ import AVFoundation
             print("PASS installed app-server → WorkRPC → context → update_goal → completed answer → resume and clear")
             return
         }
-        precondition(home.path.contains("JarvisBench"))
+        precondition(home.path.contains("OddotBench"))
         let root=home.appendingPathComponent("fixture")
         let output=URL(fileURLWithPath:CommandLine.arguments[1])
         let folder=home.appendingPathComponent("workspace")
         for dir in [root,output,folder] {try fm.createDirectory(at:dir,withIntermediateDirectories:true)}
         try await QuestionChecks.run(root:root)
         try await NotificationChecks.run(root:root)
-        let app=JarvisStore(dataFolder:root.appendingPathComponent("desktop"))
+        let app=OddotStore(dataFolder:root.appendingPathComponent("desktop"))
         let library=MemoryStore(folder:root.appendingPathComponent("memory"))
         app.assistantLibrary=library
         app.firstDream=DreamSetup(stage:.deferred)
@@ -94,7 +94,7 @@ import AVFoundation
         await inbox.submit(question.id,returningTo:app)
         await inbox.submit(question.id,returningTo:app)
         let actual=try await request.value
-        precondition(app.chatID==chat.id && app.section == .jarvis && app.mode == .chat)
+        precondition(app.chatID==chat.id && app.section == .oddot && app.mode == .chat)
         precondition(actual=="中文答复🍀" && inbox.queue.isEmpty)
         print("PASS #22 async choice, one response, origin restored, byte-fragmented UTF8 + delta-only result")
 
@@ -226,7 +226,7 @@ import AVFoundation
         precondition(paragraph.runs.first?[ChatImageSource.self]=="figure.png")
         let localName="城市网络流量预测实验指导书.docx"
         let word=folder.appendingPathComponent(localName)
-        try NSAttributedString(string:"Jarvis · 文件预览测试").data(from:NSRange(location:0,length:("Jarvis · 文件预览测试" as NSString).length),documentAttributes:[.documentType:NSAttributedString.DocumentType.officeOpenXML]).write(to:word)
+        try NSAttributedString(string:"Oddot · 文件预览测试").data(from:NSRange(location:0,length:("Oddot · 文件预览测试" as NSString).length),documentAttributes:[.documentType:NSAttributedString.DocumentType.officeOpenXML]).write(to:word)
         let wordLink="文件：[\(localName)](<\(word.path)>) （约 2.54 MB）"
         guard case .prose(let rich,_) = WorkMarkdown(wordLink).blocks.first?.content,
               let token=rich.runs.compactMap({$0[ChatFileSource.self]}).first,
@@ -273,7 +273,7 @@ import AVFoundation
         live.update(asset+"\n\n正在生成下一段")
         guard case .prose(let chunk,_) = live.blocks.first?.content else {preconditionFailure()}
         precondition(chunk.runs.first?[ChatImageSource.self]=="figure.png")
-        if let path=ProcessInfo.processInfo.environment["JARVIS_ATTACHMENT_FIXTURE"] {
+        if let path=ProcessInfo.processInfo.environment["ODDOT_ATTACHMENT_FIXTURE"] {
             let urls=try JSONDecoder().decode([String].self,from:Data(contentsOf:URL(fileURLWithPath:path)))
             var checked=Set<URL>()
             for raw in urls {
@@ -296,7 +296,7 @@ import AVFoundation
             precondition(checked.count==8)
         }
         var demo="### 结果预览\n\n"+wordLink+"\n\n"+asset+"\n\n[下载 PDF](copy.pdf)"
-        if let movie=ProcessInfo.processInfo.environment["JARVIS_SAMPLE_VIDEO"] {
+        if let movie=ProcessInfo.processInfo.environment["ODDOT_SAMPLE_VIDEO"] {
             let destination=folder.appendingPathComponent("demo.mp4")
             try fm.copyItem(at:URL(fileURLWithPath:movie),to:destination)
             let frame=await ChatThumbnail.poster(destination)

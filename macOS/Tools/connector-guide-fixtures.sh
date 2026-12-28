@@ -6,12 +6,12 @@ umask 077
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR
 dest="$PWD/.build/guide-audit/fixtures"
-dir=$(mktemp -d "$TMPDIR/JarvisGuideFixtures.XXXXXXXX")
+dir=$(mktemp -d "$TMPDIR/OddotGuideFixtures.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/src" "$dir/home" "$dir/tmp" "$dir/project/connectors" "$dir/out"
 touch "$dir/project/connectors/CONNECTORS.md"
-cp Jarvis/*.swift "$dir/src/"
-sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$dir/src/JarvisApp.swift"
+cp Oddot/*.swift "$dir/src/"
+sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift > "$dir/src/OddotApp.swift"
 # Expose private view fragments only to this temporary executable. The visible buttons,
 # cards, wording, and inventory UI come directly from the product sources.
 python3 - "$dir/src" <<'PY'
@@ -46,8 +46,8 @@ for f in ("ConnectorViews.swift", "WorkAccount.swift"):
     p=folder/f
     p.write_text(p.read_text().replace('.buttonStyle(.glassProminent)', '.buttonStyle(.borderedProminent)').replace('.buttonStyle(.glass)', '.buttonStyle(.bordered)'))
 # Provide the "installed" visual state only. No helper or Python runtime is present.
-replace("ConnectorViews.swift",'return ConnectorInfo.helperInstalled ? ["jarvis", id, "sync"] : nil',
-        'return ["jarvis", id, "sync"]',True)
+replace("ConnectorViews.swift",'return ConnectorInfo.helperInstalled ? ["oddot", id, "sync"] : nil',
+        'return ["oddot", id, "sync"]',True)
 # No external probes. Nothing here applies to a packaged build.
 replace("WorkAccount.swift",'.task { await refresh() }\n    }\n    private var status: String {',
         '.task { snapshot = WorkAccount(signedIn:false) }\n    }\n    private var status: String {',True)
@@ -60,11 +60,11 @@ with (folder/'ConnectorHub.swift').open('a') as f:
     }
 }\n''')
 PY
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_GUIDE_FIXTURES \
+xcrun swiftc -parse-as-library -D ODDOT_MEMORY_TEST -D ODDOT_GUIDE_FIXTURES \
     -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
     "$dir/src/"*.swift Tools/ConnectorGuideFixtures.swift -o "$dir/probe"
 env -i HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" TMPDIR="$dir/tmp/" \
-    PATH=/usr/bin:/bin LANG=zh_CN.UTF-8 JARVIS_PROJECT_ROOT="$dir/project" JARVIS_SYNTHETIC_FIXTURE="$dir" \
+    PATH=/usr/bin:/bin LANG=zh_CN.UTF-8 ODDOT_PROJECT_ROOT="$dir/project" ODDOT_SYNTHETIC_FIXTURE="$dir" \
     "$dir/probe"
 xcrun swiftc Tools/CheckConnectorGuideFixtures.swift -o "$dir/check"
 "$dir/check" "$dir/out" | tee "$PWD/.build/guide-audit/fixtures-verification.log"

@@ -5,7 +5,7 @@
 
 ## What to do
 
-The user selects Jarvis-WeChat.zip, previews, imports and enables it. Have the user select a ChatLab JSON export or Snapshot in Search chats. Refresh only on request with an existing authorized read-only source.
+The user selects Oddot-WeChat.zip, previews, imports and enables it. Have the user select a ChatLab JSON export or Snapshot in Search chats. Refresh only on request with an existing authorized read-only source.
 
 ## Permissions
 

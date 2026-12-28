@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-source = (Path(__file__).resolve().parents[2] / "JarvisMobile/MobilePeopleMap.swift").read_text()
+source = (Path(__file__).resolve().parents[2] / "OddotMobile/MobilePeopleMap.swift").read_text()
 layout = source[source.index("private struct MobileContactLayout"):source.index("private struct MobilePeopleMap")]
 checks = r"""
 var n = 0
@@ -43,7 +43,7 @@ for count in samples {
 print("PASS layouts=\(n) points=\(points) hit-target bounds hub-clearance ranking collision")
 """
 
-with tempfile.TemporaryDirectory(prefix="jarvis-people-layout-") as folder:
+with tempfile.TemporaryDirectory(prefix="oddot-people-layout-") as folder:
     path = Path(folder) / "LayoutCheck.swift"
     path.write_text("import Foundation\n" + layout + checks)
     subprocess.run(["xcrun", "swift", str(path)], check=True)

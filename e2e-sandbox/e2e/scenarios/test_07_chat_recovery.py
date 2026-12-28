@@ -26,7 +26,7 @@ def _entries(ctx, chat):
 
 
 def run(ctx):
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     ctx.expect_http("Idle cancellation refused", 409, ctx.cancel_chat)
     ctx.expect_http("No empty turn", 400, lambda: ctx.send_chat("  \n "))
     before = ctx.state()["chatCount"]

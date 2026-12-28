@@ -3,8 +3,8 @@ import CryptoKit
 import Darwin
 import Foundation
 import Network
-#if canImport(JarvisMobileCore)
-import JarvisMobileCore
+#if canImport(OddotMobileCore)
+import OddotMobileCore
 #endif
 
 private struct MobileCheckFailure: Error { let reason: String }
@@ -53,10 +53,10 @@ private struct MobileCheckFailure: Error { let reason: String }
             "client_eph": MobileCrypto.encode(pub), "nonce": MobileCrypto.encode(nonce), "ts": ts]
         if pair {
             let psk = HKDF<SHA256>.deriveKey(inputKeyMaterial: .init(data: invite.code),
-                salt: Data("jarvis-pair-v1".utf8), info: invite.macIK + invite.macPK, outputByteCount: 32)
+                salt: Data("oddot-pair-v1".utf8), info: invite.macIK + invite.macPK, outputByteCount: 32)
             hello["pair_proof"] = MobileCrypto.encode(Data(HMAC<SHA256>.authenticationCode(for: ik + pk + suffix, using: psk)))
         } else {
-            let signed = Data("jarvis-reauth-v1:".utf8) + invite.macIK + suffix
+            let signed = Data("oddot-reauth-v1:".utf8) + invite.macIK + suffix
             hello["sig"] = try MobileCrypto.encode(identity.signature(for: signed))
         }
         try await send(hello)
@@ -68,7 +68,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         let macEph = try MobileCrypto.decode(answer.mobileString("mac_eph"), length: 32)
         let serverNonce = try MobileCrypto.decode(answer.mobileString("server_nonce"), length: 16)
         let signature = try MobileCrypto.decode(answer.mobileString("server_sig"), length: 64)
-        let message = Data("jarvis-srv-hello-v1:".utf8) + ik + pub + macEph + nonce + serverNonce
+        let message = Data("oddot-srv-hello-v1:".utf8) + ik + pub + macEph + nonce + serverNonce
         guard try Curve25519.Signing.PublicKey(rawRepresentation: invite.macIK).isValidSignature(signature, for: message)
         else { throw MobileError.unauthenticated }
         let keys = try MobileCrypto.sessionKeys(ephemeral: MobileCrypto.agree(eph, macEph),
@@ -157,14 +157,14 @@ private struct MobileCheckFailure: Error { let reason: String }
         let code = Data(0..<32), ik = Data(32..<64), pk = Data(64..<96)
         let sid = "00000000-0000-4000-8000-000000000001"
         // Frozen independent Python hashlib/hmac vectors, bytes 00...5f.
-        try check(MobileCrypto.routingID(code) == "75ce54eec293676f5f85b64c34cbd694ff1dfad3a16948df74894df55087c3ba", "QR routing vector")
-        try check(MobileCrypto.hostID(ik) == "b6669c42325f27f617099851507b85b541713f968a5a8892cbf29f70c243fc62", "host routing vector")
-        try check(MobileCrypto.deviceID(ik, pk) == "0f5d555a1cb8f7bbea25b9d571d36b48cdffffa2bd237983f03505ed2c7a62f8", "device routing vector")
-        try check(hex(MobileCrypto.pairPSK(code, macIK: ik, macPK: pk)) == "95ed294ff00a59c50441c70dbea1bd80ac3280d6a3f981cce03d1df56d495bbb", "pair PSK vector")
-        try check(hex(MobileCrypto.pushKey(code, macIK: ik, clientIK: pk)) == "fa862ddf83b2eae7563ff16e23da147f1b76e70fd468290f73f0da2d0caf287a", "push vector")
+        try check(MobileCrypto.routingID(code) == "4b3438a9483a5187f7829a0bf0fdd189eb841ff8f9b965470e81bbe735547cfc", "QR routing vector")
+        try check(MobileCrypto.hostID(ik) == "53471f7f311a009b429a3f6cd5a7ad9ad871c6e3643fea992e8976916924db24", "host routing vector")
+        try check(MobileCrypto.deviceID(ik, pk) == "f01b21a63b6abb61e235e5f2ea29ee244f78db5f499a4a824bd13c8a01255b12", "device routing vector")
+        try check(hex(MobileCrypto.pairPSK(code, macIK: ik, macPK: pk)) == "e252ed12c446faa1c115f1df4e6c5af1a5ad5acfe3d10d6871e17b15cb01f8f9", "pair PSK vector")
+        try check(hex(MobileCrypto.pushKey(code, macIK: ik, clientIK: pk)) == "c4c3926332c8af99d520091d668c993c805b7246db0cf42beb2d0ebffa146ad2", "push vector")
         let keys = MobileCrypto.sessionKeys(ephemeral: code, persistent: pk, nonce: ik.prefix(16), serverNonce: ik.suffix(16), sid: sid)
-        try check(hex(keys.c2s) == "63b39f9f92b43c73ed4336f52da23953bdc56ddba394820f8cdfae3ae182940f" &&
-                  hex(keys.s2c) == "611ebff19f815b8d08edd0cd18396e764db1d686e0ae93777365802d50d0b7ea", "both session key vectors")
+        try check(hex(keys.c2s) == "d09f2e97bce060065020319bcf2f4a3c932670c627b465d326d49ebe6131cc0e" &&
+                  hex(keys.s2c) == "66e9e7f4ca168b7cc237ac698a2b5609a318c64f23e5796cfae6048424fecc95", "both session key vectors")
         var tx = try MobileCipher(sid: sid, keys: keys, server: false)
         var rx = try MobileCipher(sid: sid, keys: keys, server: true)
         let frames = try (1...66).map { try tx.seal(["n": $0]) }
@@ -190,7 +190,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         setbuf(stdout, nil)
         do {
             let home = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
-            guard home.path.contains("/JarvisMobileChecks."), home.lastPathComponent == "home",
+            guard home.path.contains("/OddotMobileChecks."), home.lastPathComponent == "home",
                   FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().path
             else { throw MobileCheckFailure(reason: "Home is not isolated") }
             DispatchQueue.global().asyncAfter(deadline: .now() + 90) {
@@ -200,7 +200,7 @@ private struct MobileCheckFailure: Error { let reason: String }
             try vectors()
             try await run(home)
             try await liveBridge(home.appendingPathComponent("live"))
-            #if canImport(JarvisMobileCore)
+            #if canImport(OddotMobileCore)
             try await phoneCore(home.appendingPathComponent("core"))
             #endif
             try await relayLoopback(home.appendingPathComponent("relay"))
@@ -410,7 +410,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         _ = try await phone.request("memory.organize", ["action": "pin", "ids": [id]], opID: UUID().uuidString)
         try check(backend.memories[0].pinned, "memory organization")
         let ts = Int64(Date().timeIntervalSince1970 * 1000), sid = phone.cipher!.sid
-        let message = Data(("jarvis-private-v1:" + sid + ":").utf8) + MobileCrypto.be(UInt64(ts))
+        let message = Data(("oddot-private-v1:" + sid + ":").utf8) + MobileCrypto.be(UInt64(ts))
         let signature = try MobileCrypto.encode(phone.identity.signature(for: message))
         let unlock: MobileJSON = ["biometric_attestation_ts": ts, "challenge_sig": signature]
         let denied = try await phone.request("memory.unlock_private", unlock)
@@ -480,7 +480,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         try check(finished == [phone.id], "submitted Codex turn finishes after hangup and notifies once")
     }
 
-    #if canImport(JarvisMobileCore)
+    #if canImport(OddotMobileCore)
     private static func phoneCore(_ root: URL) async throws {
         let backend = MobileTestBackend()
         backend.desk.todos = [JournalTodo(text: "From the Mac", finished: Date())]
@@ -493,18 +493,18 @@ private struct MobileCheckFailure: Error { let reason: String }
         defer { gateway.stop() }
         try gateway.store.setEnabled(true)
         try await wait { gateway.port != nil }
-        let qr = try gateway.store.pairing(lan: gateway.lanURL, name: "Jarvis + Mac")
-        let invitation = try JarvisMobileCore.PairingURI(qr.link)
+        let qr = try gateway.store.pairing(lan: gateway.lanURL, name: "Oddot + Mac")
+        let invitation = try OddotMobileCore.PairingURI(qr.link)
         let id = UUID().uuidString
-        let client = JarvisMobileCore.RelayTransportClient(pairing: invitation, identity: .init(), deviceID: id, autoReconnect: false)
+        let client = OddotMobileCore.RelayTransportClient(pairing: invitation, identity: .init(), deviceID: id, autoReconnect: false)
         try await client.connect()
-        let engine = JarvisMobileCore.SyncOutboxEngine(transport: client)
+        let engine = OddotMobileCore.SyncOutboxEngine(transport: client)
         try await engine.rehydrate()
         try check(engine.snapshot.todos.first?.isFinished == true && engine.snapshot.memories.count == 1 &&
                   engine.snapshot.maxMobileAccess == .readOnly, "real iOS Core handshake and typed Mac snapshot")
         try check(engine.snapshot.memories.first?.peopleGroup == .family, "iOS Core reads the Mac family group")
         let history = try await client.request(op: "chat.get", body: ["chat_id": .string(chat.id.uuidString)])
-        let thread = try JarvisMobileCore.JSONValue.object(history.body).decode(JarvisMobileCore.MobileChat.self)
+        let thread = try OddotMobileCore.JSONValue.object(history.body).decode(OddotMobileCore.MobileChat.self)
         try check(thread.entries.first?.tools == nil && thread.entries.last?.tools == tools, "iOS Core decodes tools on the correct chat entry")
         try engine.enqueue(op: "todo.create", body: ["text": .string("From the phone")])
         try await engine.drain()
@@ -525,11 +525,11 @@ private struct MobileCheckFailure: Error { let reason: String }
     #endif
 
     private static func liveBridge(_ root: URL) async throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         app.assistantLibrary = memory
         var executed = 0, actual: WorkAccess?
-        let defaults = UserDefaults(suiteName: "local.jarvis.check." + UUID().uuidString)!
+        let defaults = UserDefaults(suiteName: "local.oddot.check." + UUID().uuidString)!
         let work = WorkSession(defaults: defaults) { _, _, _, access, _ in
             executed += 1
             actual = access
@@ -547,10 +547,10 @@ private struct MobileCheckFailure: Error { let reason: String }
         let todo = try await rpc("todo.create", ["text": "Initial"])
         guard var local = app.desk.todos.first else { throw MobileError.not_found }
         local.priority = true
-        try check(app.persist(local), "live JarvisStore saved a concurrent Mac edit")
+        try check(app.persist(local), "live OddotStore saved a concurrent Mac edit")
         let merged = try await rpc("todo.update", ["todo_id": local.id.uuidString, "patch": ["text": "Merged"]], base: todo.mobileInt("rev") ?? 0)
         try check(merged.mobileInt("rev") == 3 && app.desk.todos.first?.priority == true && app.desk.todos.first?.text == "Merged",
-                  "live JarvisStore changes participate in field-level merge")
+                  "live OddotStore changes participate in field-level merge")
         _ = try await rpc("memory.create", ["category": "knowledge", "title": "A", "body": "Initial"])
         guard var row = memory.records.first else { throw MobileError.not_found }
         row.body = "Local writer"
@@ -620,15 +620,15 @@ private struct MobileCheckFailure: Error { let reason: String }
         defer { WorkTabs.shared.other.removeAll { $0 === child } }
         try await wait { !child.active }
         try check(executed == 1 && actual == .workspace && child.lines.last?.text == "Completed in isolated executor" &&
-            defaults.string(forKey: "jarvis.work.access.codex") == nil, "native WorkSession executes once at the authorized level, Mac defaults untouched")
+            defaults.string(forKey: "oddot.work.access.codex") == nil, "native WorkSession executes once at the authorized level, Mac defaults untouched")
         _ = try await rpc("todo.delete", ["todo_id": local.id.uuidString], base: 3)
         try check(app.desk.todos.isEmpty && !app.storageProblem, "live native deletion persisted")
     }
 
     private static func relayLoopback(_ root: URL) async throws {
         // This optional integration path is enabled by the script when the sibling Node target is installed.
-        guard let node = ProcessInfo.processInfo.environment["JARVIS_MOBILE_TEST_NODE"],
-              let server = ProcessInfo.processInfo.environment["JARVIS_MOBILE_TEST_RELAY"] else { return }
+        guard let node = ProcessInfo.processInfo.environment["ODDOT_MOBILE_TEST_NODE"],
+              let server = ProcessInfo.processInfo.environment["ODDOT_MOBILE_TEST_RELAY"] else { return }
         let service = Process(), portPipe = Pipe()
         service.executableURL = URL(fileURLWithPath: node)
         service.arguments = ["--input-type=module", "-e", """
@@ -694,7 +694,7 @@ private struct MobileCheckFailure: Error { let reason: String }
             relay.headers.contains("Bearer " + token), "real authenticated HTTP POST to mock relay")
         try check(relay.raw.range(of: Data(canary.utf8)) == nil && relay.body.range(of: Data(token.utf8)) == nil &&
             Set(wire.keys) == Set(["rid", "device_id", "enc", "fallback_title", "fallback_body", "sandbox"]) &&
-            wire.mobileString("fallback_title") == "Jarvis", "zero plaintext canaries and strict push field allowlist")
+            wire.mobileString("fallback_title") == "Oddot", "zero plaintext canaries and strict push field allowlist")
         let key = try MobileCrypto.pushKey(MobileCrypto.agree(phone.key, invite.macPK), macIK: invite.macIK, clientIK: phone.ik)
         let enc = wire.mobileString("enc") ?? ""
         try check(try MobileEncryptedPush.decrypt(enc, deviceID: phone.id, pushKey: key) == message &&

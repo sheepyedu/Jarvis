@@ -1,23 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/..
-: "${JARVIS_DSH_TEST_MODEL:?Opt-in: set JARVIS_DSH_TEST_MODEL to provider/model from your configured DSH ACP profile}"
+: "${ODDOT_DSH_TEST_MODEL:?Opt-in: set ODDOT_DSH_TEST_MODEL to provider/model from your configured DSH ACP profile}"
 umask 077
 export DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
-dir="$(mktemp -d "${TMPDIR:-/tmp}/JarvisDSHChecks.XXXXXXXX")"
+dir="$(mktemp -d "${TMPDIR:-/tmp}/OddotDSHChecks.XXXXXXXX")"
 probe=''
 cleanup() {
-  if [[ "$probe" == JarvisDSHChecks-* ]]; then /usr/bin/defaults delete "$probe" 2>/dev/null || true; fi
+  if [[ "$probe" == OddotDSHChecks-* ]]; then /usr/bin/defaults delete "$probe" 2>/dev/null || true; fi
   rm -rf "$dir"
 }
 trap cleanup EXIT
 mkdir -p "$dir/src"
-cp Jarvis/*.swift Tools/DSHChecks.swift "$dir/src/"
-sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$dir/src/JarvisApp.swift"
+cp Oddot/*.swift Tools/DSHChecks.swift "$dir/src/"
+sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift > "$dir/src/OddotApp.swift"
 zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
 [[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_WORK_TEST -D JARVIS_ZSTD -whole-module-optimization -Onone -num-threads 4 -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/src/"*.swift "$zstd" -o "$dir/check"
-if [[ -n "${JARVIS_DSH_COPY:-}" ]]; then cp "$dir/check" "$JARVIS_DSH_COPY"; fi
+xcrun swiftc -parse-as-library -D ODDOT_MEMORY_TEST -D ODDOT_WORK_TEST -D ODDOT_ZSTD -whole-module-optimization -Onone -num-threads 4 -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/src/"*.swift "$zstd" -o "$dir/check"
+if [[ -n "${ODDOT_DSH_COPY:-}" ]]; then cp "$dir/check" "$ODDOT_DSH_COPY"; fi
 export DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 if [[ ${1:-all} == all ]]; then
   set -- errors catalog invalid chat limited steer desktop timer goal cancel
@@ -32,9 +32,9 @@ for sample in "$@"; do
   touch "$run/project/connectors/CONNECTORS.md"
   # cfprefsd can share a process-name domain across temporary home directories.
   # Give each test an independent, disposable preference domain as well.
-  probe="JarvisDSHChecks-$(/usr/bin/uuidgen)"
+  probe="OddotDSHChecks-$(/usr/bin/uuidgen)"
   ln "$dir/check" "$run/$probe"
-  HOME="$run/home" CFFIXED_USER_HOME="$run/home" JARVIS_PROJECT_ROOT="$run/project" NSUnbufferedIO=YES "$run/$probe" "$sample"
+  HOME="$run/home" CFFIXED_USER_HOME="$run/home" ODDOT_PROJECT_ROOT="$run/project" NSUnbufferedIO=YES "$run/$probe" "$sample"
   /usr/bin/defaults delete "$probe" 2>/dev/null || true
   probe=''
 done

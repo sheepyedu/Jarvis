@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis_connectors import just_press_record as audio
-from jarvis_connectors.just_press_record.listener import parse
+from oddot_connectors import just_press_record as audio
+from oddot_connectors.just_press_record.listener import parse
 
 
 @pytest.fixture
@@ -243,7 +243,7 @@ def test_gate_and_readonly_memory(dirs):
     )
     lookup = lambda term: audio.memory_hints(home, term)
     assert lookup("Astra") == [{"title": "Project Astra", "hint": "spelling hint"}]
-    from jarvis_connectors.just_press_record.listener import tool_result
+    from oddot_connectors.just_press_record.listener import tool_result
 
     args = {"threadId": "t", "tool": "memory_lookup", "arguments": {"query": "Astra"}}
     assert tool_result(args, lookup, "t")["success"]
@@ -388,8 +388,8 @@ def test_outbox_recovers_without_sending_audio_twice(dirs):
 
 
 def test_unapproved_host_and_malformed_requests(dirs):
-    from jarvis_connectors.just_press_record.listener import tool_result
-    from jarvis_connectors.just_press_record.memory import RecordingMemory
+    from oddot_connectors.just_press_record.listener import tool_result
+    from oddot_connectors.just_press_record.memory import RecordingMemory
 
     home, source = dirs
     memory_binding(home, source)
@@ -437,7 +437,7 @@ def test_expired_grant_does_not_flush_old_queue(dirs):
 
 
 def test_app_server_wire_protocol_for_memory_grant(dirs, monkeypatch):
-    from jarvis_connectors.just_press_record import listener
+    from oddot_connectors.just_press_record import listener
 
     home, source = dirs
     memory_binding(home, source)

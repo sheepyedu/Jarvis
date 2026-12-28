@@ -6,19 +6,19 @@ from Tools.connector_human import PAGES, render
 
 OUT = Path(__file__).parent / "Resources/Guides"
 LOCAL = {"browser", "messages", "whatsapp", "usage"}
-HELPER = "`~/Applications/Jarvis.app`"
+HELPER = "`~/Applications/Oddot.app`"
 
 LOCAL_GRANT = (
     f"从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 {HELPER} "
-    "开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。"
+    "开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Oddot 主程序。"
     f"|Select this source in Connectors. Test access first. If macOS denies it, verify {HELPER}, "
-    "grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. "
+    "grant only Oddot Full Disk Access under System Settings → Privacy & Security, then retry. "
     "All four sources share this application."
 )
 BACKGROUND = "后台更新可选，开启前确认范围。|Background refresh is optional. Confirm the scope first."
 SETUP = (
-    "所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。"
-    "|Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path."
+    "所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。"
+    "|Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path."
 )
 VERIFY = {
     "browser": (
@@ -95,7 +95,7 @@ def guide(
     directory.mkdir(parents=True, exist_ok=True)
 
     def cli(cmd):
-        return '"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli ' + cmd
+        return '"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli ' + cmd
 
     steps = "\n".join(cli(s) for s in commands.split("|"))
     check = cli(check)
@@ -124,7 +124,7 @@ def guide(
         action = "\n\n".join(f"{n}. {t(step)}" for n, step in enumerate(PAGES[key][1], 1))
         if key=="github":
             grant=t("令牌或 gh 需获准读取目标仓库的元数据、内容、议题、拉取请求及相关讨论。私有仓库可能需要组织批准。|The token or gh needs read access to metadata, contents, issues, pull requests and relevant discussions. Private access may need approval.")
-        if key=="calendar": grant+="\n\n"+t("授权对象为 `~/Applications/Jarvis.app`。|Grant access to `~/Applications/Jarvis.app`.")
+        if key=="calendar": grant+="\n\n"+t("授权对象为 `~/Applications/Oddot.app`。|Grant access to `~/Applications/Oddot.app`.")
         note = "\n\n" + t(agent_note) if agent_note else ""
         if key in LOCAL:
             note += "\n\n" + t(
@@ -218,7 +218,7 @@ def guide(
 
 
 guide(
-    "jarvis",
+    "oddot",
     "同步与权限|Sync & permissions",
     "每个来源可单独连接。只需配置想用的服务，有需要时再开启后台同步。"
     "|Connect only the sources you want. Background sync is optional.",
@@ -232,19 +232,19 @@ guide(
     f"|Check that local data exists and test access. If macOS denies access, go to System Settings → Privacy & Security → Full Disk Access. "
     f"Click +, press ⌘⇧G and enter {HELPER}. Verify the app and enable only this helper. Relaunch if prompted and check again. "
     "This grant is broader than the selected data. Do not grant it to Terminal or a general Python interpreter.\n\nCalendar Full Access is separate.",
-    "每个来源分别选择范围、控制是否用于 Jarvis。停用全部来源时，可在系统设置撤销助手权限。"
+    "每个来源分别选择范围、控制是否用于 Oddot。停用全部来源时，可在系统设置撤销助手权限。"
     "确认旧读取器已停用后再单独撤销其授权。"
-    "|Each source has its own scope and Use in Jarvis setting. Once you stop using all sources, you can revoke the helper’s permission in System Settings. "
+    "|Each source has its own scope and Use in Oddot setting. Once you stop using all sources, you can revoke the helper’s permission in System Settings. "
     "Revoke legacy grants separately after retiring the old readers.",
-    "jarvis status|jarvis self-check",
-    "jarvis status",
-    "docs/JARVIS.md",
+    "oddot status|oddot self-check",
+    "oddot status",
+    "docs/ODDOT.md",
     agent_note=(
-        "无需构建。先按来源指南验证手动读取。用户选择后台后，按完整范围配置 `jarvis deploy`，每项重复 `--include`，"
-        "取值为 messages、whatsapp、browser、usage、calendar、feishu、github、codex、orca、claude、antigravity。用 `jarvis pause` 暂停整个统一后台。"
+        "无需构建。先按来源指南验证手动读取。用户选择后台后，按完整范围配置 `oddot deploy`，每项重复 `--include`，"
+        "取值为 messages、whatsapp、browser、usage、calendar、feishu、github、codex、orca、claude、antigravity。用 `oddot pause` 暂停整个统一后台。"
         "|No manual build required. Verify manual reads with each source guide. For an approved schedule, pass the entire selection to "
-        "`jarvis deploy`, repeating `--include` for each selected source (messages, whatsapp, browser, usage, calendar, feishu, github, codex, orca, claude, antigravity). "
-        "`jarvis pause` pauses the shared job."
+        "`oddot deploy`, repeating `--include` for each selected source (messages, whatsapp, browser, usage, calendar, feishu, github, codex, orca, claude, antigravity). "
+        "`oddot pause` pauses the shared job."
     ),
     verify=(
         "分别核对来源的最近成功时间和读取范围。助手已安装或计划已登记，仍需确认每一项实际读到了数据或返回了有效的空结果。"
@@ -262,9 +262,9 @@ guide(
     "|Read access to selected local history stores. Check each browser separately. No extra grant if readable, no credentials or extension.",
     "首次导入可包含浏览器同步的其他设备历史。移出配置或扩大排除范围会清除对应缓存。不读取密码或 Cookie。"
     "|History can include visits synced from other devices. Removing a profile or expanding exclusions removes matching cached visits. Passwords and cookies are excluded.",
-    'jarvis browser discover|jarvis browser probe --profile "PROFILE"|jarvis browser bind --include "PROFILE"|jarvis browser sync',
-    "jarvis browser status",
-    "jarvis_connectors/browser/ONBOARDING.md",
+    'oddot browser discover|oddot browser probe --profile "PROFILE"|oddot browser bind --include "PROFILE"|oddot browser sync',
+    "oddot browser status",
+    "oddot_connectors/browser/ONBOARDING.md",
     agent_note=(
         "PROFILE 使用 discover 返回的完整标识，保留引号以兼容空格。逐个 probe 后再一次性 bind 全部选择，核对排除域名。找不到所需配置时不要改选其他配置。"
         "|Use each exact ID from discover as PROFILE. Keep quotes for spaces. Probe each profile, then bind the full selection with all exclusions at once. Do not substitute another profile if a selected one is missing."
@@ -281,8 +281,8 @@ for key, title, about, how, permissions in [
             "|Use Linked Devices in WhatsApp on your phone to scan the QR code in the official Mac client. Wait for chats to appear. Test access, then preview and select chats and exclusions before syncing."
         ),
         (
-            "需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，Jarvis 无需二维码、验证码或备份密钥。"
-            "|Local access to WhatsApp chat storage. Link the device in WhatsApp. Jarvis needs no QR code, verification code or backup key."
+            "需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，Oddot 无需二维码、验证码或备份密钥。"
+            "|Local access to WhatsApp chat storage. Link the device in WhatsApp. Oddot needs no QR code, verification code or backup key."
         ),
     ),
     (
@@ -307,9 +307,9 @@ for key, title, about, how, permissions in [
         permissions,
         "「全选结果」只选当前匹配项。旧版动态全选会包含新增会话，保存固定清单后停止自动扩展。缩小范围可能移除旧缓存。敏感信息过滤可能漏判。"
         "|Select results includes current matches. Saving a fixed list replaces any legacy automatic inclusion of future chats. Narrowing scope may remove cached messages. Sensitive text filters can miss content.",
-        f"jarvis {key} probe|jarvis {key} discover|jarvis {key} bind --include CHAT_ID|jarvis {key} sync",
-        f"jarvis {key} status",
-        f"jarvis_connectors/{key}/ONBOARDING.md",
+        f"oddot {key} probe|oddot {key} discover|oddot {key} bind --include CHAT_ID|oddot {key} sync",
+        f"oddot {key} status",
+        f"oddot_connectors/{key}/ONBOARDING.md",
     )
 
 guide(
@@ -322,9 +322,9 @@ guide(
     "|History requires access to local system activity records. A one-off current-app query needs no history access. No Screen Recording, Accessibility or account is required.",
     "历史可能不完整。不采集键盘输入、剪贴板、屏幕图像或窗口标题。"
     "|History can be incomplete. No keystrokes, clipboard data, screen images or window titles.",
-    "jarvis usage probe|jarvis usage sync",
-    "jarvis usage status",
-    "jarvis_connectors/mac/USAGE.md",
+    "oddot usage probe|oddot usage sync",
+    "oddot usage status",
+    "oddot_connectors/mac/USAGE.md",
     agent_note=(
         "只查现在时用 `usage now`，跳过历史库检查。历史同步用 --exclude 重复指定完整的应用 Bundle ID 排除列表。自选 --start、--end 不会成为下次默认窗口。"
         "|For current use only, run `usage now` and skip the history check. Repeat --exclude for the complete set of excluded bundle IDs. Custom --start and --end do not change the next default window."
@@ -337,16 +337,16 @@ guide(
     "读取 Apple 日历的日程、时间和地点。|Read titles, times and locations from Apple Calendar.",
     "先在 Mac 日历中确认目标账号已同步。授权后核对日历 ID 和日期范围，选择后同步。"
     "|Confirm the account is synced to Calendar on this Mac. Authorize access, then select calendar IDs and the date range to sync.",
-    "在「系统设置 → 隐私与安全性 → 日历」允许 Jarvis「完全访问」。仅添加权限不能读取日程。无需完全磁盘访问权限或 Apple 密码。"
-    "|In System Settings → Privacy & Security → Calendars, grant Jarvis Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.",
+    "在「系统设置 → 隐私与安全性 → 日历」允许 Oddot「完全访问」。仅添加权限不能读取日程。无需完全磁盘访问权限或 Apple 密码。"
+    "|In System Settings → Privacy & Security → Calendars, grant Oddot Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.",
     "系统授权含写入能力，连接器只读。首次未限定时包含所有可见日历，默认日期为今天前后各 30 天。日程不能证明出席。"
     "|The system grant includes writing. The connector only reads. First sync covers all visible calendars unless limited, defaulting to today plus 30 days on either side. Events do not prove attendance.",
     "calendar authorize|calendar probe|calendar list|calendar sync --include CALENDAR_ID",
     "calendar status",
-    "jarvis_connectors/mac/CALENDAR.md",
+    "oddot_connectors/mac/CALENDAR.md",
     agent_note=(
-        "首次授权由 Jarvis.app 发起。核对列表后用 --include 逐项传入所选日历 ID。默认快照可以从桌面刷新。"
-        "|Jarvis requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app."
+        "首次授权由 Oddot.app 发起。核对列表后用 --include 逐项传入所选日历 ID。默认快照可以从桌面刷新。"
+        "|Oddot requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app."
     ),
 )
 
@@ -355,17 +355,17 @@ guide(
     "飞书|Feishu",
     "整理选定组织的单聊、群聊和消息时间。|Read selected direct and group messages with timestamps.",
     "使用应用中的浏览器授权，填入自建应用的 App ID 与 App Secret，完成授权后读取会话并选择范围。已有 CLI 和临时令牌为备选。"
-    "|Use Browser OAuth in Jarvis with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.",
+    "|Use Browser OAuth in Oddot with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.",
     "授权目标飞书应用读取会话、单聊和群聊消息、群成员与基础用户信息。核对身份与离线续期项。组织可能要求管理员审批。无需发信、编辑或管理群聊。"
     "|Allow the selected Feishu app to read chats, direct and group messages, members and basic user details. Check identity and offline renewal grants. The organization may require approval. No sending, editing or chat administration.",
     "飞书授权可能比所选会话更宽。只同步当前账号可见且选中的会话。更换组织须重新核对身份。"
     "|Platform access can cover more than the selected chats. Sync only selected conversations visible to the account. Verify identity again after changing organizations.",
     "feishu discover|feishu bind --include CHAT_ID|feishu sync",
     "feishu status",
-    "jarvis_connectors/feishu/ONBOARDING.md",
+    "oddot_connectors/feishu/ONBOARDING.md",
     agent_note=(
         "请用户本人完成授权。登录后逐一核对会话，重复 --include 传入完整范围。首次同步读取所选会话的可见历史。授权失效时回到浏览器重新授权。"
-        "|Have the user authorize in Jarvis. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires."
+        "|Have the user authorize in Oddot. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires."
     ),
 )
 
@@ -373,13 +373,13 @@ guide(
     "github",
     "GitHub|GitHub",
     "关联仓库提交说明、拉取请求、议题、评审和发布。|Link commit messages, pull requests, issues, reviews and releases.",
-    "请用户在 Jarvis 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。"
-    "|Use an access token in Jarvis and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.",
+    "请用户在 Oddot 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。"
+    "|Use an access token in Oddot and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.",
     "只读仓库元数据、内容、议题、拉取请求与相关讨论。|Read metadata, contents, issues, pull requests and relevant discussions.",
     "不下载源码或补丁，不回写仓库。|No source or patches are downloaded. Repositories are read only.",
     "github probe|github discover|github bind --include OWNER/REPO|github sync",
     "github status",
-    "jarvis_connectors/github/ONBOARDING.md",
+    "oddot_connectors/github/ONBOARDING.md",
     agent_note=(
         "用 probe 核对账号。需要凭据时请用户在应用里输入令牌。用 discover 返回的完整仓库名，重复 --include 指定所有选中的仓库。"
         "|Verify the account with probe. If needed, have the user enter a token in the app. Repeat --include for each selected full name from discover."
@@ -396,7 +396,7 @@ guide(
     "解析归档中的帖子、回复、点赞和书签，实际范围以归档内容为准。|Imports posts, replies, likes and bookmarks included in the archive.",
     "x status",
     "x status",
-    "jarvis_connectors/x/ONBOARDING.md",
+    "oddot_connectors/x/ONBOARDING.md",
     agent_note=(
         "更新时请用户下载新 ZIP 并重新导入。更换类别不会自动清除此前导入的记录。"
         "|To refresh, have the user download and import a new ZIP. Changing categories does not erase earlier imports."
@@ -419,7 +419,7 @@ guide(
     "|The default index includes archived and child threads. Project filters affect display. Text is read on demand. Scheduled refresh is local only.",
     "codex probe|codex sync",
     "codex status",
-    "jarvis_connectors/codex/ONBOARDING.md",
+    "oddot_connectors/codex/ONBOARDING.md",
     agent_note=(
         "下面的命令只读取本机。仅在明确要求远程时给每条命令加 --host SSH_ALIAS，第一次先 probe。未提供别名时不要猜测目标主机。"
         "|The examples are local. For explicit remote access add --host SSH_ALIAS to every command and run probe first. Never guess a remote host."
@@ -465,7 +465,7 @@ for key, title, about, how in [
         "|Only this source’s references are refreshed. Some entries may only have metadata.",
         f"{key} probe|{key} sync",
         f"{key} status",
-        f"jarvis_connectors/local_agents/{key.upper()}.md",
+        f"oddot_connectors/local_agents/{key.upper()}.md",
     )
 
 guide(
@@ -491,8 +491,8 @@ guide(
     "gmail",
     "Gmail|Gmail",
     "读取 Gmail 邮件快照。|Read a bounded Gmail snapshot.",
-    "通过 Jarvis 完成一种授权即可。使用应用专用密码时跳过 OAuth 登录。"
-    "|Choose one sign-in method in Jarvis. Skip OAuth when using an app password.",
+    "通过 Oddot 完成一种授权即可。使用应用专用密码时跳过 OAuth 登录。"
+    "|Choose one sign-in method in Oddot. Skip OAuth when using an app password.",
     "应用专用密码用于 TLS IMAP 收件箱读取。OAuth 仅请求 `gmail.readonly`。凭据由本机钥匙串保管。"
     "|App passwords are used over TLS IMAP for the inbox. OAuth requests `gmail.readonly`. Credentials are saved in Keychain.",
     "OAuth 授权范围大于收件箱。请核对账号和同步数量。|OAuth covers more than the inbox. Verify the account and record count.",
@@ -500,8 +500,8 @@ guide(
     "status",
     "docs/onboarding/gmail.md",
     agent_note=(
-        "没有应用专用密码入口时，请用户在 Jarvis 里选择 Google 桌面客户端 JSON 并在浏览器中授权。密码与授权均在 Jarvis 应用内完成，请勿通过命令行参数传递。"
-        "|If app passwords are unavailable, select a Google desktop client JSON in Jarvis and authorize in the browser. Handle credentials inside Jarvis rather than passing them on the command line."
+        "没有应用专用密码入口时，请用户在 Oddot 里选择 Google 桌面客户端 JSON 并在浏览器中授权。密码与授权均在 Oddot 应用内完成，请勿通过命令行参数传递。"
+        "|If app passwords are unavailable, select a Google desktop client JSON in Oddot and authorize in the browser. Handle credentials inside Oddot rather than passing them on the command line."
     ),
 )
 
@@ -530,8 +530,8 @@ guide(
     "eml",
     "本地邮件|Mail Files",
     "将选定邮件文件导入本地快照。|Import selected mail files into a local snapshot.",
-    "从邮件客户端导出 .eml 文件，在 Jarvis 选择文件并确认。桌面首次只导入所选的一封。"
-    "|Export a .eml file in your mail client. Choose the file in Jarvis and confirm. Desktop import initially reads one message.",
+    "从邮件客户端导出 .eml 文件，在 Oddot 选择文件并确认。桌面首次只导入所选的一封。"
+    "|Export a .eml file in your mail client. Choose the file in Oddot and confirm. Desktop import initially reads one message.",
     "只允许读取选定文件。命令行另可选择目录并限制数量。无需邮箱账号、网络授权或完全磁盘访问权限。"
     "|Allow access only to the selected file. The CLI also accepts a directory and count limit. No mailbox login, network grant or Full Disk Access is needed.",
     "解析包含附件字节，仅保留附件名。默认配置绑定同一路径，切换文件请在命令行使用新配置。原始邮件保持不变。"
@@ -555,7 +555,7 @@ guide(
     "|Chat text sync is opt-in. The timestamp combines local and cloud reads. No meetings are joined.",
     "zoom probe --local|zoom sync --local|zoom login --client-id CLIENT_ID|zoom probe --days 7|zoom sync --days 7",
     "zoom status",
-    "jarvis_connectors/zoom/ONBOARDING.md",
+    "oddot_connectors/zoom/ONBOARDING.md",
     agent_note=(
         "本地默认查 ~/Documents/Zoom，按需为 probe、sync 同时加 --folder、--usage 或 --calendar。仅使用本地时跳过所有云端命令。"
         "云端应用须配置 PKCE 和 http://127.0.0.1:56329/zoom/callback。云端仅接受 1–30 天，登录后按同一范围执行 probe 和 sync，用户确认后才加 --chat。"
@@ -576,7 +576,7 @@ guide(
     "|Personal accounts use local data. Recordings and foreground activity do not prove attendance. Review duplicate or missing names.",
     'tencent-meeting probe|tencent-meeting sync|tencent-meeting probe --report "FILE.xlsx"|tencent-meeting sync --report "FILE.xlsx"',
     "tencent-meeting status",
-    "jarvis_connectors/tencent_meeting/ONBOARDING.md",
+    "oddot_connectors/tencent_meeting/ONBOARDING.md",
     agent_note=(
         "默认检查 ~/Documents/TencentMeeting。自选目录用 --folder，须在 probe、sync 中保持一致。仅选报表时跳过前两条命令，按提示输入本人在报表中的准确姓名。报表模式用 --report，不能与目录、日历或应用使用参数混用。"
         "|The default is ~/Documents/TencentMeeting. Repeat --folder on probe and sync for a custom folder. For reports only, skip the first two commands and enter the exact display name at the prompts. Use --report separately from folder, calendar and usage options."
@@ -584,15 +584,15 @@ guide(
 )
 
 guide(
-    "jarvis-pulse", "Jarvis Pulse|Jarvis Pulse",
-    "从 Apple Watch 独立端 Jarvis Pulse 的 iCloud 容器同步已过滤噪音的人声交流片段与双向待办，通过 Astra 6.3 原生听取并按精确交流时间线加入整理。|Sync on-watch speech-filtered dialogue clips and 2-way to-dos from Jarvis Pulse via iCloud Drive, transcribe natively with Astra 6.3, and restore exact wall-clock timelines in Dreaming.",
+    "oddot-pulse", "Oddot Pulse|Oddot Pulse",
+    "从 Apple Watch 独立端 Oddot Pulse 的 iCloud 容器同步已过滤噪音的人声交流片段与双向待办，通过 Astra 6.3 原生听取并按精确交流时间线加入整理。|Sync on-watch speech-filtered dialogue clips and 2-way to-dos from Oddot Pulse via iCloud Drive, transcribe natively with Astra 6.3, and restore exact wall-clock timelines in Dreaming.",
     "打开连接器。|Open the connector.",
-    "需允许读取 Jarvis Pulse 的 iCloud Drive 共享目录，并同意以本人的 Codex 账号向 Astra 6.3 发送人声片段与衔接文字，可能消耗额度。手表待办同步默认不含私密待办，无需提供 Apple 密码。|Allow access to the Jarvis Pulse iCloud Drive folder and sending kept dialogue clips to Astra 6.3 via your Codex account. Usage may apply. Watch to-do sync excludes private items by default and never asks for your Apple password.",
-    "手表端自动过滤环境噪音、商场喧哗与背景媒体，按完整交流过程封存时间命名片段及精确时间线 sidecar。默认每 20 分钟检查，关闭「用于 Jarvis」可停止后续发送，原件、逐字稿与记忆会保留。|On-watch filtering removes ambient noise, mall babble and background media, storing complete time-named dialogue clips with exact timeline sidecars. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads while keeping local originals, transcripts and memories.",
-    "jarvis-pulse probe|jarvis-pulse connect --confirm-audio|jarvis-pulse sync",
-    "jarvis-pulse status",
-    "jarvis_connectors/jarvis_pulse/ONBOARDING.md",
-    agent_note="仅在用户同意后绑定。完整记忆访问在 Jarvis 的 Jarvis Pulse 连接器面板中启用，通过应用专用通道操作，不要从命令行重置已有绑定。支持自动读取 .jarvis-audio.json 还原真实交流时间戳并统计端侧过滤省流比例。|Bind only after consent. Enable full memory access in the Jarvis Pulse connector panel. Use the app channel and do not reset an existing grant from the CLI. Automatically reads .jarvis-audio.json sidecars for exact wall-clock timestamps and noise-reduction statistics.",
+    "需允许读取 Oddot Pulse 的 iCloud Drive 共享目录，并同意以本人的 Codex 账号向 Astra 6.3 发送人声片段与衔接文字，可能消耗额度。手表待办同步默认不含私密待办，无需提供 Apple 密码。|Allow access to the Oddot Pulse iCloud Drive folder and sending kept dialogue clips to Astra 6.3 via your Codex account. Usage may apply. Watch to-do sync excludes private items by default and never asks for your Apple password.",
+    "手表端自动过滤环境噪音、商场喧哗与背景媒体，按完整交流过程封存时间命名片段及精确时间线 sidecar。默认每 20 分钟检查，关闭「用于 Oddot」可停止后续发送，原件、逐字稿与记忆会保留。|On-watch filtering removes ambient noise, mall babble and background media, storing complete time-named dialogue clips with exact timeline sidecars. Default checks run every 20 minutes. Disable Use in Oddot to stop new uploads while keeping local originals, transcripts and memories.",
+    "oddot-pulse probe|oddot-pulse connect --confirm-audio|oddot-pulse sync",
+    "oddot-pulse status",
+    "oddot_connectors/oddot_pulse/ONBOARDING.md",
+    agent_note="仅在用户同意后绑定。完整记忆访问在 Oddot 的 Oddot Pulse 连接器面板中启用，通过应用专用通道操作，不要从命令行重置已有绑定。支持自动读取 .oddot-audio.json 还原真实交流时间戳并统计端侧过滤省流比例。|Bind only after consent. Enable full memory access in the Oddot Pulse connector panel. Use the app channel and do not reset an existing grant from the CLI. Automatically reads .oddot-audio.json sidecars for exact wall-clock timestamps and noise-reduction statistics.",
     verify="核对完成数、等待数、跳过数、端侧省流统计和逐字稿。跳过的录音不计入成功。无可辨交流时可以为零句。|Check completed, waiting, incomplete, watch filter savings and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.",
 )
 
@@ -601,10 +601,10 @@ guide(
     "从 iCloud 归档录音，通过 Astra 6.3 原生听取对话，按录音时间加入整理。|Archive iCloud audio and send it to Astra 6.3 for native listening. Dreaming uses recording time.",
     "打开连接器。|Open the connector.",
     "需允许读取所选目录，并同意以本人的 Codex 账号向 Astra 6.3 发送音频和衔接文字，可能消耗额度。无需提供 Apple 密码或麦克风权限。|Allow folder access and sending audio and overlap context to Astra 6.3 via your Codex account. Usage may apply. No Apple password or microphone access.",
-    "完整授权下可独立查询所有记忆（含私密及冷冻项），向模型发送相关片段，核对逐字稿后新增或修改记忆，无需等待首次 Dreaming。旧授权保持原范围。默认每 20 分钟检查，关闭「用于 Jarvis」可停止后续发送。|Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads.",
+    "完整授权下可独立查询所有记忆（含私密及冷冻项），向模型发送相关片段，核对逐字稿后新增或修改记忆，无需等待首次 Dreaming。旧授权保持原范围。默认每 20 分钟检查，关闭「用于 Oddot」可停止后续发送。|Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in Oddot to stop new uploads.",
     "just-press-record probe|just-press-record connect --confirm-audio|just-press-record sync",
     "just-press-record status",
-    "jarvis_connectors/just_press_record/ONBOARDING.md",
-    agent_note="仅在用户同意后绑定。完整记忆访问在 Jarvis 的录音连接器中启用，通过应用专用通道操作，不要从命令行重置已有绑定。首段 10 分钟，按场景改用 15、8、4 分钟，重叠 60 秒。只用原生音频。|Bind only after consent. Enable full access in the recording connector. Use the app channel and do not reset an existing grant from the CLI. First clip 10 minutes, then 15, 8 or 4 by scene with 60 seconds overlap. Native audio only.",
+    "oddot_connectors/just_press_record/ONBOARDING.md",
+    agent_note="仅在用户同意后绑定。完整记忆访问在 Oddot 的录音连接器中启用，通过应用专用通道操作，不要从命令行重置已有绑定。首段 10 分钟，按场景改用 15、8、4 分钟，重叠 60 秒。只用原生音频。|Bind only after consent. Enable full access in the recording connector. Use the app channel and do not reset an existing grant from the CLI. First clip 10 minutes, then 15, 8 or 4 by scene with 60 seconds overlap. Native audio only.",
     verify="核对完成数、等待数、跳过数和逐字稿。跳过的录音不计入成功。无可辨交流时可以为零句。|Check completed, waiting, incomplete and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.",
 )

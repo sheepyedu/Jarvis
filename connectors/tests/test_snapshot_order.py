@@ -8,8 +8,8 @@ from unittest.mock import DEFAULT, Mock
 
 import pytest
 
-from jarvis_connectors.core import Item, Store, reason
-from jarvis_connectors.notion import Notion
+from oddot_connectors.core import Item, Store, reason
+from oddot_connectors.notion import Notion
 
 SOURCE = "notion:default"
 
@@ -30,7 +30,7 @@ def history(store):
 
 
 def test_notion_completed_retry_survives_edit(tmp_path, monkeypatch):
-    monkeypatch.setattr("jarvis_connectors.notion.time.sleep", lambda _: None)
+    monkeypatch.setattr("oddot_connectors.notion.time.sleep", lambda _: None)
     store = Store(tmp_path)
     provider = Notion("test")
 
@@ -79,7 +79,7 @@ def test_notion_prunes_hidden_or_missing_page(tmp_path, private):
 @pytest.mark.parametrize("pause_at", ["identity", "items", "failure"])
 def test_late_response_preserves_new_snapshot(tmp_path, monkeypatch, pause_at):
     # Neither wall time nor a provider's edit timestamp orders sync requests.
-    monkeypatch.setattr("jarvis_connectors.core.utc", lambda: "same second")
+    monkeypatch.setattr("oddot_connectors.core.utc", lambda: "same second")
     first, second = Store(tmp_path), Store(tmp_path)
     old = snapshot(Item("page", "2", "", "A"))
     ready, resume = Event(), Event()
@@ -142,7 +142,7 @@ def test_in_order_responses_keep_both_revisions(tmp_path):
 
 
 def test_cli_reports_superseded_sync(tmp_path, monkeypatch, capsys):
-    from jarvis_connectors import cli
+    from oddot_connectors import cli
 
     def fetch(limit, previous):
         Store(tmp_path).sync(SOURCE, snapshot(Item("page", "2", "", "B")))
@@ -152,7 +152,7 @@ def test_cli_reports_superseded_sync(tmp_path, monkeypatch, capsys):
     old.items.side_effect = fetch
     monkeypatch.setattr(cli, "connect", lambda *args: old)
     monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["jarvis-connect", "sync", "notion"])
+    monkeypatch.setattr(sys, "argv", ["oddot-connect", "sync", "notion"])
     assert cli.main() == 1
     assert json.loads(capsys.readouterr().err) == {"error": "sync_superseded"}
     store = Store(tmp_path)

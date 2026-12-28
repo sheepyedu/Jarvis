@@ -8,9 +8,9 @@ from contextlib import closing
 
 import pytest
 
-from jarvis_connectors.feishu import FeishuConnector, Problem, UserTokenHTTP
-from jarvis_connectors.feishu.sync import pages
-from jarvis_connectors.feishu.transport import route
+from oddot_connectors.feishu import FeishuConnector, Problem, UserTokenHTTP
+from oddot_connectors.feishu.sync import pages
+from oddot_connectors.feishu.transport import route
 
 
 class Fake:
@@ -227,8 +227,8 @@ def test_direct_transport_without_cli(tmp_path):
 
 
 def test_source_protocol(tmp_path):
-    from jarvis_connectors.core import Store
-    from jarvis_connectors.feishu_source import FeishuSource
+    from oddot_connectors.core import Store
+    from oddot_connectors.feishu_source import FeishuSource
 
     api = Fake()
     connector = FeishuConnector(tmp_path / "private", api)

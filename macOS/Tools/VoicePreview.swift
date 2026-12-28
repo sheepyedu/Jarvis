@@ -5,16 +5,16 @@ import SwiftUI
 @MainActor enum VoicePreview {
     static func render(at output: URL, home: URL) async throws {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: home.appendingPathComponent("preview/desktop"))
+        let app = OddotStore(dataFolder: home.appendingPathComponent("preview/desktop"))
         let memory = MemoryStore(folder: home.appendingPathComponent("preview/memory"))
-        let idle = JarvisStore(dataFolder: home.appendingPathComponent("idle/desktop"))
+        let idle = OddotStore(dataFolder: home.appendingPathComponent("idle/desktop"))
         for state in [app, idle] {
             state.english = false
             state.name = "小林"
             state.account = WorkAccount(signedIn: true)
             state.homeAccess = .memory
         }
-        func conversation(_ state: JarvisStore) -> some View {
+        func conversation(_ state: OddotStore) -> some View {
             Conversation().padding(.horizontal, 28).padding(.top, 66).padding(.bottom, 20)
                 .environmentObject(state)
         }

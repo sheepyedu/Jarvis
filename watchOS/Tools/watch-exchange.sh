@@ -15,7 +15,7 @@ xcrun simctl terminate "$d" "$app"
 data="$(xcrun simctl get_app_container "$d" "$app" data)"
 [[ "$data" == */"$d"/data/Containers/Data/Application/* ]]
 support="$data/Library/Application Support"
-todos="$support/JarvisWatchOfflineMirror/Documents/Todos"
+todos="$support/OddotWatchOfflineMirror/Documents/Todos"
 mkdir -p "$todos/actions"
 HOME="$2" CFFIXED_USER_HOME="$2" WATCH_EXCHANGE_ROOT="$exchange" "$1" &
 pid=$!
@@ -26,7 +26,7 @@ for i in {1..100}; do
 done
 id="$(cat "$exchange/ready")"
 cp "$exchange/initial.json" "$todos/snapshot-v1.json"
-xcrun simctl launch "$d" "$app" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN --check-complete "$id" --check-route jarvispulse://todos
+xcrun simctl launch "$d" "$app" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN --check-complete "$id" --check-route oddotpulse://todos
 python3 - "$todos/actions" "$id" "$exchange" <<'PY'
 import json, sys, time
 from pathlib import Path
@@ -48,8 +48,8 @@ trap - EXIT
 sleep 1
 xcrun simctl io "$d" screenshot "$out/pending.png"
 cp "$exchange/ack.json" "$todos/snapshot-v1.json"
-xcrun simctl launch --terminate-running-process "$d" "$app" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN --check-route jarviswatch://todos
-python3 - "$support/JarvisWatchSync" "$exchange" <<'PY'
+xcrun simctl launch --terminate-running-process "$d" "$app" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN --check-route oddotwatch://todos
+python3 - "$support/OddotWatchSync" "$exchange" <<'PY'
 import json, sys, time
 from pathlib import Path
 root, exchange = map(Path, sys.argv[1:])

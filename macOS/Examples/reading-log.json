@@ -1,5 +1,5 @@
 {
-  "format": "jarvis.connector.v1",
+  "format": "oddot.connector.v1",
   "id": "reading-log",
   "name": "阅读清单 · Reading list",
   "scope": "本地书摘 · Local notes",

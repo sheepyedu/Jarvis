@@ -11,7 +11,7 @@ import sherpa_onnx
 HERE = Path(__file__).resolve().parent.parent
 p = argparse.ArgumentParser()
 p.add_argument("--models", required=True, type=Path)
-p.add_argument("--script", type=Path, default=HERE/"Resources/JarvisVoice/local_voice.py")
+p.add_argument("--script", type=Path, default=HERE/"Resources/OddotVoice/local_voice.py")
 p.add_argument("--baseline", action="store_true")
 args = p.parse_args()
 spec = importlib.util.spec_from_file_location("voice", args.script)

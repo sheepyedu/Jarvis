@@ -16,12 +16,12 @@ def require(value, label):
 
 
 def test(workspace):
-    model = os.environ["JARVIS_DSH_TEST_MODEL"]
+    model = os.environ["ODDOT_DSH_TEST_MODEL"]
     if not model or "/" not in model or not model.isprintable():
         raise ValueError("Choose an explicit configured provider/model")
     root = Path(__file__).resolve().parent.parent
     python = root / ".build/Connector/python/bin/python3.12"
-    terminal = root / "Resources/JarvisDSH/terminal.py"
+    terminal = root / "Resources/OddotDSH/terminal.py"
     bundled = Path("DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh")
     cli = shutil.which("dsh") or next(
         str(base / bundled) for base in (Path("/Applications"), Path.home() / "Applications")
@@ -88,5 +88,5 @@ def test(workspace):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="JarvisDSHChecks-pty.") as folder:
+    with tempfile.TemporaryDirectory(prefix="OddotDSHChecks-pty.") as folder:
         test(folder)

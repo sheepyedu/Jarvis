@@ -14,7 +14,7 @@ WORLD_PRESET = "fresh"
 def prepare_world(ctx):
     # Consent must still be outstanding when SwiftUI first presents the sheet.
     # Keep fresh's default behavior unchanged for manual users and other tests.
-    ctx.env["JARVIS_SANDBOX_PERMS_JSON"] = json.dumps(
+    ctx.env["ODDOT_SANDBOX_PERMS_JSON"] = json.dumps(
         dict(ctx.meta["default_permissions"], notifications=False)
     )
     yield
@@ -44,7 +44,7 @@ def run(ctx) -> dict:
     else:
         ctx.metrics["ax_window_count"] = len(titles)
         ctx.check(
-            "AX found a titled Jarvis window for the launched PID",
+            "AX found a titled Oddot window for the launched PID",
             len(titles) > 0 and any(title.strip() for title in titles),
         )
 
@@ -74,7 +74,7 @@ def run(ctx) -> dict:
     )
     ctx.screenshot("02-authorized", surface="main")
 
-    destinations = [("jarvis", mode) for mode in ("chat", "todos", "review", "dream")]
+    destinations = [("oddot", mode) for mode in ("chat", "todos", "review", "dream")]
     destinations.extend((section, None) for section in ("work", "connectors", "memory"))
     for i, (section, mode) in enumerate(destinations, start=3):
         ctx.navigate(section, mode)
@@ -103,7 +103,7 @@ def run(ctx) -> dict:
                 "11-settings-closed", surface="main", different_from="10-settings"
             )
     for visible in (True, False):
-        ctx.navigate("jarvis", "chat", hudVisible=visible)
+        ctx.navigate("oddot", "chat", hudVisible=visible)
         ctx.check(
             "Show sandbox HUD" if visible else "Hide sandbox HUD",
             ctx.state()["hudVisible"] is visible,
@@ -116,7 +116,7 @@ def run(ctx) -> dict:
     else:
         ctx.check(
             "Permission changes used the headless virtual permission service",
-            ctx.env["JARVIS_SANDBOX_HEADLESS"] == "1"
+            ctx.env["ODDOT_SANDBOX_HEADLESS"] == "1"
             and state["permissions"] == granted,
         )
         ctx.metrics["native_tcc_prompt_count"] = "not exposed by app control"

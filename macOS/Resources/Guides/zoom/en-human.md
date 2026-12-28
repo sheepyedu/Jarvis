@@ -6,27 +6,27 @@ Review Zoom files on your Mac or connect your account for meetings you host. For
 
 1. In the Zoom desktop app, open recording settings and check the computer recording location. Wait for conversion and check Finder for the meeting chat, captions or recording files.
 
-2. In Jarvis, open Connectors → Zoom. Check the detected `~/Documents/Zoom` folder and file count. If correct, click Connect and sync and confirm.
+2. In Oddot, open Connectors → Zoom. Check the detected `~/Documents/Zoom` folder and file count. If correct, click Connect and sync and confirm.
 
 ![Review the recording folder](../../GuideImages/zoom/local.png)
 
-3. In Jarvis, if files are elsewhere, choose Set up → Recording folder → Change folder. Select the dedicated Zoom folder, click Sync this folder and confirm.
+3. In Oddot, if files are elsewhere, choose Set up → Recording folder → Change folder. Select the dedicated Zoom folder, click Sync this folder and confirm.
 
 4. On the Zoom App Marketplace, prepare the public client ID using the instructions below.
 
-5. In Jarvis, open Connectors → Zoom → Set up → Cloud. Paste the public client ID into Zoom OAuth Client ID and click Authorize in browser.
+5. In Oddot, open Connectors → Zoom → Set up → Cloud. Paste the public client ID into Zoom OAuth Client ID and click Authorize in browser.
 
 ![Choose the cloud date range](../../GuideImages/zoom/cloud.png)
 
-6. On the Zoom sign-in page, sign in, review the app and access requested and approve. When the browser returns to the local page, check the sign-in result in Jarvis.
+6. On the Zoom sign-in page, sign in, review the app and access requested and approve. When the browser returns to the local page, check the sign-in result in Oddot.
 
-7. In Jarvis, choose a range of 1 to 30 recent days. Select Include Team Chat if you also want chat history.
+7. In Oddot, choose a range of 1 to 30 recent days. Select Include Team Chat if you also want chat history.
 
-8. In Jarvis, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Jarvis can retrieve the saved sign-in from Keychain next time.
+8. In Oddot, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Oddot can retrieve the saved sign-in from Keychain next time.
 
 ## Permissions
 
-1. In the Mac file access dialog, for local files, check the folder and allow Jarvis to read it. The remaining steps are for the person configuring the cloud app.
+1. In the Mac file access dialog, for local files, check the folder and allow Oddot to read it. The remaining steps are for the person configuring the cloud app.
 
 2. On the Zoom App Marketplace, open Develop → Build App, create a General App and choose user-managed access. Ask your administrator to configure it if your account is restricted.
 
@@ -40,6 +40,6 @@ Local data can include exported meeting chat, captions and recording details. Cl
 
 ## Verification
 
-In Jarvis, Latest local or cloud sync shows the most recent success from either source. For sign-in errors, check the public client ID, redirect URL and organization approval.
+In Oddot, Latest local or cloud sync shows the most recent success from either source. For sign-in errors, check the public client ID, redirect URL and organization approval.
 
-In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
+In Oddot, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

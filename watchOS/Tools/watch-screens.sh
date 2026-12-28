@@ -4,10 +4,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 export DEVELOPER_DIR="$(bash macOS/Tools/developer-dir.sh)"
 out="$ROOT/output/interop72/watch"
-name=Jarvis-Watch-Dev72
+name=Oddot-Watch-Dev72
 type=com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-42mm
 if [[ "${WATCH_SIZE:-42}" == 40 ]]; then
-  name=Jarvis-Watch-Dev72-40mm
+  name=Oddot-Watch-Dev72-40mm
   type=com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm
   out="$out/40mm"
 fi
@@ -24,7 +24,7 @@ xcrun simctl bootstatus "$d" -b > "$out/boot.log"
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   SDK=watchsimulator CONFIGURATION=Debug bash watchOS/build.sh > "$out/build.log" 2>&1
 fi
-bundle="${DERIVED_DIR:-$ROOT/watchOS/.build/Derived}/Build/Products/Debug-watchsimulator/JarvisWatch.app"
+bundle="${DERIVED_DIR:-$ROOT/watchOS/.build/Derived}/Build/Products/Debug-watchsimulator/OddotWatch.app"
 app="$(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist")"
 xcrun simctl install "$d" "$bundle"
 printf '%s\n' "$app" > "$out/bundle-id.txt"

@@ -43,7 +43,7 @@ class Synthetic(BaseHTTPRequestHandler):
             return
         wire = self.rfile.read(int(self.headers["Content-Length"]))
         print("fixture request bytes", len(wire), flush=True)
-        token = re.findall(rb"(?:JVR-[a-fA-F0-9-]+|QA49-[A-Za-z0-9]+)", wire)
+        token = re.findall(rb"(?:ODT-[a-fA-F0-9-]+|QA49-[A-Za-z0-9]+)", wire)
         answer = "local fixture output" + ("\n" + token[-1].decode() if token else "")
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -105,9 +105,9 @@ class Synthetic(BaseHTTPRequestHandler):
 def prepare(listener, profile):
     def setup(env, project, fake):
         profile.update(env)
-        profile["JARVIS_WORK_FIXTURE"] = str(project.parent)
+        profile["ODDOT_WORK_FIXTURE"] = str(project.parent)
         shutil.copyfile(
-            Path(__file__).resolve().parents[1] / "Resources/JarvisID/runtime.py",
+            Path(__file__).resolve().parents[1] / "Resources/OddotID/runtime.py",
             project.parent / "runtime.py",
         )
         config = fake / ".codex"
@@ -142,7 +142,7 @@ def main():
 
             def via(*args):
                 reply = invoke(
-                    qa.APP, "--jarvis-id", "orca", *args, "--environment", "local"
+                    qa.APP, "--oddot-id", "orca", *args, "--environment", "local"
                 )
                 print(
                     args[:2],
@@ -330,7 +330,7 @@ def main():
             def inspect(command, attempt):
                 response = invoke(
                     qa.APP,
-                    "--jarvis-id",
+                    "--oddot-id",
                     "orca",
                     "orchestration",
                     command,
@@ -404,7 +404,7 @@ def main():
             def worker(op, *args):
                 result = invoke(
                     qa.APP,
-                    "--jarvis-id",
+                    "--oddot-id",
                     "orca",
                     "orchestration",
                     op,
@@ -522,7 +522,7 @@ def main():
             for cmd in ("deny", "approve"):
                 invalid = invoke(
                     qa.APP,
-                    "--jarvis-id",
+                    "--oddot-id",
                     "orca",
                     "orchestration",
                     cmd,

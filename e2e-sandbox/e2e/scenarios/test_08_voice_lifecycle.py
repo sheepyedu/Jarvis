@@ -108,7 +108,7 @@ def _local(ctx):
         and muted["chatEntryCount"] == 0,
     )
     ctx.voice_event("toggleMute")
-    bridge = APP.parents[1] / "Resources/JarvisVoice/local_voice.py"
+    bridge = APP.parents[1] / "Resources/OddotVoice/local_voice.py"
     protocol = transcript_protocol(bridge.read_text(encoding="utf-8"))
     ctx.metrics["local_transcript_protocol"] = protocol
     earlier = str(uuid4()).upper()
@@ -181,7 +181,7 @@ def _local(ctx):
 
 
 def _native(ctx):
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     start = ctx.voice_event("start", {"engine": "codex", "manualPlayback": True})
     chat = start["chatId"]
     ctx.check(
@@ -301,7 +301,7 @@ def _native(ctx):
 
 def _rejected_steer_and_hangup(ctx):
     """Reject the follow-up in the CLI and require exactly one intact queued turn."""
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     ctx.set_agent_mode("sim", script=[{"type": "wait", "delayMs": 1800}, "已核对。"], steerAccept=False)
     chat = ctx.voice_event("start", {"engine": "local"})["chatId"]
     cursor = max((r["id"] for r in ctx.sim.json("/v1/events")["events"]), default=0)
@@ -351,7 +351,7 @@ def _rejected_steer_and_hangup(ctx):
         "Hangup detaches rather than discarding a submitted request",
         not detached["voiceActive"] and detached["pending"] == chat,
     )
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     ctx.eventually(
         "The detached answer settles in its originating chat",
         lambda: ctx.state()["pending"] is None and len(_rows(ctx, chat)) == 6,
@@ -372,7 +372,7 @@ def _rejected_steer_and_hangup(ctx):
 
 def run(ctx):
     ctx.set_agent_mode("sim", script=["模拟答复完成。"], fault=None, steerAccept=True)
-    ctx.navigate("jarvis", "chat", newChat=True)
+    ctx.navigate("oddot", "chat", newChat=True)
     ctx.set_permissions(microphone=True)
     local = _local(ctx)
     native = _native(ctx)

@@ -156,7 +156,7 @@ def prepared_app(required):
 def markdown(report):
     summary = report["summary"]
     lines = [
-        "# Jarvis Sandbox · E2E",
+        "# Oddot Sandbox · E2E",
         "",
         report["started_at"],
         "",
@@ -214,8 +214,8 @@ def html(report):
     parts = [
         "<!doctype html><html lang=en><meta charset=utf-8>",
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
-        f"<title>Jarvis Sandbox · E2E</title><style>{CSS}</style><body>",
-        f"<header><time>{escape(report['started_at'])}</time><h1>Jarvis Sandbox · E2E</h1>",
+        f"<title>Oddot Sandbox · E2E</title><style>{CSS}</style><body>",
+        f"<header><time>{escape(report['started_at'])}</time><h1>Oddot Sandbox · E2E</h1>",
         (
             f"<b class=pass>{s['passed']} passed</b><b class=fail>{s['failed']} failed</b>"
             f"<b class=partial>{s['partial']} partial</b><b class=skip>{s['skipped_checks']} skipped checks</b>"
@@ -287,7 +287,7 @@ def source_digest():
     # different source revision from the sandbox process it exercised.
     repo = ROOT.parent
     files = [
-        *(repo / "macOS/Jarvis").glob("*.swift"),
+        *(repo / "macOS/Oddot").glob("*.swift"),
         ROOT / "app/SandboxOverlay.swift",
         ROOT / "app/build_sandbox_app.sh",
         repo / "macOS/Tools/project.py",
@@ -326,7 +326,7 @@ def main(argv=None):
     parser.add_argument(
         "--release-app",
         type=Path,
-        help="Path to the actual Release Jarvis.app or distribution ZIP",
+        help="Path to the actual Release Oddot.app or distribution ZIP",
     )
     options = parser.parse_args(argv)
     if options.repeat < 1:

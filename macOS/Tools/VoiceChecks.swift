@@ -34,7 +34,7 @@ struct VoiceOptionLabels: PreferenceKey {
             do {
                 let root = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
                 let home = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath()
-                try require(home.path == root.path && home.path.contains("JarvisVoice."), "isolated HOME")
+                try require(home.path == root.path && home.path.contains("OddotVoice."), "isolated HOME")
                 try await run(root)
                 let output = CommandLine.arguments.dropFirst(2).first.map { URL(fileURLWithPath: $0) }
                 if let output {
@@ -54,7 +54,7 @@ struct VoiceOptionLabels: PreferenceKey {
     }
 
     static func run(_ root: URL) async throws {
-        let suite = "JarvisVoice.settings." + UUID().uuidString
+        let suite = "OddotVoice.settings." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let fresh = VoiceSettings(defaults: defaults)
@@ -86,7 +86,7 @@ struct VoiceOptionLabels: PreferenceKey {
         await settings.refreshLocalStatus()
         try require(settings.localComponents.count == 4 && !settings.localReady, "second cold scan awaited first result")
         await scan.value
-        let cold = JarvisStore(dataFolder: root.appendingPathComponent("cold/desktop"))
+        let cold = OddotStore(dataFolder: root.appendingPathComponent("cold/desktop"))
         let library = MemoryStore(folder: root.appendingPathComponent("cold/memory"))
         settings.engine = .local
         cold.voice.start(app: cold, memory: library)
@@ -108,7 +108,7 @@ struct VoiceOptionLabels: PreferenceKey {
         }
         try await localHandoff(root)
         try await continuation(root)
-        if let path = ProcessInfo.processInfo.environment["JARVIS_VOICE_REPLAY"] {
+        if let path = ProcessInfo.processInfo.environment["ODDOT_VOICE_REPLAY"] {
             try await replayBarge(root, URL(fileURLWithPath: path))
         }
     }
@@ -117,7 +117,7 @@ struct VoiceOptionLabels: PreferenceKey {
     // ordering, relative times, and playback drains, without opening a device.
     static func replayBarge(_ root: URL, _ trace: URL) async throws {
         let area = root.appendingPathComponent("AssistantTests-VoiceReplay")
-        let app = JarvisStore(dataFolder: area.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: area.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: area.appendingPathComponent("memory"))
         app.homeAccess = .selected
         app.account = WorkAccount(signedIn: true)
@@ -154,7 +154,7 @@ struct VoiceOptionLabels: PreferenceKey {
 
     static func scenario(_ engine: VoiceEngineKind, _ number: Int, _ root: URL) async throws {
         let folder = root.appendingPathComponent("\(engine.rawValue)-\(number)")
-        let app = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         try require(memory.add(title: "本周进度", body: "SYNTHETIC_MEMORY LIME76"), "fixture memory")
         app.assistantLibrary = memory
@@ -274,7 +274,7 @@ struct VoiceOptionLabels: PreferenceKey {
         voice.stop()
         try require(!voice.active && voice.phase == .idle && app.pending == nil && app.liveChat == nil, "clean stop")
         try require(app.hasConversationContent, "finished turns stay in history")
-        let reload = JarvisStore(dataFolder: app.home)
+        let reload = OddotStore(dataFolder: app.home)
         let log = reload.desk.chats.first!
         try require(log.id == id && log.entries.prefix(initial.count).map(\.id) == initial.map(\.id) &&
                     log.entries.suffix(turns*2).allSatisfy { $0.voice == true } &&
@@ -350,7 +350,7 @@ struct VoiceOptionLabels: PreferenceKey {
             try require(!HomeVoiceController.fixtureStopCommand(other), "overbroad stop command")
         }
         let folder = root.appendingPathComponent("VoiceHandoff")
-        let app = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         try require(memory.add(title: "本周进度", body: "SYNTHETIC_MEMORY LIME76"), "fixture memory")
         app.assistantLibrary = memory
@@ -434,7 +434,7 @@ struct VoiceOptionLabels: PreferenceKey {
 
     static func continuation(_ root: URL) async throws {
         let area = root.appendingPathComponent("AssistantTests-VoiceContinuation")
-        let app = JarvisStore(dataFolder: area.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: area.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: area.appendingPathComponent("memory"))
         app.assistantLibrary = memory
         app.account = WorkAccount(signedIn: true)
@@ -600,7 +600,7 @@ struct VoiceOptionLabels: PreferenceKey {
     }
 
     // Exercise a mounted SwiftUI tree in a non-ordered window, including changes after first appearance.
-    private static func host<V: View>(_ content: V, app: JarvisStore, memory: MemoryStore,
+    private static func host<V: View>(_ content: V, app: OddotStore, memory: MemoryStore,
                                       dark: Bool, width: Int, height: Int) -> NSWindow {
         let rect = NSRect(x: 0, y: 0, width: width, height: height)
         let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
@@ -639,7 +639,7 @@ struct VoiceOptionLabels: PreferenceKey {
     }
 
     private static func checkViews(home: URL, output: URL?) async throws {
-        let app = JarvisStore(dataFolder: home.appendingPathComponent("views/desktop"))
+        let app = OddotStore(dataFolder: home.appendingPathComponent("views/desktop"))
         let memory = MemoryStore(folder: home.appendingPathComponent("views/memory"))
         app.english = false
         app.name = "小林"

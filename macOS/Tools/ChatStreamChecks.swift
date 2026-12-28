@@ -81,7 +81,7 @@ import SwiftUI
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
         let home = folder.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: home)
+        let app = OddotStore(dataFolder: home)
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         app.english = false
         app.assistantLibrary = memory
@@ -321,7 +321,7 @@ import SwiftUI
                     "final Markdown replaces stream once")
             }
         }
-        let reload = JarvisStore(dataFolder: home)
+        let reload = OddotStore(dataFolder: home)
         try check(
             reload.desk.chats.contains(where: { $0.entries.last?.activity?.steps.count == 3 }),
             "Home history round-trip")

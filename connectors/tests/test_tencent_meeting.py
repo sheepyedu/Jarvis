@@ -6,10 +6,10 @@ from datetime import datetime
 import pytest
 from openpyxl import Workbook
 
-from jarvis_connectors.core import Store
-from jarvis_connectors.tencent_meeting import Local, Problem, clean, movie
-from jarvis_connectors.tencent_meeting.__main__ import parser, run
-from jarvis_connectors.tencent_meeting.report import Reports, seconds
+from oddot_connectors.core import Store
+from oddot_connectors.tencent_meeting import Local, Problem, clean, movie
+from oddot_connectors.tencent_meeting.__main__ import parser, run
+from oddot_connectors.tencent_meeting.report import Reports, seconds
 
 
 def box(kind, data):

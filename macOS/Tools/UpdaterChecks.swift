@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// This executable doubles as the synthetic successor. The real Jarvis entry
+/// This executable doubles as the synthetic successor. The real Oddot entry
 /// point is omitted, so no live update feed, GUI, models or agents can start.
 @main enum UpdaterChecks {
     enum Problem: Error { case failed(String) }
@@ -28,8 +28,8 @@ import Foundation
         let target = Bundle.main.bundleURL
         let parent = target.deletingLastPathComponent()
         guard CommandLine.arguments.count == 3, let id = UUID(uuidString: CommandLine.arguments[2]),
-            parent.path.hasPrefix(fm.temporaryDirectory.resolvingSymlinksInPath().path + "/JarvisUpdaterTest-"),
-            parent.lastPathComponent == "Applications", target.lastPathComponent == "Jarvis.app",
+            parent.path.hasPrefix(fm.temporaryDirectory.resolvingSymlinksInPath().path + "/OddotUpdaterTest-"),
+            parent.lastPathComponent == "Applications", target.lastPathComponent == "Oddot.app",
             Bundle.main.object(forInfoDictionaryKey: "CrashFixture") as? String != "yes"
         else { exit(2) }
         let token = UpdateInstall.acknowledgement(under: parent, ticket: id, pid: getpid())
@@ -38,21 +38,21 @@ import Foundation
     }
 
     @MainActor static func main() async throws {
-        if CommandLine.arguments.dropFirst().first == "--jarvis-update-resume" {
+        if CommandLine.arguments.dropFirst().first == "--oddot-update-resume" {
             try successor()
             return
         }
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(
-            "JarvisUpdaterTest-" + UUID().uuidString)
+            "OddotUpdaterTest-" + UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
         try handoff(root)
         let apps = root.appendingPathComponent("Applications")
         let stable = root.appendingPathComponent("stable")
         let cache = root.appendingPathComponent("cache")
-        let old = apps.appendingPathComponent("Jarvis.app")
-        let package = stable.appendingPathComponent("Jarvis.app")
-        let zip = stable.appendingPathComponent("Jarvis-21.zip")
+        let old = apps.appendingPathComponent("Oddot.app")
+        let package = stable.appendingPathComponent("Oddot.app")
+        let zip = stable.appendingPathComponent("Oddot-21.zip")
         let manifest = stable.appendingPathComponent("manifest.json")
         let key = Curve25519.Signing.PrivateKey()
         func bundle(_ url: URL, _ build: Int, keyData: Data, crash: Bool = false) throws {
@@ -63,7 +63,7 @@ import Foundation
                 at: url.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
             let info = [
                 "CFBundleVersion": "\(build)", "CFBundleIdentifier": ReleaseFeed.bundleID,
-                "CFBundleShortVersionString": "0.2.\(build)", "CFBundleExecutable": "Jarvis",
+                "CFBundleShortVersionString": "0.2.\(build)", "CFBundleExecutable": "Oddot",
                 "CFBundlePackageType": "APPL", "CrashFixture": crash ? "yes" : "no",
             ]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -84,7 +84,7 @@ import Foundation
             let digest = try ReleaseFeed.digest(zip)
             let record = ReleaseFeed.Record(
                 bundleID: ReleaseFeed.bundleID, build: 21, version: "0.2.21", notes: "Test",
-                bytes: digest.bytes, sha256: digest.sha256, archive: "Jarvis-21.zip")
+                bytes: digest.bytes, sha256: digest.sha256, archive: "Oddot-21.zip")
             let payload = try ReleaseFeed.encode(record)
             let envelope = ReleaseFeed.Envelope(
                 payload: payload, signature: try key.signature(for: ReleaseFeed.context + payload))
@@ -126,16 +126,16 @@ import Foundation
         try expect(!fm.fileExists(atPath: install.folder.path), "cache not removed")
         try reject { try UpdateInstall.inspectZip(Data()) }
         var archive = try Data(contentsOf: zip)
-        let path = Data("Jarvis.app/Contents/".utf8)
+        let path = Data("Oddot.app/Contents/".utf8)
         while let range = archive.range(of: path) {
-            archive.replaceSubrange(range, with: Data("Jarvis.app/../ABCDE/".utf8))
+            archive.replaceSubrange(range, with: Data("Oddot.app/../ABCDE/".utf8))
         }
         try reject { try UpdateInstall.inspectZip(archive) }
-        let suite = "jarvis.auto." + UUID().uuidString
+        let suite = "oddot.auto." + UUID().uuidString
         let prefs = UserDefaults(suiteName: suite)!
         defer { prefs.removePersistentDomain(forName: suite) }
         try expect(AppUpdater.autoInstall(prefs), "default download setting")
-        prefs.set(false, forKey: "jarvis.update.automatic.v1")
+        prefs.set(false, forKey: "oddot.update.automatic.v1")
         try expect(!AppUpdater.autoInstall(prefs), "honor existing opt-out")
         try expect(
             [1, 2, 3, 4, 5].map { AppUpdater.retryDelay($0) } == [300, 900, 3600, 14400, 14400], "bounded retries")
@@ -146,8 +146,8 @@ import Foundation
     }
 
     @MainActor static func handoff(_ root: URL) throws {
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
-        let suite = "local.jarvis.updater.fixture." + UUID().uuidString
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
+        let suite = "local.oddot.updater.fixture." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let work = WorkSession(defaults: defaults)
@@ -175,7 +175,7 @@ import Foundation
         let file = try capture()
         try expect(
             try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600, "snapshot permissions")
-        let fresh = JarvisStore(dataFolder: app.home)
+        let fresh = OddotStore(dataFolder: app.home)
         let restored = WorkSession(defaults: defaults)
         try expect(try UpdateHandoff.restore(fresh, work: restored, ticket: ticket) == 21, "snapshot build")
         try expect(fresh.mode == .dream && fresh.section == .work && fresh.chatID == app.chatID, "navigation")

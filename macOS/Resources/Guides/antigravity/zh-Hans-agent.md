@@ -2,7 +2,7 @@
 
 - id · `antigravity`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/local_agents/ANTIGRAVITY.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/local_agents/ANTIGRAVITY.md`
 - 数据 · 读取本机桌面和命令行会话索引。
 
 ## 用户操作
@@ -11,11 +11,11 @@
 
 2. 在 Antigravity 工作区里，找到一条已完成的对话，记下标题和最后回复时间。新用户可以先完成一次简短问答。
 
-3. 在 Jarvis 里，打开「连接器 → Antigravity」。核对「定时同步」右侧的间隔，默认每 20 分钟检查一次本机对话。
+3. 在 Oddot 里，打开「连接器 → Antigravity」。核对「定时同步」右侧的间隔，默认每 20 分钟检查一次本机对话。
 
-4. 在 Jarvis 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
+4. 在 Oddot 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
 
-5. 在 Jarvis 里，回到首页，带上工作区名称和日期查找这次讨论。
+5. 在 Oddot 里，回到首页，带上工作区名称和日期查找这次讨论。
 
 ## 命令行补充
 
@@ -31,19 +31,19 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli antigravity probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli antigravity sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli antigravity status
 ```
 
 核对 providers 中的本机来源和刷新时间，再用 `antigravity list` 查一条熟悉的会话。未命中时用 --all 检查是否只有元数据。

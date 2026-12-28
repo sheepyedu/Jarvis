@@ -7,17 +7,17 @@ import SwiftUI
     static func main() async throws {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        guard home.path.contains("JarvisInteractions"),
-            ProcessInfo.processInfo.environment["JARVIS_WORK_FIXTURE"] != nil
+        guard home.path.contains("OddotInteractions"),
+            ProcessInfo.processInfo.environment["ODDOT_WORK_FIXTURE"] != nil
         else { throw CocoaError(.fileWriteNoPermission) }
         NSApplication.shared.setActivationPolicy(.accessory)
-        let root = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let root = home.appendingPathComponent("Library/Application Support/Oddot")
         let workspace = root.appendingPathComponent("Workspace")
         let desktop = root.appendingPathComponent("desktop")
         for dir in [workspace, desktop] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: desktop)
+        let app = OddotStore(dataFolder: desktop)
         app.english = false
         app.homeAccess = .full
         app.chatInput.toolsEnabled = true
@@ -50,8 +50,8 @@ import SwiftUI
         let todo = JournalTodo(text: "核对展览清单")
         app.desk.todos = [todo]
         app.draft = "请检查"
-        app.sendToJarvis(todo)
-        app.sendToJarvis(todo)
+        app.sendToOddot(todo)
+        app.sendToOddot(todo)
         precondition(app.pending == nil && app.draft == "请检查" && app.chosen == [todo.id])
         precondition(app.chatAttachments(in: []).first?.id == todo.id && app.desk.chats.isEmpty)
         let note = DreamAttention(at: Date(), created: [todo.id], due: [], notes: [])
@@ -120,7 +120,7 @@ import SwiftUI
         app.desk.dispatchTitles = [job.id: "旧版标题"]
         WorkHistory.shared.importDispatches([job], in: app)
         let migrated = WorkHistory.shared.rows.first { $0.id == job.id }!
-        precondition(migrated.displayTitle == "旧版标题" && migrated.fromJarvis == true)
+        precondition(migrated.displayTitle == "旧版标题" && migrated.fromOddot == true)
         let ep = app.collaborationEndpoint(chat.id)
         let driver = WorkSession(defaults: ep.defaults, execute: { _, _, _, _, _ in "ok" })
         driver.memoryApp = app
@@ -167,7 +167,7 @@ import SwiftUI
         let host = try ChatHost(client)
         let tools =
             host.thread(.standard(.codex), directory: workspace, inherited: [:])["dynamicTools"] as! [[String: Any]]
-        precondition(tools.contains { $0["name"] as? String == "jarvis_team" })
+        precondition(tools.contains { $0["name"] as? String == "oddot_team" })
         client.workFeedback = "[]"
         precondition(client.team == nil)
         WorkHistory.shared.flush()

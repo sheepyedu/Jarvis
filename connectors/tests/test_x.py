@@ -6,8 +6,8 @@ import zipfile
 
 import pytest
 
-from jarvis_connectors.x import Problem, XConnector, native
-from jarvis_connectors.x_source import XSource
+from oddot_connectors.x import Problem, XConnector, native
+from oddot_connectors.x_source import XSource
 
 
 def record(kind="post", author="alice", key="123"):
@@ -141,7 +141,7 @@ def test_manifest_permissions():
 
 
 def test_visible_claims(tmp_path):
-    from jarvis_connectors.x.visible import import_visible
+    from oddot_connectors.x.visible import import_visible
 
     c = XConnector(tmp_path)
     c.bind("alice", ["bookmark", "reply"])

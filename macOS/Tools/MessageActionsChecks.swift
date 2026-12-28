@@ -29,18 +29,18 @@ import SwiftUI
         precondition(files.count == 2 && files[0].path == "audit.pdf" && InlineMath.contains(linked))
         let rendered = await MathTypesetter.shared.html(InlineMath.parts(linked, inlineFiles:files.count))
         guard let rendered else { preconditionFailure("Missing bundled KaTeX") }
-        precondition(rendered.contains("<math") && rendered.contains("jarvis-file://inline/0")
-                     && rendered.contains("jarvis-file://inline/1") && rendered.contains("https://example.org"))
+        precondition(rendered.contains("<math") && rendered.contains("oddot-file://inline/0")
+                     && rendered.contains("oddot-file://inline/1") && rendered.contains("https://example.org"))
         precondition(!rendered.contains("audit.pdf") && !rendered.contains("$x^2"))
-        for uri in ["jarvis-file://inline/2","jarvis-file://other/0","jarvis-file://inline/00",
-                    "jarvis-file://inline/-1","jarvis-file://inline/0?a","jarvis-file://inline/0#b",
+        for uri in ["oddot-file://inline/2","oddot-file://other/0","oddot-file://inline/00",
+                    "oddot-file://inline/-1","oddot-file://inline/0?a","oddot-file://inline/0#b",
                     "file:///0","javascript:alert(1)"] {
             precondition(InlineMath.fileIndex(URL(string:uri)!,count:files.count) == nil)
         }
         var forged = AttributedString("<img src=x>")
-        forged.link = URL(string:"jarvis-file://inline/0")
+        forged.link = URL(string:"oddot-file://inline/0")
         precondition(InlineMath.parts(forged,inlineFiles:1).first?.text == "&lt;img src=x&gt;")
-        precondition(!InlineMath.parts(linked).contains { $0.text.contains("jarvis-file:") })
+        precondition(!InlineMath.parts(linked).contains { $0.text.contains("oddot-file:") })
         print("PASS mixed inline formula, local/remote links, forged links, no paths in markup")
 
         let goal = ChatActivity.Step(id:"g",kind:.update,text:"OK 🧪",state:.done)

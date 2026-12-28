@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 
 @MainActor enum QuestionChecks {
-    #if JARVIS_ASSISTANT_FIXTURE
+    #if ODDOT_ASSISTANT_FIXTURE
         static func loopback(_ root: URL) async throws {
             let destination = ReplyDestination(kind: .cli, id: UUID())
             let rpc = WorkRPC(folder: root, prompt: "Ask for a format.")
@@ -22,11 +22,11 @@ import UserNotifications
             await inbox.submit(row.id)
             let reply = try await task.value
             precondition(reply == "INPUT_OK" && inbox.queue.isEmpty)
-            print("PASS real app-server → Jarvis WorkRPC → question card state → PDF → INPUT_OK")
+            print("PASS real app-server → Oddot WorkRPC → question card state → PDF → INPUT_OK")
         }
     #endif
     static func run(root: URL) async throws {
-        #if JARVIS_ASSISTANT_FIXTURE
+        #if ODDOT_ASSISTANT_FIXTURE
             let inbox = AgentQuestions.shared
             precondition(inbox.queue.isEmpty)
             let suite = "questions." + UUID().uuidString
@@ -38,7 +38,7 @@ import UserNotifications
                 install: { _ in }, access: { .allowed }, request: { false },
                 send: { notes.append($0) }, activate: { clicks += 1 })
             let notices = DreamNotifications(client: client, defaults: defaults)
-            let app = JarvisStore(dataFolder: root.appendingPathComponent(suite))
+            let app = OddotStore(dataFolder: root.appendingPathComponent(suite))
             notices.attach(app: app)
             for kind: ReplyDestination.Kind in [.cli, .work] {
                 let route = ReplyDestination(kind: kind, id: UUID())
@@ -89,15 +89,15 @@ import UserNotifications
             var snapshots = [String]()
             var active = true
             let observer = DesktopObservation(destination: nil, active: { active }, publish: { snapshots.append($0) })
-            let marker = WorkLine(mine: true, text: "[Jarvis JVR-q]")
-            let words = WorkLine(mine: false, text: "First chunk\nJVR-")
-            observer.orca([words], key: "JVR-q")
-            observer.orca([marker, words, WorkLine(mine: true, text: "another user"), words], key: "JVR-q")
+            let marker = WorkLine(mine: true, text: "[Oddot ODT-q]")
+            let words = WorkLine(mine: false, text: "First chunk\nODT-")
+            observer.orca([words], key: "ODT-q")
+            observer.orca([marker, words, WorkLine(mine: true, text: "another user"), words], key: "ODT-q")
             precondition(snapshots.isEmpty)
-            for _ in 0..<2 { observer.orca([marker, words], key: "JVR-q") }
-            observer.orca([marker, WorkLine(mine: false, text: "Second chunk")], key: "JVR-q")
+            for _ in 0..<2 { observer.orca([marker, words], key: "ODT-q") }
+            observer.orca([marker, WorkLine(mine: false, text: "Second chunk")], key: "ODT-q")
             active = false
-            observer.orca([marker, words], key: "JVR-q")
+            observer.orca([marker, words], key: "ODT-q")
             precondition(snapshots == ["First chunk", "Second chunk"])
             precondition(DiskProbe.check() == .unknown)
             print(

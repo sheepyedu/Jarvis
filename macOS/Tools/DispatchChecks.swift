@@ -4,11 +4,11 @@ import Foundation
 @MainActor enum DispatchChecks {
     static func run(root: URL) async throws {
         try await workflow(root: root)
-        #if JARVIS_ASSISTANT_FIXTURE
+        #if ODDOT_ASSISTANT_FIXTURE
             try await nativeLoop(root: root)
         #endif
         let fm = FileManager.default
-        let suite = "jarvis.work.dispatch.tests." + UUID().uuidString
+        let suite = "oddot.work.dispatch.tests." + UUID().uuidString
         let prefs = UserDefaults(suiteName: suite)!
         let area = root.appendingPathComponent(suite, isDirectory: true).standardizedFileURL
         defer {
@@ -19,7 +19,7 @@ import Foundation
         let b = area.appendingPathComponent("B", isDirectory: true)
         try fm.createDirectory(at: a, withIntermediateDirectories: true)
         try fm.createDirectory(at: b, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: area.appendingPathComponent("desk"), sidebarDefaults: prefs)
+        let app = OddotStore(dataFolder: area.appendingPathComponent("desk"), sidebarDefaults: prefs)
         app.homeAccess = .full
         var captured: [(String, WorkAgent, String, WorkAccess)] = []
         let answer = String(repeating: "🪐", count: 2000) + "结束"
@@ -95,7 +95,7 @@ import Foundation
         precondition(!work.workers.isEmpty && receipt["status"] as? String == "running")
         precondition(receipt["access"] as? String == "workspace" && receipt["agent"] as? String == "codex")
         precondition(work.lines.isEmpty && work.launches.first?.text == "整理清单" && app.workDraft == "没有发送的草稿")
-        precondition(app.section == .jarvis)
+        precondition(app.section == .oddot)
         let replay = try call("work_send", first)
         precondition(replay["id"] as? String == id && replay["replayed"] as? Bool == true)
         try rejects("request_id_conflict", ["task": "更改", "request_id": "dispatch-1"])
@@ -150,7 +150,7 @@ import Foundation
 extension DispatchChecks {
     private static func workflow(root: URL) async throws {
         typealias Object = [String: Any]
-        #if JARVIS_MEMORY_TEST
+        #if ODDOT_MEMORY_TEST
             for access in HomeAccess.allCases {
                 for round in 0...4 {
                     for closed in [false, true] {
@@ -179,7 +179,7 @@ extension DispatchChecks {
         defer { prefs.removePersistentDomain(forName: suite) }
         let area = root.appendingPathComponent(suite)
         let home = area.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: home, sidebarDefaults: prefs)
+        let app = OddotStore(dataFolder: home, sidebarDefaults: prefs)
         let origin = ChatLog(entries: [Entry(user: true, text: "Multi-agent request")])
         let other = ChatLog(entries: [Entry(user: true, text: "Other chat")])
         app.desk.chats = [origin, other]
@@ -302,16 +302,16 @@ extension DispatchChecks {
             "PASS: 3 parallel workers, chat scoping, completion delivery, no double wakeups, request replay, authority and round caps, cancellation, update handoff."
         )
     }
-    #if JARVIS_ASSISTANT_FIXTURE
+    #if ODDOT_ASSISTANT_FIXTURE
         private static func nativeLoop(root: URL) async throws {
             let area = root.appendingPathComponent("native-loop")
             let home = area.appendingPathComponent("desktop")
-            let app = JarvisStore(dataFolder: home)
+            let app = OddotStore(dataFolder: home)
             let library = MemoryStore(folder: area.appendingPathComponent("memory"))
             app.assistantLibrary = library
             let work = WorkSession.shared
             work.update(agent: .codex, directory: area)
-            let hooks = JarvisHookRegistry.shared
+            let hooks = OddotHookRegistry.shared
             hooks.setTesting([.chatStarted, .chatFinished, .chatBeforeSend])
             defer { hooks.setTesting([]); hooks.clearCounts() }
             for question in [

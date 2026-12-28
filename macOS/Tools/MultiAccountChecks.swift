@@ -7,7 +7,7 @@ enum MultiAccountChecks {
 
     static func run(root: URL) throws {
         let fm = FileManager.default
-        let base = root.appendingPathComponent("multi/Library/Application Support/Jarvis")
+        let base = root.appendingPathComponent("multi/Library/Application Support/Oddot")
         let now = Date(timeIntervalSince1970: 1_797_652_800)
         let stamp = ISO8601DateFormatter().string(from: now)
         let sec = Int(now.timeIntervalSince1970)
@@ -144,10 +144,10 @@ enum MultiAccountChecks {
         try ConnectorTiming.save(["account-gmail-2": ConnectorTiming(enabled:false)], root:base)
         try check(item("account-gmail-2")?.enabled == false && item("gmail")?.enabled == true, "disabled one")
         try check(MemoryTools(root:base,includePrivate:true,sources:ids).allowedDatabases == ids.subtracting(["account-gmail-2"]), "revoke")
-        let schedule = ["Label":"local.jarvis.connector.sync",
-                        "ProgramArguments":[ConnectorInfo.helper.appendingPathComponent("Contents/MacOS/Jarvis").path,
+        let schedule = ["Label":"local.oddot.connector.sync",
+                        "ProgramArguments":[ConnectorInfo.helper.appendingPathComponent("Contents/MacOS/Oddot").path,
                                             "--connector","timed","account-github-2","account-feishu-2","account-gmail-2"]] as [String: Any]
-        let job = root.appendingPathComponent("multi/Library/LaunchAgents/local.jarvis.connector.sync.plist")
+        let job = root.appendingPathComponent("multi/Library/LaunchAgents/local.oddot.connector.sync.plist")
         try fm.createDirectory(at:job.deletingLastPathComponent(),withIntermediateDirectories:true)
         try PropertyListSerialization.data(fromPropertyList:schedule,format:.binary,options:0).write(to:job)
         try check(item("github")?.scheduled == false && item("account-github-2")?.scheduled == true, "independent schedule")

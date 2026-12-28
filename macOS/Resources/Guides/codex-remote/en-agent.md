@@ -2,18 +2,18 @@
 
 - id · `codex-remote`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/codex_remote/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/codex_remote/ONBOARDING.md`
 - Data · Incrementally fetch plain-text remote Codex conversations over SSH and store pointer-only file references.
 
 ## What to do
 
-1. In Jarvis, open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint and enable Sync remote Codex.
+1. In Oddot, open Settings → Remote Servers, import an SSH alias or add a host, verify its fingerprint and enable Sync remote Codex.
 
-2. In Jarvis, open Connectors → Remote Codex, select the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`).
+2. In Oddot, open Connectors → Remote Codex, select the server and confirm its Codex data directory (default `~/.codex`, or a custom path such as `/data/dev/codex-profile`).
 
-3. In Jarvis, click Probe folder to verify the resolved directory and readable session count, then click Sync now. When the local privacy filter is enabled, content is filtered before storage.
+3. In Oddot, click Probe folder to verify the resolved directory and readable session count, then click Sync now. When the local privacy filter is enabled, content is filtered before storage.
 
-4. In Jarvis, return to Home and search remote discussions by project, date or topic. Fetch referenced remote files only when you explicitly request them.
+4. In Oddot, return to Home and search remote discussions by project, date or topic. Fetch referenced remote files only when you explicitly request them.
 
 ## CLI notes
 
@@ -25,17 +25,17 @@ Requires user-approved SSH host access and read permission on the chosen remote 
 
 ## Procedure
 
-Use the installed Jarvis app directly. Replace uppercase placeholders with confirmed server IDs and paths.
+Use the installed Oddot app directly. Replace uppercase placeholders with confirmed server IDs and paths.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote probe --server-id SERVER_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote sync-all
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote probe --server-id SERVER_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote sync-all
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex-remote status --server-id SERVER_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex-remote status --server-id SERVER_ID
 ```
 
 Check the resolved remote path, latest sync timestamp, and synced thread/message counts. Offline hosts keep prior local cache intact.

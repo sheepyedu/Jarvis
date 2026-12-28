@@ -1,6 +1,6 @@
 import AppKit
 
-/// Opt-in integration tests using an empty Jarvis profile and synthetic prompts.
+/// Opt-in integration tests using an empty Oddot profile and synthetic prompts.
 @main @MainActor enum DSHChecks {
     struct Failed:Error { let label:String }
     static func require(_ ok:Bool,_ label:String) throws {
@@ -21,7 +21,7 @@ import AppKit
     static func run() async throws {
         let fm = FileManager.default
         let home=fm.homeDirectoryForCurrentUser
-        guard home.path.contains("JarvisDSHChecks"), let model=ProcessInfo.processInfo.environment["JARVIS_DSH_TEST_MODEL"],
+        guard home.path.contains("OddotDSHChecks"), let model=ProcessInfo.processInfo.environment["ODDOT_DSH_TEST_MODEL"],
               !model.isEmpty,WorkOptions.valid(model) else{throw WorkIssue.authorization}
         let folder=home.appendingPathComponent("fixture/Workspace")
         try fm.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -181,7 +181,7 @@ import AppKit
                         "Desktop composer and native dispatch delivered exactly one response")
         }
         let root=home.appendingPathComponent("fixture")
-        let app=JarvisStore(dataFolder:root.appendingPathComponent("desktop"))
+        let app=OddotStore(dataFolder:root.appendingPathComponent("desktop"))
         app.firstDream=DreamSetup(stage:.deferred)
         app.homeAccess = .selected
         app.section = .work

@@ -245,8 +245,8 @@ struct FilterServerChecks {
         try check(!manager.listening, "disable")
         print("PASS fixed port, restart, live token revocation and shutdown")
 
-        let registry = JarvisHookRegistry()
-        let point = JarvisHookPoint.connectorBeforeStore
+        let registry = OddotHookRegistry()
+        let point = OddotHookPoint.connectorBeforeStore
         try check(!registry.hasHandlers(point), "empty hook")
         await registry.register(point: point, id: "sync") { var p = $0; p.source += "a"; return p }
         await registry.register(point: point, id: "async") { p in
@@ -271,11 +271,11 @@ private actor QueueTrace {
 
 /// Use a suspended receiver to put deterministic pressure on its own mailbox.
 private func checkObserverQueue() async throws {
-    let registry = JarvisHookRegistry(capacity: 1)
+    let registry = OddotHookRegistry(capacity: 1)
     let slow = QueueTrace(), fast = QueueTrace()
     let (block, release) = AsyncStream<Void>.makeStream()
     defer { release.finish() }
-    let p = JarvisHookPoint.chatStarted
+    let p = OddotHookPoint.chatStarted
     await registry.register(point: p, id: "slow") { message in
         await slow.append(message.source)
         for await _ in block { break }

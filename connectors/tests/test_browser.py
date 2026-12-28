@@ -8,9 +8,9 @@ from contextlib import closing
 
 import pytest
 
-from jarvis_connectors.browser import BrowserConnector, Problem
-from jarvis_connectors.browser.engine import clean, snapshot
-from jarvis_connectors.browser_source import BrowserSource
+from oddot_connectors.browser import BrowserConnector, Problem
+from oddot_connectors.browser.engine import clean, snapshot
+from oddot_connectors.browser_source import BrowserSource
 
 CHROME = "chrome:Default"
 SAFARI = "safari:Default"
@@ -181,17 +181,17 @@ def test_privacy(url, title):
 
 
 def test_cli_boundary(setup, monkeypatch, capsys):
-    from jarvis_connectors import cli
-    from jarvis_connectors.browser import __main__ as entry
+    from oddot_connectors import cli
+    from oddot_connectors.browser import __main__ as entry
 
     c, _, _ = setup
     monkeypatch.setattr(entry, "BrowserConnector", lambda: c)
     monkeypatch.setattr(
-        sys, "argv", ["jarvis-connect", "browser", "probe", "--profile", CHROME]
+        sys, "argv", ["oddot-connect", "browser", "probe", "--profile", CHROME]
     )
     assert cli.main() == 0
     assert json.loads(capsys.readouterr().out)["total"] == 6
-    monkeypatch.setattr(sys, "argv", ["jarvis-connect", "describe"])
+    monkeypatch.setattr(sys, "argv", ["oddot-connect", "describe"])
     cli.main()
     assert "browser" in json.loads(capsys.readouterr().out)["sources"]
 
@@ -224,12 +224,12 @@ def test_first_bound_profile_denied_then_recovers(
     from pathlib import Path
     from types import SimpleNamespace
 
-    from jarvis_connectors.jarvis import onboarding, reader
+    from oddot_connectors.oddot import onboarding, reader
 
     engine, cp, sp = setup
     target = cp if selected == CHROME else sp
     original = target.read_bytes()
-    root = tmp_path / "Jarvis"
+    root = tmp_path / "Oddot"
     c = BrowserConnector(root / "browser", engine.library)
     monkeypatch.setattr(onboarding, "ROOT", root)
     monkeypatch.setattr(reader, "ROOT", root)
@@ -291,10 +291,10 @@ def test_unreadable_profile_metadata_surfaces_permission(setup, monkeypatch):
 
 
 def test_first_safari_sync_lock_is_retryable(setup, monkeypatch, tmp_path):
-    from jarvis_connectors.jarvis import onboarding, reader
+    from oddot_connectors.oddot import onboarding, reader
 
     engine, _, sp = setup
-    root = tmp_path / "Jarvis"
+    root = tmp_path / "Oddot"
     c = BrowserConnector(root / "browser", engine.library)
     monkeypatch.setattr(onboarding, "ROOT", root)
     monkeypatch.setitem(reader.READERS, "browser", lambda: c)

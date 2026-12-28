@@ -2,8 +2,8 @@ import hashlib
 
 import pytest
 
-from jarvis_connectors.core import Store
-from jarvis_connectors.mail import Eml, parse
+from oddot_connectors.core import Store
+from oddot_connectors.mail import Eml, parse
 
 
 @pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["lf", "crlf"])

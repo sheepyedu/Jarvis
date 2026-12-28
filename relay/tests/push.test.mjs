@@ -18,7 +18,7 @@ test('readiness and bilingual setup page are public and contain no secret or que
   assert.equal(health.status, 200)
   assert.equal(health.headers.get('cache-control'), 'no-store')
   const info = await health.json()
-  assert.deepEqual(info, { ok: true, service: 'jarvis-relay', version: '1.0.0', apnsMode: 'queue', uptimeSec: info.uptimeSec })
+  assert.deepEqual(info, { ok: true, service: 'oddot-relay', version: '1.0.0', apnsMode: 'queue', uptimeSec: info.uptimeSec })
   assert.ok(Number.isInteger(info.uptimeSec) && info.uptimeSec >= 0 && info.uptimeSec < 60)
   const html = await (await fetch(base + '/?code=PAIR_SECRET')).text()
   for (const text of ['https://relay.example.com', '服务就绪', 'Ready', 'Zero-knowledge', 'queue', 'Node.js']) assert.ok(html.includes(text))
@@ -104,7 +104,7 @@ test('in-memory sweeper physically deletes expired items without a client drain'
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
 const env = {
   APNS_MODE: 'apns', APNS_KEY_PEM: privateKey.export({ format: 'pem', type: 'pkcs8' }),
-  APNS_TEAM_ID: 'TESTTEAM01', APNS_KEY_ID: 'TESTKEY001', APNS_BUNDLE_ID: 'local.jarvis.mobile',
+  APNS_TEAM_ID: 'TESTTEAM01', APNS_KEY_ID: 'TESTKEY001', APNS_BUNDLE_ID: 'local.oddot.mobile',
 }
 
 function verifyJWT(jwt, iat) {
@@ -133,8 +133,8 @@ test('Node and Worker JWTs verify with P-256, cache for 50 minutes and refresh a
 
 function checkApple(body, headers, id) {
   assert.deepEqual(JSON.parse(body), {
-    aps: { alert: { title: 'Jarvis', body: '有新的进展，点击查看' }, 'mutable-content': 1, sound: 'default', category: 'JARVIS_UPDATE' },
-    jarvis_v: 1, device_id: DEVICE, enc: send.enc,
+    aps: { alert: { title: 'Oddot', body: '有新的进展，点击查看' }, 'mutable-content': 1, sound: 'default', category: 'ODDOT_UPDATE' },
+    oddot_v: 1, device_id: DEVICE, enc: send.enc,
   })
   assert.ok(!body.includes(send.fallback_body) && !body.includes(send.fallback_title))
   assert.equal(headers['apns-topic'], env.APNS_BUNDLE_ID)

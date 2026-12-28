@@ -12,12 +12,12 @@ Third-party connector. Verify the publisher and scope before granting access.
 
 2. Graph · Add delegated Chat.Read or ChannelMessage.Read.All plus offline_access. Obtain admin consent if required.
 
-3. Teams · Copy a channel link (with groupId) or chat link and paste it into Jarvis.
+3. Teams · Copy a channel link (with groupId) or chat link and paste it into Oddot.
 
-4. Jarvis · Under Browser OAuth enter your Client ID and click Authorize with Microsoft. Jarvis saves renewable credentials in Keychain.
+4. Oddot · Under Browser OAuth enter your Client ID and click Authorize with Microsoft. Oddot saves renewable credentials in Keychain.
 
-5. Jarvis · Confirm below and click Connect and sync. Manual token/JSON remains available as a fallback.
+5. Oddot · Confirm below and click Connect and sync. Manual token/JSON remains available as a fallback.
 
 ## Sync and privacy
 
-Refreshes every 20 minutes while Jarvis runs. When enabled, matching records may be sent to your selected model for search or review. Pause or disconnect in details.
+Refreshes every 20 minutes while Oddot runs. When enabled, matching records may be sent to your selected model for search or review. Pause or disconnect in details.

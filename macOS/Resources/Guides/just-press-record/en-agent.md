@@ -2,7 +2,7 @@
 
 - id · `just-press-record`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/just_press_record/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/just_press_record/ONBOARDING.md`
 - Data · Archive iCloud audio and send it to Astra 6.3 for native listening. Dreaming uses recording time.
 
 ## What to do
@@ -13,13 +13,13 @@
 
 3. In Finder, open iCloud Drive → Just Press Record. Control-click a file with a cloud icon and choose Download Now. Wait for the download, then play a sample.
 
-4. In Jarvis, check the Codex account as described below, then open Connectors → Just Press Record. Review the detected folder and file count.
+4. In Oddot, check the Codex account as described below, then open Connectors → Just Press Record. Review the detected folder and file count.
 
-5. In Jarvis, if the default location is right, click Connect recordings. To process only a few files, first copy them into a separate folder in Finder, then click Change folder and choose it.
+5. In Oddot, if the default location is right, click Connect recordings. To process only a few files, first copy them into a separate folder in Finder, then click Change folder and choose it.
 
-6. In Jarvis, review the folder and permissions in Allow Astra 6.3 to process audio. Enable Let recordings read and update all memories, then choose Connect and listen. This works before First Dreaming. With memory access off, choose Connect and wait if First Dreaming has not begun. Keep Jarvis open.
+6. In Oddot, review the folder and permissions in Allow Astra 6.3 to process audio. Enable Let recordings read and update all memories, then choose Connect and listen. This works before First Dreaming. With memory access off, choose Connect and wait if First Dreaming has not begun. Keep Oddot open.
 
-7. In Jarvis, click Transcripts to read the timestamped text. Click Originals to compare it with the recording.
+7. In Oddot, click Transcripts to read the timestamped text. Click Originals to compare it with the recording.
 
 ## CLI notes
 
@@ -29,26 +29,26 @@ Open the connector.
 
 Allow folder access and sending audio and overlap context to Astra 6.3 via your Codex account. Usage may apply. No Apple password or microphone access.
 
-Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads.
+Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in Oddot to stop new uploads.
 
 Bind only after consent. Enable full access in the recording connector. Use the app channel and do not reset an existing grant from the CLI. First clip 10 minutes, then 15, 8 or 4 by scene with 60 seconds overlap. Native audio only.
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli just-press-record probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli just-press-record connect --confirm-audio
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli just-press-record sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli just-press-record probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli just-press-record connect --confirm-audio
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli just-press-record sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli just-press-record status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli just-press-record status
 ```
 
 Check completed, waiting, incomplete and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.

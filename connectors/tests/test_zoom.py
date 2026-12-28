@@ -1,7 +1,7 @@
 import pytest
 
-from jarvis_connectors.core import Store
-from jarvis_connectors.zoom import Local, Zoom, clean, oauth
+from oddot_connectors.core import Store
+from oddot_connectors.zoom import Local, Zoom, clean, oauth
 
 
 def test_pkce_and_redirect():
@@ -177,8 +177,8 @@ def test_empty_realistic_snapshot(tmp_path):
 
 @pytest.fixture
 def usage_cache(tmp_path, monkeypatch):
-    from jarvis_connectors import core, mac, zoom
-    from jarvis_connectors.zoom import __main__ as commands
+    from oddot_connectors import core, mac, zoom
+    from oddot_connectors.zoom import __main__ as commands
 
     root = tmp_path / "Zoom"
     root.mkdir()
@@ -188,7 +188,7 @@ def usage_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(
         mac.UsageSource,
         "open",
-        lambda *_: pytest.fail("must only read Jarvis snapshots"),
+        lambda *_: pytest.fail("must only read Oddot snapshots"),
     )
 
     def fill(start=950, end=1500, exclude=None, rows=()):
@@ -221,8 +221,8 @@ def usage_cache(tmp_path, monkeypatch):
 
 
 def test_usage_snapshot_range_and_cli(usage_cache):
-    from jarvis_connectors.mac import local
-    from jarvis_connectors.zoom.__main__ import parser, run
+    from oddot_connectors.mac import local
+    from oddot_connectors.zoom.__main__ import parser, run
 
     db, root, fill = usage_cache
     fill(

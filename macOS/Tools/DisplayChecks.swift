@@ -52,7 +52,7 @@ final class FrameMeter: @unchecked Sendable {
     }
     @MainActor static func run() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let store = JarvisStore(
+        let store = OddotStore(
             dataFolder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         let memory = MemoryStore(folder: store.home)
         ConnectorHub.shared.installBenchmark()
@@ -69,7 +69,7 @@ final class FrameMeter: @unchecked Sendable {
         w.appearance = NSAppearance(named: .darkAqua)
         w.contentView = host
         w.level = .floating
-        w.title = "Jarvis · Motion benchmark"
+        w.title = "Oddot · Motion benchmark"
         w.orderFrontRegardless()
         FrameMeter.shared.start = CACurrentMediaTime()
         try await Task.sleep(for: .milliseconds(6250))

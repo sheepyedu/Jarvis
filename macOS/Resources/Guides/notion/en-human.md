@@ -1,6 +1,6 @@
 # Notion
 
-Use selected Notion pages in your reviews. The pages you share with this connection in Notion determine what Jarvis can read.
+Use selected Notion pages in your reviews. The pages you share with this connection in Notion determine what Oddot can read.
 
 ## What to do
 
@@ -8,15 +8,15 @@ Use selected Notion pages in your reviews. The pages you share with this connect
 
 2. On the new connection page, open Configuration. Under Capabilities, enable Read content and save your settings.
 
-3. On the connection’s Content access tab, add the pages or databases Jarvis should read. Check which subpages are included and save. Start with one recognizable page.
+3. On the connection’s Content access tab, add the pages or databases Oddot should read. Check which subpages are included and save. Start with one recognizable page.
 
-4. On Notion’s Configuration tab, copy the connection’s API token. Keep the token private and enter it only in Jarvis.
+4. On Notion’s Configuration tab, copy the connection’s API token. Keep the token private and enter it only in Oddot.
 
-5. In Jarvis, open Connectors → Notion → Set up, paste the token into Integration token and click Verify & save.
+5. In Oddot, open Connectors → Notion → Set up, paste the token into Integration token and click Verify & save.
 
 ![Verify your connection](../../GuideImages/notion/integration.png)
 
-6. In Jarvis, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Jarvis can retrieve the saved sign-in from Keychain next time.
+6. In Oddot, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Oddot can retrieve the saved sign-in from Keychain next time.
 
 ## Permissions
 
@@ -30,12 +30,12 @@ The default first sync reads up to 20 items. Sharing a parent page also grants a
 
 ## Verification
 
-In Jarvis, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
+In Oddot, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
 
-In Notion, check the workspace and Content access list for a missing page. Save changes, then click Sync in Jarvis.
+In Notion, check the workspace and Content access list for a missing page. Save changes, then click Sync in Oddot.
 
 Review records the page revisions observed during successful syncs, once per page and edit time. Edits overwritten between syncs are unavailable. When a page leaves the selected scope, the next successful sync removes its local history.
 
-In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
+In Oddot, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
 
-In Jarvis, turn off Use in Jarvis to pause updates. Set up → Remove saved credential removes the saved sign-in on this Mac and leaves existing copies in place. To end the grant at the provider, revoke the connection or app password in your account’s security settings.
+In Oddot, turn off Use in Oddot to pause updates. Set up → Remove saved credential removes the saved sign-in on this Mac and leaves existing copies in place. To end the grant at the provider, revoke the connection or app password in your account’s security settings.

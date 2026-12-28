@@ -5,23 +5,23 @@ umask 077
 cd "$(dirname "$0")"/..
 export DEVELOPER_DIR
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
-src="${JARVIS_WECOM_TEST_SOURCE:-Jarvis}"
-dir=$(mktemp -d "${TMPDIR:-/tmp}/JarvisWeComTests.XXXXXXXX")
+src="${ODDOT_WECOM_TEST_SOURCE:-Oddot}"
+dir=$(mktemp -d "${TMPDIR:-/tmp}/OddotWeComTests.XXXXXXXX")
 trap 'rm -rf -- "$dir"' EXIT
 mkdir -p "$dir"/{swift,home,connectors,data}
 touch "$dir/connectors/CONNECTORS.md"
 cp "$src"/*.swift "$dir/swift/"
-sed '/@main struct JarvisDesktop/,/^}/d' "$src/JarvisApp.swift" > "$dir/swift/JarvisApp.swift"
+sed '/@main struct OddotDesktop/,/^}/d' "$src/OddotApp.swift" > "$dir/swift/OddotApp.swift"
 host="$dir/WeComTests.app/Contents"
 res="$host/Resources"
-mkdir -p "$res/Connector/modules" "$res/JarvisID" "$res/Connector/wecom" "$host/MacOS"
+mkdir -p "$res/Connector/modules" "$res/OddotID" "$res/Connector/wecom" "$host/MacOS"
 cat > "$host/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleExecutable</key><string>WeComTests</string>
-<key>CFBundleIdentifier</key><string>local.jarvis.tests.wecom</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+<key>CFBundleIdentifier</key><string>local.oddot.tests.wecom</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
-cp Resources/JarvisID/connector_sources.py "$res/JarvisID"
-cp -R ../connectors/jarvis_connectors "$res/Connector/modules/"
+cp Resources/OddotID/connector_sources.py "$res/OddotID"
+cp -R ../connectors/oddot_connectors "$res/Connector/modules/"
 mkdir -p "$res/Connector/python/bin"
 ln -s "$(command -v python3)" "$res/Connector/python/bin/python3.12"
 cat > "$res/Connector/wecom/wecom-cli" <<'FAKE'
@@ -36,7 +36,7 @@ case "$1 $2" in
 esac
 FAKE
 chmod 700 "$res/Connector/wecom/wecom-cli"
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_ASSISTANT_FIXTURE \
+xcrun swiftc -parse-as-library -D ODDOT_MEMORY_TEST -D ODDOT_ASSISTANT_FIXTURE \
     -whole-module-optimization -Onone -swift-version 5 -target "$(uname -m)-apple-macos26.0" \
     "$dir"/swift/*.swift Tools/WeComChecks.swift -o "$host/MacOS/WeComTests"
-env HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" JARVIS_PROJECT_ROOT="$dir" WECOM_TEST_ROOT="$dir/data" "$host/MacOS/WeComTests"
+env HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" ODDOT_PROJECT_ROOT="$dir" WECOM_TEST_ROOT="$dir/data" "$host/MacOS/WeComTests"

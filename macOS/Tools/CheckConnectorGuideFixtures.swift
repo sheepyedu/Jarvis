@@ -7,8 +7,8 @@ enum GuideFixtureCheck {
     static func run(in root: URL) throws {
         let fm = FileManager.default
         let allowed = Set([
-            "jarvis-pulse","just-press-record","github","feishu","x","notion","zoom","tencent-meeting","browser","calendar","eml",
-            "imap","messages","whatsapp","gmail","codex","antigravity","claude","orca","usage","jarvis"
+            "oddot-pulse","just-press-record","github","feishu","x","notion","zoom","tencent-meeting","browser","calendar","eml",
+            "imap","messages","whatsapp","gmail","codex","antigravity","claude","orca","usage","oddot"
         ])
         var count = 0
         for folder in allowed.sorted() {
@@ -25,7 +25,7 @@ enum GuideFixtureCheck {
                 try VNImageRequestHandler(url:url).perform([request])
                 let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
                 let text = lines.joined(separator:" ").lowercased().replacingOccurrences(of:" ",with:"")
-                let bad = ["/users/", "/private/", "/var/folders/", "jarvisguidefixtures", "github_pat_", "ghp_", "sk-ant-"]
+                let bad = ["/users/", "/private/", "/var/folders/", "oddotguidefixtures", "github_pat_", "ghp_", "sk-ant-"]
                 if bad.contains(where:{text.contains($0)}) || lines.count<3 {
                     print("FAIL review",folder,url.lastPathComponent)
                     exit(1)

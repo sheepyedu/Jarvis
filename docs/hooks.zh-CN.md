@@ -1,22 +1,22 @@
 # 在连接器里测试 Hook
 
-[English](hooks.md) · [注册接口](../macOS/Jarvis/JarvisHooks.swift) · [模型输入处理](../macOS/Jarvis/WorkBridge.swift)
+[English](hooks.md) · [注册接口](../macOS/Oddot/OddotHooks.swift) · [模型输入处理](../macOS/Oddot/WorkBridge.swift)
 
 打开 **连接器 → Hook**。
 
 - **隐私过滤**保留原有的配对、来源、历史重检和本机 HTTP 接口。由用户单独启用，设置随原配置保存。开启下方测试不会替你开启、关闭或重置过滤服务。
-- **Hook 测试**按需开启。可以切换到其他页面进行操作，再回来展开“各 Hook 触发次数”。“停止测试”关闭本次测试，“清空计数”只清除统计。重启 Jarvis 后测试开关和计数自动重置。
+- **Hook 测试**按需开启。可以切换到其他页面进行操作，再回来展开“各 Hook 触发次数”。“停止测试”关闭本次测试，“清空计数”只清除统计。重启 Oddot 后测试开关和计数自动重置。
 
 ## 测试流程
 
-1. 打开“模型输入”，点击“运行样例”。内置文字 `Jarvis Hook sample` 只通过本机处理链，不发起模型请求。没有安装自定义处理器时，样例会原样通过。
+1. 打开“模型输入”，点击“运行样例”。内置文字 `Oddot Hook sample` 只通过本机处理链，不发起模型请求。没有安装自定义处理器时，样例会原样通过。
 2. 打开“首页对话”和“首页工具”，发起一次普通文字请求。开始和结束各计一次，发送前按回合计数，Work 回传可以增加回合数。只有请求实际调用了首页动态工具时才有工具事件。
 3. 打开“记忆变化”，编辑一条非私密的活跃记忆。首次读取建立基线，连续更新可能合并。打开 Dreaming 测试只观察整理过程，不会启动整理或重放历史。
 4. 停止测试后，新请求恢复原有路径。已开始的模型回合保留该回合捕获的文本处理器，防止中途改用原始文本。测试面板只在内存保留计数，不显示或保存正文。
 
 ## 统一接口
 
-可信 Swift 代码继续使用 `JarvisHookRegistry.shared.register(point:id:handler:)`。同一位置的同一 ID 替换原处理器，按 ID 注销。组件可以提前注册，新增的测试入口只有用户开启后才生效。原有的连接器、Work 和 Dreaming 接口保持兼容。隐私过滤 HTTP 端口不会开放新的文本或事件读取权限。
+可信 Swift 代码继续使用 `OddotHookRegistry.shared.register(point:id:handler:)`。同一位置的同一 ID 替换原处理器，按 ID 注销。组件可以提前注册，新增的测试入口只有用户开启后才生效。原有的连接器、Work 和 Dreaming 接口保持兼容。隐私过滤 HTTP 端口不会开放新的文本或事件读取权限。
 
 | 分类 | 标识 | 触发范围 |
 |---|---|---|
@@ -31,10 +31,10 @@
 下面的开发示例仅改写固定测试文字。按需在测试构建中注册，生产环境默认没有此规则。
 
 ~~~swift
-let hooks = JarvisHookRegistry.shared
+let hooks = OddotHookRegistry.shared
 await hooks.register(point: .modelInput, id: "sample") { payload in
     var edited = payload
-    if payload.body == Data("Jarvis Hook sample".utf8) {
+    if payload.body == Data("Oddot Hook sample".utf8) {
         edited.body = Data("Sample passed".utf8)
     }
     return edited

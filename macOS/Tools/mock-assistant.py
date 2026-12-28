@@ -7,7 +7,7 @@ import time
 
 def assignment(body):
     # A dispatched worker must be told to execute the job in its own session.
-    if "You are the Work session already started by Jarvis." in body:
+    if "You are the Work session already started by Oddot." in body:
         assert "Perform the assignment here" in body and "[NEEDS_INPUT]" in body
         return body.split("\nAssignment:\n", 1)[1].strip()
     return body
@@ -47,7 +47,7 @@ if args[0] in ("app-server", "acp"):
             respond(req,{"config":{}})
         elif method=="thread/start" and local_home:
             assert not p["ephemeral"] and p["config"]["features"]["goals"]
-            has_timer=any(t["name"]=="jarvis_schedule" for t in p["dynamicTools"])
+            has_timer=any(t["name"]=="oddot_schedule" for t in p["dynamicTools"])
             respond(req,dict(thread=dict(id=session,ephemeral=False),modelProvider=p["modelProvider"]))
         elif method=="turn/start" and local_home:
             assert has_timer
@@ -55,9 +55,9 @@ if args[0] in ("app-server", "acp"):
             notify("turn/started",threadId=session,turn=dict(id="ht"))
             goal=dict(objective="test",status="active",threadId=session,tokensUsed=1,timeUsedSeconds=1)
             notify("thread/goal/updated",threadId=session,goal=goal)
-            line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="jarvis_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))
+            line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="oddot_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))
         elif req.get("id")=="home-schedule":
-            assert req["result"]["success"] and "Saved in Jarvis" in str(req)
+            assert req["result"]["success"] and "Saved in Oddot" in str(req)
             goal.update(status="complete")
             notify("thread/goal/updated",threadId=session,goal=goal)
             notify("item/completed",threadId=session,turnId="ht",item=dict(type="agentMessage",id="reply",text="完成"))
@@ -68,7 +68,7 @@ if args[0] in ("app-server", "acp"):
         elif method=="config/read":
             # Full-authority legacy fixture continues to exercise exec + stdio MCP.
             line(id=req["id"],error=dict(code=-32601,message="legacy host"))
-        elif method=="thread/start" and p.get("threadSource")=="jarvis_work":
+        elif method=="thread/start" and p.get("threadSource")=="oddot_work":
             assert not p["ephemeral"] and p["config"]["features"]["goals"]
             respond(req,dict(thread=dict(id=session,ephemeral=False)))
         elif method=="thread/resume" and p.get("threadId")==session:
@@ -112,7 +112,7 @@ if args[0] in ("app-server", "acp"):
             respond(req,dict(thread=dict(id=session),modelProvider="openai",sandbox=dict(type="readOnly"),isolatedDynamicTools=True))
         elif method=="thread/start" and home_team:
             assert p["config"]["mcp_servers"]["ambient"] == {"enabled":False}
-            assert {"memory_catalog","file_search","jarvis_team"} <= {s["name"] for s in p["dynamicTools"]}
+            assert {"memory_catalog","file_search","oddot_team"} <= {s["name"] for s in p["dynamicTools"]}
             assert "WeChat" not in p["developerInstructions"]
             respond(req,dict(thread=dict(id=session),modelProvider=p["modelProvider"]))
         elif method=="thread/start" and "modelProvider" in p:
@@ -121,7 +121,7 @@ if args[0] in ("app-server", "acp"):
             question_enabled = p.get("config",{}).get("features",{}).get("default_mode_request_user_input",False)
             assert codex and p["ephemeral"] and p["model"]=="gpt-6.3-astra"
             assert p["sandbox"] in ("danger-full-access","workspace-write","read-only")
-            assert p["dynamicTools"][0]["name"]=="jarvis_team"
+            assert p["dynamicTools"][0]["name"]=="oddot_team"
             respond(req,{"thread":{"id":session}})
         elif method=="turn/start":
             assert p["threadId"]==session and p["summary"]=="auto"
@@ -168,7 +168,7 @@ if args[0] in ("app-server", "acp"):
                     assert result["success"]
                     return result["contentItems"][0]["text"]
                 assert "categories" in json.loads(invoke(880,"memory_catalog",{}))
-                assert "fixture-root" in invoke(881,"jarvis_team",{"action":"list"})
+                assert "fixture-root" in invoke(881,"oddot_team",{"action":"list"})
                 notify("item/started",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",prompt="Review"))
                 notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",receiverThreadIds=["reviewer"],status="completed"))
                 notify("turn/started",threadId="reviewer",turn={"id":"review-turn"})
@@ -177,7 +177,7 @@ if args[0] in ("app-server", "acp"):
                 notify("item/completed",threadId=session,item=dict(type="agentMessage",id="final",text="TEAM_HOST_PASS"))
                 notify("turn/completed",threadId=session,turn={"id":"turn","status":"completed"})
                 continue
-            if home and "JARVIS_CODEX_IMAGE" in body:
+            if home and "ODDOT_CODEX_IMAGE" in body:
                 assert p["model"]=="gpt-6.2-astra" and p["serviceTier"]=="priority"
                 assert p["effort"]=="medium" and p["input"][1]["type"]=="localImage" and "fixture material" in body
                 respond(req,{"turn":{"id":"turn"}})
@@ -296,7 +296,7 @@ if args[0] in ("app-server", "acp"):
                 notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="spawn",tool="spawnAgent",receiverThreadIds=["child"],status="completed"))
                 notify("turn/started",threadId="child",turn={"id":"child-turn"})
                 notify("item/completed",threadId="child",item=dict(type="commandExecution",id="command",command="echo fixture",status="completed"))
-                line(id=90,method="item/tool/call",params=dict(threadId="child",tool="jarvis_team",arguments=dict(action="list")))
+                line(id=90,method="item/tool/call",params=dict(threadId="child",tool="oddot_team",arguments=dict(action="list")))
                 answer = json.loads(sys.stdin.readline())["result"]
                 assert answer["success"] is True and "child" in answer["contentItems"][0]["text"]
                 notify("item/completed",threadId="child",item=dict(type="agentMessage",id="reply",text="child_result"))
@@ -328,7 +328,7 @@ if args[0] in ("app-server", "acp"):
                 assert json.loads(sys.stdin.readline())["result"]=={"action":"accept","content":{"output":"other","output_other":"Custom"}}
                 line(id=773,method="session/request_permission",params=dict(sessionId=session,toolCall={"toolCallId":"exec","title":"Not a question"},options=[dict(optionId="yes",name="Yes")]))
                 assert json.loads(sys.stdin.readline())["result"]=={"outcome":{"outcome":"cancelled"}}
-            elif "JARVIS_AGY_IMAGE" in p["prompt"][0]["text"]:
+            elif "ODDOT_AGY_IMAGE" in p["prompt"][0]["text"]:
                 assert len(p["prompt"])==2 and acp_model=="gemini-4-neon-medium" and acp_effort=="medium"
                 assert "--include-default-customizations=false" in args and "--sandbox" in args
                 assert "fixture material" in p["prompt"][0]["text"]
@@ -367,7 +367,7 @@ if "--print" in args:
                 print(json.dumps(dict(type="result",subtype="success",result="CLAUDE_RESULT")))
                 sys.exit(0)
             assert payload[1]["source"]["data"].startswith("iVBOR")
-            if "JARVIS_CLAUDE_IMAGE" in payload[0]["text"]:
+            if "ODDOT_CLAUDE_IMAGE" in payload[0]["text"]:
                 assert args[args.index("--model")+1]=="sonnet" and args[args.index("--effort")+1]=="medium"
                 assert "--strict-mcp-config" in args and "--mcp-config" not in args
                 assert "fixture material" in payload[0]["text"]
@@ -386,7 +386,7 @@ if "--print" in args:
         print(json.dumps(dict(status="SUCCESS",response="AGY_RESULT")))
     sys.exit(0)
 assert args[0] == "exec" and args[-1] == "-" and "--json" in args
-if "JARVIS_CODEX_IMAGE" in prompt:
+if "ODDOT_CODEX_IMAGE" in prompt:
     assert args[args.index("--model")+1]=="gpt-6.2-astra"
     assert 'model_reasoning_effort="medium"' in args and 'service_tier="priority"' in args
     assert len([v for v in args if v.startswith("--image=")])==1 and "fixture material" in prompt
@@ -394,7 +394,7 @@ if "JARVIS_CODEX_IMAGE" in prompt:
     print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":"IMAGE_RESULT"}}))
     sys.exit(0)
 assert args[args.index("--model") + 1] == "gpt-6.3-astra"
-assert 'model_reasoning_effort="high"' in args or ('model_reasoning_effort="xhigh"' in args and any("jarvis_dream.command" in a for a in args))
+assert 'model_reasoning_effort="high"' in args or ('model_reasoning_effort="xhigh"' in args and any("oddot_dream.command" in a for a in args))
 
 
 def emit(kind, **fields):
@@ -405,7 +405,7 @@ def reply(text):
     emit("item.completed", item=dict(type="agent_message", text=text))
 
 
-def setting(key, service="jarvis_memory"):
+def setting(key, service="oddot_memory"):
     prefix = "mcp_servers." + service + "." + key + "="
     return json.loads(next(a[len(prefix):] for a in args if a.startswith(prefix)))
 
@@ -421,7 +421,7 @@ def work_rpc(calls, only=None):
     items = [json.loads(line)["result"] for line in out.stdout.splitlines()]
     approvals = [a for a in args if ".approval_mode=" in a]
     if only is not None:
-        assert approvals == ([] if "--work-final" in server else ['mcp_servers.jarvis_memory.tools.work_send.approval_mode="approve"'])
+        assert approvals == ([] if "--work-final" in server else ['mcp_servers.oddot_memory.tools.work_send.approval_mode="approve"'])
         assert "danger-full-access" not in args and not any(a.startswith("approval_policy=") for a in args)
         for tool in items[0]["tools"]:
             if tool["name"] == "work_send":
@@ -507,13 +507,13 @@ elif "read-only" in args:
     if "REJECTED_BY_PROVIDER" in prompt:
         emit("turn.failed", error={"message": "This content was flagged for possible cybersecurity risk."})
         sys.exit(1)
-    if "JARVIS_FIRST_INDEX_V1" in prompt:
+    if "ODDOT_FIRST_INDEX_V1" in prompt:
         assert "FIRST_OLD_SOURCE" not in prompt and "FIRST_NEW_SOURCE" not in prompt
         import re
         last="e"+re.search(r"(\d+) 条事件，",prompt).group(1)
         second="ROUND_REVIEW" in prompt
         assert second == ("DRAFT_ONLY" in prompt)
-        proc=subprocess.Popen([setting("command","jarvis_dream")]+setting("args","jarvis_dream"),
+        proc=subprocess.Popen([setting("command","oddot_dream")]+setting("args","oddot_dream"),
                               stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         def rpc(method,**params):
             print(json.dumps(dict(id=1,jsonrpc="2.0",method=method,params=params)),file=proc.stdin,flush=True)
@@ -591,7 +591,7 @@ elif "read-only" in args:
            {"id":4,"jsonrpc":"2.0","method":"tools/call","params":{"name":"todo_lookup","arguments":{"limit":24}}},
            {"id":5,"jsonrpc":"2.0","method":"tools/call","params":{"name":"timeline_search","arguments":{"limit":24}}},
            {"id":2,"jsonrpc":"2.0","method":"tools/call","params":{"name":"dream_complete","arguments":data}}]
-    out=subprocess.run([setting("command","jarvis_dream")]+setting("args","jarvis_dream"),
+    out=subprocess.run([setting("command","oddot_dream")]+setting("args","oddot_dream"),
                        input="".join(json.dumps(x)+"\n" for x in calls),text=True,capture_output=True,check=True,timeout=10)
     available,*reads,submitted=[json.loads(x)["result"] for x in out.stdout.splitlines()]
     assert len(reads)==3 and all(not x["isError"] for x in reads)

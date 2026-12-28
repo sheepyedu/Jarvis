@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis_connectors import accounts
-from jarvis_connectors.jarvis import onboarding, reader, service, timing
+from oddot_connectors import accounts
+from oddot_connectors.oddot import onboarding, reader, service, timing
 
 PKG = Path(__file__).resolve().parents[1]
 KINDS = ("notion", "gmail", "github", "feishu")
@@ -17,17 +17,17 @@ SCRIPT = """
 import os, sys, json
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from jarvis_connectors import accounts
+from oddot_connectors import accounts
 kind, slot, op = sys.argv[2:]
 name = f'account-{kind}-{slot}'
 if slot != '1':
     assert accounts.select([name, '--setup'])
-from jarvis_connectors import auth, core
-from jarvis_connectors.feishu.transport import DEFAULT_HOME
-from jarvis_connectors.github.engine import HOME
-from jarvis_connectors.jarvis import ROOT, onboarding
-from jarvis_connectors.jarvis.vault import AppVault, SERVICE
-expected = Path.home() / 'Library/Application Support/Jarvis'
+from oddot_connectors import auth, core
+from oddot_connectors.feishu.transport import DEFAULT_HOME
+from oddot_connectors.github.engine import HOME
+from oddot_connectors.oddot import ROOT, onboarding
+from oddot_connectors.oddot.vault import AppVault, SERVICE
+expected = Path.home() / 'Library/Application Support/Oddot'
 if slot != '1':
     expected = expected / 'Accounts' / name
 assert expected == ROOT == core.ROOT.parent == HOME.parent == DEFAULT_HOME.parent
@@ -66,7 +66,7 @@ marker = kind + slot
 auth.save(kind, 'default', {'token':marker, 'app':'cli_test'})
 assert auth.load(kind, 'default')['token'] == marker
 if kind in ('gmail','notion'):
-    import jarvis_connectors.cli as cli
+    import oddot_connectors.cli as cli
     class Fake:
         def identity(self): return marker
         def items(self, limit, previous):
@@ -80,20 +80,20 @@ if kind in ('gmail','notion'):
     else:
         raise AssertionError('changed user')
 else:
-    from jarvis_connectors.github import GitHubConnector
-    from jarvis_connectors.feishu import FeishuConnector
+    from oddot_connectors.github import GitHubConnector
+    from oddot_connectors.feishu import FeishuConnector
     subdir = ROOT / kind
     subdir.mkdir(mode=0o700, exist_ok=True)
     (subdir/'use-token').touch()
     (subdir/'settings.json').write_text(json.dumps({'uid':marker}))
     obj = GitHubConnector() if kind == 'github' else FeishuConnector()
     assert obj.home == subdir
-    from jarvis_connectors.github.api import environment
-    from jarvis_connectors.feishu.transport import OfficialCLI
+    from oddot_connectors.github.api import environment
+    from oddot_connectors.feishu.transport import OfficialCLI
     if kind == 'github':
         assert environment().get('GH_CONFIG_DIR') == (str(subdir / 'gh') if slot != '1' else None)
     else:
-        assert OfficialCLI().cli[-1] == ('jarvis-' + name if slot != '1' else 'jarvis')
+        assert OfficialCLI().cli[-1] == ('oddot-' + name if slot != '1' else 'oddot')
 if slot != '1':
     # Simulate a lost receipt with a valid legacy cache. No default secret may be consulted.
     ref = auth._vault._file(kind+':default')
@@ -116,7 +116,7 @@ def test_independent_accounts(kind, tmp_path):
             timeout=30,
         )
 
-    base = tmp_path / "Library/Application Support/Jarvis"
+    base = tmp_path / "Library/Application Support/Oddot"
     slots = [base, *(base / f"Accounts/account-{kind}-{i}" for i in (2, 3))]
     for n in (1, 2, 3):
         run(n)
@@ -141,7 +141,7 @@ def test_independent_accounts(kind, tmp_path):
 def test_command_scope(kind, tmp_path, monkeypatch):
     # Exercise parsing separately from import-time isolation in the process tests.
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.delitem(sys.modules, "jarvis_connectors.core", raising=False)
+    monkeypatch.delitem(sys.modules, "oddot_connectors.core", raising=False)
     monkeypatch.setattr(accounts, "active", None)
     monkeypatch.setattr(accounts, "provider", None)
     name = f"account-{kind}-2"
@@ -152,7 +152,7 @@ def test_command_scope(kind, tmp_path, monkeypatch):
         ["--cli", "sync", kind, "--profile=other"],
         ["--sync", "sync", "imap"],
         ["--cli", kind, "deploy"],
-        ["--cli", "jarvis", "status"],
+        ["--cli", "oddot", "status"],
         ["--cli", "sync", "notion" if kind != "notion" else "gmail"],
         ["--setup", "spare"],
         ["--account", name, "--setup"],
@@ -185,7 +185,7 @@ def test_explicit_batch_only(tmp_path, monkeypatch):
             service.plan([bad])
     monkeypatch.setattr(onboarding, "ROOT", tmp_path)
     monkeypatch.setattr(onboarding, "settings", lambda _: {"include": []})
-    assert key in {row["id"] for row in onboarding.inventory("jarvis")["rows"]}
+    assert key in {row["id"] for row in onboarding.inventory("oddot")["rows"]}
     monkeypatch.setattr(reader, "ROOT", tmp_path)
     called = []
 
@@ -207,10 +207,10 @@ def test_explicit_batch_only(tmp_path, monkeypatch):
     (local / "use-token").touch()
     assert not reader.one(key)["ok"] and len(called) == 1
     monkeypatch.setattr(onboarding, "settings", lambda _: {"include": [key, "github"]})
-    choices = onboarding.inventory("jarvis")
+    choices = onboarding.inventory("oddot")
     assert choices["selected"] == ["github"]
     assert key not in {row["id"] for row in choices["rows"]}
-    (tmp_path / "jarvis").mkdir()
-    (tmp_path / "jarvis/timing-v1.json").write_text(json.dumps({key: {"minutes": 0}}))
+    (tmp_path / "oddot").mkdir()
+    (tmp_path / "oddot/timing-v1.json").write_text(json.dumps({key: {"minutes": 0}}))
     assert not timing.due(tmp_path, key, {}, 100000)
     assert timing.due(tmp_path, "github", {}, 100000)

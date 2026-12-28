@@ -21,7 +21,7 @@ import Foundation
         }
         print("PASS process exit before the asynchronous bridge finishes, success and failure")
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = root.appendingPathComponent("memory")
         let store = MemoryStore(folder: memory)
         app.assistantLibrary = store

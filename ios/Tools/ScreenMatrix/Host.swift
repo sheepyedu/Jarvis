@@ -1,7 +1,7 @@
 // Standalone simulator-only SwiftUI render harness. Never a production app target.
 #if targetEnvironment(simulator)
 import SwiftUI
-import JarvisMobileCore
+import OddotMobileCore
 
 @main
 struct ScreenMatrixHost: App {

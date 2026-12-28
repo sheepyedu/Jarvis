@@ -1,0 +1,41 @@
+name: oddot-relay
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?Set RELAY_DOMAIN in .env}
+      RELAY_ACCESS_TOKEN: ${RELAY_ACCESS_TOKEN:-}
+      APNS_MODE: ${APNS_MODE:-queue}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
+      APNS_KEY_PATH: ${APNS_KEY_PATH:-/run/secrets/AuthKey.p8}
+      APNS_KEY_PEM: ${APNS_KEY_PEM:-}
+    volumes:
+      - ./secrets:/run/secrets:ro
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      relay:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?Set RELAY_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: none
+volumes:
+  caddy_data:
+  caddy_config:

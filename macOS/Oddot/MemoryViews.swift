@@ -1,0 +1,916 @@
+import SwiftUI
+
+struct MemorySearch: View {
+    @Binding var text: String
+    var hint: String
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Aizuri.secondary)
+            TextField(hint, text: $text).textFieldStyle(.plain)
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Aizuri.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(OddotLanguage.text("清除搜索", "Clear search"))
+            }
+        }
+        .padding(.horizontal, 12).frame(height: 32)
+        .printSurface(Aizuri.field, radius: 7)
+    }
+}
+
+struct MemoryPanel: ViewModifier {
+    var radius: CGFloat = Aizuri.radius
+    var selected = false
+    var color = Aizuri.accent
+    func body(content: Content) -> some View {
+        content.printSurface(selected ? Aizuri.well : Aizuri.field, radius: radius,
+                             edge: selected ? color : Aizuri.rule)
+    }
+}
+
+struct MemoryAvatar: View {
+    let row: MemoryRecord
+    var size: CGFloat = 40
+    var tint: Color? = nil
+    var color: Color {
+        if let tint { return tint }
+        if row.category != .people { return row.category.color }
+        let palette = [Aizuri.slate, Aizuri.jade, Aizuri.lake, Aizuri.accent, Aizuri.moss, Aizuri.secondary]
+        let index = Int(row.id.uuid.15) % palette.count
+        return palette[index]
+    }
+    var body: some View {
+        ZStack {
+            if row.hasPortrait {
+                PersonPortrait(row: row, diameter: size)
+                    .overlay(Circle().strokeBorder(Aizuri.outline, lineWidth: 0.8))
+            } else if row.category == .people {
+                Circle().fill(color)
+                PersonNameLabel(row: row, diameter: size).foregroundStyle(Aizuri.onAction)
+            } else {
+                MemoryMotif(type: row.category).frame(width: size, height: size)
+            }
+        }.frame(width: size, height: size)
+    }
+}
+
+struct MemoryChip: View {
+    var title: String
+    var color: Color = Aizuri.secondary
+    var icon: String? = nil
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).imageScale(.small) }
+            Text(title).lineLimit(1)
+        }
+        .font(.system(size: 11.5, weight: .medium)).foregroundStyle(color)
+        .padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.095), in: .rect(cornerRadius: 4))
+    }
+}
+
+extension MemoryCategory {
+    var displaysGraph: Bool { self == .people }
+}
+
+/// An inactive board keeps its native controls, but does not resize with the
+/// visible chat. The outer SwiftUI layers still own the original crossfade.
+private struct VisualBoard: NSViewRepresentable {
+    let front: Bool
+    let parked: Bool
+    let traits: HomeTranscriptHost.Traits
+    let reduce: Bool
+    let content: AnyView
+    class Container: NSView {
+        var active = false
+        var traits:HomeTranscriptHost.Traits?
+        var parked = false
+        var visibilityRevision = 0
+        var host: NSHostingView<AnyView>?
+        override func layout() {
+            super.layout()
+            if active, host?.frame != bounds { host?.frame = bounds }
+        }
+        override func accessibilityChildren() -> [Any]? {
+            active ? super.accessibilityChildren() : []
+        }
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            active ? super.hitTest(point) : nil
+        }
+    }
+    func makeNSView(context: Context) -> Container {
+        let container = Container()
+        let view = NSHostingView(rootView: content)
+        view.sizingOptions = []
+        container.traits = traits
+        container.host = view
+        container.addSubview(view)
+        return container
+    }
+    func updateNSView(_ view: Container, context: Context) {
+        if front != view.active || parked != view.parked {
+            view.active = front
+            view.parked = parked
+            view.visibilityRevision &+= 1
+            let ticket = view.visibilityRevision
+            if front {
+                if let host = view.host, host.superview == nil { view.addSubview(host) }
+                view.host?.isHidden = false
+                view.needsLayout = true
+            } else {
+                if let first = view.window?.firstResponder as? NSView, first.isDescendant(of:view) {
+                    view.window?.makeFirstResponder(nil)
+                }
+                // SwiftUI can keep a represented view in the accessibility tree
+                // after its opacity reaches zero. Hide it natively once the fade
+                // settles. A rapid return invalidates that pending operation.
+                DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.28)) { [weak view] in
+                    guard let view, !view.active, view.visibilityRevision == ticket else { return }
+                    view.host?.isHidden = true
+                }
+            }
+        }
+        if front, view.traits != traits {
+            view.traits = traits
+            view.host?.rootView = content
+        }
+    }
+}
+
+struct MemoryView: View {
+    @Environment(\.scenePhase) private var boardPhase
+    @Environment(\.controlActiveState) private var boardActivity
+    @EnvironmentObject private var app: OddotStore
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var sample: Bool
+    let active: Bool
+
+    init(sample: Bool = false, active: Bool = true) {
+        self.active = active
+        _sample = State(initialValue: sample)
+    }
+
+    // Retain at most the two most recently visited visual boards while
+    // alternating between them. Editors, overview and text search use the
+    // regular route. Never prefetch data or run a hidden animation clock.
+    @State private var visited: Set<MemoryCategory> = []
+    @EnvironmentObject private var store: MemoryStore
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        // focusedTopic intentionally becomes nil outside Memory. Retain the
+        // original shortcut layout while the board is parked behind a chat.
+        let shortcut = app.memoryShortcut.map { app.memoryCategory == $0 && app.sidebar.visible.contains(.topic($0)) } ?? false
+        let topic = shortcut ? app.memoryCategory : nil
+        let warm = app.memoryCategory == .people || app.memoryCategory == .projects
+        let current = warm ? app.memoryCategory : nil
+        ZStack {
+            if let current {
+                ForEach([MemoryCategory.people, .projects].filter { $0 == current || visited.contains($0) }, id:\.self) { board in
+                    let front = active && board == current
+                    VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
+                        MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
+                            .environmentObject(app).environmentObject(store)
+                            .foregroundStyle(Aizuri.ink).tint(app.accent)
+                            .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
+                            .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
+                            .accessibilityHidden(!front)
+                    ))
+                        .id(shortcut)
+                        .allowsHitTesting(front)
+                        .accessibilityHidden(!front)
+                        .opacity(board == current ? 1 : 0)
+                }
+            } else {
+                MemoryPage(topic: topic, sample: $sample).id(topic).transition(.opacity)
+            }
+        }
+        .onChange(of: active) { _, shown in
+            if !shown { sample = false }
+        }
+        .onChange(of: current, initial: true) { _, next in
+            if let next {
+                if !visited.contains(next) { visited.insert(next) }
+            } else if !visited.isEmpty { visited.removeAll() }
+        }
+        .animation(reduce ? nil : .smooth(duration: 0.25), value: current)
+        .animation(reduce ? nil : .easeInOut(duration: 0.19), value: topic)
+    }
+}
+
+private struct MemoryPage: View {
+    @EnvironmentObject var app: OddotStore
+    @EnvironmentObject var store: MemoryStore
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let topic: MemoryCategory?
+    let fixedCategory: MemoryCategory?
+    private var foreground: Bool {
+        guard let fixedCategory else { return true }
+        return app.section == .memory && app.memoryCategory == fixedCategory
+    }
+    @Binding private var preview: Bool
+    @State private var search = ""
+    private var term: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var category: MemoryCategory? {
+        get { fixedCategory ?? topic ?? app.memoryCategory }
+        nonmutating set { app.filterLibrary(newValue) }
+    }
+    @State private var showPrivate = false
+    @State private var stateFilter: Int?
+    @State private var refinement = TopicRefinement()
+    @State private var rankedOrder: TopicOrder = .priority
+    @State private var standardOrder: TopicOrder = .recent
+    @State private var grid = false
+    @State private var compactTopic = false
+    @State private var selected: MemoryRecord?
+    @State private var jump: TaskDestination?
+    @State private var highlighted: UUID?
+    @State private var create: MemoryRecord?
+    init(topic: MemoryCategory?, sample: Binding<Bool>, fixedCategory: MemoryCategory? = nil) {
+        self.topic = topic
+        self.fixedCategory = fixedCategory
+        _preview = sample
+    }
+
+    private var library: [MemoryRecord] {
+        preview ? MemoryPreview.records(app.english) : store.records
+    }
+    private var ranked: Bool { category == .tasks || category == .knowledge }
+    private func filtered(_ library: [MemoryRecord]) -> [MemoryRecord] {
+        let key = term
+        let category = self.category
+        let english = app.english
+        let index = category == .tasks && refinement.project != .unchanged ? TopicIndex(library) : nil
+        return library.filter {
+            ($0.category == category || category == nil)
+                && (key.isEmpty || $0.searchText(english).localizedCaseInsensitiveContains(key))
+                && (!showPrivate || $0.isPrivate)
+                && (category == nil || (refinement.matches($0) && refinement.includes($0, index: index)))
+        }.sorted(by: (ranked ? rankedOrder : standardOrder).precedes)
+    }
+    private func newMemory() {
+        let type = category ?? .knowledge
+        var parent: MemoryRecord?
+        if type == .tasks, case .project(let id) = refinement.project {
+            parent = library.first { $0.id == id && $0.category == .projects }
+        }
+        create = refinement.applying(to: TopicActions.draft(type, state: stateFilter, linkedTo: parent))
+    }
+    private var board: MemoryCategory? {
+        guard let category, category != .people else { return nil }
+        return category
+    }
+    private func clearFilters() {
+        search = ""
+        stateFilter = nil
+        showPrivate = false
+        refinement = TopicRefinement()
+    }
+    private func reset() {
+        clearFilters()
+        if topic == nil { category = nil }
+    }
+    var body: some View {
+        Group {
+            if topic == .people {
+                // This is the entire pane, without an outer scroll view or a second list.
+                PeopleView(
+                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil)
+            } else {
+                libraryPage
+            }
+        }
+        .alert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: Binding(get: { store.error && foreground }, set: { if foreground { store.error = $0 } })) {
+            Button(app.t("知道了", "OK")) {}
+        } message: {
+            Text(
+                app.t(
+                    "请确认本机文件权限与可用空间。原有记录未被覆盖。",
+                    "Check local permissions and disk space. Existing entries were preserved."))
+        }
+    }
+    private var libraryPage: some View {
+        let pool = library
+        let results = category == .people ? [] : filtered(pool)
+        let matches = stateFilter.map { state in results.filter { $0.topicFilterState == state } } ?? results
+        let summary = MemorySummary.index(pool, includeLinks: category != .people && (board == nil || compactTopic))
+        return VStack(spacing: 14) {
+            if topic == nil {
+                let faces = Array(pool.lazy.filter(\.hasPortrait).prefix(2))
+                HStack(spacing: 8) {
+                    OverviewTile(count: pool.count, active: category == nil, english: app.english, choose: reset)
+                    ForEach(MemoryCategory.allCases) { type in
+                        CategoryTile(
+                            type: type, count: summary.counts[type] ?? 0,
+                            portraits: type == .people ? faces : [],
+                            active: category == type, pinned: app.sidebar.visible.contains(.topic(type)),
+                            english: app.english,
+                            choose: {
+                                if category == type {
+                                    reset()
+                                } else {
+                                    category = type
+                                }
+                            }, pin: { app.toggleShortcut(.topic(type)) })
+                    }
+                }
+                .padding(.top, 1)
+            }
+            if category == .people {
+                PeopleView(
+                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity).id("memory-people")
+            } else {
+                toolbar(results).padding(.horizontal, 1)
+                if let board, ranked, !results.isEmpty || refinement.active {
+                    TopicRefinementBar(type: board, selection: $refinement,
+                        projects: board == .tasks ? pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes) : [],
+                        count: matches.count)
+                }
+                GeometryReader { viewport in
+                    ScrollViewReader { reader in
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 14) {
+                                if category == nil && !preview {
+                                    MemoryChat().padding(.horizontal, 4)
+                                }
+                                if matches.isEmpty && term.isEmpty && !showPrivate && !preview && stateFilter == nil
+                                    && !refinement.active
+                                {
+                                    empty.frame(maxWidth: .infinity, minHeight: max(280, viewport.size.height - 12))
+                                } else if matches.isEmpty {
+                                    ContentUnavailableView {
+                                        Label(
+                                            app.t("没有匹配的记忆", "No matching memories"), systemImage: "magnifyingglass")
+                                    } actions: {
+                                        Button(app.t("清除筛选", "Clear filters")) { clearFilters() }
+                                    }.frame(maxWidth: .infinity, minHeight: 175)
+                                } else if let board, !compactTopic || board == .projects || board == .tasks {
+                                    MemoryTopicBoard(
+                                        type: board, items: matches, results: results, library: pool,
+                                        state: $stateFilter,
+                                        actions: TopicActions(
+                                            preview: preview, open: { selected = $0 },
+                                            add: { create = refinement.applying(to: $0) }),
+                                        compact: compactTopic, searching: !term.isEmpty, highlighted: highlighted, membership: refinement.project
+                                    )
+                                    .padding(4)
+                                    .id(board)
+                                } else {
+                                    LazyVGrid(
+                                        columns: board == nil && grid
+                                            ? [GridItem(.adaptive(minimum: 235), spacing: 14)]
+                                            : [GridItem(.flexible())],
+                                        spacing: board == nil && grid ? 14 : 8
+                                    ) {
+                                        ForEach(matches) { item in
+                                            MemoryTile(
+                                                item: item, grid: board == nil && grid,
+                                                links: summary.links[item.id] ?? 0,
+                                                focused: board != nil
+                                            ) {
+                                                selected = item
+                                            }
+                                        }
+                                    }.padding(4)
+                                }
+                            }.padding(.horizontal, 1).id("memory-content")
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .task(id: app.taskDestination?.id) {
+                            guard category == .tasks, let target = app.taskDestination else { return }
+                            preview = target.sample
+                            clearFilters()
+                            compactTopic = false
+                            highlighted = target.task
+                            try? await Task.sleep(for: .milliseconds(170))
+                            guard !Task.isCancelled, app.taskDestination?.id == target.id else { return }
+                            if let row = library.first(where: { $0.id == target.task && $0.category == .tasks }) {
+                                reader.scrollTo(row.id, anchor: .center)
+                                selected = row
+                            }
+                            app.taskDestination = nil
+                        }
+                        .onChange(of: category) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
+                        .onChange(of: term) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
+                        .onChange(of: stateFilter) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
+                        .onChange(of: refinement) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
+                        .onChange(of: ranked ? rankedOrder : standardOrder) { _, _ in
+                            reader.scrollTo("memory-content", anchor: .top)
+                        }
+                    }
+                }
+            }
+        }
+        .animation(reduce ? nil : .smooth(duration: 0.25), value: category)
+        .animation(reduce ? nil : .smooth(duration: 0.27), value: grid)
+        .animation(reduce ? nil : .smooth(duration: 0.28), value: preview)
+        .onChange(of: category) { _, _ in
+            clearFilters()
+            compactTopic = false
+        }
+        .onDisappear {
+            if fixedCategory != nil {
+                if !search.isEmpty || stateFilter != nil || showPrivate || refinement.active { clearFilters() }
+                if compactTopic { compactTopic = false }
+            }
+        }
+        .onChange(of: preview) { _, _ in clearFilters() }
+        .sheet(item: $create) { item in
+            MemoryEditor(initial: item, fixedTopic: board != nil) { saved in
+                if let board, saved.category != board { return }
+                if saved.category != topic { category = saved.category }
+                search = ""
+                showPrivate = false
+                if saved.state != stateFilter { stateFilter = nil }
+                if !refinement.matches(saved) { refinement = TopicRefinement() }
+            }
+        }
+        .sheet(
+            item: $selected,
+            onDismiss: {
+                if let target = jump {
+                    jump = nil
+                    app.taskDestination = target
+                    app.navigate(.topic(.tasks))
+                } else {
+                    highlighted = nil
+                }
+            }
+        ) { item in
+            MemoryDetail(
+                initial: item, preview: preview,
+                onTask: { row in
+                    jump = TaskDestination(task: row.id, sample: preview)
+                })
+        }
+    }
+
+    private var searchHint: String {
+        switch category {
+        case .people: app.t("搜索人物", "Search people")
+        case .projects: app.t("搜索项目", "Search projects")
+        case .tasks: app.t("搜索任务", "Search tasks")
+        case .knowledge: app.t("搜索知识", "Search knowledge")
+        case .life: app.t("搜索生活记录", "Search life entries")
+        case nil: app.t("搜索记忆", "Search memories")
+        }
+    }
+
+    private func toolbar(_ results: [MemoryRecord]) -> some View {
+        HStack(spacing: 10) {
+            if preview {
+                Button {
+                    preview = false
+                    reset()
+                } label: {
+                    Label(app.t("退出示例", "Exit preview"), systemImage: "xmark.circle.fill")
+                }.buttonStyle(QuietPill(compact: true))
+            } else if topic == nil {
+                Text(
+                    category == .people
+                        ? app.t("人物记忆", "People notes")
+                        : (category?.name(app.english) ?? app.t("记忆更新", "Memory updates"))
+                ).font(
+                    .system(size: 17, weight: .semibold))
+                Text(String(results.count)).foregroundStyle(Aizuri.secondary).monospacedDigit()
+                if category == nil, let days = DreamRuntime.shared.history.baselineDays {
+                    MemoryChip(
+                        title: app.t("时间线 \(days) 天", "\(days)-day timeline"), color: Aizuri.accent,
+                        icon: "clock.arrow.circlepath")
+                }
+                if category != nil {
+                    Button {
+                        reset()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
+                        .accessibilityLabel(app.t("清除分类", "Clear category"))
+                }
+            }
+            if let board, !results.isEmpty || stateFilter != nil || board == .knowledge {
+                TopicFilters(type: board, results: results, selection: $stateFilter, english: app.english)
+            }
+            Spacer(minLength: 4)
+            MemorySearch(text: $search, hint: searchHint).frame(
+                minWidth: 125, idealWidth: 210, maxWidth: 250)
+            Menu {
+                if board != .life || compactTopic {
+                    Picker(app.t("排序", "Sort"), selection: ranked ? $rankedOrder : $standardOrder) {
+                        if ranked { Text(app.t("重要优先", "By importance")).tag(TopicOrder.priority) }
+                        Text(app.t("最近更新", "Recently updated")).tag(TopicOrder.recent)
+                        Text(app.t("按名称", "By title")).tag(TopicOrder.title)
+                    }
+                    Divider()
+                }
+                Toggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
+                Divider()
+                Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
+            } label: {
+                Image(
+                    systemName: showPrivate
+                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help(app.t("排序与筛选", "Sort and filter"))
+            .accessibilityLabel(app.t("排序与筛选", "Sort and filter"))
+            let toList = board == nil ? grid : !compactTopic
+            Button {
+                if board != nil { compactTopic.toggle() } else { grid.toggle() }
+            } label: {
+                Image(systemName: toList ? "list.bullet" : "square.grid.2x2").frame(width: 22, height: 24)
+            }
+            .buttonStyle(.plain).help(app.t("切换视图", "Switch view"))
+            .accessibilityLabel(toList ? app.t("列表视图", "List view") : app.t("分类视图", "Category view"))
+            if !preview {
+                if board == .projects || board == .tasks { AutoArchiveButton() }
+                Button(action: newMemory) { Label(app.t("新建", "New"), systemImage: "plus") }
+                    .buttonStyle(QuietPill(compact: true))
+            }
+        }
+    }
+
+    private var emptyCopy: (String, String, String) {
+        switch category {
+        case .people:
+            return (
+                app.t("记下一个人", "Remember someone"),
+                app.t(
+                    "记录你们的关系、共同经历和值得跟进的约定。", "Capture your relationship, shared moments and promises to follow up on."
+                ),
+                app.t("添加人物", "Add person")
+            )
+        case .projects:
+            return (
+                app.t("创建第一个项目", "Start your first project"),
+                app.t("从目标开始，记录分工、里程碑和下一步。", "Keep track of goals, ownership, milestones and next steps."),
+                app.t("添加项目", "Add project")
+            )
+        case .tasks:
+            return (
+                app.t("记下待办与承诺", "Keep track of commitments"),
+                app.t("记录要做什么、由谁负责、何时交付。", "Capture what needs doing, who owns it and when it’s due."),
+                app.t("添加任务", "Add task")
+            )
+        case .knowledge:
+            return (
+                app.t("留下第一条笔记", "Capture an idea"),
+                app.t("保存一个发现，也记下得出结论的依据。", "Keep a discovery and the evidence behind it together."),
+                app.t("添加笔记", "Add note")
+            )
+        case .life:
+            return (
+                app.t("记录生活里的片刻", "Keep a moment from your day"),
+                app.t(
+                    "写下习惯、计划或重要日期，生活记忆默认私密。",
+                    "Save habits, plans or important dates. Life entries are private by default."),
+                app.t("添加记录", "Add entry")
+            )
+        case nil:
+            return (
+                app.t("从第一条记忆开始", "Create your first memory"),
+                app.t("记下一个人、一项决定，或今天不想忘记的事。", "Keep a person, a decision or a moment you want to remember."),
+                app.t("添加记忆", "Add memory")
+            )
+        }
+    }
+
+    private var empty: some View {
+        let copy = emptyCopy
+        return VStack(spacing: 0) {
+            MemoryIllustration(category: category)
+                .padding(.bottom, 15)
+            Text(copy.0)
+                .font(.system(size: 20, weight: .semibold))
+            Text(copy.1)
+                .foregroundStyle(Aizuri.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 9)
+            HStack(spacing: 12) {
+                Button(app.t("查看示例", "Explore sample")) { preview = true }
+                    .buttonStyle(QuietPill())
+                Button(action: newMemory) {
+                    Label(copy.2, systemImage: "plus")
+                        .fontWeight(.medium)
+                }.buttonStyle(QuietPill())
+            }.controlSize(.large).padding(.top, 22)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Each page offers only the statuses that exist in the current result set.
+/// Keep the selection visible even if a text search temporarily has no matches.
+private struct TopicFilters: View {
+    let type: MemoryCategory
+    let results: [MemoryRecord]
+    @Binding var selection: Int?
+    let english: Bool
+
+    var body: some View {
+        let states = type.states
+        let counts = results.reduce(into: [Int: Int]()) { $0[$1.topicFilterState, default: 0] += 1 }
+        let choices: [Int?] = [nil] + states.indices.filter { counts[$0] != nil || selection == $0 }.map { $0 }
+        let title: (Int?) -> String = { index in
+            guard let index, states.indices.contains(index) else {
+                if type == .knowledge { return english ? "All knowledge" : "全部知识" }
+                return english ? "All" : "全部"
+            }
+            if type == .projects && index == 4 { return english ? "Inactive" : "归档与搁置" }
+            return english ? states[index].1 : states[index].0
+        }
+        let count: (Int?) -> Int = { i in i.map { counts[$0] ?? 0 } ?? results.count }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 3) {
+                ForEach(choices, id: \.self) { state in
+                    let current = state == selection
+                    Button {
+                        selection = state
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(title(state)).font(.system(size: 13, weight: current ? .semibold : .regular))
+                            Text(String(count(state))).font(.caption).monospacedDigit()
+                                .foregroundStyle(current ? Aizuri.onAction : Aizuri.secondary)
+                        }
+                        .padding(.horizontal, 11).frame(height: 29)
+                        .foregroundStyle(current ? Aizuri.onAction : Aizuri.secondary)
+                        .background(current ? Aizuri.action : Color.clear, in: .rect(cornerRadius: 5))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(current ? .isSelected : [])
+                }
+            }
+            .padding(3).printSurface(Aizuri.field, radius: 7).fixedSize()
+            Menu {
+                ForEach(choices, id: \.self) { state in
+                    Button {
+                        selection = state
+                    } label: {
+                        let name = title(state) + "  " + String(count(state))
+                        if state == selection { Label(name, systemImage: "checkmark") } else { Text(name) }
+                    }
+                }
+            } label: {
+                Text(title(selection) + "  " + String(count(selection)))
+            }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
+                .padding(.horizontal, 11).frame(height: 30)
+                .printSurface(Aizuri.well, radius: 6)
+        }
+    }
+}
+
+struct MemoryTile: View {
+    @EnvironmentObject var app: OddotStore
+    @Environment(\.accessibilityReduceMotion) var reduce
+    let item: MemoryRecord
+    let grid: Bool
+    let links: Int
+    let focused: Bool
+    var topicPreview = false
+    let action: () -> Void
+    @State private var hovered = false
+    private var accent: Color {
+        if item.category == .projects { return item.topicInk }
+        return item.category.color
+    }
+    private var stateLabel: some View {
+        MemoryChip(
+            title: item.topicStatus(app.english), color: accent,
+            icon: item.category == .projects ? item.projectSymbol : nil)
+    }
+    private var context: (icon: String, text: String)? {
+        guard focused else { return nil }
+        let detail: (String, String?)
+        switch item.category {
+        case .projects: detail = ("arrow.right.circle", item.fields["3"] ?? item.fields["2"])
+        case .tasks: detail = ("calendar", item.fields["3"])
+        case .knowledge: detail = ("bookmark", item.source.isEmpty ? item.fields["0"] : OddotLanguage.memorySource(item.source, english: app.english))
+        case .life: detail = ("mappin.and.ellipse", item.fields["2"])
+        case .people: return nil
+        }
+        guard let text = detail.1, !text.isEmpty else { return nil }
+        return (detail.0, text)
+    }
+    private func caption(_ context: (icon: String, text: String)) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: context.icon)
+            Text(context.text).lineLimit(1)
+        }.font(.subheadline).foregroundStyle(Aizuri.secondary)
+    }
+    var body: some View {
+        let showsChat = focused && !grid && (item.category == .projects || item.category == .tasks)
+        Button(action: action) {
+            Group {
+                if grid {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 8) {
+                            MemoryAvatar(row: item, size: 30)
+                            if let context {
+                                caption(context)
+                            } else {
+                                Text(item.category.name(app.english)).foregroundStyle(Aizuri.secondary).font(.subheadline)
+                            }
+                            Spacer()
+                            flags
+                        }
+                        Text(item.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        Text(item.previewText.isEmpty ? item.stateName(app.english) : item.previewText)
+                            .lineLimit(2, reservesSpace: true).lineSpacing(3).multilineTextAlignment(.leading)
+                            .foregroundStyle(Aizuri.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Spacer(minLength: 0)
+                        HStack(spacing: 9) {
+                            stateLabel
+                            Spacer()
+                            if links > 0 { Label(String(links), systemImage: "link") }
+                            Text(item.formattedDate(app.english))
+                        }.font(.caption).foregroundStyle(Aizuri.secondary)
+                    }.frame(maxWidth: .infinity, minHeight: 146, maxHeight: 146, alignment: .topLeading)
+                } else {
+                    HStack(spacing: 14) {
+                        MemoryAvatar(row: item, size: 36)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                            Text(item.previewText.isEmpty ? item.category.name(app.english) : item.previewText)
+                                .lineLimit(1).foregroundStyle(Aizuri.secondary)
+                            if let context { caption(context) }
+                        }
+                        Spacer()
+                        flags
+                        if focused && item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
+                        if focused && (item.category == .tasks || item.category == .knowledge) {
+                            TopicRankBadge(rank: item.topicRank)
+                        }
+                        stateLabel
+                        Text(item.formattedDate(app.english)).foregroundStyle(Aizuri.secondary).frame(
+                            width: 64, alignment: .trailing)
+                    }
+                }
+            }.padding(.trailing, showsChat ? 34 : 0)
+                .padding(grid ? 16 : 13)
+                .modifier(MemoryPanel(radius: grid ? 10 : 7, selected: hovered, color: accent))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { on in withAnimation(reduce ? nil : .easeOut(duration: 0.15)) { hovered = on } }
+        .overlay(alignment: .bottomTrailing) {
+            if showsChat {
+                TopicChatButton(row: item, preview: topicPreview).padding(.trailing, 11).padding(.bottom, 9)
+            }
+        }
+    }
+    @ViewBuilder var flags: some View {
+        if item.isPrivate { Image(systemName: "lock.fill").foregroundStyle(Aizuri.secondary).imageScale(.small) }
+        if item.pinned {
+            Image(systemName: "pin.fill").foregroundStyle(app.accent).imageScale(.small).rotationEffect(.degrees(30))
+        }
+    }
+}
+
+/// Count each related record once even if linked from both ends.
+/// No scanning or sorting the entire collection for each tile or hover.
+struct MemorySummary {
+    var counts: [MemoryCategory: Int] = [:]
+    var links: [UUID: Int] = [:]
+    static func index(_ rows: [MemoryRecord], includeLinks: Bool = true) -> Self {
+        var result = Self()
+        if !includeLinks {
+            for row in rows { result.counts[row.category, default: 0] += 1 }
+            return result
+        }
+        let valid = Set(rows.map(\.id))
+        var pairs = [UUID: Set<UUID>]()
+        for row in rows {
+            result.counts[row.category, default: 0] += 1
+            for other in row.links where valid.contains(other) {
+                pairs[row.id, default: []].insert(other)
+                pairs[other, default: []].insert(row.id)
+            }
+        }
+        result.links = pairs.mapValues(\.count)
+        return result
+    }
+}
+
+private struct OverviewTile: View {
+    let count: Int
+    let active, english: Bool
+    let choose: () -> Void
+    @EnvironmentObject private var app: OddotStore
+    @State private var over = false
+    var body: some View {
+        let title = app.t("总览", "Overview")
+        let color = app.accent
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: english ? 4 : 7) {
+                    Image(systemName: "square.grid.2x2.fill")
+                        .font(.system(size: english ? 19 : 21, weight: .medium)).symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(color).frame(width: english ? 25 : 31, height: 33)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.system(size: english ? 12.5 : 14, weight: .semibold)).lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .monospacedDigit().foregroundStyle(Aizuri.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
+                HStack(spacing: 6) {
+                    Rectangle().fill(color.opacity(0.14)).frame(height: 1)
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(color)
+                    Rectangle().fill(color.opacity(0.14)).frame(height: 1)
+                }.padding(.horizontal, 13).frame(height: 25).padding(.bottom, 5)
+            }.frame(maxWidth: .infinity).contentShape(shape)
+        }.buttonStyle(.plain)
+            .printSurface(active ? Aizuri.selected : over ? Aizuri.well : Aizuri.field, radius: 8, focused: active)
+            .onHover { over = $0 }
+            .accessibilityIdentifier("memory.overview").accessibilityLabel(title).accessibilityValue(String(count))
+            .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+private struct CategoryTile: View {
+    let type: MemoryCategory
+    let count: Int
+    let portraits: [MemoryRecord]
+    let active, pinned, english: Bool
+    let choose, pin: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var over = false
+    @State private var pinOver = false
+    var body: some View {
+        let tone = type.illustrationTint
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let pinLabel =
+            english
+            ? (pinned ? "Remove \(type.name(true)) from sidebar" : "Add \(type.name(true)) to sidebar")
+            : (pinned ? "从侧边栏移除\(type.name(false))" : "将\(type.name(false))添加到侧边栏")
+        return VStack(spacing: 0) {
+            Button(action: choose) {
+                HStack(spacing: english ? 4 : 7) {
+                    Group {
+                        if portraits.isEmpty {
+                            MemoryMotif(type: type)
+                        } else {
+                            ZStack {
+                                ForEach(Array(portraits.enumerated()), id: \.element.id) { i, person in
+                                    PersonPortrait(row: person, diameter: portraits.count == 1 ? 30 : 24)
+                                        .overlay(
+                                            Circle().strokeBorder(Aizuri.field, lineWidth: 1)
+                                        )
+                                        .offset(
+                                            x: portraits.count == 1 ? 0 : i == 0 ? 5 : -5,
+                                            y: portraits.count == 1 ? 0 : i == 0 ? -3 : 3)
+                                }
+                            }
+                        }
+                    }
+                    .frame(width: english ? 25 : 31, height: 33)
+                    .scaleEffect(over && !reduce ? 1.06 : 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(type.name(english)).font(.system(size: english ? 12.5 : 14, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.77)
+                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .monospacedDigit().foregroundStyle(Aizuri.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(type.name(english))
+            .accessibilityValue(String(count))
+            .accessibilityAddTraits(active ? .isSelected : [])
+            .onHover { over = $0 }
+            Button(action: pin) {
+                HStack(spacing: 6) {
+                    Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
+                    Image(systemName: pinned ? "checkmark" : "plus")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(pinned ? Aizuri.onAction : tone)
+                        .contentTransition(reduce ? .identity : .symbolEffect(.replace))
+                        .frame(width: 20, height: 20)
+                        .background(tone.opacity(pinned ? 1 : pinOver ? 0.26 : 0.12), in: .rect(cornerRadius: 5))
+                        .scaleEffect(pinOver && !reduce ? 1.12 : 1)
+                    Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
+                }.frame(height: 25).padding(.horizontal, 13).padding(.bottom, 5).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .onHover { pinOver = $0 }
+                .help(pinLabel).accessibilityLabel(pinLabel)
+        }
+        .printSurface(active ? Aizuri.selected : over ? Aizuri.well : Aizuri.field, radius: 8, focused: active)
+        .animation(reduce ? nil : .smooth(duration: 0.16), value: over)
+        .animation(reduce ? nil : .smooth(duration: 0.16), value: pinOver)
+        .animation(reduce ? nil : .smooth(duration: 0.20), value: pinned)
+    }
+}

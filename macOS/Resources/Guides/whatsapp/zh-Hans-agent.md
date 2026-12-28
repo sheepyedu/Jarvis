@@ -2,7 +2,7 @@
 
 - id · `whatsapp`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/whatsapp/ONBOARDING.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/whatsapp/ONBOARDING.md`
 - 数据 · 读取 Mac 已同步的单聊和群聊文本。
 
 ## 用户操作
@@ -13,11 +13,11 @@
 
 3. 在 Mac 的 WhatsApp 里，打开一个熟悉的会话，等最近几条消息下载完成。
 
-4. 在 Jarvis 里，打开「连接器 → WhatsApp → 设置连接」，点「读取范围」。若提示读取受限，请先按下方说明授权，再点「重新读取」。
+4. 在 Oddot 里，打开「连接器 → WhatsApp → 设置连接」，点「读取范围」。若提示读取受限，请先按下方说明授权，再点「重新读取」。
 
-5. 在 Jarvis 里，按联系人或群名搜索并勾选。点「全选结果」之前先浏览一遍匹配的会话。
+5. 在 Oddot 里，按联系人或群名搜索并勾选。点「全选结果」之前先浏览一遍匹配的会话。
 
-6. 在 Jarvis 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
+6. 在 Oddot 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
 
 ## 命令行补充
 
@@ -25,9 +25,9 @@
 
 ## 需要的权限
 
-从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Jarvis.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。
+从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Oddot.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Oddot 主程序。
 
-需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，Jarvis 无需二维码、验证码或备份密钥。
+需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，Oddot 无需二维码、验证码或备份密钥。
 
 「全选结果」只选当前匹配项。旧版动态全选会包含新增会话，保存固定清单后停止自动扩展。缩小范围可能移除旧缓存。敏感信息过滤可能漏判。
 
@@ -37,21 +37,21 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp discover
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp bind --include CHAT_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp status
 ```
 
 核对 last_ok、error 和 available。如提示账号或数据库已变更，请先核实关联设备和旧缓存，不要混用两份记录。

@@ -2,7 +2,7 @@
 
 - id · `tencent-meeting`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/tencent_meeting/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/tencent_meeting/ONBOARDING.md`
 - Data · Review local recording metadata and selected attendance reports.
 
 ## What to do
@@ -11,11 +11,11 @@
 
 2. In Finder, find a recent MP4 in that folder and play a few seconds. Connect the external drive first if you use one.
 
-3. In Jarvis, open Connectors → Tencent Meeting. Check the folder and count. Jarvis looks in `~/Documents/TencentMeeting` by default. If correct, click Connect and sync, review the prompt and click Sync.
+3. In Oddot, open Connectors → Tencent Meeting. Check the folder and count. Oddot looks in `~/Documents/TencentMeeting` by default. If correct, click Connect and sync, review the prompt and click Sync.
 
-4. In Jarvis, for a different location, choose Set up → Change folder. Select the recording folder, click Sync this folder, review the path and click Confirm. Jarvis remembers a successful selection.
+4. In Oddot, for a different location, choose Set up → Change folder. Select the recording folder, click Sync this folder, review the path and click Confirm. Oddot remembers a successful selection.
 
-5. In Jarvis, click Sync now for future updates. To switch back, open Set up, click Use default, then Sync this folder.
+5. In Oddot, click Sync now for future updates. To switch back, open Set up, click Use default, then Sync this folder.
 
 ## CLI notes
 
@@ -31,21 +31,21 @@ The default is ~/Documents/TencentMeeting. Repeat --folder on probe and sync for
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting sync
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting probe --report "FILE.xlsx"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting sync --report "FILE.xlsx"
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting probe --report "FILE.xlsx"
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting sync --report "FILE.xlsx"
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli tencent-meeting status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli tencent-meeting status
 ```
 
 In status, check time and count separately for tencent-meeting and tencent-report. Stop and verify the name for an ambiguous match.

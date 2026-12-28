@@ -2,7 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// Offline publisher only. Never include this source or its executable in Jarvis.app.
+/// Offline publisher only. Never include this source or its executable in Oddot.app.
 #if !RELEASE_FEED_CHECK
     @main
 #endif
@@ -13,7 +13,7 @@ enum ReleasePublisher {
     }
     static let fm = FileManager.default
     static let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-    static let keyDirectory = support.appendingPathComponent("Jarvis-Publisher")
+    static let keyDirectory = support.appendingPathComponent("Oddot-Publisher")
     static let keyFile = keyDirectory.appendingPathComponent("ed25519-private.key")
 
     static func main() {
@@ -25,7 +25,7 @@ enum ReleasePublisher {
             #if INITIALIZE_KEY
                 guard args.count == 3, args[2] == "init" else { throw Failure.arguments }
                 try initialize(resource)
-                print("Jarvis update signing key is ready. Only the public verification key is bundled.")
+                print("Oddot update signing key is ready. Only the public verification key is bundled.")
             #else
                 if args.count == 4 && args[2] == "check" {
                     // Validate a release without opening the signing key or touching the feed.
@@ -44,7 +44,7 @@ enum ReleasePublisher {
             #endif
         } catch {
             let code = (error as? Failure)?.rawValue ?? "validationFailed"
-            FileHandle.standardError.write(Data(("Jarvis publisher: " + code + "\n").utf8))
+            FileHandle.standardError.write(Data(("Oddot publisher: " + code + "\n").utf8))
             exit(1)
         }
     }
@@ -123,8 +123,8 @@ enum ReleasePublisher {
 
         /// Reject unexpected resources instead of copying the working folder or user data.
         static func inspect(_ app: URL, resources: URL, key: Data) throws -> (build: Int, version: String) {
-            guard app.lastPathComponent == "Jarvis.app", app.path == app.resolvingSymlinksInPath().path,
-                fm.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/Jarvis").path)
+            guard app.lastPathComponent == "Oddot.app", app.path == app.resolvingSymlinksInPath().path,
+                fm.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/Oddot").path)
             else { throw Failure.invalidApp }
             let identity = try ReleaseFeed.identity(app)
             guard identity.key == key else { throw Failure.keyMismatch }
@@ -141,12 +141,12 @@ enum ReleasePublisher {
                     })
             else { throw Failure.invalidApp }
             let fixed: Set<String> = [
-                "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/Jarvis",
+                "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/Oddot",
                 "Contents/_CodeSignature/CodeResources",
             ]
             let directories: Set<String> = [
                 "Contents", "Contents/MacOS", "Contents/_CodeSignature", "Contents/Resources",
-                "Contents/Resources/Guides", "Contents/Resources/JarvisID",
+                "Contents/Resources/Guides", "Contents/Resources/OddotID",
                 "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages", "Contents/Resources/Terminal",
                 "Contents/Resources/en.lproj", "Contents/Resources/zh-Hans.lproj",
             ]
@@ -180,11 +180,11 @@ enum ReleasePublisher {
                         .appendingPathComponent(String(relative.dropFirst("Contents/Resources/Connector/".count)))
                 } else if relative == "Contents/Resources/wechat_local.py" {
                     original = resources.deletingLastPathComponent().deletingLastPathComponent()
-                        .appendingPathComponent("connectors/jarvis_connectors/wechat_local.py")
-                } else if relative == "Contents/Resources/Jarvis.icns"
-                    || relative == "Contents/Resources/JarvisID/runtime.py"
-                    || relative == "Contents/Resources/JarvisID/worker.py"
-                    || relative == "Contents/Resources/JarvisID/connector_sources.py"
+                        .appendingPathComponent("connectors/oddot_connectors/wechat_local.py")
+                } else if relative == "Contents/Resources/Oddot.icns"
+                    || relative == "Contents/Resources/OddotID/runtime.py"
+                    || relative == "Contents/Resources/OddotID/worker.py"
+                    || relative == "Contents/Resources/OddotID/connector_sources.py"
                     || relative.wholeMatch(of: #/Contents\/Resources\/SourceGuides\/[a-z0-9-]+\/(?:en|zh-Hans)-human\.md/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/GuideImages\/[a-z0-9-]+\/(?:[a-z0-9-]+\.png|(?:en|zh-Hans)\.svg)/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/Terminal\/(?:index\.html|terminal\.js|xterm\.(?:css|js)|addon-(?:fit|search|unicode11|web-links)\.js|(?:xterm|fit|search|unicode11|web-links)-LICENSE\.txt)/#) != nil
@@ -219,13 +219,13 @@ enum ReleasePublisher {
             let key = signing.publicKey.rawRepresentation
             let resources = resource.deletingLastPathComponent()
             let identity = try inspect(app, resources: resources, key: key)
-            let installed = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Jarvis.app")
+            let installed = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Oddot.app")
             if fm.fileExists(atPath:installed.path) {
                 if try !ReleaseFeed.checkContinuity(current:installed,candidate:app) {
                     print("The installed build uses a hash-bound local signature. macOS may request permissions again.")
                 }
             }
-            if ProcessInfo.processInfo.environment["JARVIS_REQUIRE_STABLE_IDENTITY"] == "1" {
+            if ProcessInfo.processInfo.environment["ODDOT_REQUIRE_STABLE_IDENTITY"] == "1" {
                 let (_,rule) = try ReleaseFeed.designated(app)
                 guard rule.contains("anchor apple generic"),rule.contains("certificate leaf[subject.OU]"),
                       rule.contains("1.2.840.113635.100.6.1.13") else {throw Failure.invalidApp}
@@ -239,7 +239,7 @@ enum ReleasePublisher {
             }
             // Web publishing must not also publish to the developer's live local channel.
             var manifest = ReleaseFeed.localManifest
-            if let staging = ProcessInfo.processInfo.environment["JARVIS_RELEASE_STAGE"] {
+            if let staging = ProcessInfo.processInfo.environment["ODDOT_RELEASE_STAGE"] {
                 guard staging.hasPrefix("/"), !staging.contains("/../") else { throw Failure.location }
                 let base = URL(fileURLWithPath: staging, isDirectory: true)
                 try directory(base, create: false)
@@ -260,8 +260,8 @@ enum ReleasePublisher {
             let temp = stable.appendingPathComponent(UUID().uuidString)
             guard mkdir(temp.path, 0o700) == 0 else { throw Failure.location }
             defer { try? fm.removeItem(at: temp) }
-            let staging = temp.appendingPathComponent("Jarvis.app")
-            let name = "Jarvis-\(identity.build).zip"
+            let staging = temp.appendingPathComponent("Oddot.app")
+            let name = "Oddot-\(identity.build).zip"
             let package = temp.appendingPathComponent(name)
             let target = stable.appendingPathComponent(name)
             guard !fm.fileExists(atPath: target.path) else { throw Failure.buildAlreadyPublished }

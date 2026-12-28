@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from jarvis_connectors import cli, mail
-from jarvis_connectors.jarvis import portable, silent
+from oddot_connectors import cli, mail
+from oddot_connectors.oddot import portable, silent
 
 
 def endpoint(family, index):

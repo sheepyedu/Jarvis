@@ -241,7 +241,7 @@ enum DreamInputChecks {
                     ],
                     [
                         "id": UUID().uuidString, "created": epoch, "text": "FORBIDDEN",
-                        "proofs": [["appID": "jarvis"]],
+                        "proofs": [["appID": "oddot"]],
                     ],
                 ],
                 "tracking": ["results": [["text": "FORBIDDEN", "date": epoch]]],
@@ -275,7 +275,7 @@ enum DreamInputChecks {
         try check(extra.unavailable.isEmpty, "Missing desktop, snapshot or audio: \(extra.unavailable)")
         try check(
             extra.rows.count == 7
-                && Set(extra.rows.map(\.source)) == ["jarvis", "notes", "todos", "audio", "local-test"],
+                && Set(extra.rows.map(\.source)) == ["oddot", "notes", "todos", "audio", "local-test"],
             "Additional sources")
         try check(extra.rows.first { $0.source == "audio" }?.date == start, "Recording time plus offset")
         try check(extra.undated == ["local-test": 2] && extra.clipped == 1, "Undated and clipped records")
@@ -314,7 +314,7 @@ enum DreamInputChecks {
             """
             INSERT INTO threads VALUES
                 ('\(codex)','local','/demo/工作',\(late),0,'\(try file(history).path)'),
-                ('\(simulated)','local','/tmp/Jarvis-QA-test',\(late),0,'\(try file(history).path)');
+                ('\(simulated)','local','/tmp/Oddot-QA-test',\(late),0,'\(try file(history).path)');
             """)
         try cache(
             history,
@@ -326,7 +326,7 @@ enum DreamInputChecks {
                 ('\(codex)',3,'userMessage',\(stop),'{"type":"userMessage","content":[{"type":"text","text":"FORBIDDEN"}]}'),
                 ('\(codex)',4,'agentMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"FORBIDDEN"}]}'),
                 ('\(codex)',5,'userMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"token=FORBIDDEN"}]}'),
-                ('\(codex)',6,'userMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"You are Jarvis. FORBIDDEN"}]}'),
+                ('\(codex)',6,'userMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"You are Oddot. FORBIDDEN"}]}'),
                 ('\(codex)',7,'userMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"<appshot id=0>FORBIDDEN</appshot>## My request: 我的问题"}]}'),
                 ('\(simulated)',8,'userMessage',\(ms),'{"type":"userMessage","content":[{"type":"text","text":"FORBIDDEN"}]}');
             """, suffix: "")

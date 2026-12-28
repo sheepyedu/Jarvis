@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Use a temporary copy of the application sources without the desktop @main,
-/// with JARVIS_MEMORY_TEST enabled. No window is shown, and no sources are queried.
+/// with ODDOT_MEMORY_TEST enabled. No window is shown, and no sources are queried.
 @main @MainActor enum OnboardingViewChecks {
     static func main() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -15,7 +15,7 @@ import SwiftUI
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
         let priorLanguage = UserDefaults.standard.object(forKey: "language")
         defer { UserDefaults.standard.set(priorLanguage, forKey: "language") }
-        let app = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 774, height: 400),
             styleMask: [.borderless], backing: .buffered, defer: false)

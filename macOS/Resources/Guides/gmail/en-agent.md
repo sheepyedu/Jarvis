@@ -7,19 +7,19 @@
 
 ## What to do
 
-1. In your Google Account, for an app password, turn on 2-Step Verification and create a 16-character password for Jarvis at `https://myaccount.google.com/apppasswords`. Skip to step 4 for OAuth.
+1. In your Google Account, for an app password, turn on 2-Step Verification and create a 16-character password for Oddot at `https://myaccount.google.com/apppasswords`. Skip to step 4 for OAuth.
 
 2. In your Google Account, personal Gmail already has IMAP enabled. If app passwords are unavailable (such as on managed accounts), skip to step 4 and use Google OAuth.
 
-3. In Jarvis, open Connectors → Gmail → Set up. On the default App password tab, enter your Gmail address and 16-character password (spaces are ignored), then click Verify & save.
+3. In Oddot, open Connectors → Gmail → Set up. On the default App password tab, enter your Gmail address and 16-character password (spaces are ignored), then click Verify & save.
 
-4. In Jarvis, for OAuth, switch to Google OAuth JSON, click Choose file to pick your desktop client JSON, and click Sign in with Google. To create one, enable Gmail API in Google Cloud, configure Audience (publish the app to avoid 7-day test expiry), and download a Desktop app OAuth client JSON.
+4. In Oddot, for OAuth, switch to Google OAuth JSON, click Choose file to pick your desktop client JSON, and click Sign in with Google. To create one, enable Gmail API in Google Cloud, configure Audience (publish the app to avoid 7-day test expiry), and download a Desktop app OAuth client JSON.
 
-5. In Jarvis, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Jarvis can retrieve the saved sign-in from Keychain next time.
+5. In Oddot, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Oddot can retrieve the saved sign-in from Keychain next time.
 
 ## CLI notes
 
-Choose one sign-in method in Jarvis. Skip OAuth when using an app password.
+Choose one sign-in method in Oddot. Skip OAuth when using an app password.
 
 ## Permissions
 
@@ -27,25 +27,25 @@ App passwords are used over TLS IMAP for the inbox. OAuth requests `gmail.readon
 
 OAuth covers more than the inbox. Verify the account and record count.
 
-If app passwords are unavailable, select a Google desktop client JSON in Jarvis and authorize in the browser. Handle credentials inside Jarvis rather than passing them on the command line.
+If app passwords are unavailable, select a Google desktop client JSON in Oddot and authorize in the browser. Handle credentials inside Oddot rather than passing them on the command line.
 
 A probe reads up to one item. Confirm the sample limit before first sync. Successful sync replaces the profile snapshot. Omit --limit to reuse its last window.
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe gmail
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync gmail --limit 3
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli probe gmail
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli sync gmail --limit 3
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli status
 ```
 
 Inspect last_ok, last_error and total for `gmail:default` in status. If missing, check that you synced the same profile.

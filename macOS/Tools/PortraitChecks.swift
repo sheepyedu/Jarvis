@@ -27,7 +27,7 @@ func checkPortraits(at test: URL) throws {
     precondition(restored.records.count == 1 && restored.records.first?.photo == jpeg)
     let prompt = PeopleSummaryInput(id: record.id, selected: [], library: restored.records, english: false)!
     precondition(prompt.prompt?.contains(jpeg.base64EncodedString()) == false)
-    precondition(JarvisStore.context(record).contains(jpeg.base64EncodedString()) == false)
+    precondition(OddotStore.context(record).contains(jpeg.base64EncodedString()) == false)
     record.photo = nil
     precondition(restored.save(record))
     let cleared = MemoryStore(folder: directory)

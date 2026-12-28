@@ -3,7 +3,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from jarvis_connectors.wechat import inspect_file, main
+from oddot_connectors.wechat import inspect_file, main
 
 TRANSCRIPT = (
     "·青\n2026年12月18日 23:59\n收到\n第二行\n\n"

@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parents[1]
 
 def _swift_source():
     overlay = (HERE / "app/SandboxOverlay.swift").read_text()
-    sources = HERE.parent / "macOS/Jarvis"
+    sources = HERE.parent / "macOS/Oddot"
     connector = (sources / "LocalConnector.swift").read_text()
     dream = (sources / "DreamHarness.swift").read_text()
     initial = (sources / "FirstDreamIndex.swift").read_text()
@@ -46,7 +46,7 @@ def _swift_source():
         + """}
 struct SandboxRuntime {
     private static let env = ProcessInfo.processInfo.environment
-    static let enabled = env["JARVIS_SANDBOX"] == "1"
+    static let enabled = env["ODDOT_SANDBOX"] == "1"
 """
         + preflight
         + """}
@@ -90,8 +90,8 @@ if CommandLine.arguments.contains("--scratch") {
     guard job.deletingLastPathComponent().path == tmp.path else { exit(1) }
     try fm.createDirectory(at: job, withIntermediateDirectories: false)
     for (stem, name, check) in [
-        ("Jarvis-FirstIndex-", Initial.filename, Initial.physicalPath),
-        ("Jarvis-DeltaIndex-", Delta.filename, Delta.physicalPath)
+        ("Oddot-FirstIndex-", Initial.filename, Initial.physicalPath),
+        ("Oddot-DeltaIndex-", Delta.filename, Delta.physicalPath)
     ] {
         let folder = tmp.appendingPathComponent(stem + UUID().uuidString)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -129,7 +129,7 @@ class SwiftWorldIsolation(unittest.TestCase):
     def setUpClass(cls):
         # In particular, /tmp resolves to /private/tmp, and app-control.json
         # doesn't exist until after startup.
-        temp = tempfile.TemporaryDirectory(prefix="jarvis-world-", dir="/tmp")
+        temp = tempfile.TemporaryDirectory(prefix="oddot-world-", dir="/tmp")
         cls.addClassCleanup(temp.cleanup)
         cls.root = Path(temp.name).resolve()
         cls.binary = cls.root / "check"
@@ -139,7 +139,7 @@ class SwiftWorldIsolation(unittest.TestCase):
             ["bash", "macOS/Tools/developer-dir.sh"], text=True, cwd=HERE.parent
         ).strip()
         subprocess.run(
-            ["xcrun", "swiftc", "-D", "JARVIS_SANDBOX", source, "-o", cls.binary],
+            ["xcrun", "swiftc", "-D", "ODDOT_SANDBOX", source, "-o", cls.binary],
             env=dict(os.environ, DEVELOPER_DIR=developer),
             timeout=90,
             check=True,
@@ -149,7 +149,7 @@ class SwiftWorldIsolation(unittest.TestCase):
         root = root or self.root
         world = root / key
         home = world / "home"
-        prefs = home / "Library/Preferences/local.jarvis.sandbox.plist"
+        prefs = home / "Library/Preferences/local.oddot.sandbox.plist"
         (world / "tmp").mkdir(parents=True, mode=0o700)
         prefs.parent.mkdir(parents=True, mode=0o700)
         (home / ".codex").mkdir(mode=0o700)
@@ -163,10 +163,10 @@ class SwiftWorldIsolation(unittest.TestCase):
             "CFFIXED_USER_HOME": str(home),
             "TMPDIR": str(world / "tmp") + "/",
             "CODEX_HOME": str(home / ".codex"),
-            "JARVIS_SANDBOX": "1",
-            "JARVIS_SANDBOX_ROOT": str(root),
-            "JARVIS_SANDBOX_WORLD": key,
-            "JARVIS_SANDBOX_CONTROL_FILE": str(world / "tmp/app-control.json"),
+            "ODDOT_SANDBOX": "1",
+            "ODDOT_SANDBOX_ROOT": str(root),
+            "ODDOT_SANDBOX_WORLD": key,
+            "ODDOT_SANDBOX_CONTROL_FILE": str(world / "tmp/app-control.json"),
         }
         return prefs, env
 
@@ -186,11 +186,11 @@ class SwiftWorldIsolation(unittest.TestCase):
             "CFFIXED_USER_HOME",
             "TMPDIR",
             "CODEX_HOME",
-            "JARVIS_SANDBOX",
-            "JARVIS_SANDBOX_ROOT",
-            "JARVIS_SANDBOX_WORLD",
-            "JARVIS_SANDBOX_CONTROL_FILE",
-            "JARVIS_SANDBOX_AGENT_MODE",
+            "ODDOT_SANDBOX",
+            "ODDOT_SANDBOX_ROOT",
+            "ODDOT_SANDBOX_WORLD",
+            "ODDOT_SANDBOX_CONTROL_FILE",
+            "ODDOT_SANDBOX_AGENT_MODE",
         ):
             with self.subTest(variable=key):
                 self.probe(dict(env, **{key: str(self.root / "other")}), 64, write=True)
@@ -209,7 +209,7 @@ class SwiftWorldIsolation(unittest.TestCase):
             with (
                 self.subTest(root=location),
                 tempfile.TemporaryDirectory(
-                    prefix="Jarvis test ", dir=location
+                    prefix="Oddot test ", dir=location
                 ) as base,
             ):
                 _, env = self.world("scratch", Path(base).resolve())

@@ -11,15 +11,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis_connectors import wecom
-from jarvis_connectors.hooks import FilterUnavailableError
-from jarvis_connectors.jarvis.pack import copy_wecom
+from oddot_connectors import wecom
+from oddot_connectors.hooks import FilterUnavailableError
+from oddot_connectors.oddot.pack import copy_wecom
 
 NOW = dt.datetime(2026, 12, 27, 11, 30)
 EVENT = "2026-12-23 10:20:00"
 BASE = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
-    "wecom_worker", BASE / "macOS/Resources/JarvisID/connector_sources.py"
+    "wecom_worker", BASE / "macOS/Resources/OddotID/connector_sources.py"
 )
 worker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker)

@@ -6,7 +6,7 @@ import UserNotifications
 @MainActor
 enum NotificationChecks {
     static func run(root: URL) async throws {
-        let suite = "local.jarvis.notifications.fixture." + UUID().uuidString
+        let suite = "local.oddot.notifications.fixture." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var calendar = Calendar(identifier: .gregorian)
@@ -36,7 +36,7 @@ enum NotificationChecks {
         func make() -> DreamNotifications {
             DreamNotifications(client: client, defaults: defaults, calendar: calendar)
         }
-        let app = JarvisStore(dataFolder: root.appendingPathComponent(suite))
+        let app = OddotStore(dataFolder: root.appendingPathComponent(suite))
         let initial = make()
         initial.install()
         initial.attach(app: app)
@@ -49,7 +49,7 @@ enum NotificationChecks {
         status = .ask
         await initial.requestFromSettings()
         precondition(prompts == 1 && initial.access == .allowed)
-        // Simulate an existing OS grant before Jarvis has an app preference.
+        // Simulate an existing OS grant before Oddot has an app preference.
         defaults.removePersistentDomain(forName: suite)
         let service = make()
         service.attach(app: app)
@@ -67,7 +67,7 @@ enum NotificationChecks {
         let notice = sent[0]
         let content = notice.content
         precondition(!notice.identifier.contains(secret) && content.userInfo.isEmpty && content.sound == nil)
-        precondition(content.title == "Jarvis" && !content.body.contains(secret) && notice.trigger == nil)
+        precondition(content.title == "Oddot" && !content.body.contains(secret) && notice.trigger == nil)
         precondition(service.presentation(token: notice.identifier, now: day(23)).isEmpty)
         precondition(service.presentation(token: notice.identifier, now: day(9)).contains(.banner))
         precondition(service.presentation(token: "not-issued", now: day(9)).isEmpty)
@@ -88,7 +88,7 @@ enum NotificationChecks {
         restarted.open(token: notice.identifier)
         precondition(activations == 0)
         restarted.attach(app: app)
-        precondition(activations == 1 && app.section == .jarvis && app.mode == .dream && app.dreamMessageID == secret)
+        precondition(activations == 1 && app.section == .oddot && app.mode == .dream && app.dreamMessageID == secret)
         restarted.open(token: "unknown")
         precondition(activations == 1)
         // Fill remaining daily quota (12/day) at 30-min spacing, then verify 13th is limited.
@@ -137,7 +137,7 @@ enum NotificationChecks {
         precondition(first.content.title == "提交 设计方案" && first.content.subtitle == "今天 10:45 截止 · 另有 1 项需关注")
         precondition(first.content.body == note.text && first.content.userInfo.isEmpty && first.content.sound == nil)
         precondition(!first.identifier.contains(main.id.uuidString) && !first.identifier.contains(digest.id))
-        let raw = defaults.data(forKey:"jarvis.dream.notifications.history.v1")!
+        let raw = defaults.data(forKey:"oddot.dream.notifications.history.v1")!
         for text in ["设计方案",note.text,"sensitive-ref","HIDDEN_ITEM"] {
             precondition(!String(decoding:raw,as:UTF8.self).contains(text))
         }
@@ -148,7 +148,7 @@ enum NotificationChecks {
         var revealed = false
         restored.open(token:first.identifier)
         restored.attach(app:app) { revealed = true }
-        precondition(revealed && app.section == .jarvis && app.mode == .dream && !app.offerDream)
+        precondition(revealed && app.section == .oddot && app.mode == .dream && !app.offerDream)
         precondition(app.dreamMessageID == digest.id && app.dreamFeaturedTodo == main.id)
         await restored.notifyAttention(digest,app:app,now:day(11),lastInteraction:nil,activity:{_ in true})
         precondition(sent.count == 1)
@@ -167,13 +167,13 @@ enum NotificationChecks {
         app.desk.todos = [secretItem]
         let secretDigest = DreamAttention.collect(at:day(14),created:[secretItem.id],notes:[],todos:[secretItem])!
         await privateMode.notifyAttention(secretDigest,app:app,now:day(14,0,offset:1),lastInteraction:nil,activity:{ _ in true })
-        precondition(sent.count == 3 && sent.last?.content.title == "Jarvis" && sent.last?.content.subtitle == "")
+        precondition(sent.count == 3 && sent.last?.content.title == "Oddot" && sent.last?.content.subtitle == "")
         privateMode.setDetails(true)
         let sensitive = JournalTodo(text:"验证码 123456",priority:true)
         app.desk.todos = [sensitive]
         let unsafe = DreamAttention.collect(at:day(14),created:[sensitive.id],notes:[],todos:[sensitive])!
         await privateMode.notifyAttention(unsafe,app:app,now:day(16,0,offset:1),lastInteraction:nil,activity:{ _ in true })
-        precondition(sent.count == 4 && sent[3].content.title == "Jarvis" && !sent[3].content.body.contains("123456"))
+        precondition(sent.count == 4 && sent[3].content.title == "Oddot" && !sent[3].content.body.contains("123456"))
         var raced = client
         raced.access = { app.desk.todos[0].finished = day(10); return .allowed }
         let concurrent = DreamNotifications(client:raced,defaults:defaults,calendar:calendar)
@@ -193,7 +193,7 @@ enum NotificationChecks {
         await detail.notifyAttention(single,app:app,now:isolated,lastInteraction:nil,messages:[tip],activity:{_ in false})
         precondition(sent.count == 4 && detail.lastCheck?.reason == .quietHours)
         await detail.notifyAttention(single,app:app,now:isolated,lastInteraction:nil,messages:[tip],activity:{_ in true})
-        precondition(sent.count == 5 && sent.last?.content.title == "Jarvis" && sent.last?.content.body.contains("PRIVATE_NOTE") == false)
+        precondition(sent.count == 5 && sent.last?.content.title == "Oddot" && sent.last?.content.body.contains("PRIVATE_NOTE") == false)
         precondition(detail.presentation(token: sent.last!.identifier, now: isolated).contains(.banner))
         let activeClient = make()
         precondition(activeClient.lastCheck?.reason == .sent)

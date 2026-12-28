@@ -11,15 +11,15 @@
 
 2. 在「访达」里，核对文件名和保存位置。请选以 `.eml` 结尾的原始邮件，打印得到的 PDF 适合阅读，导入时仍需原始邮件。
 
-3. 在 Jarvis 里，打开「连接器 → 本地邮件」，点「导入 EML」。
+3. 在 Oddot 里，打开「连接器 → 本地邮件」，点「导入 EML」。
 
 4. 在文件选择窗口里，找到刚保存的邮件，选中后点「导入」，等卡片显示导入结果。
 
-5. 在 Jarvis 里，回到「本地邮件」，检查导入时间。默认每 20 分钟重读这份文件，想保留一次导入的结果可以选「按需同步」。
+5. 在 Oddot 里，回到「本地邮件」，检查导入时间。默认每 20 分钟重读这份文件，想保留一次导入的结果可以选「按需同步」。
 
 ## 命令行补充
 
-从邮件客户端导出 .eml 文件，在 Jarvis 选择文件并确认。桌面首次只导入所选的一封。
+从邮件客户端导出 .eml 文件，在 Oddot 选择文件并确认。桌面首次只导入所选的一封。
 
 ## 需要的权限
 
@@ -31,19 +31,19 @@ probe 会试读一条。首次示例中的条数仅作起点，请先确认。sy
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe eml --path "FILE.eml"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync eml --path "FILE.eml" --limit 1
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli probe eml --path "FILE.eml"
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli sync eml --path "FILE.eml" --limit 1
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli status
 ```
 
 在 status 中核对 `eml:default` 的 last_ok、last_error 和 total。若没有对应记录，先确认已同步且使用相同配置。

@@ -1,13 +1,13 @@
 import json
 import time
 
-from jarvis_connectors.jarvis import timing
-from jarvis_connectors.x.engine import Engine
+from oddot_connectors.oddot import timing
+from oddot_connectors.x.engine import Engine
 
 
 def save(root, data):
-    (root / "jarvis").mkdir(exist_ok=True)
-    (root / "jarvis/timing-v1.json").write_text(json.dumps(data))
+    (root / "oddot").mkdir(exist_ok=True)
+    (root / "oddot/timing-v1.json").write_text(json.dumps(data))
 
 
 def test_due_schedule_does_not_poll_other_accounts(tmp_path):
@@ -41,7 +41,7 @@ def test_due_schedule_does_not_poll_other_accounts(tmp_path):
     save(tmp_path, settings)
     assert list(run(9000)["sources"]) == ["orca", "github"]
     assert (
-        json.loads((tmp_path / "jarvis/background.json").read_text())["sources"][
+        json.loads((tmp_path / "oddot/background.json").read_text())["sources"][
             "browser"
         ]["at"]
         == 2000002220
@@ -67,7 +67,7 @@ def test_mid_batch_choice_manual_timestamp_and_invalid_settings(tmp_path):
     for v in (True, 10081, -3, "20", [], None):
         save(tmp_path, {"browser": {"minutes": v}})
         assert not timing.due(tmp_path, "browser", {}, 123456)
-    (tmp_path / "jarvis/timing-v1.json").write_text("xxx")
+    (tmp_path / "oddot/timing-v1.json").write_text("xxx")
     assert not timing.due(tmp_path, "browser", {}, 123456)
 
 
@@ -130,11 +130,11 @@ def test_x_limits_each_category_by_default_even_with_no_settings(tmp_path, monke
         "entries": [{"author": "alice", "kind": "post", "id": "12", "text": "hello"}],
     }
     epoch = 2_000_000_000
-    monkeypatch.setattr("jarvis_connectors.x.engine.now", lambda: int(time.time() * 1000))
+    monkeypatch.setattr("oddot_connectors.x.engine.now", lambda: int(time.time() * 1000))
     monkeypatch.setattr("time.time", lambda: epoch)
     assert x.receive(packet)["observed"] == 1
     assert x.receive(packet)["deferred"] and x.delivery("reply")
-    assert not (tmp_path / "jarvis/timing-v1.json").exists()
+    assert not (tmp_path / "oddot/timing-v1.json").exists()
     save(tmp_path, {"x": {"enabled": True}})
     monkeypatch.setattr("time.time", lambda: epoch + 1199)
     assert x.receive(packet)["deferred"]

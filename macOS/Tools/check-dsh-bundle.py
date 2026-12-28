@@ -1,5 +1,5 @@
 """Offline macOS DSH startup regression test. No prompts, account or network.
-Run with --app path/to/Jarvis.app. Use --source-terminal before packaging.
+Run with --app path/to/Oddot.app. Use --source-terminal before packaging.
 """
 import argparse
 import json
@@ -26,7 +26,7 @@ def check(condition, name):
 
 def sandbox(tmp, store, workspace):
     # Use the production Swift factory, including its canonicalization rules.
-    bridge = (ROOT / "Jarvis/WorkBridge.swift").read_text()
+    bridge = (ROOT / "Oddot/WorkBridge.swift").read_text()
     isolation = re.search(r"(?ms)^enum WorkChildIsolation\s*\{.+?^\}", bridge).group()
     source = tmp / "probe.swift"
     binary = tmp / "probe"
@@ -51,7 +51,7 @@ FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:args))
     for root, cwd, label in [(store, tmp, "outside folder"), (store, store / "Workspace2", "prefix match"),
                              (alias, alias / "Workspace", "symlinked workspace")]:
         other = policy(root, cwd)
-        check("JARVIS_WORKSPACE" not in other[-1] and "file-read-metadata" not in other[-1],
+        check("ODDOT_WORKSPACE" not in other[-1] and "file-read-metadata" not in other[-1],
               "no workspace exception for " + label)
     args[-1] += """
 (deny network*)
@@ -60,7 +60,7 @@ FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:args))
 (deny file-write* (subpath (param "REAL_HOME")))
 (deny mach-lookup (global-name "com.apple.securityd"))"""
     return ["/usr/bin/sandbox-exec", "-D", "REAL_PROFILE=" + str(HOME / ".dsh"),
-            "-D", "REAL_STORE=" + str(HOME / "Library/Application Support/Jarvis"),
+            "-D", "REAL_STORE=" + str(HOME / "Library/Application Support/Oddot"),
             "-D", "REAL_HOME=" + str(HOME)] + args
 
 
@@ -102,11 +102,11 @@ def check_pty(command, context):
 def run(args, tmp):
     resources = args.app.resolve() / "Contents/Resources"
     python = [resources / "Connector/python/bin/python3.12", "-I", "-B"]
-    terminal = (ROOT / "Resources" if args.source_terminal else resources) / "JarvisDSH/terminal.py"
+    terminal = (ROOT / "Resources" if args.source_terminal else resources) / "OddotDSH/terminal.py"
     cli = args.cli.resolve() if args.cli else next(path for base in (Path("/Applications"), HOME / "Applications")
                                                   if (path := base / DSH).is_file())
     home = tmp / "home"
-    store = home / "Library/Application Support/Jarvis"
+    store = home / "Library/Application Support/Oddot"
     workspace = store / "Workspace"
     workspace.mkdir(parents=True)
     (store / "hidden").mkdir()
@@ -151,7 +151,7 @@ for signature, category in [('cannot resolve', 'workspace'), ('401', 'authentica
     result = subprocess.run(sb + python + [terminal, "/usr/bin/false"], timeout=10,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **context)
     check(result.returncode == 1 and b"closed the connection" in result.stdout and
-          not list(tmp.glob("Jarvis-DSH-pty-*")), "failed ACP initialization is reported and cleaned up")
+          not list(tmp.glob("Oddot-DSH-pty-*")), "failed ACP initialization is reported and cleaned up")
     patch = tmp / "scope.yml"
     for mode in ("chat", "desktop"):
         rules = ("- id: sandbox-policy\n  config:\n    mode: read-only\n    workspaceRoot: !!js process.cwd()\n"
@@ -188,8 +188,8 @@ with subprocess.Popen([sys.argv[1], 'acp', '--patch', sys.argv[2]], stdin=subpro
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, default=HOME / "Applications/Jarvis.app")
+    parser.add_argument("--app", type=Path, default=HOME / "Applications/Oddot.app")
     parser.add_argument("--cli", type=Path)
     parser.add_argument("--source-terminal", action="store_true")
-    with tempfile.TemporaryDirectory(prefix="Jarvis-DSH-check-") as temp:
+    with tempfile.TemporaryDirectory(prefix="Oddot-DSH-check-") as temp:
         run(parser.parse_args(), Path(temp).resolve())

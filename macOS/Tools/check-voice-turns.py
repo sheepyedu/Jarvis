@@ -5,7 +5,7 @@ from pathlib import Path
 from math import pi, sin
 import runpy
 
-src = Path(__file__).resolve().parents[1] / "Resources/JarvisVoice/codex_webrtc.py"
+src = Path(__file__).resolve().parents[1] / "Resources/OddotVoice/codex_webrtc.py"
 spec = importlib.util.spec_from_file_location("bridge", src)
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)

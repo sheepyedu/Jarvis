@@ -14,7 +14,7 @@ import Foundation
         precondition(!NSDictionary(dictionary:initialWindow).isEqual(to:view(900,["A"],true)))
         print("PASS rolling window is stable, exclusion and custom range changes remain distinct")
         let base = root.appendingPathComponent("grants")
-        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
         let library = MemoryStore(folder: base.appendingPathComponent("memory"))
         app.assistantLibrary = library
         app.homeAccess = .full
@@ -99,7 +99,7 @@ import Foundation
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
         proc.arguments = [
-            "-D", "JARVIS_STORE=" + WorkChildIsolation.canonical(base), "-p", WorkChildIsolation.profile, "/bin/cat",
+            "-D", "ODDOT_STORE=" + WorkChildIsolation.canonical(base), "-p", WorkChildIsolation.profile, "/bin/cat",
             path.path,
         ]
         proc.standardError = FileHandle.nullDevice

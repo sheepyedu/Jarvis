@@ -2,7 +2,7 @@
 
 - id · `messages`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/messages/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/messages/ONBOARDING.md`
 - Data · Read iMessage, SMS and RCS on this Mac.
 
 ## What to do
@@ -11,11 +11,11 @@
 
 2. In Messages, open the conversation and wait for recent messages. If Messages in iCloud is enabled, click Sync Now in iMessage settings.
 
-3. In Jarvis, follow the Full Disk Access steps below, then open Connectors → Messages → Set up and click Load choices.
+3. In Oddot, follow the Full Disk Access steps below, then open Connectors → Messages → Set up and click Load choices.
 
-4. In Jarvis, search by name, phone number or group. Hover over a name to check its ID before selecting. Select results checks all current search matches.
+4. In Oddot, search by name, phone number or group. Hover over a name to check its ID before selecting. Select results checks all current search matches.
 
-5. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+5. In Oddot, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Oddot may clear local copies of excluded items.
 
 ## CLI notes
 
@@ -23,7 +23,7 @@ Check that the desired chats appear in Messages. Test access, preview and select
 
 ## Permissions
 
-Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Jarvis.app`, grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
+Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Oddot.app`, grant only Oddot Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
 
 Local access to the Messages database. No Contacts access, Apple Account password, verification code or iCloud token.
 
@@ -35,21 +35,21 @@ Pause the shared schedule before changing scope. Repeat --include and --exclude 
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages discover
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages bind --include CHAT_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages status
 ```
 
 Check last_ok, error and available in status. If a chat is missing, check that messages reached the Mac, then review selection and filtering.

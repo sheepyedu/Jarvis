@@ -29,23 +29,23 @@ def environment(world, info, args):
         PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring",
         PYTHONDONTWRITEBYTECODE="1",
         PYTHONNOUSERSITE="1",
-        JARVIS_SANDBOX="1",
-        JARVIS_SANDBOX_WORLD=world.name,
-        JARVIS_SANDBOX_ROOT=str(world.parent),
-        JARVIS_SANDBOX_CONTROL_PORT="0",
-        JARVIS_SANDBOX_CONTROL_FILE=str(tmp / "app-control.json"),
-        JARVIS_SANDBOX_SIM_URL="",
-        JARVIS_SANDBOX_SIM_TOKEN="",
-        JARVIS_SANDBOX_AGENT_MODE="real" if args.real_agent else "sim",
-        JARVIS_SANDBOX_HEADLESS="1" if args.headless else "0",
-        JARVIS_SANDBOX_PERMS_JSON=json.dumps(info["default_permissions"]),
-        JARVIS_WECHAT_DECRYPTED_DIR=str(home / builder.SUPPORT / "wechat/snapshot"),
+        ODDOT_SANDBOX="1",
+        ODDOT_SANDBOX_WORLD=world.name,
+        ODDOT_SANDBOX_ROOT=str(world.parent),
+        ODDOT_SANDBOX_CONTROL_PORT="0",
+        ODDOT_SANDBOX_CONTROL_FILE=str(tmp / "app-control.json"),
+        ODDOT_SANDBOX_SIM_URL="",
+        ODDOT_SANDBOX_SIM_TOKEN="",
+        ODDOT_SANDBOX_AGENT_MODE="real" if args.real_agent else "sim",
+        ODDOT_SANDBOX_HEADLESS="1" if args.headless else "0",
+        ODDOT_SANDBOX_PERMS_JSON=json.dumps(info["default_permissions"]),
+        ODDOT_WECHAT_DECRYPTED_DIR=str(home / builder.SUPPORT / "wechat/snapshot"),
     )
     if info.get("default_clock_iso"):
         clock = datetime.fromisoformat(info["default_clock_iso"].replace("Z", "+00:00"))  # noqa: FURB162 - Python 3.9
         if clock.tzinfo is None:
             raise ValueError("World clock requires a timezone")
-        env["JARVIS_SANDBOX_CLOCK_OFFSET_SEC"] = str(clock.timestamp() - time.time())
+        env["ODDOT_SANDBOX_CLOCK_OFFSET_SEC"] = str(clock.timestamp() - time.time())
     return env
 
 
@@ -88,7 +88,7 @@ def lease(world, args, *, expected_id=None):
         private_write(
             lease_path,
             json.dumps(
-                {"pid": os.getpid(), "run_id": run_id, "agent_mode": env["JARVIS_SANDBOX_AGENT_MODE"]}
+                {"pid": os.getpid(), "run_id": run_id, "agent_mode": env["ODDOT_SANDBOX_AGENT_MODE"]}
             ),
         )
     try:

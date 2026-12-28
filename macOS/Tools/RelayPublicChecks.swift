@@ -2,7 +2,7 @@ import AppKit
 import CryptoKit
 import Darwin
 import Foundation
-import JarvisMobileCore
+import OddotMobileCore
 
 private struct Provision: Decodable { let relay, token: String }
 private enum CheckError: Error { case input, assertion, timeout, localSocket }
@@ -36,7 +36,7 @@ private final class ClosedLoopback {
                 Darwin.bind(handle, $0, length) == 0 && getsockname(handle, $0, &length) == 0
             }
         }
-        guard bound, let target = URL(string: "wss://127.0.0.1:\(UInt16(bigEndian: address.sin_port))/jarvis-relay/") else {
+        guard bound, let target = URL(string: "wss://127.0.0.1:\(UInt16(bigEndian: address.sin_port))/oddot-relay/") else {
             Darwin.close(handle)
             throw CheckError.localSocket
         }
@@ -85,7 +85,7 @@ private final class ClosedLoopback {
         }
         do {
             guard let isolated = ProcessInfo.processInfo.environment["HOME"],
-                  isolated.hasPrefix("/private/tmp/JarvisRelayPublic."),
+                  isolated.hasPrefix("/private/tmp/OddotRelayPublic."),
                   isolated == ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] else { throw CheckError.input }
             // Foundation may normalize /private/tmp to /tmp on macOS.
             let home = URL(fileURLWithPath: isolated, isDirectory: true)
@@ -110,7 +110,7 @@ private final class ClosedLoopback {
     }
 
     private static func snapshot(_ client: RelayTransportClient, expected: Set<String>) async throws {
-        let engine = JarvisMobileCore.SyncOutboxEngine(transport: client)
+        let engine = OddotMobileCore.SyncOutboxEngine(transport: client)
         try await engine.rehydrate()
         try require(engine.snapshot.todos.count == expected.count && Set(engine.snapshot.todos.map(\.text)) == expected)
     }
@@ -129,7 +129,7 @@ private final class ClosedLoopback {
         let idA = UUID().uuidString, idB = UUID().uuidString
         func pair(_ id: String, _ identity: MobileIdentity, lan: String) async throws -> RelayTransportClient {
             let qr = try gateway.store.pairing(lan: lan, name: "Relay fixture", refresh: true)
-            let invitation = try JarvisMobileCore.PairingURI(qr.link)
+            let invitation = try OddotMobileCore.PairingURI(qr.link)
             try require(invitation.relay?.absoluteString == config.relay && (invitation.lan == nil) == lan.isEmpty)
             try require(!qr.link.contains(config.token))
             try await wait { gateway.pairingRelayReady }
@@ -190,7 +190,7 @@ private final class ClosedLoopback {
         let session = URLSession(configuration: network, delegate: DirectOnly(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         func drain(_ id: String, _ identity: MobileIdentity) async throws -> [QueueRead.Item] {
-            let route = JarvisMobileCore.MobileCrypto.deviceRoutingID(macIK: gateway.store.macIK, clientIK: identity.ik)
+            let route = OddotMobileCore.MobileCrypto.deviceRoutingID(macIK: gateway.store.macIK, clientIK: identity.ik)
             guard let base = URL(string: config.relay), var parts = URLComponents(
                 url: base.appending(path: "v1/push/pending"), resolvingAgainstBaseURL: false)
             else { throw CheckError.input }
@@ -251,7 +251,7 @@ private final class ClosedLoopback {
         begin("closed-local-relay-falls-back-to-lan")
         let local = try ClosedLoopback()
         defer { withExtendedLifetime(local) {} }
-        let host = JarvisMobileCore.MobileHost(relay: local.url, lan: URL(string: gateway.lanURL),
+        let host = OddotMobileCore.MobileHost(relay: local.url, lan: URL(string: gateway.lanURL),
                                                 ik: gateway.store.macIK, pk: gateway.store.macPK)
         let fallback = RelayTransportClient(host: host, identity: identityA, deviceID: idA,
                                             relayToken: nil, autoReconnect: false, requestTimeout: .seconds(10))

@@ -9,7 +9,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-src = Path(__file__).resolve().parents[1] / "Resources/JarvisID/worker.py"
+src = Path(__file__).resolve().parents[1] / "Resources/OddotID/worker.py"
 spec = importlib.util.spec_from_file_location("worker", src)
 worker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker)
@@ -20,9 +20,9 @@ def test(root, live):
     vault = root / "node"
     directory = root / "empty"
     directory.mkdir()
-    sender = worker.runtime.fresh("jarvis_session_id")
-    target = worker.runtime.fresh("jarvis_session_id")
-    ctl = worker.Worker(vault, sender, sender, directory, "jarvis", [])
+    sender = worker.runtime.fresh("oddot_session_id")
+    target = worker.runtime.fresh("oddot_session_id")
+    ctl = worker.Worker(vault, sender, sender, directory, "oddot", [])
     bot = worker.Worker(
         vault, target, sender, directory, "codex", worker.command("codex", None)
     )
@@ -35,7 +35,7 @@ def test(root, live):
     ctl.call("doc.update", doc=doc, section="Control", body=marker)
     task = ctl.call(
         "task.create",
-        spec="Synthetic verification. Use only jarvis_peer jarvis_team. No shell, files, tools outside jarvis_team or network. Use doc_list, doc_read with after=0 to find Control, then doc_ack the revision returned, doc_update section Proof with the exact content of Control and base=0, provide unique stable request values. Final reply only the CASE- marker.",
+        spec="Synthetic verification. Use only oddot_peer oddot_team. No shell, files, tools outside oddot_team or network. Use doc_list, doc_read with after=0 to find Control, then doc_ack the revision returned, doc_update section Proof with the exact content of Control and base=0, provide unique stable request values. Final reply only the CASE- marker.",
     )["id"]
     dispatch = ctl.call("worker.start", task=task, to=target)["id"]
     coords = {"run": rid, "dispatch": dispatch}
@@ -82,7 +82,7 @@ def test(root, live):
                 {
                     "method": "tools/call",
                     "params": {
-                        "name": "jarvis_team",
+                        "name": "oddot_team",
                         "arguments": {"action": action, **kwargs},
                     },
                 },
@@ -91,7 +91,7 @@ def test(root, live):
 
         assert "serverInfo" in call({"method": "initialize"})
         assert [r["name"] for r in call({"method": "tools/list"})["tools"]] == [
-            "jarvis_team"
+            "oddot_team"
         ]
         assert [r["id"] for r in tool("doc_list")["items"]] == [doc]
         assert "Invisible" not in json.dumps(tool("doc_list"))
@@ -123,5 +123,5 @@ def test(root, live):
 
 if __name__ == "__main__":
     assert sys.argv[1:] in ([], ["--live-synthetic"])
-    with tempfile.TemporaryDirectory(dir="/tmp", prefix="jarvis-stdio-") as base:
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="oddot-stdio-") as base:
         test(Path(base), len(sys.argv) > 1)

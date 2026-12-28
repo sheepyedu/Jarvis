@@ -1,6 +1,6 @@
 import Foundation
 
-#if !JARVIS_MEMORY_TEST
+#if !ODDOT_MEMORY_TEST
 #error("Use the isolated check-wecom.sh fixture")
 #endif
 

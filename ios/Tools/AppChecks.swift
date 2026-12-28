@@ -1,11 +1,11 @@
 import Foundation
 import Security
-import JarvisMobileCore
+import OddotMobileCore
 import UserNotifications
 
 @main struct AppChecks {
     @MainActor static func main() async throws {
-        let store = MobileAppStore(arguments: ["JarvisMobile", "--demo", "--locale", "en"])
+        let store = MobileAppStore(arguments: ["OddotMobile", "--demo", "--locale", "en"])
         await store.start()
         guard let link = store.transport as? LoopbackTransport else { fatalError("Missing loopback") }
         precondition(store.data.memories.allSatisfy { !$0.isPrivate })
@@ -21,7 +21,7 @@ import UserNotifications
         let service = NotificationService()
         var callbacks = 0
         service.didReceive(UNNotificationRequest(identifier: "test", content: input, trigger: nil)) { alert in
-            precondition(alert.title == "Jarvis" && alert.body != input.body)
+            precondition(alert.title == "Oddot" && alert.body != input.body)
             precondition(alert.userInfo["route"] == nil && alert.badge == nil)
             callbacks += 1
         }
@@ -60,7 +60,7 @@ import UserNotifications
         precondition(committed.count == 1 && store.queue.pending.isEmpty)
         print("PASS • Reconnect, field conflict, held Work confirmation and lost receipt deduplication")
 
-        let declined = MobileAppStore(arguments: ["JarvisMobile", "--demo", "--locale", "en"])
+        let declined = MobileAppStore(arguments: ["OddotMobile", "--demo", "--locale", "en"])
         await declined.start()
         let deniedTask = declined.data.workSessions.first { !$0.gates.isEmpty }!
         try declined.queue.enqueue(op: "work.answer_gate", body: [
@@ -125,16 +125,16 @@ import UserNotifications
         store.navigate("chat/" + chatID)
         precondition(store.desk == .chat && store.panel == nil && store.draft.isEmpty)
         store.draft = "existing thread"
-        store.visit(.jarvis, mode: .tasks)
+        store.visit(.oddot, mode: .tasks)
         store.chooseChat(nil)
         precondition(store.draft == "unsent" && store.desk == .chat)
         store.chooseChat(chatID)
         precondition(store.draft == "existing thread" && store.todoDraft == "remind" && store.workDraft == "unfinished")
-        precondition(["", "~", "~/Projects/Jarvis", "/Applications"].allSatisfy(MobileAppStore.validWorkFolder))
+        precondition(["", "~", "~/Projects/Oddot", "/Applications"].allSatisfy(MobileAppStore.validWorkFolder))
         precondition(!MobileAppStore.validWorkFolder("relative") && !MobileAppStore.validWorkFolder("/a\nb"))
         print("PASS • 7 contextual lessons, 10 targets, once-only, skip, replay, push navigation, isolated drafts and Work paths")
 
-        let offline = MobileAppStore(arguments: ["JarvisMobile", "--demo"])
+        let offline = MobileAppStore(arguments: ["OddotMobile", "--demo"])
         await offline.start()
         offline.state = .reconnecting
         offline.draft = "first draft"
@@ -153,7 +153,7 @@ import UserNotifications
         offline.useDemo()
         precondition(offline.draft.isEmpty && offline.workDraft.isEmpty && offline.todoDraft.isEmpty)
         print("PASS • stale chat confirmation, dependent discard and clearing on session change")
-        let routing = MobileAppStore(arguments: ["JarvisMobile", "--demo"])
+        let routing = MobileAppStore(arguments: ["OddotMobile", "--demo"])
         let fakeHost = MobileHost(relay: nil, lan: URL(string: "ws://127.0.0.1:47910"), ik: Data(repeating: 1, count: 32),
                                   pk: Data(repeating: 2, count: 32))
         let relayURL = URL(string: "https://relay.example.invalid/custom")!

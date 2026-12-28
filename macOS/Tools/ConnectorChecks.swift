@@ -4,11 +4,11 @@ import SQLite3
 
 @main struct ConnectorChecks {
     @MainActor static func main() async throws {
-        let suite = "local.jarvis.groups." + UUID().uuidString
+        let suite = "local.oddot.groups." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         let fm = FileManager.default
         let test = fm.temporaryDirectory.appendingPathComponent(suite)
-        let root = test.appendingPathComponent("Library/Application Support/Jarvis")
+        let root = test.appendingPathComponent("Library/Application Support/Oddot")
         defer {
             defaults.removePersistentDomain(forName: suite)
             try? fm.removeItem(at: test)
@@ -23,13 +23,13 @@ import SQLite3
         let agents = test.appendingPathComponent("Library/LaunchAgents")
         try fm.createDirectory(at: agents, withIntermediateDirectories: true)
         let job: [String: Any] = [
-            "Label": "local.jarvis.connector.sync",
+            "Label": "local.oddot.connector.sync",
             "ProgramArguments": [
                 "/usr/bin/open", "-ngjW", ConnectorInfo.helper.path, "--args", "--connector", "batch", "messages", "browser",
             ],
         ]
         try PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0)
-            .write(to: agents.appendingPathComponent("local.jarvis.connector.sync.plist"))
+            .write(to: agents.appendingPathComponent("local.oddot.connector.sync.plist"))
         precondition(!ConnectorBridge.binding(root,"notion",legacy:false))
         let receipt=root.appendingPathComponent("connectors/connections/notion:default.ref")
         try fm.createDirectory(at:receipt.deletingLastPathComponent(),withIntermediateDirectories:true)
@@ -101,10 +101,10 @@ import SQLite3
         let baseIDs=ConnectorInfo.managedSources.union(nativeIDs)
         precondition(nativeIDs==["apple-notes","apple-reminders","apple-weather","wecom"])
         precondition(hub.items.contains { $0.id == "wecom" && $0.matches("企业微信") && !$0.connected })
-        precondition(hub.items.contains { $0.id == "jarvis-pulse" && $0.matches("Jarvis Pulse") && $0.matches("Apple Watch") && !$0.connected })
+        precondition(hub.items.contains { $0.id == "oddot-pulse" && $0.matches("Oddot Pulse") && $0.matches("Apple Watch") && !$0.connected })
         precondition(Set(hub.items.map(\.id))==baseIDs && hub.items.count==baseIDs.count && hub.members.count==21)
         precondition(Set(hub.items.filter(\.enabled).map(\.id)) == ["messages","browser"])
-        precondition(hub.items.allSatisfy { $0.id != "jarvis" })
+        precondition(hub.items.allSatisfy { $0.id != "oddot" })
         precondition(hub.items.filter { $0.matches("Safari") }.map(\.id) == ["browser"])
         precondition(hub.items.filter { $0.group == .available }.count == baseIDs.count-2)
         precondition(hub.items.filter { $0.group == .active }.count == 2)
@@ -144,7 +144,7 @@ import SQLite3
         hub.setSelected("browser", false)
         precondition(hub.items.filter { $0.group == .connected }.count == 2 && !hub.items.contains(where: \.enabled))
         let archive = Bundle.main.executableURL!.deletingLastPathComponent()
-            .appendingPathComponent("Jarvis-WeChat.zip")
+            .appendingPathComponent("Oddot-WeChat.zip")
         let bad = test.appendingPathComponent("broken.zip")
         var bytes = try Data(contentsOf: archive)
         bytes[0] ^= 1
@@ -209,7 +209,7 @@ import SQLite3
 
         // Exercise a real due local snapshot refresh, including its persisted receipt.
         // No other fixture at this root can launch an external provider.
-        let localRoot = test.appendingPathComponent("local-due/Library/Application Support/Jarvis")
+        let localRoot = test.appendingPathComponent("local-due/Library/Application Support/Oddot")
         let localHub = ConnectorHub(defaults: defaults, root: localRoot)
         let snapshot = test.appendingPathComponent("local-due.json")
         try Data(ConnectorImport.templateJSON.utf8).write(to: snapshot)
@@ -218,7 +218,7 @@ import SQLite3
         try localHub.updateLocal(card,adding:true)
         localHub.refresh()
         try await finish(localHub)
-        let appForSync = JarvisStore(dataFolder:localRoot.appendingPathComponent("desktop"))
+        let appForSync = OddotStore(dataFolder:localRoot.appendingPathComponent("desktop"))
         let localSync = AdditionalRefresh()
         func localInfo() -> ConnectorInfo { localHub.items.first { $0.id == card.id }! }
         precondition(localInfo().appRefreshable && localInfo().syncInterval == 1200)
@@ -314,7 +314,7 @@ import SQLite3
         try Data(#"{"time":12,"errors":{"chrome:Default":"history_permission"}}"#.utf8)
             .write(to: browserFolder.appendingPathComponent("background.json"))
         try Data(#"{"time":11,"sources":{"browser":{"ok":false,"error":"profile_failure"}}}"#.utf8)
-            .write(to: localRoot.appendingPathComponent("jarvis/background.json"))
+            .write(to: localRoot.appendingPathComponent("oddot/background.json"))
         func browserSeed(_ sql: String) {
             var db: OpaquePointer?
             defer { sqlite3_close(db) }
@@ -350,7 +350,7 @@ import SQLite3
         guard let out = CommandLine.arguments.dropFirst().first else { return }
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
-        let state = JarvisStore(dataFolder: test)
+        let state = OddotStore(dataFolder: test)
         state.english = false
         let panel = NSHostingView(
             rootView: ConnectorsView(hub:hub).frame(width:900,height:600).environmentObject(state).background(Color.white).environment(

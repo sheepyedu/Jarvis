@@ -62,7 +62,7 @@ public final class SoundAnalysisSpeechClassifier: NSObject, SpeechClassification
     ]
 
     private let format: AVAudioFormat
-    private let queue = DispatchQueue(label: "local.jarvis.watch.sound-analysis", qos: .utility)
+    private let queue = DispatchQueue(label: "local.oddot.watch.sound-analysis", qos: .utility)
     private let synchronous: Bool
     private let lock = NSLock()
     private var analyzer: SNAudioStreamAnalyzer?
@@ -279,7 +279,7 @@ public final class AACClipWriter: AudioClipWriting {
         guard duration > 0, Self.isValidM4AContainer(at: url) else {
             discard()
             throw NSError(
-                domain: "JarvisWatch.AudioWriter",
+                domain: "OddotWatch.AudioWriter",
                 code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Incomplete M4A container"]
             )
@@ -362,7 +362,7 @@ public struct SpeechGateSnapshot: Equatable, Sendable {
 
 /// Core speech-vs-noise gating engine that retains all clear human speech (conversations +
 /// solo memos) while rejecting silence, ambient noise, and media playback, and rolls out
-/// crash-safe `.m4a` + `.jarvis-audio.json` clips with exact wall-clock segment timestamps.
+/// crash-safe `.m4a` + `.oddot-audio.json` clips with exact wall-clock segment timestamps.
 public final class SpeechGateEngine {
     public typealias ClipWriterFactory = (URL) throws -> AudioClipWriting
 

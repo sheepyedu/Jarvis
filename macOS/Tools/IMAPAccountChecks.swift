@@ -1,5 +1,5 @@
 import Foundation
-#if JARVIS_MAIL_FIXTURE
+#if ODDOT_MAIL_FIXTURE
 import SwiftUI
 #endif
 
@@ -98,17 +98,17 @@ import SwiftUI
         form.changePassword("other")
         precondition(form.confirmed(expired) == nil)
         print("PASS custom host, secret reset after host/account/login changes, stale approval, invalid transport rejection")
-        #if JARVIS_MAIL_FIXTURE
+        #if ODDOT_MAIL_FIXTURE
         try await render()
         #endif
     }
-    #if JARVIS_MAIL_FIXTURE
+    #if ODDOT_MAIL_FIXTURE
     static func render() async throws {
         let home = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path
-        guard let dir=ProcessInfo.processInfo.environment["JARVIS_SYNTHETIC_FIXTURE"],
+        guard let dir=ProcessInfo.processInfo.environment["ODDOT_SYNTHETIC_FIXTURE"],
               home == URL(fileURLWithPath:dir).resolvingSymlinksInPath().appendingPathComponent("home").path else { exit(64) }
         let _ = NSApplication.shared
-        let app = JarvisStore(dataFolder:URL(fileURLWithPath:home).appendingPathComponent("desk"))
+        let app = OddotStore(dataFolder:URL(fileURLWithPath:home).appendingPathComponent("desk"))
         let window=NSWindow(contentRect:.init(x:0,y:0,width:420,height:450),styleMask:.borderless,backing:.buffered,defer:false)
         window.isReleasedWhenClosed=false
         window.appearance = NSAppearance(named:.aqua)

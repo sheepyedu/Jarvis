@@ -1,4 +1,4 @@
-name: Jarvis checks
+name: Oddot checks
 on:
   pull_request:
   # Let contributors validate the runner and workflow on a fork before review.
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   regression:
-    name: Jarvis / ${{ matrix.suite }}
+    name: Oddot / ${{ matrix.suite }}
     runs-on: macos-26
     timeout-minutes: 35
     strategy:

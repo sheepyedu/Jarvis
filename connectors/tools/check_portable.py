@@ -10,13 +10,13 @@ import zipfile
 from pathlib import Path
 
 source = Path(sys.argv[1]).resolve()
-with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
+with tempfile.TemporaryDirectory(prefix="Oddot-Portable-") as temporary:
     root = Path(temporary)
     home = root / "另一个 用户"
-    app = home / "Applications" / "Jarvis.app"
+    app = home / "Applications" / "Oddot.app"
     shutil.copytree(source, app)
     resources = app / "Contents/Resources/Connector"
-    exe = app / "Contents/MacOS/Jarvis"
+    exe = app / "Contents/MacOS/Oddot"
     env = {"HOME": str(home), "PATH": "/bin:/usr/bin", "LC_ALL": "en_US.UTF-8"}
     subprocess.run(
         ["/usr/bin/codesign", "--verify", "--strict", "--deep", app], check=True
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
     assert "app_password_imap" in sources["gmail"]["auth_options"]
     assert "personal_access_token" in sources["github"]["auth_options"]
     assert set(sources["browser"]["browsers"]) == {"safari", "chrome", "edge", "brave"}
-    assert run("--cli", "jarvis", "status")["installed"]
+    assert run("--cli", "oddot", "status")["installed"]
     run("--sync", "login", "gmail", code=77)
     run("--cli", "github", "deploy", code=64)
     run("--cli", "wechat", "sync", code=64)
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
     for provider in ("gmail", "imap", "notion", "zoom"):
         setup(provider, "check", 1)
     assert not list(
-        (home / "Library/Application Support/Jarvis/connectors").rglob("*.ref")
+        (home / "Library/Application Support/Oddot/connectors").rglob("*.ref")
     )
     snapshot = setup("browser", "inventory")
     assert snapshot["selected"] == ["safari:Default"]
@@ -86,12 +86,12 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
     assert setup(
         "browser", "apply", selected=snapshot["selected"], revision=snapshot["revision"]
     )["ok"]
-    jobs = {x["id"] for x in setup("jarvis", "inventory")["rows"]}
+    jobs = {x["id"] for x in setup("oddot", "inventory")["rows"]}
     assert {"orca", "antigravity", "claude"} <= jobs and "local_agents" not in jobs
     categories = setup("x", "inventory")
     assert {r["id"] for r in categories["rows"]} == {"post", "reply", "like", "bookmark"}
     setup("x", "apply", 1, account="demo", revision=categories["revision"], selected=["post"])
-    assert not (home / "Library/Application Support/Jarvis/x/settings.json").exists()
+    assert not (home / "Library/Application Support/Oddot/x/settings.json").exists()
     setup("x", "apply", 1, selected=["history"], revision="stale")
     # Exercise the same inventory/apply request as the desktop, with no Chrome profile.
     run("--cli", "x", "install", code=64)
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
         for name, data in rows.items():
             z.writestr("export/data/" + name + ".js",
                        "window.YTD." + name + ".part0 = " + json.dumps(data) + ";")
-    cfg = home / "Library/Application Support/Jarvis/x/settings.json"
+    cfg = home / "Library/Application Support/Oddot/x/settings.json"
     setup("x", "apply", 1, account="other", selected=["post"],
           revision=categories["revision"], path=str(archive))
     assert not cfg.exists()
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
     setup("wechat", "inventory", 1)
     for _ in range(2):
         assert run("batch", "browser")["sources"]["browser"]["ok"]
-    cache = home / "Library/Application Support/Jarvis/browser/visits.sqlite3"
+    cache = home / "Library/Application Support/Oddot/browser/visits.sqlite3"
     assert sqlite3.connect(cache).execute("select count(*) from visits").fetchone() == (
         1,
     )

@@ -1,12 +1,12 @@
 import Foundation
 import CryptoKit
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 typealias Wire = [String: Any]
-typealias CoreJSON = JarvisMobileCore.MobileJSON
+typealias CoreJSON = OddotMobileCore.MobileJSON
 typealias Native = DeskTwin.MobileCrypto
-typealias PhoneCrypto = JarvisMobileCore.MobileCrypto
+typealias PhoneCrypto = OddotMobileCore.MobileCrypto
 
 struct Fault: Error, CustomStringConvertible {
     let description: String
@@ -57,7 +57,7 @@ func bytes(_ key: SymmetricKey) -> Data { key.withUnsafeBytes { Data($0) } }
     var counts = [String:Int]()
     var active = "setup"
     func tag(_ type: String) -> String {
-        let value = "JRVS_\(type)_\(run)"
+        let value = "ODDOT_\(type)_\(run)"
         secrets.insert(value)
         checked.insert(type)
         return value
@@ -165,7 +165,7 @@ func bytes(_ key: SymmetricKey) -> Data { key.withUnsafeBytes { Data($0) } }
         relay = try need(ports["relay"] as? Int)
         proxy = try need(ports["proxy"] as? Int)
         let health = try await request(base + "/health")
-        try require(health.mobileString("apnsMode") == "queue" && health.mobileString("service") == "jarvis-relay")
+        try require(health.mobileString("apnsMode") == "queue" && health.mobileString("service") == "oddot-relay")
         ev.add("relay_starts")
     }
     func stop() async throws {

@@ -6,9 +6,9 @@ from contextlib import closing
 
 import pytest
 
-from jarvis_connectors.core import Store, reason
-from jarvis_connectors.jarvis import reader
-from jarvis_connectors.mac import UsageSource, commands, source_failure
+from oddot_connectors.core import Store, reason
+from oddot_connectors.oddot import reader
+from oddot_connectors.mac import UsageSource, commands, source_failure
 
 
 def source(path):

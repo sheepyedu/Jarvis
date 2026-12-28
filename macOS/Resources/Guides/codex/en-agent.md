@@ -2,7 +2,7 @@
 
 - id · `codex`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/codex/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/codex/ONBOARDING.md`
 - Data · Index Codex threads and Orca references.
 
 ## What to do
@@ -11,11 +11,11 @@
 
 2. In Codex, open a recent project conversation. If you’re new, choose a project folder, ask a short question and wait for the reply. Note the project name and date.
 
-3. In Jarvis, open Connectors → Codex. Jarvis finds the conversations saved under your Mac account.
+3. In Oddot, open Connectors → Codex. Oddot finds the conversations saved under your Mac account.
 
-4. In Jarvis, click Connect and sync, review the scope and click Sync. After connecting, choose Sync now to refresh at any time.
+4. In Oddot, click Connect and sync, review the scope and click Sync. After connecting, choose Sync now to refresh at any time.
 
-5. In Jarvis, return to Home and mention the project and date in your question. For example, ask which two options you discussed in the project last Friday.
+5. In Oddot, return to Home and mention the project and date in your question. For example, ask which two options you discussed in the project last Friday.
 
 ## CLI notes
 
@@ -33,19 +33,19 @@ The examples are local. For explicit remote access add --host SSH_ALIAS to every
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli codex status
 ```
 
 Check the refresh time and look up a known session with codex list. Project filters do not limit scanning. Stored references may outlive the original text.

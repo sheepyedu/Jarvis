@@ -65,7 +65,7 @@ const outcome = rows.map(r=>[r.id,names[r.suite][0],JSON.stringify(r.inputs),JSO
   JSON.stringify(r.observed),r.passed?'通过':'失败',r.durationMs].join('\t'))
 save('cases.tsv',['编号\t场景\t输入\t预期\t实测\t判定\t总耗时毫秒',...outcome].join('\n')+'\n')
 const linesOut = [
-  '# Jarvis 中继联调与本机负载测试','',
+  '# Oddot 中继联调与本机负载测试','',
   '在 '+summary.platform+' '+summary.arch+'、Node '+summary.runtime+' 上通过 **'+rows.length+' 个独立场景**、**'+load.length+' 组负载测试** 和 34 项回归测试。三组分开统计。开始时间为 '+summary.started+'。','',
   '全部使用 127.0.0.1 和临时端口。每个场景启动全新的 Node 中继，实际传输 HTTP、WebSocket 和 TCP 数据。使用合成密文形状的字节，不涉及真实账号、用户数据、Apple 推送、终端解密或真实音频。','',
   '[逐项表格](cases.tsv) · [逐项 JSONL](cases.jsonl) · [场景摘要与源码摘要](summary.json) · [压力明细](load.jsonl) · [回归输出](tests.txt)','',
@@ -92,7 +92,7 @@ linesOut.push('',
   '- 32 个房间各暂停一台设备 '+mixed.inputs.pauseMs+' 毫秒。其他 224 台在恢复前收到全部 '+mixed.completedWhilePaused+' 份广播，p95 为 '+mixed.healthyMs.p95+' 毫秒。暂停设备恢复后按序收到 '+mixed.pausedMs.n+' 份，p95 为 '+mixed.pausedMs.p95+' 毫秒。',
   '- 在持续停读的单个客户端上，主机尝试写入 '+slow.stallWrites+' 个 256 KiB 载荷，慢端在关闭前收到 '+slow.deliveredBeforeEviction+' 份，服务按预期以 1013 断开。另一台设备仍完成 '+slow.succeeded+' 次双向往返。慢端已排队但未送达的数据不计入正常链路成功数。','',
   '## 复现与证据','',
-  '从 Jarvis 根目录依次运行，使用 Node 20 或更高版本并保留至少 2500 个可用文件描述符。','',
+  '从 Oddot 根目录依次运行，使用 Node 20 或更高版本并保留至少 2500 个可用文件描述符。','',
   '~~~sh','mkdir -p output/interop72/relay','node --test relay/tests/*.test.mjs > output/interop72/relay/tests.txt',
   'node relay/tests/interop/matrix.mjs','node relay/tests/interop/load.mjs','node relay/tests/interop/report.mjs','~~~','',
   '用 `node relay/tests/interop/matrix.mjs retry R097 R286` 单独复跑指定编号并生成带 retry 后缀的文件。也可将编号换为 link、queue 等分组。')

@@ -22,17 +22,17 @@ case "$SDK" in
   watchsimulator*) BUILD_ARGS+=(-destination 'generic/platform=watchOS Simulator') ;;
   watchos*) BUILD_ARGS+=(-destination 'generic/platform=watchOS') ;;
 esac
-if [[ -z "${JARVIS_WATCH_TEAM_ID:-}" && ! -f "$ROOT/Signing.local.xcconfig" ]]; then
+if [[ -z "${ODDOT_WATCH_TEAM_ID:-}" && ! -f "$ROOT/Signing.local.xcconfig" ]]; then
   BUILD_ARGS+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 fi
 
 xcodebuild \
-  -project "$ROOT/JarvisWatch.xcodeproj" \
-  -scheme JarvisWatch \
+  -project "$ROOT/OddotWatch.xcodeproj" \
+  -scheme OddotWatch \
   -configuration "$CONFIGURATION" \
   -sdk "$SDK" \
   -derivedDataPath "$DERIVED" \
   "${BUILD_ARGS[@]}" \
   build
 
-echo "Built JarvisWatch.app ($CONFIGURATION / $SDK) at $DERIVED/Build/Products/${CONFIGURATION}-${SDK}/JarvisWatch.app"
+echo "Built OddotWatch.app ($CONFIGURATION / $SDK) at $DERIVED/Build/Products/${CONFIGURATION}-${SDK}/OddotWatch.app"

@@ -23,7 +23,7 @@ assert "HOME_SENTINEL" not in prompt and "work_send" not in prompt and "database
 
 
 def setting(name):
-    key = "mcp_servers.jarvis_memory." + name + "="
+    key = "mcp_servers.oddot_memory." + name + "="
     return json.loads(next(x[len(key):] for x in args if x.startswith(key)))
 
 

@@ -1,1 +1,1 @@
-"""Synthetic, isolated Jarvis profiles. Import worlds.builder for lifecycle operations."""
+"""Synthetic, isolated Oddot profiles. Import worlds.builder for lifecycle operations."""

@@ -6,7 +6,7 @@ import argparse, hashlib, json, os, subprocess, time, uuid
 cases = """onboarding-welcome|onboarding:0|连接我的/随身同行/先体验演示|Connect my Mac/Try a demo/on the go
 onboarding-pair|onboarding:1|局域网备用连接/远程中继|Local network fallback/Remote relay
 onboarding-ready|onboarding:2|演示已就绪/随用随学/跳过指引|Demo ready/Show tips as I go/Skip tips
-tour-home|tour:0|聊聊/推荐问题/下一步|Chat with Jarvis/below the message field
+tour-home|tour:0|聊聊/推荐问题/下一步|Chat with Oddot/below the message field
 tour-voice|tour:1|随时开口/手掌/输入框为空|Start talking/tap the hand/chat is idle
 tour-work|tour:5|把工作交给/智能体/遇到提问|Start Work/Choose an agent/approvals here
 tour-gate|tour:8|优先处理/需要回复/先看上下文|Review requests first/Filter by/Before granting
@@ -28,7 +28,7 @@ work-detail|panel:work|允许写入/回归测试/弱网下的/补充引导|Verif
 work-launch|panel:launch|权限与记忆/启动演示任务/希望智能体|Access & memory/Start demo task/New Work
 memory-overview|tab:memory|搜索记忆/人物/最近更新|Search memory/People/Recently updated
 memory-people|panel:people|人物关系/交互设计/朋友|People map/Product designer/Friends
-memory-search|tab:memory|Jarvis Mobile/语音体验|Jarvis Mobile/Test voice
+memory-search|tab:memory|Oddot Mobile/语音体验|Oddot Mobile/Test voice
 memory-projects|tab:memory|城市声音档案/春季展览/雨夜|City sound archive/Spring exhibition/Record a rainy evening
 settings|tab:settings|重看新手指引/发件箱与诊断/切换或配对/退出演示|Outbox & diagnostics/Replay first-use/Exit demo
 guides|panel:guides|操作指南/用二维码/弱网/一键部署|Operational guides/Pair by QR/Offline queue/Deploy over SSH
@@ -87,16 +87,16 @@ if __name__=='__main__':
     def sim(*args):
         return subprocess.check_output(['xcrun','simctl',*args],text=True,stderr=subprocess.PIPE,timeout=100).strip()
     phones=[d for runtime,rows in json.loads(sim('list','devices','available','-j'))['devices'].items()
-            for d in rows if d['udid']==device and d['name']=='Jarvis-iOS-Dev72' and '.iOS-' in runtime]
-    assert len(phones)==1,'Explicit Jarvis-iOS-Dev72 simulator UDID required'
-    bundle='local.jarvis.mobile.matrix72'
+            for d in rows if d['udid']==device and d['name']=='Oddot-iOS-Dev72' and '.iOS-' in runtime]
+    assert len(phones)==1,'Explicit Oddot-iOS-Dev72 simulator UDID required'
+    bundle='local.oddot.mobile.matrix72'
     matrix=plan()
     (out/'plan.jsonl').write_text(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in matrix))
     if opt.only: matrix=[r for r in matrix if r['id'] in opt.only]
     assert matrix
     try:
         sim('bootstatus',device,'-b')
-        sim('install',device,str(scratch/'derived/Build/Products/Debug-iphonesimulator/JarvisMobile.app'))
+        sim('install',device,str(scratch/'derived/Build/Products/Debug-iphonesimulator/OddotMobile.app'))
         docs=Path(sim('get_app_container',device,bundle,'data'))/'Documents'
         for offset in range(0,len(matrix),opt.batch_size):
             group=matrix[offset:offset+opt.batch_size]

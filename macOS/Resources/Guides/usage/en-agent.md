@@ -2,18 +2,18 @@
 
 - id · `usage`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/mac/USAGE.md`
+- Source reference (optional) · `oddot_connectors/mac/USAGE.md`
 - Data · Summarize foreground app intervals on this Mac.
 
 ## What to do
 
-1. In Jarvis, open Connectors → App Usage. These records come from macOS. Follow the Full Disk Access steps below first.
+1. In Oddot, open Connectors → App Usage. These records come from macOS. Follow the Full Disk Access steps below first.
 
-2. In Jarvis, reopen App Usage and check the sync interval. Choose a day within the last seven days to review.
+2. In Oddot, reopen App Usage and check the sync interval. Choose a day within the last seven days to review.
 
-3. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
+3. In Oddot, click Sync now. Check what Oddot will read and the period covered, then click Sync and wait for the time on the card to update.
 
-4. In Jarvis, open Review → Activity by hour → Sources. Select App sessions in Review sources and click Done. Check when you brought an app to the foreground.
+4. In Oddot, open Review → Activity by hour → Sources. Select App sessions in Review sources and click Done. Check when you brought an app to the foreground.
 
 ## CLI notes
 
@@ -21,7 +21,7 @@ Check history availability, date range and apps to exclude. Defaults to seven ca
 
 ## Permissions
 
-Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Jarvis.app`, grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
+Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Oddot.app`, grant only Oddot Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
 
 History requires access to local system activity records. A one-off current-app query needs no history access. No Screen Recording, Accessibility or account is required.
 
@@ -33,19 +33,19 @@ Run the embedded connector self-check before testing sources. A successful self-
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot usage probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot usage sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot usage status
 ```
 
 Inspect last_ok, last_error and total under cache. Additional access cannot restore a missing or incompatible history database.

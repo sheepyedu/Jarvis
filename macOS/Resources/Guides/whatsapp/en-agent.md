@@ -2,7 +2,7 @@
 
 - id · `whatsapp`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/whatsapp/ONBOARDING.md`
+- Source reference (optional) · `oddot_connectors/whatsapp/ONBOARDING.md`
 - Data · Read direct and group chat text synced to this Mac.
 
 ## What to do
@@ -13,11 +13,11 @@
 
 3. In WhatsApp on your Mac, open a familiar conversation and wait for the latest messages to download.
 
-4. In Jarvis, open Connectors → WhatsApp → Set up and click Load choices. If access is restricted, follow the steps below and click Reload.
+4. In Oddot, open Connectors → WhatsApp → Set up and click Load choices. If access is restricted, follow the steps below and click Reload.
 
-5. In Jarvis, search by contact or group name and select chats. Review the matches before clicking Select results.
+5. In Oddot, search by contact or group name and select chats. Review the matches before clicking Select results.
 
-6. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+6. In Oddot, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Oddot may clear local copies of excluded items.
 
 ## CLI notes
 
@@ -25,9 +25,9 @@ Use Linked Devices in WhatsApp on your phone to scan the QR code in the official
 
 ## Permissions
 
-Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Jarvis.app`, grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
+Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Oddot.app`, grant only Oddot Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
 
-Local access to WhatsApp chat storage. Link the device in WhatsApp. Jarvis needs no QR code, verification code or backup key.
+Local access to WhatsApp chat storage. Link the device in WhatsApp. Oddot needs no QR code, verification code or backup key.
 
 Select results includes current matches. Saving a fixed list replaces any legacy automatic inclusion of future chats. Narrowing scope may remove cached messages. Sensitive text filters can miss content.
 
@@ -37,21 +37,21 @@ Pause the shared schedule before changing scope. Repeat --include and --exclude 
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp discover
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp bind --include CHAT_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis whatsapp status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot whatsapp status
 ```
 
 Check last_ok, error and available. For a changed account or store, verify the linked device and previous cache before continuing.

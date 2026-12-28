@@ -28,7 +28,7 @@ import Foundation
         }
         for stage in [DreamStage.increment, .late, .daily, .weekly, .monthly] {
             let folder = root.appendingPathComponent("condense-" + stage.rawValue)
-            let app = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
+            let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
             let lib = MemoryStore(folder: folder.appendingPathComponent("memory"))
             var one = memory("New goal", .projects, state: 1)
             var two = memory("Old alias", .projects, state: 1)
@@ -107,7 +107,7 @@ import Foundation
         }
         do {
             let base=root.appendingPathComponent("completion")
-            let app=JarvisStore(dataFolder:base.appendingPathComponent("desktop"))
+            let app=OddotStore(dataFolder:base.appendingPathComponent("desktop"))
             let store=MemoryStore(folder:base.appendingPathComponent("memory"))
             let project=memory("Review sprint",.projects,state:1)
             precondition(store.commitConsolidation([project]))
@@ -123,7 +123,7 @@ import Foundation
             print("PASS project completion is a proposal until confirmed")
         }
         let isolated = root.appendingPathComponent("limits")
-        let app = JarvisStore(dataFolder: isolated.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: isolated.appendingPathComponent("desktop"))
         let store = MemoryStore(folder: isolated.appendingPathComponent("memory"))
         let open = memory("active obligation", .tasks, state: 1)
         var priority = memory("important", .knowledge)
@@ -180,7 +180,7 @@ import Foundation
     static func acrossPages(root: URL) async throws {
         let folder = root.appendingPathComponent("initial-coherence")
         let desktop = folder.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: desktop)
+        let app = OddotStore(dataFolder: desktop)
         let lib = MemoryStore(folder: folder.appendingPathComponent("memory"))
         let now = Date()
         let day = Calendar.current.startOfDay(for: now).addingTimeInterval(-86400 * 4)

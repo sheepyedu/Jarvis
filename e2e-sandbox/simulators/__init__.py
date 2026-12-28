@@ -1,4 +1,4 @@
-"""Loopback-only Jarvis test fabric. No service starts at import time."""
+"""Loopback-only Oddot test fabric. No service starts at import time."""
 
 import http.client
 import json

@@ -5,10 +5,10 @@ cd "$(dirname "$0")"/..
 umask 077
 ulimit -c 0
 export DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
-area="$(mktemp -d "${TMPDIR:-/tmp}/JarvisBargeIn.XXXXXXXX")"
+area="$(mktemp -d "${TMPDIR:-/tmp}/OddotBargeIn.XXXXXXXX")"
 trap 'rm -rf "$area"' EXIT
 xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos26.0" \
-    Jarvis/VoiceAudioEngine.swift Tools/VoiceDuplexChecks.swift -o "$area/check"
+    Oddot/VoiceAudioEngine.swift Tools/VoiceDuplexChecks.swift -o "$area/check"
 args=("$PWD/../voice-lab/audio-tests")
 for source in ../voice-lab/route2-open/models/sherpa-onnx-sense-voice-*/test_wavs/zh.wav; do
     [ -f "$source" ] || continue
@@ -21,7 +21,7 @@ python="$PWD/../connectors/.venv/bin/python"
 NSUnbufferedIO=YES "$area/check" "${args[@]}" | "$python" -IBu -c '
 from pathlib import Path
 import base64, importlib.util, sys
-spec = importlib.util.spec_from_file_location("bridge", Path("Resources/JarvisVoice/codex_webrtc.py"))
+spec = importlib.util.spec_from_file_location("bridge", Path("Resources/OddotVoice/codex_webrtc.py"))
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 failures = []

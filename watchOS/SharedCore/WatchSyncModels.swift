@@ -1,10 +1,10 @@
 import Foundation
 
-// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS Jarvis)
+// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS Oddot)
 
 public enum WatchSyncContract {
     public static let schemaVersion = 1
-    public static let fallbackContainerID = "iCloud.com.jarvis.pulse"
+    public static let fallbackContainerID = "iCloud.com.oddot.pulse"
     /// Resolves the configured iCloud Drive container identifier from `Info.plist`
     /// (`NSUbiquitousContainers`) when present, otherwise returns `fallbackContainerID`.
     public static var defaultContainerID: String {
@@ -20,10 +20,10 @@ public enum WatchSyncContract {
     public static let todosDirectoryName = "Todos"
     public static let todoActionsDirectoryName = "actions"
     public static let todoSnapshotFilename = "snapshot-v1.json"
-    public static let sidecarSuffix = ".jarvis-audio.json"
+    public static let sidecarSuffix = ".oddot-audio.json"
 
-    /// Maps an Apple iCloud container identifier (e.g. `iCloud.com.jarvis.watch`)
-    /// to its macOS CloudDocs folder name (`iCloud~com~jarvis~watch`).
+    /// Maps an Apple iCloud container identifier (e.g. `iCloud.com.oddot.watch`)
+    /// to its macOS CloudDocs folder name (`iCloud~com~oddot~watch`).
     public static func mobileDocumentsFolderName(for containerID: String) -> String {
         containerID.replacingOccurrences(of: ".", with: "~")
     }
@@ -165,7 +165,7 @@ public struct WatchAudioManifest: Codable, Equatable, Sendable {
 
     public init(
         version: Int = WatchSyncContract.schemaVersion,
-        source: String = "jarvis-watch",
+        source: String = "oddot-watch",
         sessionId: String,
         clipIndex: Int,
         audioFile: String,
@@ -413,7 +413,7 @@ public enum WatchRoute: Equatable {
     case record, start, stop, toggle, todos, settings, guide
 
     public init?(_ url: URL) {
-        guard let scheme = url.scheme?.lowercased(), ["jarvispulse", "jarviswatch"].contains(scheme),
+        guard let scheme = url.scheme?.lowercased(), ["oddotpulse", "oddotwatch"].contains(scheme),
               url.user == nil, url.password == nil, url.port == nil, url.query == nil, url.fragment == nil else { return nil }
         switch (url.host?.lowercased(), url.path.lowercased()) {
         case ("record", ""): self = .record

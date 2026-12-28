@@ -1,14 +1,14 @@
 # iPhone 渲染矩阵
 
-从仓库根目录执行。需要完整 Xcode、iOS 27.3 模拟器运行时、Apple Silicon Mac 和 Python 3。首个参数必须指向专用的 iPhone 18 Pro 模拟器 `Jarvis-iOS-Dev72`。不要指定其他设备。输出目录必须是新路径。
+从仓库根目录执行。需要完整 Xcode、iOS 27.3 模拟器运行时、Apple Silicon Mac 和 Python 3。首个参数必须指向专用的 iPhone 18 Pro 模拟器 `Oddot-iOS-Dev72`。不要指定其他设备。输出目录必须是新路径。
 
 ```sh
 export DEVELOPER_DIR="$(xcode-select -p)"
-JARVIS_SIMULATOR_UDID=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; (phone,)=[d["udid"] for k,r in json.load(sys.stdin)["devices"].items() if "iOS-27-3" in k for d in r if d["name"]=="Jarvis-iOS-Dev72"];print(phone)')
-python3 -B ios/Tools/ScreenMatrix/run.py "$JARVIS_SIMULATOR_UDID" output/interop72/ios-matrix-repeat
+ODDOT_SIMULATOR_UDID=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; (phone,)=[d["udid"] for k,r in json.load(sys.stdin)["devices"].items() if "iOS-27-3" in k for d in r if d["name"]=="Oddot-iOS-Dev72"];print(phone)')
+python3 -B ios/Tools/ScreenMatrix/run.py "$ODDOT_SIMULATOR_UDID" output/interop72/ios-matrix-repeat
 ```
 
-如需在另一台开发机创建测试设备，使用 `xcrun simctl create Jarvis-iOS-Dev72 com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-3`，再执行上面的命令。
+如需在另一台开发机创建测试设备，使用 `xcrun simctl create Oddot-iOS-Dev72 com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-3`，再执行上面的命令。
 
 - `build.py` 将对应版本的 iOS 源码复制到临时目录，使用测试专属 Bundle ID 和 `Host.swift` 入口，去除 URL Scheme。用原生 `RootTabView`、原始页面和独立 `MobileAppStore` 渲染。每页只使用合成演示数据。
 - `capture.py` 定义 34 个业务路由、两种语言、两种外观和 24 组额外字号，核心矩阵共 160 项。暗色专项另加中英各 8 个状态。最后另验中英文空 Mac 选择器，合计 178 项。手机设置不受影响。小号为 SwiftUI `.small`，常规为 `.large`，大号为 `.xxLarge`。同一应用进程分批生成各页，渲染后通过测试包内标记等待截图确认。使用 `simctl io` 截取模拟器原图，核对 PID 与页面 ID。每次测试结束时关闭专用模拟器。

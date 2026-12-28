@@ -4,7 +4,7 @@ here = pathlib.Path(__file__).resolve().parent
 root = here.parent
 dest = here / 'NativeSources'
 dest.mkdir(exist_ok=True)
-src = root / 'macOS/Jarvis'
+src = root / 'macOS/Oddot'
 files = {p.name:p for p in src.glob('*.swift')}
 assert 'MobileCrypto.swift' in files and 'MobileGateway.swift' in files
 for old in dest.glob('*.swift'):
@@ -12,16 +12,16 @@ for old in dest.glob('*.swift'):
         old.unlink()
 for name, path in files.items():
     data = path.read_bytes()
-    if name == 'JarvisApp.swift':
-        data, count = re.subn(br'^@main struct JarvisDesktop.*?^\}', b'', data, flags=re.M|re.S)
+    if name == 'OddotApp.swift':
+        data, count = re.subn(br'^@main struct OddotDesktop.*?^\}', b'', data, flags=re.M|re.S)
         assert count == 1
     out = dest / name
     if not out.exists() or out.read_bytes() != data:
         out.write_bytes(data)
 manifest = {}
 for path in [*src.glob('Mobile*.swift'), *root.glob('relay/server/*.mjs'),
-             *root.glob('ios/Packages/JarvisMobileCore/Sources/JarvisMobileCore/*.swift'),
-             root/'ios/Packages/JarvisMobileCore/TestVectors.json', root/'docs/MOBILE_CONTRACT.md']:
+             *root.glob('ios/Packages/OddotMobileCore/Sources/OddotMobileCore/*.swift'),
+             root/'ios/Packages/OddotMobileCore/TestVectors.json', root/'docs/MOBILE_CONTRACT.md']:
     data = path.read_bytes()
     if path.parent == src:
         assert data == (dest / path.name).read_bytes()

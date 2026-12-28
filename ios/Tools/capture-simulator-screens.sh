@@ -3,15 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-export JARVIS_IOS_DERIVED="${JARVIS_IOS_DERIVED:-$HOME/Library/Developer/Xcode/DerivedData/JarvisMobile-local}"
+export ODDOT_IOS_DERIVED="${ODDOT_IOS_DERIVED:-$HOME/Library/Developer/Xcode/DerivedData/OddotMobile-local}"
 out="$(cd .. && pwd)/output/ios-visual-audit"
 mkdir -p "$out"
 bash build.sh
-app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/JarvisMobile.app"
-id=local.jarvis.mobile
+app="$ODDOT_IOS_DERIVED/Build/Products/Debug-iphonesimulator/OddotMobile.app"
+id=local.oddot.mobile
 device="$(xcrun simctl list devices available -j | python3 -c '
 import json, os, sys
-requested = os.environ.get("JARVIS_SIMULATOR", "iPhone 18 Pro")
+requested = os.environ.get("ODDOT_SIMULATOR", "iPhone 18 Pro")
 devices = [d for runtime, rows in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
            for d in rows if requested in (d["name"], d["udid"]) and d["isAvailable"]]
 if not devices:
@@ -27,10 +27,10 @@ printf 'file\troute\tappearance\tlocale\tpid\tudid\n' > "$manifest"
 capture() {
     local route=$1 scheme=$2 locale=$3 pid file
     file="${route}-${scheme}-${locale}.png"
-    pid="$(xcrun simctl launch --terminate-running-process "$device" "$id" --demo --ui-route "$route" --color-scheme "$scheme" --locale "$locale" | awk '/local.jarvis.mobile:/{print $NF}')"
+    pid="$(xcrun simctl launch --terminate-running-process "$device" "$id" --demo --ui-route "$route" --color-scheme "$scheme" --locale "$locale" | awk '/local.oddot.mobile:/{print $NF}')"
     [[ "$pid" =~ ^[0-9]+$ ]] || { echo "Launch failed: $file"; exit 1; }
     if [[ "$route" == "onboarding-welcome" ]]; then sleep 1.5; fi
-    sleep "${JARVIS_CAPTURE_DELAY:-1.85}"
+    sleep "${ODDOT_CAPTURE_DELAY:-1.85}"
     # Check the exact process before and after IO, even if SpringBoard relaunches a crashed app.
     kill -0 "$pid"
     xcrun simctl io "$device" screenshot --type=png "$out/$file" >/dev/null

@@ -33,7 +33,7 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 cp ./*.mjs Dockerfile Caddyfile docker-compose.yml .dockerignore install-linux.sh \
-  jarvis-relay.service jarvis-relay-https.service "$stage/"
+  oddot-relay.service oddot-relay-https.service "$stage/"
 # Only relay settings are transported. No shell eval, no credentials in argv.
 if [[ -f .env ]]; then
   grep -E '^(RELAY_DOMAIN|RELAY_ACCESS_TOKEN|APNS_MODE|APNS_KEY_ID|APNS_TEAM_ID|APNS_BUNDLE_ID|APNS_KEY_PATH|APNS_KEY_PEM)=' .env > "$stage/settings" || true

@@ -8,11 +8,11 @@ import Foundation
     static func run() async throws {
         guard (3...4).contains(CommandLine.arguments.count),CommandLine.arguments[1] == "--snapshot" else { exit(64) }
         let base = URL(fileURLWithPath:CommandLine.arguments[2]).resolvingSymlinksInPath()
-        guard (base.path.hasPrefix("/private/tmp/jarvis-") || base.path.hasPrefix("/tmp/jarvis-")),!FileManager.default.fileExists(atPath:base.appendingPathComponent("result").path) else { throw WorkIssue.authorization }
+        guard (base.path.hasPrefix("/private/tmp/oddot-") || base.path.hasPrefix("/tmp/oddot-")),!FileManager.default.fileExists(atPath:base.appendingPathComponent("result").path) else { throw WorkIssue.authorization }
         let home = base.appendingPathComponent("result/desktop")
         let old = try JSONDecoder().decode([MemoryRecord].self,from:Data(contentsOf:base.appendingPathComponent("records.json")))
         let items = try JSONDecoder().decode(PersonalDesk.self,from:Data(contentsOf:base.appendingPathComponent("desk.json")))
-        let app = JarvisStore(dataFolder:home)
+        let app = OddotStore(dataFolder:home)
         app.homeAccess = .full
         app.english = false
         app.desk = items

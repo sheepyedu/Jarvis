@@ -100,16 +100,16 @@ enum ChannelChecks {
         guard let target = tab.target,seeded || target.desktop?.firstTurn != nil else {throw WorkIssue.authorization}
         print(seeded ? "PASS matched QA transcript" : "PASS created native",provider.rawValue); fflush(stdout)
         defer {tab.cancel()}
-        tab.draft = "Jarvis QA. No tools or files. Write 24 sentences of ten words each in English on separate lines. Accept a follow-up immediately if one arrives."
+        tab.draft = "Oddot QA. No tools or files. Write 24 sentences of ten words each in English on separate lines. Accept a follow-up immediately if one arrives."
         tab.send()
         for _ in 0..<80 where !tab.accepted && tab.busy { try await Task.sleep(for:.milliseconds(150)) }
         guard tab.accepted, tab.canGuide else {throw WorkIssue.noAnswer}
-        tab.draft = "No tools. Reply only with JARVIS_QUEUE_OK and the required marker."
+        tab.draft = "No tools. Reply only with ODDOT_QUEUE_OK and the required marker."
         tab.send()
         guard tab.enqueued.count == 1 else {throw WorkIssue.failed}
         try await Task.sleep(for:.seconds(2))
         guard tab.canGuide else {throw WorkIssue.noAnswer}
-        tab.draft = "No tools. Change the previous request. Finish immediately. Reply only with JARVIS_GUIDE_OK and the new required marker."
+        tab.draft = "No tools. Change the previous request. Finish immediately. Reply only with ODDOT_GUIDE_OK and the new required marker."
         tab.send(now:true)
         for _ in 0..<180 where tab.busy || tab.guiding != nil {
             try await Task.sleep(for:.milliseconds(600))
@@ -118,16 +118,16 @@ enum ChannelChecks {
         let turns = tab.turns[target.id] ?? []
         print("returned",turns.count,"guides",turns.first?.guidance.count ?? 0,"native queue",turns.first?.nativeQueue ?? false,"callbacks",turns.compactMap(\.reply).map{$0.count})
         fflush(stdout)
-        guard turns.count == 2,turns[0].reply?.contains("JARVIS_GUIDE_OK") == true,
-              turns[1].reply?.contains("JARVIS_QUEUE_OK") == true,tab.cards.isEmpty,
+        guard turns.count == 2,turns[0].reply?.contains("ODDOT_GUIDE_OK") == true,
+              turns[1].reply?.contains("ODDOT_QUEUE_OK") == true,tab.cards.isEmpty,
               turns[0].guidance.count == 1 else {throw WorkIssue.noAnswer}
         print("PASS native guide result, queued turn sequentially returned and first-turn binding kept")
     }
     static func singleWindow(root: URL, provider:WorkAgent = .codex) async throws {
-        let suite = "jarvis.desktop.synthetic." + UUID().uuidString
+        let suite = "oddot.desktop.synthetic." + UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }
-        let app = JarvisStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
+        let app = OddotStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
         app.homeAccess = .full
         let origin = ChatLog(entries:[Entry(user:true,text:"Synthetic Codex desktop window test")])
         app.desk.chats = [origin]
@@ -152,13 +152,13 @@ enum ChannelChecks {
         let retry = try await client.call("work_desktop_new",["provider":provider.rawValue])
         guard let id = (new["target"] as? [String:String])?["id"],retry["replayed"] as? Bool == true,
               (retry["target"] as? [String:String])?["id"] == id else { throw WorkIssue.failed }
-        let args: Object = ["target_id":id,"task":"Jarvis synthetic desktop integration. No tools. Reply J54_NATIVE_OK followed by the requested marker on its own line.","request_id":"j53-new"]
+        let args: Object = ["target_id":id,"task":"Oddot synthetic desktop integration. No tools. Reply J54_NATIVE_OK followed by the requested marker on its own line.","request_id":"j53-new"]
         let sent = try await client.call("work_send",args)
         let again = try await client.call("work_send",args)
         guard sent["memory_scope"] as? String == "off",again["replayed"] as? Bool == true,
               let receipt = try await work.collect(),receipt.contains("J54_NATIVE_OK"),session.launches.count == 1,
               session.launches.first?.result?.contains("J54_NATIVE_OK") == true else { throw WorkIssue.noAnswer }
-        let disk = JarvisStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
+        let disk = OddotStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
         let restored = WorkSession(defaults:prefs)
         restored.restoreDispatches(from:disk)
         restored.restoreDispatches(from:disk)
@@ -167,7 +167,7 @@ enum ChannelChecks {
     }
     static func run(root: URL) async throws {
         let fm = FileManager.default
-        let suite = "jarvis.channel.check." + UUID().uuidString
+        let suite = "oddot.channel.check." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         let base = root.appendingPathComponent(suite, isDirectory: true)
         // A build root can be hidden. file_search intentionally skips hidden directories.
@@ -180,7 +180,7 @@ enum ChannelChecks {
         for folder in [base, files] {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
-        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"), sidebarDefaults: defaults)
+        let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"), sidebarDefaults: defaults)
         let memories = MemoryStore(folder: base.appendingPathComponent("memory"))
         app.homeAccess = .full
         let turn = AssistantChannel(root: base, id: UUID())

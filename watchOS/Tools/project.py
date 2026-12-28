@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate watchOS/JarvisWatch.xcodeproj for standalone Apple Watch app + WidgetKit complications."""
+"""Regenerate watchOS/OddotWatch.xcodeproj for standalone Apple Watch app + WidgetKit complications."""
 from pathlib import Path
 import hashlib
 import json
@@ -8,7 +8,7 @@ import plistlib
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "JarvisWatch.xcodeproj"
+TARGET = ROOT / "OddotWatch.xcodeproj"
 TARGET.mkdir(exist_ok=True)
 os.chdir(ROOT)
 
@@ -30,16 +30,16 @@ def read_local_xcconfig(path: Path) -> dict:
 
 
 LOCAL_CFG = read_local_xcconfig(Path("Signing.local.xcconfig"))
-TEAM_ID = (os.environ.get("JARVIS_WATCH_TEAM_ID") or LOCAL_CFG.get("DEVELOPMENT_TEAM", "")).strip()
+TEAM_ID = (os.environ.get("ODDOT_WATCH_TEAM_ID") or LOCAL_CFG.get("DEVELOPMENT_TEAM", "")).strip()
 APP_BUNDLE_ID = (
-    os.environ.get("JARVIS_WATCH_BUNDLE_ID")
+    os.environ.get("ODDOT_WATCH_BUNDLE_ID")
     or LOCAL_CFG.get("PRODUCT_BUNDLE_IDENTIFIER")
-    or "com.jarvis.pulse"
+    or "com.oddot.pulse"
 ).strip()
 WIDGET_BUNDLE_ID = f"{APP_BUNDLE_ID}.widgets"
 ICLOUD_CONTAINER = (
-    os.environ.get("JARVIS_ICLOUD_CONTAINER")
-    or LOCAL_CFG.get("JARVIS_ICLOUD_CONTAINER")
+    os.environ.get("ODDOT_ICLOUD_CONTAINER")
+    or LOCAL_CFG.get("ODDOT_ICLOUD_CONTAINER")
     or f"iCloud.{APP_BUNDLE_ID}"
 ).strip()
 MARKETING_VERSION = "1.03"
@@ -50,19 +50,19 @@ WATCHOS_MIN = "11.0"
 def sync_plist_and_entitlements(container_id: str) -> None:
     """Xcode expands $(VAR) in plist values, NOT in dictionary keys.
     Keep NSUbiquitousContainers keys and entitlements concrete at project-gen time."""
-    for plist_path in (Path("JarvisWatch/Info.plist"), Path("JarvisWatchWidgets/Info.plist")):
+    for plist_path in (Path("OddotWatch/Info.plist"), Path("OddotWatchWidgets/Info.plist")):
         data = plistlib.loads(plist_path.read_bytes())
         data["NSUbiquitousContainers"] = {
             container_id: {
                 "NSUbiquitousContainerIsDocumentScopePublic": True,
-                "NSUbiquitousContainerName": "Jarvis Pulse",
+                "NSUbiquitousContainerName": "Oddot Pulse",
                 "NSUbiquitousContainerSupportedFolderLevels": "Any",
             }
         }
         plist_path.write_bytes(plistlib.dumps(data, sort_keys=True))
     for ent_path in (
-        Path("JarvisWatch/JarvisWatch.entitlements"),
-        Path("JarvisWatchWidgets/JarvisWatchWidgets.entitlements"),
+        Path("OddotWatch/OddotWatch.entitlements"),
+        Path("OddotWatchWidgets/OddotWatchWidgets.entitlements"),
     ):
         ent = plistlib.loads(ent_path.read_bytes())
         ent["com.apple.developer.icloud-container-identifiers"] = [container_id]
@@ -126,8 +126,8 @@ def config_list(label: str, configs, default_name="Debug"):
 
 # Collect source files
 shared_swift = sorted(Path("SharedCore").glob("*.swift"))
-app_swift = sorted(Path("JarvisWatch").glob("*.swift"))
-widget_swift = sorted(Path("JarvisWatchWidgets").glob("*.swift"))
+app_swift = sorted(Path("OddotWatch").glob("*.swift"))
+widget_swift = sorted(Path("OddotWatchWidgets").glob("*.swift"))
 
 shared_refs = [file_ref(p, "sourcecode.swift") for p in shared_swift]
 app_swift_refs = [file_ref(p, "sourcecode.swift") for p in app_swift]
@@ -140,12 +140,12 @@ widget_shared_refs = [
 ]
 
 # Non-compiled support files in navigator
-app_plist_ref = file_ref(Path("JarvisWatch/Info.plist"), "text.plist.xml")
-app_ent_ref = file_ref(Path("JarvisWatch/JarvisWatch.entitlements"), "text.plist.entitlements")
-widget_plist_ref = file_ref(Path("JarvisWatchWidgets/Info.plist"), "text.plist.xml")
-widget_ent_ref = file_ref(Path("JarvisWatchWidgets/JarvisWatchWidgets.entitlements"), "text.plist.entitlements")
+app_plist_ref = file_ref(Path("OddotWatch/Info.plist"), "text.plist.xml")
+app_ent_ref = file_ref(Path("OddotWatch/OddotWatch.entitlements"), "text.plist.entitlements")
+widget_plist_ref = file_ref(Path("OddotWatchWidgets/Info.plist"), "text.plist.xml")
+widget_ent_ref = file_ref(Path("OddotWatchWidgets/OddotWatchWidgets.entitlements"), "text.plist.entitlements")
 
-assets_path = Path("JarvisWatch/Assets.xcassets")
+assets_path = Path("OddotWatch/Assets.xcassets")
 assets_ref = file_ref(assets_path, "folder.assetcatalog") if assets_path.exists() else None
 
 # Optional Signing.local.xcconfig
@@ -154,19 +154,19 @@ local_xcconfig_ref = file_ref(local_xcconfig, "text.xcconfig") if local_xcconfig
 
 # Product references
 app_product = obj(
-    "product:JarvisWatch.app",
+    "product:OddotWatch.app",
     "PBXFileReference",
     explicitFileType="wrapper.application",
     includeInIndex=0,
-    path="JarvisWatch.app",
+    path="OddotWatch.app",
     sourceTree="BUILT_PRODUCTS_DIR",
 )
 widget_product = obj(
-    "product:JarvisWatchWidgets.appex",
+    "product:OddotWatchWidgets.appex",
     "PBXFileReference",
     explicitFileType="wrapper.app-extension",
     includeInIndex=0,
-    path="JarvisWatchWidgets.appex",
+    path="OddotWatchWidgets.appex",
     sourceTree="BUILT_PRODUCTS_DIR",
 )
 
@@ -222,7 +222,7 @@ for mode in ("Debug", "Release"):
         ONLY_ACTIVE_ARCH="YES" if mode == "Debug" else "NO",
         MARKETING_VERSION=MARKETING_VERSION,
         CURRENT_PROJECT_VERSION=BUILD_VERSION,
-        JARVIS_ICLOUD_CONTAINER=ICLOUD_CONTAINER,
+        ODDOT_ICLOUD_CONTAINER=ICLOUD_CONTAINER,
     )
     proj_cfg_props = {"buildSettings": base_proj, "name": mode}
     if local_xcconfig_ref:
@@ -236,11 +236,11 @@ for mode in ("Debug", "Release"):
     )
 
     app_settings = dict(
-        PRODUCT_NAME="JarvisWatch",
+        PRODUCT_NAME="OddotWatch",
         PRODUCT_BUNDLE_IDENTIFIER=APP_BUNDLE_ID,
-        INFOPLIST_FILE="JarvisWatch/Info.plist",
+        INFOPLIST_FILE="OddotWatch/Info.plist",
         GENERATE_INFOPLIST_FILE="NO",
-        CODE_SIGN_ENTITLEMENTS="JarvisWatch/JarvisWatch.entitlements",
+        CODE_SIGN_ENTITLEMENTS="OddotWatch/OddotWatch.entitlements",
         TARGETED_DEVICE_FAMILY="4",
         SKIP_INSTALL="NO",
         ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon",
@@ -252,11 +252,11 @@ for mode in ("Debug", "Release"):
     app_configs.append(obj(f"appcfg:{mode}", "XCBuildConfiguration", buildSettings=app_settings, name=mode))
 
     widget_settings = dict(
-        PRODUCT_NAME="JarvisWatchWidgets",
+        PRODUCT_NAME="OddotWatchWidgets",
         PRODUCT_BUNDLE_IDENTIFIER=WIDGET_BUNDLE_ID,
-        INFOPLIST_FILE="JarvisWatchWidgets/Info.plist",
+        INFOPLIST_FILE="OddotWatchWidgets/Info.plist",
         GENERATE_INFOPLIST_FILE="NO",
-        CODE_SIGN_ENTITLEMENTS="JarvisWatchWidgets/JarvisWatchWidgets.entitlements",
+        CODE_SIGN_ENTITLEMENTS="OddotWatchWidgets/OddotWatchWidgets.entitlements",
         TARGETED_DEVICE_FAMILY="4",
         SKIP_INSTALL="YES",
         APPLICATION_EXTENSION_API_ONLY="YES",
@@ -270,41 +270,41 @@ for mode in ("Debug", "Release"):
 
 # Targets & dependency
 widget_target = obj(
-    "target:JarvisWatchWidgets",
+    "target:OddotWatchWidgets",
     "PBXNativeTarget",
-    name="JarvisWatchWidgets",
-    productName="JarvisWatchWidgets",
+    name="OddotWatchWidgets",
+    productName="OddotWatchWidgets",
     productType="com.apple.product-type.app-extension",
-    buildConfigurationList=config_list("JarvisWatchWidgets", widget_configs),
+    buildConfigurationList=config_list("OddotWatchWidgets", widget_configs),
     productReference=widget_product,
     buildPhases=[widget_sources_phase, widget_frameworks_phase, widget_resources_phase],
     dependencies=[],
     buildRules=[],
 )
 
-project_id = ident("project:JarvisWatch")
+project_id = ident("project:OddotWatch")
 widget_proxy = obj(
-    "proxy:JarvisWatchWidgets",
+    "proxy:OddotWatchWidgets",
     "PBXContainerItemProxy",
     containerPortal=project_id,
     proxyType=1,
     remoteGlobalIDString=widget_target,
-    remoteInfo="JarvisWatchWidgets",
+    remoteInfo="OddotWatchWidgets",
 )
 widget_dep = obj(
-    "dep:JarvisWatchWidgets",
+    "dep:OddotWatchWidgets",
     "PBXTargetDependency",
     target=widget_target,
     targetProxy=widget_proxy,
 )
 
 app_target = obj(
-    "target:JarvisWatch",
+    "target:OddotWatch",
     "PBXNativeTarget",
-    name="JarvisWatch",
-    productName="JarvisWatch",
+    name="OddotWatch",
+    productName="OddotWatch",
     productType="com.apple.product-type.application",
-    buildConfigurationList=config_list("JarvisWatch", app_configs),
+    buildConfigurationList=config_list("OddotWatch", app_configs),
     productReference=app_product,
     buildPhases=[
         app_sources_phase,
@@ -319,8 +319,8 @@ app_target = obj(
 # Groups
 shared_group = group("SharedCore", shared_refs)
 app_group_children = app_swift_refs + [app_plist_ref, app_ent_ref] + ([assets_ref] if assets_ref else [])
-app_group = group("JarvisWatch", app_group_children)
-widget_group = group("JarvisWatchWidgets", widget_swift_refs + [widget_plist_ref, widget_ent_ref])
+app_group = group("OddotWatch", app_group_children)
+widget_group = group("OddotWatchWidgets", widget_swift_refs + [widget_plist_ref, widget_ent_ref])
 products_group = group("Products", [app_product, widget_product])
 main_children = [shared_group, app_group, widget_group, products_group]
 if local_xcconfig_ref:
@@ -393,9 +393,9 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "{app_target}"
-               BuildableName = "JarvisWatch.app"
-               BlueprintName = "JarvisWatch"
-               ReferencedContainer = "container:JarvisWatch.xcodeproj">
+               BuildableName = "OddotWatch.app"
+               BlueprintName = "OddotWatch"
+               ReferencedContainer = "container:OddotWatch.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -414,9 +414,9 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "{app_target}"
-            BuildableName = "JarvisWatch.app"
-            BlueprintName = "JarvisWatch"
-            ReferencedContainer = "container:JarvisWatch.xcodeproj">
+            BuildableName = "OddotWatch.app"
+            BlueprintName = "OddotWatch"
+            ReferencedContainer = "container:OddotWatch.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -426,5 +426,5 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
    </ArchiveAction>
 </Scheme>
 """
-(scheme_dir / "JarvisWatch.xcscheme").write_text(scheme_xml, encoding="utf-8")
+(scheme_dir / "OddotWatch.xcscheme").write_text(scheme_xml, encoding="utf-8")
 print(f"Generated {TARGET} (bundle={APP_BUNDLE_ID}, container={ICLOUD_CONTAINER}, team={TEAM_ID or 'unset'})")

@@ -1,6 +1,6 @@
 """Opt-in isolated local test. A real Codex terminal asks to print a fixed
 literal. Never answer the agent's menu. No user credentials or remote hosts.
-Run with the path to the Jarvis binary extracted from the release ZIP.
+Run with the path to the Oddot binary extracted from the release ZIP.
 """
 
 from pathlib import Path
@@ -38,7 +38,7 @@ class Approval(chats.Synthetic):
         name = next(t for t in ("exec_command", "shell_command", "shell") if t in tools)
         keys = tools[name]["parameters"]["properties"]
         print("params", list(keys))
-        cmd = "/usr/bin/printf 'Jarvis-local-approval'"
+        cmd = "/usr/bin/printf 'Oddot-local-approval'"
         args = (
             {"cmd": cmd}
             if "cmd" in keys
@@ -101,7 +101,7 @@ with chats.ThreadingHTTPServer(("127.0.0.1", 0), Approval) as l:
     with qa.server(setup) as (invoke, rule, p):
 
         def cmd(*args):
-            out = invoke(qa.APP, "--jarvis-id", "orca", *args, "--environment", "local")
+            out = invoke(qa.APP, "--oddot-id", "orca", *args, "--environment", "local")
             if not out.get("ok"):
                 print("FAIL", args[0:2], str(out.get("error"))[:240])
                 return {}
@@ -131,7 +131,7 @@ with chats.ThreadingHTTPServer(("127.0.0.1", 0), Approval) as l:
 
         run = co("run-create", "--objective", "isolated local approval QA")["runId"]
         attach = p / "synthetic.txt"
-        attach.write_text("synthetic Jarvis QA only")
+        attach.write_text("synthetic Oddot QA only")
         def bots():
             listed = invoke(qa.ORCA, "bot", "list", "--environment", "local", "--json")
             assert (
@@ -147,7 +147,7 @@ with chats.ThreadingHTTPServer(("127.0.0.1", 0), Approval) as l:
             "create",
             "--offer",
             "--name",
-            "jarvis-qa-test-only",
+            "oddot-qa-test-only",
             "--purpose",
             "Isolated owner QA only",
             "--environment",
@@ -163,12 +163,12 @@ with chats.ThreadingHTTPServer(("127.0.0.1", 0), Approval) as l:
         bots()
         post = invoke(
             qa.APP,
-            "--jarvis-id",
+            "--oddot-id",
             "orca",
             "orchestration",
             "send",
             "--to",
-            "bot:jarvis-qa-test-only",
+            "bot:oddot-qa-test-only",
             "--item",
             "1",
             "--file",
@@ -252,7 +252,7 @@ with chats.ThreadingHTTPServer(("127.0.0.1", 0), Approval) as l:
             current = screen()
             if (
                 "Would you like to run the following command?" in current
-                and "/usr/bin/printf 'Jarvis-local-approval'" in current
+                and "/usr/bin/printf 'Oddot-local-approval'" in current
             ):
                 break
             time.sleep(0.4)

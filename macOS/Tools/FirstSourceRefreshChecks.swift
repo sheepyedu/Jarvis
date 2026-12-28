@@ -6,7 +6,7 @@ import SQLite3
         let fm = FileManager.default
         let home = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         precondition(home.resolvingSymlinksInPath().path == fm.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path)
-        let root = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let root = home.appendingPathComponent("Library/Application Support/Oddot")
         let hub = ConnectorHub(defaults: UserDefaults(suiteName: UUID().uuidString)!, root: root)
         func save(_ file: String, _ contents: String) throws {
             let path = root.appendingPathComponent(file)
@@ -66,7 +66,7 @@ import SQLite3
 
         try save("whatsapp/settings.json", "{}")
         try save("whatsapp/status.json", success)
-        try save("jarvis/background.json", """
+        try save("oddot/background.json", """
             {"time":21,"sources":{"messages":{"ok":false,"error":"local_permission","at":15},
                                   "whatsapp":{"ok":false,"error":"local_permission","at":15}}}
             """)
@@ -80,7 +80,7 @@ import SQLite3
         await recheck()
         precondition(!ready() && item("messages").issue, "last_ok alone cannot prove a successful retry")
         try save("messages/status.json", success)
-        try save("jarvis/background.json", #"{"time":16,"sources":{"whatsapp":{"ok":false,"error":"source_changed"}}}"#)
+        try save("oddot/background.json", #"{"time":16,"sources":{"whatsapp":{"ok":false,"error":"source_changed"}}}"#)
         await recheck()
         precondition(!ready() && item("whatsapp").readFailure == .binding && !item("messages").issue)
         hub.setSelected("whatsapp", false)

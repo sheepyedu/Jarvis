@@ -6,13 +6,13 @@ import SwiftUI
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "JarvisIsolated-" + UUID().uuidString)
+            "OddotIsolated-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let state = JarvisStore(dataFolder: root)
+        let state = OddotStore(dataFolder: root)
         let store = MemoryStore(folder: root)
         let output = URL(fileURLWithPath: CommandLine.arguments[1])
-        let domain = "test.jarvis." + UUID().uuidString
+        let domain = "test.oddot." + UUID().uuidString
         let prefs = UserDefaults(suiteName: domain)!
         defer { prefs.removePersistentDomain(forName: domain) }
         let hub = ConnectorHub(defaults: prefs, root: root)
@@ -27,7 +27,7 @@ import SwiftUI
         precondition(hub.setTiming("antigravity", ConnectorTiming(minutes: 0)))
         let clock = Date(timeIntervalSince1970: 2_000_000_000)
         let attempts = ["browser": 1_999_997_781]
-        try JSONEncoder().encode(attempts).write(to: root.appendingPathComponent("jarvis/attempts-v1.json"))
+        try JSONEncoder().encode(attempts).write(to: root.appendingPathComponent("oddot/attempts-v1.json"))
         precondition(!ConnectorTiming.anyDue(["messages", "browser", "local_agents"], root: root, at: clock))
         precondition(ConnectorTiming.anyDue(["browser"], root: root, at: clock.addingTimeInterval(1)))
         precondition(ConnectorTiming.anyDue(["github"], root: root, at: clock))

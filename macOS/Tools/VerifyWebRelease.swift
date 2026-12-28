@@ -24,7 +24,7 @@ import Foundation
         let envelope = try ReleaseFeed.read(
             base.appendingPathComponent("manifest.json"), limit: ReleaseFeed.maxManifest)
         let signed = try ReleaseFeed.authenticate(envelope, key: key)
-        let name = "Jarvis-\(signed.build).zip"
+        let name = "Oddot-\(signed.build).zip"
         try ReleaseFeed.verifyArchive(base.appendingPathComponent(name), offer: signed)
         if args[1] == "online" {
             let fm = FileManager.default
@@ -38,7 +38,7 @@ import Foundation
             try keyData.write(to: contents.appendingPathComponent("Resources/UpdatePublicKey.txt"))
             func simulate(_ build: Int) throws {
                 let info = [
-                    "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundleExecutable": "Jarvis",
+                    "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundleExecutable": "Oddot",
                     "CFBundleVersion": String(build), "CFBundleShortVersionString": signed.version,
                 ]
                 try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(

@@ -7,17 +7,17 @@ import SwiftUI
     static func main() async throws {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        guard home.path.contains("JarvisInteractions"),
-            ProcessInfo.processInfo.environment["JARVIS_WORK_FIXTURE"] != nil
+        guard home.path.contains("OddotInteractions"),
+            ProcessInfo.processInfo.environment["ODDOT_WORK_FIXTURE"] != nil
         else { throw CocoaError(.fileWriteNoPermission) }
         NSApplication.shared.setActivationPolicy(.accessory)
-        let root = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let root = home.appendingPathComponent("Library/Application Support/Oddot")
         let workspace = root.appendingPathComponent("Workspace")
         let desktop = root.appendingPathComponent("desktop")
         for dir in [workspace, desktop] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: desktop)
+        let app = OddotStore(dataFolder: desktop)
         app.english = false
         app.homeAccess = .full
         app.chatInput.toolsEnabled = true
@@ -116,7 +116,7 @@ import SwiftUI
         precondition(signals.first?.count==2)
         print("PASS isolated plaintext export, update, failed sync preserved existing snapshot, review and 20 minute default")
         let key="community-"+String(repeating:"b",count:24)
-        let raw=["format":"jarvis.connector.v1","name":"School","scope":"Calendar","guide":"Read","agent":"Read","id":"hub-"+key]
+        let raw=["format":"oddot.connector.v1","name":"School","scope":"Calendar","guide":"Read","agent":"Read","id":"hub-"+key]
         let path=root.appendingPathComponent("test.json")
         try JSONEncoder().encode(raw).write(to:path)
         guard case .local(let row)=try LocalConnector.parse(path) else {fatalError()}

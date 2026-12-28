@@ -11,13 +11,13 @@
 
 2. 在刚创建的连接页面，打开 Configuration，在 Capabilities 中保留 Read content，保存设置。
 
-3. 在同一连接的 Content access 页，添加希望 Jarvis 读取的页面或数据库，检查它们下面的子页面，再保存。建议先分享一页容易辨认的笔记。
+3. 在同一连接的 Content access 页，添加希望 Oddot 读取的页面或数据库，检查它们下面的子页面，再保存。建议先分享一页容易辨认的笔记。
 
-4. 在 Notion 的 Configuration 页，复制这条连接的 API token。请保管好令牌，只在 Jarvis 中填写。
+4. 在 Notion 的 Configuration 页，复制这条连接的 API token。请保管好令牌，只在 Oddot 中填写。
 
-5. 在 Jarvis 里，打开「连接器 → Notion → 设置连接」，把密钥粘贴到 Integration token，点「验证并保存」。
+5. 在 Oddot 里，打开「连接器 → Notion → 设置连接」，把密钥粘贴到 Integration token，点「验证并保存」。
 
-6. 在 Jarvis 里，点「同步」，核对范围后点「确认」。完成后点「检查后台授权」，检查下次同步时 Jarvis 能否从这台 Mac 的钥匙串取到授权。
+6. 在 Oddot 里，点「同步」，核对范围后点「确认」。完成后点「检查后台授权」，检查下次同步时 Oddot 能否从这台 Mac 的钥匙串取到授权。
 
 ## 命令行补充
 
@@ -35,20 +35,20 @@ probe 会试读一条。首次示例中的条数仅作起点，请先确认。sy
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli login notion --form
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe notion
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync notion --limit 3
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli login notion --form
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli probe notion
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli sync notion --limit 3
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli status
 ```
 
 在 status 中核对 `notion:default` 的 last_ok、last_error 和 total。若没有对应记录，先确认已同步且使用相同配置。

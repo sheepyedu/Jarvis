@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis_connectors import auth
-from jarvis_connectors.jarvis import onboarding as setup
-from jarvis_connectors.jarvis import reader
+from oddot_connectors import auth
+from oddot_connectors.oddot import onboarding as setup
+from oddot_connectors.oddot import reader
 
 
 @pytest.fixture(autouse=True)
@@ -37,14 +37,14 @@ def isolate(tmp_path, monkeypatch):
     ],
 )
 def test_feishu_inventory_legacy_scope(monkeypatch, tmp_path, binding, expected, dynamic):
-    from jarvis_connectors.feishu import FeishuConnector
+    from oddot_connectors.feishu import FeishuConnector
 
     inventory = {
         "app": "a", "user": "u", "name": "Example",
         "chats": [{"chat_id": n, "name": "Chat"} for n in ("one", "two")],
     }
     # Keep the constructor away from the user's real token-mode marker.
-    import jarvis_connectors.feishu as feishu
+    import oddot_connectors.feishu as feishu
 
     monkeypatch.setattr(FeishuConnector, "discover", lambda self: inventory)
     monkeypatch.setattr(feishu, "FeishuConnector", lambda: FeishuConnector(home=tmp_path / "feishu"))
@@ -144,7 +144,7 @@ def test_reject(source, operation):
 
 
 def test_calendar(monkeypatch):
-    from jarvis_connectors.mac import commands, native
+    from oddot_connectors.mac import commands, native
 
     monkeypatch.setattr(setup, "settings", lambda _: {"include": ["*"]})
     monkeypatch.setattr(
@@ -162,9 +162,9 @@ def test_calendar(monkeypatch):
 
 @pytest.mark.parametrize("kind", ["github", "feishu"])
 def test_token_transport(kind, monkeypatch, tmp_path):
-    from jarvis_connectors.feishu import FeishuConnector
-    from jarvis_connectors.feishu.transport import UserTokenHTTP
-    from jarvis_connectors.github import GitHubConnector
+    from oddot_connectors.feishu import FeishuConnector
+    from oddot_connectors.feishu.transport import UserTokenHTTP
+    from oddot_connectors.github import GitHubConnector
 
     monkeypatch.setattr(GitHubConnector, "probe", lambda _: {"id": "synthetic"})
     monkeypatch.setattr(
@@ -205,7 +205,7 @@ def test_gmail_oauth_validation(monkeypatch, tmp_path):
 
 
 def test_zoom(monkeypatch):
-    from jarvis_connectors.zoom import __main__ as zoom
+    from oddot_connectors.zoom import __main__ as zoom
 
     calls = []
     monkeypatch.setattr(zoom, "run", lambda a: calls.append((a.days, a.chat)))
@@ -227,19 +227,19 @@ def test_preflight_before_touching_schedule(monkeypatch):
 def test_legacy_plan_expands_only_for_display(monkeypatch):
     previous = ["local_agents", "messages"]
     monkeypatch.setattr(setup.service, "scheduled", lambda: previous)
-    view = setup.inventory("jarvis")
+    view = setup.inventory("oddot")
     assert set(view["selected"]) == {"orca", "claude", "antigravity", "messages"}
     assert previous == ["local_agents", "messages"]
     assert "local_agents" not in [r["id"] for r in view["rows"]]
     work = []
     monkeypatch.setattr(setup, "schedule", lambda old, new: work.append((old, new)))
-    setup.apply("jarvis", {"selected": ["claude"], "revision": view["revision"]})
+    setup.apply("oddot", {"selected": ["claude"], "revision": view["revision"]})
     assert work == [(previous, ["claude"])]
 
 
 @pytest.mark.parametrize("kind", ["zoom", "tencent-meeting"])
 def test_explicit_local_recording_folder_change_is_scoped(tmp_path, kind):
-    from jarvis_connectors.core import Store, digest
+    from oddot_connectors.core import Store, digest
 
     first = tmp_path / "local"
     second = tmp_path / "new"
@@ -329,7 +329,7 @@ def test_inventory_distinguishes_missing_schema_and_unavailable(
     "status", ["denied", "restricted", "not_determined", "write_only", "unexpected"]
 )
 def test_calendar_inventory_denial(monkeypatch, capsys, status):
-    from jarvis_connectors.mac import native
+    from oddot_connectors.mac import native
 
     monkeypatch.setattr(native, "calendar", lambda *args: {"authorization": status})
     expected = status if status != "unexpected" else "unavailable"

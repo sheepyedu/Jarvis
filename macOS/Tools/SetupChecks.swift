@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor enum SetupChecks {
     static func run(root: URL) async throws {
-        let demo = JarvisStore(dataFolder: root.appendingPathComponent("completion-origin/desktop"))
+        let demo = OddotStore(dataFolder: root.appendingPathComponent("completion-origin/desktop"))
         let instant = Date()
         var item = JournalTodo(
             text: "Automatic", created: instant.addingTimeInterval(-1800), finished: instant, dreamManaged: true)
@@ -10,7 +10,7 @@ import Foundation
         precondition(TodoDiscovery.completion(item) == nil)
         item.text = "Updated title"
         demo.persist(item)
-        let stored = JarvisStore(dataFolder: demo.home).desk.todos[0]
+        let stored = OddotStore(dataFolder: demo.home).desk.todos[0]
         precondition(stored.dreamManaged == nil && stored.dreamFinished == instant)
         precondition(TodoDiscovery.completion(stored) == nil)
         item.finished = nil
@@ -25,11 +25,11 @@ import Foundation
             let path = root.appendingPathComponent("welcome-\(days)")
             let home = path.appendingPathComponent("desktop")
             let end = Date(timeIntervalSince1970: 1_797_609_600)
-            let app = JarvisStore(dataFolder: home)
+            let app = OddotStore(dataFolder: home)
             let library = MemoryStore(folder: path.appendingPathComponent("memory"))
             var prompts: [String] = []
             let engine = DreamingEngine(
-                clock: { end }, sources: { ["jarvis"] },
+                clock: { end }, sources: { ["oddot"] },
                 answer: { prompt in
                     prompts.append(prompt)
                     return #"{"summary":"OK","edits":[]}"#
@@ -62,7 +62,7 @@ import Foundation
             precondition(!app.confirmFirstScope(["wrong"],engine:engine))
             if days == 30 {
                 precondition(!app.chooseFirstDream(30,engine:engine))
-                precondition(app.confirmFirstScope(["jarvis"],engine:engine))
+                precondition(app.confirmFirstScope(["oddot"],engine:engine))
                 precondition(app.firstPanel == .confirm && !app.firstRunning)
                 precondition(app.chooseFirstDream(30,engine:engine) && app.firstRunning)
                 precondition(app.firstDream?.days == 30 && app.mode == .chat)
@@ -70,9 +70,9 @@ import Foundation
                 precondition(app.chooseFirstDream(nil, engine: engine))
                 let deferred = try run()
                 precondition(deferred["deferred"] as? Bool == true && prompts.isEmpty)
-                let later = JarvisStore(dataFolder: home)
+                let later = OddotStore(dataFolder: home)
                 later.prepareFirstDream(engine: engine)
-                precondition(later.firstDream?.stage == .deferred && !later.offerDream && later.section == .jarvis)
+                precondition(later.firstDream?.stage == .deferred && !later.offerDream && later.section == .oddot)
                 precondition(!later.chooseFirstDream(14, engine: engine))
                 let stillDeferred = try DreamSetup.load(home)
                 precondition(stillDeferred.stage == .deferred)
@@ -102,9 +102,9 @@ import Foundation
             precondition(saved.initialStart == end.addingTimeInterval(-Double(days) * 86400 - (days==7 ? 0:1)) && saved.cursor == end)
             // Simulate an earlier app release, which had only the initial checkpoint.
             try FileManager.default.removeItem(at: DreamSetup.file(home))
-            let reopened = JarvisStore(dataFolder: home)
+            let reopened = OddotStore(dataFolder: home)
             reopened.prepareFirstDream(engine: engine)
-            precondition(reopened.firstDream?.days == days && !reopened.offerDream && reopened.section == .jarvis)
+            precondition(reopened.firstDream?.days == days && !reopened.offerDream && reopened.section == .oddot)
             let status = try run()
             precondition(
                 status["status"] as? String == "completed" && status["days"] as? Int == days && prompts.count == (days==7 ? 1:2))

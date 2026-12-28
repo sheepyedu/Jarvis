@@ -6,14 +6,14 @@ import uuid
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
-    "runtime", Path(__file__).resolve().parents[1] / "Resources/JarvisID/runtime.py"
+    "runtime", Path(__file__).resolve().parents[1] / "Resources/OddotID/runtime.py"
 )
 service = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(service)
 
 
 def test(root):
-    a, b, c, d = ["jarvis_session_id:" + str(uuid.uuid4()) for _ in range(4)]
+    a, b, c, d = ["oddot_session_id:" + str(uuid.uuid4()) for _ in range(4)]
 
     def rpc(who, op, host=False, ok=True, request=None, **args):
         packet = {

@@ -8,15 +8,15 @@ Import your official X data archive ZIP directly from any browser.
 
 2. In Finder, download the original ZIP file when ready and keep it zipped.
 
-3. In Jarvis, open Connectors → X → Set up (click Load choices if categories are hidden), enter the archive owner’s handle and select the categories you want (posts, replies, likes, bookmarks).
+3. In Oddot, open Connectors → X → Set up (click Load choices if categories are hidden), enter the archive owner’s handle and select the categories you want (posts, replies, likes, bookmarks).
 
-4. In Jarvis, click Choose file, select your X archive ZIP, verify the handle and categories, then click Import & sync and confirm.
+4. In Oddot, click Choose file, select your X archive ZIP, verify the handle and categories, then click Import & sync and confirm.
 
 ![Import a ZIP archive](../../GuideImages/x/archive.png)
 
 ## Permissions
 
-1. In Jarvis, Jarvis only needs read access to the ZIP file you choose.
+1. In Oddot, Oddot only needs read access to the ZIP file you choose.
 
 ## Access and limits
 

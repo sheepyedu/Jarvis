@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-#if JARVIS_ASSISTANT_FIXTURE && JARVIS_MEMORY_TEST
+#if ODDOT_ASSISTANT_FIXTURE && ODDOT_MEMORY_TEST
     @main @MainActor enum MemoryChatChecks {
         static func main() async throws {
             MemoryTools.runIfRequested()
@@ -11,7 +11,7 @@ import SwiftUI
             defer { try? fm.removeItem(at: root) }
             let home = root.appendingPathComponent("desktop")
             let file = home.appendingPathComponent("memory-chat-v1.json")
-            let app = JarvisStore(dataFolder: home)
+            let app = OddotStore(dataFolder: home)
             let store = MemoryStore(folder: root.appendingPathComponent("memory"))
             app.assistantLibrary = store
             app.english = false
@@ -102,7 +102,7 @@ import SwiftUI
             precondition(desk == saved)
             let attrs = try fm.attributesOfItem(atPath: file.path)
             precondition((attrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
-            let reopened = JarvisStore(dataFolder: home).memoryChat
+            let reopened = OddotStore(dataFolder: home).memoryChat
             precondition(reopened.entries(.full).count == 4 && reopened.entries(.memory).count == 2)
             chat.edit("请帮我对记忆进行整理，尤其是项目。", access: .full)
             chat.send(app: app, memory: store)
@@ -132,11 +132,11 @@ import SwiftUI
             chat.edit("", access: .full)
             precondition(!AppUpdater.hasDraft(app))
             try Data("BAD".utf8).write(to: file)
-            let damaged = JarvisStore(dataFolder: home).memoryChat
+            let damaged = OddotStore(dataFolder: home).memoryChat
             precondition(damaged.issue == .invalid && damaged.blocked)
             try fm.removeItem(at: file)
             try fm.createSymbolicLink(at: file, withDestinationURL: home.appendingPathComponent("desk-v1.json"))
-            precondition(JarvisStore(dataFolder: home).memoryChat.issue == .invalid)
+            precondition(OddotStore(dataFolder: home).memoryChat.issue == .invalid)
             print(
                 "PASS: Memory chat, manual send, scoped read/write stdio, MCP create, update, merge, delete, guarded cleanup, forged IPC, separate drafts/history, permissions, cancellation, restart, failure and 3 native layouts."
             )

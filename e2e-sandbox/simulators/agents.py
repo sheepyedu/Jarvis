@@ -1,4 +1,4 @@
-"""Jarvis CLI doubles. Script steps may be strings or dictionaries with type
+"""Oddot CLI doubles. Script steps may be strings or dictionaries with type
 reasoning/delta/tool/wait/final, text, delayMs, tool and arguments. A method and
 params step sends a raw notification. Dynamic tools wait for a matching receipt.
 """
@@ -110,7 +110,7 @@ def exec_real(world, name, args):
         return 127
     # An interactive simulator command is not a grant to execute an
     # installed client. Only an explicit real launch may leave the fixture.
-    if os.getenv("JARVIS_SANDBOX_AGENT_MODE") != "real" and not Path(binary).resolve().is_relative_to(
+    if os.getenv("ODDOT_SANDBOX_AGENT_MODE") != "real" and not Path(binary).resolve().is_relative_to(
         Path(world).resolve()
     ):
         print("A real agent requires an explicit real-agent launch", file=sys.stderr)
@@ -121,9 +121,9 @@ def exec_real(world, name, args):
 class Audit:
     def __init__(self, world, name):
         self.agent = name
-        self.cfg = dict(DEFAULT, mode=os.getenv("JARVIS_SANDBOX_AGENT_MODE", "sim"))
+        self.cfg = dict(DEFAULT, mode=os.getenv("ODDOT_SANDBOX_AGENT_MODE", "sim"))
         self.endpoint = None
-        url, token = (os.getenv("JARVIS_SANDBOX_SIM_URL"), os.getenv("JARVIS_SANDBOX_SIM_TOKEN"))
+        url, token = (os.getenv("ODDOT_SANDBOX_SIM_URL"), os.getenv("ODDOT_SANDBOX_SIM_TOKEN"))
         if os.getenv("SIMULATED_REMOTE_NODE") == "1":
             # Remote doubles have a dedicated event-only token. They cannot
             # read the world control manifest or the other nodes' credentials.
@@ -526,7 +526,7 @@ def one_shot(name, args, audit):
         else:
             write(status="ERROR", error=error)
         return 1
-    if name == "codex" and any(arg.startswith("mcp_servers.jarvis_dream.command=") for arg in args):
+    if name == "codex" and any(arg.startswith("mcp_servers.oddot_dream.command=") for arg in args):
         from simulators.dream_mcp import run_dream
 
         if cfg["fault"] == "slow":

@@ -1,4 +1,4 @@
-# Jarvis Mobile end-to-end lab
+# Oddot Mobile end-to-end lab
 
 Run from any directory on the development Mac with full Xcode, Python 3 and Node.js 20 or newer.
 
@@ -10,7 +10,7 @@ The runner selects `/Applications/Xcode.app/Contents/Developer` for this invocat
 
 ## How the test works
 
-- `stage.py` copies desktop Swift sources to the ignored `NativeSources/` build input. It strips only the desktop application entry point from the copy of JarvisApp.swift. It byte-checks the Mac mobile implementations and records SHA-256 digests for the tested sources, contract and reference vectors. SwiftPM builds this as DeskTwin alongside the sibling JarvisMobileCore package. Use the runner for the initial build and to restage after desktop changes.
+- `stage.py` copies desktop Swift sources to the ignored `NativeSources/` build input. It strips only the desktop application entry point from the copy of OddotApp.swift. It byte-checks the Mac mobile implementations and records SHA-256 digests for the tested sources, contract and reference vectors. SwiftPM builds this as DeskTwin alongside the sibling OddotMobileCore package. Use the runner for the initial build and to restage after desktop changes.
 - `invoke.py` creates a disposable home under the evidence directory. No existing pairing registry or personal desk is used. The Mac runs real MobilePairingStore, MobileCipher, MobileSyncCoordinator, MobileVoiceBridge and MobilePushBridge implementations with synthetic records in MobileTestBackend. Host.swift drives the server-side WS scheduler. A separate smoke case pairs against MobileGateway itself.
 - `relay-lab.mjs` imports the real Node service, binds two ephemeral loopback ports and enables queue delivery. RelayTransportClient requires WSS on public relay URLs. Locally it uses the public LAN initializer with a query-free path containing the routing ID. The TCP proxy maps the upgrade request to the real client room. The Mac uses the relay host endpoint directly. Encrypted WS frames remain opaque. The proxy can lose whole receipts, cut halfway through a frame, interrupt sockets and delay traffic.
 - `codex-fixture.mjs` runs as an independent loopback process. It accepts resampled 24 kHz PCM, verifies chunk sizes and emits synthetic Codex protocol messages and PCM. The test verifies the digest of received audio. No app UI, external model, Apple service, device Keychain or physical audio device is needed.

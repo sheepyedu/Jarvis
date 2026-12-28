@@ -6,12 +6,12 @@ import SwiftUI
     static func main() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("Jarvis-DreamViews-" + UUID().uuidString)
+        let root = fm.temporaryDirectory.appendingPathComponent("Oddot-DreamViews-" + UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         let day = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-86400)
         var h = DreamHistory()
@@ -122,7 +122,7 @@ import SwiftUI
             try await render(MemoryView(), "people")
             app.filterLibrary(.tasks)
             try await render(MemoryView(), "tasks")
-            app.navigate(.page(.jarvis))
+            app.navigate(.page(.oddot))
             app.mode = .dream
             try await render(DreamDesk(), "dream")
             try await render(

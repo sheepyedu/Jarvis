@@ -159,11 +159,11 @@ class VoiceBus:
 
 def smoke_local_voice(clip, local_dir=None, timeout=30):
     """Feed fixture PCM into the installed JSONL bridge, never open an audio device."""
-    folder = Path(local_dir) if local_dir else Path.home() / "Library/Application Support/Jarvis/voice/local"
+    folder = Path(local_dir) if local_dir else Path.home() / "Library/Application Support/Oddot/voice/local"
     python, models = folder / "venv/bin/python", folder / "models"
     if not python.is_file() or not models.is_dir():
         return {"available": False}
-    script = ROOT / "macOS/Resources/JarvisVoice/local_voice.py"
+    script = ROOT / "macOS/Resources/OddotVoice/local_voice.py"
     data = Path(clip["files"]["16000"]["pcmPath"]).read_bytes()
     key = clip["id"]
     start = time.monotonic()

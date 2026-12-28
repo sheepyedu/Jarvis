@@ -1,9 +1,9 @@
 import AVFoundation
 import Foundation
 
-/// Runs the exact Jarvis Pulse on-watch SpeechGateEngine + real Apple SoundAnalysis (.version1)
+/// Runs the exact Oddot Pulse on-watch SpeechGateEngine + real Apple SoundAnalysis (.version1)
 /// + AcousticSpeechDSP against any 16 kHz mono WAV/PCM audio file, producing time-named `.m4a`
-/// dialogue clips, `.jarvis-audio.json` sidecars, and a JSON evaluation report.
+/// dialogue clips, `.oddot-audio.json` sidecars, and a JSON evaluation report.
 struct BenchClipReport: Codable {
     let relativePath: String
     let sidecarPath: String

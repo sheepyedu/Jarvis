@@ -5,11 +5,11 @@ cd "$(dirname "$0")"/..
 umask 077
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR
-area=$(mktemp -d "${TMPDIR:-/tmp}/JarvisVoice.XXXXXX")
+area=$(mktemp -d "${TMPDIR:-/tmp}/OddotVoice.XXXXXX")
 trap 'rm -rf "$area"' EXIT
 mkdir -p "$area"/{src,home,tmp,connectors}
 touch "$area/connectors/CONNECTORS.md"
-scripts="$PWD/Resources/JarvisVoice"
+scripts="$PWD/Resources/OddotVoice"
 live=false
 barge=false
 args=("$area/home")
@@ -21,7 +21,7 @@ for arg in "$@"; do
         *) echo "Usage: $0 [--screenshots] [--live] [--barge]" >&2; exit 2;;
     esac
 done
-if grep -En '原生 Codex|本地极速流|Codex 实时|本地 Melo|Native Codex|Local Pulse|activeEngine|settings\.engine' Jarvis/{VoiceBarView,Conversation}.swift; then
+if grep -En '原生 Codex|本地极速流|Codex 实时|本地 Melo|Native Codex|Local Pulse|activeEngine|settings\.engine' Oddot/{VoiceBarView,Conversation}.swift; then
     echo "Voice engine identification leaked into Home chat" >&2
     exit 1
 fi
@@ -42,10 +42,10 @@ if "$live"; then
 fi
 if "$barge"; then
     if ! "$live"; then
-        installed="$HOME/Library/Application Support/Jarvis/voice"
+        installed="$HOME/Library/Application Support/Oddot/voice"
         for component in local codex-rt; do
             [[ -x "$installed/$component/venv/bin/python" ]] || {
-                echo "Prepare Jarvis voice component $component or run with --live --barge." >&2
+                echo "Prepare Oddot voice component $component or run with --live --barge." >&2
                 exit 1
             }
         done
@@ -53,14 +53,14 @@ if "$barge"; then
         ln -s "$installed/codex-rt" "$area/rt"
     fi
     "$area/local/venv/bin/python" -IBu Tools/VoiceLive.py "$area" --barge
-    export JARVIS_VOICE_REPLAY="$area/barge-events.json"
+    export ODDOT_VOICE_REPLAY="$area/barge-events.json"
 fi
-cp Jarvis/*.swift "$area/src/"
-sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$area/src/JarvisApp.swift"
+cp Oddot/*.swift "$area/src/"
+sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift > "$area/src/OddotApp.swift"
 cp Tools/mock-assistant.py "$area/mock-assistant"
 chmod 700 "$area/mock-assistant"
-xcrun swiftc -parse-as-library -swift-version 5 -D JARVIS_MEMORY_TEST -D JARVIS_ASSISTANT_FIXTURE \
-    -D JARVIS_VOICE_CHECKS -D JARVIS_PREVIEW -whole-module-optimization -Onone -target "$(uname -m)-apple-macos26.0" \
+xcrun swiftc -parse-as-library -swift-version 5 -D ODDOT_MEMORY_TEST -D ODDOT_ASSISTANT_FIXTURE \
+    -D ODDOT_VOICE_CHECKS -D ODDOT_PREVIEW -whole-module-optimization -Onone -target "$(uname -m)-apple-macos26.0" \
     "$area"/src/*.swift Tools/AuroraChecks.swift Tools/VoiceChecks.swift Tools/VoicePreview.swift -o "$area/VoiceChecks"
-HOME="$area/home" CFFIXED_USER_HOME="$area/home" TMPDIR="$area/tmp/" JARVIS_PROJECT_ROOT="$area" \
-    JARVIS_VOICE_RESOURCES="$scripts" "$area/VoiceChecks" "${args[@]}"
+HOME="$area/home" CFFIXED_USER_HOME="$area/home" TMPDIR="$area/tmp/" ODDOT_PROJECT_ROOT="$area" \
+    ODDOT_VOICE_RESOURCES="$scripts" "$area/VoiceChecks" "${args[@]}"

@@ -1,5 +1,5 @@
 import Foundation
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 private let rtts = [150,500,1200,2000,2500]

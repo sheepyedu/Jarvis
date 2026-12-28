@@ -18,7 +18,7 @@ public enum WatchContainerResolver {
     public static func offlineDocuments(fileManager: FileManager = .default) -> URL {
         let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
-        return support.appendingPathComponent("JarvisWatchOfflineMirror/Documents", isDirectory: true)
+        return support.appendingPathComponent("OddotWatchOfflineMirror/Documents", isDirectory: true)
     }
 
     /// Resolves the active container root.
@@ -165,7 +165,7 @@ public final class WatchTodoSyncEngine {
     }
 
     /// Optimistically toggles completion of a todo on Apple Watch and persists an
-    /// append-only action file to `Todos/actions/<action-id>.json` for Mac Jarvis.
+    /// append-only action file to `Todos/actions/<action-id>.json` for Mac Oddot.
     @discardableResult
     public func toggleCompletion(
         todoId: UUID,

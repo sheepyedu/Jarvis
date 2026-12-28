@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 [[ $(uname -s) == Linux && $EUID == 0 && -f server.mjs ]] || exit 64
-root=/opt/jarvis-relay
+root=/opt/oddot-relay
 install -d -m 0755 "$root"
 install -d -m 0700 "$root/private"
 command -v curl >/dev/null || { echo 'Install curl on the VPS first.' >&2; exit 69; }
@@ -92,7 +92,7 @@ prepare_systemd() {
     binary=$(command -v node)
     install -m 0755 "$binary" ./node
   else
-    # Pinned official binaries live only under /opt/jarvis-relay.
+    # Pinned official binaries live only under /opt/oddot-relay.
     case "$machine" in
       x86_64) arch=x64; hash=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
       aarch64|arm64) arch=arm64; hash=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
@@ -124,24 +124,24 @@ if [[ $backend == systemd ]]; then prepare_systemd; fi
 install -m 0644 ./*.mjs Dockerfile Caddyfile .dockerignore docker-compose.yml "$root/"
 install -m 0600 config "$root/.env"
 if [[ $backend == systemd ]]; then
-  install -m 0644 jarvis-relay.service /etc/systemd/system/
+  install -m 0644 oddot-relay.service /etc/systemd/system/
   if [[ -s $root/private/AuthKey.p8 ]]; then
-    install -d -m 0755 /etc/systemd/system/jarvis-relay.service.d
+    install -d -m 0755 /etc/systemd/system/oddot-relay.service.d
     printf '%s\n' '[Service]' "LoadCredential=AuthKey.p8:$root/private/AuthKey.p8" \
-      'Environment=APNS_KEY_PATH=%d/AuthKey.p8' > /etc/systemd/system/jarvis-relay.service.d/key.conf
+      'Environment=APNS_KEY_PATH=%d/AuthKey.p8' > /etc/systemd/system/oddot-relay.service.d/key.conf
   fi
   if [[ -n $domain ]]; then
     printf 'RELAY_DOMAIN=%s\n' "$domain" > "$root/domain.env"
-    install -m 0644 jarvis-relay-https.service /etc/systemd/system/
+    install -m 0644 oddot-relay-https.service /etc/systemd/system/
   fi
   systemctl daemon-reload
-  systemctl enable jarvis-relay.service
-  systemctl restart jarvis-relay.service
+  systemctl enable oddot-relay.service
+  systemctl restart oddot-relay.service
   if [[ -n $domain ]]; then
-    systemctl enable jarvis-relay-https.service
-    systemctl restart jarvis-relay-https.service
-  elif systemctl is-active --quiet jarvis-relay-https.service; then
-    systemctl disable --now jarvis-relay-https.service
+    systemctl enable oddot-relay-https.service
+    systemctl restart oddot-relay-https.service
+  elif systemctl is-active --quiet oddot-relay-https.service; then
+    systemctl disable --now oddot-relay-https.service
   fi
 else
   cd "$root"
@@ -150,21 +150,21 @@ else
   if [[ $backend == compose ]]; then
     docker compose up -d --build
   else
-    docker build -t jarvis-relay:local .
-    if [[ $(docker inspect -f '{{ index .Config.Labels "jarvis.managed" }}' jarvis-relay-loopback 2>/dev/null || true) == yes ]]; then
-      docker rm -f jarvis-relay-loopback >/dev/null
+    docker build -t oddot-relay:local .
+    if [[ $(docker inspect -f '{{ index .Config.Labels "oddot.managed" }}' oddot-relay-loopback 2>/dev/null || true) == yes ]]; then
+      docker rm -f oddot-relay-loopback >/dev/null
     fi
-    docker run -d --restart unless-stopped --name jarvis-relay-loopback --label jarvis.managed=yes \
+    docker run -d --restart unless-stopped --name oddot-relay-loopback --label oddot.managed=yes \
       --env-file .env -e APNS_KEY_PATH=/run/secrets/AuthKey.p8 -v "$root/secrets:/run/secrets:ro" \
-      -p 127.0.0.1:8787:8787 jarvis-relay:local >/dev/null
+      -p 127.0.0.1:8787:8787 oddot-relay:local >/dev/null
   fi
 fi
 printf '%s\n' "$backend" > "$root/backend"
 url=http://127.0.0.1:8787
 if [[ -n $domain ]]; then url="https://$domain"; fi
 for ((attempt=0; attempt<30; attempt++)); do
-  if curl -fs --max-time 3 "$url/health" | grep '"service":"jarvis-relay"' >/dev/null; then
-    printf 'Jarvis Relay ready (%s) %s\n' "$backend" "$url"
+  if curl -fs --max-time 3 "$url/health" | grep '"service":"oddot-relay"' >/dev/null; then
+    printf 'Oddot Relay ready (%s) %s\n' "$backend" "$url"
     exit 0
   fi
   sleep 2

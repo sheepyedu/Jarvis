@@ -1,16 +1,16 @@
 import Foundation
 
 @MainActor func checkSidebar(at test: URL) throws {
-    let suite = "local.jarvis.sidebar.check." + UUID().uuidString
+    let suite = "local.oddot.sidebar.check." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
-    let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
+    let main = OddotStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
     precondition(
         main.sidebar == original && original.visible.count == 4 && !original.visible.contains(.topic(.people)))
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
-        SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
+        SidebarLayout(ids: ["oddot", "work", "work", "invalid"]).visible == [.page(.oddot), .page(.work)])
     main.navigate(.topic(.people))
     precondition(
         main.section == .memory && main.memoryCategory == .people && main.sidebarSelection == .page(.memory)
@@ -42,12 +42,12 @@ import Foundation
     }
     main.sidebar.move(.topic(.knowledge), to: 0)
     main.sidebar.toggle(.page(.connectors))
-    main.sidebar.toggle(.page(.jarvis))
-    precondition(main.sidebar.visible.first == .topic(.knowledge) && main.sidebar.visible.contains(.page(.jarvis)))
-    let loaded = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
+    main.sidebar.toggle(.page(.oddot))
+    precondition(main.sidebar.visible.first == .topic(.knowledge) && main.sidebar.visible.contains(.page(.oddot)))
+    let loaded = OddotStore(dataFolder: test, sidebarDefaults: defaults)
     precondition(main.sidebar == loaded.sidebar)
     loaded.sidebar = original
-    precondition(JarvisStore(dataFolder: test, sidebarDefaults: defaults).sidebar == original)
+    precondition(OddotStore(dataFolder: test, sidebarDefaults: defaults).sidebar == original)
     main.navigate(.page(.memory))
     precondition(main.memoryCategory == nil && main.sidebarSelection == .page(.memory))
     for en in [true, false] {

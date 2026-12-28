@@ -27,12 +27,12 @@ def check(t, app):
         os.environ,
         HOME=str(t / "profile"),
         CFFIXED_USER_HOME=str(t / "profile"),
-        JARVIS_PROJECT_ROOT=str(t),
+        ODDOT_PROJECT_ROOT=str(t),
         TMPDIR=mcp_tempdir(),
     )
     for phase in [False, True]:
         u = str(uuid.uuid4()).upper()
-        local = pathlib.Path(env["TMPDIR"]) / ("Jarvis-Dream-" + u)
+        local = pathlib.Path(env["TMPDIR"]) / ("Oddot-Dream-" + u)
         local.mkdir(mode=0o700)
         try:
             cards = (
@@ -263,18 +263,18 @@ def check(t, app):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bundle", type=pathlib.Path, help="Path to built Jarvis.app")
+    parser.add_argument("bundle", type=pathlib.Path, help="Path to built Oddot.app")
     parser.add_argument(
         "--zip",
         type=pathlib.Path,
         help="Verify that the release zip contains the tested binary",
     )
     args = parser.parse_args()
-    binary = args.bundle.resolve() / "Contents/MacOS/Jarvis"
+    binary = args.bundle.resolve() / "Contents/MacOS/Oddot"
     if args.zip:
         with zipfile.ZipFile(args.zip) as archive:
             assert (
-                archive.read("Jarvis.app/Contents/MacOS/Jarvis") == binary.read_bytes()
+                archive.read("Oddot.app/Contents/MacOS/Oddot") == binary.read_bytes()
             )
-    with tempfile.TemporaryDirectory(prefix="jarvis-first-mcp-") as folder:
+    with tempfile.TemporaryDirectory(prefix="oddot-first-mcp-") as folder:
         check(pathlib.Path(folder), binary)

@@ -37,7 +37,7 @@ def test(setup=None):
             return invoke(qa.ORCA, *args, "--environment", "local", "--json")
 
         def remote(*args):
-            return a(qa.APP, "--jarvis-id", "orca", *args, "--environment", label)
+            return a(qa.APP, "--oddot-id", "orca", *args, "--environment", label)
 
         code = local(b, "pair", "--address", "127.0.0.1")
         offers = set(links(code))
@@ -98,7 +98,7 @@ def test(setup=None):
         proof = remote("orchestration", "run-show", "--id", rid)
         assert proof.get("ok") and rid in json.dumps(proof)
         print(
-            "PASS Jarvis on test host A sees only B's run when addressed to saved peer B",
+            "PASS Oddot on test host A sees only B's run when addressed to saved peer B",
             flush=True,
         )
         create = remote(
@@ -248,7 +248,7 @@ def test(setup=None):
         rule.unlink()
         assert remote("orchestration", "run-list").get("error") == "orca_disconnected"
         print(
-            "PASS Jarvis writes to peer B, B completes, Jarvis reads outcome, disconnect stops calls"
+            "PASS Oddot writes to peer B, B completes, Oddot reads outcome, disconnect stops calls"
         )
 
 

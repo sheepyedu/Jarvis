@@ -8,4 +8,4 @@ The public submission handler accepts a template name, a scope description and s
 
 社区投稿包含模板名称、读取范围说明和接入指南。审核后的社区模板使用本地文件读取器，不能注册可执行的适配器。目录也可列出单独维护的服务定义。
 
-[Client · 客户端](../../Jarvis/ConnectorExchange.swift) · [Snapshot format · 快照格式](../../Jarvis/LocalConnector.swift) · [Setup guides · 接入指南](../../../connectors/CONNECTORS.md)
+[Client · 客户端](../../Oddot/ConnectorExchange.swift) · [Snapshot format · 快照格式](../../Oddot/LocalConnector.swift) · [Setup guides · 接入指南](../../../connectors/CONNECTORS.md)

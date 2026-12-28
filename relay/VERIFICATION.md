@@ -1,10 +1,10 @@
-# Jarvis Relay verification
+# Oddot Relay verification
 
 Local macOS arm64, 2026-12-27. All deliverables are under `relay/`. See [deployment instructions](README.md) and [wire contract](../docs/MOBILE_CONTRACT.md).
 
 ## Results
 
-The command `node --test relay/tests/*.test.mjs` was run from the Jarvis project root. No third-party npm package is required by the Node service or these tests. The final clean run followed removal of all temporary tools, local Worker state and npm dependencies.
+The command `node --test relay/tests/*.test.mjs` was run from the Oddot project root. No third-party npm package is required by the Node service or these tests. The final clean run followed removal of all temporary tools, local Worker state and npm dependencies.
 
 | Runtime | Tests | Passed | Failed | Skipped | Cancelled | Duration |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -98,8 +98,8 @@ relay/server/apple.mjs
 relay/server/deploy-ssh.sh
 relay/server/docker-compose.yml
 relay/server/install-linux.sh
-relay/server/jarvis-relay-https.service
-relay/server/jarvis-relay.service
+relay/server/oddot-relay-https.service
+relay/server/oddot-relay.service
 relay/server/memory.mjs
 relay/server/protocol.mjs
 relay/server/push.mjs

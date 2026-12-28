@@ -23,7 +23,7 @@ import SwiftUI
         precondition(TrackingPolicy.name("ncepu", false) == "历史邮件")
         precondition(!TrackingPolicy.ids.contains("ncepu"))
         precondition(TrackingPolicy.ids.filter { $0 == "imap" }.count == 1)
-        let root = folder.appendingPathComponent("mail/Library/Application Support/Jarvis")
+        let root = folder.appendingPathComponent("mail/Library/Application Support/Oddot")
         let storage = root.appendingPathComponent("connectors")
         try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
         let now = Date(timeIntervalSince1970: 1_768_118_400)
@@ -65,10 +65,10 @@ import SwiftUI
     }
     @MainActor static func main() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "JarvisAutomationTests-" + UUID().uuidString)
+            "OddotAutomationTests-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         try verifyMail(folder)
-        let app = JarvisStore(dataFolder: folder)
+        let app = OddotStore(dataFolder: folder)
         let memory = MemoryStore(folder: folder)
         var calls = 0
         var hold = false
@@ -94,7 +94,7 @@ import SwiftUI
         precondition(memory.add(title: "DO_NOT_SEND", body: "excluded", category: .tasks))
         tracker.scan(app: app, memory: memory)
         try await waitFor(tracker)
-        precondition(calls == 1 && app.desk.todos.count == 1 && app.desk.todos[0].proofs?.first?.appID == "jarvis")
+        precondition(calls == 1 && app.desk.todos.count == 1 && app.desk.todos[0].proofs?.first?.appID == "oddot")
         tracker.scan(app: app, memory: memory, force: true)
         try await waitFor(tracker)
         precondition(calls == 1)
@@ -115,7 +115,7 @@ import SwiftUI
         tracker.configure(TrackingPolicy(enabled: false), app: app, memory: memory)
         try await Task.sleep(for: .milliseconds(150))
         precondition(!tracker.running && app.tracking.results.isEmpty)
-        let restored = JarvisStore(dataFolder: folder)
+        let restored = OddotStore(dataFolder: folder)
         precondition(!restored.tracking.policy.enabled && restored.desk.todos.count == 2)
         tracker.scan(app: restored, memory: memory, force: true)
         precondition(!tracker.running && calls == 3)

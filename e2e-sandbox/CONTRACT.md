@@ -1,4 +1,4 @@
-# Jarvis E2E Testing Sandbox — Cross-Track Contract (v1.1)
+# Oddot E2E Testing Sandbox — Cross-Track Contract (v1.1)
 
 The CLI, Swift overlay, local simulators and test runner share this contract. Use a fresh world for automated runs. Synthetic data stays in that world and evidence goes into a separate report directory.
 
@@ -6,34 +6,34 @@ The CLI, Swift overlay, local simulators and test runner share this contract. Us
 
 - Repo / Local Root: `<repo-root>`
 - Sandbox Root: `<repo-root>/e2e-sandbox`
-- Built Sandbox App: `<repo-root>/e2e-sandbox/.build/JarvisSandbox.app`
-- Sandbox Bundle ID: `local.jarvis.sandbox`
-- Sandbox Cert CN: `Jarvis Sandbox Dev` (optional existing identity, otherwise ad-hoc signing. Only explicit `setup-cert` imports a new identity. Set `JARVIS_SANDBOX_SIGNING=adhoc` to avoid keychain lookup)
-- Runtime Worlds Root: `~/Library/Application Support/JarvisSandbox/worlds` (override via `JARVIS_SANDBOX_ROOT`)
+- Built Sandbox App: `<repo-root>/e2e-sandbox/.build/OddotSandbox.app`
+- Sandbox Bundle ID: `local.oddot.sandbox`
+- Sandbox Cert CN: `Oddot Sandbox Dev` (optional existing identity, otherwise ad-hoc signing. Only explicit `setup-cert` imports a new identity. Set `ODDOT_SANDBOX_SIGNING=adhoc` to avoid keychain lookup)
+- Runtime Worlds Root: `~/Library/Application Support/OddotSandbox/worlds` (override via `ODDOT_SANDBOX_ROOT`)
 - A World directory `<world_dir>` contains:
-  - `home/` — used as `HOME` and `CFFIXED_USER_HOME` for `JarvisSandbox.app`
-  - `home/Library/Application Support/Jarvis/` — desktop, memory, dreaming, connectors, filter, remote, voice
-  - `home/Library/Preferences/` — isolated `local.jarvis.sandbox.plist`
+  - `home/` — used as `HOME` and `CFFIXED_USER_HOME` for `OddotSandbox.app`
+  - `home/Library/Application Support/Oddot/` — desktop, memory, dreaming, connectors, filter, remote, voice
+  - `home/Library/Preferences/` — isolated `local.oddot.sandbox.plist`
   - `home/.codex/` — isolated Codex profile
   - `home/remote-nodes/<node_name>/codex-home/` — simulated remote `CODEX_HOME` profiles + media files
   - `tmp/` — `TMPDIR`
   - `world.json` — metadata (`world_id`, `temporary`, `name`, `preset`, `created_at`, `description`, `default_permissions`, `default_clock_iso`)
 
-## 2. Environment Variables Passed to `JarvisSandbox.app`
+## 2. Environment Variables Passed to `OddotSandbox.app`
 
 - `HOME=<world_dir>/home`
 - `CFFIXED_USER_HOME=<world_dir>/home`
 - `TMPDIR=<world_dir>/tmp/`
-- `JARVIS_SANDBOX=1`
-- `JARVIS_SANDBOX_WORLD=<world_name>`
-- `JARVIS_SANDBOX_CONTROL_PORT=<int>` (default `0` -> auto-pick ephemeral port and write to `JARVIS_SANDBOX_CONTROL_FILE`)
-- `JARVIS_SANDBOX_CONTROL_FILE=<world_dir>/tmp/app-control.json` (`{"port": N, "token": "...", "pid": P}`)
-- `JARVIS_SANDBOX_SIM_URL=http://127.0.0.1:<sim_port>` (URL of `sandboxd` simulator control plane)
-- `JARVIS_SANDBOX_SIM_TOKEN=<token>`
-- `JARVIS_SANDBOX_AGENT_MODE=sim|real` (default `sim`)
-- `JARVIS_SANDBOX_CLOCK_OFFSET_SEC=<float>` (optional initial offset)
-- `JARVIS_SANDBOX_PERMS_JSON=<json>` (optional initial virtual permissions: `{"notifications":true,"disk":true,"calendar":true,"accessibility":true,"microphone":true}`)
-- `JARVIS_SANDBOX_HEADLESS=0|1` (if `1`, keeps app usable in background without stealing focus)
+- `ODDOT_SANDBOX=1`
+- `ODDOT_SANDBOX_WORLD=<world_name>`
+- `ODDOT_SANDBOX_CONTROL_PORT=<int>` (default `0` -> auto-pick ephemeral port and write to `ODDOT_SANDBOX_CONTROL_FILE`)
+- `ODDOT_SANDBOX_CONTROL_FILE=<world_dir>/tmp/app-control.json` (`{"port": N, "token": "...", "pid": P}`)
+- `ODDOT_SANDBOX_SIM_URL=http://127.0.0.1:<sim_port>` (URL of `sandboxd` simulator control plane)
+- `ODDOT_SANDBOX_SIM_TOKEN=<token>`
+- `ODDOT_SANDBOX_AGENT_MODE=sim|real` (default `sim`)
+- `ODDOT_SANDBOX_CLOCK_OFFSET_SEC=<float>` (optional initial offset)
+- `ODDOT_SANDBOX_PERMS_JSON=<json>` (optional initial virtual permissions: `{"notifications":true,"disk":true,"calendar":true,"accessibility":true,"microphone":true}`)
+- `ODDOT_SANDBOX_HEADLESS=0|1` (if `1`, keeps app usable in background without stealing focus)
 - `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring`
 - `PYTHONDONTWRITEBYTECODE=1`
 
@@ -41,21 +41,21 @@ The CLI, Swift overlay, local simulators and test runner share this contract. Us
 
 All endpoints return JSON (`Content-Type: application/json`):
 
-- `GET /v1/sandbox/health` -> `{"ok": true, "bundleId": "local.jarvis.sandbox", "pid": 123, "world": "..."}`
+- `GET /v1/sandbox/health` -> `{"ok": true, "bundleId": "local.oddot.sandbox", "pid": 123, "world": "..."}`
 - `GET /v1/sandbox/state` -> `{"section": "...", "mode": "...", "chatId": "...", "chatCount": 3, "memoryCount": 12, "pending": null, "voicePhase": "idle", "voiceActive": false, "homeAccess": "full", "clockIso": "...", "clockOffsetSec": 0, "permissions": {"notifications":true,"disk":true,"calendar":true,"accessibility":true,"microphone":true}, "hudVisible": false}`
 - State also reports `hasSheet`, `showSettings`, `firstPanel`, `chatEntryCount`, `lastEntryRole`, `storageProblem`, `voiceEngine`, `voiceTurnId`, `voiceReplyReady`, `dreamRunning`, `dreamStage`, `dreamIssue`, `dreamCursor`, `dreamInitialStart`, `dreamLastScan`, `dreamEntryCount`, `dreamRetryCount`, `dreamNextTrigger`, `dreamLastCheckSkip` `connectorsReady`, `filterPort` (only while listening), `filterListenerError` and `filterStorageError`. No transcript body is required in a state response.
 - `POST /v1/sandbox/permissions` — body: partial or full `{"notifications":bool,"disk":bool,"calendar":bool,"accessibility":bool,"microphone":bool}` -> updates virtual permissions & triggers `SystemPermissionStatus.shared.refresh()` + `VoiceSettings.shared.refreshMicPermission()`, returns updated `permissions`.
 - `POST /v1/sandbox/clock` — body: `{"offsetSec": float}` OR `{"iso": "2026-12-27T22:00:00+08:00"}` OR `{"advanceSec": float}` OR `{"reset": true}` -> updates virtual clock, returns `{"clockIso": "...", "clockOffsetSec": ...}`.
 - `GET /v1/sandbox/notifications` -> `{"deliveryCount": 1, "delivered": [{"id": "...", "title": "...", "body": "...", "at": "...", "userInfo": {...}}], "lastCheck": "..."}`
 - `POST /v1/sandbox/notifications/click` — body: `{"id": "..."}` -> simulates user clicking delivered notification (triggers `DreamNotifications.shared.open(...)`), returns `{"ok": true}`.
-- `POST /v1/sandbox/navigate` — body: `{"section": "jarvis|work|connectors|memory", "mode": "chat|todos|review|dream", "showSettings": bool, "newChat": bool, "hudVisible": bool}` -> navigates real SwiftUI state on `@MainActor`, returns updated state.
+- `POST /v1/sandbox/navigate` — body: `{"section": "oddot|work|connectors|memory", "mode": "chat|todos|review|dream", "showSettings": bool, "newChat": bool, "hudVisible": bool}` -> navigates real SwiftUI state on `@MainActor`, returns updated state.
 - `POST /v1/sandbox/chat/send` — body: `{"text": "...", "newChat": bool}` -> populates draft and submits via `app.send(...)` (or returns error if busy).
 - `POST /v1/sandbox/chat/cancel` with `{}` cancels the selected pending Home chat only. An idle, mismatched or voice-owned chat returns 409.
 - `POST /v1/sandbox/voice/event` — body: `{"action": "start|stop|bargeIn|toggleMute|injectFixture", "event": {...}}` -> drives `app.voice` cleanly for E2E voice testing.
 - `POST /v1/sandbox/dream/trigger` — body: `{"kind": "check|scheduledCheck|noticeCheck"}` -> triggers Dreaming / notification check using the virtual clock. `check` requests a manual tick. `scheduledCheck` honors production due times and backoff. Inspect `started` and `skip`, wait for `dreamRunning` to clear and check receipts and durable history before declaring a pass.
-- `GET /v1/sandbox/hooks` -> returns recent captured `JarvisHookRegistry` events (`[{"id": "...", "kind": "...", "at": "...", "summary": "..."}]`).
-- `POST /v1/sandbox/screenshot` — body: `{"path": "<world_dir>/tmp/new.png"}` -> requires a new path directly in this world’s temporary directory. Captures the frontmost sheet or main `JarvisSandbox` window at 2x Retina PNG (even when offscreen/backgrounded), returns `{"ok": true, "path": "...", "width": W, "height": H, "scale": 2, "surface": "sheet|main"}`.
-- `POST /v1/sandbox/quit` -> cleanly shuts down `JarvisSandbox.app`.
+- `GET /v1/sandbox/hooks` -> returns recent captured `OddotHookRegistry` events (`[{"id": "...", "kind": "...", "at": "...", "summary": "..."}]`).
+- `POST /v1/sandbox/screenshot` — body: `{"path": "<world_dir>/tmp/new.png"}` -> requires a new path directly in this world’s temporary directory. Captures the frontmost sheet or main `OddotSandbox` window at 2x Retina PNG (even when offscreen/backgrounded), returns `{"ok": true, "path": "...", "width": W, "height": H, "scale": 2, "surface": "sheet|main"}`.
+- `POST /v1/sandbox/quit` -> cleanly shuts down `OddotSandbox.app`.
 
 ## 4. Simulator Control Plane (`sandboxd`, `e2e-sandbox/simulators/control.py`, `127.0.0.1:<port>`)
 
@@ -75,9 +75,9 @@ All endpoints return JSON (`Content-Type: application/json`):
 
 ## 5. Strict Release Security Boundary
 
-- ALL sandbox seams inside `macOS/Jarvis/*.swift` MUST be enclosed in `#if JARVIS_SANDBOX ... #endif`.
-- `macOS/Tools/project.py` Debug & Release targets MUST NEVER define `JARVIS_SANDBOX`.
-- `connectors/tools/check_distribution.py` MUST verify that Release `Jarvis.app` contains zero `JARVIS_SANDBOX` / `JarvisSandbox` / `local.jarvis.sandbox` artifacts or identifiers.
+- ALL sandbox seams inside `macOS/Oddot/*.swift` MUST be enclosed in `#if ODDOT_SANDBOX ... #endif`.
+- `macOS/Tools/project.py` Debug & Release targets MUST NEVER define `ODDOT_SANDBOX`.
+- `connectors/tools/check_distribution.py` MUST verify that Release `Oddot.app` contains zero `ODDOT_SANDBOX` / `OddotSandbox` / `local.oddot.sandbox` artifacts or identifiers.
 
 
 ## 6. Results and verification

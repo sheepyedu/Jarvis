@@ -2,7 +2,7 @@
 
 - id · `messages`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/messages/ONBOARDING.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/messages/ONBOARDING.md`
 - 数据 · 读取 Mac 上的 iMessage、短信及 RCS。
 
 ## 用户操作
@@ -11,11 +11,11 @@
 
 2. 在「信息」里，打开要接入的对话，等最近的消息加载出来。若你已开启 iCloud 云端信息，可在 iMessage 设置里点「立即同步」。
 
-3. 在 Jarvis 里，先按下方步骤完成完全磁盘访问授权，再打开「连接器 → 信息 → 设置连接」，点「读取范围」。
+3. 在 Oddot 里，先按下方步骤完成完全磁盘访问授权，再打开「连接器 → 信息 → 设置连接」，点「读取范围」。
 
-4. 在 Jarvis 里，用姓名、号码或群名搜索，核对后逐个勾选。同名会话可把鼠标停在名称上查看标识。点「全选结果」会同时勾选当前搜索结果。
+4. 在 Oddot 里，用姓名、号码或群名搜索，核对后逐个勾选。同名会话可把鼠标停在名称上查看标识。点「全选结果」会同时勾选当前搜索结果。
 
-5. 在 Jarvis 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
+5. 在 Oddot 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
 
 ## 命令行补充
 
@@ -23,7 +23,7 @@
 
 ## 需要的权限
 
-从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Jarvis.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。
+从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Oddot.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Oddot 主程序。
 
 需要读取「信息」本地消息库。无需通讯录、Apple 账户密码、验证码或 iCloud 令牌。
 
@@ -35,21 +35,21 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages sync
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages discover
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages bind --include CHAT_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis messages status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli oddot messages status
 ```
 
 在 status 核对 last_ok、error 和 available。会话缺失时，先看消息是否已同步到 Mac，再检查选择和过滤条件。

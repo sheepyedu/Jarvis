@@ -17,7 +17,7 @@ from . import LOOPBACK, local_path, now, strict_json
 SOURCES = ("feishu", "wecom", "notion", "gmail", "github")
 LOCAL = ("wechat", "recording", "just-press-record", "remote-codex", "codex-remote", "codex", "local-codex")
 # Static Ed25519 test vector for ReleaseFeed.authenticate, signed with a disposable
-# key over b"local.jarvis.desktop/release/v1\0" + canonical JSON. No production key.
+# key over b"local.oddot.desktop/release/v1\0" + canonical JSON. No production key.
 UPDATE_KEY = "02h9s+w1kwXq8jYxeUlK5jHEJUMjrHVDdS8huYpho4U="
 ARCHIVE = base64.b64decode(
     "UEsDBBQAAAAAAAAAIQCk46hALQAAAC0AAAAKAAAAUkVBRE1FLnR4dEphcnZpcyBzYW5kYm94IHVwZGF0ZSBmaXh0dXJlLiBObyBleGVjdXRhYmxlLlBLAQIUAxQAAAAAAAAAIQCk46hALQAAAC0AAAAKAAAAAAAAAAAAAACAAQAAAABSRUFETUUudHh0UEsFBgAAAAABAAEAOAAAAFUAAAAAAA=="
@@ -98,7 +98,7 @@ def inject_local_source(world_dir, source, payload, *, mark_sensitive=None):
     else:
         folder = "wechat" if source == "wechat" else "just-press-record"
         name = "messages.jsonl" if folder == "wechat" else "recordings.jsonl"
-        path = local_path(world_dir, "home/Library/Application Support/Jarvis", folder, name)
+        path = local_path(world_dir, "home/Library/Application Support/Oddot", folder, name)
         if folder == "just-press-record":
             row["transcript"] = row["text"]
         rows = [row]
@@ -284,7 +284,7 @@ def _github(route, rows):
     if route == "graphql":
         repo = {
             "id": "R_fixture",
-            "nameWithOwner": "sandbox/jarvis",
+            "nameWithOwner": "sandbox/oddot",
             "isPrivate": False,
             "isArchived": False,
             "isFork": False,
@@ -394,8 +394,8 @@ class ConnectorHub:
             return _gmail(path.removeprefix("gmail/").removeprefix("v1/users/me/"), q, self.rows["gmail"])
         if path.startswith(("github/", "repos/")) or path == "graphql":
             return _github(path.removeprefix("github/"), self.rows["github"])
-        if path.startswith(("release/", "releases/", "jarvis/stable/")):
-            if path.endswith("Jarvis-9999.zip"):
+        if path.startswith(("release/", "releases/", "oddot/stable/")):
+            if path.endswith("Oddot-9999.zip"):
                 return ARCHIVE
             if path.endswith("public-key"):
                 return {"publicKey": UPDATE_KEY}

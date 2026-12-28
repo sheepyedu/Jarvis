@@ -39,7 +39,7 @@ TOKENS = re.compile(
 
 
 BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gmail "
-                "imap jarvis jarvis-pulse just-press-record messages notion orca tencent-meeting "
+                "imap oddot oddot-pulse just-press-record messages notion orca tencent-meeting "
                 "usage whatsapp x zoom").split())
 EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
               "linear ms-teams slack wechat-export wecom").split())
@@ -47,11 +47,11 @@ EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
 
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
-    required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    required = {"OddotID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
-                     "Connector/modules/jarvis_connectors/x/legacy_origin.txt",
+                     "Connector/modules/oddot_connectors/x/legacy_origin.txt",
                      "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",
-                     "Connector/modules/jarvis_connectors/wecom/__init__.py"))
+                     "Connector/modules/oddot_connectors/wecom/__init__.py"))
     for tag in ("en", "zh-Hans"):
         for key in BUILTINS:
             for audience in ("human", "agent"):
@@ -72,7 +72,7 @@ def audit_resources(root):
                      if not (root / name).is_file() or not (root / name).stat().st_size)
     if missing:
         raise ValueError("missing connector resources: " + ", ".join(missing))
-    if (root / "Connector/modules/jarvis_connectors/x/extension").exists():
+    if (root / "Connector/modules/oddot_connectors/x/extension").exists():
         raise ValueError("legacy extension should not be distributed")
     helper = root / "Connector/wecom/wecom-cli"
     if not os.access(helper, os.X_OK) or hashlib.sha256(helper.read_bytes()).hexdigest() != "9cf61b1cae96dc4eb27d83321bcdad7c02fa56f94dc22b1789dbdddfe33f6d86":
@@ -82,11 +82,11 @@ def audit_resources(root):
 
 
 def audit(app):
-    if app.name != "Jarvis.app" or not (app / "Contents/MacOS/Jarvis").is_file():
-        raise ValueError("Missing Jarvis release executable")
+    if app.name != "Oddot.app" or not (app / "Contents/MacOS/Oddot").is_file():
+        raise ValueError("Missing Oddot release executable")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or info.get("CFBundleExecutable") != "Jarvis":
+    if info.get("CFBundleIdentifier") != "local.oddot.desktop" or info.get("CFBundleExecutable") != "Oddot":
         raise ValueError("Unexpected production app identity")
     for permission in ("RemindersFullAccess", "CalendarsFullAccess", "AppleEvents", "DocumentsFolder", "DesktopFolder"):
         key = "NS" + permission + "UsageDescription"
@@ -99,8 +99,8 @@ def audit(app):
     }
     failures = []
     binaries = []
-    # Include JARVIS_SANDBOX_CONTROL_FILE and every other sandbox-only switch.
-    sandbox = ("local.jarvis.sandbox", "JARVIS_SANDBOX", "JarvisSandbox", "SandboxRuntime", "SandboxHUD", "SandboxPermissionToggle", "/v1/sandbox/")
+    # Include ODDOT_SANDBOX_CONTROL_FILE and every other sandbox-only switch.
+    sandbox = ("local.oddot.sandbox", "ODDOT_SANDBOX", "OddotSandbox", "SandboxRuntime", "SandboxHUD", "SandboxPermissionToggle", "/v1/sandbox/")
     identifiers = tuple(mark.encode() for mark in sandbox)
     wide_identifiers = tuple(mark.encode(enc) for mark in sandbox for enc in ("utf-16-le", "utf-16-be"))
     if any(marker in plistlib.dumps(info) for marker in identifiers):
@@ -133,7 +133,7 @@ def audit(app):
         if any(
             mark in data
             for mark in host_paths
-            | {b"Desktop/Jarvis", b".venv/bin/jarvis-connect", b"/private/var/folders/"}
+            | {b"Desktop/Oddot", b".venv/bin/oddot-connect", b"/private/var/folders/"}
         ):
             failures.append((path.name, "builder path"))
         if PRIVATE_PEM.search(data) or TOKENS.search(data):
@@ -143,7 +143,7 @@ def audit(app):
             and path != runtime / "dependencies/certifi/cacert.pem"
         ):
             failures.append((path.name, "unexpected PEM"))
-        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12", "wecom-cli"):
+        if path.suffix in {".so", ".dylib"} or path.name in ("Oddot", "python3.12", "wecom-cli"):
             binaries.append(path)
     if failures:
         raise ValueError(failures)
@@ -177,16 +177,16 @@ sys.path.insert(0,str(base/"modules"))
 sys.path.append(str(base/"dependencies"))
 assert Path(sys.base_prefix).resolve()==(base/"python").resolve()
 assert Path(sysconfig.get_config_var("BINDIR")).resolve()==(base/"python/bin").resolve()
-from jarvis_connectors import auth
-from jarvis_connectors.jarvis import vault
-from jarvis_connectors import core
+from oddot_connectors import auth
+from oddot_connectors.oddot import vault
+from oddot_connectors import core
 # Use the OS login Keychain, but bind both app stores exclusively to empty test roots.
 core.ROOT=Path.cwd()/"connectors"
 assert not (core.ROOT/"records.sqlite3").exists()
 auth.use_app_vault()
 d=json.load(sys.stdin)
-vault.SERVICE="local.jarvis.temporary-test."+d["nonce"]
-vault.LEGACY="local.jarvis.temporary-test.unused."+d["nonce"]
+vault.SERVICE="local.oddot.temporary-test."+d["nonce"]
+vault.LEGACY="local.oddot.temporary-test.unused."+d["nonce"]
 profile="temporary"+d["nonce"]
 op=d["op"]
 if op=="write":
@@ -270,7 +270,7 @@ def validate_archive(archive):
         path = member.filename.rstrip("/")
         kind = stat.S_IFMT(member.external_attr >> 16)
         key = unicodedata.normalize("NFD", path).casefold()
-        if (not member.filename.startswith("Jarvis.app/") or
+        if (not member.filename.startswith("Oddot.app/") or
                 member.orig_filename != member.filename or "\\" in path or
                 any(part in {"", ".", ".."} for part in path.split("/")) or
                 kind not in (0, stat.S_IFDIR if member.is_dir() else stat.S_IFREG) or
@@ -285,14 +285,14 @@ def main():
     if not __debug__:
         raise RuntimeError("Run distribution checks without -O")
     path = Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory(prefix="Jarvis distribution ") as td:
+    with tempfile.TemporaryDirectory(prefix="Oddot distribution ") as td:
         tmp = Path(td)
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as z:
                 validate_archive(z)
             subprocess.run(["ditto", "-x", "-k", path, tmp], check=True)
             print("SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
-            path = tmp / "Jarvis.app"
+            path = tmp / "Oddot.app"
         runtime = audit(path)
         if "--keychain-canary" in sys.argv[2:]:
             canary(runtime, tmp)

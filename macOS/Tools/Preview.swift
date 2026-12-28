@@ -1,14 +1,14 @@
 import AppKit
 import SwiftUI
 
-@main struct JarvisVisualCheck {
+@main struct OddotVisualCheck {
     @MainActor static func main() async throws {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
         let fm = FileManager.default
-        let test = fm.temporaryDirectory.appendingPathComponent("JarvisChecks-" + UUID().uuidString)
+        let test = fm.temporaryDirectory.appendingPathComponent("OddotChecks-" + UUID().uuidString)
         defer { try? fm.removeItem(at: test) }
-        let state = JarvisStore(dataFolder: test)
+        let state = OddotStore(dataFolder: test)
         let catalog = MemoryStore(folder: test)
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
@@ -32,7 +32,7 @@ import SwiftUI
             view.layoutSubtreeIfNeeded()
             guard view.bounds.size == NSSize(width: width, height: height) else {
                 throw NSError(
-                    domain: "Jarvis.Layout", code: 1,
+                    domain: "Oddot.Layout", code: 1,
                     userInfo: [
                         NSLocalizedDescriptionKey: "Unexpected bounds in " + title + " "
                             + String(describing: view.bounds)
@@ -61,7 +61,7 @@ import SwiftUI
             state.section = section
             try await render(section.rawValue)
         }
-        state.section = .jarvis
+        state.section = .oddot
         try await render("home-dark")
         state.composing = true
         try await render("composer-dark")
@@ -88,7 +88,7 @@ import SwiftUI
             try await render(topic.rawValue + (dark ? "-pinned-dark" : "-pinned"), 1020, 670)
         }
         state.sidebar = SidebarLayout()
-        state.section = .jarvis
+        state.section = .oddot
         state.mode = .review
         try await render("review")
         try await render("review-dark")
@@ -100,7 +100,7 @@ import SwiftUI
         _ = try TodoDiscovery.apply(
             TaskExamples.reply, evidence: examples, newIDs: Set(examples.map(\.id)), now: Date(), english: false,
             to: &sample)
-        sample.tracking?.policy.sources = ["jarvis", "done", "feishu", "gmail", "messages"]
+        sample.tracking?.policy.sources = ["oddot", "done", "feishu", "gmail", "messages"]
         sample.todos[0].priority = true
         sample.todos[0].due = Date().addingTimeInterval(28_000)
         sample.todos[2].due = Date().addingTimeInterval(45_000)
@@ -199,7 +199,7 @@ import SwiftUI
         state.navigate(.page(.memory))
         try await render("memory-small", 1020, 670)
         try await render("memory-small-again", 1020, 670)
-        state.section = .jarvis
+        state.section = .oddot
         state.mode = .tasks
         state.persist(JournalTodo(text: "Check visual layouts", due: Date(), priority: true))
         try await render("tasks", 1020, 670)
@@ -208,7 +208,7 @@ import SwiftUI
         try await render("work-small", 1020, 670)
         state.section = .connectors
         try await render("connections-small", 1020, 670)
-        precondition(JarvisStore(dataFolder: test).desk.todos.count == 1)
+        precondition(OddotStore(dataFolder: test).desk.todos.count == 1)
         try checkTaskEngine(test)
         try checkDesk(state, catalog)
         try checkSignalInputs(at: test)

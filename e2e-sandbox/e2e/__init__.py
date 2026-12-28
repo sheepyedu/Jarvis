@@ -1,1 +1,1 @@
-"""Isolated journeys against the real JarvisSandbox macOS application."""
+"""Isolated journeys against the real OddotSandbox macOS application."""

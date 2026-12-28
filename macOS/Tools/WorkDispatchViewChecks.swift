@@ -11,7 +11,7 @@ import SwiftUI
         defer { try? fm.removeItem(at: area) }
         let out = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) } ?? area
         try fm.createDirectory(at: out, withIntermediateDirectories: true)
-        let app = JarvisStore(dataFolder: area.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: area.appendingPathComponent("desktop"))
         app.account = WorkAccount(signedIn: true)
         let work = WorkSession.shared
         work.update(agent: .codex, directory: area)
@@ -237,7 +237,7 @@ import SwiftUI
         }
         print("PASS scoped compaction, async question skip, cancellation, duplicate suppression, stale answer rejection")
         let relay = WorkPeerMCP(id: UUID())
-        let fields: [String:Any] = ["ServerName": relay.name, "ToolName": "jarvis_team", "Arguments": ["action":"doc_list"]]
+        let fields: [String:Any] = ["ServerName": relay.name, "ToolName": "oddot_team", "Arguments": ["action":"doc_list"]]
         var call: [String:Any] = ["toolCallId":"q1", "status":"pending", "args":fields, "rawInput":fields, "name":"call_mcp_tool"]
         var packet: [String:Any] = ["sessionId":"s0", "toolCall":call,
             "options":[["optionId":"always", "kind":"allow_always"],["optionId":"once","kind":"allow_once"]]]
@@ -257,7 +257,7 @@ import SwiftUI
         }
         let bridged = await Task.detached {
             let method =
-                #"{"id":1,"method":"tools/call","params":{"name":"jarvis_team","arguments":{"action":"read","target":"synthetic"}}}"#
+                #"{"id":1,"method":"tools/call","params":{"name":"oddot_team","arguments":{"action":"read","target":"synthetic"}}}"#
             let obj = relay.response(method)
             let result = obj?["result"] as? WorkBridge.Dict
             return (result?["content"] as? [WorkBridge.Dict])?.first?["text"] as? String
@@ -331,8 +331,8 @@ import SwiftUI
         tabs.other.append(recipient)
         try await recipient.ensureBoard()
         try await work.ensureBoard()
-        let hostBoard = try await work.node.call("doc.list")["items"] as! [JarvisNode.Object]
-        let ownBoard = try await recipient.node.call("doc.list")["items"] as! [JarvisNode.Object]
+        let hostBoard = try await work.node.call("doc.list")["items"] as! [OddotNode.Object]
+        let ownBoard = try await recipient.node.call("doc.list")["items"] as! [OddotNode.Object]
         precondition(hostBoard.count == 1 && ownBoard.count == 1)
         let owned = hostBoard[0]["id"] as! String
         let ownedTitle = hostBoard[0]["title"] as! String
@@ -343,7 +343,7 @@ import SwiftUI
         for member in [work, peer, recipient] {
             precondition(member.peerGroup?.name == "展览工作组" && member.localGroup.count == 3 &&
                          member.links.count == 2 && member.boardSyncIssue == false)
-            let list = try await member.node.call("doc.list")["items"] as! [JarvisNode.Object]
+            let list = try await member.node.call("doc.list")["items"] as! [OddotNode.Object]
             precondition(list.count == 2)
         }
         _ = try await recipient.node.call("doc.update", ["doc": owned, "section": "进度", "body": "已核对展厅平面图，入口需要补充方向标识。"])
@@ -382,7 +382,7 @@ import SwiftUI
         do {
             _ = try await recipient.node.call("doc.read", ["doc": owned])
             preconditionFailure("stale access after leaving group")
-        } catch JarvisNode.Failure.service(let reason) { precondition(reason.contains("forbidden")) }
+        } catch OddotNode.Failure.service(let reason) { precondition(reason.contains("forbidden")) }
         print("PASS transitive groups, rename, UUID board merge, ACL removal, agent queue handoff, request replay, cycle guard, snapshot metadata")
         let initial = work.latest!
         let restored = try JSONDecoder().decode(WorkJournal.self, from: JSONEncoder().encode(initial))
@@ -509,10 +509,10 @@ import SwiftUI
                 WorkView().padding(14).frame(width: width, height: 698), size: .init(width: width, height: 698),
                 name: en ? "work-dark" : "work", english: en)
         }
-        precondition(JarvisLanguage.usesEnglish(nil, preferred: ["en-GB"]))
-        precondition(JarvisLanguage.usesEnglish("en", preferred: ["zh-Hans"]))
-        precondition(!JarvisLanguage.usesEnglish(nil, preferred: ["zh-Hans-CN"]))
-        let fixture = DreamEvidence(ref:"test",source:"jarvis",date:.now,title:"用户操作 · 修改项目",text:"Test · 标题 · 重要程度",mine:true)
+        precondition(OddotLanguage.usesEnglish(nil, preferred: ["en-GB"]))
+        precondition(OddotLanguage.usesEnglish("en", preferred: ["zh-Hans"]))
+        precondition(!OddotLanguage.usesEnglish(nil, preferred: ["zh-Hans-CN"]))
+        let fixture = DreamEvidence(ref:"test",source:"oddot",date:.now,title:"用户操作 · 修改项目",text:"Test · 标题 · 重要程度",mine:true)
         precondition(fixture.displayTitle(true) == "You · Updated project" && fixture.displayDetail(true) == "Test · Title · Priority")
         precondition(fixture.displayTitle(false) == fixture.title && fixture.displayDetail(false) == fixture.text)
         precondition(ConnectorImport.sample(english:true).range(of:"[一-龥]",options:.regularExpression) == nil)
@@ -585,7 +585,7 @@ import SwiftUI
                 "generation": "v1",
             ], host: true)
         precondition(
-            mapping["jarvisID"] as? String == WorkRoute(environment: "QA", session: "orca_session_id:demo").id)
+            mapping["oddotID"] as? String == WorkRoute(environment: "QA", session: "orca_session_id:demo").id)
         try await responder.startSharing("")
         let origin = host.node
         let member = responder.node.actorID
@@ -608,7 +608,7 @@ import SwiftUI
         do {
             _ = try await isolated.node.call("doc.read", ["doc": sharedID])
             preconditionFailure("Access across distinct scopes")
-        } catch JarvisNode.Failure.service(let reason) { precondition(reason.contains("forbidden")) }
+        } catch OddotNode.Failure.service(let reason) { precondition(reason.contains("forbidden")) }
         print("PASS shared Home task group by grant, no cross-scope access")
         let shared = try await origin.call("doc.create", ["title": "发布前检查", "members": [member]], host: true)
         let testDoc = shared["id"] as! String
@@ -637,7 +637,7 @@ import SwiftUI
         _ = try await origin.call("doc.ack", ["doc": testDoc, "through": aiFirst["through"]!])
         _ = await host.unreadSummary()
         precondition(host.documentUnread == 0 && host.agentUnread == 0)
-        let remaining = try await origin.call("doc.list", host:true)["items"] as! [JarvisNode.Object]
+        let remaining = try await origin.call("doc.list", host:true)["items"] as! [OddotNode.Object]
         precondition(remaining.contains { $0["id"] as? String == testDoc && $0["userUnread"] as? Int == 1 })
         print("PASS AI acknowledgment clears visible badge while retaining the personal read position")
         let channel = try await origin.call("run.create", ["objective": "检查布局", "members": [member]], host: true)
@@ -712,10 +712,10 @@ import SwiftUI
                 "attachment_ids": [fileID],
             ], app: app)
         guard let runKey = invocation["id"] as? String else { fatalError("failed to start \(invocation)") }
-        var delivered: JarvisNode.Object?
+        var delivered: OddotNode.Object?
         for _ in 0..<40 {
             let search = try await responder.node.call("worker.next", ["from": origin.actorID])
-            if let row = (search["items"] as? [JarvisNode.Object])?.first {
+            if let row = (search["items"] as? [OddotNode.Object])?.first {
                 delivered = row
                 break
             }
@@ -727,7 +727,7 @@ import SwiftUI
         do {
             try await responder.receiveDispatch(forged)
             preconditionFailure("modified task executed")
-        } catch JarvisNode.Failure.service(let reason) { precondition(reason == "dispatch_mismatch") }
+        } catch OddotNode.Failure.service(let reason) { precondition(reason == "dispatch_mismatch") }
         try await responder.receiveDispatch(row)
         let reports = try await chain.collect()
         precondition(
@@ -738,7 +738,7 @@ import SwiftUI
         app.pending = nil
         let unconfirmed = WorkHandoff.saved(app.home)
         precondition(unconfirmed.count == 1)
-        let reloadedApp = JarvisStore(dataFolder: app.home)
+        let reloadedApp = OddotStore(dataFolder: app.home)
         reloadedApp.chatID = other.id
         reloadedApp.homeAccess = .selected
         await WorkRecovery.shared.poll(reloadedApp, session: host)
@@ -747,7 +747,7 @@ import SwiftUI
         await WorkRecovery.shared.poll(reloadedApp, session: host)
         precondition(reloadedApp.desk.chats[0].entries.last?.text.contains("verified file and task") == true)
         try unconfirmed[0].store(app.home)
-        let again = JarvisStore(dataFolder: app.home)
+        let again = OddotStore(dataFolder: app.home)
         again.homeAccess = .full
         await WorkRecovery.shared.poll(again, session: host)
         precondition(
@@ -798,7 +798,7 @@ import SwiftUI
         )
         try await responder.stopSharing()
         print("PASS Swift/SQLite end-to-end, shared doc, no wake, receiver, task proof, file digest and revocation.")
-        app.section = .jarvis
+        app.section = .oddot
         app.mode = .dream
         try await render(
             TopBar().padding(10).frame(width: 890, height: 74), size: .init(width: 890, height: 74), name: "home-bar",

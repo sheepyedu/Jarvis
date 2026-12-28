@@ -1,20 +1,20 @@
 <p align="center"><a href="README.md">English</a>　 · 　<strong>简体中文</strong></p>
 
-![Jarvis for Mac](docs/assets/zh-cover.png)
+![Oddot for Mac](docs/assets/zh-cover.png)
 
 <!-- DEMO_VIDEO_START -->
-<p align="center"><strong>Jarvis 产品演示</strong>　·　1 分 44 秒　·　1080p60　·　英文配音，中文字幕</p>
+<p align="center"><strong>Oddot 产品演示</strong>　·　1 分 44 秒　·　1080p60　·　英文配音，中文字幕</p>
 
 https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Jarvis 在你忙起来之前，已经替你连好上下文、消化完信息、排好今天要做的事——点一下，直接交给多智能体做完并交付成品。
+  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Oddot 在你忙起来之前，已经替你连好上下文、消化完信息、排好今天要做的事——点一下，直接交给多智能体做完并交付成品。
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03"><strong>下载 1.03 ↗</strong></a>　·　
+  <a href="https://github.com/sheepyedu/Oddot/releases/tag/v1.03"><strong>下载 1.03 ↗</strong></a>　·　
   <a href="#103-新功能">1.03 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
   <a href="#dreaming">Dreaming</a>　·　
   <a href="#待办与-work">待办与 Work</a>　·　
   <a href="#每日复盘与周报">复盘</a>　·　
-  <a href="#如何安装-jarvis">安装指南</a>　·　
+  <a href="#如何安装-oddot">安装指南</a>　·　
   <a href="#从源码构建">源码构建</a>
 </p>
 
@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 | 能力 | 为什么不一样 |
 | :--- | :--- |
-| **先于提问的主动式助手** | 不用手动建提醒。Jarvis 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
+| **先于提问的主动式助手** | 不用手动建提醒。Oddot 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
 | **全渠道连接器** | 飞书、Gmail、Notion、GitHub、日历、WhatsApp、信息、会议、浏览器与 Codex / Claude 会话一站打通。 |
 | **AI 原生音视频理解** | 基于 **Astra 6.3** 直接听原声里的语气、停顿与灵光一闪，不止于死板文字转写，自动归档到对应项目。 |
 | **后台 Dreaming 与活记忆** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
@@ -46,10 +46,10 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 | 端 | 下载 | 使用说明 |
 | --- | --- | --- |
-| Mac | [Apple 芯片安装包](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [安装、配对与权限](macOS/RELEASE-1.03.md) |
-| iPhone | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [启动、缓存和实时同步](ios/RELEASE-1.03.md) |
-| Apple Watch | [模拟器包和源码](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [小组件、待办与录音](watchOS/RELEASE-1.03.md) |
-| Relay | [自托管中继](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [部署和推送](relay/RELEASE-1.03.md) |
+| Mac | [Apple 芯片安装包](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [安装、配对与权限](macOS/RELEASE-1.03.md) |
+| iPhone | [模拟器包和源码](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [启动、缓存和实时同步](ios/RELEASE-1.03.md) |
+| Apple Watch | [模拟器包和源码](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [小组件、待办与录音](watchOS/RELEASE-1.03.md) |
+| Relay | [自托管中继](https://github.com/sheepyedu/Oddot/releases/tag/v1.03) | [部署和推送](relay/RELEASE-1.03.md) |
 
 iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实体设备需用自己的 Apple 开发团队签名。默认队列模式与 Apple 锁屏推送分开配置。
 
@@ -65,9 +65,9 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## 未开口，已理清
 
-你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
+你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Oddot 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
 
-[![Jarvis 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
+[![Oddot 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
 
 | 场景 | 可以这样问 |
 | :--- | :--- |
@@ -80,7 +80,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 散落在各处的日常，连进来就够了。所有连接器按来源精细控制同步范围，支持多账号独立配置。
 
-[![Jarvis 深色模式「可使用」连接器页面，直观展示 20 多个内置连接器](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
+[![Oddot 深色模式「可使用」连接器页面，直观展示 20 多个内置连接器](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
 
 | 类别 | 支持来源举例 |
 | :--- | :--- |
@@ -95,7 +95,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## AI 原生音视频理解
 
-很多好主意，从来不写在文档里。Jarvis 接入 **Astra 6.3** 原生音视频理解，直接听原声——连午休闲聊里那半拍犹豫和灵光一闪都不会漏掉，并顺着历史记忆自动归档进对应项目。
+很多好主意，从来不写在文档里。Oddot 接入 **Astra 6.3** 原生音视频理解，直接听原声——连午休闲聊里那半拍犹豫和灵光一闪都不会漏掉，并顺着历史记忆自动归档进对应项目。
 
 [![Astra 6.3 直接理解午休原声并自动归档至门店备货项目](docs/assets/zh-audio.png)](docs/assets/zh-audio.png)
 
@@ -105,9 +105,9 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## Dreaming
 
-你忙着推进工作，Jarvis 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
+你忙着推进工作，Oddot 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
 
-![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与 Work 多智能体交付](docs/assets/zh-architecture.png)
+![Oddot 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与 Work 多智能体交付](docs/assets/zh-architecture.png)
 
 | 阶段 | 发生了什么 |
 | :--- | :--- |
@@ -130,12 +130,12 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## 待办与 Work
 
-好用的 AI 不该只停在列清单。Jarvis 会先按轻重缓急排好今日待办，**点一下右侧纸飞机**，直接把任务连同上下文派给 **Work** 多智能体协作空间动手交付。
+好用的 AI 不该只停在列清单。Oddot 会先按轻重缓急排好今日待办，**点一下右侧纸飞机**，直接把任务连同上下文派给 **Work** 多智能体协作空间动手交付。
 
 <table>
 <tr>
 <td width="50%"><a href="docs/assets/zh-tasks.png"><img src="docs/assets/zh-tasks.png" alt="深色模式待办列表，按轻重缓急排列并带一键派发按钮"></a></td>
-<td width="50%"><a href="docs/assets/zh-handoff.png"><img src="docs/assets/zh-handoff.png" alt="一键携带任务上下文直达 Jarvis 或 Work 协作空间"></a></td>
+<td width="50%"><a href="docs/assets/zh-handoff.png"><img src="docs/assets/zh-handoff.png" alt="一键携带任务上下文直达 Oddot 或 Work 协作空间"></a></td>
 </tr>
 <tr><td><strong>AI 自动规划待办</strong> · 按优先级排好今日顺序</td><td><strong>一键派发</strong> · 点纸飞机直切 Work 执行</td></tr>
 </table>
@@ -150,7 +150,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 - **双栏 / 三栏分屏**：并排运行多个智能体与终端，拖动分隔线自由调整比例。
 - **协作组与公告板**：多个会话互发消息、实时同步进度与核验结果，避免单模型自说自话。
 - **按会话隔离记忆范围**：支持自由切换「工作」「工作与生活」「指定连接器」或「不使用记忆」，文件与终端权限独立控制。
-- **远端协作** · 可以在首页请 Jarvis 创建协作组、命名成员，并通过公告板分工。仅将允许共享的内容写入公告板。
+- **远端协作** · 可以在首页请 Oddot 创建协作组、命名成员，并通过公告板分工。仅将允许共享的内容写入公告板。
 - **本机客户端** · Work 也可以使用已配置的 DeepSeek Harness（DSH）。
 
 ## 每日复盘与周报
@@ -173,44 +173,44 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 - **权限透明可控**，文件、终端与连接器授权彼此独立，随用随开、随时断开。
 - **模型与过滤程序** · 任务所需内容可能发送给所选模型。配对的过滤程序能读取所选来源的待处理原文。模型输入 Hook 只处理支持路径的文本，图片、文件直读和实时音频不在覆盖范围内。
 
-## 如何安装 Jarvis
+## 如何安装 Oddot
 
 ### 1. 下载并放入「应用程序」
 
-前往 Releases 下载 [**Jarvis-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.03/Jarvis-1.03-72-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
+前往 Releases 下载 [**Oddot-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Oddot/releases/download/v1.03/Oddot-1.03-72-macOS-arm64.zip)，解压后将 **`Oddot.app`** 拖入 **「应用程序」**（`/Applications`）。
 
 **1.03（构建 72）** · 解压前可在下载目录运行以下命令，核对 ZIP 文件的 SHA-256。
 
 ```sh
-shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
+shasum -a 256 Oddot-1.03-72-macOS-arm64.zip
 ```
 
 `09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
 
 ### 2. 首次打开（未公证应用引导）
 
-由于 Jarvis 暂未进行 Apple 公证，macOS 会在第一次启动时弹出安全拦截提示（例如 **「无法验证开发者」**、**「Apple 无法验证 Jarvis」** 或 **「已损坏，无法打开」**）。只需放行一次，任选以下任一方式即可正常打开：
+由于 Oddot 暂未进行 Apple 公证，macOS 会在第一次启动时弹出安全拦截提示（例如 **「无法验证开发者」**、**「Apple 无法验证 Oddot」** 或 **「已损坏，无法打开」**）。只需放行一次，任选以下任一方式即可正常打开：
 
 - **方式一：系统设置放行（图形界面）**
-  1. 双击打开 `Jarvis.app`，看到拦截提示后点「完成 / 好」。
+  1. 双击打开 `Oddot.app`，看到拦截提示后点「完成 / 好」。
   2. 打开 **系统设置 → 隐私与安全性**，下滑至「安全性」区域。
-  3. 点击 Jarvis 旁边的 **「仍要打开」**，输入密码或使用触控 ID 确认即可。
+  3. 点击 Oddot 旁边的 **「仍要打开」**，输入密码或使用触控 ID 确认即可。
 
 - **方式二：一行终端命令（最快，同时解决「已损坏」提示，任意存放位置都适用）**
-  在终端输入 `xattr -dr com.apple.quarantine `（**注意末尾留一个空格**），然后直接从访达把 **`Jarvis.app`** 拖进终端窗口自动填入真实路径，再按回车即可（无论放在「应用程序」「下载」还是桌面都有效）：
+  在终端输入 `xattr -dr com.apple.quarantine `（**注意末尾留一个空格**），然后直接从访达把 **`Oddot.app`** 拖进终端窗口自动填入真实路径，再按回车即可（无论放在「应用程序」「下载」还是桌面都有效）：
   ```sh
-  xattr -dr com.apple.quarantine <把 Jarvis.app 拖入终端自动填入路径>
+  xattr -dr com.apple.quarantine <把 Oddot.app 拖入终端自动填入路径>
   ```
   如果已将应用放入「应用程序」，也可以直接执行：
   ```sh
-  xattr -dr com.apple.quarantine /Applications/Jarvis.app
+  xattr -dr com.apple.quarantine /Applications/Oddot.app
   ```
-  执行完成后，直接双击 **`Jarvis.app`** 即可启动。
+  执行完成后，直接双击 **`Oddot.app`** 即可启动。
 
 ### 3. 连接 Codex CLI，开始首次体验
 
 1. 确保本机已安装并登录 **Codex CLI**（建议搭配 **Codex 订阅**）。
-2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或 Notion）。
+2. 打开 Oddot，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或 Notion）。
 3. 启动首次 **Dreaming**。完成后，你就可以在「记忆」里浏览卡片，并随时用自然语言补充或修正。
 
 ## 从源码构建
@@ -218,8 +218,8 @@ shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
 需要 Apple 芯片 Mac、macOS 26 及以上、包含 macOS 26 SDK 的 Xcode、Homebrew 和 Git。构建脚本会按依赖锁文件自动打包独立的 Python 3.12 运行环境。
 
 ```sh
-git clone https://github.com/sheepyedu/Jarvis.git
-cd Jarvis
+git clone https://github.com/sheepyedu/Oddot.git
+cd Oddot
 brew install uv zstd
 cd connectors
 uv sync --locked --python 3.12 --managed-python
@@ -227,7 +227,7 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-构建产物位于 `macOS/.build/Derived/Build/Products/Release/Jarvis.app`。建议先执行一次 `./build.sh` 生成嵌入式连接器运行环境，再用 Xcode 打开工程。
+构建产物位于 `macOS/.build/Derived/Build/Products/Release/Oddot.app`。建议先执行一次 `./build.sh` 生成嵌入式连接器运行环境，再用 Xcode 打开工程。
 
 <details>
 <summary><strong>运行检查，按模块阅读源码</strong></summary>
@@ -252,11 +252,11 @@ CONFIGURATION=Release ./build.sh
 
 | 模块 | 源码入口 |
 | :--- | :--- |
-| 原生应用 | [SwiftUI 窗口](macOS/Jarvis/JarvisApp.swift) · [状态管理](macOS/Jarvis/JarvisStore.swift) |
-| Dreaming | [运行调度](macOS/Jarvis/DreamRuntime.swift) · [首次索引](macOS/Jarvis/FirstDreamIndex.swift) · [批次回执](macOS/Jarvis/FirstDreamBatches.swift) |
-| 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [Work 权限](macOS/Jarvis/WorkMemory.swift) |
-| 数据来源 | [Python 适配器](connectors/jarvis_connectors/) · [扩展来源](macOS/Resources/JarvisID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |
-| 远端与 Hook | [远端运行服务](macOS/Resources/JarvisRemote/) · [Hook 注册](macOS/Jarvis/JarvisHooks.swift) · [隐私过滤](connectors/jarvis_connectors/filter_gate.py) |
+| 原生应用 | [SwiftUI 窗口](macOS/Oddot/OddotApp.swift) · [状态管理](macOS/Oddot/OddotStore.swift) |
+| Dreaming | [运行调度](macOS/Oddot/DreamRuntime.swift) · [首次索引](macOS/Oddot/FirstDreamIndex.swift) · [批次回执](macOS/Oddot/FirstDreamBatches.swift) |
+| 智能体工具 | [MCP](macOS/Oddot/OddotMCP.swift) · [记忆工具](macOS/Oddot/MemoryTools.swift) · [Work 权限](macOS/Oddot/WorkMemory.swift) |
+| 数据来源 | [Python 适配器](connectors/oddot_connectors/) · [扩展来源](macOS/Resources/OddotID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |
+| 远端与 Hook | [远端运行服务](macOS/Resources/OddotRemote/) · [Hook 注册](macOS/Oddot/OddotHooks.swift) · [隐私过滤](connectors/oddot_connectors/filter_gate.py) |
 | 自动化检查 | [连接器测试](connectors/tests/) · [macOS 工具](macOS/Tools/) |
 
 </details>
@@ -267,6 +267,6 @@ CONFIGURATION=Release ./build.sh
 
 ## 开源许可
 
-Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+Oddot 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Oddot/releases/tag/v1.03">版本说明</a>　·　<a href="https://github.com/sheepyedu/Oddot/issues">反馈问题</a>　·　<a href="README.md">English</a></p>

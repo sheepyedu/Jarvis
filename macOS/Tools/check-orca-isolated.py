@@ -87,9 +87,9 @@ def server(prepare=None):
                     f"Invalid reply: {out.returncode} {str(cmd[0])[-10:]}"
                 )
 
-        bridge = [APP, "--jarvis-id"]
+        bridge = [APP, "--oddot-id"]
         assert not invoke(*bridge, "capabilities")["orca_enabled"]
-        rule = fake / "Library/Application Support/Jarvis/jarvis/timing-v1.json"
+        rule = fake / "Library/Application Support/Oddot/oddot/timing-v1.json"
         rule.parent.mkdir(parents=True)
         rule.write_text(json.dumps({"orca": {"enabled": True, "orcaLink": True}}))
         assert invoke(*bridge, "capabilities")["orca_enabled"], (
@@ -199,8 +199,8 @@ def exercise():
         def direct(*args):
             return invoke(ORCA, *args, "--environment", "local", "--json")
 
-        def jarvis(*args):
-            return invoke(APP, "--jarvis-id", "orca", *args, "--environment", "local")
+        def oddot(*args):
+            return invoke(APP, "--oddot-id", "orca", *args, "--environment", "local")
 
         for cmd in (
             ("agent", "list"),
@@ -209,7 +209,7 @@ def exercise():
             ("orchestration", "run-list"),
         ):
             left = direct(*cmd)
-            right = jarvis(*cmd)
+            right = oddot(*cmd)
             print(
                 cmd,
                 left.get("ok"),
@@ -224,7 +224,7 @@ def exercise():
         settings = Path(hooks["settingsPath"]).resolve()
         assert project.parent in settings.parents, "refusing non-temporary settings"
         for state in ("off", "on", "off"):
-            output = invoke(APP, "--jarvis-id", "orca", "agent", "hooks", state)
+            output = invoke(APP, "--oddot-id", "orca", "agent", "hooks", state)
             assert output.get("ok"), output.get("error", {}).get("code")
             check = direct("agent", "hooks", "status")["result"]
             assert (
@@ -258,7 +258,7 @@ def exercise():
         assert isinstance(handle, str) and handle.startswith("term_")
 
         def coord(op, *args):
-            result = jarvis("orchestration", op, *args, "--from", handle)
+            result = oddot("orchestration", op, *args, "--from", handle)
             print(
                 op,
                 result.get("ok"),
@@ -269,12 +269,12 @@ def exercise():
             assert result.get("ok")
             return result["result"]
 
-        run = coord("run-create", "--objective", "Jarvis synthetic verification")
+        run = coord("run-create", "--objective", "Oddot synthetic verification")
         rid = run["runId"]
         assert coord("run-current")["runId"] == rid
         assert coord("run-use", "--id", rid)["runId"] == rid
         assert direct("orchestration", "run-show", "--id", rid)["ok"]
-        assert jarvis("orchestration", "run-show", "--id", rid)["ok"]
+        assert oddot("orchestration", "run-show", "--id", rid)["ok"]
         created = coord("task-create", "--spec", "synthetic integration test")
         print("TASK:", created, flush=True)
         task = created.get("task", created).get("id") or created.get("taskId")
@@ -305,7 +305,7 @@ def exercise():
         assert dep["taskId"] in json.dumps(ready) and task not in [
             x.get("taskId") for x in ready["tasks"]
         ]
-        assert jarvis("orchestration", "worker-list", "--run", rid)["ok"]
+        assert oddot("orchestration", "worker-list", "--run", rid)["ok"]
         print("PASS real dependencies, approval and worker list", flush=True)
         other = direct(
             "terminal",
@@ -325,18 +325,18 @@ def exercise():
             "--type",
             "question",
             "--subject",
-            "Jarvis protocol",
+            "Oddot protocol",
             "--body",
             "fixture-only-Q",
         )
         assert sent["messageId"]
-        inbox = jarvis("orchestration", "inbox", "--terminal", other, "--full")
+        inbox = oddot("orchestration", "inbox", "--terminal", other, "--full")
         assert inbox["ok"] and "fixture-only-Q" in json.dumps(inbox)
-        seen = jarvis("orchestration", "check", "--terminal", other, "--peek")
+        seen = oddot("orchestration", "check", "--terminal", other, "--peek")
         assert seen["ok"] and "fixture-only-Q" in json.dumps(seen)
         msg = sent.get("messageId") or sent.get("id")
         assert msg
-        reply = jarvis(
+        reply = oddot(
             "orchestration",
             "reply",
             "--from",
@@ -363,13 +363,13 @@ def exercise():
         assert not direct("orchestration", "inbox", "--terminal", handle, "--full")[
             "result"
         ]["messages"]
-        assert jarvis("orchestration", "check", "--terminal", "run:" + rid, "--peek")[
+        assert oddot("orchestration", "check", "--terminal", "run:" + rid, "--peek")[
             "ok"
         ]
         print("PASS coordinator address, in-reply-to ID and exact result")
         print("PASS real isolated coordinator and second mailbox", flush=True)
         # A plain terminal is a mailbox, never a supervised model worker.
-        rejected = jarvis(
+        rejected = oddot(
             "orchestration",
             "worker-start",
             "--from",
@@ -384,10 +384,10 @@ def exercise():
         )
         assert not rejected["ok"] and rejected["error"]["code"] == "agent_unconfigured"
         request = rejected["error"]["data"]["orchestrationRequestId"]
-        receipt = jarvis("orchestration", "request-show", "--request", request)
+        receipt = oddot("orchestration", "request-show", "--request", request)
         print("synthetic rejected mutation receipt", str(receipt)[:540], flush=True)
         assert receipt["ok"] and request in json.dumps(receipt)
-        assert not jarvis("orchestration", "worker-list", "--run", rid)["result"][
+        assert not oddot("orchestration", "worker-list", "--run", rid)["result"][
             "workers"
         ]
         print(
@@ -395,7 +395,7 @@ def exercise():
             flush=True,
         )
         rule.unlink()
-        assert jarvis("agent", "list").get("error") == "orca_disconnected"
+        assert oddot("agent", "list").get("error") == "orca_disconnected"
         print("PASS disconnect with native server still alive")
 
 

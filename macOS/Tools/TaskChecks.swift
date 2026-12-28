@@ -5,7 +5,7 @@ enum TaskExamples {
         let samples: [(String, String, Bool?)] = [
             ("feishu", "我明天上午会核对展览入口的动线和展板尺寸，再把结果发给你。", true),
             ("gmail", "关于下周展览，请再确认入口处的展板宽度，好让我安排印刷。", false),
-            ("jarvis", "我已答应把场地勘察记录整理成一页简报，周三前交给团队。", true),
+            ("oddot", "我已答应把场地勘察记录整理成一页简报，周三前交给团队。", true),
             ("messages", "请你在送印前核对印刷清单，尤其是喷绘数量。", false),
             ("done", "约好展览场地", true), ("done", "收齐三张作品图", true),
             ("whatsapp", "我已经把灯光方案发给你了。", false),
@@ -26,7 +26,7 @@ enum TaskExamples {
 }
 
 @MainActor func checkTaskEngine(_ folder: URL) throws {
-    let sample = JarvisStore(dataFolder: folder.appendingPathComponent("ai-tasks"))
+    let sample = OddotStore(dataFolder: folder.appendingPathComponent("ai-tasks"))
     let date = Calendar.current.startOfDay(for: Date()).addingTimeInterval(13 * 3600)
     let facts = TaskExamples.facts(date)
     let ids = Set(facts.map(\.id))
@@ -59,7 +59,7 @@ enum TaskExamples {
     }
     let old = try JSONDecoder().decode(PersonalDesk.self, from: Data(#"{"todos":[],"chats":[],"notes":{}}"#.utf8))
     precondition(old.tracking == nil)
-    let reloaded = JarvisStore(dataFolder: sample.home)
-    precondition(reloaded.desk.todos.count == 2 && reloaded.desk.todos.first?.proofs?.first?.appID == "jarvis")
+    let reloaded = OddotStore(dataFolder: sample.home)
+    precondition(reloaded.desk.todos.count == 2 && reloaded.desk.todos.first?.proofs?.first?.appID == "oddot")
     print("AI tasks passed for attribution, completion, deduplication, removal and persistence")
 }

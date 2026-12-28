@@ -1,4 +1,4 @@
-"""Synthetic fixtures and a loopback gateway only. Never open a live Jarvis profile."""
+"""Synthetic fixtures and a loopback gateway only. Never open a live Oddot profile."""
 
 import json
 import sqlite3
@@ -22,14 +22,14 @@ from test_messages import sample as messages_data  # noqa: F401
 from test_whatsapp import client as whatsapp_data  # noqa: F401
 from test_x import record
 
-from jarvis_connectors import filter_gate as gate
-from jarvis_connectors import hooks
-from jarvis_connectors import just_press_record as audio
-from jarvis_connectors.core import Item, Store, reason
-from jarvis_connectors.feishu import FeishuConnector
-from jarvis_connectors.github import GitHubConnector
-from jarvis_connectors.local_agents import LocalAgents
-from jarvis_connectors.x import XConnector
+from oddot_connectors import filter_gate as gate
+from oddot_connectors import hooks
+from oddot_connectors import just_press_record as audio
+from oddot_connectors.core import Item, Store, reason
+from oddot_connectors.feishu import FeishuConnector
+from oddot_connectors.github import GitHubConnector
+from oddot_connectors.local_agents import LocalAgents
+from oddot_connectors.x import XConnector
 
 ROWS = [
     {"id": "a", "rev": 1, "body": "你好"},

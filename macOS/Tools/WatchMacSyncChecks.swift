@@ -4,11 +4,11 @@ import AVFoundation
 @MainActor
 private func runMacWatchSyncChecks() throws {
     let fm = FileManager.default
-    let tmp = fm.temporaryDirectory.appendingPathComponent("jarvis-mac-watch-sync-\(UUID().uuidString)", isDirectory: true)
+    let tmp = fm.temporaryDirectory.appendingPathComponent("oddot-mac-watch-sync-\(UUID().uuidString)", isDirectory: true)
     let home = tmp.appendingPathComponent("home", isDirectory: true)
-    let jarvisRoot = home.appendingPathComponent("Library/Application Support/Jarvis", isDirectory: true)
+    let oddotRoot = home.appendingPathComponent("Library/Application Support/Oddot", isDirectory: true)
     let watchDocs = tmp.appendingPathComponent("iCloudDrive/Documents", isDirectory: true)
-    try fm.createDirectory(at: jarvisRoot, withIntermediateDirectories: true)
+    try fm.createDirectory(at: oddotRoot, withIntermediateDirectories: true)
     try fm.createDirectory(at: watchDocs, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: tmp) }
 
@@ -19,8 +19,8 @@ private func runMacWatchSyncChecks() throws {
         }
     }
 
-    let app = JarvisStore(dataFolder: jarvisRoot.appendingPathComponent("desktop", isDirectory: true))
-    let memories = MemoryStore(folder: jarvisRoot.appendingPathComponent("memory", isDirectory: true))
+    let app = OddotStore(dataFolder: oddotRoot.appendingPathComponent("desktop", isDirectory: true))
+    let memories = MemoryStore(folder: oddotRoot.appendingPathComponent("memory", isDirectory: true))
     app.assistantLibrary = memories
     app.bindTaskSync(memories)
 
@@ -42,8 +42,8 @@ private func runMacWatchSyncChecks() throws {
     assertOK(memories.save(privateTask), "Save private task failed")
     app.syncTasks()
 
-    let bridge = JarvisWatchSync(
-        stateRoot: jarvisRoot.appendingPathComponent("watch", isDirectory: true),
+    let bridge = OddotWatchSync(
+        stateRoot: oddotRoot.appendingPathComponent("watch", isDirectory: true),
         homeURL: home,
         fileManager: fm
     )
@@ -107,7 +107,7 @@ private func runMacWatchSyncChecks() throws {
     try fm.createDirectory(at: dayDir, withIntermediateDirectories: true)
     let manifest = WatchSyncedAudioManifest(
         version: 1,
-        source: "jarvis-watch",
+        source: "oddot-watch",
         sessionId: "s1",
         clipIndex: 1,
         audioFile: "19-00-00.m4a",
@@ -127,13 +127,13 @@ private func runMacWatchSyncChecks() throws {
             routeChangeCount: 2
         )
     )
-    try encoder.encode(manifest).write(to: dayDir.appendingPathComponent("19-00-00.jarvis-audio.json"))
+    try encoder.encode(manifest).write(to: dayDir.appendingPathComponent("19-00-00.oddot-audio.json"))
     bridge.syncNow(app: app, memories: memories, forceExport: false)
     assertOK(bridge.recordingStats.clipCount == 1, "Expected 1 Watch clip")
     assertOK(bridge.recordingStats.savedPercent == 90, "Expected 90% audio savings, got \(bridge.recordingStats.savedPercent)")
     assertOK(bridge.recordingStats.interruptionRecoveries == 3, "Expected 3 interruption/route recoveries")
 
-    print("PASS Mac JarvisWatchSync bidirectional todo + privacy + stats checks")
+    print("PASS Mac OddotWatchSync bidirectional todo + privacy + stats checks")
 
     #if WATCH_SHARED_INTEROP
     if let source = ProcessInfo.processInfo.environment["WATCH_AUDIO_FIXTURE_DIR"] {
@@ -178,7 +178,7 @@ private func runMacWatchSyncChecks() throws {
     assertOK(bridge.syncNow(app: app, memories: memories, forceExport: false) == 2, "Duplicate id in one batch")
     assertOK(app.desk.todos.first { $0.id == futureTodo.id }?.finished == nil, "Same-second undo lost")
     assertOK(b.refresh().pendingActions.isEmpty, "B missing ACKs")
-    let restarted = JarvisWatchSync(stateRoot: bridge.stateRoot, homeURL: home, fileManager: fm)
+    let restarted = OddotWatchSync(stateRoot: bridge.stateRoot, homeURL: home, fileManager: fm)
     let resumed = WatchTodoSyncEngine(documentsURL: watchDocs, localCacheDirectory: firstCache, deviceId: "watch-a")
     assertOK(resumed.refresh().pendingActions.first?.id == delayed.id, "Lost offline action across restart")
     assertOK(restarted.syncNow(app: app, memories: memories, forceExport: false) == 0, "Late stale action overwrote B")
@@ -191,7 +191,7 @@ private func runMacWatchSyncChecks() throws {
     // Keep the operation until durable receipt storage succeeds.
     let blocked = tmp.appendingPathComponent("blocked-ledger")
     try Data([0]).write(to: blocked)
-    let broken = JarvisWatchSync(stateRoot: blocked, homeURL: home)
+    let broken = OddotWatchSync(stateRoot: blocked, homeURL: home)
     broken.config.customDocumentsPath = watchDocs.path
     let retry = resumed.toggleCompletion(todoId: futureTodo.id, completed: true).action
     assertOK(broken.syncNow(app: app, memories: memories) == 0 && broken.lastError != nil, "Unexpected durable ACK")

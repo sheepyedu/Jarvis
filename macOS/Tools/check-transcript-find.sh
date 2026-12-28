@@ -4,10 +4,10 @@ cd "$(dirname "$0")"/..
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR
 umask 077
-dir=$(mktemp -d "${TMPDIR:-/tmp}/JarvisFind.XXXXXXXX")
+dir=$(mktemp -d "${TMPDIR:-/tmp}/OddotFind.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/home"
-sed 's/private struct TranscriptFindKeys:/struct TranscriptFindKeys:/' Jarvis/TranscriptFind.swift >"$dir/TranscriptFind.swift"
-{ echo 'import SwiftUI'; echo 'struct ReplyDestination:Equatable { let id:UUID }'; echo 'extension Notification.Name { static let revealJarvisReply=Notification.Name("Jarvis.RevealReplyTail") }'; sed -n '/^struct WorkScrollFollow:/,$p' Jarvis/WorkFollowUps.swift; } >"$dir/WorkScrollFollow.swift"
+sed 's/private struct TranscriptFindKeys:/struct TranscriptFindKeys:/' Oddot/TranscriptFind.swift >"$dir/TranscriptFind.swift"
+{ echo 'import SwiftUI'; echo 'struct ReplyDestination:Equatable { let id:UUID }'; echo 'extension Notification.Name { static let revealOddotReply=Notification.Name("Oddot.RevealReplyTail") }'; sed -n '/^struct WorkScrollFollow:/,$p' Oddot/WorkFollowUps.swift; } >"$dir/WorkScrollFollow.swift"
 xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/"*.swift Tools/TranscriptFindChecks.swift -o "$dir/probe"
 HOME="$dir/home" CFFIXED_USER_HOME="$dir/home" /usr/bin/sandbox-exec -f Tools/check-preferences.sb "$dir/probe" "$@"

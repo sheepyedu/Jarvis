@@ -106,7 +106,7 @@ private func testPreRollBuffer() {
 // MARK: - Test 2: Speech vs Silence/Noise/Media Gating & Exact Timeline Sidecar
 
 private func testSpeechVsNoiseAndTimeline() throws {
-    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-watch-test-\(UUID().uuidString)", isDirectory: true)
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oddot-watch-test-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tmp) }
 
@@ -208,7 +208,7 @@ private func testSpeechVsNoiseAndTimeline() throws {
 // MARK: - Test 3: Interruption & Route Change Resilience
 
 private func testInterruptionAndRouteResilience() throws {
-    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-watch-int-\(UUID().uuidString)", isDirectory: true)
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oddot-watch-int-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tmp) }
 
@@ -254,7 +254,7 @@ private func testInterruptionAndRouteResilience() throws {
 // MARK: - Test 4: Conflict-Free Bidirectional Todo Sync
 
 private func testTodoSyncRoundTrip() throws {
-    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-watch-todo-\(UUID().uuidString)", isDirectory: true)
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oddot-watch-todo-\(UUID().uuidString)", isDirectory: true)
     let docs = tmp.appendingPathComponent("Documents", isDirectory: true)
     let cache = tmp.appendingPathComponent("Cache", isDirectory: true)
     try FileManager.default.createDirectory(at: WatchSyncContract.todosURL(in: docs), withIntermediateDirectories: true)
@@ -373,13 +373,13 @@ private func testRoutesAndOfflineRecovery() throws {
         ("record", .record), ("record/start", .start), ("record/stop", .stop), ("record/toggle", .toggle),
         ("todos", .todos), ("settings", .settings), ("guide", .guide)
     ]
-    for scheme in ["jarvispulse", "jarviswatch"] {
+    for scheme in ["oddotpulse", "oddotwatch"] {
         for (path, expected) in routes {
             assertCheck(WatchRoute(URL(string: "\(scheme)://\(path)")!) == expected, "Route mismatch: \(path)")
         }
     }
-    for invalid in ["https://record/start", "jarvispulse://record/restart", "jarviswatch://record/start/foo",
-                    "jarviswatch://record/start?unexpected=1", "jarvispulse://record/no-stop"] {
+    for invalid in ["https://record/start", "oddotpulse://record/restart", "oddotwatch://record/start/foo",
+                    "oddotwatch://record/start?unexpected=1", "oddotpulse://record/no-stop"] {
         assertCheck(WatchRoute(URL(string: invalid)!) == nil, "Unexpected microphone route: \(invalid)")
     }
     let fm = FileManager.default

@@ -40,10 +40,10 @@ private struct MovingTourTargets: View {
         FileHandle.standardOutput.write(Data((text+"\n").utf8))
     }
     static func checkMovingTargets(in window: NSWindow, desktop: URL) async throws {
-        let suite = "jarvis.tour.geometry." + UUID().uuidString
+        let suite = "oddot.tour.geometry." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        let app = JarvisStore(dataFolder: desktop, sidebarDefaults: defaults)
+        let app = OddotStore(dataFolder: desktop, sidebarDefaults: defaults)
         let fixture = TourLayoutFixture()
         app.tour.placementProbe = { step, rect, _ in fixture.placements.append((step, rect)) }
         let host = NSHostingView(rootView: MovingTourTargets(fixture: fixture)
@@ -103,14 +103,14 @@ private struct MovingTourTargets: View {
     static func main() async throws {
         let fm=FileManager.default
         let root=fm.homeDirectoryForCurrentUser
-        precondition(root.path.contains("JarvisTourCheck"))
+        precondition(root.path.contains("OddotTourCheck"))
         NSApplication.shared.setActivationPolicy(.accessory)
         let out=URL(fileURLWithPath:CommandLine.arguments[1])
         try fm.createDirectory(at:out,withIntermediateDirectories:true)
-        let profile=root.appendingPathComponent("Library/Application Support/Jarvis")
+        let profile=root.appendingPathComponent("Library/Application Support/Oddot")
         let desktop=profile.appendingPathComponent("desktop")
         try fm.createDirectory(at:desktop,withIntermediateDirectories:true)
-        let suite = "jarvis.tour.tests." + UUID().uuidString
+        let suite = "oddot.tour.tests." + UUID().uuidString
         let setup=UserDefaults(suiteName:suite)!
         defer { setup.removePersistentDomain(forName:suite) }
         let flow=TourFlow(defaults:setup)
@@ -126,11 +126,11 @@ private struct MovingTourTargets: View {
         flow.begin(.connectors)
         flow.leave(.connectors)
         precondition(flow.pending(.connectors) == nil)
-        let pendingKey="jarvis.tour.connectors.v1"
+        let pendingKey="oddot.tour.connectors.v1"
         setup.set("shown",forKey:pendingKey)
         precondition(flow.pending(.connectors) == .available)
         precondition(flow.needsConnectorTour([own,codex],refreshed:true,scanning:false))
-        let app=JarvisStore(dataFolder:desktop,sidebarDefaults:setup)
+        let app=OddotStore(dataFolder:desktop,sidebarDefaults:setup)
         app.prepareFirstDream()
         precondition(app.section == .connectors && app.firstPanel == nil)
         precondition(TourSpace.work.steps[2] == .team && TourSpace.work.steps[3] == .board)
@@ -184,10 +184,10 @@ private struct MovingTourTargets: View {
         let settings:[(String,Int,Int,Bool,Bool)]=[("zh",1260,798,false,true),("compact",1020,670,false,false),("en",1080,700,true,true)]
         for (label,w,h,en,dark) in settings {
             if CommandLine.arguments.count>2 && CommandLine.arguments[2] != label { continue }
-            let name = "jarvis.tour.tests." + label + "." + UUID().uuidString
+            let name = "oddot.tour.tests." + label + "." + UUID().uuidString
             let defaults=UserDefaults(suiteName:name)!
             defer { defaults.removePersistentDomain(forName:name) }
-            let app=JarvisStore(dataFolder:desktop,sidebarDefaults:defaults)
+            let app=OddotStore(dataFolder:desktop,sidebarDefaults:defaults)
             app.assistantLibrary=library
             app.english=en
             app.account=WorkAccount(signedIn:true)
@@ -224,12 +224,12 @@ private struct MovingTourTargets: View {
                 sheet.contentView=nil
             }
             app.firstPanel = .permissions
-            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app")),
+            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/Oddot.app")),
                                    CGSize(width:562,height:645),"permissions")
             app.firstPanel = nil
-            try await captureExtra(JarvisActivityHistory(),CGSize(width:650,height:515),"activity")
+            try await captureExtra(OddotActivityHistory(),CGSize(width:650,height:515),"activity")
             for space in TourSpace.allCases {
-                app.section = space == .connectors ? .connectors : (space == .work ? .work : (space == .memory ? .memory:.jarvis))
+                app.section = space == .connectors ? .connectors : (space == .work ? .work : (space == .memory ? .memory:.oddot))
                 app.mode = .chat
                 if space == .connectors {
                     app.firstPanel = .permissions

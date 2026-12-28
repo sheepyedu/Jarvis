@@ -1,10 +1,10 @@
 import Foundation
 import CryptoKit
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 @MainActor func crossCheckVectors() throws {
-    let v = try Native.json(Data(contentsOf:ev.root.appendingPathComponent("ios/Packages/JarvisMobileCore/TestVectors.json")))
+    let v = try Native.json(Data(contentsOf:ev.root.appendingPathComponent("ios/Packages/OddotMobileCore/TestVectors.json")))
     let seeds = try need(v["seedOffsets"] as? [String:Int])
     func seed(_ name:String,_ length:Int = 32) -> Data {
         let start = seeds[name]!
@@ -38,12 +38,12 @@ import JarvisMobileCore
     signed.pairProof = nil; signed.sig = value("reauth")
     let t = Date(timeIntervalSince1970:Double(ts))
     try PhoneCrypto.verifyClientHello(signed,macIK:mac.ik,authentication:.registered(deviceID:hello.deviceID,ik:phone.ik,pk:phone.pk,revoked:false),now:t)
-    let signedData = Native.bytes("jarvis-reauth-v1:") + mac.ik + suffix
+    let signedData = Native.bytes("oddot-reauth-v1:") + mac.ik + suffix
     try require(phone.signing.publicKey.isValidSignature(try Native.decode(signed.sig),for:signedData))
     var server = try PhoneCrypto.makeServerHello(client:hello,identity:mac,ephemeral:m,serverNonce:sn,sessionID:value("sessionID"))
     server.serverSig = value("server")
     try PhoneCrypto.verifyServerHello(server,client:hello,macIK:mac.ik,macPK:mac.pk)
-    let prefix = Native.bytes("jarvis-srv-hello-v1:") + phone.ik + c.publicKey.rawRepresentation
+    let prefix = Native.bytes("oddot-srv-hello-v1:") + phone.ik + c.publicKey.rawRepresentation
     let serverData = prefix + m.publicKey.rawRepresentation + nonce + sn
     try require(mac.signing.publicKey.isValidSignature(try Native.decode(server.serverSig),for:serverData))
     let persistent = try Native.agree(mac.agreement,phone.pk)
@@ -67,7 +67,7 @@ import JarvisMobileCore
     let blob = try Native.decode(value("enc"))
     try require(hex(blob.prefix(12)) == value("pushIV"))
     let box = try AES.GCM.seal(Native.bytes(value("pushJSON")),using:push,nonce:AES.GCM.Nonce(data:blob.prefix(12)),
-                                authenticating:Native.bytes("jarvis-push-v1:" + hello.deviceID))
+                                authenticating:Native.bytes("oddot-push-v1:" + hello.deviceID))
     try require(box.combined == blob)
     let a = try MobileEncryptedPush.decrypt(value("enc"),deviceID:hello.deviceID,pushKey:pk)
     let b = try EncryptedPushCodec.decrypt(enc:value("enc"),pushKey:push,deviceID:hello.deviceID)

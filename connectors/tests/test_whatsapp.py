@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis_connectors import cli
-from jarvis_connectors.whatsapp import Problem, WhatsAppConnector, service
-from jarvis_connectors.whatsapp_source import WhatsAppSource
+from oddot_connectors import cli
+from oddot_connectors.whatsapp import Problem, WhatsAppConnector, service
+from oddot_connectors.whatsapp_source import WhatsAppSource
 
 
 @pytest.fixture
@@ -146,5 +146,5 @@ def test_packaging_and_catalog(tmp_path):
         assert len(z.namelist()) == 5
         assert z.read("__main__.py").endswith(b"WhatsAppConnector().background()\n")
     wa = cli.run(SimpleNamespace(op="describe"))["sources"]["whatsapp"]
-    assert wa["command"] == ["jarvis-connect", "whatsapp"]
+    assert wa["command"] == ["oddot-connect", "whatsapp"]
     assert not wa["fields"][-1]["default"]

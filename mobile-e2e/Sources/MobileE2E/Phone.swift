@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import JarvisMobileCore
+import OddotMobileCore
 @testable import DeskTwin
 
 @MainActor final class Phone {
@@ -97,7 +97,7 @@ import JarvisMobileCore
         return try JSONValue.object(body).decode(SyncSnapshot.self)
     }
     func pending() async throws -> [Wire] { try await mac.lab.pending(routing,id) }
-    func drainOne(_ expected: String? = nil) async throws -> JarvisMobileCore.MobileNotificationPayload {
+    func drainOne(_ expected: String? = nil) async throws -> OddotMobileCore.MobileNotificationPayload {
         let then = uptime()
         let items = try await pending()
         try require(items.count == 1 && items[0].mobileString("device_id") == id, "expected exactly one push, got \(items.count)")
@@ -109,7 +109,7 @@ import JarvisMobileCore
         return result
     }
     func notify(_ text: String,route: String = "work/test",kind: String = "work_done") async throws {
-        let payload = DeskTwin.MobileNotificationPayload(kind:kind,title:"Jarvis",body:text,route:route)
+        let payload = DeskTwin.MobileNotificationPayload(kind:kind,title:"Oddot",body:text,route:route)
         let result = try await mac.push.post(payload,deviceID:id)
         try require(result.mobileString("delivered") == "queued")
     }

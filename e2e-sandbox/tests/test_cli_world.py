@@ -31,7 +31,7 @@ ARGS = SimpleNamespace(real_agent=False, headless=True)
 
 class WorldChecks(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="Jarvis 模拟 QA ")
+        tmp = tempfile.TemporaryDirectory(prefix="Oddot 模拟 QA ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.worlds = self.root / "worlds"
@@ -39,10 +39,10 @@ class WorldChecks(unittest.TestCase):
             os.environ,
             {
                 "HOME": str(self.root),
-                "JARVIS_SANDBOX_ROOT": str(self.worlds),
-                "JARVIS_SANDBOX_WORLD": "",
+                "ODDOT_SANDBOX_ROOT": str(self.worlds),
+                "ODDOT_SANDBOX_WORLD": "",
                 "OPENAI_API_KEY": "synthetic-secret",
-                "JARVIS_SANDBOX_AGENT_MODE": "real",
+                "ODDOT_SANDBOX_AGENT_MODE": "real",
                 "SHELL": "/do/not/inherit",
             },
         )
@@ -126,10 +126,10 @@ class WorldChecks(unittest.TestCase):
     def test_run_lock_and_environment(self):
         world = builder.create_world("并发", "edge-faults")
         with launch.lease(world, ARGS) as env:
-            self.assertEqual(env["JARVIS_SANDBOX_AGENT_MODE"], "sim")
+            self.assertEqual(env["ODDOT_SANDBOX_AGENT_MODE"], "sim")
             self.assertEqual(env["CFFIXED_USER_HOME"], str(world / "home"))
             self.assertEqual(env["CODEX_HOME"], str(world / "home/.codex"))
-            self.assertEqual(env["JARVIS_SANDBOX_CONTROL_FILE"], str(world / "tmp/app-control.json"))
+            self.assertEqual(env["ODDOT_SANDBOX_CONTROL_FILE"], str(world / "tmp/app-control.json"))
             self.assertNotIn("synthetic-secret", str(env))
             self.assertNotIn("/do/not/inherit", str(env))
             self.assertTrue(builder.running(world))
@@ -333,7 +333,7 @@ class WorldChecks(unittest.TestCase):
             self.root / builder.SUPPORT / "child",
             self.root / "foo:bar",
         ]:
-            with patch.dict(os.environ, {"JARVIS_SANDBOX_ROOT": str(bad)}), self.assertRaises(ValueError):
+            with patch.dict(os.environ, {"ODDOT_SANDBOX_ROOT": str(bad)}), self.assertRaises(ValueError):
                 builder.worlds_root()
 
     def test_clone_rebases_both_profiles_and_preserves_body(self):
@@ -370,7 +370,7 @@ class WorldChecks(unittest.TestCase):
                 value = db.execute(f"SELECT {field} FROM {table}").fetchone()[0]
                 self.assertTrue(value.startswith(str(clone / "home") + "/"))
         prefs = clone / "home" / builder.PLIST
-        prefs.write_bytes(plistlib.dumps({"jarvis.home.access.v1": "memory", "secret": "sample"}))
+        prefs.write_bytes(plistlib.dumps({"oddot.home.access.v1": "memory", "secret": "sample"}))
         self.assertEqual(launch.app_command(clone, "Synthetic"), ["Synthetic"])
 
     def test_clone_omits_private_profiles_and_rebinds_recording_origins(self):
@@ -393,10 +393,10 @@ class WorldChecks(unittest.TestCase):
         props = plistlib.loads((home / builder.PLIST).read_bytes())
         props.update(
             {
-                "jarvis.assistant.keychainAccount": "test-only",
-                "jarvis.assistant.useResponses.v1": True,
-                "jarvis.assistant.url": "https://example.invalid",
-                "jarvis.cli.codex.fallback": str(home / "cli/codex"),
+                "oddot.assistant.keychainAccount": "test-only",
+                "oddot.assistant.useResponses.v1": True,
+                "oddot.assistant.url": "https://example.invalid",
+                "oddot.cli.codex.fallback": str(home / "cli/codex"),
                 "workspace": (home / "Projects/Atlas").as_uri(),
             }
         )
@@ -417,8 +417,8 @@ class WorldChecks(unittest.TestCase):
             self.assertEqual((home / item).read_bytes(), b"placeholder")
         self.assertEqual(json.loads((copy / archived).read_text())["payload"]["cwd"], str(copy))
         revised = plistlib.loads((copy / builder.PLIST).read_bytes())
-        self.assertFalse(any(k.startswith("jarvis.assistant.") for k in revised))
-        self.assertNotIn("jarvis.cli.codex.fallback", revised)
+        self.assertFalse(any(k.startswith("oddot.assistant.") for k in revised))
+        self.assertNotIn("oddot.cli.codex.fallback", revised)
         self.assertEqual(revised["workspace"], (copy / "Projects/Atlas").as_uri())
         self.assertEqual(revised["userName"], props["userName"])
         with contextlib.closing(sqlite3.connect(copy / recording)) as db:
@@ -461,7 +461,7 @@ class WorldChecks(unittest.TestCase):
     def test_invalid_service_identity_and_cli_flags(self):
         w = builder.create_world("contract", "fresh")
         builder.write(w / "tmp/app-control.json", {"port": 23456, "pid": 123, "token": "synthetic"})
-        bad = {"ok": True, "bundleId": "local.jarvis.sandbox", "pid": 123, "world": "different"}
+        bad = {"ok": True, "bundleId": "local.oddot.sandbox", "pid": 123, "world": "different"}
         with (
             patch.dict(CLI.verified_endpoint.__globals__, {"call": Mock(return_value=bad)}),
             self.assertRaises(RuntimeError),

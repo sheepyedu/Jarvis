@@ -1,4 +1,4 @@
-# Jarvis Relay
+# Oddot Relay
 
 个人自托管的加密中继，支持 Node.js、Docker 和 Cloudflare Workers。没有 Apple 推送密钥也可以开始配对。
 A self-hosted relay for your Mac and paired devices. Pairing works before you have an Apple push key.
@@ -60,10 +60,10 @@ cd relay/server
 ./deploy-ssh.sh user@host relay.example.com
 ```
 
-- 有域名并可用 Docker Compose 时采用 Compose。否则使用 systemd，复用 Node 20+ 和 Caddy 2，缺少时为 x86_64 或 arm64 的 glibc Linux 下载并校验固定版本，安装在 `/opt/jarvis-relay`。需要 bash、curl、tar、xz、sha256sum。脚本安装独立服务，未修改现有反向代理。请先腾出 80 和 443。
+- 有域名并可用 Docker Compose 时采用 Compose。否则使用 systemd，复用 Node 20+ 和 Caddy 2，缺少时为 x86_64 或 arm64 的 glibc Linux 下载并校验固定版本，安装在 `/opt/oddot-relay`。需要 bash、curl、tar、xz、sha256sum。脚本安装独立服务，未修改现有反向代理。请先腾出 80 和 443。
 - 无域名时仅在 VPS 上提供 `http://127.0.0.1:8787`，没有 systemd 时可回退到 Docker。可用 `ssh -N -L 8787:127.0.0.1:8787 user@host` 后本机检查。手机远程访问需要 HTTPS 域名或已有的安全反向代理。
 - 脚本会传输白名单内的中继配置，命令行中不传令牌。仅在指定 `--with-key` 时上传 `secrets/AuthKey.p8`。`APNS_KEY_PEM` 本身就是私钥，写入 `.env` 也会随配置上传。不要把任何密钥放入代码库。服务重启后 Node 的内存队列、令牌注册和首次绑定记录都会清空。
-- 验收应看到 `Jarvis Relay ready (…) https://你的域名`。如果失败，请检查公网 DNS、HTTPS 端口和 `systemctl status jarvis-relay` 或 `docker compose ps`。请勿上传含敏感参数的诊断日志。
+- 验收应看到 `Oddot Relay ready (…) https://你的域名`。如果失败，请检查公网 DNS、HTTPS 端口和 `systemctl status oddot-relay` 或 `docker compose ps`。请勿上传含敏感参数的诊断日志。
 
 ### 稍后启用 Apple 推送
 
@@ -118,7 +118,7 @@ Point your DNS A and any AAAA records at the VPS. Allow inbound TCP 80 and 443 a
 
 From `relay/server` run `./deploy-ssh.sh user@host` using your local `.env`, or pass a domain as `./deploy-ssh.sh user@host relay.example.com`. Set `SSH_PORT` for a non-default port. The Mac Settings button can invoke the same script. Use a trusted SSH host with verified host keys and root or passwordless sudo. Host credentials stay in SSH. The installer transports only allowlisted settings and server files. It sends `secrets/AuthKey.p8` only with `--with-key`. A PEM value in `.env` travels with the settings.
 
-With a domain and Docker Compose available, the script starts the Compose stack. Otherwise it uses systemd and installs dedicated units under `/etc/systemd/system`. It uses existing Node 20+ and Caddy 2 or downloads checksum-pinned official binaries into `/opt/jarvis-relay` on glibc Linux x86_64/arm64. Have bash, curl, tar, xz and sha256sum available. Existing reverse proxy configurations are left intact. With no domain, the service binds only to VPS loopback, with Docker as a fallback on hosts without systemd. Check locally via `ssh -N -L 8787:127.0.0.1:8787 user@host`. Remote phone use needs a TLS endpoint. Look for the final `Jarvis Relay ready (…)` line. Check DNS, occupied ports, service status and TLS if the readiness check fails.
+With a domain and Docker Compose available, the script starts the Compose stack. Otherwise it uses systemd and installs dedicated units under `/etc/systemd/system`. It uses existing Node 20+ and Caddy 2 or downloads checksum-pinned official binaries into `/opt/oddot-relay` on glibc Linux x86_64/arm64. Have bash, curl, tar, xz and sha256sum available. Existing reverse proxy configurations are left intact. With no domain, the service binds only to VPS loopback, with Docker as a fallback on hosts without systemd. Check locally via `ssh -N -L 8787:127.0.0.1:8787 user@host`. Remote phone use needs a TLS endpoint. Look for the final `Oddot Relay ready (…)` line. Check DNS, occupied ports, service status and TLS if the readiness check fails.
 
 ### Adding Apple push notifications later
 
@@ -138,7 +138,7 @@ The [mobile contract](../docs/MOBILE_CONTRACT.md) defines the protocol. Node and
 - A client sends a raw JSON frame or `{"to":"host","client_id":"…","frame":{…}}`. The host receives `{"cid":"…","frame":{…}}` using the socket's assigned ID. A host sends `{"to":"<cid>","frame":{…}}` or targets `"*"` for all clients. Recipients get the inner frame. JSON can use text or binary transport. Membership changes emit `{"t":"relay_status","host_online":true,"clients":1}`.
 - Inbound messages are limited to 512 KiB and 240 per rolling second. Node also validates each RFC 6455 fragment and limits stalled writes. Node initiates a Ping every 20 seconds. Both Mac and iOS send their own 20-second Pings. [Cloudflare answers protocol Pings while hibernating](https://developers.cloudflare.com/durable-objects/best-practices/websockets/#automatic-pingpong-handling). Its hibernation API exposes no server control-frame sender.
 - `POST /v1/push/register` accepts `rid`, `device_id` (UUID), `device_token` and optional `sandbox`. Without an operator token, include a 64-character lowercase hex `host_secret_hash`. The first registration pins its verifier to the room and later changes require the same proof. Treat the hash as a credential. Provision the operator token to avoid a first-registration race on an untrusted network.
-- `POST /v1/push/send` accepts `rid`, `device_id`, `enc` (up to 3,000 unpadded base64url characters) and optional `sandbox`. Queue/mock can receive a push before APNs registration. APNs needs a registered token. The relay ignores caller-supplied fallback text and sends the fixed generic alert, `mutable-content: 1`, `jarvis_v`, `device_id` and `enc`. It signs a new [ES256 provider token](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) after 50 minutes.
+- `POST /v1/push/send` accepts `rid`, `device_id`, `enc` (up to 3,000 unpadded base64url characters) and optional `sandbox`. Queue/mock can receive a push before APNs registration. APNs needs a registered token. The relay ignores caller-supplied fallback text and sends the fixed generic alert, `mutable-content: 1`, `oddot_v`, `device_id` and `enc`. It signs a new [ES256 provider token](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) after 50 minutes.
 - `GET /v1/push/pending?rid=…&device_id=…` returns `{"ok":true,"items":[{"id":"…","device_id":"…","enc":"…"}]}` in FIFO order. Device UUID spelling must match registration and encryption. A routing capability and device ID allow a drain when Bearer auth is disabled. Keep them out of access logs. Use a fresh registration after restarting a Node deployment.
 - The extra AES-GCM storage wrapping uses a routing-derived key. It shields stored tokens and opaque items from accidental dumps. The relay knows the routing capability and can unwrap this outer layer. The actual E2EE push key never reaches it. Application logs allow only timestamp, event, eight-character routing prefix, byte count and HTTP status. Disable independent tracing, HTTP access logs and verbose network debugging on your proxy and hosting platform.
 
@@ -148,9 +148,9 @@ From the project root, `node --test relay/tests/*.test.mjs` exercises real TCP/W
 
 ### Loopback interop and load
 
-从 Jarvis 根目录顺序运行。场景脚本使用临时端口和合成数据，每个场景启动独立的 Node 中继。默认 20 秒心跳的两个漏答场景各需约 40 秒，并行执行。压力脚本另起子进程运行中继，一档最多同时占用 2,304 条 WebSocket 连接，建议每进程可用文件描述符至少 2,500 个。无需更改系统网络或部署外部服务。
+从 Oddot 根目录顺序运行。场景脚本使用临时端口和合成数据，每个场景启动独立的 Node 中继。默认 20 秒心跳的两个漏答场景各需约 40 秒，并行执行。压力脚本另起子进程运行中继，一档最多同时占用 2,304 条 WebSocket 连接，建议每进程可用文件描述符至少 2,500 个。无需更改系统网络或部署外部服务。
 
-Run the commands below from the Jarvis root. The matrix uses synthetic traffic and ephemeral loopback ports. Two real heartbeat timeouts run concurrently for about 40 seconds. The load driver launches a separate service process and holds up to 2,304 WebSockets at once. Allow roughly 2,500 file descriptors per process. Both scripts accept only local test parameters. Neither takes an external endpoint.
+Run the commands below from the Oddot root. The matrix uses synthetic traffic and ephemeral loopback ports. Two real heartbeat timeouts run concurrently for about 40 seconds. The load driver launches a separate service process and holds up to 2,304 WebSockets at once. Allow roughly 2,500 file descriptors per process. Both scripts accept only local test parameters. Neither takes an external endpoint.
 
 ```sh
 mkdir -p output/interop72/relay

@@ -18,14 +18,14 @@ import UserNotifications
     static func run() async throws {
         let root = Bundle.main.bundleURL.deletingLastPathComponent()
         let profile = root.appendingPathComponent("profile",isDirectory:true)
-        guard root.lastPathComponent.hasPrefix("jarvis-alert."),
+        guard root.lastPathComponent.hasPrefix("oddot-alert."),
               root.deletingLastPathComponent().lastPathComponent == "Tools",
-              Bundle.main.bundleIdentifier == "local.jarvis.tests.notification-delivery",
+              Bundle.main.bundleIdentifier == "local.oddot.tests.notification-delivery",
               ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] == profile.path else { throw Failure.isolation }
-        let suite = "local.jarvis.tests.delivery." + UUID().uuidString
+        let suite = "local.oddot.tests.delivery." + UUID().uuidString
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
-        let app = JarvisStore(dataFolder:profile.appendingPathComponent("desktop"),sidebarDefaults:defaults)
+        let app = OddotStore(dataFolder:profile.appendingPathComponent("desktop"),sidebarDefaults:defaults)
         let memories = MemoryStore(folder:profile.appendingPathComponent("memory"))
         app.assistantLibrary = memories
         app.homeAccess = .full

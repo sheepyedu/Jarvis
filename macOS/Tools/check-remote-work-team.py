@@ -12,13 +12,13 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("runtime", ROOT / "Resources/JarvisID/runtime.py")
+spec = importlib.util.spec_from_file_location("runtime", ROOT / "Resources/OddotID/runtime.py")
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 
 
 def protocol(root):
-    home, local, gpu, orca, outsider = ["jarvis_session_id:" + str(uuid.uuid4()) for _ in range(5)]
+    home, local, gpu, orca, outsider = ["oddot_session_id:" + str(uuid.uuid4()) for _ in range(5)]
 
     def call(who, op, host=False, ok=True, key=None, **fields):
         result = runtime.execute(root, dict(version=1, actor=who, op=op, args=fields, host=host,
@@ -125,7 +125,7 @@ SWIFT = r'''
         precondition(host.valid && host.port == 2202 && host.username == "worker" && host.hostname == "gpu.example")
         precondition(host.identityFile == "~/.ssh/test key" && host.proxyJump == "bastion")
         precondition(!host.sshEnabled && !host.syncRemoteCodex && host.allowWorkChat && host.allowWorkTerminal && host.allowCollaboration)
-        let root = URL(fileURLWithPath:ProcessInfo.processInfo.environment["JARVIS_WORK_FIXTURE"]!)
+        let root = URL(fileURLWithPath:ProcessInfo.processInfo.environment["ODDOT_WORK_FIXTURE"]!)
         let store = RemoteHostStore(root:root)
         host.sshEnabled = true
         let migration = root.appendingPathComponent("legacy-profile")
@@ -179,9 +179,9 @@ SWIFT = r'''
         precondition(next !== work && next.draft.isEmpty && work.draft == "stay on GPU" && next.remoteServerID == nil)
         work.draft = ""
         let original = try work.updateSnapshot(includeTabs:false)
-        var data = try JSONSerialization.jsonObject(with:JSONEncoder().encode(original)) as! JarvisNode.Object
-        var current = data["current"] as! JarvisNode.Object
-        current["memoryScope"] = ["mode":"combined","sources":[]] as JarvisNode.Object
+        var data = try JSONSerialization.jsonObject(with:JSONEncoder().encode(original)) as! OddotNode.Object
+        var current = data["current"] as! OddotNode.Object
+        current["memoryScope"] = ["mode":"combined","sources":[]] as OddotNode.Object
         data["current"] = current
         let snapshot = try JSONDecoder().decode(WorkSession.UpdateSnapshot.self,from:JSONSerialization.data(withJSONObject:data))
         let resumed = WorkSession()
@@ -194,26 +194,26 @@ SWIFT = r'''
         let rpc = WorkRPC(agent:.codex,folder:root,prompt:"test")
         rpc.remoteOpen(replay:false)
         precondition(rpc.nextPacket()?["method"] as? String == "initialize")
-        rpc.accept(["id":1,"result":JarvisNode.Object()])
+        rpc.accept(["id":1,"result":OddotNode.Object()])
         _ = rpc.nextPacket()
-        let start = rpc.nextPacket()!["params"] as! JarvisNode.Object
+        let start = rpc.nextPacket()!["params"] as! OddotNode.Object
         precondition(start["dynamicTools"] == nil && start["config"] == nil)
         rpc.accept(["id":3,"result":["thread":["id":"test-root"]]])
         precondition(rpc.nextPacket()?["method"] as? String == "turn/start")
-        let item: JarvisNode.Object = ["type":"agentMessage","id":"m","text":"remote answer"]
-        rpc.accept(["method":"item/completed","params":["threadId":"test-root","item":item] as JarvisNode.Object])
-        rpc.accept(["method":"turn/completed","params":["threadId":"test-root","turn":["id":"t","status":"completed"]] as JarvisNode.Object])
+        let item: OddotNode.Object = ["type":"agentMessage","id":"m","text":"remote answer"]
+        rpc.accept(["method":"item/completed","params":["threadId":"test-root","item":item] as OddotNode.Object])
+        rpc.accept(["method":"turn/completed","params":["threadId":"test-root","turn":["id":"t","status":"completed"]] as OddotNode.Object])
         let answer = try rpc.result()
         precondition(answer == "remote answer" && rpc.snapshot.root == "test-root")
         print("PASS remote Codex JSON-RPC initialization, scoped payload, real journal and final answer")
-        let app = JarvisStore(dataFolder:root.appendingPathComponent("desk"))
+        let app = OddotStore(dataFolder:root.appendingPathComponent("desk"))
         app.homeAccess = .full
         let origin = ChatLog(entries:[Entry(user:true,text:"Test")])
         app.desk.chats = [origin]; app.pending = origin.id
         let home = WorkSession()
         home.folder = root
         let plan = WorkChain(chat:origin.id,question:origin.entries[0].id,app:app,session:home)
-        let request: JarvisNode.Object = ["action":"create","name":"Test","request_id":"create-once","sections":["Task"],
+        let request: OddotNode.Object = ["action":"create","name":"Test","request_id":"create-once","sections":["Task"],
             "members":[["display_name":"Reviewer","agent":"claude","directory":root.path],
                        ["display_name":"GPU","agent":"codex","server_id":host.id]]]
         try AssistantChannel.validate("work_team",request)
@@ -223,11 +223,11 @@ SWIFT = r'''
         let retry = try await plan.team(request,app:app)
         let replay = try await plan.team(request,app:app)
         precondition(retry["status"] as? String == "ready" && replay["id"] as? String == first["id"] as? String)
-        let members = replay["members"] as! [JarvisNode.Object]
+        let members = replay["members"] as! [OddotNode.Object]
         precondition(members.count == 3 && members.filter { $0["display_name"] as? String == "Reviewer" }.count == 1)
         let id = members.first { $0["display_name"] as? String == "GPU" }!["id"] as! String
         let key = replay["id"] as! String
-        let direct: JarvisNode.Object = ["task":"synthetic","request_id":"direct","host":host.id,"directory":"/srv/演示","memory_scope":"combined"]
+        let direct: OddotNode.Object = ["task":"synthetic","request_id":"direct","host":host.id,"directory":"/srv/演示","memory_scope":"combined"]
         let send = try plan.invoke("work_send",arguments:direct,app:app)
         precondition(send["status"] as? String == "running" && send["memory_scope"] as? String == "off", "\(send)")
         let duplicate = try plan.invoke("work_send",arguments:direct,app:app)
@@ -243,18 +243,18 @@ SWIFT = r'''
         let bridge = try RemoteMemberBridge(work:remote,group:key)
         try await bridge.start()
         defer { bridge.listener.cancel() }
-        func post(_ tool:String, _ who:String, _ token:String) async -> JarvisNode.Object? {
+        func post(_ tool:String, _ who:String, _ token:String) async -> OddotNode.Object? {
             var req = URLRequest(url:URL(string:"http://127.0.0.1:\(bridge.localPort)/peer")!)
             req.httpMethod = "POST"; req.timeoutInterval = 4
             req.setValue("Bearer " + token,forHTTPHeaderField:"Authorization")
             req.setValue("application/json",forHTTPHeaderField:"Content-Type")
             req.httpBody = try! JSONSerialization.data(withJSONObject:["tool":tool,"arguments":[String:String](),
-                "group_id":key,"jarvis_session_id":who] as JarvisNode.Object)
+                "group_id":key,"oddot_session_id":who] as OddotNode.Object)
             guard let (receipt,_) = try? await URLSession.shared.data(for:req) else { return nil }
             return WorkBridge.dict(receipt)
         }
         let accessible = await post("doc_list",id,bridge.token)
-        precondition((accessible?["items"] as? [JarvisNode.Object])?.count == 2,"bridge: \(String(describing:accessible))")
+        precondition((accessible?["items"] as? [OddotNode.Object])?.count == 2,"bridge: \(String(describing:accessible))")
         let forged = await post("doc_list","other",bridge.token)
         let noBearer = await post("doc_list",id,"wrong")
         let memory = await post("memory_search",id,bridge.token)
@@ -262,8 +262,8 @@ SWIFT = r'''
         remote.active = false
         _ = try await plan.team(["action":"remove_member","team":key,"member":id,"request_id":"revoke"],app:app)
         let after = try await plan.team(["action":"list"],app:app)
-        let rows = after["items"] as! [JarvisNode.Object]
-        precondition((rows[0]["members"] as! [JarvisNode.Object]).count == 2)
+        let rows = after["items"] as! [OddotNode.Object]
+        precondition((rows[0]["members"] as! [OddotNode.Object]).count == 2)
         await WorkGroupBoards.flush()
         remote.active = true
         let revoked = await post("doc_list",id,bridge.token)
@@ -277,24 +277,24 @@ SWIFT = r'''
 
 
 def swift(root):
-    env = dict(os.environ, HOME=str(root), CFFIXED_USER_HOME=str(root), JARVIS_WORK_FIXTURE=str(root),
-               JARVIS_PROJECT_ROOT=str(root), NSUnbufferedIO="YES")
+    env = dict(os.environ, HOME=str(root), CFFIXED_USER_HOME=str(root), ODDOT_WORK_FIXTURE=str(root),
+               ODDOT_PROJECT_ROOT=str(root), NSUnbufferedIO="YES")
     env["DEVELOPER_DIR"] = subprocess.check_output(["bash", "Tools/developer-dir.sh"], cwd=ROOT, text=True).strip()
-    shutil.copyfile(ROOT / "Resources/JarvisID/runtime.py", root / "runtime.py")
-    app = ROOT / "Jarvis/JarvisApp.swift"
-    client = ROOT / "Jarvis/RemoteRuntimeClient.swift"
+    shutil.copyfile(ROOT / "Resources/OddotID/runtime.py", root / "runtime.py")
+    app = ROOT / "Oddot/OddotApp.swift"
+    client = ROOT / "Oddot/RemoteRuntimeClient.swift"
     sources = sorted(str(p) for p in app.parent.glob("*.swift") if p not in (app, client))
-    program = re.sub(r"@main struct JarvisDesktop .*?^}", "", app.read_text(), count=1, flags=re.M | re.S) + "\n" + client.read_text() + SWIFT
+    program = re.sub(r"@main struct OddotDesktop .*?^}", "", app.read_text(), count=1, flags=re.M | re.S) + "\n" + client.read_text() + SWIFT
     binary = root / "remote-check"
-    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "JARVIS_ASSISTANT_FIXTURE", "-D", "JARVIS_WORK_TEST",
-                    "-D", "JARVIS_MEMORY_TEST", "-whole-module-optimization", "-Onone", "-swift-version", "5",
+    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "ODDOT_ASSISTANT_FIXTURE", "-D", "ODDOT_WORK_TEST",
+                    "-D", "ODDOT_MEMORY_TEST", "-whole-module-optimization", "-Onone", "-swift-version", "5",
                     "-target", os.uname().machine + "-apple-macos26.0", *sources, "-", "-o", str(binary)],
                    input=program, text=True, check=True, cwd=ROOT, env=dict(os.environ, DEVELOPER_DIR=env["DEVELOPER_DIR"]))
     subprocess.run([str(binary)], env=env, cwd=root, check=True, timeout=90)
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="Jarvis-Remote-Team-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="Oddot-Remote-Team-") as tmp:
         protocol(Path(tmp) / "runtime")
         if sys.platform == "darwin":
             swift(Path(tmp))

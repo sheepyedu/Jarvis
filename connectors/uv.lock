@@ -479,7 +479,7 @@ wheels = [
 ]
 
 [[package]]
-name = "jarvis-connectors"
+name = "oddot-connectors"
 version = "0.11.0"
 source = { editable = "." }
 dependencies = [

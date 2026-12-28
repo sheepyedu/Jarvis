@@ -30,20 +30,20 @@ private struct Fixture: View {
     static func main() async throws {
         let one = TranscriptFind.Row.message(UUID())
         let two = TranscriptFind.Row.message(UUID())
-        let sample = [TranscriptFind.Source(one,"🍀 Jarvis   Jarvis"),
-                      TranscriptFind.Source(two,"一个 JarVis 问题"),
-                      TranscriptFind.Source(.live,"还有一个 jarvis")]
+        let sample = [TranscriptFind.Source(one,"🍀 Oddot   Oddot"),
+                      TranscriptFind.Source(two,"一个 OddOt 问题"),
+                      TranscriptFind.Source(.live,"还有一个 oddot")]
         var cursor = TranscriptFind.Selection()
-        cursor.load(TranscriptFind.Search(query:"JARVIS",sources:sample).matches(),keeping:nil)
+        cursor.load(TranscriptFind.Search(query:"ODDOT",sources:sample).matches(),keeping:nil)
         precondition(cursor.results.count == 4 && cursor.active?.location.row == one)
         cursor.step(-1)
         precondition(cursor.active?.location.row == .live)
         cursor.step(2)
         precondition(cursor.active?.location.ordinal == 1)
-        cursor.load(TranscriptFind.Search(query:"jarvis",sources:sample.reversed()).matches(),keeping:cursor.active?.location)
+        cursor.load(TranscriptFind.Search(query:"oddot",sources:sample.reversed()).matches(),keeping:cursor.active?.location)
         precondition(cursor.current == 3 && cursor.active?.location.row == one)
         precondition(TranscriptFind.Search(query:"  ",sources:sample).matches().isEmpty)
-        precondition(TranscriptFind.Search(query:" jarvis ",sources:sample).matches().count == 2)
+        precondition(TranscriptFind.Search(query:" oddot ",sources:sample).matches().count == 2)
         precondition(TranscriptFind.Search(query:"一个",sources:sample).matches().count == 2)
         print("PASS literal spacing, blank query, non-ASCII, duplicate and live matches, wrap, selected occurrence retained")
         let active = WorkTabs.shared.current

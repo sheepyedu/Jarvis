@@ -30,7 +30,7 @@ extension View {
     // Mount the real desk and editor without starting account discovery, sync
     // or notification services. Supply a fixture title in place of typing.
     struct Fixture: View {
-        @ObservedObject var app: JarvisStore
+        @ObservedObject var app: OddotStore
         var body: some View {
             DeskSurface().sheet(item: $app.editTodo) { draft in
                 TodoEditor(item: filled(draft))
@@ -136,7 +136,7 @@ extension View {
         let desktop = home.appendingPathComponent("desktop")
         let folder = home.appendingPathComponent("memory")
         let receipt = home.appendingPathComponent("ids.json")
-        let app = JarvisStore(dataFolder: desktop)
+        let app = OddotStore(dataFolder: desktop)
         let memory = MemoryStore(folder: folder)
         app.mode = .tasks
         app.assistantLibrary = memory
@@ -144,7 +144,7 @@ extension View {
         // Reopen both files before binding observers, so a repair on startup
         // cannot hide an incomplete write in the preceding process.
         func verify(_ done: Bool, first: Bool = false) throws {
-            let saved = JarvisStore(dataFolder: desktop)
+            let saved = OddotStore(dataFolder: desktop)
             let library = MemoryStore(folder: folder)
             let desk = saved.desk
             guard !saved.storageProblem, !library.error, desk.todos.count == 1,

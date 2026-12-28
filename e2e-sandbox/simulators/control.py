@@ -45,7 +45,7 @@ class Sandbox:
         self.tmp.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.manifest_path = local_path(self.world, "tmp/sandboxd.json")
         self.app_file = Path(
-            app_control_file or os.getenv("JARVIS_SANDBOX_CONTROL_FILE") or self.tmp / "app-control.json"
+            app_control_file or os.getenv("ODDOT_SANDBOX_CONTROL_FILE") or self.tmp / "app-control.json"
         )
         if not self.app_file.is_absolute():
             self.app_file = self.app_file.absolute()
@@ -63,7 +63,7 @@ class Sandbox:
         self.lock = threading.RLock()
         self.events = deque(maxlen=4096)
         self.seq = 0
-        self.launch_mode = os.getenv("JARVIS_SANDBOX_AGENT_MODE")
+        self.launch_mode = os.getenv("ODDOT_SANDBOX_AGENT_MODE")
         self.cfg = agents.configure(agents.DEFAULT, {"mode": self.launch_mode or "sim"})
         self.filter = privacy_filter.PrivacyFilter(
             self.world, emit=self.emit, verify_port=self.filter_ready
@@ -72,7 +72,7 @@ class Sandbox:
         self.hub = connectors.ConnectorHub(self.emit)
         self.remote = self.http = self.thread = self.world_fd = None
         self.offset = 0
-        self.clock({"offsetSec": float(os.getenv("JARVIS_SANDBOX_CLOCK_OFFSET_SEC", "0"))})
+        self.clock({"offsetSec": float(os.getenv("ODDOT_SANDBOX_CLOCK_OFFSET_SEC", "0"))})
 
     def emit(self, kind, **fields):
         with self.lock:
@@ -182,7 +182,7 @@ class Sandbox:
                 or health.get("ok") is not True
                 or type(health.get("pid")) is not int
                 or health["pid"] != pin["pid"]
-                or health.get("bundleId") != "local.jarvis.sandbox"
+                or health.get("bundleId") != "local.oddot.sandbox"
                 or health.get("world") != self.world.name
             ):
                 raise ValueError("App control belongs to another world")
@@ -420,7 +420,7 @@ class Handler(BaseHTTPRequestHandler):
 
 DASHBOARD = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jarvis · Sandbox control</title>
+<title>Oddot · Sandbox control</title>
 <style>
 :root{color-scheme:dark;--mint:#72ebc4;--ink:#f2f5fb;--hint:#97a9bc;--rule:#283748}
 *{box-sizing:border-box}body{background:#0a1019;color:var(--ink);font:14px/1.55 system-ui;margin:0 auto;padding:36px 4vw;max-width:1450px}
@@ -447,7 +447,7 @@ footer{padding-top:16px}#message{color:#f7cc85;min-height:22px;margin-bottom:7px
 <button class="primary">Connect</button></form><strong id="connection">Waiting</strong></header>
 <div id="message" role="status"></div>
 <main>
-<section class="wide"><h2>Remote cluster</h2><p>Change live connections to the two local JarvisRemote nodes.</p>
+<section class="wide"><h2>Remote cluster</h2><p>Change live connections to the two local OddotRemote nodes.</p>
 <div id="nodes"></div><div class="row"><label>Delay <input id="latency" type="number" min="0" value="500"> ms</label>
 <label>Drop <input id="duration" type="number" min=".1" step=".1" value="3"> s</label></div></section>
 <section><h2>Privacy filter</h2><output id="filterStatus">—</output><p id="counters">No decisions yet</p>
@@ -467,7 +467,7 @@ footer{padding-top:16px}#message{color:#f7cc85;min-height:22px;margin-bottom:7px
 <section class="full"><div class="row"><h2>Clock</h2><output id="clock">—</output><button id="hour">+1 hour</button>
 <button id="day">+1 day</button><button id="reset">Reset</button><span class="muted" id="target"></span><button id="hud">Show HUD</button></div></section>
 <section class="full"><div class="row"><h2>Event log</h2><span class="muted">Latest events first</span></div><div id="log"></div></section>
-</main><footer><span>Jarvis / sandboxd</span><span>Loopback only · Refreshes every 2 s</span></footer>
+</main><footer><span>Oddot / sandboxd</span><span>Loopback only · Refreshes every 2 s</span></footer>
 <script>
 const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
 let token=new URLSearchParams(location.hash.slice(1)).get('token')||'',busy=false;

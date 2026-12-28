@@ -6,7 +6,7 @@ import SwiftUI
     static func main() async throws {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        precondition(home.path.contains("JarvisBench"))
+        precondition(home.path.contains("OddotBench"))
         let routes = CommandLine.arguments[1] == "--routes"
         let sample: ChatLog
         if routes {
@@ -17,7 +17,7 @@ import SwiftUI
             let url = URL(fileURLWithPath:CommandLine.arguments[1])
             sample = try JSONDecoder().decode(ChatLog.self,from:Data(contentsOf:url))
         }
-        let base = home.appendingPathComponent("Library/Application Support/Jarvis")
+        let base = home.appendingPathComponent("Library/Application Support/Oddot")
         let desk = base.appendingPathComponent("desktop")
         try fm.createDirectory(at:desk,withIntermediateDirectories:true)
         if routes {
@@ -36,7 +36,7 @@ import SwiftUI
             .init(notifications:false,disk:.denied,calendar:false,accessibility:false)
         })
         let library=MemoryStore(folder:base.appendingPathComponent("memory"))
-        let app=JarvisStore(dataFolder:desk)
+        let app=OddotStore(dataFolder:desk)
         app.assistantLibrary=library
         app.english=false
         app.account=WorkAccount(signedIn:true)

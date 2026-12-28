@@ -16,12 +16,12 @@ import Foundation
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
-        let app = root.appendingPathComponent("Jarvis.app")
+        let app = root.appendingPathComponent("Oddot.app")
         let resources = app.appendingPathComponent("Contents/Resources")
         let stable = root.appendingPathComponent("stable")
         let cache = root.appendingPathComponent("cache")
         let manifest = stable.appendingPathComponent("manifest.json")
-        let zip = stable.appendingPathComponent("Jarvis-21.zip")
+        let zip = stable.appendingPathComponent("Oddot-21.zip")
         let publicFile = resources.appendingPathComponent("UpdatePublicKey.txt")
         let key = Curve25519.Signing.PrivateKey()
         let publicKey = key.publicKey.rawRepresentation
@@ -31,23 +31,23 @@ import Foundation
         }
         let info: [String: String] = [
             "CFBundleVersion": "20", "CFBundleShortVersionString": "0.2.0",
-            "CFBundleExecutable": "Jarvis", "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "Oddot", "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundlePackageType": "APPL",
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(
             to: app.appendingPathComponent("Contents/Info.plist"))
         try ReleasePublisher.publicBytes(key).write(to: publicFile)
         try fm.copyItem(
             at: URL(fileURLWithPath: CommandLine.arguments[0]),
-            to: app.appendingPathComponent("Contents/MacOS/Jarvis"))
+            to: app.appendingPathComponent("Contents/MacOS/Oddot"))
         try ReleasePublisher.command("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
         _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey)
         try ReleasePublisher.command(
             "/usr/bin/ditto", ["-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", app.path, zip.path])
         let expanded = root.appendingPathComponent("expanded")
         try ReleasePublisher.command("/usr/bin/ditto", ["-x", "-k", zip.path, expanded.path])
-        try expect(try fm.contentsOfDirectory(atPath: expanded.path) == ["Jarvis.app"], "zip root")
+        try expect(try fm.contentsOfDirectory(atPath: expanded.path) == ["Oddot.app"], "zip root")
         _ = try ReleasePublisher.inspect(
-            expanded.appendingPathComponent("Jarvis.app"), resources: resources, key: publicKey)
+            expanded.appendingPathComponent("Oddot.app"), resources: resources, key: publicKey)
         let unknown = resources.appendingPathComponent("private.sqlite3")
         try Data([1]).write(to: unknown)
         try reject("private file") { _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey) }
@@ -55,7 +55,7 @@ import Foundation
         let hashed = try ReleaseFeed.digest(zip)
         let record = ReleaseFeed.Record(
             bundleID: ReleaseFeed.bundleID, build: 21, version: "0.2.1", notes: "更新说明\n本地测试",
-            bytes: hashed.bytes, sha256: hashed.sha256, archive: "Jarvis-21.zip")
+            bytes: hashed.bytes, sha256: hashed.sha256, archive: "Oddot-21.zip")
         func sign(_ item: ReleaseFeed.Record, using signing: Curve25519.Signing.PrivateKey) throws -> Data {
             let data = try ReleaseFeed.encode(item)
             let sig = try signing.signature(for: ReleaseFeed.context + data)
@@ -81,13 +81,13 @@ import Foundation
         var old = record
         for build in [19, 20] {
             old.build = build
-            old.archive = "Jarvis-\(build).zip"
+            old.archive = "Oddot-\(build).zip"
             try expect(
                 try ReleaseFeed.verify(manifest: sign(old, using: key), installedApp: app) == nil, "build rollback")
         }
         let cases: [(inout ReleaseFeed.Record) -> Void] = [
-            { $0.archive = "../Jarvis-21.zip" }, { $0.archive = "https://other.invalid/Jarvis-21.zip" },
-            { $0.archive = "%2e%2e/Jarvis-21.zip" }, { $0.bundleID = "invalid" }, { $0.channel = "untrusted" },
+            { $0.archive = "../Oddot-21.zip" }, { $0.archive = "https://other.invalid/Oddot-21.zip" },
+            { $0.archive = "%2e%2e/Oddot-21.zip" }, { $0.bundleID = "invalid" }, { $0.channel = "untrusted" },
             { $0.bytes = 0 }, { $0.bytes = ReleaseFeed.maxBytes + 1 },
             { $0.notes = String(repeating: "x", count: 8193) },
             { $0.version = "0.1\n" }, { $0.sha256 = "1234" },
@@ -106,7 +106,7 @@ import Foundation
             try reject("endpoint") { _ = try ReleaseFeed.endpoint(endpoint) }
         }
         try expect(
-            try ReleaseFeed.endpoint(nil).absoluteString == "https://syhy.work/jarvis/stable/manifest.json",
+            try ReleaseFeed.endpoint(nil).absoluteString == "https://syhy.work/oddot/stable/manifest.json",
             "public default")
         try expect(try ReleaseFeed.endpoint("local") == ReleaseFeed.localManifest, "explicit developer feed")
         try expect(
@@ -114,11 +114,11 @@ import Foundation
         try expect(
             !ReleaseFeed.mayRetryDirect(ReleaseFeed.publishedManifest, enabled: false), "respect network choice")
         let publicZip = ReleaseFeed.publishedManifest.deletingLastPathComponent().appendingPathComponent(
-            "Jarvis-46.zip")
+            "Oddot-46.zip")
         try expect(ReleaseFeed.mayRetryDirect(publicZip, enabled: true), "official ZIP timeout")
         for bad in [
-            "https://syhy.work.other.org/jarvis/stable/Jarvis-46.zip",
-            "https://syhy.work/jarvis/stable/Jarvis-46.zip?extra=1", "https://syhy.work/custom/manifest.json",
+            "https://syhy.work.other.org/oddot/stable/Oddot-46.zip",
+            "https://syhy.work/oddot/stable/Oddot-46.zip?extra=1", "https://syhy.work/custom/manifest.json",
         ] {
             try expect(
                 !ReleaseFeed.mayRetryDirect(URL(string: bad)!, enabled: true), "no fallback outside public route")

@@ -7,7 +7,7 @@ import AppKit
         app.setActivationPolicy(.accessory)
         let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer{try? FileManager.default.removeItem(at:temp)}
-        let store=JarvisStore(dataFolder:temp)
+        let store=OddotStore(dataFolder:temp)
         store.english=false
         let out=URL(fileURLWithPath:CommandLine.arguments[1])
         try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
@@ -35,8 +35,8 @@ import AppKit
         precondition(!ConnectorAI(url:"http://example.org",model:"demo",key:"demo").valid)
         precondition(!ConnectorAI(url:c.url,model:"test\n-injection",key:"demo").valid)
         precondition((try? c.route(["app-server"]))==nil)
-        let root=temp.appendingPathComponent("Library/Application Support/Jarvis")
-        let suite="local.jarvis.guides."+UUID().uuidString
+        let root=temp.appendingPathComponent("Library/Application Support/Oddot")
+        let suite="local.oddot.guides."+UUID().uuidString
         let defaults=UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
         let hub=ConnectorHub(defaults:defaults,root:root)
@@ -54,13 +54,13 @@ import AppKit
         while hub.refreshing { try await Task.sleep(for:.milliseconds(15)) }
         try await render("individual-dark",ConnectorsView(hub:hub).padding(22),940,480)
         try await render("compact",ConnectorsView(hub:hub).padding(14),730,520)
-        try await render("settings",ConnectorPanel(id:"jarvis"),720,624)
+        try await render("settings",ConnectorPanel(id:"oddot"),720,624)
         try await render("guide",ConnectorPanel(id:"browser"),720,624)
         try await render("agent",ConnectorPanel(id:"github",agent:true),720,624)
         try await render("ai",ConnectorAIView(),540,570)
-        for id in ["gmail","github","feishu","notion","zoom","tencent-meeting","x","calendar","browser","messages","jarvis"]{
+        for id in ["gmail","github","feishu","notion","zoom","tencent-meeting","x","calendar","browser","messages","oddot"]{
             let item=ConnectorInfo.catalog.first{$0.id==id} ?? .syncSettings
-            let sample=["browser":["chrome:Default","chrome:Profile 1","safari:Default"],"calendar":["工作","个人","节假日"],"messages":["项目小组","家人","读书会"],"jarvis":["messages","whatsapp","browser","usage","calendar","github","codex","orca","claude","antigravity","feishu"],"x":["post","reply","like","bookmark","history"]][id]
+            let sample=["browser":["chrome:Default","chrome:Profile 1","safari:Default"],"calendar":["工作","个人","节假日"],"messages":["项目小组","家人","读书会"],"oddot":["messages","whatsapp","browser","usage","calendar","github","codex","orca","claude","antigravity","feishu"],"x":["post","reply","like","bookmark","history"]][id]
             let rows=sample?.map{SetupRow(id:$0,title:$0,detail:"")}
             let selected=Set(sample?.prefix(1) ?? [])
             let model=ConnectorSetup(item:item,result:rows.map{SetupReply(ok:true,rows:$0)},selected:selected)

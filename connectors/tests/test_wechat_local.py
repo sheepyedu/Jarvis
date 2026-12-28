@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis_connectors import wechat_local as wx
-from jarvis_connectors.wechat import main
+from oddot_connectors import wechat_local as wx
+from oddot_connectors.wechat import main
 
 SUMMARY = """2026-12-19T18:01:01Z ok (CLI exit 0)
   Total:      3
@@ -41,7 +41,7 @@ def reader(tmp_path, monkeypatch):
     monkeypatch.setattr(wx, "READER", path)
     monkeypatch.setattr(wx, "STATE", state)
     monkeypatch.setenv("WX_CORE_BIN", "never inherit")
-    monkeypatch.setenv("JARVIS_FAKE_SECRET", "never inherit")
+    monkeypatch.setenv("ODDOT_FAKE_SECRET", "never inherit")
     calls = []
     replies = {
         "health": HEALTH.copy(),
@@ -66,7 +66,7 @@ def reader(tmp_path, monkeypatch):
     def fake(argv, **opts):
         assert argv[0] == str(path)
         assert (
-            "WX_CORE_BIN" not in opts["env"] and "JARVIS_FAKE_SECRET" not in opts["env"]
+            "WX_CORE_BIN" not in opts["env"] and "ODDOT_FAKE_SECRET" not in opts["env"]
         )
         assert 0 < opts["timeout"] <= 60 and not opts.get("shell")
         if argv[1] == "sync":

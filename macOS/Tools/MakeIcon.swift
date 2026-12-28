@@ -1,7 +1,7 @@
 import AppKit
 
-/// swiftc -parse-as-library Jarvis/Orb.swift Tools/MakeIcon.swift -o .build/MakeIcon
-/// .build/MakeIcon .build/Jarvis.iconset && iconutil -c icns .build/Jarvis.iconset -o Resources/Jarvis.icns
+/// swiftc -parse-as-library Oddot/Orb.swift Tools/MakeIcon.swift -o .build/MakeIcon
+/// .build/MakeIcon .build/Oddot.iconset && iconutil -c icns .build/Oddot.iconset -o Resources/Oddot.icns
 @main struct MakeIcon {
     static func main() throws {
         guard CommandLine.arguments.count == 2 else {

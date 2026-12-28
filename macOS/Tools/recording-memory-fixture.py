@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "connectors"))
-from jarvis_connectors import just_press_record as audio
-from jarvis_connectors.just_press_record.listener import tool_result
-from jarvis_connectors.just_press_record.memory import desktop
+from oddot_connectors import just_press_record as audio
+from oddot_connectors.just_press_record.listener import tool_result
+from oddot_connectors.just_press_record.memory import desktop
 
 root = Path(sys.argv[1])
 home = root / "just-press-record"

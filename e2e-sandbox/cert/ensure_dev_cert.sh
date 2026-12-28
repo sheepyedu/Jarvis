@@ -2,12 +2,12 @@
 # All diagnostics go to stderr so callers can pass stdout directly to codesign.
 set -uo pipefail
 umask 077
-name='Jarvis Sandbox Dev'
+name='Oddot Sandbox Dev'
 login="$HOME/Library/Keychains/login.keychain-db"
-case "${JARVIS_SANDBOX_SIGNING:-auto}" in
+case "${ODDOT_SANDBOX_SIGNING:-auto}" in
     adhoc) echo '-'; exit 0 ;;
     auto) ;;
-    *) echo 'Expected JARVIS_SANDBOX_SIGNING=auto or adhoc.' >&2; exit 64 ;;
+    *) echo 'Expected ODDOT_SANDBOX_SIGNING=auto or adhoc.' >&2; exit 64 ;;
 esac
 case "${1:-}" in
     ''|--print-identity) ;;
@@ -31,7 +31,7 @@ valid_identity() {
 }
 
 fallback() {
-    echo "Jarvis Sandbox: $1 Using ad-hoc signing (-)." >&2
+    echo "Oddot Sandbox: $1 Using ad-hoc signing (-)." >&2
     echo '-'
     exit 0
 }
@@ -46,7 +46,7 @@ if security_bounded find-certificate -c "$name" "$login" >/dev/null 2>&1; then
     fallback "$instruction"
 fi
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/jarvis-sign.XXXXXXXX") || fallback 'Cannot create private temporary directory.'
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/oddot-sign.XXXXXXXX") || fallback 'Cannot create private temporary directory.'
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 printf '%s\n' '[req]' 'prompt=no' 'distinguished_name=subject' 'x509_extensions=extensions' \

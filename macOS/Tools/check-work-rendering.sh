@@ -3,17 +3,17 @@ set -euo pipefail
 cd "$(dirname "$0")"/..
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 umask 077
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/JarvisRendering.XXXXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/OddotRendering.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 out="${1:-$PWD/.build/work-rendering}"
 mkdir -p "$tmp/src" "$tmp/home" "$tmp/project/connectors" "$out"
 touch "$tmp/project/connectors/CONNECTORS.md"
 ln -s "$PWD/Resources/Math" "$tmp/Math"
-cp Jarvis/*.swift Tools/WorkRenderingChecks.swift "$tmp/src/"
-sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$tmp/src/JarvisApp.swift"
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -whole-module-optimization -Onone -swift-version 5 \
+cp Oddot/*.swift Tools/WorkRenderingChecks.swift "$tmp/src/"
+sed '/@main struct OddotDesktop/,/^}/d' Oddot/OddotApp.swift > "$tmp/src/OddotApp.swift"
+xcrun swiftc -parse-as-library -D ODDOT_MEMORY_TEST -whole-module-optimization -Onone -swift-version 5 \
     -target "$(uname -m)-apple-macos26.0" "$tmp/src/"*.swift -o "$tmp/check"
-HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" JARVIS_PROJECT_ROOT="$tmp/project" \
+HOME="$tmp/home" CFFIXED_USER_HOME="$tmp/home" ODDOT_PROJECT_ROOT="$tmp/project" \
     /usr/bin/python3 - "$tmp/check" "$out" <<'PY'
 import os
 import subprocess

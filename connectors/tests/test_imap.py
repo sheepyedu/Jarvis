@@ -7,9 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from jarvis_connectors import auth, cli
-from jarvis_connectors.core import Store, digest
-from jarvis_connectors.mail import Imap
+from oddot_connectors import auth, cli
+from oddot_connectors.core import Store, digest
+from oddot_connectors.mail import Imap
 from tools import migrate_legacy_imap as migrate
 
 
@@ -24,7 +24,7 @@ def test_one_imap_catalog(monkeypatch):
         ["login", "imap"],
         ["login", "imap", "--form", "--host", "imap.test", "--user", "a"],
     ):
-        monkeypatch.setattr(sys, "argv", ["jarvis-connect", *args])
+        monkeypatch.setattr(sys, "argv", ["oddot-connect", *args])
         with pytest.raises(SystemExit):
             cli.args()
 
@@ -60,7 +60,7 @@ def test_imap_login_readonly_and_empty_mailbox(user, login, monkeypatch):
     server = MagicMock()
     factory = MagicMock()
     factory.return_value.__enter__.return_value = server
-    monkeypatch.setattr("jarvis_connectors.mail._VerifiedIMAP", factory)
+    monkeypatch.setattr("oddot_connectors.mail._VerifiedIMAP", factory)
     server.login.return_value = server.select.return_value = ("OK", [])
     server.response.return_value = ("UIDVALIDITY", [b"10"])
     server.uid.return_value = ("OK", [b""])
@@ -83,7 +83,7 @@ def fixture_box(tmp_path, monkeypatch):
         auth.keyring, "set_password", lambda service, k, v: box.__setitem__(k, v)
     )
     monkeypatch.setattr(
-        "jarvis_connectors.mail._VerifiedIMAP", lambda *a, **kw: pytest.fail("unexpected network access")
+        "oddot_connectors.mail._VerifiedIMAP", lambda *a, **kw: pytest.fail("unexpected network access")
     )
     return store, box
 
@@ -94,7 +94,7 @@ def test_failed_login_preserves_credentials(fixture_box, monkeypatch):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["jarvis-connect", "login", "imap", "--host", "imap.test", "--user", "a"],
+        ["oddot-connect", "login", "imap", "--host", "imap.test", "--user", "a"],
     )
     monkeypatch.setattr(cli.getpass, "getpass", lambda msg: "secret")
     monkeypatch.setattr(

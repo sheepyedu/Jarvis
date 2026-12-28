@@ -2,7 +2,7 @@
 
 - id · `x`
 - cwd · `~`
-- 源码参考（运行时无需此文件） · `jarvis_connectors/x/ONBOARDING.md`
+- 源码参考（运行时无需此文件） · `oddot_connectors/x/ONBOARDING.md`
 - 数据 · 按需导入用户指定的 X 归档。
 
 ## 用户操作
@@ -11,9 +11,9 @@
 
 2. 在「访达」里，收到 X 通知后下载原始 ZIP 文件，保持压缩包原样即可。
 
-3. 在 Jarvis 里，打开「连接器 → X → 设置连接」（若未显示类别请点「读取范围」），填写归档对应的 X 用户名并勾选想导入的类别（帖子、回复、点赞、书签）。
+3. 在 Oddot 里，打开「连接器 → X → 设置连接」（若未显示类别请点「读取范围」），填写归档对应的 X 用户名并勾选想导入的类别（帖子、回复、点赞、书签）。
 
-4. 在 Jarvis 里，点「选择文件」选中下载的 X 存档 ZIP，核对用户名与类别后点「导入并同步」并确认。
+4. 在 Oddot 里，点「选择文件」选中下载的 X 存档 ZIP，核对用户名与类别后点「导入并同步」并确认。
 
 ## 命令行补充
 
@@ -29,18 +29,18 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 Oddot.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli x status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli x status
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli x status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli x status
 ```
 
 核对账号、导入时间、所选类别及本次读取和新增数量。重复导入可能没有新增。

@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis_connectors import cli, codex
-from jarvis_connectors.codex import reader, service
-from jarvis_connectors.codex.__main__ import parser, run
-from jarvis_connectors.codex_source import CodexSource
+from oddot_connectors import cli, codex
+from oddot_connectors.codex import reader, service
+from oddot_connectors.codex.__main__ import parser, run
+from oddot_connectors.codex_source import CodexSource
 
 THREAD = "12345678-1234-1234-1234-123456789abc"
 SID = "87654321-1234-1234-1234-123456789abc"
@@ -119,7 +119,7 @@ def source(tmp_path, monkeypatch):
             reader.scan(tmp_path) if request is None else reader.page(tmp_path, request)
         ),
     )
-    return codex.CodexConnector(tmp_path / "jarvis")
+    return codex.CodexConnector(tmp_path / "oddot")
 
 
 def test_reference_only(source):

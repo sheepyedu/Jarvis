@@ -5,9 +5,9 @@ import sqlite3
 
 import pytest
 
-from jarvis_connectors import auth
-from jarvis_connectors.jarvis import onboarding
-from jarvis_connectors.jarvis.vault import LEGACY, PROVIDERS, SERVICE, AppVault
+from oddot_connectors import auth
+from oddot_connectors.oddot import onboarding
+from oddot_connectors.oddot.vault import LEGACY, PROVIDERS, SERVICE, AppVault
 
 
 class MemoryKeychain:
@@ -95,11 +95,11 @@ def test_bad_bindings_fail_closed(tmp_path):
 
 
 def test_token_setup_on_two_macs(tmp_path, monkeypatch):
-    from jarvis_connectors import core
-    from jarvis_connectors.feishu import FeishuConnector
-    from jarvis_connectors.feishu.transport import UserTokenHTTP
-    from jarvis_connectors.github import GitHubConnector
-    from jarvis_connectors.notion import Notion
+    from oddot_connectors import core
+    from oddot_connectors.feishu import FeishuConnector
+    from oddot_connectors.feishu.transport import UserTokenHTTP
+    from oddot_connectors.github import GitHubConnector
+    from oddot_connectors.notion import Notion
 
     backend = MemoryKeychain()
     monkeypatch.setattr(

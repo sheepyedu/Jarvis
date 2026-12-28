@@ -1,0 +1,22 @@
+[Unit]
+Description=Oddot encrypted relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/oddot-relay
+EnvironmentFile=/opt/oddot-relay/.env
+Environment=RELAY_HOST=127.0.0.1 PORT=8787 NODE_ENV=production
+ExecStart=/opt/oddot-relay/node /opt/oddot-relay/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+LimitCORE=0
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -9,8 +9,8 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 FOLDER = BASE / "packages/wechat"
-ZIP = BASE / "packages/Jarvis-WeChat.zip"
-INDEX = BASE.parent / "macOS/Jarvis/WeChatPackageIndex.swift"
+ZIP = BASE / "packages/Oddot-WeChat.zip"
+INDEX = BASE.parent / "macOS/Oddot/WeChatPackageIndex.swift"
 GUIDES = [
     f"{lang}-{audience}.md"
     for lang in ("zh-Hans", "en")
@@ -27,7 +27,7 @@ def assemble():
             if name == "manifest.json":
                 meta = json.loads(body)
                 assert meta == {
-                    "format": "jarvis.connector.package.v1",
+                    "format": "oddot.connector.package.v1",
                     "id": "wechat",
                     "version": "1.0.0",
                     "name": "微信",

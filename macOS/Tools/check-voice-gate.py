@@ -8,7 +8,7 @@ from random import Random
 
 
 def run():
-    source = Path(__file__).resolve().parents[1] / "Resources/JarvisVoice/codex_webrtc.py"
+    source = Path(__file__).resolve().parents[1] / "Resources/OddotVoice/codex_webrtc.py"
     spec = importlib.util.spec_from_file_location("voice_gate", source)
     bridge = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bridge)

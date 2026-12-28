@@ -40,7 +40,7 @@ def finish(build,out):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('udid', help='Dedicated iPhone 18 Pro simulator named Jarvis-iOS-Dev72')
+    parser.add_argument('udid', help='Dedicated iPhone 18 Pro simulator named Oddot-iOS-Dev72')
     parser.add_argument('out',type=Path,help='Fresh output directory')
     args=parser.parse_args()
     os.environ.setdefault('DEVELOPER_DIR','/Applications/Xcode.app/Contents/Developer')

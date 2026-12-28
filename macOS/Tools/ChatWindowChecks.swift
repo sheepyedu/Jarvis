@@ -114,7 +114,7 @@ import SwiftUI
     enum Check: Error { case failed(String) }
     static func run() async throws {
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
-        let app = JarvisStore(dataFolder: out.appendingPathComponent("data/desktop"))
+        let app = OddotStore(dataFolder: out.appendingPathComponent("data/desktop"))
         let memory = MemoryStore(folder: out.appendingPathComponent("data/memory"))
         app.account = WorkAccount(signedIn: true)
         app.english = false
@@ -129,7 +129,7 @@ import SwiftUI
         let w = NSWindow(
             contentRect: .init(x: 0, y: 0, width: 870, height: 680), styleMask: [.titled, .closable, .resizable],
             backing: .buffered, defer: false)
-        w.title = "Jarvis · Chat acceptance"
+        w.title = "Oddot · Chat acceptance"
         w.isReleasedWhenClosed = false
         let active = NSWorkspace.shared.frontmostApplication
         defer {
@@ -162,12 +162,12 @@ import SwiftUI
         let png = out.appendingPathComponent("Sample.png")
         let file = out.appendingPathComponent("Example.txt")
         try "fixture material".write(to: file, atomically: true, encoding: .utf8)
-        let test = JarvisStore(dataFolder: out.appendingPathComponent("isolated/desktop"))
+        let test = OddotStore(dataFolder: out.appendingPathComponent("isolated/desktop"))
         test.homeAccess = .selected
         for (engine, model, tier, body, reply) in [
-            (WorkAgent.codex, "gpt-6.2-astra", "priority", "JARVIS_CODEX_IMAGE", "IMAGE_RESULT"),
-            (.claude, "sonnet", "", "JARVIS_CLAUDE_IMAGE", "CLAUDE_RESULT"),
-            (.antigravity, "gemini-4-neon-medium", "", "JARVIS_AGY_IMAGE", "AGY_RESULT"),
+            (WorkAgent.codex, "gpt-6.2-astra", "priority", "ODDOT_CODEX_IMAGE", "IMAGE_RESULT"),
+            (.claude, "sonnet", "", "ODDOT_CLAUDE_IMAGE", "CLAUDE_RESULT"),
+            (.antigravity, "gemini-4-neon-medium", "", "ODDOT_AGY_IMAGE", "AGY_RESULT"),
         ] {
             test.openChat()
             test.chatInput.agent = engine
@@ -238,10 +238,10 @@ import SwiftUI
             try snapshot(w, out.appendingPathComponent(name + "-slash.png"))
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
                 try await click("chat.group.1")
-                try snapshot(w, out.appendingPathComponent(name + "-jarvis.png"))
+                try snapshot(w, out.appendingPathComponent(name + "-oddot.png"))
                 event(w, 48, "\t")
                 try await wait()
-                try check(value() == "/memory ", name + " Jarvis category selection")
+                try check(value() == "/memory ", name + " Oddot category selection")
                 view.setSelectedRange(.init(location: 0, length: view.string.utf16.count))
                 view.insertText("/", replacementRange: view.selectedRange())
                 try await wait(320)

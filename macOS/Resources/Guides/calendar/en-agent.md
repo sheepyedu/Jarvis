@@ -2,7 +2,7 @@
 
 - id · `calendar`
 - cwd · `~`
-- Source reference (optional) · `jarvis_connectors/mac/CALENDAR.md`
+- Source reference (optional) · `oddot_connectors/mac/CALENDAR.md`
 - Data · Read titles, times and locations from Apple Calendar.
 
 ## What to do
@@ -11,13 +11,13 @@
 
 2. In Calendar, find a recent event and note its date and calendar. Two different accounts can have calendars with the same name.
 
-3. In Jarvis, open Connectors → Calendar and click Allow Calendar. If access has already been granted, click Set up.
+3. In Oddot, open Connectors → Calendar and click Allow Calendar. If access has already been granted, click Set up.
 
-4. In the macOS Calendar prompt, choose Allow Full Access so Jarvis can read existing events.
+4. In the macOS Calendar prompt, choose Allow Full Access so Oddot can read existing events.
 
-5. In Jarvis, click Set up → Load choices and select calendars by account. Save your selection first to limit access. Using Sync now before saving a selection reads all visible calendars.
+5. In Oddot, click Set up → Load choices and select calendars by account. Save your selection first to limit access. Using Sync now before saving a selection reads all visible calendars.
 
-6. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+6. In Oddot, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Oddot may clear local copies of excluded items.
 
 ## CLI notes
 
@@ -25,31 +25,31 @@ Confirm the account is synced to Calendar on this Mac. Authorize access, then se
 
 ## Permissions
 
-In System Settings → Privacy & Security → Calendars, grant Jarvis Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.
+In System Settings → Privacy & Security → Calendars, grant Oddot Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.
 
-Grant access to `~/Applications/Jarvis.app`.
+Grant access to `~/Applications/Oddot.app`.
 
 The system grant includes writing. The connector only reads. First sync covers all visible calendars unless limited, defaulting to today plus 30 days on either side. Events do not prove attendance.
 
-Jarvis requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app.
+Oddot requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app.
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed Oddot app directly. No checkout or Python required. Copied commands in Oddot use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli calendar authorize
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli calendar probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli calendar list
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli calendar sync --include CALENDAR_ID
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli calendar authorize
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli calendar probe
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli calendar list
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli calendar sync --include CALENDAR_ID
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli calendar status
+"$HOME/Applications/Oddot.app/Contents/MacOS/Oddot" --connector --cli calendar status
 ```
 
 Check for full in probe, verify calendar IDs in list, then check cache for the last success and event count. For empty results, verify the account and dates.

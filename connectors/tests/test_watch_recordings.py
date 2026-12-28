@@ -6,7 +6,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from jarvis_connectors import just_press_record as jpr
+from oddot_connectors import just_press_record as jpr
 
 
 def _make_valid_m4a(path: Path) -> None:
@@ -23,9 +23,9 @@ def test_watch_sidecar_exact_timeline_and_savings(tmp_path):
     folder = tmp_path / "icloud" / "Recordings"
     day = folder / "2026-12-27"
     day.mkdir(parents=True)
-    home = tmp_path / "jarvis" / "just-press-record"
+    home = tmp_path / "oddot" / "just-press-record"
     home.mkdir(parents=True)
-    dreaming = tmp_path / "jarvis" / "dreaming"
+    dreaming = tmp_path / "oddot" / "dreaming"
     dreaming.mkdir(parents=True)
     (dreaming / "initial-v1.json").write_text(json.dumps({"status": "completed"}))
 
@@ -41,7 +41,7 @@ def test_watch_sidecar_exact_timeline_and_savings(tmp_path):
     t2_ms = t1_ms + 35 * 60 * 1000  # 14:35:00
     sidecar = {
         "version": 1,
-        "source": "jarvis-watch",
+        "source": "oddot-watch",
         "sessionId": "watch-sess-1",
         "clipIndex": 1,
         "audioFile": "14-00-00.m4a",
@@ -78,7 +78,7 @@ def test_watch_sidecar_exact_timeline_and_savings(tmp_path):
             "routeChangeCount": 0,
         },
     }
-    (day / "14-00-00.jarvis-audio.json").write_text(json.dumps(sidecar))
+    (day / "14-00-00.oddot-audio.json").write_text(json.dumps(sidecar))
 
     jpr.configure(folder=folder, home=home)
 
@@ -120,13 +120,13 @@ def test_watch_sidecar_exact_timeline_and_savings(tmp_path):
 
 
 def test_watch_sidecar_icloud_stub_waits_for_download(tmp_path):
-    """If .jarvis-audio.json is still an evicted .icloud stub, wait & request download instead of ignoring it."""
+    """If .oddot-audio.json is still an evicted .icloud stub, wait & request download instead of ignoring it."""
     folder = tmp_path / "icloud" / "Recordings"
     day = folder / "2026-12-27"
     day.mkdir(parents=True)
-    home = tmp_path / "jarvis" / "just-press-record"
+    home = tmp_path / "oddot" / "just-press-record"
     home.mkdir(parents=True)
-    dreaming = tmp_path / "jarvis" / "dreaming"
+    dreaming = tmp_path / "oddot" / "dreaming"
     dreaming.mkdir(parents=True)
     (dreaming / "initial-v1.json").write_text(json.dumps({"status": "completed"}))
 
@@ -135,7 +135,7 @@ def test_watch_sidecar_icloud_stub_waits_for_download(tmp_path):
     old = time.time() - 300
     os.utime(audio, (old, old))
     # Sidecar not yet downloaded — only `.icloud` stub present
-    (day / ".15-10-00.jarvis-audio.json.icloud").write_bytes(b"placeholder")
+    (day / ".15-10-00.oddot-audio.json.icloud").write_bytes(b"placeholder")
 
     jpr.configure(folder=folder, home=home)
     downloads = []
@@ -149,19 +149,19 @@ def test_watch_sidecar_icloud_stub_waits_for_download(tmp_path):
     state = jpr.sync(home=home, media=fake_media, listener=lambda *a, **k: ("quiet", []))
     assert state["waiting"] == 1
     assert state["files"] == 0
-    assert downloads == [day / "15-10-00.jarvis-audio.json"]
+    assert downloads == [day / "15-10-00.oddot-audio.json"]
 
 
-def test_jarvis_pulse_connector_module_end_to_end(tmp_path):
-    """Dedicated jarvis_pulse connector syncs Watch clips independently under jarvis-pulse/."""
-    from jarvis_connectors import jarvis_pulse as pulse
+def test_oddot_pulse_connector_module_end_to_end(tmp_path):
+    """Dedicated oddot_pulse connector syncs Watch clips independently under oddot-pulse/."""
+    from oddot_connectors import oddot_pulse as pulse
 
     folder = tmp_path / "icloud" / "Recordings"
     day = folder / "2026-12-27"
     day.mkdir(parents=True)
-    home = tmp_path / "jarvis" / "jarvis-pulse"
+    home = tmp_path / "oddot" / "oddot-pulse"
     home.mkdir(parents=True)
-    dreaming = tmp_path / "jarvis" / "dreaming"
+    dreaming = tmp_path / "oddot" / "dreaming"
     dreaming.mkdir(parents=True)
     (dreaming / "initial-v1.json").write_text(json.dumps({"status": "completed"}))
 
@@ -170,9 +170,9 @@ def test_jarvis_pulse_connector_module_end_to_end(tmp_path):
     now = time.time()
     os.utime(audio, (now - 12, now - 12))
     t0_ms = 1_798_365_628_000
-    (day / "18-00-28.jarvis-audio.json").write_text(json.dumps({
+    (day / "18-00-28.oddot-audio.json").write_text(json.dumps({
         "version": 1,
-        "source": "jarvis-pulse",
+        "source": "oddot-pulse",
         "sessionId": "pulse-e2e",
         "clipIndex": 1,
         "audioFile": "18-00-28.m4a",
@@ -203,4 +203,4 @@ def test_jarvis_pulse_connector_module_end_to_end(tmp_path):
     assert state["watch_kept_sec"] == 60.0
     md = list((home / "transcripts").glob("*.md"))
     assert len(md) == 1
-    assert "# Jarvis Pulse ·" in md[0].read_text()
+    assert "# Oddot Pulse ·" in md[0].read_text()

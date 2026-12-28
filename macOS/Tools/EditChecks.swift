@@ -7,7 +7,7 @@ enum EditChecks {
         let base = root.appendingPathComponent("edits-" + UUID().uuidString)
         let folder = base.appendingPathComponent("memory")
         let desktop = base.appendingPathComponent("desktop")
-        let app = JarvisStore(dataFolder: desktop)
+        let app = OddotStore(dataFolder: desktop)
         let store = MemoryStore(folder: folder)
         let reader = MemoryTools(root: base, includePrivate: true, sources: [])
         defer { try? FileManager.default.removeItem(at: base) }
@@ -156,7 +156,7 @@ enum EditChecks {
                 "id": todoID, "expectedRevision": done["revision"]!, "done": false,
                 "text": "检查数量", "priority": false, "due": "",
             ])
-        let saved = JarvisStore(dataFolder: desktop).desk.todos[0]
+        let saved = OddotStore(dataFolder: desktop).desk.todos[0]
         precondition(saved.finished == nil && saved.due == nil && saved.text == "检查数量" && !saved.priority)
         precondition(AssistantEdits.revision(saved) == reopened["revision"] as? String && saved.proofs?.count == 2)
         precondition(app.desk.notes["1234"] == "保留用户原来的笔记" && app.desk.tracking?.policy == tracking.policy)
@@ -174,7 +174,7 @@ enum EditChecks {
         let deskFile = desktop.appendingPathComponent("desk-v1.json")
         try bad.write(to: deskFile, options: .atomic)
         try checkFailure(.stale, "todo_create", ["text": "不可覆盖外部变更"])
-        let corruptApp = JarvisStore(dataFolder: desktop)
+        let corruptApp = OddotStore(dataFolder: desktop)
         for (tool, input) in [("memory_create", person), ("todo_create", task)] {
             do {
                 _ = try AssistantEdits.apply(name: tool, args: input, app: corruptApp, memories: corruptStore)
@@ -193,7 +193,7 @@ enum EditChecks {
     private static func archiveChecks(root: URL) throws {
         typealias Input = [String: Any]
         let folder = root.appendingPathComponent("memory")
-        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
         let store = MemoryStore(folder: folder)
         let reader = MemoryTools(root: root, includePrivate: true, sources: [])
         let restricted = MemoryTools(root: root, includePrivate: false, sources: [])

@@ -11,12 +11,12 @@ os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Develop
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="JarvisSync-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="OddotSync-") as tmp:
         target = Path(tmp)
-        for source in (ROOT / "Jarvis").glob("*.swift"):
+        for source in (ROOT / "Oddot").glob("*.swift"):
             text = source.read_text()
-            if source.name == "JarvisApp.swift":
-                text = text[: text.index("@main struct JarvisDesktop")] + text[text.index("private struct DesktopUI") :]
+            if source.name == "OddotApp.swift":
+                text = text[: text.index("@main struct OddotDesktop")] + text[text.index("private struct DesktopUI") :]
             (target / source.name).write_text(text)
         (target / "DreamSyncChecks.swift").write_text((ROOT / "Tools/DreamSyncChecks.swift").read_text())
         binary = target / "sync-check"

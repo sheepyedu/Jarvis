@@ -10,8 +10,8 @@ import SwiftUI
         "app.notion.com","www.notion.com","notion.so","www.notion.so","developers.notion.com",
         "open.feishu.cn","marketplace.zoom.us","support.zoom.com","meeting.tencent.com","x.com",
         "help.x.com","developer.chrome.com","mail.qq.com","email.163.com","help.mail.126.com"]
-    static let sources: Set<String> = ["feishu","notion","gmail","calendar","github","jarvis-pulse","just-press-record","whatsapp",
-        "messages","browser","x","zoom","tencent-meeting","usage","codex","claude","antigravity","orca","imap","eml","jarvis"]
+    static let sources: Set<String> = ["feishu","notion","gmail","calendar","github","oddot-pulse","just-press-record","whatsapp",
+        "messages","browser","x","zoom","tencent-meeting","usage","codex","claude","antigravity","orca","imap","eml","oddot"]
     static var errors = [String]()
     static func check(_ ok:Bool,_ explanation:String) {
         if !ok { errors.append(explanation); print("FAIL",explanation);fflush(stdout) }
@@ -68,7 +68,7 @@ import SwiftUI
             "zoom/local":(["录制","目录","Zoom"],["recording","folder","zoom"]),
             "zoom/cloud":(["云端","Client ID"],["cloud","client id"]),
             "tencent-meeting/directory":(["目录","文件夹"],["folder","location"]),
-            "jarvis-pulse/recordings":(["目录","待办","文件数量","片段"],["folder","to-do","clip","count"]),
+            "oddot-pulse/recordings":(["目录","待办","文件数量","片段"],["folder","to-do","clip","count"]),
             "just-press-record/recordings":(["目录","文件数量"],["folder","count"]),
             "eml/import":(["导入 EML"],["import eml"]),
             "eml/reread":(["按需同步","重读","再次读取","定时同步","同一"],["import result","reread","same file","sync"]),
@@ -82,8 +82,8 @@ import SwiftUI
             "claude/index":(["同步"],["sync"]),
             "antigravity/schedule":(["同步","间隔"],["sync","interval"]),
             "orca/connect":(["连接 Orca"],["connect orca"]),
-            "jarvis/permissions":(["权限","系统设置"],["permission","system settings"]),
-            "jarvis/background":(["后台同步"],["background sync"])
+            "oddot/permissions":(["权限","系统设置"],["permission","system settings"]),
+            "oddot/background":(["后台同步"],["background sync"])
         ]
         guard let list=terms[id] else {return true}
         return (english ? list.1 : list.0).contains {step.localizedCaseInsensitiveContains($0)}
@@ -112,22 +112,24 @@ import SwiftUI
     }
 
     static func main() async throws {
-        guard let dir=ProcessInfo.processInfo.environment["JARVIS_SYNTHETIC_FIXTURE"],
+        guard let dir=ProcessInfo.processInfo.environment["ODDOT_SYNTHETIC_FIXTURE"],
               let base=Bundle.main.resourceURL?.resolvingSymlinksInPath(), CommandLine.arguments.count==2 else {exit(64)}
         let temp=URL(fileURLWithPath:dir,isDirectory:true).resolvingSymlinksInPath()
-        precondition(temp.lastPathComponent.hasPrefix("JarvisGuideWalkthrough.") && base.path.hasPrefix(temp.path+"/"))
+        precondition(temp.lastPathComponent.hasPrefix("OddotGuideWalkthrough.") && base.path.hasPrefix(temp.path+"/"))
         let home=FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath()
         precondition(home.path == temp.appendingPathComponent("home").path)
         let out=URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
         let _ = NSApplication.shared
-        let app=JarvisStore(dataFolder:home.appendingPathComponent("test"))
+        let app=OddotStore(dataFolder:home.appendingPathComponent("test"))
         let window=NSWindow(contentRect:NSRect(x:0,y:0,width:708,height:680),styleMask:.borderless,backing:.buffered,defer:false)
         window.isReleasedWhenClosed=false
         window.appearance=NSAppearance(named:.aqua)
         let fm=FileManager.default
         let docs=base.appendingPathComponent("Guides")
         let folderIDs=try fm.contentsOfDirectory(at:docs,includingPropertiesForKeys:nil,options:.skipsHiddenFiles).map(\.lastPathComponent)
-        check(Set(folderIDs)==sources,"Expected the 20 built-in guides")
+        // Remote Codex is a text-only SSH guide, without an illustrated walkthrough.
+        let allSources = sources.union(["codex-remote"])
+        check(Set(folderIDs)==allSources,"Missing or unexpected built-in guide")
         check(Set(ConnectorWalkthrough.figures.keys)==sources,"Missing or unknown guide registrations")
         check(Set(ConnectorGuideLinks.sites.keys).union(ConnectorGuideLinks.clients.keys)==sources,
               "Every guide should declare a trusted site, settings panel, or optional local application")
@@ -203,8 +205,9 @@ import SwiftUI
             _=try await measure(ConnectorGuide(text:text,raw:false,source:"apple-notes"),"apple-notes-"+lang)
         }
         print("PASS Notes guides, 96 synthetic mouse moves, invariant fitting size and reused artwork")
-        for id in sources.sorted() {
-            guard let table=ConnectorWalkthrough.figures[id], !table.isEmpty else {check(false,id+" lacks figures");continue}
+        for id in allSources.sorted() {
+            let table = ConnectorWalkthrough.figures[id] ?? [:]
+            check(!table.isEmpty || id == "codex-remote", id+" lacks figures")
             var baseline = Set<Int>()
             for english in [false,true] {
                 app.english=english
@@ -216,7 +219,9 @@ import SwiftUI
                 let steps=instructions(human,english:english,source:key)
                 if english {check(Set(steps.keys)==baseline,key+" bilingual step count differs")} else {baseline=Set(steps.keys)}
                 let parts=ConnectorWalkthrough.parts(human,source:id)
-                check(parts.filter(\.entry).count==1 && parts.first?.entry==true,key+" links should have one entry")
+                if id != "codex-remote" {
+                    check(parts.filter(\.entry).count==1 && parts.first?.entry==true,key+" links should have one entry")
+                }
                 let section=parts.firstIndex(where:{$0.value.hasPrefix("## ")})
                 let next=section.flatMap{ index in parts.indices.first(where:{ $0>index && parts[$0].value.hasPrefix("## ") }) }
                 var covered=Set<Int>()
@@ -264,7 +269,7 @@ import SwiftUI
         let allFiles=FileManager.default.enumerator(atPath:base.appendingPathComponent("GuideImages").path)?.allObjects as? [String] ?? []
         let unused=Set(allFiles.filter{$0.hasSuffix(".png")}.map{String($0.dropLast(4))}).subtracting(decoded)
         if !unused.isEmpty {print("INFO artwork without registration",unused.sorted().joined(separator:", "))}
-        check(renders==40 && agentCount==40,"Expected 40 human and 40 Agent views")
+        check(renders==2*allSources.count && agentCount==renders,"Each guide needs both human and Agent views in both languages")
         if !errors.isEmpty {print("FAIL",errors.count,"walkthrough checks");exit(1)}
         print("PASS",renders,"user views,",agentCount,"Agent views,",embedded,"step attachments,",decoded.count,"valid NSImages")
     }
