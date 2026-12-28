@@ -168,7 +168,8 @@ struct ProfileMigration {
         let prefix: String
         if file.lastPathComponent == ".git" {
             prefix = "gitdir: "
-        } else if path.contains("/.git/worktrees/") && ["gitdir", "commondir"].contains(file.lastPathComponent) {
+        } else if ["gitdir", "commondir"].contains(file.lastPathComponent),
+                  path.split(separator: "/").dropLast(2).last == "worktrees" {
             prefix = ""
         } else { return }
         let old = prefix + source.appendingPathComponent("Workspace").path + "/"
@@ -188,12 +189,13 @@ struct ProfileMigration {
         let workspace = root + "/Workspace/"
         let resolved = URL(fileURLWithPath: link, relativeTo: from.deletingLastPathComponent())
             .resolvingSymlinksInPath().standardizedFileURL.path
+        let depth = path.split(separator: "/").count - 2
+        if resolved == root + "/Workspace" { return String(repeating: "../", count: depth) + "." }
         guard resolved.hasPrefix(workspace) else {
             guard resolved != root, !resolved.hasPrefix(root + "/") else { throw Issue.unsafe }
             return nil
         }
         if !link.hasPrefix("/"), !link.split(separator: "/").contains("..") { return link }
-        let depth = path.split(separator: "/").count - 2
         return String(repeating: "../", count: depth) + resolved.dropFirst(workspace.count)
     }
 
@@ -268,7 +270,11 @@ struct ProfileMigration {
                 }
                 guard let stamp = try Stamp(url) else { throw Issue.changed }
                 if dataSource && !stamp.directory {
-                    let recording = RecordingSync.isRecordingSource(Self.sourceID(root)) &&
+                    let isAudio = RecordingSync.isRecordingSource(Self.sourceID(root))
+                    // Settings and recording grants are not imported. A stale
+                    // stop flag would silently block the next confirmed binding.
+                    if isAudio && (name == "disabled" || name == "paused") { continue }
+                    let recording = isAudio &&
                         ((prefix == root + "/transcripts" && url.pathExtension == "md") ||
                          (prefix == root + "/originals" &&
                             (["m4a", "wav", "aif", "aiff", "caf", "mp3"].contains(url.pathExtension.lowercased()) ||
@@ -336,8 +342,14 @@ private extension ProfileMigration {
         let desk = home.appendingPathComponent("desk-v1.json")
         if try Stamp(desk) != nil {
             let before = try read(PersonalDesk.self, at: desk)
-            if before.dispatchReceipts != nil || before.tracking != nil {
+            if before.dispatchReceipts != nil || before.tracking != nil || before.chats.contains(where: { $0.peerGroup != nil }) {
                 try edit(at: desk, as: Object.self) { value in
+                    // A peerGroup is an active grant. Home and Work rejoin it
+                    // when reopened. Historical sender stamps remain intact.
+                    if var chats = value["chats"] as? [Object] {
+                        for i in chats.indices { chats[i].removeValue(forKey: "peerGroup") }
+                        value["chats"] = chats
+                    }
                     if var tracking = value["tracking"] as? Object {
                         // Processed/rejected task IDs are history. Source selection is a preference.
                         tracking["policy"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(TrackingPolicy()))
@@ -353,7 +365,7 @@ private extension ProfileMigration {
                 }
             }
             let after = try read(PersonalDesk.self, at: desk)
-            guard before.chats.map(\.id) == after.chats.map(\.id),
+            guard before.chats.map(\.id) == after.chats.map(\.id), after.chats.allSatisfy({ $0.peerGroup == nil }),
                   before.todos == after.todos, before.notes == after.notes, before.taskPairs == after.taskPairs,
                   before.tracking?.processed == after.tracking?.processed,
                   before.tracking?.removed == after.tracking?.removed,
@@ -372,6 +384,7 @@ private extension ProfileMigration {
         let index = history.appendingPathComponent("index.json")
         try edit(at: index, as: [Object].self) { rows in
             for i in rows.indices {
+                if rows[i].removeValue(forKey: "peerGroup") != nil { rows[i]["groupIndexed"] = true }
                 if let flag = rows[i].removeValue(forKey: "from" + Self.previousName) {
                     rows[i]["fromOddot"] = flag
                 }
@@ -392,6 +405,7 @@ private extension ProfileMigration {
                     // don't reuse hidden model context or a previous execution grant.
                     if var turn = snapshot["current"] as? Object {
                         turn.removeValue(forKey: "grant")
+                        turn.removeValue(forKey: "peerGroup")
                         turn["context"] = [String]()
                         snapshot["current"] = turn
                     }
@@ -467,11 +481,16 @@ private extension ProfileMigration {
                 }
             }
         }
-        // A cached receipt can look connected even without a token. Never let
-        // the default timer read a migrated source before the user opts in.
+        // Use the same metadata-only projection as the live hub. A successful
+        // cached cloud account can be active without a credential reference.
         var paused = [String: ConnectorTiming]()
-        for item in ConnectorBridge.inspect(root: stage, credential: { _ in false }) where item.connected {
+        for item in ConnectorBridge.inspect(root: stage) where item.connected {
             paused[item.id] = ConnectorTiming(enabled: false)
+        }
+        // Downloadable sources are hidden until their definition is installed.
+        // A restored receipt alone must not grant the installer file access.
+        for source in ExtraSource.downloads where source.receipt(stage) != nil {
+            paused[source.id] = ConnectorTiming(enabled: false)
         }
         if !paused.isEmpty { try ConnectorTiming.save(paused, root: stage) }
     }

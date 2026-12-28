@@ -38,11 +38,14 @@ import SQLite3
         let work = WorkSession()
         work.address = id
         work.folder = project
+        let group = WorkPeerGroup(name: "Prior group", runtimeID: "team:" + UUID().uuidString, owner: id)
+        work.peerGroup = group
         work.lines = [WorkLine(mine: true, text: note), WorkLine(mine: false, text: "response")]
         work.output = ["saved output"]
         let prompt = Entry(user: true, text: note)
-        let chat = ChatLog(entries: [prompt, Entry(user: false, text: "done", workReceipts: [id])],
-                           customTitle: note, pinnedAt: Date())
+        let stamp = WorkPeerStamp(sender: id, provider: work.agent, title: note, group: group.id)
+        let chat = ChatLog(entries: [prompt, Entry(user: false, text: "done", workReceipts: [id], peer: stamp)],
+                           peerGroup: group, customTitle: note, pinnedAt: Date())
         let receipt = WorkLaunch(id: id, parent: UUID(), chat: chat.id, profile: WorkLaunch.profileID(home),
             question: prompt.id, round: 1, request: nil, signature: "receipt", provider: work.agent.rawValue,
             directory: project, level: WorkAccess.restricted.rawValue, text: note, finished: Date(),
@@ -80,7 +83,7 @@ import SQLite3
         try put(json.encode(report), home.appendingPathComponent("briefings-v1/2026-12-01-day.json"))
         let index = home.appendingPathComponent("work-history-v1")
         let record = WorkRecent(id: id, title: note, agent: work.agent, folder: project,
-                                cli: true, time: Date(), archived: false, fromOddot: true)
+                                cli: true, time: Date(), archived: false, peerGroup: group, fromOddot: true)
         let oldIndex = String(decoding: try json.encode([record]), as: UTF8.self)
             .replacingOccurrences(of: "\"fromOddot\"", with: "\"from" + old + "\"")
         try put(Data(oldIndex.utf8), index.appendingPathComponent("index.json"))
@@ -128,6 +131,7 @@ import SQLite3
             precondition(files[id + "/originals/clip.oddot-audio.json"] == Data("{}".utf8))
             precondition(files[id + "/transcripts/clip.md"] == Data(note.utf8))
             precondition(files[id + "/settings.json"] == nil)
+            precondition(files[id + "/disabled"] == nil && files[id + "/paused"] == nil)
             let archive = next.appendingPathComponent(id + "/originals/clip.m4a")
             let db = next.appendingPathComponent(id + "/events.sqlite3")
             precondition(ConnectorBridge.rows(db, "SELECT archive, source, done FROM recordings") == [[archive.path, "iCloud/clip.m4a", "0"]])
@@ -149,6 +153,7 @@ import SQLite3
         precondition(TimelineEvent.source(old.lowercased(), false) == "奇异点")
         precondition(TrackingPolicy.name(old.lowercased(), true) == "Oddot chat")
         precondition(app.desk.chats.first?.entries.first?.text == note && app.desk.chats.first?.pinnedAt != nil)
+        precondition(app.desk.chats.first?.peerGroup == nil && app.desk.chats.first?.entries.last?.peer == stamp)
         precondition(app.memoryChat.entries(.memory).last?.text == "done")
         let planner = TodoPlanner(home: newHome)
         precondition(planner.jobs.count == 1 && !planner.jobs[0].enabled && !planner.jobs[0].running)
@@ -168,6 +173,7 @@ import SQLite3
                             from: files["desktop/work-history-v1/" + id.uuidString + ".json"]!)
         let live = WorkSession()
         try live.resumeUpdate(saved)
+        precondition(savedIndex[0].peerGroup == nil && live.peerGroup == nil && live.links.isEmpty)
         precondition(live.address == id && live.folder?.path == newProject.path && !live.active)
         precondition(live.lines.first?.text == note && live.output == ["saved output"])
         app.desk.notes["new"] = "post-upgrade"
@@ -190,6 +196,9 @@ import SQLite3
         let admin = "main/.git/worktrees/feature"
         try put(Data(("gitdir: " + source.path + "/" + admin + "\n").utf8), source.appendingPathComponent(checkout))
         try put(Data((source.path + "/" + checkout + "\n").utf8), source.appendingPathComponent(admin + "/gitdir"))
+        let bare = "project.git/worktrees/second/gitdir"
+        try put(Data((source.path + "/second/.git\n").utf8), source.appendingPathComponent(bare))
+        try fm.createSymbolicLink(atPath: source.appendingPathComponent("feature #1/root").path, withDestinationPath: "..")
         let originals = try snapshot(input.source)
         try input.run()
         let index = input.destination.appendingPathComponent(work + "index.json")
@@ -199,6 +208,10 @@ import SQLite3
         let linked = try String(contentsOf: target.appendingPathComponent(checkout), encoding: .utf8)
         let back = try String(contentsOf: target.appendingPathComponent(admin + "/gitdir"), encoding: .utf8)
         precondition(linked == "gitdir: " + target.path + "/" + admin + "\n" && back == target.path + "/" + checkout + "\n")
+        let reverse = try String(contentsOf: target.appendingPathComponent(bare), encoding: .utf8)
+        precondition(reverse == target.path + "/second/.git\n")
+        precondition(target.appendingPathComponent("feature #1/root").resolvingSymlinksInPath().path
+            == target.resolvingSymlinksInPath().path)
         let after = try snapshot(input.source)
         precondition(originals == after)
     }
@@ -213,8 +226,30 @@ import SQLite3
         let binding = LocalConnector(id: "local-localdata", name: "Local", scope: "file", guide: note, agent: note,
                                      sourcePath: input.source.appendingPathComponent(file).path, synced: .distantPast, count: 1)
         try binding.save(root: input.source, adding: true)
+        let providers = ["gmail", "imap", "notion", "zoom", "calendar", "eml"]
+        let cache = input.source.appendingPathComponent("connectors/records.sqlite3")
+        try put(Data(), cache)
+        var db: OpaquePointer?
+        precondition(sqlite3_open(cache.path, &db) == SQLITE_OK)
+        precondition(sqlite3_exec(db, "CREATE TABLE state(source TEXT, last_ok INTEGER, last_error TEXT)", nil, nil, nil) == SQLITE_OK)
+        for id in providers {
+            let row = "INSERT INTO state VALUES ('\(id):default', 1700000000, NULL)"
+            precondition(sqlite3_exec(db, row, nil, nil, nil) == SQLITE_OK)
+        }
+        sqlite3_close(db)
+        let market = ExtraSource.info("wechat-export")!
+        let receipt = ExtraSource.Receipt(scope: parent.appendingPathComponent("export.json").path, count: 1, date: .distantPast)
+        try put(JSONEncoder().encode(receipt), market.file(input.source, "receipt.json"))
+        try put(Data(), market.file(input.source, "snapshot.sqlite3"))
         try input.run()
-        let items = ConnectorBridge.inspect(root: input.destination, credential: { _ in false })
+        let items = ConnectorBridge.inspect(root: input.destination)
+        for id in providers {
+            let cached = items.first(where: { $0.id == id })!
+            precondition(cached.connected && !cached.selected && !cached.dreamEnabled && !cached.timed)
+        }
+        let rules = try ConnectorTiming.load(input.destination)
+        precondition(market.receipt(input.destination)?.count == 1 && !market.installed(input.destination))
+        precondition(rules[market.id]?.enabled == false && rules[market.id]?.minutes == nil)
         let item = items.first(where: { $0.id == binding.id })!
         precondition(!item.selected && !item.appRefreshDue(Date(), previous: nil))
         let rows = try item.local!.records(at: input.destination.appendingPathComponent(file))
@@ -263,6 +298,8 @@ import SQLite3
         try put(Data("{}".utf8), root.appendingPathComponent("originals/clip." + old.lowercased() + "-audio.json"))
         try put(Data(note.utf8), root.appendingPathComponent("transcripts/clip.md"))
         try put(Data("{}".utf8), root.appendingPathComponent("settings.json"))
+        try put(Data(), root.appendingPathComponent("disabled"))
+        try put(Data(), root.appendingPathComponent("paused"))
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
         precondition(sqlite3_open(root.appendingPathComponent("events.sqlite3").path, &db) == SQLITE_OK)
