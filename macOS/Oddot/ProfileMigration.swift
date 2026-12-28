@@ -8,6 +8,7 @@ struct ProfileMigration {
     static let previousName = "Jarvis"
     private static let previousID = previousName.lowercased()
     private static let marker = ".profile-import-v1"
+    private static let omittedLinks = "Workspace-links-skipped.json"
     private static let fm = FileManager.default
     private typealias Object = [String: Any]
 
@@ -60,6 +61,11 @@ struct ProfileMigration {
                 alert.informativeText = t(
                     "旧版资料保留在原处。请核对记忆、聊天和工作记录。偏好和侧边栏使用新版默认设置。请重新确认整理范围、授权连接器、配对设备，并按需启用定时任务。",
                     "The original files are unchanged. Check your memories, chats and Work history. Preferences and the sidebar use new defaults. Review Dreaming access, reauthorize connectors, pair devices and enable schedules as needed.")
+                if fm.fileExists(atPath: migration.destination.appendingPathComponent(omittedLinks).path) {
+                    alert.informativeText += "\n\n" + t(
+                        "工作区的外部链接已跳过。请查看新版资料目录中的 Workspace-links-skipped.json，并按需重建虚拟环境或链接。",
+                        "External workspace links were skipped. See Workspace-links-skipped.json in the new profile and recreate virtual environments or links as needed.")
+                }
                 alert.addButton(withTitle: t("继续", "Continue"))
                 alert.runModal()
             }
@@ -117,6 +123,7 @@ struct ProfileMigration {
             .appendingPathComponent(".oddot-import-" + UUID().uuidString, isDirectory: true)
         guard mkdir(stage.path, 0o700) == 0 else { throw POSIXError(.EIO) }
         defer { try? fm.removeItem(at: stage) }
+        var omitted = [String]()
         for path in before.keys.sorted() {
             let from = source.appendingPathComponent(path)
             let target = stage.appendingPathComponent(mapped(path))
@@ -124,19 +131,22 @@ struct ProfileMigration {
             if original.directory {
                 guard mkdir(target.path, 0o700) == 0 else { throw Issue.unsafe }
             } else if original.link {
-                // A developer workspace can contain relative links (e.g. node_modules).
-                // Recreate the link itself, never walk through it or alias the old profile.
-                let link = try fm.destinationOfSymbolicLink(atPath: from.path)
-                let workspace = source.appendingPathComponent("Workspace").resolvingSymlinksInPath().path
-                let resolved = from.deletingLastPathComponent().appendingPathComponent(link)
-                    .resolvingSymlinksInPath().standardizedFileURL.path
-                guard !link.hasPrefix("/"), resolved.hasPrefix(workspace + "/") else { throw Issue.unsafe }
-                try fm.createSymbolicLink(atPath: target.path, withDestinationPath: link)
+                if let link = try workspaceLink(from, path: path) {
+                    try fm.createSymbolicLink(atPath: target.path, withDestinationPath: link)
+                } else {
+                    omitted.append(path)
+                }
             } else {
                 try fm.copyItem(at: from, to: target)
                 guard let copy = try Stamp(target), copy.regular, original.size == copy.size,
                       fm.contentsEqual(atPath: from.path, andPath: target.path) else { throw Issue.changed }
+                if path.hasPrefix("Workspace/"), copy.size < 16_384 {
+                    try migrateGitPointer(target, path: path)
+                }
             }
+        }
+        if !omitted.isEmpty {
+            try JSONEncoder().encode(omitted).write(to: stage.appendingPathComponent(Self.omittedLinks), options: .withoutOverwriting)
         }
         let home = stage.appendingPathComponent("desktop")
         // Complete a crash-interrupted memory/desk/history change only in the clone.
@@ -150,6 +160,41 @@ struct ProfileMigration {
         if rmdir(destination.path) != 0 && errno != ENOENT { throw Issue.conflict }
         guard renamex_np(stage.path, destination.path, UInt32(RENAME_EXCL)) == 0 else { throw Issue.conflict }
         return true
+    }
+
+    // Both halves of a Git linked worktree store absolute pointers. Updating
+    // just the checkout would let Git prune or modify the old profile's index.
+    private func migrateGitPointer(_ file: URL, path: String) throws {
+        let prefix: String
+        if file.lastPathComponent == ".git" {
+            prefix = "gitdir: "
+        } else if path.contains("/.git/worktrees/") && ["gitdir", "commondir"].contains(file.lastPathComponent) {
+            prefix = ""
+        } else { return }
+        let old = prefix + source.appendingPathComponent("Workspace").path + "/"
+        let data = try Data(contentsOf: file)
+        guard let pointer = String(data: data, encoding: .utf8), pointer.hasPrefix(old) else { return }
+        let rest = pointer.dropFirst(old.count)
+        guard !rest.split(separator: "/").contains(".."), !rest.dropLast().contains("\n") else { throw Issue.unsafe }
+        let new = prefix + destination.appendingPathComponent("Workspace").path + "/" + rest
+        try Data(new.utf8).write(to: file, options: .atomic)
+    }
+
+    // Never copy a link target. Rebase internal absolute links and keep external
+    // runtimes (e.g. .venv/bin/python) out of the clone without blocking startup.
+    private func workspaceLink(_ from: URL, path: String) throws -> String? {
+        let link = try Self.fm.destinationOfSymbolicLink(atPath: from.path)
+        let root = source.resolvingSymlinksInPath().path
+        let workspace = root + "/Workspace/"
+        let resolved = URL(fileURLWithPath: link, relativeTo: from.deletingLastPathComponent())
+            .resolvingSymlinksInPath().standardizedFileURL.path
+        guard resolved.hasPrefix(workspace) else {
+            guard resolved != root, !resolved.hasPrefix(root + "/") else { throw Issue.unsafe }
+            return nil
+        }
+        if !link.hasPrefix("/"), !link.split(separator: "/").contains("..") { return link }
+        let depth = path.split(separator: "/").count - 2
+        return String(repeating: "../", count: depth) + resolved.dropFirst(workspace.count)
     }
 
     private struct Stamp: Equatable {
@@ -181,7 +226,13 @@ struct ProfileMigration {
 
     private func mapped(_ path: String) -> String {
         let parts = path.split(separator: "/", maxSplits: 1)
-        return ([Self.sourceID(String(parts[0]))] + parts.dropFirst().map(String.init)).joined(separator: "/")
+        let root = Self.sourceID(String(parts[0]))
+        let result = ([root] + parts.dropFirst().map(String.init)).joined(separator: "/")
+        let suffix = "." + Self.previousID + "-audio.json"
+        if RecordingSync.isRecordingSource(root), result.hasPrefix(root + "/originals/"), result.hasSuffix(suffix) {
+            return result.dropLast(suffix.count) + ".oddot-audio.json"
+        }
+        return result
     }
 
     /// Keep local history and the data files of known sources. A new install
@@ -201,6 +252,12 @@ struct ProfileMigration {
                     if ["desktop/runtime-v1", "desktop/work-handoffs", "desktop/assistant-turns",
                         "desktop/packages"].contains(path) || path.hasPrefix("desktop/update-") { continue }
                 case "memory", "Workspace", "Transcripts": break
+                case "runtime-v1":
+                    let boardFile = prefix == root && ["runtime.sqlite3", "runtime.sqlite3-wal",
+                        "runtime.sqlite3-journal", "attachments"].contains(name)
+                    let upload = prefix == "runtime-v1/attachments" &&
+                        name.range(of: #"^[0-9a-f]{64}\z"#, options: .regularExpression) != nil
+                    if path != root && !boardFile && !upload { continue }
                 case "dreaming":
                     if ["dreaming/tickets", "dreaming/setup-v1.json", "dreaming/paused"].contains(path) { continue }
                 case "remote": if path != root && path != "remote/hosts-v1.json" { continue }
@@ -211,7 +268,12 @@ struct ProfileMigration {
                 }
                 guard let stamp = try Stamp(url) else { throw Issue.changed }
                 if dataSource && !stamp.directory {
-                    guard name.range(of: #"\.(sqlite3?|db)(-wal|-journal)?$"#, options: .regularExpression) != nil ||
+                    let recording = RecordingSync.isRecordingSource(Self.sourceID(root)) &&
+                        ((prefix == root + "/transcripts" && url.pathExtension == "md") ||
+                         (prefix == root + "/originals" &&
+                            (["m4a", "wav", "aif", "aiff", "caf", "mp3"].contains(url.pathExtension.lowercased()) ||
+                             name.hasSuffix("." + Self.previousID + "-audio.json"))))
+                    guard recording || name.range(of: #"\.(sqlite3?|db)(-wal|-journal)?$"#, options: .regularExpression) != nil ||
                           ["paused", "disabled", "receipt.json", "status.json"].contains(name) else { continue }
                 }
                 if name.hasSuffix(".sqlite3-shm") && root != "Workspace" { continue }
@@ -264,6 +326,10 @@ private extension ProfileMigration {
     }
 
     func migrateDocuments(in stage: URL) throws {
+        try migrateBoards(in: stage)
+        for id in [RecordingSync.id, Self.previousID + "-pulse"] {
+            try migrateRecordings(id, in: stage)
+        }
         let home = stage.appendingPathComponent("desktop")
         let origin = WorkLaunch.profileID(source.appendingPathComponent("desktop"))
         let current = WorkLaunch.profileID(destination.appendingPathComponent("desktop"))
@@ -314,6 +380,9 @@ private extension ProfileMigration {
         }
         if try Stamp(history) != nil {
             var sessions = Set<UUID>()
+            let existing = try Stamp(index) == nil ? [] : try read([WorkRecent].self, at: index)
+            let indexed = Set(existing.map(\.id))
+            var recovered = [WorkRecent]()
             for path in try Self.fm.contentsOfDirectory(at: history, includingPropertiesForKeys: nil)
                 where path.pathExtension == "json" && path.lastPathComponent != "index.json" {
                 guard let id = UUID(uuidString: path.deletingPathExtension().lastPathComponent) else { continue }
@@ -329,12 +398,32 @@ private extension ProfileMigration {
                 }
                 let saved = try read(WorkSession.UpdateSnapshot.self, at: path)
                 guard saved.current.address == id, sessions.insert(id).inserted else { throw Issue.invalidData }
+                // WorkHistory commits a transcript before updating its index. If
+                // interrupted between those writes the transcript is still valid.
+                if !indexed.contains(id) {
+                    guard let agent = WorkAgent(rawValue: saved.provider), saved.others.isEmpty,
+                          saved.tabs == nil, saved.folder?.isFileURL != false else { throw Issue.invalidData }
+                    let first = saved.current.lines.first(where: { $0.mine })
+                    let label = (saved.displayName?.isEmpty == false ? saved.displayName : nil)
+                        ?? first?.text.components(separatedBy: "\n").first ?? saved.folder?.lastPathComponent ?? agent.title
+                    let time = saved.current.lines.last?.sentAt ?? .distantPast
+                    recovered.append(WorkRecent(id: id, title: String(label.prefix(80)), agent: agent, folder: saved.folder,
+                        cli: saved.cli, time: time, peerGroup: saved.current.peerGroup, groupIndexed: true,
+                        fromOddot: saved.current.lines.first?.origin?.id == id ? true : nil))
+                }
             }
-            if try Stamp(index) != nil {
-                let items = try read([WorkRecent].self, at: index)
-                guard Set(items.map(\.id)).count == items.count,
-                      items.allSatisfy({ $0.desktop != nil || sessions.contains($0.id) }) else { throw Issue.invalidData }
-            } else if !sessions.isEmpty { throw Issue.invalidData }
+            guard indexed.count == existing.count,
+                  existing.allSatisfy({ $0.desktop != nil || sessions.contains($0.id) }) else { throw Issue.invalidData }
+            if !recovered.isEmpty {
+                let data = try JSONEncoder().encode(recovered.sorted { $0.time > $1.time })
+                if try Stamp(index) == nil {
+                    try data.write(to: index, options: .withoutOverwriting)
+                } else {
+                    guard let rows = try JSONSerialization.jsonObject(with: data) as? [Object] else { throw Issue.invalidData }
+                    try edit(at: index, as: [Object].self) { $0.insert(contentsOf: rows, at: 0) }
+                }
+                _ = try read([WorkRecent].self, at: index)
+            }
         }
 
         // A schedule must be enabled again explicitly after changed permissions.
@@ -378,6 +467,13 @@ private extension ProfileMigration {
                 }
             }
         }
+        // A cached receipt can look connected even without a token. Never let
+        // the default timer read a migrated source before the user opts in.
+        var paused = [String: ConnectorTiming]()
+        for item in ConnectorBridge.inspect(root: stage, credential: { _ in false }) where item.connected {
+            paused[item.id] = ConnectorTiming(enabled: false)
+        }
+        if !paused.isEmpty { try ConnectorTiming.save(paused, root: stage) }
     }
 
     @MainActor func validate(_ home: URL) throws {

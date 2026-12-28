@@ -11,7 +11,10 @@ struct RecordingFolder: Equatable, Sendable {
         let path:String
         switch id {
         case "just-press-record": path="Library/Mobile Documents/iCloud~com~openplanetsoftware~just-press-record/Documents"
-        case "oddot-pulse": path="Library/Mobile Documents/iCloud~com~oddot~pulse/Documents/Recordings"
+        case "oddot-pulse":
+            let watch = home.appendingPathComponent("Library/Application Support/Oddot/watch")
+            return WatchSyncConfig.load(from: watch, fileManager: .default).documentsURL(homeURL: home)
+                .appendingPathComponent("Recordings", isDirectory: true)
         case "tencent-meeting": path="Documents/TencentMeeting"
         case "zoom": path="Documents/Zoom"
         default: return nil

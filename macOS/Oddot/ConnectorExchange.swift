@@ -187,7 +187,9 @@ struct ConnectorExchange:View {
                     } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}
                 }.padding(14).printSurface(Aizuri.field)
             }
-        }.sheet(item:$share){item in ShareDefinition(item:item)}
+        }.sheet(item:$share){item in
+            ShareDefinition(item:item, hasKit:items.contains { $0.installedID == item.id && $0.hasKit == true })
+        }
         .alert(app.t("下载第三方连接器？","Download third-party connector?"),isPresented:Binding(get:{approval != nil},set:{if !$0{approval=nil}}),presenting:approval){entry in
             Button(app.t("取消","Cancel"),role:.cancel){}
             Button(app.t("下载并导入","Download and import")){
@@ -215,6 +217,7 @@ struct ShareDefinition:View {
     @EnvironmentObject private var app:OddotStore
     @Environment(\.dismiss) private var dismiss
     let item:ConnectorInfo
+    let hasKit:Bool
     @State private var name=""
     @State private var scope=""
     @State private var guide=""
@@ -226,7 +229,7 @@ struct ShareDefinition:View {
         VStack(alignment:.leading,spacing:14) {
             HStack {Text(app.t("分享连接器","Share connector")).font(.title2.bold());ThirdPartyMark();Spacer()
                 Button(app.t("关闭","Close")){dismiss()}}
-            if let url=ExchangePackage.shareURL(for:item.id) {
+            if hasKit, let url=ExchangePackage.shareURL(for:item.id) {
                 ShareLink(item:url) {
                     Label(app.t("分享目录中的完整包","Share the kit from the directory"),systemImage:"link")
                 }

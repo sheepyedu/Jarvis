@@ -88,12 +88,14 @@ struct LocalConnector: Codable, Identifiable, Sendable {
         }
     }
 
-    static func package(_ data: Data) throws -> Package {
+    static func package(_ data: Data, previousSnapshot: Bool = false) throws -> Package {
         let accepted: Set<String> = ["format", "id", "name", "scope", "guide", "agent", "records"]
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             Set(obj.keys).isSubset(of: accepted),
             let pack = try? JSONDecoder().decode(Package.self, from: data),
-            pack.format == "oddot.connector.v1",
+            pack.format == "oddot.connector.v1" ||
+                (previousSnapshot && pack.records != nil &&
+                 pack.format == ProfileMigration.previousName.lowercased() + ".connector.v1"),
             pack.id.range(of: #"^[a-z][a-z0-9-]{1,39}\z"#, options: .regularExpression) != nil
         else { throw Problem.invalid }
         if let entries = pack.records { try validate(entries) }
@@ -155,7 +157,9 @@ struct LocalConnector: Codable, Identifiable, Sendable {
             try Self.validate(rows)
             return rows
         }
-        let pkg = try Self.package(bytes)
+        // Old data files remain readable through an existing receipt only.
+        // New imports and catalog definitions still require the current format.
+        let pkg = try Self.package(bytes, previousSnapshot: sourcePath == url.path)
         guard "local-" + pkg.id == id, pkg.name == name, let rows = pkg.records else { throw Problem.mismatch }
         return rows
     }

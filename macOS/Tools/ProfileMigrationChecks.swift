@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 /// Run under the same temporary HOME and preference sandbox as crash recovery.
 @MainActor enum ProfileMigrationChecks {
@@ -86,8 +87,15 @@ import Foundation
         try put(json.encode(work.updateSnapshot(includeTabs: false)), index.appendingPathComponent(id.uuidString + ".json"))
         try put(Data(note.utf8), project.appendingPathComponent("reference.md"))
         try fm.createSymbolicLink(atPath: project.appendingPathComponent("alias").path, withDestinationPath: "reference.md")
-        let pulse = old.lowercased() + "-pulse"
-        try put(Data("audio index".utf8), original.appendingPathComponent(pulse + "/events.sqlite3"))
+        try fm.createSymbolicLink(at: project.appendingPathComponent("absolute"), withDestinationURL: project.appendingPathComponent("reference.md"))
+        let external = folder.appendingPathComponent("runtime/python")
+        try put(Data("not a project file".utf8), external)
+        let interpreter = project.appendingPathComponent(".venv/bin/python")
+        try fm.createDirectory(at: interpreter.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: interpreter, withDestinationURL: external)
+        for id in [RecordingSync.id, old.lowercased() + "-pulse"] {
+            try seedRecording(original.appendingPathComponent(id))
+        }
         try put(Data("not transferable".utf8), original.appendingPathComponent("mobile/pairing-v1.json"))
         try put(Data("no replay".utf8), home.appendingPathComponent("work-handoffs/job.json"))
         try put(Data("no defaults".utf8), original.appendingPathComponent("preferences.plist"))
@@ -102,10 +110,29 @@ import Foundation
         let next = migration.destination, newHome = next.appendingPathComponent("desktop")
         let newProject = next.appendingPathComponent("Workspace/A #1", isDirectory: true)
         let files = try snapshot(next)
+        let watch = OddotWatchSync(stateRoot: next.appendingPathComponent("watch"), homeURL: folder)
+        precondition(!watch.config.enabled && !watch.config.includePrivateTodos)
         precondition(files["Workspace/A #1/reference.md"] == Data(note.utf8))
         let alias = try fm.destinationOfSymbolicLink(atPath: newProject.appendingPathComponent("alias").path)
         precondition(alias == "reference.md")
-        precondition(files["oddot-pulse/events.sqlite3"] == Data("audio index".utf8))
+        let linked = try Data(contentsOf: newProject.appendingPathComponent("absolute"))
+        let link = try fm.destinationOfSymbolicLink(atPath: newProject.appendingPathComponent("absolute").path)
+        precondition(linked == Data(note.utf8) && !link.hasPrefix("/"))
+        precondition(newProject.appendingPathComponent("absolute").resolvingSymlinksInPath()
+            == newProject.appendingPathComponent("reference.md").resolvingSymlinksInPath())
+        let skipped = try JSONDecoder().decode([String].self, from: files["Workspace-links-skipped.json"]!)
+        precondition(skipped == ["Workspace/A #1/.venv/bin/python"])
+        precondition(!fm.fileExists(atPath: newProject.appendingPathComponent(".venv/bin/python").path))
+        for id in RecordingSync.allIDs {
+            precondition(files[id + "/originals/clip.m4a"] == Data("audio".utf8))
+            precondition(files[id + "/originals/clip.oddot-audio.json"] == Data("{}".utf8))
+            precondition(files[id + "/transcripts/clip.md"] == Data(note.utf8))
+            precondition(files[id + "/settings.json"] == nil)
+            let archive = next.appendingPathComponent(id + "/originals/clip.m4a")
+            let db = next.appendingPathComponent(id + "/events.sqlite3")
+            precondition(ConnectorBridge.rows(db, "SELECT archive, source, done FROM recordings") == [[archive.path, "iCloud/clip.m4a", "0"]])
+            precondition(ConnectorBridge.rows(db, "SELECT COUNT(*) FROM memory_queue") == [["0"]])
+        }
         precondition(files["mobile/pairing-v1.json"] == nil && files["desktop/work-handoffs/job.json"] == nil)
         precondition(files["preferences.plist"] == nil && files["oddot/timing-v1.json"] == nil)
         let app = OddotStore(dataFolder: newHome)
@@ -147,8 +174,110 @@ import Foundation
         let repeatRun = try migration.run()
         let untouched = try snapshot(original)
         precondition(!repeatRun && untouched == initial && OddotStore(dataFolder: newHome).desk.notes["new"] == "post-upgrade")
+        try interruptedWork(folder, saved: saved, id: id)
+        try localConnector(folder)
+        try board(folder, owner: id)
         try failurePaths(folder)
         print("PASS one-way profile migration, Work receipts and paths, default sidebar, no replay, retry and rollback")
+    }
+
+    private static func interruptedWork(_ parent: URL, saved: WorkSession.UpdateSnapshot, id: UUID) throws {
+        let input = ProfileMigration(parent: parent.appendingPathComponent("interrupted"))
+        let work = "desktop/work-history-v1/"
+        try put(JSONEncoder().encode(saved), input.source.appendingPathComponent(work + id.uuidString + ".json"))
+        let source = input.source.appendingPathComponent("Workspace")
+        let checkout = "feature #1/.git"
+        let admin = "main/.git/worktrees/feature"
+        try put(Data(("gitdir: " + source.path + "/" + admin + "\n").utf8), source.appendingPathComponent(checkout))
+        try put(Data((source.path + "/" + checkout + "\n").utf8), source.appendingPathComponent(admin + "/gitdir"))
+        let originals = try snapshot(input.source)
+        try input.run()
+        let index = input.destination.appendingPathComponent(work + "index.json")
+        let rows = try JSONDecoder().decode([WorkRecent].self, from: Data(contentsOf: index))
+        precondition(rows.map(\.id) == [id] && rows[0].agent.rawValue == saved.provider)
+        let target = input.destination.appendingPathComponent("Workspace")
+        let linked = try String(contentsOf: target.appendingPathComponent(checkout), encoding: .utf8)
+        let back = try String(contentsOf: target.appendingPathComponent(admin + "/gitdir"), encoding: .utf8)
+        precondition(linked == "gitdir: " + target.path + "/" + admin + "\n" && back == target.path + "/" + checkout + "\n")
+        let after = try snapshot(input.source)
+        precondition(originals == after)
+    }
+
+    private static func localConnector(_ parent: URL) throws {
+        let input = ProfileMigration(parent: parent.appendingPathComponent("snapshots"))
+        let file = "Workspace/records.json"
+        let pack: [String: Any] = ["id": "localdata", "name": "Local", "scope": "file", "guide": note, "agent": note,
+                                  "format": old.lowercased() + ".connector.v1", "records": [["title": "title", "summary": note]]]
+        let data = try JSONSerialization.data(withJSONObject: pack)
+        try put(data, input.source.appendingPathComponent(file))
+        let binding = LocalConnector(id: "local-localdata", name: "Local", scope: "file", guide: note, agent: note,
+                                     sourcePath: input.source.appendingPathComponent(file).path, synced: .distantPast, count: 1)
+        try binding.save(root: input.source, adding: true)
+        try input.run()
+        let items = ConnectorBridge.inspect(root: input.destination, credential: { _ in false })
+        let item = items.first(where: { $0.id == binding.id })!
+        precondition(!item.selected && !item.appRefreshDue(Date(), previous: nil))
+        let rows = try item.local!.records(at: input.destination.appendingPathComponent(file))
+        precondition(rows.count == 1 && rows[0].summary == note)
+        precondition((try? LocalConnector.package(data)) == nil)
+        let other = parent.appendingPathComponent("different.json")
+        try put(data, other)
+        precondition((try? item.local!.records(at: other)) == nil)
+    }
+
+    private static func board(_ parent: URL, owner: UUID) throws {
+        let input = ProfileMigration(parent: parent.appendingPathComponent("boards"))
+        let relative = "runtime-v1/runtime.sqlite3"
+        let url = input.source.appendingPathComponent(relative)
+        try put(Data(), url)
+        let actor = old.lowercased() + "_session_id:" + owner.uuidString
+        let schema = """
+            CREATE TABLE items(kind TEXT, id TEXT PRIMARY KEY, scope TEXT, value TEXT NOT NULL);
+            CREATE TABLE revisions(doc TEXT, rev INTEGER, section TEXT, author TEXT, body TEXT, stamp INTEGER);
+            INSERT INTO items VALUES ('session','\(actor)',NULL,'{"id":"\(actor)","kind":"local_work","device":"previous"}');
+            INSERT INTO items VALUES ('doc','doc:1',NULL,'{"id":"doc:1","owner":"\(actor)","title":"QA","rev":1,"roles":{"\(actor)":"owner","peer":"write"}}');
+            INSERT INTO items VALUES ('worker','job:1',NULL,'{"state":"active"}');
+            INSERT INTO revisions VALUES ('doc:1',1,'Progress','\(actor)','\(old) text',1000);
+            """
+        var db: OpaquePointer?
+        precondition(sqlite3_open(url.path, &db) == SQLITE_OK)
+        precondition(sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(db)
+        let before = try snapshot(input.source)
+        try input.run()
+        let migrated = input.destination.appendingPathComponent(relative)
+        let actorID = WorkRoute.native(owner).session
+        let items = ConnectorBridge.rows(migrated, "SELECT kind, value FROM items")
+        precondition(items.count == 1 && items[0][0] == "doc")
+        let board = try JSONSerialization.jsonObject(with: Data(items[0][1].utf8)) as! [String: Any]
+        precondition(board["owner"] as? String == actorID && board["roles"] as? [String: String] == [actorID: "owner"])
+        precondition(ConnectorBridge.rows(migrated, "SELECT author, body FROM revisions") == [[actorID, old + " text"]])
+        let after = try snapshot(input.source)
+        precondition(before == after)
+        print("PASS interrupted Work index, linked checkout, private board ownership, connector consent and local snapshot compatibility")
+    }
+
+    private static func seedRecording(_ root: URL) throws {
+        let archive = root.appendingPathComponent("originals/clip.m4a")
+        try put(Data("audio".utf8), archive)
+        try put(Data("{}".utf8), root.appendingPathComponent("originals/clip." + old.lowercased() + "-audio.json"))
+        try put(Data(note.utf8), root.appendingPathComponent("transcripts/clip.md"))
+        try put(Data("{}".utf8), root.appendingPathComponent("settings.json"))
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        precondition(sqlite3_open(root.appendingPathComponent("events.sqlite3").path, &db) == SQLITE_OK)
+        let schema = """
+            CREATE TABLE recordings(id TEXT PRIMARY KEY, source TEXT, archive TEXT, done INTEGER);
+            CREATE TABLE memory_queue(token TEXT PRIMARY KEY, line TEXT NOT NULL, change TEXT NOT NULL);
+            INSERT INTO memory_queue VALUES ('unconfirmed', 'clip', '{}');
+            """
+        precondition(sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK)
+        var insert: OpaquePointer?
+        defer { sqlite3_finalize(insert) }
+        let sql = "INSERT INTO recordings VALUES ('clip', 'iCloud/clip.m4a', ?, 0)"
+        precondition(sqlite3_prepare_v2(db, sql, -1, &insert, nil) == SQLITE_OK)
+        precondition(sqlite3_bind_text(insert, 1, archive.path, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) == SQLITE_OK)
+        precondition(sqlite3_step(insert) == SQLITE_DONE)
     }
 
     private static func failurePaths(_ root: URL) throws {

@@ -18,6 +18,29 @@ def _make_valid_m4a(path: Path) -> None:
     path.write_bytes(data)
 
 
+def test_pulse_default_uses_the_configured_watch_container(tmp_path, monkeypatch, capsys):
+    from oddot_connectors import oddot_pulse as pulse
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    root = tmp_path / "Library/Application Support/Oddot"
+    monkeypatch.setattr(pulse, "HOME", root / "oddot-pulse")
+    settings = root / "watch/config-v1.json"
+    jpr.write(settings, {"containerID": "iCloud.com.example.oddot.pulse"})
+    clips = tmp_path / "Library/Mobile Documents/iCloud~com~example~oddot~pulse/Documents/Recordings"
+    clips.mkdir(parents=True)
+    _make_valid_m4a(clips / "clip.m4a")
+    assert pulse.main(["probe"]) == 0
+    assert json.loads(capsys.readouterr().out)["available"] == 1
+    assert pulse.main(["connect", "--confirm-audio"]) == 0
+    assert jpr.read(pulse.HOME / "settings.json")["folder"] == str(clips.resolve())
+    local = tmp_path / "selected" / "Recordings"
+    local.mkdir(parents=True)
+    jpr.write(settings, {"customDocumentsPath": str(local.parent)})
+    assert pulse.recording_folder(pulse.HOME) == local
+    assert pulse.main(["connect", "--confirm-audio", "--folder", str(clips)]) == 0
+    assert jpr.read(pulse.HOME / "settings.json")["folder"] == str(clips.resolve())
+
+
 def test_watch_sidecar_exact_timeline_and_savings(tmp_path):
     """Watch speech clips map compacted audio offsets back to exact wall-clock ms via sidecar."""
     folder = tmp_path / "icloud" / "Recordings"

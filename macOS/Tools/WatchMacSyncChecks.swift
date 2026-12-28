@@ -47,9 +47,14 @@ private func runMacWatchSyncChecks() throws {
         homeURL: home,
         fileManager: fm
     )
+    bridge.config.containerID = "iCloud.com.example.oddot.pulse"
+    assertOK(RecordingFolder.standard("oddot-pulse", home: home)?.path == bridge.recordingsURL.path,
+             "Pulse preview must follow the configured container")
     bridge.config.enabled = true
     bridge.config.includePrivateTodos = false
     bridge.config.customDocumentsPath = watchDocs.path
+    assertOK(RecordingFolder.standard("oddot-pulse", home: home)?.path == bridge.recordingsURL.path,
+             "Pulse preview must follow a custom Documents directory")
 
     // 1. Export snapshot -> must include public todos, MUST exclude private task
     bridge.syncNow(app: app, memories: memories, forceExport: true)
@@ -81,6 +86,9 @@ private func runMacWatchSyncChecks() throws {
         deviceId: "watch-sim-1"
     )
     try fm.createDirectory(at: bridge.todoActionsURL, withIntermediateDirectories: true)
+    let foreign = WatchSyncedTodoAction(id: UUID(), todoId: UUID(), completed: true, actedAt: now, deviceId: "other-watch")
+    let foreignFile = bridge.todoActionsURL.appendingPathComponent(foreign.id.uuidString + ".json")
+    try encoder.encode(foreign).write(to: foreignFile)
     try encoder.encode(action1).write(to: bridge.todoActionsURL.appendingPathComponent("\(action1.id.uuidString).json"))
     try encoder.encode(privateAttempt).write(to: bridge.todoActionsURL.appendingPathComponent("\(privateAttempt.id.uuidString).json"))
 
@@ -94,6 +102,18 @@ private func runMacWatchSyncChecks() throws {
     // Verify refreshed snapshot acknowledges action1 and drops action files
     let snap2 = try decoder.decode(WatchSyncedTodoSnapshot.self, from: Data(contentsOf: bridge.todoSnapshotURL))
     assertOK(snap2.acknowledgedActionIds.contains(action1.id), "Snapshot must acknowledge applied Watch action ID")
+    assertOK(!snap2.acknowledgedActionIds.contains(foreign.id) && fm.fileExists(atPath: foreignFile.path),
+             "Do not acknowledge an operation for another Mac")
+    let otherRoot = tmp.appendingPathComponent("other-profile")
+    let otherApp = OddotStore(dataFolder: otherRoot.appendingPathComponent("desktop"))
+    let otherMemories = MemoryStore(folder: otherRoot.appendingPathComponent("memory"))
+    assertOK(otherApp.persist(JournalTodo(id: foreign.todoId, text: "Other Mac")), "Save other Mac to-do")
+    let otherBridge = OddotWatchSync(stateRoot: otherRoot.appendingPathComponent("watch"), homeURL: home)
+    otherBridge.config.customDocumentsPath = watchDocs.path
+    assertOK(otherBridge.ingestWatchTodoActions(app: otherApp, memories: otherMemories) == 1,
+             "The owning Mac must still be able to apply the operation")
+    assertOK(otherApp.desk.todos.first?.finished != nil && !fm.fileExists(atPath: foreignFile.path),
+             "Only the owning Mac can retire the operation")
     assertOK(snap2.completedTodayCount >= 1, "Snapshot completedTodayCount must increment")
     assertOK(!fm.fileExists(atPath: bridge.todoActionsURL.appendingPathComponent("\(action1.id.uuidString).json").path), "Processed action file should be cleaned up")
 

@@ -249,7 +249,7 @@ struct RecordingControls<Leading: View>: View {
         } else if item.selected {
             if item.recordingLocation?.custom == true {
                 Button(app.t("恢复默认", "Use default")) {
-                    folder = nil
+                    folder = RecordingFolder.standard(item.id)
                     confirm = true
                 }
                 .buttonStyle(QuietPill(compact: true))
@@ -278,7 +278,7 @@ struct RecordingControls<Leading: View>: View {
                     if item.connected {
                         worker.run(hub: hub, app: app, connect: false)
                     } else {
-                        folder = nil
+                        folder = item.recordingLocation?.url
                         confirm = true
                     }
                 }.buttonStyle(ConnectorPrimary())

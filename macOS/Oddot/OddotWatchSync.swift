@@ -75,6 +75,35 @@ struct WatchSyncConfig: Codable, Equatable, Sendable {
     var containerID: String = "iCloud.com.oddot.pulse"
     var customDocumentsPath: String? = nil
     var includePrivateTodos: Bool = false
+
+    static func load(from root: URL, fileManager: FileManager) -> WatchSyncConfig {
+        let url = root.appendingPathComponent("config-v1.json")
+        guard fileManager.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url),
+              let cfg = try? JSONDecoder().decode(WatchSyncConfig.self, from: data)
+        else { return WatchSyncConfig(enabled: !ProfileMigration.wasImported(root)) }
+        return cfg
+    }
+
+    func documentsURL(homeURL: URL) -> URL {
+        if let custom = customDocumentsPath?.trimmingCharacters(in: .whitespacesAndNewlines),
+           custom.hasPrefix("/"), !custom.utf8.contains(0) {
+            let chosen = URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
+            if chosen.path != "/" && chosen.path != homeURL.standardizedFileURL.path {
+                return chosen
+            }
+        }
+        let tildeName = containerID
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ".", with: "~")
+        let safeFolder = tildeName.isEmpty || tildeName.contains("/") || tildeName.utf8.contains(0)
+            ? "iCloud~com~oddot~pulse" : tildeName
+        return homeURL
+            .appendingPathComponent("Library/Mobile Documents", isDirectory: true)
+            .appendingPathComponent(safeFolder, isDirectory: true)
+            .appendingPathComponent("Documents", isDirectory: true)
+            .standardizedFileURL
+    }
 }
 
 struct WatchRecordingStats: Equatable, Sendable {
@@ -143,29 +172,12 @@ final class OddotWatchSync: ObservableObject {
         self.stateRoot = stateRoot
         self.homeURL = homeURL
         self.fileManager = fileManager
-        self.config = Self.loadConfig(from: stateRoot, fileManager: fileManager)
+        self.config = WatchSyncConfig.load(from: stateRoot, fileManager: fileManager)
         self.ledger = Self.loadAppliedOps(from: stateRoot, fileManager: fileManager)
         refreshAvailability()
     }
 
-    var documentsURL: URL {
-        if let custom = config.customDocumentsPath?.trimmingCharacters(in: .whitespacesAndNewlines),
-           custom.hasPrefix("/"), !custom.utf8.contains(0) {
-            let chosen = URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
-            if chosen.path != "/" && chosen.path != homeURL.standardizedFileURL.path {
-                return chosen
-            }
-        }
-        let tildeName = config.containerID
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ".", with: "~")
-        let safeFolder = tildeName.isEmpty ? "iCloud~com~oddot~pulse" : tildeName
-        return homeURL
-            .appendingPathComponent("Library/Mobile Documents", isDirectory: true)
-            .appendingPathComponent(safeFolder, isDirectory: true)
-            .appendingPathComponent("Documents", isDirectory: true)
-            .standardizedFileURL
-    }
+    var documentsURL: URL { config.documentsURL(homeURL: homeURL) }
 
     var recordingsURL: URL {
         documentsURL.appendingPathComponent("Recordings", isDirectory: true)
@@ -290,12 +302,14 @@ final class OddotWatchSync: ObservableObject {
             // A watch clock set ahead must not block later legitimate changes.
             let at = min(action.timestamp, now)
             let stamp = WatchOperationStamp(milliseconds: Int64((at.timeIntervalSince1970 * 1000).rounded()), id: action.id)
-            if knownSet.insert(action.id).inserted, latest[key].map({ $0 < stamp }) ?? true {
+            if !knownSet.contains(action.id), latest[key].map({ $0 < stamp }) ?? true {
                 let visible = TaskSync.visible(memories.records, app.desk, at: now, finished: false)
                     + TaskSync.visible(memories.records, app.desk, at: now, finished: true)
-                if var target = app.desk.todos.first(where: { $0.id == action.todoId })
-                    ?? visible.first(where: { $0.id == action.todoId }),
-                    target.privateTaskID == nil || config.includePrivateTodos {
+                // A shared container may carry an action for a different Mac.
+                // Only a client that owns the to-do can retire that operation.
+                guard var target = app.desk.todos.first(where: { $0.id == action.todoId })
+                    ?? visible.first(where: { $0.id == action.todoId }) else { continue }
+                if target.privateTaskID == nil || config.includePrivateTodos {
                     if (target.finished != nil) != action.completed {
                         if action.completed { target.resolveProposal(completed: true, at: at) }
                         else { target.finished = nil }
@@ -310,6 +324,7 @@ final class OddotWatchSync: ObservableObject {
                     appliedNow += 1
                 }
             }
+            knownSet.insert(action.id)
             // Also refresh an old receipt that fell outside the snapshot tail.
             if touched.insert(action.id).inserted { receipts.append(action.id) }
             files.append(fileURL)
@@ -529,15 +544,6 @@ final class OddotWatchSync: ObservableObject {
         let url = stateRoot.appendingPathComponent("applied-ops-v1.json")
         try Self.makeEncoder().encode(next).write(to: url, options: .atomic)
         try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    }
-
-    private static func loadConfig(from root: URL, fileManager: FileManager) -> WatchSyncConfig {
-        let url = root.appendingPathComponent("config-v1.json")
-        guard fileManager.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url),
-              let cfg = try? makeDecoder().decode(WatchSyncConfig.self, from: data)
-        else { return WatchSyncConfig() }
-        return cfg
     }
 
     private static func loadAppliedOps(from root: URL, fileManager: FileManager) -> WatchAppliedOpsLedger {
