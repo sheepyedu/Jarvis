@@ -1,0 +1,8 @@
+{
+  "agent": "# Linear\n\nRead accessible issues, state, descriptions and updates.\n\nThird-party connector. Verify the publisher and scope before granting access.\n\n## Steps\n\n![Linear](../../GuideImages/linear/en.svg)\n\n1. Linear · Sign in at https://linear.app/settings/api and open Security & access.\n\n2. Linear · Create a personal read key limited to the intended teams. Check organization policy if unavailable.\n\n3. Jarvis · Paste the personal API key or an OAuth access token. The endpoint is preset.\n\n4. Jarvis · Connect and check up to 1000 recently updated issues. Revoke and replace expired keys in Linear.\n\n## Sync and privacy\n\nRefreshes every 20 minutes while Jarvis runs. When enabled, matching records may be sent to your selected model for search or review. Pause or disconnect in details.\n",
+  "format": "jarvis.connector.v1",
+  "guide": "# Linear\n\n读取你有权限查看的议题、状态、描述和更新日期。\n\n来自第三方的连接器。请核对发布者和读取范围，避免泄露个人信息。\n\n## 操作步骤\n\n![Linear](../../GuideImages/linear/zh-Hans.svg)\n\n1. Linear · 登录 https://linear.app/settings/api 打开 Security & access。\n\n2. Linear · 创建个人 API key，仅给读取权限并限定团队。复制后妥善保管，组织禁用时联系管理员。\n\n3. Jarvis · 进入 Linear，粘贴个人 API key 或已授权的 OAuth 访问令牌。接口地址已固定。\n\n4. Jarvis · 点连接并核对议题数。按最后更新排序，最多读取 1000 条。失效时在 Linear 撤销旧密钥并重新绑定。\n\n## 同步与隐私\n\n默认每 20 分钟在 Jarvis 运行时更新。开启「用于 Jarvis」后，相关记录可用于检索、整理和复盘，可能发送给所选模型。可在详情页暂停或断开。\n",
+  "id": "hub-linear",
+  "name": "Linear",
+  "scope": "读取你有权限查看的议题、状态、描述和更新日期。"
+}

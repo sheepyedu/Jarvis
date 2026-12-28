@@ -168,7 +168,7 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 ## How to Install Oddot
 
-Use the build from this branch or build from source below. The internal build is 1.03 (73).
+Use the build from this branch or build from source below. The internal Mac build is 1.03 (74).
 
 1. Save drafts, finish active work, pause scheduled sync and quit the previous app. Back up its entire local data folder.
 2. Verify the distributor’s ZIP checksum and app signature, then move `Oddot.app` to Applications. Public distribution requires release signing and notarization.

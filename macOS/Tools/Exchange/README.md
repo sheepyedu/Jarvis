@@ -4,6 +4,14 @@ This optional service and its web UI are separate from the macOS build. Stage th
 
 The public submission handler accepts a template name, a scope description and setup instructions. Submissions await review. The deployed catalog can also list separately maintained definitions. A community template uses the local file reader and cannot register an executable adapter.
 
+## 新旧市场并行使用
+
+Mac 构建 74 默认访问奇异点市场。用户可在「连接器 → 导入连接器」选择旧版市场，客户端会记住选择。超时重试只访问原先选定的地址。旧版市场仅支持公开目录和定义下载，模板投稿仅发往奇异点市场。应用更新使用独立地址和签名配置。
+
+- 两个目录都按条目 ID 和 SHA-256 校验下载结果。新版内置来源接受客户端固定摘要或发布者签名。旧版内置来源要求同一发布者对原始 JSON 签发的有效 Ed25519 签名。请保留原文件和签名，改名或重新排版后须重新签名。
+- 社区模板只可保存本地指南，不能附带数据、授予服务访问权限或注册可执行读取器。切换市场不覆盖同 ID 的已有连接。仅在目录明确标注 `hasKit: true` 时显示完整包直链，定义签名不覆盖额外的 ZIP。
+- 市场迁移完成后，用户可以自行切回奇异点市场。若旧版和新版服务同时运行，请使用不同的本地端口和状态目录。
+
 ## 部署奇异点连接器目录
 
 在仓库根目录执行以下命令。目标目录须尚不存在。脚本从双语指南生成五份公开定义，核对客户端内置摘要，仅复制网页和服务端程序。

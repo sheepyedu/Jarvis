@@ -88,16 +88,31 @@ struct LocalConnector: Codable, Identifiable, Sendable {
         }
     }
 
-    static func package(_ data: Data, previousSnapshot: Bool = false) throws -> Package {
+    enum PackageUse {
+        case localImport, boundSnapshot, catalog
+    }
+
+    static let currentFormat = "oddot.connector.v1"
+    static let previousFormat = ProfileMigration.previousName.lowercased() + ".connector.v1"
+
+    static func package(_ data: Data, use: PackageUse = .localImport) throws -> Package {
         let accepted: Set<String> = ["format", "id", "name", "scope", "guide", "agent", "records"]
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             Set(obj.keys).isSubset(of: accepted),
             let pack = try? JSONDecoder().decode(Package.self, from: data),
-            pack.format == "oddot.connector.v1" ||
-                (previousSnapshot && pack.records != nil &&
-                 pack.format == ProfileMigration.previousName.lowercased() + ".connector.v1"),
             pack.id.range(of: #"^[a-z][a-z0-9-]{1,39}\z"#, options: .regularExpression) != nil
         else { throw Problem.invalid }
+        switch use {
+        case .localImport:
+            guard pack.format == currentFormat else { throw Problem.invalid }
+        case .boundSnapshot:
+            guard pack.format == currentFormat || (pack.format == previousFormat && pack.records != nil)
+            else { throw Problem.invalid }
+        case .catalog:
+            // ExchangePackage checks the selected origin, digest and publisher on the original bytes.
+            guard obj["records"] == nil, pack.format == currentFormat || pack.format == previousFormat
+            else { throw Problem.invalid }
+        }
         if let entries = pack.records { try validate(entries) }
         return pack
     }
@@ -129,6 +144,10 @@ struct LocalConnector: Codable, Identifiable, Sendable {
             }
         default: throw Problem.invalid
         }
+        return .local(try checked(item))
+    }
+
+    static func checked(_ item: Self) throws -> Self {
         for field in [item.name, item.scope, item.guide, item.agent] {
             guard !field.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !field.contains("\0") else {
                 throw Problem.invalid
@@ -145,7 +164,7 @@ struct LocalConnector: Codable, Identifiable, Sendable {
             [item.name, item.scope].allSatisfy({ $0.rangeOfCharacter(from: .controlCharacters) == nil })
         else { throw Problem.invalid }
         guard item.guide.utf8.count <= 131072, item.agent.utf8.count <= 131072 else { throw Problem.size }
-        return .local(item)
+        return item
     }
 
     func records(at url: URL) throws -> [Entry] {
@@ -158,8 +177,7 @@ struct LocalConnector: Codable, Identifiable, Sendable {
             return rows
         }
         // Old data files remain readable through an existing receipt only.
-        // New imports and catalog definitions still require the current format.
-        let pkg = try Self.package(bytes, previousSnapshot: sourcePath == url.path)
+        let pkg = try Self.package(bytes, use: sourcePath == url.path ? .boundSnapshot : .localImport)
         guard "local-" + pkg.id == id, pkg.name == name, let rows = pkg.records else { throw Problem.mismatch }
         return rows
     }

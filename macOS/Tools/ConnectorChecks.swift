@@ -223,6 +223,7 @@ import SQLite3
             }
         }
         print("PASS offline catalog pins, bilingual import, tampered package rejection and no implicit connection")
+        try await checkConnectorMarkets(at: test.appendingPathComponent("markets"), catalog: catalog)
 
         // Exercise a real due local snapshot refresh, including its persisted receipt.
         // No other fixture at this root can launch an external provider.

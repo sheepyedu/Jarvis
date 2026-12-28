@@ -23,41 +23,74 @@ struct SourceWarning: View {
     }
 }
 
-struct ExchangePackage:Codable,Identifiable {
+/// Catalogs supply data only. Switching catalogs never moves a user's bindings or credentials.
+enum ConnectorMarket: String, CaseIterable, Sendable {
+    case oddot, legacy
+    static let preference = "oddot.connectors.market.v1"
+
+    var base: URL {
+        let name = self == .oddot ? "oddot" : ProfileMigration.previousName.lowercased()
+        return URL(string: "https://syhy.work/\(name)-connectors/")!
+    }
+
+    var format: String { self == .oddot ? LocalConnector.currentFormat : LocalConnector.previousFormat }
+
+    func endpoint(_ path: String, submitting: Bool) throws -> URL {
+        if submitting {
+            guard self == .oddot, path == "share" else { throw URLError(.badURL) }
+        } else {
+            guard path == "index.json" || path.range(of: #"^packages/[a-z0-9-]{1,40}\.json\z"#, options: .regularExpression) != nil
+            else { throw URLError(.badURL) }
+        }
+        return base.appendingPathComponent(path)
+    }
+}
+
+struct ExchangePackage: Codable, Identifiable, Sendable {
     let id,name,scope,sha256:String
     var signature:String? = nil
     var hasKit: Bool? = nil
-    static let base=URL(string:"https://syhy.work/oddot-connectors/")!
     var builtin:ExtraSource? { ExtraSource.downloads.first{$0.id==id} }
     var valid:Bool {
         (builtin != nil || id.range(of:#"^community-[0-9a-f]{24}\z"#,options:.regularExpression) != nil)
-        && sha256.count==64 && name.count<=60 && scope.count<=90
+        && sha256.range(of: #"^[0-9a-f]{64}\z"#, options: .regularExpression) != nil
+        && (1...60).contains(name.count) && (1...90).contains(scope.count)
+        && [name,scope].allSatisfy { $0.rangeOfCharacter(from: .controlCharacters) == nil }
     }
     var installedID:String {builtin?.id ?? "local-hub-"+id}
-    static func shareURL(for id:String) -> URL? {
+    static func shareURL(for id:String, market: ConnectorMarket = .oddot) -> URL? {
         guard id != "wechat" else { return nil }
         let key = String(id.hasPrefix("local-hub-") ? id.dropFirst("local-hub-".count) : id[...])
         guard ExtraSource.downloads.contains(where:{$0.id == key}) ||
               key.range(of:#"^community-[0-9a-f]{24}\z"#, options:.regularExpression) != nil else{return nil}
-        return base.appendingPathComponent("packages/"+key+".zip")
+        return market.base.appendingPathComponent("packages/"+key+".zip")
+    }
+    func kitURL(in market: ConnectorMarket) -> URL? {
+        guard hasKit == true else { return nil }
+        return Self.shareURL(for: installedID, market: market)
+    }
+    static func index(_ data: Data) throws -> [Self] {
+        let entries = try JSONDecoder().decode([Self].self, from: data)
+        guard entries.allSatisfy(\.valid), Set(entries.map(\.id)).count == entries.count
+        else { throw LocalConnector.Problem.invalid }
+        return entries
     }
     static let retryKey="oddot.connectors.publicRetry.v1"
     static var retryDefault:Bool {
         UserDefaults.standard.object(forKey:ReleaseFeed.directRetryPreference) as? Bool ?? true
     }
-    static func request(_ path:String,post:Data?=nil,directSubmission:Bool=false) async throws->Data {
-        let publicFile = path=="index.json" || path.range(of:#"^packages/[a-z0-9-]{1,40}\.json\z"#,options:.regularExpression) != nil
-        guard post == nil ? publicFile : path=="share" else {throw URLError(.badURL)}
-        let retry = publicFile && (UserDefaults.standard.object(forKey:retryKey) as? Bool ?? retryDefault)
+    static func request(_ path:String, market: ConnectorMarket = .oddot, post:Data?=nil,directSubmission:Bool=false) async throws->Data {
+        let url = try market.endpoint(path, submitting: post != nil)
+        let retry = post == nil && (UserDefaults.standard.object(forKey:retryKey) as? Bool ?? retryDefault)
         do {
-            return try await transfer(path, post:post, direct:post != nil && directSubmission, timeout:retry ? 5:20)
+            return try await transfer(url, post:post, direct:post != nil && directSubmission, timeout:retry ? 5:20)
         } catch let error as URLError where error.code == .timedOut && retry {
             try Task.checkCancellation()
-            return try await transfer(path,post:nil,direct:true,timeout:20)
+            return try await transfer(url,post:nil,direct:true,timeout:20)
         }
     }
-    private static func transfer(_ path:String,post:Data?,direct:Bool,timeout:TimeInterval) async throws->Data {
-        var req=URLRequest(url:base.appendingPathComponent(path),cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:timeout)
+    private static func transfer(_ url:URL,post:Data?,direct:Bool,timeout:TimeInterval) async throws->Data {
+        var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:timeout)
         if let post {
             req.httpMethod="POST"
             req.setValue("application/json",forHTTPHeaderField:"Content-Type")
@@ -86,11 +119,15 @@ struct ExchangePackage:Codable,Identifiable {
         return pub.isValidSignature(sig,for:data)
     }
     // A signature authenticates the bytes. Bind them to the selected reader as well.
-    static func trusted(_ data:Data, for source:ExtraSource, signature:String?) -> Bool {
+    static func trusted(_ data:Data, for source:ExtraSource, signature:String?, market: ConnectorMarket = .oddot) -> Bool {
         guard source.thirdParty, data.count <= 262144,
-              let package = try? LocalConnector.package(data),
-              package.id == "hub-" + source.id, package.records == nil else { return false }
-        return sourceDigests[source.id] == digest(data) || verify(data, signature:signature)
+              let package = try? LocalConnector.package(data, use: .catalog),
+              package.id == "hub-" + source.id,
+              package.format == market.format else { return false }
+        // Only current definitions have client-side pins. A legacy definition always
+        // needs a valid publisher signature, including when reopened from disk.
+        if market == .oddot, sourceDigests[source.id] == digest(data) { return true }
+        return verify(data, signature:signature)
     }
     static func sidecar(for file:URL, data:Data) -> String? {
         guard file.lastPathComponent == "connector.json",
@@ -99,33 +136,38 @@ struct ExchangePackage:Codable,Identifiable {
               verify(data,signature:signature) else { return nil }
         return signature
     }
-    static func install(_ data:Data,source:ExtraSource,root:URL,signature:String?=nil)throws {
-        guard trusted(data,for:source,signature:signature) else { throw LocalConnector.Problem.mismatch }
+    static func install(_ data:Data,source:ExtraSource,root:URL,signature:String?=nil, market: ConnectorMarket = .oddot)throws {
+        guard trusted(data,for:source,signature:signature,market:market) else { throw LocalConnector.Problem.mismatch }
         let folder=source.location(root)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         guard try folder.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink != true else {throw LocalConnector.Problem.invalid}
-        try data.write(to:source.file(root,"definition.json"),options:.atomic)
-        if let signature,verify(data,signature:signature) {
-            try Data(signature.trimmingCharacters(in:.whitespacesAndNewlines).utf8).write(to:source.file(root,"definition.sig"),options:.atomic)
+        // Keep the signed bytes untouched. Publish the definition only after the
+        // signature is durable, so a failed first install cannot appear connected.
+        if let signature, verify(data,signature:signature) {
+            let bytes = Data(signature.trimmingCharacters(in:.whitespacesAndNewlines).utf8)
+            try bytes.write(to:source.file(root,"definition.sig"),options:.atomic)
         }
+        try data.write(to:source.file(root,"definition.json"),options:.atomic)
     }
-    @MainActor func download(_ hub:ConnectorHub) async throws->ConnectorInfo {
+    @MainActor func download(_ hub:ConnectorHub, from market: ConnectorMarket = .oddot) async throws->ConnectorInfo {
         guard valid else{throw LocalConnector.Problem.invalid}
-        let data=try await Self.request("packages/"+id+".json")
-        guard Self.digest(data)==sha256 else{throw LocalConnector.Problem.mismatch}
+        let data = try await Self.request("packages/"+id+".json", market: market)
+        try Task.checkCancellation()
+        return try await importDefinition(data, into: hub, from: market)
+    }
+
+    @MainActor func importDefinition(_ data: Data, into hub: ConnectorHub, from market: ConnectorMarket) async throws -> ConnectorInfo {
+        guard valid, Self.digest(data) == sha256 else { throw LocalConnector.Problem.mismatch }
         if let builtin {
-            try Self.install(data,source:builtin,root:hub.root,signature:signature)
+            try Self.install(data,source:builtin,root:hub.root,signature:signature,market:market)
             await hub.refreshAndWait()
             return builtin.item(hub.root)
         }
-        #if ODDOT_SANDBOX
-        let file=SandboxRuntime.scratchDirectory.appendingPathComponent(UUID().uuidString+".json")
-        #else
-        let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".json")
-        #endif
-        defer{try? FileManager.default.removeItem(at:file)}
-        try data.write(to:file,options:.withoutOverwriting)
-        guard case .local(let row)=try LocalConnector.parse(file),row.id==installedID,row.sourcePath==nil else{throw LocalConnector.Problem.invalid}
+        // Community submissions can only install a local, data-free guide.
+        let pack = try LocalConnector.package(data, use: .catalog)
+        guard pack.format == market.format, "local-" + pack.id == installedID,
+              pack.name == name, pack.scope == scope else { throw LocalConnector.Problem.mismatch }
+        let row = try LocalConnector.checked(.init(id:installedID, name:pack.name, scope:pack.scope, guide:pack.guide, agent:pack.agent))
         try hub.updateLocal(row,adding:true)
         return row.info
     }
@@ -136,17 +178,57 @@ private final class NoExchangeRedirect:NSObject,URLSessionTaskDelegate {
 }
 
 struct ConnectorExchange:View {
+    @AppStorage(ConnectorMarket.preference) private var market: ConnectorMarket = .oddot
+    let open: (ConnectorInfo) -> Void
+
+    var body: some View {
+        // Each market owns its requests, confirmations and rows. An older response
+        // cannot replace the newly selected index, even after switching back.
+        MarketContent(market: market, select: { market = $0 }, open: open).id(market)
+    }
+}
+
+private struct MarketContent: View {
+    let market: ConnectorMarket
+    let select: (ConnectorMarket) -> Void
     @EnvironmentObject private var app:OddotStore
     @ObservedObject private var hub=ConnectorHub.shared
     @AppStorage(ExchangePackage.retryKey) private var retry=ExchangePackage.retryDefault
     @State private var items:[ExchangePackage]=[]
     @State private var waiting=false
-    @State private var issue=false
+    @State private var downloading=false
+    @State private var issue: Issue?
     @State private var approval:ExchangePackage?
     @State private var share:ConnectorInfo?
     let open:(ConnectorInfo)->Void
+    private enum Issue { case catalog, download }
+
+    private func title(_ entry: ExchangePackage) -> String {
+        entry.builtin.map { app.english ? $0.en : $0.zh } ?? entry.name
+    }
+
+    private func scope(_ entry: ExchangePackage) -> String {
+        entry.builtin.map { app.english ? $0.english : $0.scope } ?? entry.scope
+    }
+
     var body:some View {
         VStack(alignment:.leading,spacing:12){
+            HStack {
+                Picker(app.t("连接器市场","Connector catalog"), selection: Binding(get: { market }, set: select)) {
+                    Text(app.t("奇异点市场","Oddot")).tag(ConnectorMarket.oddot)
+                    Text(app.t("旧版市场","Legacy")).tag(ConnectorMarket.legacy)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 212)
+                    .accessibilityIdentifier("connectors.market").disabled(downloading)
+                Spacer()
+                Link(app.t("浏览网站","Open website"),destination:market.base)
+                Button(app.t("刷新","Refresh"),systemImage:"arrow.clockwise"){Task{await refresh()}}
+                    .disabled(waiting || downloading)
+            }
+            if market == .legacy {
+                Text(app.t("旧版市场仅供浏览和下载。切换市场会保留现有连接，提交模板请切回奇异点市场。",
+                           "Browse and download from the legacy catalog. Existing connections stay in place. Switch to Oddot to submit templates."))
+                    .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
+            }
             Text(app.t("已连接","Connected")).font(.headline)
             if !hub.items.contains(where:\.connected) {
                 Text(app.t("还没有已连接的来源。可以从下方下载，也可以导入本机文件。","No connected sources. Download below or import a local file."))
@@ -158,33 +240,40 @@ struct ConnectorExchange:View {
                     Button(item.title(app.english)){open(item)}.buttonStyle(.plain)
                     if item.thirdParty { ThirdPartyMark() }
                     Spacer()
-                    Button(app.t("分享","Share"),systemImage:"square.and.arrow.up"){share=item}
+                    if market == .oddot {
+                        Button(app.t("分享","Share"),systemImage:"square.and.arrow.up"){share=item}
+                    }
                 }.padding(.horizontal,12).frame(height:44).printSurface(Aizuri.field, radius: 7)
             }
-            HStack {
-                Text(app.t("其他连接器","Other connectors")).font(.headline)
-                Spacer()
-                Link(app.t("浏览网站","Open website"),destination:ExchangePackage.base)
-                Button(app.t("刷新","Refresh"),systemImage:"arrow.clockwise"){Task{await refresh()}}.disabled(waiting)
-            }.padding(.top,8)
+            Text(app.t("其他连接器","Other connectors")).font(.headline).padding(.top,8)
             SourceWarning()
             Toggle(app.t("公开目录或下载超时时，允许直连网站重试一次","Allow one direct retry if public catalog or download requests time out"),isOn:$retry).font(.caption)
-            if waiting {ProgressView().controlSize(.small)}
-            if issue {Text(app.t("目录或下载不可用，请检查网络或版本后重试。","Unable to load or verify. Check your connection or app version.")).foregroundStyle(Aizuri.warning)}
+            if waiting || downloading {ProgressView().controlSize(.small)}
+            if issue == .catalog {
+                HStack {
+                    Text(app.t("当前市场暂时不可用。","This catalog is unavailable.")).foregroundStyle(Aizuri.warning)
+                    Button(market == .oddot ? app.t("切换到旧版市场","Switch to Legacy") : app.t("切换到奇异点市场","Switch to Oddot")) {
+                        select(market == .oddot ? .legacy : .oddot)
+                    }
+                }
+            } else if issue == .download {
+                Text(app.t("下载或校验失败，请刷新目录后重试。","Download or verification failed. Refresh the catalog and try again."))
+                    .foregroundStyle(Aizuri.warning)
+            }
             ForEach(items) { entry in
                 HStack(spacing:12) {
                     ConnectorLogo(id:entry.id,size:34)
                     VStack(alignment:.leading,spacing:4) {
-                        HStack {Text(verbatim:entry.builtin.map{app.english ? $0.en:$0.zh} ?? entry.name).fontWeight(.medium);ThirdPartyMark()}
-                        Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).font(.callout).foregroundStyle(Aizuri.secondary)
+                        HStack {Text(verbatim:title(entry)).fontWeight(.medium);ThirdPartyMark()}
+                        Text(verbatim:scope(entry)).font(.callout).foregroundStyle(Aizuri.secondary)
                     }
                     Spacer()
-                    if entry.hasKit != false {
-                        Link(app.t("完整包","Full kit"),destination:ExchangePackage.base.appendingPathComponent("packages/"+entry.id+".zip"))
+                    if let url = entry.kitURL(in: market) {
+                        Link(app.t("完整包","Full kit"),destination:url)
                     }
                     if let saved=hub.items.first(where:{$0.id==entry.installedID}) {
                         Button(app.t("打开","Open")){open(saved)}
-                    } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}
+                    } else {Button(app.t("下载定义","Get definition")){approval=entry}.disabled(waiting || downloading)}
                 }.padding(14).printSurface(Aizuri.field)
             }
         }.sheet(item:$share){item in
@@ -194,22 +283,27 @@ struct ConnectorExchange:View {
             Button(app.t("取消","Cancel"),role:.cancel){}
             Button(app.t("下载并导入","Download and import")){
                 Task {
-                    waiting=true;issue=false;defer{waiting=false}
-                    do {let result=try await entry.download(hub);open(result)}catch{issue=true}
+                    downloading=true;issue=nil;defer{downloading=false}
+                    do {let result=try await entry.download(hub, from: market);open(result)}catch{issue = .download}
                 }
             }
-        }message:{entry in Text(entry.name+" · "+entry.scope+"\n"+app.t("先核对指南。下载不会授予数据访问权限。","Review the guide. Downloading grants no data access."))}
+        }message:{entry in
+            Text(title(entry)+" · "+scope(entry)+"\n"+app.t(
+                "仅下载连接器定义和指南，不包含外部工具，也不会授予数据访问权限。",
+                "This downloads the definition and guide only. External tools are separate. No data access is granted."))
+        }
         .task{await refresh()}
     }
     func refresh() async {
         guard !waiting else{return}
-        waiting=true;defer{waiting=false}
+        waiting=true;issue=nil;items=[];defer{waiting=false}
         do {
-            let data=try await ExchangePackage.request("index.json")
-            let result=try JSONDecoder().decode([ExchangePackage].self,from:data)
-            guard result.allSatisfy(\.valid),Set(result.map(\.id)).count==result.count else{throw LocalConnector.Problem.invalid}
-            items=result;issue=false
-        }catch{issue=true}
+            let data = try await ExchangePackage.request("index.json", market: market)
+            try Task.checkCancellation()
+            items = try ExchangePackage.index(data)
+        } catch {
+            if !Task.isCancelled { issue = .catalog }
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import SQLite3
 
 struct ExtraSourcePanel:View {
     @EnvironmentObject private var app:OddotStore
+    @AppStorage(ConnectorMarket.preference) private var market: ConnectorMarket = .oddot
     @ObservedObject private var hub=ConnectorHub.shared
     @ObservedObject private var refresh=SourceRefresh.shared
     @Environment(\.dismiss) private var dismiss
@@ -278,7 +279,7 @@ struct ExtraSourcePanel:View {
                     }
                 }
                 HStack(spacing: 14) {
-                    Link(t("下载完整工具包", "Download full kit"), destination: ExchangePackage.base.appendingPathComponent("packages/wechat-export.zip"))
+                    Link(t("浏览连接器市场", "Open connector catalog"), destination: market.base)
                     Link(t("打开完全磁盘访问", "Open Full Disk Access"), destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
                 }.font(.caption)
             }

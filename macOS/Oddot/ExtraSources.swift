@@ -43,7 +43,8 @@ struct ExtraSource:Identifiable,Sendable {
         if ExchangePackage.digest(data)==sourceDigests[id] {return true}
         if let sigBytes=try? LocalConnector.read(file(root,"definition.sig"),max:1024),
            let sig=String(data:sigBytes,encoding:.utf8) {
-            return ExchangePackage.trusted(data,for:self,signature:sig)
+            // A local install belongs to its original schema even after the user switches catalogs.
+            return ConnectorMarket.allCases.contains { ExchangePackage.trusted(data, for:self, signature:sig, market:$0) }
         }
         return false
     }
@@ -65,7 +66,11 @@ struct ExtraSource:Identifiable,Sendable {
     // Only verified catalog definitions use guide/agent as the Chinese/English pair.
     // Local imports can contain arbitrary user-authored instructions in either field.
     static func catalogGuide(_ guide: String, agent: String, english: Bool) -> String {
-        OddotLanguage.guide(english ? agent : guide, english: english)
+        // Localize presentation only. The signed file, helper names and paths must remain intact.
+        let previous = NSRegularExpression.escapedPattern(for: ProfileMigration.previousName)
+        let text = (english ? agent : guide).replacingOccurrences(
+            of: #"(?<![/\w-])\#(previous)(?![\w-])"#, with: "Oddot", options: .regularExpression)
+        return OddotLanguage.guide(text, english: english)
     }
     func guide(_ root:URL, en:Bool)->String {
         if thirdParty,installed(root),let data=try? LocalConnector.read(file(root,"definition.json"),max:262144),

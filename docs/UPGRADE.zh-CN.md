@@ -1,4 +1,6 @@
-# 奇异点 Oddot 1.03（73）升级清单
+# 奇异点 Oddot 1.03 升级清单
+
+**Mac 构建 74**　已装构建 73 的用户退出奇异点后替换应用即可，保留现有资料目录。在「连接器 → 导入连接器」中可切换至「旧版市场」。市场选择只影响目录和下载，不会更改更新地址、已有授权或同步范围。
 
 ## 每台 Mac 首次升级
 
@@ -18,4 +20,4 @@
 - **iPhone**　在 Xcode 配置主应用和通知扩展的团队、唯一 Bundle ID、共享 App Group 和推送权限。中继的 APNs 主题要与主应用一致。Mac 的「使用沙盒环境」是全局开关，开发签名开启，生产签名关闭，同一配置不能混用两种环境。更新 Mac、手机和中继后重新扫码配对。旧密钥和离线待发操作不会移入新配对。[手机说明](../ios/RELEASE-1.03.md)
 - **Apple Watch**　配置手表和小组件的签名、iCloud 容器及权限，并在 Mac 选择同一容器。先等旧录音和待办同步完成，保留旧 iCloud 目录及尚未同步的设备数据。新容器不会自动接管旧云端文件。[手表说明](../watchOS/RELEASE-1.03.md)
 - **服务器**　部署匹配版本的[中继](../relay/RELEASE-1.03.md)和[连接器目录](../macOS/Tools/Exchange/README.md)。目录地址为 `https://syhy.work/oddot-connectors/`，定义格式为 `oddot.connector.v1`。完整 ZIP 工具包由维护者单独提供。
-- **应用内更新**　保留了原发布者的验证公钥。发布机需将对应私钥安全配置在 `~/Library/Application Support/Oddot-Publisher/ed25519-private.key`（目录权限 700，文件权限 600）。在仓库根目录运行 `bash macOS/Tools/publish-update.sh publish /绝对路径/Oddot.app`，把生成的 `manifest.json` 和 `Oddot-73.zip` 一起部署到 `https://syhy.work/oddot/stable/`。请勿直接改名复用旧安装包或更新清单。更换任一公钥后须重新构建客户端。
+- **应用内更新**　保留了原发布者的验证公钥。发布机需将对应私钥安全配置在 `~/Library/Application Support/Oddot-Publisher/ed25519-private.key`（目录权限 700，文件权限 600）。在仓库根目录运行 `bash macOS/Tools/publish-update.sh publish /绝对路径/Oddot.app`，把生成的 `manifest.json` 和 `Oddot-74.zip` 一起部署到 `https://syhy.work/oddot/stable/`。请勿直接改名复用旧安装包或更新清单。更换任一公钥后须重新构建客户端。

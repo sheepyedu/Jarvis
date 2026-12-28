@@ -1,5 +1,89 @@
 import Foundation
 
+@MainActor func checkConnectorMarkets(at root: URL, catalog: URL) async throws {
+    let current = ConnectorMarket.oddot
+    let previous = ConnectorMarket.legacy
+    let old = ProfileMigration.previousName
+    let suite = "local.oddot.market-checks." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let hub = ConnectorHub(defaults: defaults, root: root)
+    for market in ConnectorMarket.allCases {
+        let expected = market == current ? "oddot" : old.lowercased()
+        for path in ["index.json", "packages/linear.json"] {
+            let url = try market.endpoint(path, submitting: false)
+            precondition(url.absoluteString == "https://syhy.work/\(expected)-connectors/" + path)
+            precondition((try? market.endpoint(path, submitting: true)) == nil)
+        }
+        for path in ["share", "../index.json", "packages/../../linear.json", "packages/linear.json?x=1", "https://example.org"] {
+            precondition((try? market.endpoint(path, submitting: false)) == nil)
+        }
+    }
+    precondition((try? previous.endpoint("share", submitting: true)) == nil)
+    precondition((try? current.endpoint("share", submitting: true))?.lastPathComponent == "share")
+
+    // An immutable published revision, including whitespace. No signing secrets or network dependency.
+    let file = URL(fileURLWithPath: "Tools/Fixtures/legacy-linear.json")
+    let data = try Data(contentsOf: file)
+    let signature = "Gs4A2QNObP60BC5ay5fIkChchf+qnYe9ZtRjED4JctmU65rHSdIacNjPAktYC1QHo7Uj7cXi+e+Z1/Ah1Os+CA=="
+    let source = ExtraSource.info("linear")!
+    let pkg = try LocalConnector.package(data, use: .catalog)
+    let entry = ExchangePackage(id: source.id, name: pkg.name, scope: pkg.scope, sha256: ExchangePackage.digest(data), signature: signature)
+    let index = try ExchangePackage.index(JSONEncoder().encode([entry]))
+    precondition(index.count == 1 && index[0].kitURL(in: previous) == nil)
+    precondition((try? ExchangePackage.index(JSONEncoder().encode([entry, entry]))) == nil)
+    var advertised = entry
+    advertised.hasKit = true
+    precondition(advertised.kitURL(in: previous) == previous.base.appendingPathComponent("packages/linear.zip"))
+    advertised.hasKit = false
+    precondition(advertised.kitURL(in: current) == nil)
+    precondition((try? LocalConnector.parse(file)) == nil)
+    precondition(!ExchangePackage.trusted(data, for: source, signature: signature))
+    precondition(!ExchangePackage.trusted(data, for: source, signature: signature, market: current))
+    precondition(!ExchangePackage.trusted(data, for: source, signature: nil, market: previous))
+    precondition(!ExchangePackage.trusted(data, for: ExtraSource.info("slack")!, signature: signature, market: previous))
+    precondition(!ExchangePackage.trusted(data + Data([32]), for: source, signature: signature, market: previous))
+    let fresh = try Data(contentsOf: catalog.appendingPathComponent("linear.json"))
+    precondition(!ExchangePackage.trusted(fresh, for: source, signature: nil, market: previous))
+    let wrongHash = ExchangePackage(id: entry.id, name: pkg.name, scope: pkg.scope, sha256: ExchangePackage.digest(fresh), signature: signature)
+    do {
+        _ = try await wrongHash.importDefinition(data, into: hub, from: previous)
+        preconditionFailure("a valid signature cannot replace the selected index digest")
+    } catch LocalConnector.Problem.mismatch {}
+    precondition(!source.installed(root))
+    let item = try await entry.importDefinition(data, into: hub, from: previous)
+    precondition(item.thirdParty && !item.connected && source.installed(root))
+    let saved = try Data(contentsOf: source.file(root, "definition.json"))
+    precondition(saved == data)
+    defaults.set(current.rawValue, forKey: ConnectorMarket.preference)
+    let reopened = ConnectorHub(defaults: defaults, root: root)
+    await reopened.refreshAndWait()
+    precondition(reopened.items.filter { $0.id == source.id && !$0.connected }.count == 1)
+    for english in [false, true] {
+        let text = source.guide(root, en: english)
+        precondition(!text.contains(old) && text.contains(english ? "Oddot" : "奇异点"))
+    }
+    try Data("bad".utf8).write(to: source.file(root, "definition.sig"))
+    precondition(!source.installed(root))
+
+    // Community templates do not acquire a reader, records or a path by switching markets.
+    let key = "community-" + String(repeating: "a", count: 24)
+    let fields = ["format": previous.format, "id": "hub-" + key, "name": "Desk sample", "scope": "Local", "guide": "Guide", "agent": "Review"]
+    let template = try JSONEncoder().encode(fields)
+    let row = ExchangePackage(id: key, name: "Desk sample", scope: "Local", sha256: ExchangePackage.digest(template))
+    let community = try await row.importDefinition(template, into: hub, from: previous)
+    precondition(community.local != nil && community.local?.sourcePath == nil && !community.connected)
+    do {
+        _ = try await row.importDefinition(template, into: hub, from: current)
+        preconditionFailure("a legacy template cannot cross into the current catalog")
+    } catch LocalConnector.Problem.mismatch {}
+    var invalid: [String: Any] = fields
+    invalid["records"] = []
+    let withRecords = try JSONSerialization.data(withJSONObject: invalid)
+    precondition((try? LocalConnector.package(withRecords, use: .catalog)) == nil)
+    print("PASS two catalog origins, read-only legacy access, signed imports, persisted verification and data-free templates")
+}
+
 private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     let legacy: [(String?, String)] = [
         ("../output/0.993/Oddot-WeChat.zip", PreviousWeChatPackageIndex.sha256),
