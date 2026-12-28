@@ -1,0 +1,110 @@
+[
+  [
+    "方向键无法切换 Work 标签",
+    "支持左右循环和 Home、End 跳转，键盘焦点跟随标签",
+    "src/Work.tsx#tablist",
+    "ui-r9"
+  ],
+  [
+    "标签操作依赖鼠标菜单",
+    "支持 F2 改名、Delete 和中键关闭，沿用终端结束确认",
+    "src/Work.tsx#onKeyDown",
+    "代码核对"
+  ],
+  [
+    "协作组管理无法直接定位当前浏览的公告板",
+    "公告板进入成员面板时保留当前组",
+    "src/TeamBoards.tsx#initialBoard",
+    "ui-team-approval / 代码核对"
+  ],
+  [
+    "无法从公告板直接跳到具体成员",
+    "列出本组未归档成员，点击进入对应工作会话",
+    "src/TeamBoards.tsx#j-members",
+    "ui-team-approval / 代码核对"
+  ],
+  [
+    "切换公告板可能误以为已授予会话读取权限",
+    "查看其他组时提示当前会话未加入，浏览不替代成员授权",
+    "src/TeamBoards.tsx#current",
+    "代码核对"
+  ],
+  [
+    "文件选择回执可能晚于对话框关闭",
+    "选择请求带有效期，关闭或换目录后不接受旧响应",
+    "src/CommandPanel.tsx#serial",
+    "延迟回执隔离复核"
+  ],
+  [
+    "Git 差异可能带出同仓库其他目录",
+    "输出限定当前项目路径，禁用跨目录重命名展开",
+    "desktop/command-library.cjs#diff",
+    "command-library.test"
+  ],
+  [
+    "反重力可能把粘贴上下文的斜杠当指令",
+    "当前用户显式命令保留，历史和提示词中的指令字面化",
+    "desktop/agents.cjs#transcript",
+    "代码核对"
+  ],
+  [
+    "单实例启动无法辨认不同安装位置",
+    "R9 已在运行时收到不同版本启动会说明当前路径，旧版不具备此能力",
+    "desktop/main.cjs#second-instance",
+    "仅检查新版侧实现"
+  ],
+  [
+    "语言异步写入会覆盖同时调整的偏好",
+    "返回后重读最新设置，只写本次显式提交项",
+    "desktop/main.cjs#preferences",
+    "源码核对"
+  ],
+  [
+    "头像与显示名有部分提交风险",
+    "两项同事务保存，提交后才改变应用内缓存",
+    "desktop/identity.cjs#commit",
+    "command-library.test"
+  ],
+  [
+    "单次对话无法显式选择记忆",
+    "主对话记忆面板列出可选卡片，按当前范围搜索并分页",
+    "src/MemoryChooser.tsx",
+    "ui-r9"
+  ],
+  [
+    "附带记忆不能单独移除",
+    "展示所选标题和私密标识并可在发送前逐一移除",
+    "src/Chat.tsx#chosen-memories",
+    "ui-r9"
+  ],
+  [
+    "选定卡片后内容或权限可能发生变化",
+    "发送时按 ID 核对版本、私密、冷冻和会话范围，冲突保留草稿",
+    "desktop/life.cjs#references",
+    "life.test / ui-r9"
+  ],
+  [
+    "选择的记忆可能被带入定时、排队或远程任务",
+    "仅允许当前本机主对话普通回合携带引用，不写入用户消息正文",
+    "desktop/chats.cjs#references",
+    "life.test / ui-r9"
+  ],
+  [
+    "聊天不能核对近期接入情况",
+    "主对话记忆面板提供最近同步来源和时间，无需查原文",
+    "src/MemoryChooser.tsx#sync",
+    "源码核对"
+  ],
+  [
+    "客户端图标始终来自静态图库",
+    "普通模式异步读取已安装客户端的 Windows 图标。客户端修改后刷新，缺失时使用内置图标",
+    "desktop/main.cjs#appArtwork",
+    "ui-production / 安装路径依赖实机"
+  ],
+  [
+    "失效记忆显示错误代码",
+    "改为提示用户原文变化、消息未发出以及应如何重新选择",
+    "src/Chat.tsx#write_conflict",
+    "ui-r9"
+  ]
+]

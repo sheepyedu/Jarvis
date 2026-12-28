@@ -8,6 +8,7 @@ import contextlib
 from fractions import Fraction
 import json
 import signal
+import subprocess
 import sys
 import tempfile
 from time import monotonic
@@ -685,9 +686,14 @@ class Bridge:
                  "--disable", "shell_tool", "-c", 'model_reasoning_effort="low"']
         if voice:
             flags += ["-c", "realtime.voice=" + json.dumps(voice)]
+        extra = (
+            {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+            if sys.platform == "win32"
+            else {}
+        )
         self.proc = await asyncio.create_subprocess_exec(
             binary, "app-server", "--listen", "stdio://", *flags, cwd=cwd,
-            stdin=-1, stdout=-1, stderr=None, limit=16*1024*1024)
+            stdin=-1, stdout=-1, stderr=None, limit=16*1024*1024, **extra)
         self.reader = asyncio.create_task(self.read())
         await self.rpc("initialize", timeout=12, clientInfo=dict(name="jarvis_home_voice", version="1.02"),
                        capabilities=dict(experimentalApi=True))

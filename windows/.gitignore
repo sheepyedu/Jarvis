@@ -1,0 +1,9 @@
+node_modules/
+dist/
+artifacts/
+public/icons/
+*.log
+*.pyc
+__pycache__/
+public/diagram.js
+public/*-LICENSE.txt

@@ -1,0 +1,86 @@
+[
+  [
+    "切页时只对标题做淡入",
+    "整个活动内容区轻微缩放淡入，保留原滚动位置",
+    "src/ChatParity.css#page-appear",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "工作区三模式直接硬切高亮",
+    "根据可见模式数量和当前选中项滑动指示背景",
+    "src/ChatParity.css#--tab-position",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "切终端、回聊天时内容突变",
+    "切换视图淡入，已打开的终端继续保留",
+    "src/ChatParity.css#data-transcript-id",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "四客户端入口一起瞬现",
+    "四个客户端依次入场，保持点击区域稳定",
+    "src/ChatParity.css#client-in",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "新开的 Work 标签没有进入反馈",
+    "新标签从右侧轻移，保留其它标签位置",
+    "src/ChatParity.css#reveal-tab",
+    "ui-split"
+  ],
+  [
+    "执行中的后台标签缺少运行提示",
+    "运行指示点按状态呼吸，隐藏页面暂停绘制",
+    "src/ChatParity.css#j-tab-live",
+    "ui-hidden-stream / 代码核对"
+  ],
+  [
+    "命令候选和说明层级弱",
+    "候选项、快捷键、说明分层，保留滚动槽防止挤动",
+    "src/ChatParity.css#.j-cmd",
+    "ui-commands"
+  ],
+  [
+    "展开工具记录后层级不明显",
+    "箭头转向，进展明细显示缩进引导线并展开",
+    "src/ChatParity.css#j-steps",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "队列插入、附件、目标出现没有状态过渡",
+    "新增交互时做短位移和淡入，遵循减少动态偏好",
+    "src/ChatParity.css#j-queued",
+    "ui-chat-queue / ui-clients"
+  ],
+  [
+    "发送按钮状态不够清楚",
+    "可发送和禁用使用不同明度，按下缩放反馈",
+    "src/ChatParity.css#.j-send",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "编辑区边框和留白与 Mac 差异明显",
+    "调整圆角、焦点描边、行距、内边距和浅色底",
+    "src/ChatParity.css#.j-composer",
+    "ui-mac-layout / ui-clients"
+  ],
+  [
+    "小窗分栏正文空间被控件挤压",
+    "根据每一栏宽度隐藏次要标签，横排分屏压缩编辑区高度",
+    "src/ChatParity.css#@container",
+    "ui-split / ui-chat-queue"
+  ],
+  [
+    "共享公告空状态挤在宽窗口上部",
+    "空状态使用内容尺寸和居中布局，已有公告时才使用宽面板",
+    "src/ChatParity.css#.j-shared",
+    "ui-r9"
+  ],
+  [
+    "待办长列表首屏一次创建 60 行，首次进入和检索后停顿",
+    "未完成、今天、已完成和定时任务复用分段显示。大列表先创建 18 行，靠近下方时补到 60 行，继续加载保持原顺序。全文搜索仍检查全部数据",
+    "src/Life.tsx#Pages",
+    "ui-scale · 10307 条待办、前两批无重复、尾项搜索与编辑"
+  ]
+]

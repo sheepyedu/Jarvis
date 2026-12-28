@@ -1,0 +1,168 @@
+.j-find {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  width: min(540px, calc(100% - 24px));
+  margin: 6px 12px;
+  padding: 7px 10px;
+  align-self: flex-end;
+  color: var(--muted);
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px #0001;
+}
+.j-find .j-line {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.j-find input {
+  font-size: 14px;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  border: none;
+  flex: 1;
+  min-width: 65px;
+}
+.j-find:focus-within {
+  border-color: color-mix(in srgb, var(--blue) 55%, transparent);
+}
+.j-find small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.j-find button.ic,
+.j-code-panel .ic {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.j-find button.ic svg,
+.j-code-panel .ic svg {
+  width: 15px;
+  height: 15px;
+}
+.j-find-context {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 4px;
+}
+.j-find-context mark {
+  color: var(--text);
+  background: color-mix(in srgb, #e9a637 42%, transparent);
+  border-radius: 4px;
+}
+.j-turn[data-match] {
+  box-shadow: inset 3px 0 #e4a23a;
+  background: color-mix(in srgb, #eca337 9%, transparent);
+  border-radius: 9px;
+}
+.j-reply {
+  border-left: 3px solid var(--accent);
+  padding: 0 9px;
+  margin: 1px 0 9px;
+  color: var(--muted);
+  font-size: 0.91em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.j-reply b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text);
+}
+.j-md .j-code-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.j-code-panel .j-code-head {
+  padding: 5px 10px;
+  gap: 3px;
+  background: var(--hover);
+  flex-wrap: wrap;
+}
+.j-code-panel .j-code-head b {
+  font:
+    600 12px Consolas,
+    monospace;
+  color: var(--muted);
+  min-width: 40px;
+}
+.j-code-panel button {
+  position: static;
+  color: var(--muted);
+}
+.j-code-panel button:not(:disabled):hover,
+.j-code-panel [aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--active);
+}
+.j-code-panel button.j-code-action {
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.j-code-panel pre {
+  margin: 0;
+  padding: 13px 15px;
+  max-height: 65vh;
+  overscroll-behavior: contain;
+}
+.j-code-panel pre[data-wrap='true'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.j-md .j-code-panel pre code {
+  font-size: inherit;
+}
+.j-code-panel .j-code-fold {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  font-size: 13px;
+}
+.j-code-preview iframe {
+  background: white;
+  width: 100%;
+  height: 330px;
+  border: 0;
+  display: block;
+}
+.j-code-large iframe {
+  width: 100%;
+  height: 100%;
+  background: white;
+  border: 0;
+}
+.j-code-large .diagram svg {
+  max-height: none;
+}
+.j-table-nav {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 0;
+}
+.j-table .table-wrap {
+  max-height: 65vh;
+}
+.j-table .table-wrap th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+@container chat (max-width: 440px) {
+  .j-composer .j-toolbar {
+    flex-wrap: wrap;
+  }
+  .j-find {
+    padding: 6px 8px;
+  }
+  .j-find .j-line {
+    gap: 2px;
+  }
+  .j-find .j-line > svg {
+    display: none;
+  }
+}

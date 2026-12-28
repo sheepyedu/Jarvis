@@ -1,0 +1,446 @@
+.cw-root .cp-clients {
+  padding: 14px 0 19px;
+}
+.cw-root .cp-clients h2 {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.15px;
+}
+.cw-root .cp-clients p,
+.cw-root .cp-setup p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 5px 0 12px;
+}
+.cw-root .cp-note {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  font-weight: 550;
+  font-size: 11.5px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  border-radius: 12px;
+}
+.cw-root .cp-settings {
+  flex: none;
+  border-radius: 19px;
+  padding: 4px 11px;
+  font-size: 12px;
+  min-height: 29px;
+  background: transparent;
+  border: 1px solid var(--cw-border);
+}
+.cw-root .cp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+.cw-root .cp-grid .cp-client {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  gap: 10px;
+  padding: 14px 12px;
+  text-align: left;
+  min-height: 78px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  border: 1px solid var(--cw-border);
+  color: var(--text);
+}
+.cw-root .cp-grid .cp-client:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.cw-root .cp-client > span:not(.cw-mark, .cw-symbol) {
+  flex: 1;
+  min-width: 0;
+}
+.cw-root .cp-client b {
+  font-size: 14px;
+  line-height: 1.4;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.cw-root .cp-client small {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.cw-root .cp-client > svg {
+  color: var(--muted);
+}
+.cw-root .cp-setup {
+  padding: 12px 14px;
+  margin: 6px 0 14px;
+  background: var(--cw-surface);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.cw-root .cp-setup p {
+  margin-bottom: 0;
+}
+.cw-root .cp-setup code {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.cw-root .cw-field > .cw-row:has([data-qa='connector-path']) {
+  flex-wrap: wrap;
+}
+.cw-root .cw-field > .cw-row [data-qa='connector-path'] {
+  min-width: min(185px, 100%);
+}
+.cw-root .cw-search .cp-clear {
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--muted);
+}
+.cw-root .cw-search input::-webkit-search-cancel-button {
+  display: none;
+}
+@container connectors (width<805px) {
+  .cw-root .cp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container connectors (width<475px) {
+  .cw-root .cp-grid .cp-client {
+    gap: 7px;
+    padding: 9px;
+  }
+  .cw-root .cp-client > svg {
+    display: none;
+  }
+  .cw-root .cp-note {
+    font-size: 11px;
+  }
+  .cw-root .cp-settings {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cw-root .cp-client .cw-mark {
+    transition: transform 0.16s ease-out;
+  }
+  .cw-root .cp-client:hover .cw-mark {
+    transform: scale(1.06);
+  }
+}
+
+/* ConnectorTile in the Mac gallery uses three levels, with the action
+   separated from the scope so long provider names do not compete for width. */
+.cw-root .cw-scroll .cw-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 222px), 1fr));
+  gap: 14px;
+  padding: 5px 2px;
+}
+.cw-root .cw-grid .cw-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 11px;
+  min-height: 156px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 20px;
+}
+.cw-root .cw-tile .cp-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.cw-root .cp-tile-top > svg:last-child {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  padding: 6px;
+}
+.cw-root .cw-grid .cw-tile b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.cw-root .cw-grid .cw-tile small {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin-top: 4px;
+  display: block;
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-root .cw-tile .cw-guide-link {
+  display: flex;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  align-items: center;
+}
+.cw-root .cw-guide-link svg:last-child {
+  margin-left: auto;
+}
+.cw-root .cw-grid .cw-tile:hover,
+.cw-root .cw-grid .cw-tile:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.cw-root .cw-tile:is(:hover, :focus-visible) .cw-guide-link {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cw-root .cw-tile .cp-tile-top > svg:last-child {
+    transition: transform 0.17s ease-out;
+  }
+  .cw-root .cw-tile:hover .cp-tile-top > svg:last-child {
+    transform: scale(1.09);
+  }
+}
+
+/* Remote Codex multi-host panel */
+.cw-root .cp-remote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 13px 14px;
+  margin: 4px 0 14px;
+  border-radius: 16px;
+  background: var(--cw-surface);
+  border: 1px solid var(--cw-border);
+}
+.cw-root .cp-remote-examples summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cw-root .cp-remote-example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 9px;
+}
+.cw-root .cp-remote-example-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 155px) 1fr;
+  gap: 8px;
+  font-size: 12px;
+  align-items: baseline;
+}
+.cw-root .cp-remote-example-row span {
+  color: var(--muted);
+}
+.cw-root .cp-remote-example-row code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.cw-root .cp-remote-head {
+  padding-top: 8px;
+  border-top: 1px solid var(--cw-border);
+  font-size: 13px;
+}
+.cw-root .cp-link-btn {
+  background: transparent;
+  color: var(--blue);
+  padding: 4px 8px;
+  min-height: 26px;
+  font-size: 12px;
+}
+.cw-root .cp-remote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cw-root .cp-remote-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--cw-border);
+}
+.cw-root .cp-remote-meta {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cw-root .cp-remote-endpoint {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cw-root .cp-remote-actions {
+  flex: none;
+  gap: 6px;
+}
+.cw-root .cp-remote-actions button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.cw-root .cp-remote-foot,
+.cw-root .cp-remote-empty {
+  line-height: 1.5;
+}
+
+/* Privacy Filter & Hook sub-tabs */
+.cw-root .cp-hook-head {
+  margin-bottom: 12px;
+}
+.cw-root .cp-filter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cw-root .cp-heartbeat {
+  padding: 6px 0 8px;
+  font-size: 13px;
+}
+.cw-root .cp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.cw-root .cp-dot-on {
+  background: #22c55e;
+}
+.cw-root .cp-client-state {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cw-root .cp-client-state.cp-online {
+  color: #22c55e;
+  font-weight: 500;
+}
+:root.light .cw-root .cp-dot-on,
+.light .cw-root .cp-dot-on {
+  background: #15803d;
+}
+:root.light .cw-root .cp-client-state.cp-online,
+.light .cw-root .cp-client-state.cp-online {
+  color: #15803d;
+}
+.cw-root .cp-filter-controls {
+  padding: 8px 0;
+  gap: 14px;
+}
+.cw-root .cp-token-mask {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cw-root .cp-recheck {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cw-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cw-root .cp-ok-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #22c55e;
+}
+:root.light .cw-root .cp-ok-note,
+.light .cw-root .cp-ok-note {
+  color: #15803d;
+}
+.cw-root .cp-failclosed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  font-size: 12.5px;
+}
+.cw-root .cp-source-checks {
+  margin: 10px 0 8px;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+}
+.cw-root .cp-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.cw-root .cp-metrics-grid > div {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--cw-surface);
+}
+.cw-root .cp-metrics-grid strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cw-root .cp-source-stats {
+  margin-top: 8px;
+}
+.cw-root .cp-stat-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cw-root .cp-stat-row {
+  padding: 4px 0;
+  font-size: 13px;
+}
+.cw-root .cp-snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.cw-root .cp-snippet pre {
+  margin: 6px 0 0;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--cw-surface);
+}
+.cw-root .cp-snippet pre code {
+  margin: 0;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.cw-root .cp-test-bar {
+  margin-top: 6px;
+}

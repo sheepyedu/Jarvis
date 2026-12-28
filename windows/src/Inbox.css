@@ -1,0 +1,114 @@
+.inbox-count {
+  position: absolute;
+  pointer-events: none;
+  top: -7px;
+  right: -5px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 9px;
+  padding: 0 4px;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px var(--side);
+  color: white;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+}
+.inbox-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.inbox-list header,
+.inbox-actions,
+.note-check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.inbox-list header {
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.inbox-list button,
+.inbox-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.inbox-list header [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--blue);
+}
+.inbox-empty {
+  min-height: 180px;
+  color: var(--muted);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+}
+.inbox-list button.inbox-item {
+  padding: 10px;
+  gap: 12px;
+  text-align: left;
+  max-width: 100%;
+  border-radius: 12px;
+  color: var(--text);
+  background: transparent;
+}
+.inbox-list button.inbox-item:hover {
+  background: var(--hover);
+}
+.inbox-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.inbox-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.inbox-label small,
+.inbox-item > svg {
+  color: var(--muted);
+}
+.inbox-item[data-read='true'] .inbox-label b {
+  font-weight: 400;
+}
+.inbox-config {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--hover);
+}
+.inbox-config summary {
+  cursor: pointer;
+}
+.inbox-config[open] summary {
+  margin-bottom: 14px;
+}
+.inbox-config p {
+  overflow-wrap: anywhere;
+}
+.inbox-actions {
+  justify-content: flex-start;
+}

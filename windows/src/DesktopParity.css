@@ -1,0 +1,387 @@
+/* Logical points track DeskSurface, with real Windows caption buttons. */
+:root {
+  --desk-surface: #262626;
+  --side: #202020;
+  --desk-pill: color-mix(in srgb, var(--text) 7%, transparent);
+  --desk-pick: color-mix(in srgb, var(--text) 14%, transparent);
+  --desk-gutter: 28px;
+  --desk-glass: linear-gradient(116deg,color-mix(in srgb,var(--tone,#6c85ee) 6%,transparent),transparent 47%),#222223;
+  --desk-rule: color-mix(in srgb, var(--text) 8%, transparent);
+  --desk-shadow: 0 14px 48px #0003, 0 1px 6px #0002;
+}
+:root.light {
+  --desk-surface:#fdfdfd;
+  --side:#f3f3f4;
+  --desk-pick:white;
+  --desk-glass: linear-gradient(115deg,#8dadfa0d,transparent 52%), #fafafb;
+}
+.desk-sr {position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}
+.j-body {
+  background:linear-gradient(#ffffff04,transparent 67%),radial-gradient(510px at 100% 100%,color-mix(in srgb,var(--tone,#6994ed) 2%,transparent),transparent),var(--desk-surface);
+}
+.winbar {position:absolute;inset:0 0 auto; height:22px; z-index:6;}
+.winbar button {width:39px}
+.winbar button svg {width:13px;height:13px}
+.winbar .ic {position:absolute;left:17px;top:23px;border-radius:50%;height:30px;width:30px}
+.winbar .ic svg {width:17px;height:17px}
+.j-body .j-top, .desk-page-title,.workspace .work-title,.cw-root > .cw-row:first-child {
+  flex:none;height:66px;min-height:66px;padding-inline:var(--desk-gutter);
+}
+.desk-page-title,.workspace .work-title h2,.cw-root > .cw-row:first-child h1 {
+  font-size:18px;line-height:1.2;letter-spacing:-.32px;font-weight:640;
+}
+.desk-page-title {display:flex;align-items:center}
+.j-body[data-rail="hidden"] :is(.desk-page-title,.work-title),.j-body[data-rail="hidden"] .cw-root > .cw-row:first-child {padding-left:57px}
+.j-body .j-top {padding:0;z-index:3}
+.j-body.welcome .j-top {background:transparent;pointer-events:none}
+.j-body.welcome .j-top :is(button,.j-seg,.j-line) {pointer-events:auto}
+main[data-landing] {position:absolute;inset:0}
+.j-body main[aria-hidden="true"] {inset:0}
+.j-body main[aria-hidden="true"]:is([data-route=memory],[data-route=chat]:not([data-landing]),[data-route=todos],[data-route=dream],[data-route=review]) {inset:66px 0 0}
+.j-top .j-seg {width:310px; height:36px;font-weight:500;background:var(--desk-pill);border-color:#87878c1e}
+:root:lang(en) .j-top .j-seg {width:min(410px,65cqw)}
+.j-top .j-seg button {height:28px;gap:6px}
+.j-top .j-seg button svg {width:14px;height:14px}
+.j-top .j-seg::before {background:var(--desk-pick);box-shadow:0 1px 4px #0001}
+.welcome .j-top .j-seg {background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(18px) saturate(130%)}
+.j-body .j-top>.j-line,.desk-preferences {position:absolute;top:24px;right:26px;gap:12px}
+.desk-preferences {border-radius:50%;z-index:4}
+.j-top>.j-line>.j-flat {padding:4px 11px; border-radius:20px;background:var(--desk-pill);border:1px solid var(--desk-rule);height:30px}
+.j-top>.j-line>.j-flat svg {height:14px;width:14px}
+.j-body .j-top>.j-line>.j-flat:hover {background:var(--active)}
+@container topbar (width<788px) {
+ .j-body .j-top>.j-line {gap:3px; right:14px}
+ .j-top>.j-line .j-flat {padding:4px 8px}
+}
+.j-side .j-brand {height:86px;padding:28px 4px 0 10px;gap:6px;flex:none}
+.j-brand .grow {font-size:18px;line-height:26px;letter-spacing:-.2px}
+.j-brand > img, .j-avatar {flex:none}
+.j-brand > img {border-radius:7px; width:28px;height:28px}
+.j-brand .ic {height:25px;width:24px;min-height:24px}
+.j-side .j-search {height:32px; flex:none;padding:6px 11px;margin:6px 6px 17px; border-radius:11px;background:color-mix(in srgb,var(--text) 4.5%,transparent)}
+.j-side .j-search:hover {background:var(--hover)}
+.j-side .j-search svg {height:14px;width:14px}
+.j-side .j-search kbd {font-size:10.5px}
+.j-side nav .j-nav {height:34px; padding-left:12px; gap:12px; border-radius:10px;font-size:14px;margin-block:1px}
+.j-side nav .j-nav.active {background:color-mix(in srgb,var(--text) 9%,transparent)}
+.j-side .j-history {height:32px;font-size:13px;margin:1px 0;padding-inline:10px 6px}
+.j-side .j-recent {padding:11px 3px 5px 13px;font-size:11.5px}
+.j-side .j-recent .j-flat {font-size:11.5px}
+.j-side .j-profile {position:relative; margin:0 0 6px;min-height:63px;gap:12px}
+.j-profile::before {content:'';height:1px;position:absolute;inset:0 10px auto;background:var(--desk-rule)}
+.j-side .j-profile small {font-weight:500;font-size:11px}
+.j-side .j-profile .grow {text-align:left}
+.j-side .j-profile svg {color:var(--muted)}
+@media(max-height:690px) {
+  .j-side .j-brand {height:65px;padding-top:14px}
+  .j-side .j-search {margin-block:3px 10px}
+  .j-side nav .j-nav {height:31px}
+  .j-side .j-profile {min-height:56px}
+}
+
+/* Settings and shared sheets remain centered relative to the window even
+   with a wide sidebar or when a nested editor is open. */
+dialog:is(.j-modal,.lf-modal,.cw-modal)[open] {
+  position:fixed; inset:0; margin:auto; box-sizing:border-box;
+  max-height:calc(100dvh - 36px); max-width:calc(100vw - 40px);
+  border-radius:21px; background:var(--desk-glass);
+  color:var(--text); border:1px solid color-mix(in srgb,var(--text) 14%,transparent);
+  box-shadow:var(--desk-shadow);
+}
+dialog:is(.j-modal,.lf-modal,.cw-modal)::backdrop {background:#08081059}
+.j-modal .j-heading {min-height:53px; flex-shrink:0; padding:12px 18px 11px 21px;gap:12px}
+.j-modal .j-heading strong {text-align:left;line-height:1.2;letter-spacing:-.25px}
+.j-modal .j-heading .ic {background:var(--desk-pill);border-radius:50%}
+.j-modal .j-heading .ic:hover{background:var(--active)}
+dialog .j-sheet>section, dialog .lf-row, .j-config,dialog .j-line {min-width:0}
+dialog .j-form label,dialog .lf-row,dialog .cw-row {align-items:center}
+dialog .j-form label>input[type=checkbox] {margin:0;flex:none;width:16px;height:16px}
+dialog .j-form label> :is(select,input:not([type=checkbox],[type=range])) {padding:6px 10px}
+dialog.j-modal:has(.j-settings) {
+  width:min(588px,calc(100vw - 52px));height:min(712px,calc(100dvh - 40px));min-height:0;
+  min-width:0;resize:none;overflow:hidden;
+}
+:root:lang(en) dialog.j-modal:has(.j-settings) {width:min(654px,calc(100vw - 52px))}
+.j-modal:has(.j-settings) .j-sheet {height:100%; max-height:100%}
+.j-modal:has(.j-settings) .j-heading {padding:19px 20px 11px;border:0;font-size:18px;min-height:62px}
+.j-modal:has(.j-settings) .j-sheet>section {overflow:hidden}
+.desk-symbol {
+  display:grid;place-items:center;background:color-mix(in srgb,var(--tone) 12%, transparent);
+  color:var(--accent);border:1px solid color-mix(in srgb,var(--tone) 21%,transparent);
+  width:38px;height:38px;border-radius:12px;
+}
+.desk-symbol svg {width:21px;height:21px;stroke-width:2}
+.desk-done {min-height:25px; height:25px;border-radius:8px;font-size:13px;padding:2px 12px;font-weight:570}
+.j-modal .j-settings {display:flex;flex-direction:column;height:100%; align-items:stretch; min-height:0}
+.j-modal .j-settings>aside {
+  align-self:center;display:flex;flex:none;max-width:calc(100% - 38px);width:calc(100% - 44px);
+  justify-content:stretch; padding:2px; gap:2px;border:0;
+  border-radius:8px;background:var(--desk-pill);margin:0 0 12px;
+}
+.j-modal .j-settings>aside .j-nav {
+  height:25px;width:auto; min-width:0; margin:0;flex:1 0 auto;
+  border-radius:6px;justify-content:center;font-size:12.5px;line-height:1.15;
+  padding:3px 6px;white-space:nowrap;gap:0;
+}
+.j-modal .j-settings>aside .active {background:var(--desk-pick);box-shadow:0 1px 3px #0002}
+.j-modal .j-config {padding:3px 16px 22px;scrollbar-gutter:stable both-edges;overscroll-behavior:contain;flex:1;min-height:0}
+.j-settings .j-config>.j-line {flex-wrap:wrap}
+.j-config .j-form {gap:12px;font-size:13px}
+.j-config .j-form label {min-width:0;min-height:30px}
+.j-config .j-form label > input:not([type=checkbox],[type=range]),.j-config .j-form label>select {max-width:58%}
+.j-config .desk-general>label, .j-config .j-appearance, .j-config .agent-config,.j-config .desk-identity{
+  background:color-mix(in srgb,var(--text) 4.3%,transparent);border:1px solid var(--desk-rule);padding:12px 14px;border-radius:15px;
+}
+.j-config .desk-general>label {padding-block:9px}
+.j-config .desk-general input[type=range] {max-width:57%;margin:0 0 0 auto}
+.j-config .desk-general output {min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.j-config .desk-identity {background:linear-gradient(112deg,#7373bb21,#9288da0d 56%,#79d7b008);display:grid;gap:12px}
+.desk-identity .j-avatar {width:44px;height:44px;font-size:20px;font-weight:600}
+.desk-identity strong,.desk-identity small {display:block}
+.desk-identity strong {font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.desk-identity .j-flat {font-size:13px;background:var(--desk-pill);color:inherit}
+.j-config .j-themes,.j-config .j-themes button {min-width:0}
+.j-config .j-thumbnail {height:70px}
+.j-config .j-tone-row {padding-top:12px;border-top:1px solid var(--desk-rule)}
+.j-config .j-themes::before {content:'外观';font-size:13px;font-weight:600; grid-column:1 / -1}
+:root:lang(en) .j-config .j-themes::before {content:'Appearance'}
+.j-config .j-form>p {margin:4px 1px}
+.j-config .j-form .j-btn {justify-self:end}
+.j-config .j-form select {text-align-last:center}
+.j-config .j-form>button {align-self:flex-end}
+
+/* Local and remote workspace. Keep the tab strip and drag handles in the
+   existing hit tree; only the single-session strip shares the title row. */
+.workspace .work-title {padding-right:76px; padding-top:9px;gap:8px}
+.work-title h2 {padding-bottom:7px}
+.workspace .work-tabs {padding:0 28px 8px;min-height:41px}
+.workspace .work-tabs:has([data-tab]:only-of-type) {
+  position:absolute;left:98px;top:21px;padding:0;min-height:31px;
+  max-width:calc(100% - 366px);align-items:center;gap:4px
+}
+.j-body[data-rail=hidden] .work-tabs:has([data-tab]:only-of-type){left:123px}
+.workspace .work-tabs:has([data-tab]:only-of-type)>[data-tab] {background:var(--desk-pill);height:28px;min-width:80px}
+.work-title .j-flat {font-size:12px}
+.work-head.j-line {padding:1px 28px 10px; gap:6px}
+@container chat (min-width:710px){
+  .work-head.j-line {display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); min-height:40px}
+  .work-head>button {justify-self:end}
+  .work-head select {max-width:calc(100% - 58px);min-width:68px;font-size:13px}
+  .work-head .compact {gap:5px}
+  .work-head .compact>.ic {border-radius:18px;background:var(--desk-pill)}
+  .work-head .compact>img {width:17px;height:17px}
+  .work-head .j-seg button {min-width:76px}
+}
+.work-head .j-seg {background:var(--desk-pill);padding:1px;gap:0;border:0}
+.work-head .j-seg .chosen {background:var(--desk-pick);color:var(--text)}
+.work-head>.j-btn,.work-suggestions button {font-size:12px;min-height:29px; border:1px solid var(--desk-rule);background:transparent; border-radius:19px;padding:4px 12px}
+.work-head>.j-btn:hover,.work-suggestions button:hover {background:var(--desk-pill)}
+.work-intro.j-empty {color:var(--text);gap:22px;padding:10px;min-height:0;overflow:auto}
+.work-intro h2 {font-size:24px;font-weight:620;letter-spacing:-.5px}
+.work-clients,.work-suggestions {display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.work-clients {gap:18px}
+.work-clients button {flex-direction:column;font-size:12.5px;gap:10px;padding:8px;min-width:84px; border-radius:18px}
+.work-clients button:hover {background:var(--hover)}
+.work-clients button img {filter:drop-shadow(0 4px 9px #0001)}
+.work-clients button[aria-pressed=true] span {font-weight:650}
+.work-suggestions {gap:9px}
+.work-suggestions button {gap:5px}
+.work-suggestions button svg {width:13px;height:13px;color:var(--muted)}
+.work-panes .j-foot {max-width:845px}
+@container chat (width < 710px){
+ .work-head.j-line {padding-inline:12px}
+ .work-intro.j-empty {gap:14px}
+ .work-clients {gap:6px}
+ .work-clients button {min-width:68px;padding:4px;font-size:11px}
+ .work-clients button img {width:28px;height:28px}
+ .work-suggestions button {font-size:11px;padding-inline:8px}
+ .work-intro h2 {font-size:20px}
+}
+@container chat (width < 460px){
+ .work-intro.j-empty {gap:10px}
+ .work-clients {gap:8px}
+ .work-clients button {min-width:0}
+ .work-clients button span {position:absolute;clip-path:inset(50%);width:1px;height:1px}
+ .work-clients button[aria-pressed=true] {background:var(--desk-pick)}
+ .work-intro h2{font-size:17px}
+ .work-suggestions{gap:4px}
+ .work-suggestions button svg{display:none}
+}
+.work-panes[data-rows] .work-intro.j-empty {justify-content:safe center;gap:8px}
+.work-panes[data-rows] .work-intro h2 {font-size:15px}
+.work-panes[data-rows] .work-clients button {flex-direction:row;gap:4px}
+.work-panes[data-rows] .work-clients button img {height:20px;width:20px}
+.work-panes[data-rows] .work-suggestions {display:none}
+.work-panes .j-composer {border-radius:23px; box-shadow:0 4px 16px #0001}
+
+/* Connector content matches the two-tier native toolbar. */
+.j-body main .cw-root {gap:11px; padding:0 28px 18px}
+.cw-root > .cw-row:first-child {margin:0 -28px -11px;padding-right:76px;padding-top:6px}
+.cw-root > .cw-row:first-child h1 {padding-bottom:6px}
+.cw-root .cw-toolbar {width:100%;gap:10px;align-items:flex-start;flex-direction:column}
+.cw-root .cw-toolbar>.cw-row {width:100%;gap:9px}
+.cw-root .cw-toolbar .cw-seg {padding:1px 2px;border-radius:8px;border:none;gap:1px; background:var(--desk-pill)}
+.cw-root .cw-toolbar .cw-seg button {min-height:25px; height:25px;border-radius:6px; padding:2px 13px; font-size:12.5px; font-weight:500}
+.cw-root .cw-toolbar .cw-seg button[aria-pressed=true] {background:var(--desk-pick);color:var(--text)}
+.cw-root .cw-toolbar .cw-search {max-width:none;min-width:80px;background:var(--desk-pill);border-color:transparent}
+.cw-root .cw-toolbar .cw-search:focus-within {border-color:var(--accent)}
+.cw-root .cw-toolbar .cw-search input {width:0;min-width:0}
+.cw-root .cw-scroll {padding-inline:0;scrollbar-gutter:auto}
+.cw-root .cw-jarvis {min-height:65px; padding:10px 16px}
+.cw-root .cw-jarvis small{font-size:12px}
+.cw-root .cw-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:12px}
+.cw-root .cw-tile {padding:14px;min-height:90px;border-radius:17px}
+.cw-root .cw-modal[open] {max-width:calc(100vw - 46px);max-height:calc(100dvh - 46px);background:var(--desk-glass)}
+.cw-root .cw-modal > :is(header,footer) {flex:none;min-width:0}
+.cw-root .cw-modal > footer button {white-space:nowrap}
+.cw-root .cw-modal input {max-width:100%}
+
+/* TodoDesk. The horizontal assistant expands in place, without covering
+   the filter or losing editor focus. */
+.lf .lf-shell.todo-desk {width:min(895px,calc(100% - 52px));padding:6px 0 24px;gap:13px;min-height:100%}
+.todo-desk>.lf-hero {min-height:72px;padding:0 10px;gap:14px}
+.todo-desk .lf-hero h1 {font-weight:630;margin-bottom:4px;line-height:1.22}
+.todo-desk .lf-hero small {font-size:13px}
+.todo-desk .todo-art {display:grid; place-items:center; width:64px;height:67px;position:relative}
+.todo-art>i,.todo-art>div {position:absolute;width:45px;height:47px;border-radius:10px;transform:rotate(-13deg);background:linear-gradient(145deg,#516184,#333947);left:10px;top:10px}
+.todo-art>div {background:linear-gradient(135deg,#737584,#383a44);box-shadow:inset 0 0 0 1px #ffffff36,0 3px 12px #0003;display:grid;align-content:center;gap:7px;padding-inline:7px;transform:rotate(7deg);left:18px;top:13px}
+.todo-art>div i {display:block;border-radius:3px;height:2px;margin-left:11px; background:#ffffff43;position:relative}
+.todo-art>div i::before {content:'';position:absolute;top:-3px; left:-11px;width:6px;height:6px;border-radius:50%;border:1px solid #ddd9}
+.todo-art>div i:first-child::before {background:#7b8fff;border-color:#8eb1ff}
+.todo-art>svg {position:absolute;right:-6px;bottom:2px;color:white;border-radius:50%;background:linear-gradient(130deg,#8af0ed,#6588fd,#b04cea);padding:5px;width:20px;height:20px}
+.lf .todo-metric {padding:4px 2px 4px 5px;gap:8px;background:transparent;color:var(--muted)}
+.lf .todo-metric span {display:grid;text-align:left}
+.lf .todo-metric b {font-size:20px;line-height:1.1;color:var(--text)}
+.lf .todo-metric span small {font-size:11px}
+.lf .todo-metric svg {width:32px;height:32px;padding:8px;border-radius:50%;background:#30d1de18;color:#23bed0}
+.todo-desk .lf-agent {margin-inline:4px}
+.lf .todo-desk .lf-agent[data-expanded=false] {flex-direction:row-reverse;align-items:center;gap:9px;padding:10px 12px;min-height:58px;background:linear-gradient(103deg,#38afcd1e,#596ca713 46%,#e472cd1d),var(--desk-pill);border-radius:18px}
+.todo-desk .lf-agent[data-expanded=false]>.lf-row:first-child {flex:none;gap:8px}
+.todo-desk .lf-agent[data-expanded=false]>.lf-row:first-child>:is(svg,strong,small,button:last-child),.todo-desk .lf-agent[data-expanded=false] .lf-input .lf-round:disabled {display:none}
+.lf .todo-desk .lf-agent .lf-row [data-testid=life-auto-archive] {background:var(--desk-pill);border:1px solid var(--desk-rule);padding:4px 10px;border-radius:20px;font-size:12px;color:var(--text)}
+.lf .todo-desk .lf-agent .lf-row [data-testid=life-auto-archive] b {background:none;color:var(--muted);min-width:0;padding:0}
+.lf .todo-desk .lf-agent[data-expanded=false]>.lf-input {flex:1;min-width:0;background:transparent;border:0;padding:0}
+.lf .todo-desk .lf-agent[data-expanded=false] .lf-input textarea {padding:6px 9px;border:1px solid var(--desk-rule);background:#20202321;border-radius:14px;resize:none;font-size:13.5px;line-height:21px}
+.lf .todo-desk .lf-agent[data-expanded=false] .lf-input textarea::placeholder {color:color-mix(in srgb,currentColor 78%,transparent)}
+.lf .todo-desk .lf-agent[data-expanded=false] .lf-input textarea:focus {border-color:var(--accent)}
+.lf .todo-filter,.lf .todo-tools {gap:7px}
+.lf .todo-tools .lf-grow {display:none}
+.lf .todo-tools {margin-left:auto;align-self:flex-end}
+.lf .todo-tools .lf-search {padding:0 8px;border:1px solid transparent;background:var(--desk-pill);border-radius:14px;min-width:0}
+.lf .todo-tools .lf-search input[type=search] {width:110px;height:26px;padding:1px 0}
+.lf .todo-tools .lf-search:focus-within {border-color:var(--accent)}
+.lf .todo-tools button,.lf .todo-filter>button,.lf .todo-filter>select {font-size:12px;line-height:18px;min-height:26px;padding:3px 7px}
+.lf .todo-tools button {background:transparent;color:var(--muted)}
+.lf .todo-filter .lf-seg {padding:1px;gap:0;border-radius:17px;background:var(--desk-pill)}
+.lf .todo-filter .lf-seg button {padding:3px 15px;font-size:13px;font-weight:520;min-height:26px;border-radius:16px}
+.lf .todo-filter .lf-seg button[aria-pressed=true] {background:var(--desk-pick);color:var(--text)}
+.lf .todo-filter>select {color:var(--muted);background:transparent;border-color:transparent}
+.lf .todo-list {gap:0;background:color-mix(in srgb,var(--text) 4%,transparent);border-radius:19px;box-shadow:inset 0 0 0 1px var(--desk-rule)}
+.lf .todo-list>.lf-box {background:transparent;border:0;padding:8px 12px;min-height:62px;position:relative;gap:6px}
+.lf .todo-list>.lf-box+.lf-box::before {content:'';position:absolute;top:0;left:58px;right:12px;height:1px;background:var(--desk-rule)}
+.lf .todo-list>.lf-box>button {background:transparent}
+.lf .todo-list>.lf-box>button:hover {background:var(--desk-pill)}
+.lf .todo-list>.lf-box>button:first-child svg {height:21px;width:21px;color:var(--muted)}
+.lf .todo-list>.lf-box>button.lf-link {padding:7px;border-radius:50%;color:var(--accent);background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.lf .todo-list .lf-excerpt {font-weight:530;font-size:14px}
+.lf .todo-list small {display:block;margin-top:2px;font-size:11px}
+@container (min-width:900px){
+ .lf .todo-tools {height:28px; margin-bottom:-41px;position:relative;z-index:1}
+ .lf .todo-tools button span {display:none}
+ .lf .todo-filter {padding-right:231px;min-height:28px}
+}
+@container (max-width:780px){
+ .lf .todo-filter .lf-seg button {padding-inline:9px}
+ .lf .todo-desk .lf-agent[data-expanded=false]>.lf-row:first-child {gap:2px}
+ .lf .todo-desk .lf-agent[data-expanded=false]>.lf-row:first-child>button span {display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .j-top .j-seg::before {transition:transform .23s cubic-bezier(.2,.88,.22,1.015)}
+ .j-body .ic,.j-side .ic,.work-clients img {transition:scale .16s cubic-bezier(.15,.8,.2,1), background-color .11s ease-out}
+ .j-body .ic:active,.j-side .ic:active {scale:.92}
+ .work-clients button:hover img {scale:1.06}
+ .j-config,.work-intro,.lf .todo-desk .lf-thread {animation:surface-enter .16s ease-out}
+}
+@media(prefers-reduced-transparency:reduce){.welcome .j-top .j-seg {backdrop-filter:none;background:var(--panel)}}
+
+.desk-prism {display:inline-block;flex:none;vertical-align:middle;background:center/contain no-repeat url('../assets/prism-dark.png')}
+.light .desk-prism {background-image:url('../assets/prism-light.png')}
+.j-side .j-brand {padding-inline:8px 4px;gap:3px}
+.j-side .rail-home {font-size:20px;font-weight:620;letter-spacing:-.45px;gap:8px;line-height:1.2}
+.j-side .rail-home strong{font-weight:inherit}
+.j-side .rail-home:hover {color:var(--accent)}
+.j-side .rail-home .desk-prism {flex-shrink:0}
+.j-side .j-brand>.ic[data-qa=inbox]{position:absolute!important;top:9px;right:16px}
+.j-side .j-brand>.ic[data-qa=inbox] svg {width:16px;height:16px}
+.j-side .j-brand .inbox-count {font-size:10px}
+.j-side .j-brand>.ic[aria-label="Collapse sidebar"] {margin-left:6px}
+.j-side .j-profile {padding-inline:10px}
+.j-side .j-profile b {font-size:15px}
+.j-side .j-profile small {color:var(--muted)}
+.j-side .j-nav.active {background:var(--desk-pick)}
+@media(max-height:690px) {
+ .j-side .j-brand {height:72px;padding-top:23px}
+ .j-side .j-brand>.ic[data-qa=inbox] {top:2px;right:16px}
+}
+.j-body .j-foot {max-width:810px}
+.j-body .j-turn {max-width:816px}
+.j-body .work-panes .j-foot {max-width:840px}
+.j-body .work-panes .j-turn {max-width:846px}
+.j-body .j-composer:focus-within {border-color:color-mix(in srgb,var(--text) 26%,transparent); box-shadow:0 6px 18px #0002}
+@container chat (min-width:710px) {
+  .work-clients {gap:10px}
+  .work-clients button {width:110px}
+  .work-clients button:not([aria-pressed=true]) span {color:var(--muted)}
+  .work-intro.j-empty {padding-top:30px}
+  .work-intro h2 {font-size:27px}
+  .work-suggestions button {min-width:99px}
+  .work-suggestions {gap:10px}
+}
+.work-clients button:not(:first-child) img {padding:4px;background:#f5f6fa;box-shadow:inset 0 1px white}
+.work-clients button:nth-child(3) img {background:#fff3ed}
+.work-intro.j-empty {justify-content:safe center}
+@container chat (width < 305px) {
+  .work-head.j-line {padding-inline:8px}
+  .work-head .compact {gap:4px}
+  .work-head .compact select {width:78px}
+  .work-intro h2 {font-size:16px}
+}
+.j-modal .j-settings>aside .j-nav {font-weight:550}
+.j-config .desk-general {padding-top:0}
+.j-settings[data-selected=hosts] .j-config>p:first-of-type {margin-top:0}
+.agent-config .j-form>.j-line>span {flex:0 0 52px}
+.j-settings[data-selected=about] .j-config {display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:10px}
+.j-settings[data-selected=about] .j-config h2 {margin:8px 0 0}
+.j-settings[data-selected=about] .j-config p {margin:0 0 11px}
+.j-modal:has(.j-nav-editor) {width:448px;height:min(555px,calc(100dvh - 44px))}
+.j-modal:has(.j-nav-editor) .j-heading {border:0;padding:19px 21px 0;font-size:18px}
+.j-modal:has(.j-nav-editor) .j-sheet>section {padding-top:7px}
+.j-modal .j-nav-editor {height:100%;max-height:100%;gap:8px}
+.j-nav-editor .j-order-scroll {flex:1 1 0;max-height:none}
+.j-nav-editor .j-link-row {height:34px;min-height:34px; margin:0; border-radius:0;font-size:13px}
+.j-nav-editor .j-link-row:has(+ h4),.j-nav-editor .j-link-row:last-child {border-radius:0 0 14px 14px}
+.j-nav-editor h4+.j-link-row {border-radius:14px 14px 0 0}
+.j-nav-editor .j-link-row+.j-link-row {border-top:1px solid var(--desk-rule)}
+.j-nav-editor .j-grip {order:4}
+.j-nav-editor .j-grip svg {width:15px;height:15px}
+.j-nav-editor footer {border:0}
+.j-nav-editor footer .j-btn {border-radius:20px}
+.lf .todo-desk:has(.todo-empty) {height:100%}
+.lf .todo-list:has(.todo-empty) {background:transparent;box-shadow:none;flex:1;min-height:154px;justify-content:center;text-align:center}
+.todo-empty {display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:15px}
+.todo-empty .todo-inbox {display:grid;place-items:center;position:relative;isolation:isolate;width:78px;height:55px;color:var(--text);margin-bottom:7px}
+.todo-inbox::before,.todo-inbox::after {content:'';position:absolute;z-index:-1;border-radius:14px}
+.todo-inbox::before {width:65px;height:49px;top:-5px;transform:rotate(-6deg);background:linear-gradient(125deg,#66e9eb,#6e8bff 52%,#b555e7)}
+.todo-inbox::after {inset:13px 1px 0;background:linear-gradient(160deg,var(--card),var(--panel));border:1px solid var(--desk-rule);box-shadow:0 4px 12px #0002}
+.todo-inbox svg {margin-top:14px}
+.todo-empty b {font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+ .j-side .j-nav,.j-side .j-history,.j-side .rail-home {transition:background-color .14s ease-out,color .11s ease-out}
+ .j-modal .j-settings>aside button,.lf .todo-filter button {transition:background-color .14s ease-out}
+ .j-nav-editor .j-link-row {transition:background-color .12s ease-out}
+}
+
+/* Clip the animated layer separately, so that at the breathing maximum
+   it cannot create an offscreen scroll range or shift the focused editor. */
+.j-home .aurora-bounds {position:absolute;inset:0;overflow:clip;pointer-events:none}
+.j-modal .j-config:has(> .wv-preferences) {padding-top:3px; padding-bottom:var(--wv-inset)}

@@ -1,0 +1,1489 @@
+/* Memory panels and motifs mirror the macOS MemoryPage / MemoryArt palette.
+   The shared window header supplies the page title. */
+.lf-page[data-testid='life-memory'] {
+  --mp-surface: color-mix(in srgb, var(--text) 5.8%, var(--bg));
+  --mp-control: color-mix(in srgb, var(--text) 5.4%, var(--bg));
+  --mp-ink: color-mix(in srgb, var(--text) 91%, var(--muted));
+  --mp-rule: color-mix(in srgb, var(--text) 6.4%, transparent);
+  --mp-shadow: 0 2px 7px #00000008, inset 0 1px #ffffff04;
+  --mp-pill: color-mix(in srgb, var(--mp-color) 14%, transparent);
+  scrollbar-gutter: auto;
+}
+.lf .lf-shell.lf-memories {
+  width: min(1350px, calc(100% - 56px));
+  padding: 1px 0 20px;
+  gap: 14px;
+  --mp-pill: color-mix(in srgb, var(--mp-color) 14%, transparent);
+  font-size: 13px;
+}
+.lf .mp-art,
+.lf button .mp-art {
+  display: inline-block;
+  width: var(--mp-glyph, 32px);
+  height: var(--mp-glyph, 32px);
+  flex: none;
+  background: center / contain no-repeat;
+  color: var(--color, var(--blue));
+}
+.lf .mp-art-overview {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--blue) 94%, white), var(--blue));
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 7px color-mix(in srgb, var(--blue) 28%, transparent);
+}
+.lf .mp-art-overview svg {
+  width: 66%;
+  height: 66%;
+}
+.lf .mp-cat-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  flex: none;
+  color: #fff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--badge-color, var(--blue)) 88%, white),
+    var(--badge-color, var(--blue))
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 1px 4px color-mix(in srgb, var(--badge-color, var(--blue)) 30%, transparent);
+}
+.mp-face {
+  display: block;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+}
+.lf .lf-memories .lf-types {
+  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lf .lf-memories .lf-kind {
+  border-radius: 18px;
+  min-width: 0;
+  display: grid;
+  height: 73px;
+}
+.lf .lf-memories .lf-kind > button:first-child {
+  height: 73px;
+  min-height: 73px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: 17px 15px;
+  gap: 0 7px;
+  padding: 9px 9px 30px;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--color) 6%, transparent),
+    color-mix(in srgb, var(--color) 2%, transparent)
+  );
+  border: 1px solid var(--mp-rule);
+  border-radius: inherit;
+  color: var(--mp-ink);
+  box-shadow: 0 3px 12px #00000003;
+  text-align: left;
+}
+.lf .lf-memories .lf-kind > button:first-child > .mp-art {
+  grid-row: 1 / 3;
+  color: var(--color);
+}
+.lf .lf-memories .lf-kind button:first-child span {
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lf .lf-memories .lf-kind button:first-child small {
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lf .lf-memories .lf-kind > button:first-child:hover {
+  background: color-mix(in srgb, var(--color) 9%, transparent);
+}
+.lf .lf-memories .lf-kind > button:first-child[aria-pressed='true'] {
+  border-color: var(--color);
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--color) 19%, transparent),
+    color-mix(in srgb, var(--color) 10%, transparent)
+  );
+  box-shadow:
+    inset 0 0 0 0.25px var(--color),
+    0 2px 10px color-mix(in srgb, var(--color) 7%, transparent);
+}
+.lf .lf-memories .lf-kind-add {
+  bottom: 6px;
+  width: 21px;
+  height: 21px;
+  min-width: 21px;
+  min-height: 21px;
+  border-radius: 50%;
+  color: var(--color);
+  padding: 0;
+  background: color-mix(in srgb, var(--color) 14%, transparent);
+}
+.lf .lf-memories .lf-kind-add svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+  color: inherit;
+}
+.lf .lf-memories .lf-kind-add::before,
+.lf .lf-memories .lf-kind-add::after {
+  width: clamp(10px, calc(8.33cqw - 42px), 88px);
+  height: 1px;
+  top: 50%;
+  background-color: color-mix(in srgb, var(--color) 20%, transparent);
+  pointer-events: none;
+}
+.lf .lf-memories .lf-kind-add::before {
+  right: calc(100% + 6px);
+  left: auto;
+}
+.lf .lf-memories .lf-kind-add::after {
+  left: calc(100% + 6px);
+  right: auto;
+}
+.lf .lf-memories .lf-kind-add:hover {
+  color: white;
+  background: var(--color);
+}
+.lf .lf-memories .mp-toolbar {
+  min-height: 32px;
+  gap: 4px;
+}
+.lf .mp-toolbar h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 5px;
+  font-weight: 660;
+  font-size: 15px;
+}
+.lf .mp-toolbar h2 small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.lf .mp-toolbar > button,
+.lf .mp-toolbar .mp-picker,
+.lf .lf-memories [data-testid='people-tools'] > button {
+  min-height: 29px;
+  min-width: 29px;
+  padding: 4px 6px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.lf .mp-toolbar .lf-search {
+  width: clamp(150px, 25cqw, 250px);
+  padding: 6px 12px;
+  min-height: 32px;
+  background: var(--mp-control);
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 3%, transparent);
+}
+.lf .mp-toolbar .lf-search input[type='search'] {
+  flex: 1;
+  width: 0;
+  font-size: 12.5px;
+}
+.lf .mp-toolbar .mp-picker {
+  display: inline-flex;
+  position: relative;
+  justify-content: center;
+}
+.lf .mp-picker select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.lf .mp-picker:focus-within {
+  outline: 2px solid var(--blue);
+}
+.lf .mp-toolbar .mp-picker:is([data-active='true'], :hover),
+.lf .mp-toolbar > button[aria-pressed='true'],
+.lf .lf-memories [data-testid='people-tools'] > button[aria-pressed='true'] {
+  background: var(--mp-pill);
+  color: color-mix(in srgb, var(--mp-color) 70%, var(--text));
+}
+.lf .mp-toolbar > button:hover {
+  color: var(--text);
+  background: var(--lf-soft);
+}
+.lf .mp-toolbar > .mp-timeline {
+  min-height: 23px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: #8677fc20;
+  color: color-mix(in srgb, #8874ff 86%, var(--text));
+  font-weight: 550;
+  font-size: 11px;
+}
+.lf .mp-toolbar > .mp-timeline svg {
+  width: 12px;
+  height: 12px;
+}
+.lf .mp-toolbar > button[data-testid='life-memory-add'],
+.lf .lf-memories button[data-testid='people-import-open'] {
+  color: var(--text);
+  border: 1px solid var(--lf-bright);
+  padding: 5px 12px;
+  border-radius: 30px;
+  gap: 6px;
+  margin-inline-start: 6px;
+  min-height: 30px;
+}
+.lf .mp-toolbar > button[data-testid='life-memory-add']:hover {
+  background: var(--lf-soft);
+}
+.lf .mp-agent,
+.lf .lf-memories > :is(.pp-zone, .lf-board) {
+  margin-inline: 4px;
+}
+.lf .mp-agent .lf-agent:not(.lf-full) {
+  padding: 10px 14px 13px;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--blue) 13%, transparent);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--blue) 7%, transparent),
+    #9476dd0d 60%,
+    #d286bd0d
+  );
+}
+.lf .mp-agent .lf-agent > .lf-row:first-child {
+  gap: 7px;
+}
+.lf .mp-agent .lf-agent > .lf-row:first-child small {
+  font-size: 11px;
+}
+.lf .mp-agent .lf-agent > .lf-row:first-child button {
+  min-width: 25px;
+  min-height: 25px;
+  padding: 3px;
+  border-radius: 8px;
+}
+.lf .mp-agent .lf-agent > .lf-row:first-child button:hover {
+  background: var(--lf-soft);
+}
+.lf .mp-agent .lf-input {
+  background: var(--card);
+  border-color: transparent;
+  padding: 5px 6px 5px 12px;
+}
+.lf .mp-agent .lf-input textarea {
+  font-size: 13px;
+  line-height: 20px;
+}
+.lf .mp-agent .lf-input button {
+  min-height: 30px;
+  min-width: 30px;
+  border-radius: 50%;
+  padding: 5px;
+}
+.lf .mp-agent .lf-input button.lf-primary {
+  background: linear-gradient(#38a4ff, #007aff);
+  color: white;
+}
+.lf .lf-memories :is(.pp-pass, .pp-zone) > :is(.lf-stack, .lf-grid) {
+  gap: 7px;
+}
+.lf .lf-memories .pp-pass > :is(.lf-stack, .lf-grid) {
+  margin-inline: 4px;
+}
+.lf .lf-memories :is(.lf-cell, .lf-topic-card, .lf-month, .lf-subjects, .pp-sidebar) {
+  border: 1px solid var(--mp-rule);
+  background: var(--mp-surface);
+  border-radius: 16px;
+  box-shadow: var(--mp-shadow);
+}
+.lf .lf-memories button.lf-cell {
+  padding: 10px 13px;
+  min-height: 64px;
+  gap: 14px;
+}
+.lf .lf-memories button.lf-cell:hover {
+  border-color: color-mix(in srgb, var(--color) 31%, transparent);
+  background: color-mix(in srgb, var(--color) 6%, var(--mp-surface));
+}
+.lf .lf-cell .lf-tile {
+  background: none;
+  color: var(--color);
+  width: 36px;
+  height: 36px;
+}
+.lf .lf-cell .mp-copy {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lf .lf-cell .mp-copy b {
+  color: var(--mp-ink);
+  font-weight: 650;
+  font-size: 13px;
+}
+.lf .lf-cell .mp-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  -webkit-line-clamp: 1;
+}
+.lf .lf-cell .mp-tail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lf .mp-tail time {
+  font-variant-numeric: tabular-nums;
+}
+.lf .mp-category {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+}
+.lf .mp-status {
+  display: inline-block;
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--color) 15%, transparent);
+  color: color-mix(in srgb, var(--color) 72%, var(--text));
+}
+.lf .mp-pin {
+  color: var(--blue);
+  fill: var(--blue);
+  transform: rotate(24deg);
+}
+.lf .mp-initial {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  border-radius: 50%;
+  background-image: linear-gradient(145deg, #ffffff36, #0001);
+  box-shadow: inset 0 0 0 1px #ffffff22;
+}
+.lf .lf-memories .lf-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+}
+.lf .lf-memories .lf-grid .lf-cell {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 9px;
+  padding: 15px;
+}
+.lf .lf-grid .lf-cell .mp-copy p {
+  -webkit-line-clamp: 3;
+}
+.lf .lf-grid .lf-cell .mp-tail {
+  grid-column: 1 / -1;
+  justify-content: end;
+  border-top: 1px solid var(--mp-rule);
+  padding-top: 9px;
+}
+
+/* The introduction uses the same drawing paths as the six navigation tiles. */
+.lf .mp-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 14px 15px;
+  min-height: clamp(288px, calc(100dvh - 340px), 510px);
+  gap: 8px;
+}
+.lf .mp-welcome h2 {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.25px;
+}
+.lf .mp-welcome p {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+.lf .mp-welcome > .lf-row {
+  margin-top: 11px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lf .mp-welcome button,
+.lf .mp-toolbar .mp-exit {
+  border-radius: 18px;
+  color: var(--mp-ink);
+  border: 1px solid var(--lf-bright);
+  min-height: 33px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--text) 1.3%, transparent);
+}
+.lf .mp-welcome button:hover {
+  background: var(--lf-soft);
+}
+.mp-illustration {
+  width: min(295px, 100%);
+  aspect-ratio: 295 / 162;
+  margin: 0 0 7px;
+  background: center / contain no-repeat;
+}
+.mp-illustration[data-hero='all'] {
+  background-image: url('../assets/memory/hero-all-dark.png');
+}
+.light .mp-illustration[data-hero='all'] {
+  background-image: url('../assets/memory/hero-all-light.png');
+}
+.lf .mp-art[data-motif='people'] {
+  background-image: url('../assets/memory/people.png');
+}
+.mp-illustration[data-hero='people'] {
+  background-image: url('../assets/memory/hero-people-dark.png');
+}
+.light .mp-illustration[data-hero='people'] {
+  background-image: url('../assets/memory/hero-people-light.png');
+}
+.lf .mp-art[data-motif='projects'] {
+  background-image: url('../assets/memory/projects.png');
+}
+.mp-illustration[data-hero='projects'] {
+  background-image: url('../assets/memory/hero-projects-dark.png');
+}
+.light .mp-illustration[data-hero='projects'] {
+  background-image: url('../assets/memory/hero-projects-light.png');
+}
+.lf .mp-art[data-motif='tasks'] {
+  background-image: url('../assets/memory/tasks.png');
+}
+.mp-illustration[data-hero='tasks'] {
+  background-image: url('../assets/memory/hero-tasks-dark.png');
+}
+.light .mp-illustration[data-hero='tasks'] {
+  background-image: url('../assets/memory/hero-tasks-light.png');
+}
+.lf .mp-art[data-motif='knowledge'] {
+  background-image: url('../assets/memory/knowledge.png');
+}
+.mp-illustration[data-hero='knowledge'] {
+  background-image: url('../assets/memory/hero-knowledge-dark.png');
+}
+.light .mp-illustration[data-hero='knowledge'] {
+  background-image: url('../assets/memory/hero-knowledge-light.png');
+}
+.lf .mp-art[data-motif='life'] {
+  background-image: url('../assets/memory/life.png');
+}
+.mp-illustration[data-hero='life'] {
+  background-image: url('../assets/memory/hero-life-dark.png');
+}
+.light .mp-illustration[data-hero='life'] {
+  background-image: url('../assets/memory/hero-life-light.png');
+}
+.mp-face[data-portrait='0'] {
+  background-image: url('../assets/memory/portrait-0.png');
+}
+.mp-face[data-portrait='1'] {
+  background-image: url('../assets/memory/portrait-1.png');
+}
+.mp-face[data-portrait='2'] {
+  background-image: url('../assets/memory/portrait-2.png');
+}
+.mp-face[data-portrait='3'] {
+  background-image: url('../assets/memory/portrait-3.png');
+}
+.mp-face[data-portrait='4'] {
+  background-image: url('../assets/memory/portrait-4.png');
+}
+.mp-face[data-portrait='5'] {
+  background-image: url('../assets/memory/portrait-5.png');
+}
+.mp-face[data-portrait='6'] {
+  background-image: url('../assets/memory/portrait-6.png');
+}
+.mp-face[data-portrait='7'] {
+  background-image: url('../assets/memory/portrait-7.png');
+}
+
+/* Topic boards */
+.lf .lf-memories .lf-board {
+  --lf-ink: var(--mp-color);
+  gap: 12px;
+}
+.lf .lf-memories .lf-topic-card {
+  padding: 14px 16px;
+  gap: 9px;
+}
+.lf .lf-memories .lf-board .lf-topic-body {
+  padding: 0;
+  line-height: 1.54;
+}
+.lf .lf-memories .lf-topic-body strong {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.lf .lf-memories .lf-board :is(.lf-refine, .lf-seg) {
+  gap: 4px;
+}
+.lf .lf-memories .lf-board select {
+  min-height: 29px;
+  border-radius: 16px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.lf .lf-memories .lf-board .lf-topic-status {
+  background: color-mix(in srgb, var(--lf-ink) 10%, transparent);
+  border: 1px solid transparent;
+  color: var(--mp-ink);
+  min-height: 24px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.lf .lf-memories .lf-seg {
+  border-radius: 25px;
+  padding: 3px;
+}
+.lf .lf-memories .lf-seg button {
+  font-size: 12px;
+  border-radius: 19px;
+  padding: 4px 11px;
+  min-height: 26px;
+}
+.lf .lf-memories .lf-seg button[aria-pressed='true'] {
+  background: var(--mp-pill);
+  color: var(--text);
+}
+.lf .lf-memories .lf-project {
+  background: linear-gradient(130deg, #408fef0f, transparent 60%), var(--mp-surface);
+}
+.lf .lf-memories .lf-milestone {
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #58a9f914;
+}
+.lf .lf-memories .lf-project-count {
+  width: 55px;
+  height: 55px;
+}
+.lf .lf-memories .lf-project-count b {
+  background: var(--mp-surface);
+  font-size: 13px;
+}
+.lf .lf-memories .lf-lane {
+  background: color-mix(in srgb, var(--lf-ink) 6%, var(--bg));
+  border-radius: 19px;
+}
+.lf .lf-memories .lf-lane header {
+  font-size: 12px;
+  min-height: 25px;
+}
+.lf .lf-memories .lf-task {
+  padding: 11px 12px;
+  gap: 5px;
+  border-radius: 15px;
+}
+.lf .lf-memories .lf-task .lf-topic-body p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lf .lf-memories .lf-subjects button[data-subject] {
+  border-radius: 9px;
+  min-height: 32px;
+  font-size: 12px;
+}
+.lf .lf-memories .lf-subjects h3 {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.lf .lf-memories .lf-subjects button[data-subject][aria-pressed='true'] {
+  background: var(--mp-pill);
+  color: var(--text);
+}
+.lf .lf-memories .lf-month {
+  padding: 15px;
+}
+.lf .lf-memories .lf-month-grid button {
+  border-radius: 9px;
+  font-size: 12px;
+}
+.lf .lf-memories .lf-journal-days h3 {
+  font-size: 14px;
+}
+.lf .lf-memories .lf-journal-entry strong {
+  font-size: 15px;
+}
+.lf .lf-memories .lf-link {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lf .lf-memories .lf-link:hover {
+  color: var(--text);
+}
+.lf .lf-memories .mp-chronicle {
+  background: transparent;
+  border: 0;
+  padding: 0 5px;
+  gap: 10px;
+}
+.lf .lf-memories .mp-moment {
+  padding: 0;
+  align-items: start;
+  gap: 14px;
+}
+.lf .mp-moment > small {
+  padding-top: 13px;
+  font-size: 12px;
+}
+.lf .mp-moment > .lf-grow {
+  padding: 12px 15px;
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-rule);
+  border-radius: 16px;
+}
+.lf .mp-moment > .lf-grow p {
+  margin-block: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lf .mp-moment:before {
+  content: '';
+  position: absolute;
+  left: 45px;
+  top: 17px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 4px var(--lf-tint);
+}
+.lf .mp-moment > small:first-child {
+  width: 49px;
+  flex: none;
+}
+
+/* Person map and profile */
+.lf .lf-memories .lf-map {
+  border-radius: 24px;
+  padding: 5px 5px 8px;
+  background:
+    radial-gradient(ellipse at 100% 0%, #9f80ff23, transparent 48%),
+    radial-gradient(ellipse at 0% 100%, #49a8ed25, transparent 55%),
+    color-mix(in srgb, var(--blue) 1%, var(--bg));
+}
+.lf .lf-memories .lf-person {
+  background: linear-gradient(145deg, #ffffff18, #929dcc0d), var(--panel);
+  border: 1px solid #9995cf60;
+  box-shadow:
+    0 2px 15px #35325a12,
+    0 6px 18px #6a6eb616;
+  padding: 5px;
+}
+.lf .lf-memories .lf-person[aria-pressed='true'] {
+  border-color: #9478de;
+  box-shadow: 0 0 0 4px #8577e426;
+}
+.lf .lf-memories .lf-center {
+  background: linear-gradient(145deg, #4c4c4c, #202022);
+  color: #fff;
+  box-shadow:
+    0 0 0 6px #8888c61e,
+    0 0 0 7px #8a8fd33c,
+    0 0 0 12px #8f8fd916,
+    0 3px 20px #0002;
+  border: none;
+  font-size: 16px;
+}
+.lf .lf-memories .lf-ray {
+  border-top: 1px dashed color-mix(in srgb, #8788ab 26%, transparent);
+}
+.lf .lf-memories .lf-map > .lf-row:last-child {
+  width: fit-content;
+  align-self: end;
+  margin: 0 6px 0 auto;
+  gap: 2px;
+  border: 1px solid var(--mp-rule);
+  background: var(--lf-soft);
+  border-radius: 30px;
+}
+.lf .lf-memories .lf-map > .lf-row:last-child button {
+  color: var(--muted);
+  border-radius: 50%;
+  background: transparent;
+  padding: 4px;
+  min-width: 27px;
+  min-height: 27px;
+}
+.lf .lf-memories .lf-map > .lf-row:last-child button:hover {
+  background: var(--lf-bright);
+}
+.lf .lf-memories .pp-sidebar {
+  border-radius: 20px;
+  padding: 14px;
+}
+
+/* Only dialogs opened for the memory surface inherit its panel chrome. */
+body:has(main[data-view='memory']) dialog.lf-modal {
+  border: 1px solid var(--lf-bright);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg) 95%, var(--text));
+  box-shadow:
+    0 24px 70px #0004,
+    0 3px 12px #0001;
+}
+body:has(main[data-view='memory']) dialog.lf-modal > form > header {
+  padding: 18px 22px 12px;
+}
+body:has(main[data-view='memory']) dialog.lf-modal > form > header h2 {
+  font-size: 18px;
+  letter-spacing: -0.25px;
+}
+body:has(main[data-view='memory']) dialog.lf-modal :is(header > button, footer > button) {
+  border-radius: 18px;
+  min-height: 31px;
+}
+body:has(main[data-view='memory']) dialog.lf-modal > form > footer button.lf-primary {
+  padding-inline: 18px;
+  background: var(--text);
+  color: var(--bg);
+}
+dialog.lf-modal:has(.mp-editor-tools) {
+  width: min(552px, calc(100vw - 40px));
+}
+dialog.lf-modal .mp-editor-tools select {
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--color) 12%, var(--bg));
+  padding: 6px 12px;
+}
+dialog.lf-modal input.mp-editor-title:not([type='checkbox']) {
+  font-size: 17px;
+  font-weight: 630;
+  padding: 12px 14px;
+  border-radius: 13px;
+}
+dialog.lf-modal .mp-editor-title + textarea {
+  border-radius: 13px;
+  padding: 12px 14px;
+  line-height: 1.65;
+}
+dialog.lf-modal .mp-editor-dates {
+  padding: 12px;
+  background: var(--lf-soft);
+  border-radius: 14px;
+  font-size: 12px;
+}
+dialog.lf-modal:has(.mp-editor-tools) details {
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--lf-soft);
+}
+dialog.lf-modal:has(.mp-editor-tools) details summary {
+  font-weight: 550;
+}
+@container (max-width: 835px) {
+  .lf .lf-memories .mp-toolbar .mp-board-label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .lf .lf-memories .lf-kind > button:first-child {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 0 4px;
+    padding-inline: 6px;
+  }
+  .lf .lf-memories .lf-kind .mp-art {
+    width: 26px;
+  }
+  .lf .lf-memories .lf-kind button:first-child span {
+    font-size: 12px;
+  }
+}
+@container (max-width: 700px) {
+  .lf .lf-shell.lf-memories {
+    width: calc(100% - 32px);
+  }
+  .lf .lf-memories .lf-types {
+    gap: 5px;
+  }
+  .lf .lf-memories .lf-kind {
+    border-radius: 14px;
+  }
+  .lf .mp-toolbar .lf-search {
+    width: 146px;
+  }
+  .lf .lf-cell .mp-tail {
+    gap: 6px;
+  }
+  .lf .lf-memories button.lf-cell {
+    gap: 9px;
+    padding-inline: 10px;
+  }
+}
+@container (max-width: 535px) {
+  .lf .lf-memories .lf-types {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lf .lf-cell .mp-tail time {
+    display: none;
+  }
+  .lf .mp-toolbar .lf-search {
+    order: 3;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lf .lf-memories .lf-kind .mp-art {
+    transition: transform 0.23s cubic-bezier(0.21, 1, 0.35, 1);
+  }
+  .lf .lf-memories .lf-kind > button:first-child:hover .mp-art {
+    transform: translateY(-1px) scale(1.08);
+  }
+  .lf .lf-memories :is(.lf-board, .pp-zone, .pp-pass, .mp-chronicle, .mp-welcome),
+  .lf.mp-detail .mp-details > article {
+    animation: mp-reveal 0.24s ease-out;
+  }
+}
+@keyframes mp-reveal {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+/* Explicit areas keep the two-line tile compact in every window size. */
+.lf button svg.mp-art {
+  width: var(--mp-glyph);
+  height: var(--mp-glyph);
+  stroke-width: 1px;
+}
+.lf .lf-memories .lf-kind > button:first-child {
+  justify-items: start;
+  align-content: start;
+  gap: 0 5px;
+}
+.lf .lf-memories .lf-kind > button:first-child > .mp-art {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.lf .lf-memories .lf-kind > button:first-child > span {
+  grid-area: 1 / 2 / 2 / 3;
+  max-width: 100%;
+}
+.lf .lf-memories .lf-kind > button:first-child > small {
+  grid-area: 2 / 2 / 3 / 3;
+}
+.lf .lf-memories .lf-kind {
+  background: transparent;
+}
+.lf .lf-memories .lf-kind:has(> button:only-child) > button:first-child {
+  padding-block: 18px;
+  align-content: center;
+}
+.lf .lf-memories .lf-kind:first-child .lf-kind-add {
+  background: transparent;
+}
+.lf .lf-memories .lf-kind:first-child .lf-kind-add:hover {
+  color: var(--blue);
+  background: var(--lf-tint);
+}
+.lf .lf-memories .lf-kind:first-child .mp-art {
+  filter: none;
+}
+.lf .lf-memories .mp-toolbar .mp-timeline {
+  color: color-mix(in srgb, #8874ff 75%, var(--text));
+}
+:root:not(.light) .lf .mp-agent .lf-input {
+  background: var(--input);
+}
+:root:not(.light) .lf .lf-memories .lf-cell {
+  background-color: color-mix(in srgb, var(--bg) 96%, black);
+}
+:root:not(.light) .lf .lf-memories .lf-cell:hover {
+  background-color: var(--mp-surface);
+}
+.lf .lf-memories .mp-toolbar .mp-picker[data-active='true'] {
+  padding-inline: 9px;
+}
+.lf .lf-memories .mp-toolbar .mp-picker[data-active='true'] select {
+  position: static;
+  opacity: 1;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 12px;
+  width: auto;
+  padding: 0;
+}
+@container (max-width: 790px) {
+  .lf .lf-memories .lf-kind > button:first-child {
+    gap: 0 3px;
+  }
+  .lf .lf-memories .lf-kind > button:first-child > .mp-art {
+    width: 25px;
+    height: 25px;
+  }
+  .lf .lf-memories .mp-toolbar h2 {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .lf .lf-memories .mp-toolbar {
+    gap: 2px;
+  }
+  .lf .lf-memories .mp-toolbar > button,
+  .lf .lf-memories .mp-toolbar .mp-picker {
+    min-width: 25px;
+    padding-inline: 5px;
+  }
+  .lf .lf-memories .mp-toolbar > .mp-timeline {
+    font-size: 10px;
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 720px) and (min-width: 536px) {
+  .lf .lf-memories .lf-kind > button:first-child {
+    grid-template-columns: 22px minmax(0, 1fr);
+    padding-inline: 5px;
+  }
+  .lf .lf-memories .lf-kind > button:first-child > .mp-art {
+    width: 22px;
+    height: 22px;
+  }
+  .lf .lf-memories .lf-kind > button:first-child span {
+    font-size: 11px;
+  }
+}
+.lf .lf-shell.lf-memories:has(> .mp-welcome) {
+  min-height: 100%;
+}
+.lf .lf-memories .mp-welcome {
+  flex: 1;
+  min-height: 302px;
+  padding-block: clamp(30px, 9.2dvh, 92px) 12px;
+}
+.lf .lf-memories .mp-agent .lf-input button.lf-primary:disabled {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--muted);
+  opacity: 0.62;
+  box-shadow: none;
+}
+.lf .lf-memories .mp-toolbar .lf-search {
+  width: clamp(150px, 27cqw, 250px);
+}
+.lf .lf-memories .lf-person:has(.pp-photo) {
+  padding: 0;
+}
+@container (max-width: 700px) {
+  .lf .lf-memories .mp-toolbar .lf-search {
+    width: 145px;
+  }
+}
+@container (max-width: 535px) {
+  .lf .lf-memories .mp-toolbar .lf-search {
+    width: 100%;
+  }
+}
+
+/* Avatar stacks and board context */
+.lf .mp-faces {
+  position: relative;
+}
+.mp-faces .mp-face {
+  width: 79%;
+  height: 79%;
+  position: absolute;
+  box-shadow: 0 0 0 1.4px var(--panel);
+}
+.mp-faces .mp-face:first-child {
+  top: 0;
+  left: 0;
+}
+.mp-faces .mp-face:last-child {
+  bottom: 0;
+  right: 0;
+}
+.lf .mp-avatar {
+  display: inline-grid;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.lf .mp-avatar .mp-initial {
+  width: 100%;
+  height: 100%;
+  font-size: inherit;
+}
+.lf .lf-memories .lf-person:has(.mp-face) {
+  display: block;
+  padding: 0;
+  overflow: visible;
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 4px 15px #0f133627;
+}
+.lf .lf-memories .lf-person .mp-face-name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 105px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px var(--bg);
+  pointer-events: none;
+}
+.lf .lf-board .lf-initial:has(.mp-face) {
+  height: 24px;
+}
+.lf .lf-memories .lf-grid button.lf-cell {
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: 30px 1fr auto;
+  min-height: 174px;
+  align-content: start;
+  gap: 7px 10px;
+}
+.lf .lf-memories .lf-grid button.lf-cell .mp-copy {
+  grid-column: 1/-1;
+  align-self: start;
+  gap: 4px;
+}
+.lf .lf-memories .lf-grid button.lf-cell .mp-copy b {
+  font-size: 16px;
+}
+.lf .lf-memories .lf-grid button.lf-cell .mp-copy p {
+  -webkit-line-clamp: 2;
+  line-height: 1.55;
+}
+.lf .lf-memories .lf-grid button.lf-cell .mp-tail {
+  border: none;
+  padding: 0;
+  gap: 7px;
+  align-self: end;
+}
+.lf .lf-memories .lf-grid button.lf-cell .mp-status {
+  order: -1;
+  margin-right: auto;
+}
+.lf .lf-memories .lf-grid .mp-grid-label,
+.lf .mp-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lf .lf-memories .lf-grid .mp-grid-label {
+  justify-self: start;
+}
+.lf .lf-memories .lf-grid .lf-tile {
+  height: 30px;
+  width: 30px;
+}
+.lf .lf-memories .mp-caption svg {
+  vertical-align: -2px;
+}
+.lf .lf-memories .mp-copy b {
+  font-size: 14px;
+  font-weight: 570;
+}
+.lf .lf-memories .mp-tail small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.lf .lf-memories[data-sample='true'] .lf-topic-status,
+.mp-detail .lf-topic-status {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color, var(--mp-color)) 75%, var(--text));
+  background: color-mix(in srgb, var(--color, var(--mp-color)) 14%, transparent);
+  border-radius: 30px;
+  min-height: 23px;
+}
+.lf .lf-memories .mp-agent[hidden] {
+  display: none;
+}
+.lf .lf-memories .lf-person .mp-face + .mp-face-name + .pi-activity {
+  bottom: auto;
+  top: -5px;
+}
+/* A separate reading surface keeps editing and irreversible actions explicit. */
+dialog.lf.mp-detail[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(515px, calc(100vw - 36px));
+  height: min(535px, calc(100dvh - 40px));
+  padding: 17px 21px;
+  gap: 14px;
+  border-radius: 24px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+}
+.mp-detail > header {
+  gap: 8px;
+  color: var(--muted);
+}
+.lf.mp-detail > header button,
+.lf.mp-detail .mp-link-create,
+.lf.mp-detail > footer button {
+  border-radius: 24px;
+  padding: 6px 9px;
+  min-height: 30px;
+  box-shadow: inset 0 0 0 1px var(--lf-bright);
+  background: var(--lf-soft);
+  color: var(--text);
+  font-weight: 500;
+}
+.lf.mp-detail > header button:hover,
+.lf.mp-detail > footer button:hover,
+.lf.mp-detail .mp-link-create:hover {
+  background: var(--lf-bright);
+}
+.lf.mp-detail > header .mp-edit {
+  padding-inline: 16px;
+}
+.lf.mp-detail > header button[aria-pressed='true'] {
+  color: var(--blue);
+}
+.lf.mp-detail > header button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.mp-detail .mp-sample-tag {
+  font-size: 11px;
+  font-weight: 550;
+  padding: 3px 9px;
+  border-radius: 16px;
+  color: color-mix(in srgb, #ee9425 84%, var(--text));
+  background: #f6982220;
+}
+.mp-detail .mp-details {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  margin-right: -4px;
+  outline: none;
+  user-select: text;
+}
+.mp-detail .mp-details > article {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+}
+.mp-detail .mp-heading {
+  gap: 12px;
+}
+.mp-detail .mp-heading h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 630;
+  letter-spacing: -0.3px;
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.mp-detail .lf-pre,
+.mp-detail .mp-reading {
+  font-size: 14px;
+  line-height: 1.68;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mp-detail .mp-reading {
+  white-space: normal;
+  max-width: 100%;
+  overflow: auto;
+}
+.mp-reading .mp-citation {
+  color: var(--muted);
+}
+.mp-detail .mp-field small {
+  display: block;
+  margin-bottom: 5px;
+}
+.mp-detail .mp-info {
+  padding-top: 15px;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.mp-detail .mp-info > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.mp-detail .mp-info > div > span:first-child {
+  flex: none;
+}
+.mp-detail .mp-info > div:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.mp-detail .mp-group,
+.mp-detail .mp-relations {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.lf.mp-detail .mp-related {
+  background: var(--lf-soft);
+  border-radius: 13px;
+  padding: 8px 10px;
+  min-height: 46px;
+  gap: 10px;
+}
+.lf.mp-detail .mp-related:hover {
+  background: var(--lf-bright);
+}
+.lf.mp-detail .mp-related > svg {
+  color: var(--muted);
+  flex: none;
+}
+.lf.mp-detail > footer {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.lf.mp-detail > footer .lf-danger {
+  background: transparent;
+  color: var(--red, #db5555);
+  box-shadow: none;
+  padding-inline: 0;
+}
+.lf.mp-detail .mp-link-create {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+}
+.lf.mp-detail .mp-link-create select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lf.mp-detail .mp-link-create:focus-within {
+  outline: 2px solid var(--blue);
+}
+.lf.mp-detail .mp-demo-foot {
+  color: var(--muted);
+  font-size: 11px;
+}
+dialog.lf-modal:has(.mp-editor-tools) > form {
+  max-height: min(644px, calc(100dvh - 42px));
+}
+dialog.lf-modal:has(.mp-editor-tools) > form > section {
+  gap: 12px;
+}
+dialog.lf-modal:has(.mp-editor-tools) .mp-editor-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+dialog.lf-modal:has(.mp-editor-tools) .mp-editor-dates input {
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  dialog.lf.mp-detail[open] {
+    padding: 14px;
+    gap: 10px;
+  }
+  .lf.mp-detail .mp-heading h2 {
+    font-size: 19px;
+  }
+  .lf.mp-detail .mp-related {
+    gap: 5px;
+  }
+  .lf.mp-detail .mp-related .mp-status {
+    display: none;
+  }
+}
+
+/* The category tile's lower action adds or removes its sidebar shortcut. */
+.lf .lf-memories .mp-tile-pin {
+  position: absolute;
+  bottom: 4px;
+  height: 25px;
+  inset-inline: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.lf .lf-memories .mp-tile-pin:before,
+.lf .lf-memories .mp-tile-pin:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: color-mix(in srgb, var(--color) 16%, transparent);
+}
+.lf .lf-memories .mp-tile-pin .j-topic-pin.ic {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  color: var(--color);
+  width: 100%;
+  min-height: 25px;
+  height: 25px;
+  border: 0;
+  padding: 0;
+  z-index: 1;
+}
+.lf .lf-memories .mp-tile-pin .j-topic-pin > svg,
+.lf .mp-tile-pin i svg:last-child,
+.lf .mp-tile-pin button[aria-pressed='true'] + i svg:first-child {
+  display: none;
+}
+.lf .lf-memories .mp-tile-pin i {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 100%;
+  color: var(--color);
+  background: color-mix(in srgb, var(--color) 13.5%, transparent);
+}
+.lf .lf-memories .mp-tile-pin i svg {
+  width: 13px;
+  height: 13px;
+  color: inherit;
+  stroke-width: 2.7;
+}
+.lf .lf-memories .mp-tile-pin button:hover + i {
+  background: color-mix(in srgb, var(--color) 26%, transparent);
+}
+.lf .lf-memories .mp-tile-pin button[aria-pressed='true'] + i {
+  background: var(--color);
+  color: white;
+}
+.lf .mp-tile-pin button[aria-pressed='true'] + i svg:last-child {
+  display: block;
+}
+.lf .lf-memories .lf-kind .mp-quick-new {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  min-width: 23px;
+  min-height: 23px;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  opacity: 0;
+}
+.lf .lf-memories .mp-quick-new svg {
+  width: 12px;
+  height: 12px;
+}
+.lf .lf-memories .lf-kind:is(:hover, :focus-within) .mp-quick-new {
+  opacity: 1;
+}
+.lf .lf-memories .lf-kind .mp-quick-new:hover {
+  background: var(--lf-bright);
+}
+.lf .lf-memories .lf-kind .mp-faces .mp-avatar {
+  position: absolute;
+  display: inline-grid;
+  box-shadow: 0 0 0 1px var(--panel);
+  font-style: normal;
+}
+.lf .lf-memories .mp-faces .mp-avatar:first-child {
+  top: 1px;
+  right: -1px;
+}
+.lf .lf-memories .mp-faces .mp-avatar:last-child:not(:only-child) {
+  bottom: 1px;
+  left: -1px;
+}
+.lf .lf-memories .mp-faces .mp-avatar:only-child {
+  right: 1px;
+}
+.lf .lf-memories .mp-faces .mp-avatar .mp-face {
+  width: 100%;
+  height: 100%;
+  position: static;
+}
+.lf .lf-memories .lf-kind > button:first-child > span {
+  font-size: 14px;
+}
+.lf .lf-memories:lang(en) .lf-kind > button:first-child > span {
+  font-size: 12.5px;
+}
+.lf .lf-memories .mp-toolbar h2 {
+  font-size: 17px;
+}
+.lf .lf-memories[data-sample='true'] .mp-toolbar > .mp-exit {
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 570;
+}
+.lf .lf-memories[data-sample='true'] .mp-toolbar > .mp-exit svg {
+  background: var(--muted);
+  border-radius: 50%;
+  color: var(--side);
+  padding: 1px;
+  width: 14px;
+  height: 14px;
+}
+.lf .lf-memories .lf-kind > button:first-child:not([aria-pressed='true']):not(:hover) {
+  background-color: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.lf .lf-memories[data-memory-topic='all'] .lf-stack .lf-cell:not(:hover) {
+  background: color-mix(in srgb, var(--text) 1.1%, transparent);
+}
+.lf .lf-memories .mp-welcome {
+  padding-top: clamp(36px, 14dvh, 120px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lf .mp-tile-pin i,
+  .lf .mp-quick-new {
+    transition:
+      transform 0.17s ease-out,
+      background 0.15s,
+      opacity 0.15s;
+  }
+  .lf .mp-tile-pin button:hover + i {
+    transform: scale(1.12);
+  }
+  .lf .mp-tile-pin button:active + i {
+    transform: scale(0.91);
+  }
+}
+@container (max-width:810px) {
+  .lf .lf-memories .lf-kind .mp-quick-new {
+    top: auto;
+    bottom: 5px;
+    right: 3px;
+    z-index: 2;
+  }
+  .lf .lf-memories .lf-kind > button:first-child > span {
+    font-size: 12px;
+  }
+}

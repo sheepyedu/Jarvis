@@ -1,0 +1,290 @@
+[
+ [
+  "隔离环境没有接入账号时会补一组固定应用",
+  "首页只展示连接器服务实际返回的来源，空账号保持空轨道",
+  "src/AuroraOrbit.tsx#useConnectors",
+  "ui-aurora · 隔离应用未接入来源"
+ ],
+ [
+  "最后一个来源停用时示例图标会盖掉真实状态",
+  "暂停后保留原应用图标和暂停标记，恢复后立即去掉标记",
+  "src/AuroraOrbit.tsx#useConnectors",
+  "ui-aurora · 多账号停用和移除"
+ ],
+ [
+  "所有连接器事件都会触发首页查询，连续事件会反复推迟更新",
+  "订阅专用接入状态事件，连接、启停、断开提交后立即核对来源",
+  "src/AuroraOrbit.tsx#connectors.orbit.changed",
+  "ui-aurora · 多账号停用和移除"
+ ],
+ [
+  "应用接入变化没有直接反馈到光带",
+  "来源增加或状态变化时，从对应图标在第一条光带上的位置产生涟漪",
+  "src/AuroraOrbit.tsx#replaceNodes",
+  "接入涟漪待实机目测"
+ ],
+ [
+  "可见时发出的查询可能在切页后继续改动图标",
+  "响应到达时复核可见性，切回时读取最新来源",
+  "src/AuroraOrbit.tsx#visible",
+  "ui-aurora · 离开后暂停"
+ ],
+ [
+  "连接器状态的一次读取失败会让图标长时间空白",
+  "前台短暂失败时最多退避重试三次，下一次实际变更重置重试次数",
+  "src/AuroraOrbit.tsx#useConnectors",
+  "启动时服务不可用待实机验证"
+ ],
+ [
+  "新来源变更与旧查询之间存在短暂回写窗口",
+  "收到事件时先使旧查询失效，防止旧状态覆盖新状态",
+  "src/AuroraOrbit.tsx#invalidate",
+  "ui-aurora · 多账号停用和移除"
+ ],
+ [
+  "没有内置图标的来源会显示 Jarvis 标志",
+  "未知来源使用名称首字符，避免和 Jarvis 本身混淆",
+  "src/AuroraOrbit.tsx#aurora-badge",
+  "自定义连接器待实机验证"
+ ],
+ [
+  "远程 Codex、天气等来源可能只显示内部标识",
+  "补充远程 Codex、天气、腾讯会议的本地化名称和可用图标映射",
+  "src/AuroraOrbit.tsx#names",
+  "相关来源待实机验证"
+ ],
+ [
+  "30 个接入来源在部分窄窗口拖动时可能相碰",
+  "超过 20 个来源时缩小图标间距占用，四种尺寸和三档数量共 14400 组位置复测未重叠",
+  "src/AuroraOrbit.tsx#place",
+  "本机隔离几何计算 · 含波纹与拖动"
+ ],
+ [
+  "软件图形驱动下闲置光带只改整张画面的缩放和旋转",
+  "用时间参数逐帧重画三条光带，即使空账号也持续流动",
+  "src/AuroraOrbit.tsx#draw",
+  "ui-aurora · 空轨迹恢复后光带真实流动"
+ ],
+ [
+  "软件图形驱动为响应交互仍需运行全屏片元程序",
+  "识别高成本软件适配器，在编译着色器前改用矢量绘制",
+  "src/AuroraShader.tsx#shader",
+  "本机 Chromium 禁用 GPU 测量"
+ ],
+ [
+  "软件路径静置时图标按独立时钟绕着固定光带运行",
+  "图标和光带统一使用当前帧时间、指针和点击波形",
+  "src/AuroraOrbit.tsx#place",
+  "ui-aurora · 轨迹运动"
+ ],
+ [
+  "软件路径实时交互只有约 15 帧每秒",
+  "按交互状态调整光带的目标帧率。实际刷新速度取决于显卡和软件绘图负载",
+  "src/AuroraOrbit.tsx#wake",
+  "ui-aurora / Windows 四秒帧回调采样"
+ ],
+ [
+  "可见窗口丢失键盘焦点后光带完全停止",
+  "仍可见时降频，窗口隐藏、离开首页或打开模态对话框时停止",
+  "src/AuroraOrbit.tsx#sync",
+  "ui-aurora · 离开后暂停，失焦场景待实机验证"
+ ],
+ [
+  "系统切到减弱动态效果后部分动画可能保持等待暂停状态",
+  "同步取消图标动画，恢复设置后重新启动",
+  "src/AuroraOrbit.tsx#preference",
+  "ui-commands · 减少动态效果"
+ ],
+ [
+  "图标飞行终点按屏幕宽度估算，输入高度变化时可能落空",
+  "收拢期间测量当前书本图标位置作为实际终点",
+  "src/AuroraOrbit.tsx#home-book",
+  "ui-aurora · 点击后沿弧线收纳"
+ ],
+ [
+  "图标收拢的末段可能被输入框遮住",
+  "收拢时轨道位于编辑器上方并禁止接收点击，落入书本后隐藏",
+  "src/HomeParity.css#aurora-orbit",
+  "ui-aurora · 点击后沿弧线收纳"
+ ],
+ [
+  "只能点背景或按 Esc 收起编辑器",
+  "增加可聚焦的收起按钮，保留多行草稿并恢复图标",
+  "src/Home.tsx#home-collapse",
+  "ui-aurora · 点击后沿弧线收纳"
+ ],
+ [
+  "输入正文和下方操作共享一行空间",
+  "展开编辑区分成正文和操作两行，在窄窗口缩短按钮间距",
+  "src/HomeParity.css#aurora-sharing",
+  "ui-aurora · editor 截图"
+ ],
+ [
+  "展开状态没有共享公告板按钮",
+  "单击共享公告板直接打开公共面板，关闭后保留原稿",
+  "src/Home.tsx#home-board",
+  "ui-aurora · 展开后进入团队和公告板"
+ ],
+ [
+  "首页公告板命令与团队管理共用同一入口",
+  "/board 直接打开共享公告板",
+  "src/Home.tsx#jarvis:board",
+  "ui-aurora · /board 打开公告板"
+ ],
+ [
+  "协作组管理需要记住斜杠命令",
+  "展开输入后直接进入协作组，收起后不占用首页空间",
+  "src/Home.tsx#home-team",
+  "ui-aurora · 展开后进入团队和公告板"
+ ],
+ [
+  "首页目标命令会变成新聊天里的普通草稿",
+  "非空 /goal 通过目标字段发送，显示目标状态，历史正文不含命令前缀",
+  "src/Home.tsx#submit",
+  "ui-aurora · 目标模式"
+ ],
+ [
+  "空目标会进入新会话",
+  "缺少目标时保留命令并提示补充，不创建聊天",
+  "src/Home.tsx#submit",
+  "ui-aurora · /goal 空参数不发"
+ ],
+ [
+  "首页交接完成后可能清掉等待期间的新输入",
+  "只清理仍与提交内容一致的首页文本",
+  "src/Home.tsx#unsent",
+  "并发输入待实机验证"
+ ],
+ [
+  "首页命令列表缺少当前客户端身份",
+  "按当前智能体生成可用命令列表",
+  "src/Home.tsx#useCommands",
+  "ui-aurora · 斜杠键盘选中"
+ ],
+ [
+  "命令提示出现在编辑框下方，短窗口容易截断",
+  "列表改为在编辑框上方展开，按可用高度限制滚动区",
+  "src/HomeParity.css#j-cmd",
+  "ui-commands · 键盘选择"
+ ],
+ [
+  "朗读工具无法知道当前输入关联的命令选项",
+  "输入框向辅助技术提供列表与当前选项 ID，退出补全后解除关联",
+  "src/Home.tsx#aria-activedescendant",
+  "ui-aurora · 斜杠键盘选中"
+ ],
+ [
+  "输入法组词期间命令菜单可能拦截按键",
+  "组词期间隐藏候选列表，合成结束且输入仍聚焦时恢复",
+  "src/Home.tsx#onCompositionStart",
+  "ui-aurora · 输入法与焦点"
+ ],
+ [
+  "长按回车可能反复补全命令",
+  "先拦截重复回车和带修饰键的回车，再处理补全与发送",
+  "src/Home.tsx#onKeyDown",
+  "ui-aurora · 重复按键"
+ ],
+ [
+  "首页 /help 和 /tools 需要再次提交才能查看",
+  "裸命令直接进入帮助或工具面板，无生成轮次",
+  "src/Home.tsx#openInChat",
+  "ui-aurora · /help 和 /tools"
+ ],
+ [
+  "模型、速度和权限命令只留下文字",
+  "/model、/speed 和 /permissions 进入各自选择面板，不自动修改选项",
+  "src/Home.tsx#openInChat",
+  "ui-aurora · 设置命令"
+ ],
+ [
+  "用量查询需要手动重输",
+  "/usage 从首页打开实际用量面板",
+  "src/Home.tsx#openInChat",
+  "ui-aurora · /usage"
+ ],
+ [
+  "首页不能直接查看技能和 MCP 工具",
+  "/skills 和 /mcp 直接打开对应会话面板",
+  "src/Home.tsx#openInChat",
+  "ui-aurora · /skills 和 /mcp"
+ ],
+ [
+  "引用或选择工作目录时首页只保留命令文本",
+  "/mention 和 /folder 交给新会话的选择器，仍需用户自行选取",
+  "src/Home.tsx#openInChat",
+  "文件与目录选择器待实机验证"
+ ],
+ [
+  "首页收起时直接按 / 没有响应",
+  "按 / 激活编辑框并追加斜杠，保留原稿，避开输入法、弹窗和其他页面",
+  "src/Home.tsx#slash",
+  "ui-aurora · 首页快捷键"
+ ],
+ [
+  "收起状态无法直接粘贴文字",
+  "用户粘贴时将事件里的纯文本追加至草稿并展开，不主动查询系统剪贴板",
+  "src/Home.tsx#paste",
+  "ui-aurora · 首页快捷键"
+ ],
+ [
+  "首页书本只有装饰作用",
+  "点击书本进入当前新对话的记忆范围、选卡和最近同步面板，保留未发送文字",
+  "src/Home.tsx#home-memory",
+  "ui-aurora · memory 带入草稿"
+ ],
+ [
+  "发送前切换权限需要先另开对话",
+  "点击权限进入同一草稿的访问权限面板，用户选择前不更改权限",
+  "src/Home.tsx#home-permissions",
+  "ui-aurora · permissions 带入草稿"
+ ],
+ [
+  "首页输入草稿后无法直接切换模型",
+  "模型按钮连同原稿打开模型与推理等级面板，/effort 也可直接打开",
+  "src/Home.tsx#home-model",
+  "ui-aurora · model 带入草稿及 /effort"
+ ],
+ [
+  "首页的 /context 只原样进入新草稿",
+  "直接打开会话信息，展示工作目录、权限与上下文",
+  "src/Home.tsx#openInChat",
+  "ui-aurora · /context"
+ ],
+ [
+  "首页输入框没有添加附件入口",
+  "点击回形针或输入 /attach 直接进入文件选择器，选取结果留在未发送的本地对话中",
+  "src/Home.tsx#home-attach",
+  "ui-aurora · /attach 和附件入口"
+ ],
+ [
+  "从资源管理器拖文件到首页没有反应",
+  "拖入时显示添加提示，松开将文件和已有文字一起附到独立的本地草稿",
+  "src/Home.tsx#onDrop",
+  "ui-aurora · 收起态拖入真实测试文件"
+ ],
+ [
+  "软件光带绘制阻塞 UI 线程，离开首页后下一帧会迟到",
+  "将矢量光带与光晕交给独立 Worker，前台只接收成品位图。异常时回到同步矢量绘制",
+  "src/AuroraOrbit.tsx#fallback",
+  "Windows ui-speed / 软件绘图采样"
+ ],
+ [
+  "渲染赶不上输入时容易积压旧的指针位置和旧尺寸",
+  "只允许一幅位图在途，合并等候请求，核对尺寸、主题和前台状态，释放过期位图",
+  "src/AuroraOrbit.tsx#onmessage",
+  "ui-motion / ui-aurora"
+ ],
+ [
+  "固定软件绘图分辨率无法适应低性能主机",
+  "按最近 12 帧成本调整绘图像素数，同时保持界面逻辑尺寸和点击位置",
+  "src/AuroraPaint.worker.ts#budget",
+  "Windows 软件绘图采样，跨显卡待验"
+ ],
+ [
+  "缩放窗口时先清空光带再等下一张位图，实际回放出现一帧黑底",
+  "绘制就绪时在同一步调整缓冲区并放上新画面，等待期间保留旧帧。首帧就绪前显示当前主题底色",
+  "src/AuroraOrbit.tsx#resizeBacking",
+  "ui-motion · 三次变更尺寸即时抽像素 ／ ui-orbit-playback"
+ ]
+]

@@ -1,0 +1,568 @@
+/* Native-sized settings sheet with one scrolling content area. */
+dialog.j-modal:has(.j-settings.sp) {
+  width: min(578px, calc(100vw - 42px));
+  height: min(712px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--tone) 5%, transparent), transparent 44%), #1e1e1e;
+}
+:root.light dialog.j-modal:has(.j-settings.sp) {
+  background: var(--desk-glass);
+}
+:root:lang(en) dialog.j-modal:has(.j-settings.sp) {
+  width: min(644px, calc(100vw - 42px));
+}
+.j-modal:has(.j-settings.sp) .j-heading {
+  padding: 19px 19px 12px;
+  gap: 12px;
+}
+.j-modal .j-settings.sp > aside {
+  width: calc(100% - 44px);
+  padding: 0;
+  gap: 0;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.j-modal .j-settings.sp > aside .j-nav {
+  height: 24px;
+  padding: 2px 9px;
+  position: relative;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.j-modal .sp > aside .j-nav:not(.active) + .j-nav:not(.active)::before {
+  content: '';
+  height: 13px;
+  width: 1px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  position: absolute;
+  left: 0;
+}
+.j-modal .sp .j-config {
+  padding: 3px 21px 22px;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  scroll-padding-block: 12px;
+  font-size: 13px;
+}
+.j-modal .sp .j-config:has(> .wv-preferences) {
+  padding-bottom: var(--wv-inset);
+  scroll-padding-bottom: 70px;
+}
+.j-modal .sp .j-config .desk-general {
+  border: none;
+  padding: 0;
+  background: none;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.sp-stack,
+.sp-card {
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-card,
+.sp .j-config .agent-config,
+.sp .j-config .j-appearance,
+.sp [data-testid='phone-settings'] > :is(div, details),
+.sp .wv-preferences .wv-grid {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid var(--desk-rule);
+  border-radius: 16px;
+  padding: 13px;
+}
+.sp-stack small,
+.sp .desk-general small,
+.sp-row small,
+.sp-facts small {
+  font-size: 12px;
+  line-height: 1.5;
+  display: block;
+}
+.sp .j-config .sp-card p,
+.sp-card p {
+  font-size: 12.5px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.56;
+}
+.sp-card p + .j-btn,
+.sp-card p + .sp-row {
+  margin-top: 12px;
+}
+.sp .j-config .desk-general b,
+.sp .j-config .j-appearance strong,
+.sp-card b,
+.sp-stack b,
+.sp-row b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sp .j-config .j-appearance strong {
+  line-height: 1.15;
+}
+.sp .j-config .j-themes::before,
+:root:lang(en) .sp .j-config .j-themes::before {
+  content: none;
+}
+.sp .j-config .j-thumbnail {
+  height: 72px;
+}
+.sp .j-config .j-themes button {
+  gap: 6px;
+  font-weight: 530;
+  line-height: 1.2;
+}
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.sp-row.end {
+  justify-content: flex-end;
+}
+.sp-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sp-row > svg,
+.sp-row > button {
+  flex: none;
+}
+.sp-row > svg {
+  color: var(--muted);
+}
+.sp-row .j-btn,
+.sp .j-config .j-btn,
+.sp-stack .j-btn,
+.sp .j-config select {
+  min-height: 27px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+.sp .j-btn:not(.primary, .danger),
+.sp-stack .j-btn:not(.primary, .danger) {
+  border-color: transparent;
+  background: var(--desk-pill);
+  font-weight: 530;
+}
+.sp .j-btn:not(.primary, .danger):hover:not(:disabled),
+.sp-stack .j-btn:not(.primary, .danger):hover:not(:disabled) {
+  background: var(--active);
+}
+.sp .sp-access {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--text) 3.8%, transparent);
+}
+.sp .sp-access b {
+  color: var(--text);
+}
+.sp .sp-access:hover {
+  background: var(--active);
+}
+.sp .sp-alert {
+  color: #efa356;
+}
+.light .sp .sp-alert {
+  color: #91470b;
+}
+.sp .sp-profile {
+  padding: 13px;
+  display: grid;
+  gap: 10px;
+  border-radius: 19px;
+  border: 1px solid var(--desk-rule);
+  background: linear-gradient(
+    115deg,
+    #6366f11b,
+    color-mix(in srgb, var(--text) 2.5%, transparent),
+    #2dcdda0e
+  );
+}
+.sp .sp-profile strong {
+  font-size: 16px;
+  font-weight: 610;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp .sp-profile .j-avatar {
+  width: 45px;
+  height: 45px;
+  object-fit: cover;
+  flex: none;
+  border-radius: 50%;
+}
+.sp .sp-profile label {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sp .sp-name {
+  position: relative;
+  max-width: min(218px, 56%);
+  width: 100%;
+}
+.sp .sp-name input {
+  width: 100%;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 30px 4px 10px;
+  background: #0002;
+  border: 1px solid var(--desk-rule);
+}
+.light .sp .sp-name input {
+  background: #fff9;
+}
+.sp .sp-name button {
+  position: absolute;
+  inset: 0 5px 0 auto;
+  width: 20px;
+  color: var(--muted);
+}
+.sp input.sp-switch,
+.j-modal .j-settings.sp .j-config input[type='checkbox']:is(.sp-switch, [role='switch']) {
+  appearance: none;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  border: 0;
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  width: 44px;
+  height: 21px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.j-modal .j-settings.sp .j-config input[type='checkbox']:is(.sp-switch, [role='switch']):checked {
+  background: var(--blue);
+}
+.sp input[type='checkbox']:is(.sp-switch, [role='switch'])::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 26px;
+  height: 17px;
+  border-radius: 20px;
+  box-shadow: 0 1px 2px #0002;
+  background: #fff;
+}
+.sp input[type='checkbox']:is(.sp-switch, [role='switch']):checked::before {
+  transform: translateX(14px);
+}
+.sp input[type='checkbox']:is(.sp-switch, [role='switch']):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sp input[type='checkbox']:is(.sp-switch, [role='switch']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.sp .sp-agent {
+  padding-block: 11px;
+  flex-wrap: wrap;
+}
+.sp .sp-agent .grow {
+  flex-basis: 123px;
+}
+.sp .sp-agent .j-line {
+  gap: 6px;
+}
+.sp .sp-devices {
+  padding-block: 0;
+}
+.sp-devices button {
+  width: 100%;
+  padding: 12px 0;
+}
+.sp-devices button > svg:first-child {
+  color: var(--accent);
+}
+.sp-devices button:hover b {
+  color: var(--accent);
+}
+.sp .sp-devices button + button,
+.sp .sp-options > label + label,
+.sp-rule {
+  border-top: 1px solid var(--desk-rule);
+}
+.sp .sp-options {
+  padding-block: 5px 10px;
+}
+.sp .sp-options > label {
+  padding-block: 10px;
+}
+.sp .sp-options .inbox-config {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--desk-rule);
+  border-radius: 0;
+  padding: 9px 0 1px;
+}
+.sp .sp-links {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.sp .sp-links button {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px;
+}
+.sp .sp-links button:last-child,
+.sp .sp-links button:hover {
+  color: var(--accent);
+}
+.sp .sp-hosts-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
+  color: var(--muted);
+}
+.sp .sp-hosts-empty b {
+  color: var(--text);
+}
+.sp .sp-host-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sp .sp-host-head {
+  gap: 9px;
+}
+.sp .sp-host-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.sp .sp-host-endpoint {
+  color: var(--muted);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 11.5px;
+}
+.sp .sp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+}
+.sp .sp-dot-online {
+  background: #34c759;
+}
+.sp .sp-dot-connecting,
+.sp .sp-dot-reconnecting {
+  background: #efa356;
+}
+.sp .sp-dot-offline {
+  background: #ed6560;
+}
+.sp .sp-status-pill {
+  font-size: 11px;
+  font-weight: 550;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sp .sp-status-online {
+  color: #34c759;
+  background: color-mix(in srgb, #34c759 13%, transparent);
+}
+.sp .sp-status-connecting,
+.sp .sp-status-reconnecting {
+  color: #efa356;
+  background: color-mix(in srgb, #efa356 14%, transparent);
+}
+.sp .sp-status-offline {
+  color: #ed6560;
+  background: color-mix(in srgb, #ed6560 14%, transparent);
+}
+:root.light .sp .sp-status-online,
+.light .sp .sp-status-online {
+  color: #15803d;
+  background: color-mix(in srgb, #15803d 13%, transparent);
+}
+:root.light .sp .sp-status-connecting,
+:root.light .sp .sp-status-reconnecting,
+.light .sp .sp-status-connecting,
+.light .sp .sp-status-reconnecting {
+  color: #b45309;
+  background: color-mix(in srgb, #b45309 14%, transparent);
+}
+:root.light .sp .sp-status-offline,
+.light .sp .sp-status-offline {
+  color: #b91c1c;
+  background: color-mix(in srgb, #b91c1c 13%, transparent);
+}
+.sp .sp-host-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.sp .sp-fp-badge,
+.sp .sp-memory-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.sp .sp-fp-badge code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 10.5px;
+}
+.sp .sp-memory-off {
+  color: var(--text);
+  opacity: 0.82;
+}
+.sp .sp-agent-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp .sp-agent-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--muted);
+}
+.sp .sp-agent-pill.is-ready {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.sp .sp-host-issue {
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, #ed6560 10%, transparent);
+}
+.sp .sp-host-actions {
+  padding-top: 8px;
+  border-top: 1px solid var(--desk-rule);
+}
+.sp .sp-hosts form.j-form {
+  padding-top: 6px;
+}
+.sp .sp-hosts form.j-form label > input {
+  max-width: 60%;
+}
+.sp .agent-config {
+  margin-top: 0;
+}
+.sp .agent-config[open] summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.sp .agent-config summary > small {
+  color: var(--muted);
+}
+.sp .sp-check {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.sp .sp-rule {
+  padding-top: 11px;
+}
+.sp .sp-rule small {
+  margin-left: auto;
+}
+.sp .j-config input:not([type='checkbox'], [type='range']),
+.sp .j-config select {
+  font-size: 13px;
+}
+.sp[data-selected='about'] .j-config > .sp-card {
+  width: min(100%, 460px);
+  text-align: left;
+}
+.sp[data-selected='about'] .j-config .sp-card p {
+  margin: 6px 0 0;
+}
+.sp[data-selected='about'] .j-config .sp-version {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sp-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: text;
+}
+.sp-facts > div + div {
+  padding-top: 9px;
+  margin-top: 9px;
+  border-top: 1px solid var(--desk-rule);
+}
+.sp .wv-preferences .wv-choose {
+  min-height: 34px;
+}
+.sp .wv-preferences .wv-save {
+  background: var(--panel);
+  border-radius: 10px;
+  padding-inline: 10px;
+}
+.sp [data-testid='phone-settings'] > div > label:first-child > svg {
+  color: var(--accent);
+}
+.sp [data-testid='phone-settings'] details summary {
+  cursor: pointer;
+}
+@media (max-width: 650px) {
+  .j-modal .sp.j-settings > aside {
+    flex-wrap: wrap;
+  }
+  .j-modal .sp.j-settings > aside .j-nav {
+    flex: 1 1 32%;
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .sp-row:not(.sp-profile .sp-row, .sp-devices .sp-row) {
+    flex-wrap: wrap;
+  }
+  .j-modal .sp .j-config {
+    padding-inline: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp input[type='checkbox']:is(.sp-switch, [role='switch'])::before {
+    transition: transform 0.15s ease-out;
+  }
+  .sp .agent-config summary svg {
+    transition: transform 0.15s ease-out;
+  }
+}
+@media (forced-colors: active) {
+  .j-modal .j-settings.sp .j-config input[type='checkbox']:is(.sp-switch, [role='switch']) {
+    appearance: auto;
+  }
+  .sp input[type='checkbox']:is(.sp-switch, [role='switch'])::before {
+    content: none;
+  }
+}

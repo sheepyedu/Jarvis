@@ -1,0 +1,135 @@
+.j-appearance {
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+.j-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  font-size: 13px;
+}
+.j-themes button {
+  display: grid;
+  gap: 6px;
+  justify-content: stretch;
+  border-radius: 10px;
+}
+.j-thumbnail {
+  background: #fff;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
+  height: 72px;
+  border-radius: 12px;
+  border: 1px solid #88888844;
+}
+[data-theme='system'] .j-thumbnail {
+  background: linear-gradient(90deg, white 0 50%, #292929 50%);
+}
+[data-theme='dark'] .j-thumbnail {
+  background: #292929;
+}
+.j-thumbnail > i {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 30%, transparent);
+}
+.j-thumbnail span {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+}
+.j-thumbnail span i {
+  background: #88888852;
+  display: block;
+  height: 4px;
+  border-radius: 5px;
+}
+.j-thumbnail span i:first-child {
+  width: min(30px, 75%);
+  height: 5px;
+  background: var(--tone, var(--blue));
+}
+.j-themes button[aria-pressed='true'] .j-thumbnail {
+  border-color: var(--tone, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--tone, var(--accent));
+}
+.j-themes button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.j-tone-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.j-tone-row > span {
+  margin-right: auto;
+}
+.j-tone {
+  width: 22px;
+  height: 22px;
+  border-radius: 100%;
+  color: white;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.j-tone svg {
+  filter: drop-shadow(0 1px 2px #10102090);
+}
+.j-settings .sp-colors .j-tone-row {
+  padding: 0 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--desk-rule);
+}
+.j-settings .sp-language {
+  margin-top: 11px;
+}
+.j-settings .j-config .j-form .sp-language select {
+  position: relative;
+  width: 156px;
+  display: flex;
+  flex-direction: row;
+  flex: 0 0 auto;
+  padding: 0;
+  height: 25px;
+  border: none;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--desk-pill);
+}
+:root:lang(en) .j-settings .j-config .j-form .sp-language select {
+  width: 266px;
+}
+.sp-language option {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  padding: 3px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: center;
+}
+.sp-language option + option {
+  left: 50%;
+}
+.sp-language option:checked {
+  background: var(--desk-pick) !important;
+  color: var(--text) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .j-tone,
+  .j-thumbnail {
+    transition:
+      transform 120ms ease-out,
+      border-color 140ms ease;
+  }
+  .j-tone:hover {
+    transform: scale(1.1);
+  }
+  .j-themes button:hover .j-thumbnail {
+    transform: translateY(-1px);
+  }
+}

@@ -1,0 +1,7 @@
+[
+  ["跨日时间线可以读到当前已失效的旧摘要", "概览与跨日时间线共用同一授权和来源范围检查", "desktop/life-dream.cjs#readMoments", "life.test"],
+  ["旧证据更新或消失后时间线仍展示旧结论", "逐条检查引用的存在性及已整理版本，跳过失效项和报告项", "desktop/life-dream.cjs#readMoments", "life.test"],
+  ["日内记录可能混入尚未整理的事件", "仅允许查看已处理且授权有效的记录，检查本地日界和移动端范围", "desktop/life-dream.cjs#records", "life.test"],
+  ["查看列表需要加载全部正文", "列表只读摘要，支持来源、全文、偏移量筛选和按 ID 复查原文", "desktop/life-dream.cjs#records", "life.test"],
+  ["复盘更新数包含私密卡", "统计改用本地日界，仅计非私密更新", "desktop/life-dream.cjs#updates", "源码核对"]
+]

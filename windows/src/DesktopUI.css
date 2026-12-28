@@ -1,0 +1,347 @@
+.j-center.j-desktop {
+  min-height: 0;
+  overflow: auto;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+  padding: clamp(10px, 3cqw, 24px);
+}
+.j-desktop > section {
+  width: min(100%, 490px);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block: auto;
+  padding: clamp(10px, 3cqw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.j-desktop header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.j-desktop h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.j-desktop small,
+.j-desktop p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0;
+}
+.j-desktop [data-qa='desktop-notice'] {
+  color: var(--text);
+}
+.j-desktop .j-line {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.j-desktop .j-line > .truncate {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.j-desktop select {
+  min-width: 0;
+  max-width: 100%;
+}
+.j-desktop .j-btn {
+  max-width: 100%;
+  white-space: normal;
+}
+.j-desktop-draft {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.j-desktop-draft .j-line {
+  justify-content: space-between;
+}
+.j-desktop-draft textarea {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  padding: 9px;
+  user-select: text;
+}
+.j-desktop-draft textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@container chat (max-width:310px) {
+  .j-desktop > section {
+    background: transparent;
+    padding: 0;
+    border: none;
+  }
+  .j-desktop header {
+    gap: 7px;
+  }
+  .j-desktop h2 {
+    font-size: 15px;
+  }
+  .j-desktop select {
+    flex-basis: 100%;
+  }
+}
+.j-desktop header > div {
+  min-width: 0;
+}
+.j-desktop header small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.j-desktop[data-native] > section {
+  width: min(100%, 880px);
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(8px, 1.7cqw, 16px);
+  gap: 8px;
+}
+.dn-top {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.dn-top strong {
+  margin-right: auto;
+}
+.dn-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+}
+.dn-search,
+.dn-title,
+.dn-row,
+.dn-meta,
+.dn-state,
+.dn-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dn-state {
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.dn-state button,
+.dn-compose .j-line button:last-child {
+  margin-left: auto;
+}
+.dn-state[data-turn='failed'],
+.dn-alert {
+  color: var(--text);
+  padding: 8px 12px;
+  background: var(--hover);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+}
+.dn-search input,
+.dn-compose textarea {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  background: var(--input);
+  color: var(--text);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 8px 10px;
+  user-select: text;
+}
+.dn-compose textarea {
+  display: block;
+  resize: vertical;
+  min-height: 54px;
+  max-height: 180px;
+}
+.dn-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.dn-search input:focus,
+.dn-compose textarea:focus {
+  outline: 2px solid var(--accent);
+}
+.dn-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 132px;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+.dn-scroll > .j-btn {
+  display: flex;
+  margin: 8px auto;
+}
+.dn-row {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 11px;
+  justify-content: space-between;
+}
+.dn-row:hover,
+.dn-row:focus-visible {
+  background: var(--hover);
+}
+.dn-row:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.dn-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.dn-row svg,
+.dn-path svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.dn-path,
+.dn-review,
+.dn-log {
+  user-select: text;
+}
+.dn-title b {
+  flex: 1;
+  min-width: 0;
+}
+.dn-log {
+  padding: 4px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--chat);
+  line-height: 1.6;
+}
+.dn-log article {
+  margin: 14px 0;
+  min-width: 0;
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
+}
+.dn-log [data-author='user'] {
+  background: var(--hover);
+  border-radius: 13px;
+  padding: 10px 12px;
+}
+.dn-log .dn-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.dn-log .dn-meta b {
+  color: var(--accent);
+}
+.dn-log .j-md p {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.dn-plain {
+  white-space: pre-wrap;
+}
+.dn-table,
+.dn-log pre,
+.dn-log .katex-display {
+  max-width: 100%;
+  overflow: auto;
+}
+.dn-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px;
+  background: var(--hover);
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dn-review span {
+  white-space: pre-wrap;
+}
+.dn-question {
+  max-height: 240px;
+  overflow: auto;
+  min-height: 130px;
+}
+.dn-question .j-question {
+  margin: 0;
+}
+.dn-question input {
+  max-width: 100%;
+}
+.dn-question label span {
+  min-width: 0;
+}
+@container chat (max-width:410px) {
+  .j-desktop[data-native] > section {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  .dn-row {
+    padding: 8px 4px;
+  }
+  .dn-top .j-flat {
+    padding-inline: 4px;
+  }
+  .dn-log {
+    padding: 1px;
+  }
+  .dn-log article {
+    padding: 4px;
+  }
+  .dn-log [data-author='user'] {
+    padding: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dn-state > svg {
+    animation: dn-spin 1s linear infinite;
+  }
+}
+@keyframes dn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dn-top,
+.dn-page > :not(.dn-scroll) {
+  flex-shrink: 0;
+}
+.dn-receipt {
+  max-height: 220px;
+  overflow: auto;
+  background: var(--input);
+  border-radius: 12px;
+  padding: 10px;
+}

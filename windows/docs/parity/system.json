@@ -1,0 +1,7 @@
+[
+  ["普通聊天忽略客户端自主创建的目标", "仅接收正在执行的本机持久 Codex 会话的原生目标事件，核对会话与轮次", "desktop/chats.cjs#observeGoals", "agents-goal.test"],
+  ["中途才创建的目标中断时可能保留活动状态", "以消息实际拥有的目标为准记录可恢复的中断", "desktop/chats.cjs#m.goal", "agents-goal.test / 源码检查"],
+  ["手动切换服务档位后仍被当成未配置的新成员", "手动变更取消原始待派发身份，禁止继续按旧配置投递", "desktop/chats.cjs#teamMember", "隔离复现与复核"],
+  ["远程工具列表和实际工具不符", "远程仅已加入组的 Codex 列出公告接口，不展示本机记忆或其他本机工具", "desktop/chats.cjs#toolList", "隔离复核"],
+  ["发送任务时忽略用户的速度偏好", "将显式档位传入当前 Codex 普通任务，隔离渠道和定时任务不继承", "desktop/chats.cjs#tier", "ui-r9 / 代码核对"]
+]

@@ -1,0 +1,23 @@
+[
+  ["普通聊天看不到会话用量", "/usage 按轮次列出客户端报告的输入、输出和总量，缺失值留空", "src/Commands.tsx#usage", "ui-r9"],
+  ["无法核对当前会话实际获授的 MCP", "/mcp 展示当前工具及用途，支持按名称或描述过滤", "src/Commands.tsx#mcp", "ui-r9"],
+  ["工具命令只跳到帮助", "/tools 可在工具、快捷操作和本地技能间切换", "src/Commands.tsx#tools", "ui-r9"],
+  ["只能记住完整技能名手输", "/skills 可选当前客户端安装的技能，先放入草稿", "src/Commands.tsx#skills", "ui-r9"],
+  ["本地技能无法直接在命令列表命中", "输入斜杠时异步载入技能，切换目录与会话后不沿用上次结果", "src/Commands.tsx#useCommands", "ui-r9"],
+  ["客户端命令会和同名技能混在一起", "应用保留命令和别名优先，技能不覆盖控制命令", "src/Commands.tsx#reserved", "commands / command-library.test"],
+  ["强度选择藏在模型设置中", "独立显示 /effort，保留 /reasoning 同义命令", "src/Commands.tsx#aliases", "ui-aurora / ui-clients"],
+  ["无法选择服务速度", "/speed 或 /fast 切换本地 Codex 默认或快速档，注明账号和用量限制", "src/Commands.tsx#speed", "ui-r9"],
+  ["旁支命令只能凭记忆输入", "/btw 成为可见的保留上下文分支命令", "src/Commands.tsx#btw", "ui-commands / 目录核对"],
+  ["中文全角斜杠不识别", "半角与全角均可筛选和提交命令", "src/Commands.tsx#parseCommand", "ui-r9"],
+  ["行首空白导致无法呼出建议", "移除命令前的空白再匹配，不改写普通消息", "src/Commands.tsx#useCommands", "源码检查"],
+  ["只能从命令首字母搜索", "支持中文说明、英文用途与同义词检索", "src/Commands.tsx#choices", "源码检查"],
+  ["同义词可能被错误补全", "精确名称和同义词优先，Enter 保留精确意图", "src/Commands.tsx#match", "ui-r9"],
+  ["键盘选中和鼠标位置不一致", "移动指针同步选中项，保留上下键循环", "src/Commands.tsx#onPointerMove", "ui-commands / 源码检查"],
+  ["补全后无参数命令再次弹出", "记录用户主动关闭的完整内容，内容变化才重开", "src/Commands.tsx#dismissed", "ui-commands"],
+  ["命令导航事件传到外层", "本次已消费的按键停止传播，输入法候选不由命令菜单接管", "src/Commands.tsx#key", "ui-commands"],
+  ["无法区分列表是否被筛选", "菜单显示当前匹配数量，当前选项增加强调色和返回图标", "src/Commands.tsx#menu", "ui-r9 / ui-commands"],
+  ["Work 缺少终端专用客户端命令", "从 Mac ChatCommands 对照移植 Codex 交互终端命令，Claude 仅展示适用项", "src/Commands.tsx#terminalRows", "ui-r9"],
+  ["反重力缺少原生命令目录", "按客户端列出工作流、浏览器、协作等十项原生命令，参数留给用户补充", "src/Commands.tsx#agy", "目录核对，在线客户端待验"],
+  ["终端命令可能作为聊天内容发给模型", "只切换终端并显示待填入命令，不自动写回车", "src/Commands.tsx#terminalCommand", "ui-r9"],
+  ["远程环境出现只能在本机操作的入口", "隐藏本地文件、目录、技能、差异、Orca 和不支持的计划任务入口", "src/Commands.tsx#commands", "ui-remote / 源码检查"]
+]

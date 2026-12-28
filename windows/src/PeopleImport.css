@@ -1,0 +1,85 @@
+.lf .pi-group,
+.lf .pi-avatar,
+.lf .pi-intro {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--lf-tint);
+  color: var(--lf-link);
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.lf .pi-intro {
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: var(--lf-soft);
+  color: var(--muted);
+  border-radius: 12px;
+}
+.lf .pi-intro svg {
+  margin-top: 2px;
+}
+.lf.pi-modal .lf-search {
+  width: 100%;
+}
+.lf .pi-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 12px;
+  min-height: 128px;
+  color: var(--muted);
+}
+.lf .pi-list {
+  max-height: min(44dvh, 405px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lf .pi-person {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: auto 32px minmax(0, 1fr) auto auto;
+  padding: 9px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.lf .pi-person:hover,
+.lf .pi-person:has(:checked:not(:disabled)) {
+  background: var(--lf-soft);
+}
+.lf .pi-person:has(:disabled) {
+  cursor: default;
+}
+.lf .pi-person b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lf .pi-person time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lf .pi-avatar {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.lf .pi-pages {
+  justify-content: center;
+}
+.lf .lf-person .pi-activity {
+  position: absolute;
+  bottom: -5px;
+  right: -3px;
+  border-radius: 15px;
+  background: var(--lf-link);
+  color: var(--panel);
+  font-size: 10px;
+  padding: 3px 5px;
+  line-height: 1;
+  border: 1px solid var(--panel);
+}
