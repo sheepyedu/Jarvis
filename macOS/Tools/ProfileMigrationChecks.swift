@@ -52,8 +52,12 @@ import Foundation
                                 source: old + " · To-do", links: [person.id])
         let rows = [person, task, MemoryRecord(title: "old", body: note, category: .life, frozenAt: Date())]
         let pair = TaskPair(task, todo: todo.id, fromTodo: true, createdTask: true)
+        var ledger = TrackingLedger()
+        ledger.policy.sources = ["github"]
+        ledger.processed = ["seen"]
+        ledger.removed = ["declined"]
         let desk = PersonalDesk(dispatchReceipts: [receipt], chats: [chat], todos: [todo],
-                                notes: ["sample": note], taskPairs: [pair])
+                                notes: ["sample": note], tracking: ledger, taskPairs: [pair])
         let json = JSONEncoder()
         try put(json.encode(desk), home.appendingPathComponent("desk-v1.json"))
         try put(json.encode(rows), original.appendingPathComponent("memory/library-v1.json"))
@@ -63,6 +67,8 @@ import Foundation
         var dreams = DreamHistory()
         dreams.feedback = ["x": note]
         dreams.indexedCount = 12
+        dreams.intervalMinutes = 5
+        dreams.manualAnchor = Date()
         try dreams.save(home)
         var discussion = TodoChatHistory()
         discussion.add(question: note, answer: "agreed")
@@ -111,6 +117,10 @@ import Foundation
         precondition(!app.storageProblem && !fresh.error && fresh.allRecords == rows && fresh.records.count == 2)
         precondition(fresh.allRecords[1].isTodoMirror && app.desk.taskPairs == [pair] && app.desk.todos == [todo])
         precondition(app.sidebar == SidebarLayout() && app.desk.notes["sample"] == note)
+        precondition(app.desk.tracking?.policy == TrackingPolicy())
+        precondition(app.desk.tracking?.processed == ledger.processed && app.desk.tracking?.removed == ledger.removed)
+        precondition(TimelineEvent.source(old.lowercased(), false) == "奇异点")
+        precondition(TrackingPolicy.name(old.lowercased(), true) == "Oddot chat")
         precondition(app.desk.chats.first?.entries.first?.text == note && app.desk.chats.first?.pinnedAt != nil)
         precondition(app.memoryChat.entries(.memory).last?.text == "done")
         let planner = TodoPlanner(home: newHome)
@@ -118,6 +128,7 @@ import Foundation
         precondition(planner.jobs[0].work?.folder.path == newProject.path)
         let history = try DreamHistory.read(newHome)
         precondition(history.feedback["x"] == note && history.indexedCount == 12)
+        precondition(history.manualAnchor == nil && history.intervalMinutes == nil)
         let todoHistory = try TodoChatHistory.read(newHome.appendingPathComponent("todo-chat-v1.json"))
         precondition(todoHistory.selectedChat?.turns.first?.question == note)
         let session = WorkSession()

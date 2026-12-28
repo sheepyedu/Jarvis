@@ -50,6 +50,7 @@ struct TimelineEvent: Identifiable {
     }
 
     static func source(_ id: String, _ english: Bool) -> String {
+        let id = ProfileMigration.sourceID(id)
         switch id {
         case "wechat": return english ? "WeChat" : "微信"
         case "audio": return english ? "Audio" : "录音"

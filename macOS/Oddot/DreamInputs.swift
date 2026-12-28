@@ -457,7 +457,9 @@ struct DreamInputs {
             var userCreated: Bool {
                 guard insight == nil else { return false }
                 guard let proofs, !proofs.isEmpty else { return true }
-                return proofs.contains { $0.appID == "manual" || ($0.appID == "oddot" && $0.mine == true) }
+                return proofs.contains {
+                    $0.appID == "manual" || ($0.appID.map(ProfileMigration.sourceID) == "oddot" && $0.mine == true)
+                }
             }
         }
         let activity: [OddotChange]?

@@ -22,12 +22,12 @@ struct ProfileMigration {
         case busy, conflict, unsafe, changed, invalidData
     }
 
-    // Keep old documents byte-for-byte where possible. In particular memory revisions
-    // and undo records depend on the original values of system source labels.
     static func wasImported(_ home: URL) -> Bool {
         fm.fileExists(atPath: home.deletingLastPathComponent().appendingPathComponent(marker).path)
     }
 
+    // Keep memory documents byte-for-byte. Revisions and undo records depend
+    // on the original values of system source labels.
     static func sourceLabel(_ value: String) -> String {
         switch value {
         case previousName: return "Oddot"
@@ -202,7 +202,7 @@ struct ProfileMigration {
                         "desktop/packages"].contains(path) || path.hasPrefix("desktop/update-") { continue }
                 case "memory", "Workspace", "Transcripts": break
                 case "dreaming":
-                    if path == "dreaming/tickets" || path == "dreaming/setup-v1.json" { continue }
+                    if ["dreaming/tickets", "dreaming/setup-v1.json", "dreaming/paused"].contains(path) { continue }
                 case "remote": if path != root && path != "remote/hosts-v1.json" { continue }
                 case "watch": if path != root && path != "watch/applied-ops-v1.json" { continue }
                 default:
@@ -270,8 +270,14 @@ private extension ProfileMigration {
         let desk = home.appendingPathComponent("desk-v1.json")
         if try Stamp(desk) != nil {
             let before = try read(PersonalDesk.self, at: desk)
-            if before.dispatchReceipts != nil {
+            if before.dispatchReceipts != nil || before.tracking != nil {
                 try edit(at: desk, as: Object.self) { value in
+                    if var tracking = value["tracking"] as? Object {
+                        // Processed/rejected task IDs are history. Source selection is a preference.
+                        tracking["policy"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(TrackingPolicy()))
+                        value["tracking"] = tracking
+                    }
+                    guard before.dispatchReceipts != nil else { return }
                     guard var receipts = value["dispatchReceipts"] as? [Object] else { throw Issue.invalidData }
                     for i in receipts.indices where receipts[i]["profile"] as? String == origin {
                         receipts[i]["profile"] = current
@@ -283,7 +289,17 @@ private extension ProfileMigration {
             let after = try read(PersonalDesk.self, at: desk)
             guard before.chats.map(\.id) == after.chats.map(\.id),
                   before.todos == after.todos, before.notes == after.notes, before.taskPairs == after.taskPairs,
+                  before.tracking?.processed == after.tracking?.processed,
+                  before.tracking?.removed == after.tracking?.removed,
                   before.dispatchReceipts?.map(\.id) == after.dispatchReceipts?.map(\.id) else { throw Issue.invalidData }
+        }
+
+        let dream = try DreamHistory.read(home)
+        if dream.intervalMinutes != nil || dream.manualAnchor != nil {
+            try edit(at: DreamHistory.file(home), as: Object.self) { history in
+                history.removeValue(forKey: "manualAnchor")
+                history.removeValue(forKey: "intervalMinutes")
+            }
         }
 
         let history = home.appendingPathComponent("work-history-v1")

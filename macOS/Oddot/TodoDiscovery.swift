@@ -30,6 +30,7 @@ struct TrackingPolicy: Codable, Equatable {
         "oddot", "done", "tasks", "calendar", "gmail", "imap", "feishu", "messages", "whatsapp", "github",
     ]
     static func name(_ id: String, _ en: Bool) -> String {
+        let id = ProfileMigration.sourceID(id)
         switch id {
         case "oddot": return en ? "Oddot chat" : "奇异点对话"
         case "done": return en ? "Completed tasks" : "已完成待办"
