@@ -151,7 +151,7 @@ struct AutoArchiveSheet: View {
                 Text(app.t("同一件事只计一次", "Linked items count once")).font(.caption).foregroundStyle(Aizuri.secondary)
                 Spacer()
                 Button(app.t("全部确认完成", "Confirm all") + "  \(rows.count)") { resolve(rows, completed: true) }
-                    .buttonStyle(.borderedProminent).disabled(rows.isEmpty)
+                    .buttonStyle(.borderedProminent).disabled(app.memoryReadOnly || rows.isEmpty)
                     .accessibilityIdentifier("archive.acceptAll")
             }
         }.padding(24).sheetBounds(width: 590, height: 520).sheetTint(Aizuri.accent)
@@ -180,7 +180,7 @@ struct AutoArchiveSheet: View {
                 Button(app.t("仍需跟进", "Keep open")) { resolve([entry], completed: false) }
                 Button(app.t("确认完成", "Confirm")) { resolve([entry], completed: true) }
                     .accessibilityIdentifier("archive.confirm")
-            }.controlSize(.small)
+            }.controlSize(.small).disabled(app.memoryReadOnly)
         }.padding(15).printSurface(Aizuri.field)
     }
 }

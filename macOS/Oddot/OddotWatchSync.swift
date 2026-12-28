@@ -252,6 +252,7 @@ final class OddotWatchSync: ObservableObject {
 
     @discardableResult
     func ingestWatchTodoActions(app: OddotStore, memories: MemoryStore) -> Int {
+        guard !app.memoryReadOnly else { return 0 }
         let dir = todoActionsURL
         guard let entries = try? fileManager.contentsOfDirectory(
             at: dir,

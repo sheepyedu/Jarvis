@@ -130,9 +130,32 @@ import SwiftUI
                     TopBar().frame(height: 66)
                     DreamDesk()
                 }, "header")
+            app.firstDream = DreamSetup(stage: .authorized, days: 30, chosenAt: day)
+            try app.beginDreamWrites(memory)
+            app.firstRunning = true
+            app.navigate(.page(.memory))
+            try await render(
+                HStack(spacing: 10) {
+                    Rail().frame(width: 204)
+                    VStack(spacing: 8) {
+                        DreamReadOnlyBar()
+                        MemoryView()
+                    }
+                }, "dream-browse")
+            app.firstRunning = false
+            app.endDreamWrites(memory)
+            app.collapsed = true
+            app.navigate(.page(.oddot))
+            app.mode = .dream
+            try await render(
+                VStack(spacing: 0) {
+                    TopBar().frame(height: 66)
+                    DreamDesk()
+                }, "dream-compact")
+            app.collapsed = false
         }
         print(
-            "PASS: 10 native layouts, 33 people, 25 tasks, collapsed and expanded lane bounds, header and local-day counting."
+            "PASS: 14 native layouts including read-only Dreaming and compact controls, 33 people, 25 tasks, collapsed and expanded lane bounds, header and local-day counting."
         )
     }
 }

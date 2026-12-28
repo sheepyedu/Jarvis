@@ -203,7 +203,6 @@ struct ChatDropZone: ViewModifier {
     func body(content: Content) -> some View {
         content.contentShape(Rectangle())
             .onDrop(of: [UTType.fileURL, UTType.image], isTargeted: $targeted) { providers in
-                guard !app.firstRunning else {return false}
                 if work.homeEditor { app.composing = true }
                 return work.dropped(providers)
             }.overlay {

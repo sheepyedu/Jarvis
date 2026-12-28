@@ -172,7 +172,7 @@ private struct TodoWorkspace: View {
                 Image(systemName: item.finished == nil ? "square" : "checkmark.square.fill")
                     .font(.system(size: 19, weight: .regular)).frame(width: 24, height: 30)
                     .foregroundStyle(item.finished == nil ? Aizuri.secondary : Aizuri.jade)
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).disabled(app.memoryReadOnly)
                 #if ODDOT_TODO_WINDOW_TEST
                 .windowTarget("toggle")
                 #endif
@@ -209,14 +209,14 @@ private struct TodoWorkspace: View {
                 .accessibilityLabel(app.t("发送给奇异点","Send to Oddot"))
                 .help(app.t("把这条待办附加到奇异点输入框，编辑后再发送。","Attach this to-do to your Oddot draft. Send when ready."))
             Menu {
-                Button(app.t("编辑", "Edit")) { app.editTodo = item }
+                Button(app.t("编辑", "Edit")) { app.editTodo = item }.disabled(app.memoryReadOnly)
                 Button(app.t("在任务中查看", "Open in Tasks")) {
                     app.syncTasks()
                     let id = app.desk.taskPairs?.first { $0.todo == item.id }?.task ?? item.id
                     app.taskDestination = TaskDestination(task: id, sample: false)
                     app.navigate(.topic(.tasks))
                 }
-                if item.privateTaskID == nil { Button(app.t("删除", "Delete"), role: .destructive) { deleting = item } }
+                if item.privateTaskID == nil && !app.memoryReadOnly { Button(app.t("删除", "Delete"), role: .destructive) { deleting = item } }
             } label: {
                 Image(systemName: "ellipsis").font(.title3)
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -284,7 +284,7 @@ struct TodoEditor: View {
     private var valid: Bool { !title.isEmpty && title.count <= 1600 }
     private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? Aizuri.jade : app.accent }
     private func save() {
-        guard valid else { return }
+        guard !app.memoryReadOnly, valid else { return }
         var saved = item
         saved.text = title
         guard app.persist(saved) else { failed = true; return }
@@ -345,11 +345,13 @@ struct TodoEditor: View {
                                 .transition(reduced ? .identity : .opacity.combined(with: .move(edge: .top)))
                         }
                     }.toggleStyle(.switch).sheetInset()
-                }.padding(2)
+                }.padding(2).disabled(app.memoryReadOnly)
             }.scrollBounceBehavior(.basedOnSize)
             .animation(reduced ? nil : .smooth(duration: 0.2), value: item.due != nil)
             HStack(spacing: 10) {
-                if failed {
+                if app.memoryReadOnly {
+                    SheetNote(app.dreamReadOnlyHint)
+                } else if failed {
                     SheetNote(app.t("保存失败，请检查权限后重试。", "Couldn’t save. Check permissions and try again."), warning: true)
                 } else if title.count > 1600 {
                     SheetNote(app.t("请精简至 1,600 字以内。", "Limit the text to 1,600 characters."), warning: true)
@@ -360,7 +362,7 @@ struct TodoEditor: View {
                     #if ODDOT_TODO_WINDOW_TEST
                     .windowTarget("save")
                     #endif
-                    .keyboardShortcut(.defaultAction).buttonStyle(SheetPrimary()).disabled(!valid)
+                    .keyboardShortcut(.defaultAction).buttonStyle(SheetPrimary()).disabled(app.memoryReadOnly || !valid)
             }.sheetControls()
         }
         .padding(22).sheetBounds(width: 488, height: 424).sheetTint(tint)

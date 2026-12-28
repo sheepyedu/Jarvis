@@ -5,7 +5,7 @@ struct DeskHome: View {
     @Environment(\.accessibilityReduceMotion) var reduce
     var body: some View {
         ZStack {
-            switch app.firstRunning ? .chat : app.mode {
+            switch app.mode {
             case .chat: Conversation()
             case .tasks: TodoDesk()
             case .review: DailyReview()
@@ -66,7 +66,7 @@ struct Conversation: View {
     @State private var focus = false
     var input: WorkSession { app.chatInput }
     var scope: HomeAccess { app.effectiveHomeAccess }
-    private var isLanding: Bool { !app.hasConversationContent || app.firstRunning }
+    private var isLanding: Bool { !app.hasConversationContent }
     var attached: [MemoryRecord] {
         app.chatAttachments(in: memory.records)
     }
@@ -177,7 +177,7 @@ struct Conversation: View {
             let size = bounds.size
             let wide = min(715, size.width - 92)
             let narrow = min(372, max(310, size.width * 0.42))
-            let dreaming = app.firstRunning
+            let dreaming = app.firstRunning && app.chatID == nil && !app.composing && !voiceVisible
             let expanded = (app.composing || voiceVisible) && !dreaming
             // Match the center and radius of Aurora's focused ring in the Metal backdrop.
             let ringY = size.height / 2 - min(152, size.height * 0.207)
@@ -663,10 +663,10 @@ private struct HomeReceiptTail: View {
     @EnvironmentObject private var app: OddotStore
     let chat: UUID?
     var body: some View {
-        let front = app.section == .oddot && app.mode == .chat && app.chatID == chat && !app.firstRunning
+        let front = app.section == .oddot && app.mode == .chat && app.chatID == chat
         Color.clear.frame(height:1).replyTail(front ? chat.map { .home($0) } : nil) { [weak store = app] in
             guard let store else { return false }
-            return store.chatID == chat && store.section == .oddot && store.mode == .chat && !store.firstRunning
+            return store.chatID == chat && store.section == .oddot && store.mode == .chat
         }
     }
 }
@@ -682,7 +682,7 @@ private struct HomeTranscript: View {
         let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
         let projects=WorkHistory.shared.chatProjects
         let waiting = app.pending != nil && app.pending == chat && app.chatID == chat &&
-            app.section == .oddot && app.mode == .chat && !app.firstRunning && !voiceHere
+            app.section == .oddot && app.mode == .chat && !voiceHere
         let showLive = waiting || voiceHere
         let liveFrame = voiceHere ? app.voice.liveChat : (waiting ? app.liveChat : nil)
         let transcript = voiceHere ? app.voice.liveUserTranscript : ""
@@ -875,8 +875,9 @@ struct ChatEntryView: View {
                     } else {
                         app.flash(app.t("无法保存", "Could not save"))
                     }
-                }
+                }.disabled(app.memoryReadOnly)
                 ToolGlyph("checkmark.circle", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                    .disabled(app.memoryReadOnly)
                 ToolGlyph("arrow.up.forward.square", app.t("交给 Work", "Hand off to Work")) { app.handoff(item.text) }
             }
         }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)

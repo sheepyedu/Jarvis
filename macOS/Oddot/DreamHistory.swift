@@ -129,6 +129,10 @@ struct DreamHistory: Codable {
     var attention: [DreamAttention]?
     var initialStart: Date?
     var recordingRevision:String?
+    // Only successful import revisions and opaque, scope-filtered shard stamps.
+    // No chat names, file paths, message text or credentials.
+    var importRevisions: [String: String]?
+    var wechatTables: [String: String]?
     var lastScan: Date?
     var scanCounts = [String: Int]()
     var scanMissing = [String]()

@@ -270,7 +270,7 @@ struct WorkRecent:Identifiable,Codable,Equatable {
     /// to a Home chat while a Work snapshot is still loading.
     @discardableResult func openFromUI(_ id: UUID, in app: OddotStore, completion: @escaping (Bool) -> Void) -> UUID? {
         cancelOpen()
-        guard !app.firstRunning, let directory, directory == location(app.home),
+        guard let directory, directory == location(app.home),
               let item = rows.first(where: { $0.id == id }) else { completion(false); return nil }
         let tabs = WorkTabs.shared
         if item.desktop != nil || tabs.all.contains(where: { $0.address == id || $0.containsSavedWork(id) })
@@ -293,7 +293,7 @@ struct WorkRecent:Identifiable,Codable,Equatable {
                 guard let self, self.activeOpen == ticket else { return }
                 self.cancelOpen(ticket)
                 guard let app, owner === WorkTabs.shared.current, app.chatID == startChat,
-                      app.mode == startMode, app.section == startSection, !app.firstRunning,
+                      app.mode == startMode, app.section == startSection,
                       self.directory == directory, !app.showSettings, !app.showSearch else { return }
                 guard self.rows.first(where: { $0.id == id }) == item else { completion(false); return }
                 completion(self.performOpen(id, in: app, load: .ready(snapshot)) != nil)
@@ -310,7 +310,7 @@ struct WorkRecent:Identifiable,Codable,Equatable {
     }
 
     private func performOpen(_ id:UUID,in app:OddotStore,load: SnapshotLoad)->WorkSession? {
-        guard !app.firstRunning,let directory,directory==location(app.home),let item=rows.first(where:{$0.id==id}) else{return nil}
+        guard let directory,directory==location(app.home),let item=rows.first(where:{$0.id==id}) else{return nil}
         let tabs=WorkTabs.shared
         let work:WorkSession
         if let mark=item.desktop {

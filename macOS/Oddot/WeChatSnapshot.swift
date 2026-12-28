@@ -219,11 +219,12 @@ enum WeChatSnapshot {
     }
     static func read(
         root: URL, start: Date, end: Date, matching query: String? = nil, chat: String = "", chatType: String? = nil,
-        consume: (Message) throws -> Void
+        changedTables: Set<String>? = nil, consume: (Message) throws -> Void
     ) throws {
         guard permitted(root) else { throw ErrorCode.unavailable }
         try scanMessages(
-            root: root, start: start, end: end, matching: query, chat: chat, chatType: chatType, consume: consume)
+            root: root, start: start, end: end, matching: query, chat: chat, chatType: chatType,
+            changedTables: changedTables, consume: consume)
         guard permitted(root) else { throw ErrorCode.unavailable }
     }
 
@@ -252,7 +253,7 @@ enum WeChatSnapshot {
     }
     private static func scanMessages(
         root: URL, start: Date, end: Date, matching query: String?, chat: String = "", chatType: String? = nil,
-        consume: (Message) throws -> Void
+        changedTables: Set<String>? = nil, consume: (Message) throws -> Void
     ) throws {
         guard start < end else { throw ErrorCode.unavailable }
         let scope = try WeChatImportScope.load(root)
@@ -265,6 +266,7 @@ enum WeChatSnapshot {
                 let keys = try tables(db, people: people, scope: scope)
                 let mine = try owner(db, keys, people)
                 for (peer, t) in keys {
+                    if let changedTables, !changedTables.contains(tableKey(file, t)) { continue }
                     let group = peer.hasSuffix("@chatroom")
                     if let chatType, (chatType == "group") != group { continue }
                     let label = people.display(peer)
@@ -345,26 +347,47 @@ enum WeChatSnapshot {
         return totals
     }
 
-    static func latestText(_ root: URL) throws -> Date? {
+    // A newly imported chat can be years older than the newest message.
+    // Fold the scoped table counts into the existing metadata scan, so a
+    // regular refresh need not decode the entire message archive again.
+    struct Inventory: Sendable {
+        var latest: Date?
+        var tables: [String: String]
+        let revision: String
+    }
+
+    private static func tableKey(_ file: URL, _ table: String) -> String {
+        DreamInputs.reference("wechat-table", file.lastPathComponent + "/" + table)
+    }
+
+    static func latestText(_ root: URL) throws -> Date? { try inventory(root).latest }
+
+    static func inventory(_ root: URL) throws -> Inventory {
         guard permitted(root) else { throw ErrorCode.unavailable }
         let scope = try WeChatImportScope.load(root)
         let dir = try directory(root)
         let people = try names(dir.contacts)
         var last: Int64 = 0
+        var versions = [String: String]()
+        let until = Int64(Date().timeIntervalSince1970) + 1
         for file in dir.files {
             try MemoryTools.withReadOnlyDatabase(path: file.path) { db in
                 for t in try tables(db, people: people, scope: scope).values {
                     try scan(
-                        db, "SELECT MAX(create_time) FROM \(t) WHERE local_type=1 AND create_time<?1",
-                        [Int64(Date().timeIntervalSince1970) + 1]
+                        db, "SELECT MAX(create_time),COUNT(*),MAX(local_id),MIN(create_time) FROM \(t) WHERE local_type=1 AND create_time<?1",
+                        [until]
                     ) { s in
                         last = max(last, sqlite3_column_int64(s, 0))
+                        let metadata = (0...3).map { String(sqlite3_column_int64(s, Int32($0))) }
+                        versions[tableKey(file, t)] = DreamInputs.reference("wechat-version", metadata.joined(separator: "/"))
                     }
                 }
             }
         }
         guard permitted(root), try WeChatImportScope.load(root) == scope else { throw ErrorCode.unavailable }
-        return last > 0 ? Date(timeIntervalSince1970: Double(last)) : nil
+        let stamps = versions.keys.sorted().map { $0 + versions[$0]! }.joined()
+        return Inventory(latest: last > 0 ? Date(timeIntervalSince1970: Double(last)) : nil,
+                         tables: versions, revision: DreamInputs.reference("wechat-import", stamps))
     }
     // A display name may contain decorative punctuation, emoji and spaces.
     // Require full normalized equality on both sides, never a substring match.

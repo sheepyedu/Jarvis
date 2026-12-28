@@ -195,6 +195,7 @@ final class MemoryStore: ObservableObject {
     var records: [MemoryRecord] { memoryIndex.active }
     var allRecords: [MemoryRecord] { memoryIndex.allRecords }
     @Published var error = false
+    var dreamWriting = false
     private var canWrite = true
     private let file: URL
     init(folder: URL? = nil) {
@@ -246,6 +247,7 @@ final class MemoryStore: ObservableObject {
 
     @discardableResult
     private func commit(_ entries: [MemoryRecord]) -> Bool {
+        guard !dreamWriting else { return false }
         let desktop = file.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("desktop")
         guard !DreamTransaction.hasPending(home: desktop), matchesSavedLibrary(),
             Set(entries.map(\.id)).count == entries.count

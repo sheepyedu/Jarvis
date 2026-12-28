@@ -75,7 +75,7 @@ struct BriefingDesk<Dashboard: View>: View {
                     }.buttonStyle(QuietPill(compact: true))
                         .accessibilityLabel(app.t("保存到私密生活记忆", "Save as private life memory"))
                         .help(app.t("保存到私密生活记忆", "Save as private life memory"))
-                        .disabled(!open && !ready)
+                        .disabled(app.memoryReadOnly || (!open && !ready))
                 }
                 if open {
                     ToolGlyph("trash", app.t("删除本地生成稿", "Delete local draft")) { deleting = true }.disabled(busy)

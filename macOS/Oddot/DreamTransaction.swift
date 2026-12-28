@@ -104,6 +104,7 @@ enum DreamTransaction {
         app: OddotStore, library: MemoryStore, requiresModelAccess: Bool,
         body: (OddotStore, MemoryStore) throws -> T
     ) throws -> T {
+        guard requiresModelAccess || !app.memoryReadOnly else { throw Failure.busy }
         let paths = try Paths(home: app.home)
         guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
         guard library.references(paths.root.appendingPathComponent(files[0])) else { throw Failure.conflict }

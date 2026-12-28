@@ -96,7 +96,8 @@ struct ConnectorInfo: Identifiable, Sendable {
     var wechatScope: WeChatImportScope?
     var wechatCounts: (chats: Int, messages: Int)?
     var wechatError: String?
-    var wechatLatest: Date?
+    var wechatInventory: WeChatSnapshot.Inventory?
+    var wechatLatest: Date? { wechatInventory?.latest }
     var wechatDreaming = false
     var dreamEnabled: Bool { enabled && (id != "wechat" || (wechatDreaming && wechatPackage != nil && !issue)) }
     var skippedRecordings=0
@@ -415,7 +416,7 @@ enum ConnectorBridge {
                 item.issue = errors(st)
                 item.wechatError = st["error"] as? String
                 item.wechatDreaming = WeChatSnapshot.permitted(root)
-                if item.wechatDreaming { item.wechatLatest = try? WeChatSnapshot.latestText(root) }
+                if item.wechatDreaming { item.wechatInventory = try? WeChatSnapshot.inventory(root) }
                 if let chats = st["sessions"] as? Int, let messages = st["messages"] as? Int, chats >= 0,
                     messages >= 0
                 {
@@ -607,7 +608,7 @@ final class ConnectorHub: ObservableObject {
         try WeChatSnapshot.configure(root, enabled: enabled)
         packageRevision += 1
         items[i].wechatDreaming = enabled
-        if !enabled { items[i].wechatLatest = nil }
+        if !enabled { items[i].wechatInventory = nil }
         refresh()
     }
 
@@ -617,7 +618,7 @@ final class ConnectorHub: ObservableObject {
         try scope.save(root)
         packageRevision += 1
         items[i].wechatScope = scope
-        items[i].wechatLatest = nil
+        items[i].wechatInventory = nil
         refresh()
     }
 

@@ -9,6 +9,41 @@ extension DreamEntry {
     }
 }
 
+/// Capture only successful, enabled inputs. A hub refresh is not itself a new
+/// import. Compare immutable receipts with the last completed scan so changes
+/// survive a pause, an active job, a failed pass or relaunch.
+struct DreamImports: Sendable {
+    static let archives: Set<String> = ["wechat", "wechat-export", "eml", "x"]
+    var revisions = [String: String]()
+    var wechatTables: [String: String]?
+
+    init(_ items: [ConnectorInfo] = []) {
+        for item in items where item.dreamEnabled && !item.issue && item.local == nil && item.id != "oddot" {
+            guard let synced = item.lastSync else { continue }
+            if item.id == "wechat" {
+                guard let inventory = item.wechatInventory else { continue }
+                revisions[item.id] = inventory.revision
+                wechatTables = inventory.tables
+            } else {
+                revisions[item.id] = String(synced.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+
+    func changes(since history: DreamHistory) -> Set<String> {
+        Set(revisions.keys.filter { revisions[$0] != history.importRevisions?[$0] })
+    }
+
+    func record(in history: inout DreamHistory, missing: [String]) {
+        var saved = history.importRevisions ?? [:]
+        for (id, revision) in revisions where !missing.contains(id) {
+            saved[id] = revision
+            if id == "wechat" { history.wechatTables = wechatTables }
+        }
+        history.importRevisions = saved
+    }
+}
+
 @MainActor final class DreamRuntime: ObservableObject {
     static let shared = DreamRuntime(engine: .shared)
     let engine: DreamingEngine
@@ -37,9 +72,10 @@ extension DreamEntry {
     @Published private(set) var issue: String?
     @Published private(set) var paused = false
     private var task: Task<Void, Never>?
+    var busy: Bool { task != nil || running != nil || engine.job != nil }
     #if ODDOT_SANDBOX
     // A scheduled tick queues its task before it publishes a visible stage.
-    var sandboxTickActive: Bool { task != nil || running != nil || engine.job != nil }
+    var sandboxTickActive: Bool { busy }
     #endif
     @Published private(set) var manualRequest: Date?
     var nextTrigger: Date? { history.retry?.next ?? manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
@@ -59,7 +95,52 @@ extension DreamEntry {
     private var lastSweep = Date.distantPast
     private var profile: URL?
     private var cal: Calendar { .current }
-    init(engine: DreamingEngine) { self.engine = engine }
+    private let hub: ConnectorHub
+    private var lastRequestedImports = [String: String]()
+    private var activeChatScopes = [String: String]()
+
+    private func chatScopes(_ sources: Set<String>, root: URL) -> [String: String] {
+        var scopes = [String: String]()
+        for id in sources.intersection(["wechat", "wechat-export"]) {
+            scopes[id] = WeChatImportScope.dreamScope(id, root: root)
+        }
+        return scopes
+    }
+
+    private func stillAuthorized(_ sources: Set<String>, app: OddotStore) -> Bool {
+        guard !paused, app.homeAccess == .full, sources == engine.loadSources() else { return false }
+        guard !activeChatScopes.isEmpty else { return true }
+        let root = engine.sourceRoot ?? app.home.deletingLastPathComponent()
+        return (!sources.contains("wechat") || WeChatSnapshot.permitted(root))
+            && chatScopes(sources, root: root) == activeChatScopes
+    }
+
+    init(engine: DreamingEngine, hub: ConnectorHub? = nil) {
+        self.engine = engine
+        self.hub = hub ?? .shared
+    }
+
+    func runNow(app: OddotStore, memories: MemoryStore) {
+        if app.needsFirstDream { app.returnToFirstDream(); return }
+        guard app.homeAccess == .full else {
+            app.flash(app.t("请先在首页允许完全访问。", "Allow Full Access on Home first."))
+            return
+        }
+        if app.pending != nil {
+            app.flash(app.t("请等待当前回答结束。", "Wait for the current reply."))
+            return
+        }
+        if paused { setPaused(false, app: app) }
+        if hub.lastRefresh == nil || hub.refreshing {
+            Task {
+                await hub.refreshAndWait()
+                tick(app: app, memories: memories, manual: true)
+            }
+        } else {
+            tick(app: app, memories: memories, manual: true)
+        }
+    }
+
     nonisolated static func boundary(_ now: Date, calendar: Calendar = .current) -> Date {
         let hour = calendar.component(.hour, from: now)
         return calendar.date(bySettingHour: hour - hour % 2, minute: 0, second: 0, of: now) ?? now
@@ -114,7 +195,13 @@ extension DreamEntry {
         supplementing=true
         running="initial"
         task=Task {
-            defer {task=nil;supplementing=false;running=nil;load(app)}
+            defer {
+                task = nil
+                supplementing = false
+                running = nil
+                load(app)
+                if !DreamImports(hub.items).changes(since: history).isEmpty { tick(app: app, memories: library) }
+            }
             do {
                 try await engine.supplement(original,app:app,library:library,scope:scope)
                 app.flash(app.t("已补充整理，请在运行记录中核对结果。","Supplement complete. Check Run history."))
@@ -140,8 +227,13 @@ extension DreamEntry {
             Task { [weak self] in await self?.deliverPendingNighttimeAttention(at: now, app: app) }
         }
         guard profile == app.home, !paused, task == nil, engine.job == nil, app.homeAccess == .full,
-              app.pending == nil, ConnectorHub.shared.lastRefresh != nil, !ConnectorHub.shared.refreshing,
-              canStart(at: now, manual: manual) else { return }
+              app.pending == nil, hub.lastRefresh != nil, !hub.refreshing, !app.storageProblem, !memories.error
+        else { return }
+        if let setup = app.firstDream, setup.stage != .authorized { return }
+        let imports = DreamImports(hub.items)
+        let changed = imports.changes(since: history)
+        let newImport = changed.contains { imports.revisions[$0] != lastRequestedImports[$0] }
+        guard canStart(at: now, manual: manual, newImport: newImport) else { return }
         if history.cursor == nil {
             do {
                 guard try engine.selection(app.home).stage == .authorized else { return }
@@ -150,24 +242,26 @@ extension DreamEntry {
                 return
             }
         }
+        lastRequestedImports = imports.revisions
         lastTick = now
         let wasInitialized = history.cursor != nil
         let recovering = history.retry != nil || history.lastError != nil
         // Keep the original schedule and cursor when resuming a failed run.
         let requested = manual && wasInitialized && !recovering ? now : nil
         manualRequest = requested
-        if manual { running = wasInitialized ? "scan" : "initial" }
+        if manual || newImport { running = wasInitialized ? "scan" : "initial" }
         task = Task {
             await DreamResume.$manual.withValue(manual && recovering) {
-                await self.runTick(app: app, memories: memories, manual: manual, requested: requested,
+                await self.runTick(app: app, memories: memories, imports: imports, newImport: newImport, manual: manual, requested: requested,
                                    wasInitialized: wasInitialized, recovering: recovering)
             }
         }
     }
 
-    func canStart(at now: Date, manual: Bool) -> Bool {
+    func canStart(at now: Date, manual: Bool, newImport: Bool = false) -> Bool {
         if manual { return true }
         if let wait = history.retry { return now >= wait.next }
+        if newImport && lastTick <= now { return true }
         return now.timeIntervalSince(lastTick) > 50 || (history.nextTrigger.map { $0 <= now && lastTick < $0 } ?? false)
     }
 
@@ -188,14 +282,20 @@ extension DreamEntry {
         } catch { issue = "storage_error" }
     }
 
-    private func runTick(app: OddotStore, memories: MemoryStore, manual: Bool, requested: Date?,
+    private func runTick(app: OddotStore, memories: MemoryStore, imports: DreamImports, newImport: Bool,
+                         manual: Bool, requested: Date?,
                          wasInitialized: Bool, recovering: Bool) async {
         defer {
             running = nil
             manualRequest = nil
             task = nil
             load(app)
-            if !wasInitialized && app.firstRunning && history.cursor == nil {app.firstRunning=false;app.mode = .dream}
+            if !wasInitialized && app.firstRunning && history.cursor == nil { app.firstRunning = false }
+            // A refresh may have finished while the model was running. Coalesce
+            // all such arrivals into one follow-up using the latest receipts.
+            if !paused, DreamImports(hub.items).revisions != imports.revisions {
+                tick(app: app, memories: memories)
+            }
         }
         // At login the app may start before Codex. Probe again on the
         // minute clock, even when the first account snapshot was nil.
@@ -215,20 +315,24 @@ extension DreamEntry {
             return
         }
         await DreamResume.$authorizedProbe.withValue(true) {
-            await self.runReady(app: app, memories: memories, manual: manual, requested: requested,
+            await self.runReady(app: app, memories: memories, imports: imports, newImport: newImport,
+                                manual: manual, requested: requested,
                                 wasInitialized: wasInitialized, recovering: recovering)
         }
     }
-    private func runReady(app: OddotStore, memories: MemoryStore, manual: Bool, requested: Date?,
+    private func runReady(app: OddotStore, memories: MemoryStore, imports: DreamImports, newImport: Bool,
+                          manual: Bool, requested: Date?,
                           wasInitialized: Bool, recovering: Bool) async {
         do {
+            var freshFullPass = false
             if !wasInitialized {
+                freshFullPass = app.firstDream?.runID != nil && (try? engine.firstProgress(app.home)) == nil
                 running = "initial"
-                if engine === DreamingEngine.shared, app.firstDream?.runID != nil, manual || engine.clock() >= engine.retryAfter {
-                    app.openFirstProgress()
+                if engine === DreamingEngine.shared, app.firstDream?.runID != nil, manual || newImport || engine.clock() >= engine.retryAfter {
+                    app.firstRunning = true
                 }
             }
-            if manual || history.retry != nil {
+            if manual || newImport || history.retry != nil {
                 _ = try engine.command("dream_first", args: [:], app: app, memories: memories)
             } else {
                 engine.startIfReady(app: app, memories: memories)
@@ -252,6 +356,12 @@ extension DreamEntry {
                 history.initialStart = end.addingTimeInterval(-DreamSetup.span(days))
                 try history.save(app.home)
             }
+            if freshFullPass && history.cursor != nil {
+                // A fresh first pass already indexed the complete authorized history.
+                // A resumed checkpoint has a fixed, possibly much older, upper bound.
+                imports.record(in: &history, missing: result["unavailable"] as? [String] ?? [])
+                try history.save(app.home)
+            }
             if !wasInitialized && history.cursor != nil && engine === DreamingEngine.shared {
                 app.finishFirstNotice()
             }
@@ -267,10 +377,22 @@ extension DreamEntry {
                 && !(usesDelta && DreamSchedulerPolicy.isEveningWindow(now))
             let scheduledCheck = scheduled && (!cal.isDate(lastSweep,inSameDayAs:now) ||
                 cal.component(.hour,from:lastSweep)*60+cal.component(.minute,from:lastSweep)<(minutes>=1320 ? 1320:1290))
-            guard manual || due || scheduledCheck || crossedDay || recovering || history.lastError != nil
+            guard (manual && wasInitialized) || !imports.changes(since: history).isEmpty
+                || due || scheduledCheck || crossedDay || recovering || history.lastError != nil
                 || backgroundCandidate(at: now) != nil else { return }
-            try await advance(to: now, app: app, library: memories, manual: requested != nil)
+            let entriesBefore = history.entries.count
+            try await advance(to: now, app: app, library: memories, manual: requested != nil, imports: imports,
+                              retryManual: manual && recovering && wasInitialized)
             lastSweep = now
+            if manual && wasInitialized && engine === DreamingEngine.shared {
+                if !history.scanMissing.isEmpty {
+                    app.flash(app.t("部分来源暂时无法读取，请在整理记录中查看。", "Some sources were unavailable. Check Dreaming history."))
+                } else if history.entries.count == entriesBefore {
+                    app.flash(app.t("检查完成，没有需要补充整理的新资料。", "Check complete. No new records to organize."))
+                } else {
+                    app.flash(app.t("整理完成，可在 Dreaming 查看结果。", "Pass complete. View results in Dreaming."))
+                }
+            }
         } catch is CancellationError {} catch {
             let code: String
             switch error {
@@ -279,7 +401,11 @@ extension DreamEntry {
             case let interruption as DreamInterruption: code = interruption.rawValue
             case let problem as RuntimeError: code = problem.code
             case let problem as DreamCompletion.Problem: code = problem.rawValue
-            case let problem as MemoryTools.Issue: code = problem.rawValue
+            case let problem as MemoryTools.Issue:
+                // A new source can change the authorized set mid-pass. The
+                // captured work has stopped, let the follow-up use the new set.
+                if problem == .unavailable && DreamImports(hub.items).revisions != imports.revisions { return }
+                code = problem.rawValue
             default: code = "model_or_storage_error"
             }
             recordFailure(code, app: app)
@@ -293,7 +419,8 @@ extension DreamEntry {
             }
         }
     }
-    func advance(to now: Date, app: OddotStore, library: MemoryStore, manual: Bool = false) async throws {
+    func advance(to now: Date, app: OddotStore, library: MemoryStore, manual: Bool = false,
+                 imports: DreamImports = DreamImports(), retryManual: Bool = false) async throws {
         load(app)
         guard !paused, app.homeAccess == .full, let initial = history.initialStart, let prior = history.cursor,
             now >= prior, !app.storageProblem, !library.error
@@ -304,10 +431,17 @@ extension DreamEntry {
         guard lock >= 0 else { throw RuntimeError.failed("cannot_lock") }
         defer { close(lock) }
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw RuntimeError.failed("already_running") }
+        try app.beginDreamWrites(library)
+        defer { app.endDreamWrites(library) }
         let root = engine.sourceRoot ?? app.home.deletingLastPathComponent()
         let sources = engine.loadSources()
         let project = app.evidenceProject
         let sessionRoot = engine.sessionRoot
+        activeChatScopes = chatScopes(sources, root: root)
+        defer { activeChatScopes = [:] }
+        let changed = imports.changes(since: history).intersection(sources)
+        let archiveSources = DreamImports.archives.intersection(manual || retryManual ? sources : changed)
+        let throughNow = manual || !changed.isEmpty
         let lookback = max(initial, prior.addingTimeInterval(-7 * 86400))
         if manual {
             var persisted = try DreamHistory.read(app.home)
@@ -443,17 +577,27 @@ extension DreamEntry {
         history.scanMissing = batch.unavailable
         try history.save(app.home)
         let longOffline = usesDelta && DreamSchedulerPolicy.isLongOffline(cursor: prior, now: now)
+        // Only the imported sources can cross the normal 7-day lookback or
+        // initial boundary. Keep this separate from the daily scheduler: a
+        // multi-year chat archive should not generate a report for every day.
+        if !archiveSources.isEmpty {
+            let boundary = longOffline ? DreamSchedulerPolicy.priorityWindowStart(cursor: prior, now: now)
+                : evening ? max(today, prior) : prior
+            try await catchUpImports(archiveSources, before: boundary, now: now, root: root,
+                                     tables: manual || retryManual ? nil : imports.wechatTables, sources: sources,
+                                     app: app, library: library)
+        }
         var endRows = batch.rows
         if usesDelta {
             let coverage = DreamCoverageBuilder.summarize(sources: sources.union(["oddot", "todos", "notes"]),
                 batch: batch, start: lookback, end: now, previous: nil)
-            try await advanceDelta(now: now, prior: prior, initial: initial, manual: manual, longOffline: longOffline,
+            try await advanceDelta(now: now, prior: prior, initial: initial, manual: throughNow, longOffline: longOffline,
                 evening: evening, batch: batch, coverage: coverage, deferredDays: deferredDays,
                 sources: sources, app: app, library: library)
             history.recordingRevision = recordingRevision
             try history.save(home)
         } else {
-            try await advanceLegacy(now: now, prior: prior, initial: initial, manual: manual, lookback: lookback,
+            try await advanceLegacy(now: now, prior: prior, initial: initial, manual: throughNow, lookback: lookback,
                 batch: batch, recordingRevision: recordingRevision, priorRecording: priorRecording,
                 deferredDays: deferredDays, sources: sources, app: app, library: library,
                 syncManifest: { try await syncManifest($0, phase: $1) })
@@ -476,6 +620,7 @@ extension DreamEntry {
         }
         try await syncManifest(endRows, phase: "end")
         try check(app, sources)
+        imports.record(in: &history, missing: history.scanMissing)
         history.lastError = nil
         history.retry = nil
         issue = nil
@@ -494,6 +639,39 @@ extension DreamEntry {
                     return self.history.messages.contains { $0.id == id && $0.resolved == nil && !$0.replay }
                 })
         }
+    }
+
+    private func catchUpImports(_ archives: Set<String>, before end: Date, now: Date, root: URL,
+                                tables: [String: String]?, sources: Set<String>,
+                                app: OddotStore, library: MemoryStore) async throws {
+        let checkpoint = history
+        let worker = Task.detached(priority: .utility) {
+            let changedTables = tables.map { versions in
+                Set(versions.keys.filter { versions[$0] != checkpoint.wechatTables?[$0] })
+            }
+            let input = try DreamInputs.read(root: root, sources: archives, start: .distantPast, end: end,
+                                             importHistory: checkpoint, changedWeChatTables: changedTables)
+            try Task.checkCancellation()
+            let coverage = DreamCoverageBuilder.summarize(sources: archives, batch: input,
+                start: input.rows.first?.date ?? end, end: end, previous: nil)
+            return (input, coverage)
+        }
+        let (input, coverage) = try await withTaskCancellationHandler(operation: { try await worker.value },
+                                                                     onCancel: { worker.cancel() })
+        try check(app, sources)
+        if !input.unavailable.isEmpty {
+            history.scanMissing = Set(history.scanMissing + input.unavailable).sorted()
+            try history.save(app.home)
+        }
+        guard let first = input.rows.first else { return }
+        try await processDelta(.late, from: first.date, to: end, contextRows: [],
+            deltaRows: [], lateRows: input.rows, coverage: coverage, sources: sources,
+            app: app, library: library, archive: true)
+        let seen = history.seen, home = app.home
+        _ = try await Task.detached(priority: .utility) {
+            try DreamManifest.sync(home: home, at: now, rows: input.rows, seen: seen, phase: "import")
+        }.value
+        try check(app, sources)
     }
 
     private func deliverPendingNighttimeAttention(at now: Date, app: OddotStore) async {
@@ -530,35 +708,42 @@ extension DreamEntry {
     @discardableResult
     func processDelta(_ stage: DreamStage, from start: Date, to end: Date, contextRows: [DreamEvidence],
         deltaRows: [DreamEvidence], lateRows: [DreamEvidence], coverage: [SourceCoverageSnapshot],
-        sources: Set<String>, app: OddotStore, library: MemoryStore) async throws -> DreamEntry {
+        sources: Set<String>, app: OddotStore, library: MemoryStore, archive: Bool = false) async throws -> DreamEntry {
         try check(app, sources)
         show(stage.rawValue, on: cal.startOfDay(for: start))
         let extra = try await historicalEvidence(excluding: Set(contextRows.map(\.ref)), through: end,
                                                  sources: sources, app: app, library: library)
         let snapshot = history
         let build = Task.detached(priority: .utility) {
-            let late = Set(lateRows.map(\.ref))
+            let late = archive ? [] : Set(lateRows.map(\.ref))
             var changes = [DreamDeltaIndex.DeltaItem]()
             var seen = Set<String>()
-            let page = (deltaRows + lateRows).filter { $0.date >= start && $0.date < end && seen.insert($0.ref).inserted }
+            let page = archive ? lateRows : (deltaRows + lateRows).filter {
+                $0.date >= start && $0.date < end && seen.insert($0.ref).inserted
+            }
             for row in page where !snapshot.held(row) {
                 try Task.checkCancellation()
                 let stamp = snapshot.stamp(for: row)
                 changes.append(.init(ref: row.ref, source: row.source, occurred: row.date,
                     discovered: max(end, snapshot.cursor ?? end),
                     changeKind: snapshot.seen[row.ref] == nil ? .new : .updated,
-                    isLate: late.contains(row.ref), signature: stamp.signature, revision: stamp.revision))
+                    isLate: archive || late.contains(row.ref), signature: stamp.signature, revision: stamp.revision))
             }
+            // The archive reader already de-duplicated and filtered these rows.
+            // Bind revisions to the ticket off the main thread, including reverts.
+            let archiveKey = archive ? DreamCompletion.digest(Data(changes.map {
+                $0.ref + "=" + $0.signature + ":" + String($0.revision ?? 0)
+            }.joined(separator: ",").utf8)) : nil
             let eligible = (contextRows + extra + page).filter { !snapshot.held($0) }
-            return (try DreamDeltaIndex.build(rows: eligible, deltas: changes, end: end, coverage: coverage), page)
+            return (try DreamDeltaIndex.build(rows: eligible, deltas: changes, end: end, coverage: coverage), page, archiveKey)
         }
-        let (index, page) = try await withTaskCancellationHandler(operation: { try await build.value },
+        let (index, page, archiveKey) = try await withTaskCancellationHandler(operation: { try await build.value },
                                                                   onCancel: { build.cancel() })
         defer { index.cleanUp() }
         try check(app, sources)
         var pass = DreamPass(app, library, stage: stage, start: start, end: end, replay: engine.replay,
-            rows: page, history: history, answer: engine.answer, deltaIndex: index) {
-                !self.paused && self.engine.loadSources() == sources
+            rows: page, history: history, answer: engine.answer, deltaIndex: index, archiveKey: archiveKey) {
+                self.stillAuthorized(sources, app: app)
             }
         pass.sourceCoverage = coverage
         let key = pass.ticket.key
@@ -580,7 +765,7 @@ extension DreamEntry {
         }
         let advancesCursor = stage == .increment || (stage == .daily && end > (history.cursor ?? .distantPast))
         let (current, receipt, _) = try pass.install(draft, all: page, unavailable: history.scanMissing,
-                                                   finalWindow: advancesCursor)
+                                                   finalWindow: advancesCursor, archive: archive)
         history = current
         return receipt
     }
@@ -978,7 +1163,7 @@ extension DreamEntry {
 
     private func check(_ app: OddotStore, _ sources: Set<String>) throws {
         try Task.checkCancellation()
-        guard !paused, app.homeAccess == .full, sources == engine.loadSources() else {
+        guard stillAuthorized(sources, app: app) else {
             throw MemoryTools.Issue.unavailable
         }
     }
@@ -1002,7 +1187,7 @@ extension DreamEntry {
                 app, library, stage: stage, start: start, end: end, replay: engine.replay, rows: page,
                 history: history, answer: engine.answer
             ) {
-                !self.paused && self.engine.loadSources() == sources
+                self.stillAuthorized(sources, app: app)
             }
             model.lookupOnly=evidence
             let currentPeers = Set(model.rows.compactMap(\.directKey))
@@ -1149,8 +1334,16 @@ extension DreamEntry {
 @MainActor final class DreamClock {
     static let shared = DreamClock()
     private var loop: Task<Void, Never>?
+    private var imports: AnyCancellable?
     func bind(app: OddotStore, memories: MemoryStore) {
         guard loop == nil else { return }
+        // Stay subscribed even if the main window is closed. Receive on the
+        // next turn, after the hub has published the final coherent snapshot.
+        imports = ConnectorHub.shared.$lastRefresh.dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak app, weak memories] _ in
+                guard let app, let memories else { return }
+                DreamRuntime.shared.tick(app: app, memories: memories)
+            }
         loop = Task { [weak app, weak memories] in
             let hub = ConnectorHub.shared
             var ticks = 0

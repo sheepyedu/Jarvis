@@ -271,6 +271,25 @@ struct PersonalDesk: Codable {
     var initialPermissionOffer = false
     @Published var firstPanel:FirstPanel?
     @Published var firstRunning = false
+    // Live writers are suspended only for the duration of an actual pass.
+    // DreamTransaction writes to its own staged stores, then adopts the result.
+    @Published private(set) var memoryReadOnly = false
+
+    func beginDreamWrites(_ library: MemoryStore) throws {
+        guard !memoryReadOnly, !library.dreamWriting else { throw DreamTransaction.Failure.busy }
+        memoryReadOnly = true
+        library.dreamWriting = true
+    }
+
+    func endDreamWrites(_ library: MemoryStore) {
+        library.dreamWriting = false
+        memoryReadOnly = false
+        queueTaskSync()
+    }
+
+    var dreamReadOnlyHint: String {
+        t("整理中，记忆和待办暂时只读。可继续浏览和搜索。", "Dreaming · Memories and to-dos are read-only. You can browse and search.")
+    }
     @Published var firstReady = false
     var firstSelection = Set<String>()
     var firstSignature = ""
@@ -322,7 +341,7 @@ struct PersonalDesk: Codable {
     var searchDestination: SearchDestination?
     func finishSearch() {
         defer { searchDestination = nil }
-        guard !showSearch, !firstRunning, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
+        guard !showSearch, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
         switch searchDestination {
         case .sidebar: editSidebar = true
         case .todo(let id):
@@ -673,7 +692,7 @@ struct PersonalDesk: Codable {
         chosen=[]
     }
     func sendToOddot(_ todo:JournalTodo) {
-        guard pending==nil, chatInput.pendingTransfers==0, !firstRunning else{return}
+        guard pending==nil, chatInput.pendingTransfers==0 else{return}
         let task = todo.privateTaskID ?? desk.taskPairs?.first(where: {
             $0.todo == todo.id && $0.muted != true
         })?.task ?? todo.id
@@ -713,7 +732,7 @@ struct PersonalDesk: Codable {
         if id == nil || chatInput.address != id { chatInput.address = id ?? UUID() }
         if chatInput.error != nil { chatInput.error = nil }
         chatID = id
-        let expand = id == nil && restore != nil
+        let expand = id == nil && (restore != nil || firstRunning)
         if composing != expand { composing = expand }
         if draft != (restore?.text ?? "") { draft = restore?.text ?? "" }
         if chosen != (restore?.memories ?? []) { chosen = restore?.memories ?? [] }
@@ -747,7 +766,10 @@ struct PersonalDesk: Codable {
         chosen.append(row.id)
     }
 
-    var effectiveHomeAccess: HomeAccess { chatInput.toolsEnabled ? homeAccess : .selected }
+    // Do not persist a temporary permission change or grant a read-only user
+    // wider access. New Home and voice turns use the existing no-shell path.
+    var dreamSafeAccess: HomeAccess { memoryReadOnly && homeAccess == .full ? .memory : homeAccess }
+    var effectiveHomeAccess: HomeAccess { chatInput.toolsEnabled ? dreamSafeAccess : .selected }
 
     /// Re-resolve IDs on each display and send. Never copy memory content into the user's instructions.
     func chatAttachments(in records: [MemoryRecord]) -> [MemoryRecord] {
@@ -767,6 +789,7 @@ struct PersonalDesk: Codable {
         }
     }
     func tasks(_ text: String = "", origin: Entry? = nil) {
+        guard !memoryReadOnly else { flash(dreamReadOnlyHint); return }
         let proof = origin.map { entry in
             TodoProof(
                 id: TodoDiscovery.hash(entry.id.uuidString), appID: "oddot", date: entry.time,
@@ -775,6 +798,7 @@ struct PersonalDesk: Codable {
         editTodo = JournalTodo(text: String(text.prefix(1600)), proofs: proof.map { [$0] })
     }
     @discardableResult func persist(_ item: JournalTodo, reviewingDream: Bool = false) -> Bool {
+        guard !memoryReadOnly else { return false }
         if let id = item.privateTaskID {
             guard let library = assistantLibrary,
                 var row = library.records.first(where: { $0.id == id && $0.isPrivate && $0.category == .tasks })
@@ -846,6 +870,7 @@ struct PersonalDesk: Codable {
         return true
     }
     func resolveCompletion(_ item: JournalTodo, completed: Bool) {
+        guard !memoryReadOnly else { flash(dreamReadOnlyHint); return }
         if let id = item.privateTaskID {
             guard let row = assistantLibrary?.records.first(where:{ $0.id == id && $0.isPrivate && $0.state < 4 }),
                   let prior = row.privateReminder, prior.proposedCompletion != nil,

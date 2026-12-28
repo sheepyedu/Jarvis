@@ -521,8 +521,10 @@ struct MobileSyncDelta {
                 result = try paged(["memories": rows.map(memoryRow)], body: body)
                 result["never_cache"] = include
             case "memory.create", "memory.update", "memory.organize":
+                guard app?.memoryReadOnly != true else { throw MobileError.busy }
                 result = try editMemory(op, body, base: base, unlocked: unlocked)
             case "todo.create", "todo.update", "todo.delete", "todo.resolve_proposal":
+                guard app?.memoryReadOnly != true else { throw MobileError.busy }
                 result = try editTodo(op, body, base: base)
             case "chat.list", "chat.get", "chat.send", "chat.stop", "chat.steer":
                 result = try chat(op, body, device: device, unlocked: unlocked)
@@ -882,7 +884,7 @@ struct MobileSyncDelta {
                   ids.allSatisfy({ id in records.contains { $0.id == id && !$0.isFrozen && !$0.isPrivate } })
             else { throw MobileError.unauthorized }
             if let app {
-                guard app.pending == nil, !app.voice.active, !app.firstRunning, !app.storageProblem,
+                guard app.pending == nil, !app.voice.active, !app.storageProblem,
                       app.chatInput.pendingTransfers == 0, selected || app.effectiveHomeAccess.rawValue == scope
                 else { throw MobileError.busy }
                 // Do not discard local files, memories, draft text or sidebar selection.
@@ -1081,7 +1083,7 @@ struct MobileSyncDelta {
                 test.lines[id] = [["id": UUID().uuidString, "seq": 1, "text": prompt, "mine": true, "sent_at": started]]
                 return ["session_id": id, "started_at": started]
             }
-            guard let app, let work, !app.storageProblem, !app.firstRunning, WorkTabs.shared.other.count < 24,
+            guard let app, let work, !app.storageProblem, WorkTabs.shared.other.count < 24,
                   let defaults = UserDefaults(suiteName: "local.oddot.mobile.work." + device.id)
             else { throw MobileError.busy }
             // WorkSession.access writes its own defaults. Isolate these choices

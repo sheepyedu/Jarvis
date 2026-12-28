@@ -254,6 +254,7 @@ enum AssistantEdits {
         name: String, args: Object, app: OddotStore, memories: MemoryStore,
         dreaming: Bool = false, eventTime: Date? = nil, cleanup: Bool = false, recording: Bool = false
     ) throws -> Object {
+        guard !app.memoryReadOnly, !memories.dreamWriting else { throw Failure.protected }
         let id = try validateRequest(name, checkedFields(args,generated:dreaming))
         // Memory chat's routine-cleanup grant is narrower than a Dreaming pass
         // or a user's explicit one-turn edit. Validate both sides of a merge.

@@ -337,6 +337,7 @@ struct DreamGraphBackup: Codable {
         })
     }
     @MainActor static func restore(_ key:UUID,app:OddotStore,library:MemoryStore) throws {
+        guard !app.memoryReadOnly else { throw DreamTransaction.Failure.busy }
         try DreamTransaction.commit(app:app,library:library) { desk,store in
             var history=try DreamHistory.read(desk.home)
             guard let idx=history.entries.firstIndex(where: { $0.id == key }),

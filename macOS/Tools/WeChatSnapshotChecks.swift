@@ -26,12 +26,33 @@ import SQLite3
         try Data((csv + "\nNew,wxid_b,1750000002,three\nRenamed,team@chatroom,1750000003,four").utf8).write(to: file)
         let timed = await refresh.refresh(source, root: root)
         precondition(timed && source.receipt(root)?.count == 2 && source.receipt(root)?.wechatScope == allow)
+        let app = OddotStore(dataFolder: root.appendingPathComponent("desktop"))
+        let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
+        let clock = Calendar.current.date(from: DateComponents(year: 2026, month: 8, day: 12, hour: 10))!
+        var ledger = DreamHistory()
+        ledger.initialStart = clock.addingTimeInterval(-3600)
+        ledger.cursor = clock
+        ledger.deltaModeEnabled = true
+        try ledger.save(app.home)
+        var calls = 0
+        let engine = DreamingEngine(clock: { clock }, sources: { [source.id] }, sourceRoot: root, answer: { _ in
+            calls += 1
+            return #"{"summary":"ok","edits":[]}"#
+        })
+        let runtime = DreamRuntime(engine: engine)
+        let imported = DreamImports([source.item(root)])
+        try await runtime.advance(to: clock, app: app, library: memory, imports: imported)
+        precondition(calls == 1 && runtime.history.seen.values.filter { $0.source == source.id }.count == 2)
+        precondition(runtime.history.pendingCount == 0 && imported.changes(since: runtime.history).isEmpty)
+        try await runtime.advance(to: clock, app: app, library: memory, manual: true, imports: imported)
+        precondition(calls == 1 && runtime.history.cursor == clock)
         let empty = WeChatImportScope(mode: .allow)
         let cleared = await refresh.refresh(source, root: root, selection: file.path, wechatScope: empty)
         precondition(cleared && source.receipt(root)?.count == 0)
         try Data("bad".utf8).write(to: file)
         let failed = await refresh.refresh(source, root: root, selection: file.path, wechatScope: .init())
         precondition(!failed && source.receipt(root)?.wechatScope == empty)
+        precondition(DreamImports([source.item(root)]).revisions.isEmpty)
         try Data(csv.utf8).write(to: file)
         let resumed = await refresh.refresh(source, root: root)
         precondition(resumed && source.receipt(root)?.count == 0)
@@ -166,9 +187,29 @@ import SQLite3
         let restored = try window()
         precondition(restored.count == rows.count)
         print("PASS WeChat conversation list, allow/block rules, types, empty scope, invalid rules and filtered reads")
+
+        // The newest text and last_ok are unchanged. Only a historical import
+        // inside the selected conversation may wake the scheduler.
+        try hub.setWeChatScope(WeChatImportScope(mode: .allow, peers: ["p1"]))
+        try await wait(hub)
+        let before = DreamImports(hub.items)
+        let historical = ts - 365 * 86400
+        try seed("message/message_0.db", "INSERT INTO \(table("p2")) VALUES (10,210,\(historical),2,'excluded',1)")
+        await hub.refreshAndWait()
+        precondition(DreamImports(hub.items).revisions == before.revisions)
+        try seed("message/message_0.db", "INSERT INTO \(table("p1")) VALUES (11,211,\(historical),1,'archive',1)")
+        await hub.refreshAndWait()
+        let after = DreamImports(hub.items)
+        precondition(after.revisions != before.revisions && after.wechatTables?.count == 1)
+        try await checkDreamImports(root: root, hub: hub, date: d, historical: historical, add: { id in
+            try seed("message/message_0.db",
+                "INSERT INTO \(table("p1")) VALUES (\(id),\(id+200),\(historical-id),1,'new archive',1)")
+        })
+        try hub.setWeChatScope(.init())
+        try await wait(hub)
         try hub.setWeChatDreaming(false)
         try await wait(hub)
-        precondition(reader.invoke(request)["error"] != nil)
+        precondition(reader.invoke(request)["error"] != nil && DreamImports(hub.items).revisions["wechat"] == nil)
         try hub.setWeChatDreaming(true)
         try await wait(hub)
         hub.setSelected("wechat", false)
@@ -179,6 +220,117 @@ import SQLite3
             "PASS WeChat package, independent AI scope, direction, time bounds, deduplication, privacy, frequency and revocation"
         )
     }
+    static func checkDreamImports(root: URL, hub: ConnectorHub, date: Date, historical: Int,
+                                  add: @escaping (Int) throws -> Void) async throws {
+        let base = root.appendingPathComponent("check-imports")
+        let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
+        let library = MemoryStore(folder: base.appendingPathComponent("memory"))
+        app.account = WorkAccount(signedIn: true)
+        let now = Calendar.current.startOfDay(for: date).addingTimeInterval(36 * 3600)
+        var clock = now
+        let later = OddotStore(dataFolder: base.appendingPathComponent("later/desktop"))
+        later.account = WorkAccount(signedIn: true)
+        let deferred = DreamingEngine(clock: { clock }, sources: { ["wechat"] }, answer: { _ in
+            preconditionFailure("Deferred setup must never call the model")
+        })
+        later.prepareFirstDream(engine: deferred)
+        precondition(later.chooseFirstDream(nil, engine: deferred))
+        let waiting = DreamRuntime(engine: deferred, hub: hub)
+        waiting.tick(app: later, memories: library)
+        precondition(!waiting.busy && !later.memoryReadOnly)
+        waiting.runNow(app: later, memories: library)
+        precondition(later.firstPanel == .sources && !waiting.busy)
+        let todo = JournalTodo(text: "before")
+        precondition(app.persist(todo))
+        precondition(library.add(title: "before", body: "local"))
+        let record = library.records[0]
+        var selected = Set<String>()
+        var imported = 0
+        var cancel = false
+        var runtime: DreamRuntime!
+        let book = BriefingStore { _ in "Synthetic review" }
+        let engine = DreamingEngine(book: book, clock: { clock }, sources: { selected }, initialDays: 7,
+            answer: { prompt in
+                precondition(app.memoryReadOnly && library.dreamWriting && app.dreamSafeAccess == .memory)
+                precondition(!library.save(record) && !library.remove(record.id) && !library.error)
+                precondition(!app.persist(JournalTodo(text: "blocked")))
+                app.discardTodo(todo)
+                precondition(app.desk.todos.contains { $0.id == todo.id })
+                app.navigate(.page(.memory))
+                precondition(app.section == .memory && library.matching("before").count == 1)
+                app.navigate(.page(.work))
+                precondition(app.section == .work)
+                if prompt.contains("· late ·") {
+                    imported += 1
+                    if imported == 1 {
+                        // Two arrivals while the model works become one follow-up.
+                        for id in [12, 13] {
+                            try add(id)
+                            await hub.refreshAndWait()
+                            runtime.tick(app: app, memories: library)
+                        }
+                    }
+                    if cancel { runtime.setPaused(true, app: app) }
+                }
+                return #"{"summary":"ok","edits":[]}"#
+            })
+        func settle() async throws {
+            for _ in 0..<500 where runtime.busy { try await Task.sleep(for: .milliseconds(20)) }
+            precondition(!runtime.busy && !app.memoryReadOnly && !library.dreamWriting,
+                         "stage \(runtime.running ?? "-") calls \(imported) issue \(runtime.issue ?? "-")")
+        }
+        // Finish a first run without WeChat, then authorize its existing snapshot.
+        _ = try engine.command("dream_first", args: [:], app: app, memories: library)
+        await engine.job?.value
+        precondition(engine.failure == nil && !app.memoryReadOnly)
+        var history = try DreamHistory.read(app.home)
+        precondition(history.cursor == clock)
+        history.deltaModeEnabled = true
+        history.initialStart = clock.addingTimeInterval(-3600)
+        try history.save(app.home)
+        engine.sourceRoot = root
+        selected = ["wechat"]
+        runtime = DreamRuntime(engine: engine, hub: hub)
+        clock.addTimeInterval(1)
+        runtime.tick(app: app, memories: library)
+        try await settle()
+        let organized = runtime.history.seen.values.filter { $0.source == "wechat" }
+        precondition(organized.count == 6 && imported == 2 && runtime.issue == nil,
+                     "records \(organized.count) calls \(imported) issue \(runtime.issue ?? "-")")
+        precondition(organized.filter { $0.at.timeIntervalSince1970 <= Double(historical) }.count == 3)
+        precondition(runtime.history.manualAnchor == nil && runtime.history.cursor == clock)
+        precondition(runtime.history.initialStart == history.initialStart && app.section == .work)
+        precondition(DreamImports(hub.items).changes(since: runtime.history).isEmpty)
+        // A fresh runtime recovers receipts without spending another model call.
+        runtime = DreamRuntime(engine: engine, hub: hub)
+        runtime.tick(app: app, memories: library)
+        try await settle()
+        runtime.runNow(app: app, memories: library)
+        try await settle()
+        precondition(imported == 2 && runtime.history.manualAnchor == clock)
+        let anchor = runtime.history.manualAnchor
+        clock.addTimeInterval(1)
+        try add(14)
+        await hub.refreshAndWait()
+        app.homeAccess = .memory
+        runtime.tick(app: app, memories: library)
+        precondition(!runtime.busy)
+        app.homeAccess = .full
+        cancel = true
+        runtime.tick(app: app, memories: library)
+        try await settle()
+        precondition(runtime.history.manualAnchor == anchor)
+        precondition(runtime.paused && imported == 3 && !DreamImports(hub.items).changes(since: runtime.history).isEmpty)
+        runtime.tick(app: app, memories: library)
+        precondition(!runtime.busy)
+        cancel = false
+        runtime.runNow(app: app, memories: library)
+        try await settle()
+        precondition(imported == 4 && !runtime.paused && runtime.history.seen.values.filter { $0.source == "wechat" }.count == 7)
+        precondition(library.save(record) && app.persist(todo) && app.dreamSafeAccess == .full)
+        print("PASS Dreaming backfills old scoped WeChat records, coalesces arrivals, respects pause, unlocks writes and deduplicates on restart")
+    }
+
     static func tryHours(_ root: URL, _ calendar: Calendar, _ from: Date, _ until: Date) -> Int? {
         try? WeChatSnapshot.messageHours(root: root, day: DateInterval(start: from, end: until), calendar: calendar).reduce(0,+)
     }

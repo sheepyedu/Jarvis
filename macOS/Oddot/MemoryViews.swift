@@ -528,7 +528,7 @@ private struct MemoryPage: View {
             .accessibilityLabel(toList ? app.t("列表视图", "List view") : app.t("分类视图", "Category view"))
             if !preview {
                 if board == .projects || board == .tasks { AutoArchiveButton() }
-                Button(action: newMemory) { Label(app.t("新建", "New"), systemImage: "plus") }
+                Button(action: newMemory) { Label(app.t("新建", "New"), systemImage: "plus") }.disabled(app.memoryReadOnly)
                     .buttonStyle(QuietPill(compact: true))
             }
         }
@@ -597,7 +597,7 @@ private struct MemoryPage: View {
                 Button(action: newMemory) {
                     Label(copy.2, systemImage: "plus")
                         .fontWeight(.medium)
-                }.buttonStyle(QuietPill())
+                }.buttonStyle(QuietPill()).disabled(app.memoryReadOnly)
             }.controlSize(.large).padding(.top, 22)
         }
         .padding(.horizontal, 24)

@@ -233,6 +233,7 @@ enum TodoDiscovery {
 extension OddotStore {
     var tracking: TrackingLedger { desk.tracking ?? TrackingLedger() }
     func discardTodo(_ item: JournalTodo) {
+        guard !memoryReadOnly else { flash(dreamReadOnlyHint); return }
         var next = desk
         var log = tracking
         if let info = item.insight {
@@ -343,7 +344,7 @@ extension OddotStore {
                 }
                 let needed = Set(all.map(\.source))
                 @MainActor func allowed() -> Bool {
-                    guard !Task.isCancelled, requestID == id, !app.storageProblem, policy == app.tracking.policy
+                    guard !Task.isCancelled, requestID == id, !app.memoryReadOnly, !app.storageProblem, policy == app.tracking.policy
                     else { return false }
                     if needed.contains("done") {
                         let ids = Set(

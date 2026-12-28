@@ -109,6 +109,10 @@ While you focus on your work, Oddot dreams in the background — turning scatter
 | **Ongoing sync** | Checks for new or revised records every two hours by default. Adjust the interval in Dreaming. After a long absence, Oddot prioritizes the last 48 hours. |
 | **Daily &amp; weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
 
+**Dreaming** stays in the sidebar. If you skipped setup, review and confirm your sources first. Use ▶ to run a pass now, or open Dreaming from the moon icon when the sidebar is hidden. Browse, search and use Work while memories and to-dos are read-only. Pause the pass to edit.
+
+New imports from authorized sources trigger a check. WeChat snapshots and exports, EML files and X archives also get checked for new or revised records predating your first pass. For a WeChat snapshot, review the chat selection and turn on **Include in Dreaming and Home search** in Connectors.
+
 ### People and projects
 
 Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.

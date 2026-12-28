@@ -219,7 +219,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
         }
     }
     func tick(_ app:OddotStore, now:Date=Date(), notify:Bool=true) async {
-        guard !processing,!app.storageProblem,!app.firstRunning else{return}
+        guard !processing,!app.storageProblem,!app.memoryReadOnly else{return}
         processing=true
         defer {processing=false}
         // Claim before invoking. A crash or repeated wake never replays a claimed run.

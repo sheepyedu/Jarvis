@@ -173,6 +173,7 @@ struct PeopleView: View {
                             Capsule().strokeBorder(.primary.opacity(0.13)).allowsHitTesting(false)
                         }
                     }
+                    .disabled(app.memoryReadOnly)
                     .help(app.t("添加人物或导入联系人", "Add or import people"))
                     .accessibilityLabel(app.t("添加人物或导入联系人", "Add or import people"))
             }
@@ -519,7 +520,7 @@ struct PersonActions: ViewModifier {
     @State private var edit = false
     @State private var confirmRemoval = false
     @ViewBuilder func body(content: Content) -> some View {
-        if preview {
+        if preview || app.memoryReadOnly {
             content
         } else {
             content.contextMenu {
@@ -552,7 +553,7 @@ private struct PersonEditActions: View {
                     .background(Aizuri.danger.opacity(0.08),in:.rect(cornerRadius:5))
             }.buttonStyle(.plain).help(app.t("删除人物","Delete person"))
                 .accessibilityLabel(app.t("删除人物","Delete person"))
-        }.sheet(isPresented: $edit) { PersonNameEditor(row: row) }
+        }.disabled(app.memoryReadOnly).sheet(isPresented: $edit) { PersonNameEditor(row: row) }
          .modifier(PersonRemoval(row:row,confirm:$confirmRemoval))
     }
 }
@@ -604,7 +605,7 @@ struct PersonNameEditor: View {
                     current.peopleGroup = group
                     if store.save(current) { dismiss() } else { error = true }
                 }.keyboardShortcut(.defaultAction)
-                    .disabled(value.isEmpty || value.count > 120 || (value == row.title && group == row.circle))
+                    .disabled(app.memoryReadOnly || value.isEmpty || value.count > 120 || (value == row.title && group == row.circle))
             }
         }.padding(24).frame(width: 380)
     }

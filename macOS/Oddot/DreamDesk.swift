@@ -165,7 +165,7 @@ struct DreamDesk: View {
         h.retry != nil || runtime.issue == "attempt_limit" || runtime.issue == "authorization"
     }
     private var blocked: Bool {
-        runtime.running != nil || runtime.paused
+        runtime.running != nil || app.memoryReadOnly
             || (!requiresSetup
                 && (hub.lastRefresh == nil || hub.refreshing || app.homeAccess != .full
                     || (!resuming && app.account?.signedIn != true) || app.pending != nil))
@@ -178,7 +178,7 @@ struct DreamDesk: View {
         }
         guard !blocked else { return }
         day = Calendar.current.startOfDay(for: Date())
-        runtime.tick(app: app, memories: memories, manual: true)
+        runtime.runNow(app: app, memories: memories)
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -186,8 +186,8 @@ struct DreamDesk: View {
             DreamIntervalPicker()
             Text(
                 t(
-                    "仅在已启用的来源有新内容或修订时整理。每天 21:30 进行归纳，22:00 生成复盘，跨日后补齐晚间变化。周日和月末进行长期整理。",
-                    "Only new or revised source data triggers a pass. Consolidate at 21:30, review at 22:00 and reconcile late changes. Sunday and month-end passes revisit older records."
+                    "已授权来源导入新资料后自动整理。「立即整理」也会检查微信等导入来源中遗漏的旧记录。每天 21:30 归纳，22:00 生成复盘，周日和月末进行长期整理。",
+                    "New imports from authorized sources trigger Dreaming. Run now also checks older imports, including WeChat. Daily synthesis starts at 21:30 and review at 22:00. Longer reviews run on Sundays and at month-end."
                 )
             )
             .font(.callout).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
@@ -201,7 +201,8 @@ struct DreamDesk: View {
             }
             HStack {
                 Button(runtime.paused ? t("恢复整理", "Resume") : t("暂停整理", "Pause")) {
-                    runtime.setPaused(!runtime.paused, app: app)
+                    if runtime.paused { runtime.runNow(app: app, memories: memories) }
+                    else { runtime.setPaused(true, app: app) }
                 }
                 Spacer()
                 Button(resuming ? t("检查并继续", "Check & resume") : t("立即整理", "Run now")) {
@@ -209,7 +210,7 @@ struct DreamDesk: View {
                     if app.firstDream.map({ $0.stage != .authorized }) == true {
                         app.returnToFirstDream()
                     } else {
-                        runtime.tick(app: app, memories: memories, manual: true)
+                        runtime.runNow(app: app, memories: memories)
                     }
                 }.disabled(
                     runtime.paused || runtime.running != nil || app.homeAccess != .full
@@ -326,6 +327,7 @@ struct DreamDesk: View {
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                DreamWeChatNotice()
                 DreamFirstProgress()
                 FirstDreamRepairCard(runtime:runtime)
                 if let focus = h.attention?.last(where: { $0.visible && Calendar.current.isDate(day, inSameDayAs:$0.at) }) {

@@ -37,7 +37,7 @@ enum DreamPromptBudget {
     init(
         _ app: OddotStore, _ library: MemoryStore, stage: DreamStage, start: Date, end requestedEnd: Date,
         replay: Bool, rows input: [DreamEvidence], history: DreamHistory, firstWindow: Bool = false, indexed:Bool=false,excluding:Set<UUID>=[],
-        answer: ((String) async throws -> String)? = nil, deltaIndex: DreamDeltaIndex? = nil,
+        answer: ((String) async throws -> String)? = nil, deltaIndex: DreamDeltaIndex? = nil, archiveKey: String? = nil,
         allowed: @escaping () -> Bool
     ) {
         self.app = app
@@ -51,7 +51,7 @@ enum DreamPromptBudget {
         self.omitted = input.count - rows.count
         // Keep the original key for unchanged pages. Bind both pending drafts
         // and installed receipts to the same revision, including local-only edits.
-        let page = input.compactMap { row -> String? in
+        let page = archiveKey ?? input.compactMap { row -> String? in
             let stamp = history.stamp(for: row)
             if history.held(row) {
                 return stamp.revision.map { row.ref + "=held:\($0):" + stamp.signature }
@@ -635,7 +635,7 @@ extension DreamPass {
     /// Apply app edits and advance the history in a single recoverable transaction.
     /// A process exit after submission can replay the sealed draft, never the model's side effects.
     func install(_ draft: Draft, all page: [DreamEvidence], unavailable: [String], finalWindow: Bool = false,
-                 initialStamps:[String:DreamStamp]? = nil) throws
+                 initialStamps:[String:DreamStamp]? = nil, archive: Bool = false) throws
         -> (DreamHistory, DreamEntry, Int)
     {
         var newlyCommitted = false
@@ -681,7 +681,13 @@ extension DreamPass {
             receipt.clipped = page.filter { $0.text.hasSuffix(" [节选]") }.count
             receipt.afterSize=DreamSize(store.allRecords)
             receipt.unavailable = unavailable
-            if let deltaIndex {
+            if archive, let deltaIndex {
+                current.log(receipt, rows: suppressed)
+                for change in deltaIndex.deltas {
+                    current.seen[change.ref] = DreamStamp(at: change.occurred, signature: change.signature,
+                                                        source: change.source, revision: change.revision)
+                }
+            } else if let deltaIndex {
                 let delivered = deltaIndex.deltas.compactMap { item -> DreamEvidence? in
                     guard item.changeKind != .deleted, item.changeKind != .context,
                           let offset = deltaIndex.offsets[item.ref] else { return nil }
@@ -710,7 +716,10 @@ extension DreamPass {
                 current.cursor = max(current.cursor ?? end, end)
             }
             if stage == .late && (deltaIndex == nil || receipt.affectsReview || !current.has(.daily, day: start)) {
-                current.enqueueLate(page)
+                // Historical imports update memories without replaying years of
+                // daily reviews. Keep corrections for the active review window.
+                let floor = max(current.initialStart ?? .distantPast, (current.cursor ?? end).addingTimeInterval(-7 * 86400))
+                current.enqueueLate(archive ? page.filter { $0.date >= floor } : page)
             }
             if stage == .increment {
                 // An on-time transcript may also go offline between the

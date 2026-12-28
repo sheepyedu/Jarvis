@@ -46,8 +46,8 @@ struct MemoryDetail: View {
                         store.save(draft)
                     } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                    }.buttonStyle(.bordered)
-                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(.bordered)
+                    }.buttonStyle(.bordered).disabled(app.memoryReadOnly)
+                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(.bordered).disabled(app.memoryReadOnly)
                 }
                 Button {
                     dismiss()
@@ -197,7 +197,7 @@ struct MemoryDetail: View {
                     } label: {
                         Label(app.t("删除", "Delete"), systemImage: "trash")
                     }
-                    .buttonStyle(.plain).foregroundStyle(Aizuri.danger)
+                    .buttonStyle(.plain).foregroundStyle(Aizuri.danger).disabled(app.memoryReadOnly)
                     Spacer()
                     if item.category != .people {
                         Menu {
@@ -210,7 +210,7 @@ struct MemoryDetail: View {
                             }
                         } label: {
                             Label(app.t("新建关联", "Create linked"), systemImage: "link.badge.plus")
-                        }.fixedSize()
+                        }.fixedSize().disabled(app.memoryReadOnly)
                     }
                     if !item.isPrivate {
                         if item.category == .people {
@@ -501,7 +501,9 @@ struct MemoryEditor: View {
                 }.padding(5)
             }
             HStack {
-                if conflict {
+                if app.memoryReadOnly {
+                    Text(app.dreamReadOnlyHint).font(.callout).foregroundStyle(Aizuri.secondary)
+                } else if conflict {
                     Text(app.t("记忆已变更或移除，请重新打开。", "Memory changed or removed. Reopen to edit."))
                         .font(.callout).foregroundStyle(Aizuri.warning)
                 } else if failed {
@@ -521,7 +523,7 @@ struct MemoryEditor: View {
                 }
                 .buttonStyle(SheetPrimary())
                 .disabled(
-                    conflict || photoLoading || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    app.memoryReadOnly || conflict || photoLoading || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
                 .keyboardShortcut(.defaultAction)
             }.controlSize(.large)
@@ -681,7 +683,7 @@ private struct PeopleSummary: View {
                             error = app.t("无法保存，请检查文件权限。", "Could not save. Check file permissions.")
                         }
                     }.buttonStyle(QuietPill())
-                        .disabled(response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(app.memoryReadOnly || response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.controlSize(.large)
         }.padding(24).sheetBounds(width: 510, height: 490).sheetTint(app.accent)

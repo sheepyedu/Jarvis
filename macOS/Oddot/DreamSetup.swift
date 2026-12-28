@@ -18,6 +18,7 @@ struct DreamSetup: Codable, Equatable {
         for id in ids.sorted() {
             if let stamp=scopes[id]?.signature {data.append(Data(stamp.utf8))}
             data.append(Data(id.utf8))
+            if let scope = WeChatImportScope.dreamScope(id, root: root) { data.append(Data(scope.utf8)) }
             for name in ["settings.json","selection.json","binding.json"] {
                 let url = root.appendingPathComponent(id).appendingPathComponent(name)
                 if let bytes = try? LocalConnector.read(url,max:2_097_152) {
@@ -94,7 +95,11 @@ struct DreamSetup: Codable, Equatable {
         setup.completedNotice=true
         do {try setup.store(home)} catch {return}
         firstDream=setup
-        firstReady=true
+        if section == .oddot && mode == .chat && chatID == nil && !composing && !voice.active {
+            firstReady = true
+        } else {
+            flash(t("首次整理已完成，可以查看记忆了。", "First Dream complete. Your memories are ready."))
+        }
         #if !ODDOT_MEMORY_TEST && !ODDOT_PREVIEW && !ODDOT_ASSISTANT_FIXTURE
         Task { await DreamNotifications.shared.notifyReady(self) }
         #endif

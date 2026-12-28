@@ -564,7 +564,7 @@ enum TaskSync {
         }
     }
     func syncTasks(at now: Date = Date()) {
-        guard let store = assistantLibrary, !syncingTasks, !store.error, !storageProblem else { return }
+        guard !memoryReadOnly, let store = assistantLibrary, !syncingTasks, !store.error, !storageProblem else { return }
         syncingTasks = true
         defer { syncingTasks = false }
         do { try DreamTransaction.syncTasks(app: self, library: store, at: now) } catch {

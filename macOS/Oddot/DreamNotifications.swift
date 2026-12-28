@@ -442,14 +442,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         note.body=app.t("打开待办查看结果。","Open To-dos to see the result.")
         try? await client.send(UNNotificationRequest(identifier:"schedule."+job.id.uuidString,content:note,trigger:nil))
     }
-    func resumeQueuedNavigation() {
-        if let token = queuedOpen, app?.firstRunning == false { open(token: token) }
-    }
     func open(token: String) {
-        if (token.hasPrefix("input.") || token.hasPrefix("reply.")), app?.firstRunning == true {
-            queuedOpen = token
-            return
-        }
         if token.hasPrefix("schedule.") {
             guard let app else {queuedOpen=token;return}
             queuedOpen=nil

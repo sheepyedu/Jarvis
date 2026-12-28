@@ -97,7 +97,7 @@ struct TopicStateMenu: View {
             } else {
                 Circle().fill(row.topicInk).frame(width: 6, height: 6)
             }
-            if preview {
+            if preview || app.memoryReadOnly {
                 Text(row.topicStatus(app.english)).lineLimit(1)
             } else {
                 choices
@@ -416,7 +416,7 @@ private struct ProjectCard: View {
                 TopicStateMenu(row: row, preview: actions.preview)
                 TopicFlags(row: row)
                 Spacer()
-                if !actions.preview {
+                if !actions.preview && !app.memoryReadOnly {
                     Button {
                         actions.add(TopicActions.draft(.tasks, linkedTo: row))
                     } label: {
@@ -553,7 +553,7 @@ struct TaskBoard: View {
             Text(titles[lane]).font(.headline)
             Text(String(items.count)).foregroundStyle(Aizuri.secondary).monospacedDigit()
             Spacer(minLength: 1)
-            if !actions.preview && lane < 2 {
+            if !actions.preview && !app.memoryReadOnly && lane < 2 {
                 Button {
                     var draft = TopicActions.draft(.tasks, state: filtered ? items.first?.state : lane + 1)
                     draft.taskDomain = area.stored
@@ -674,7 +674,7 @@ private struct TaskCard: View {
                         .font(.system(size: 17)).foregroundStyle(closed ? row.topicInk : .secondary)
                         .frame(width: 18, height: 19)
                 }
-                .buttonStyle(.plain).disabled(actions.preview)
+                .buttonStyle(.plain).disabled(actions.preview || app.memoryReadOnly)
                 .help(closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete"))
                 .accessibilityLabel(closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete"))
                 Button {

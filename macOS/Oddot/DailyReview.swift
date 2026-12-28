@@ -41,7 +41,7 @@ struct DailyReview: View {
     }
     private var notes: Binding<String> {
         let noteDay = key
-        return Binding(get: { app.desk.notes[noteDay] ?? "" }, set: { app.desk.notes[noteDay] = $0 })
+        return Binding(get: { app.desk.notes[noteDay] ?? "" }, set: { if !app.memoryReadOnly { app.desk.notes[noteDay] = $0 } })
     }
     private var done: [JournalTodo] {
         app.desk.todos.filter { $0.finished.map { calendar.isDate($0, inSameDayAs: date) } ?? false }
@@ -181,7 +181,7 @@ struct DailyReview: View {
                 }
             }
             TextField(app.t("今天有什么值得记住？", "What stood out today?"), text: notes, axis: .vertical)
-                .lineLimit(4...10).textFieldStyle(.plain)
+                .lineLimit(4...10).textFieldStyle(.plain).disabled(app.memoryReadOnly)
                 .background {
                     if notes.wrappedValue.isEmpty {
                         VStack(spacing: 16) {

@@ -28,12 +28,13 @@ struct DreamStartControl: View {
                 Label(
                     setup
                         ? app.t("首次整理", "First pass")
-                        : running ? app.t("整理中", "Running") : app.t("开始整理", "Start now"), systemImage: "sparkles"
+                        : running ? app.t("整理中", "Running")
+                        : paused ? app.t("恢复整理", "Resume") : app.t("立即整理", "Run now"), systemImage: "sparkles"
                 )
                 .lineLimit(1).fixedSize()
             }.buttonStyle(QuietPill(compact: true)).disabled(disabled)
                 .accessibilityIdentifier("dream.start").tourTarget(.dream)
-                .help(app.t("立即检查来源，并重新计算下次检查时间", "Check for changes now and restart the interval"))
+                .help(app.t("检查新资料和遗漏的历史导入记录，重新计算下次检查时间", "Check new and missed imports and restart the interval"))
         }
     }
 }

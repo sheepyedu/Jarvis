@@ -40,6 +40,21 @@ struct WeChatImportScope: Codable, Equatable, Sendable {
         }
     }
 
+    /// Bind a running pass to the actual chat selection, not sync timestamps.
+    static func dreamScope(_ source: String, root: URL) -> String? {
+        let scope: Self
+        switch source {
+        case "wechat":
+            guard let current = try? load(root) else { return "unreadable" }
+            scope = current
+        case "wechat-export":
+            guard let receipt = ExtraSource.info(source)?.receipt(root) else { return "unreadable" }
+            scope = receipt.wechatScope ?? Self()
+        default: return nil
+        }
+        return WorkLaunch.digest([scope.mode.rawValue, String(scope.direct), String(scope.group)] + scope.peers.sorted())
+    }
+
     static let maxBytes = 4 * 1024 * 1024
     static func file(_ root: URL) -> URL { root.appendingPathComponent("wechat/import-scope.json") }
 

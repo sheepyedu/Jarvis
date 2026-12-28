@@ -12,7 +12,6 @@ struct ReplyDestination: Codable, Hashable {
         Self(kind: .desktop, id: id, target: DreamCompletion.digest(Data(route.utf8)))
     }
     @MainActor func reveal(in app: OddotStore) -> Bool {
-        guard !app.firstRunning else { return false }
         if kind == .home {
             guard app.desk.chats.contains(where: { $0.id == id }) else { return false }
             if app.chatID != id || app.mode != .chat || app.section != .oddot {

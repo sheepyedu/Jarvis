@@ -279,7 +279,7 @@ struct PeopleImport: View {
                         return member
                     }
                     if store.insertContacts(contacts) { dismiss() }
-                }.buttonStyle(QuietPill()).disabled(selected.isEmpty || !enabled)
+                }.buttonStyle(QuietPill()).disabled(app.memoryReadOnly || selected.isEmpty || !enabled)
             }.controlSize(.large)
         }.padding(24).frame(width: 505, height: 510)
             .task(id: sourceID) {

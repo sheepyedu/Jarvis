@@ -48,7 +48,10 @@ import SwiftUI
     }
     func entries(_ access: HomeAccess) -> [Entry] { history[access.rawValue] ?? [] }
     func draft(_ access: HomeAccess, english: Bool) -> String {
-        edits[access.rawValue] ?? (entries(access).isEmpty ? (english ? Self.starters[suggestion].1:Self.starters[suggestion].0) : "")
+        if let draft = edits[access.rawValue] { return draft }
+        guard entries(access).isEmpty else { return "" }
+        let prompt = access == .memory ? Self.starters[3] : Self.starters[suggestion]
+        return english ? prompt.1 : prompt.0
     }
     func edit(_ value: String, access: HomeAccess) {
         edits[access.rawValue] = value
@@ -133,7 +136,7 @@ import SwiftUI
     /// Manual editing is granted to the confirmed question only, never to a
     /// session, a previous message, or a particular spelling of the default.
     func send(app: OddotStore, memory: MemoryStore, confirmedEdit: String? = nil) {
-        let access = scope(app.homeAccess)
+        let access = scope(app.dreamSafeAccess)
         let text = draft(access, english: app.english).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy, !blocked, !text.isEmpty, access != .selected else { return }
         if let confirmedEdit {
@@ -172,7 +175,8 @@ import SwiftUI
         job = Task { [weak self, weak app] in
             guard let self, let app, self.question?.id == turn.id, !Task.isCancelled else { return }
             @MainActor func active() -> Bool {
-                self.question?.id == turn.id && self.scope(app.homeAccess) == access
+                self.question?.id == turn.id && app.homeAccess.includesHistory(from: access.rawValue)
+                    && (access != .full || self.scope(app.dreamSafeAccess) == .full)
                     && app.assistantLibrary === memory
             }
             defer {
@@ -240,7 +244,7 @@ private struct MemoryChatPanel: View {
     @State private var confirmingEdit = false
     @State private var pendingEdit = ""
     @FocusState private var focus: Bool
-    private var access: HomeAccess { session.scope(app.homeAccess) }
+    private var access: HomeAccess { session.scope(app.dreamSafeAccess) }
     private var rows: [Entry] { session.entries(access) }
     private var instruction: String {
         draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -331,7 +335,7 @@ private struct MemoryChatPanel: View {
                             Label(
                                 t("搜索与整理", "Search & organize"),
                                 systemImage: access == .full ? "checkmark" : "sparkles")
-                        }.disabled(session.busy)
+                        }.disabled(session.busy || app.memoryReadOnly)
                         Button {
                             session.setReadOnly(true)
                         } label: {

@@ -7,23 +7,94 @@ enum FirstPanel: String, Identifiable {
     var id: String { rawValue }
 }
 
-struct FirstDreamButton: View {
-    @EnvironmentObject var app: OddotStore
-    var compact: Bool
+/// Keep the dashboard and the one-click action separate. Looking at progress
+/// should never spend quota, resume a pause or grant a new source access.
+struct DreamButton: View {
+    @EnvironmentObject private var app: OddotStore
+    @EnvironmentObject private var library: MemoryStore
+    @ObservedObject private var runtime = DreamRuntime.shared
+    let compact: Bool
+
+    private var active: Bool { runtime.running != nil || app.memoryReadOnly }
+    private var title: String {
+        if app.needsFirstDream { return app.t("首次 Dream", "First Dream") }
+        if active { return app.t("整理中", "Dreaming…") }
+        if runtime.paused { return app.t("已暂停", "Paused") }
+        return "Dreaming"
+    }
+
     var body: some View {
-        Button {
-            app.returnToFirstDream()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "moon.stars.fill")
-                Text(app.t("首次 Dream", "First Dream")).font(.callout.weight(.semibold))
-                if !compact {
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
+        HStack(spacing: 0) {
+            Button {
+                if app.needsFirstDream { app.returnToFirstDream() }
+                else { app.section = .oddot; app.mode = .dream }
+            } label: {
+                HStack(spacing: 8) {
+                    if active {
+                        ProgressView().controlSize(.small).frame(width: 16)
+                    } else {
+                        Image(systemName: runtime.paused ? "moon.zzz.fill" : "moon.stars.fill")
+                    }
+                    if !compact {
+                        Text(title).font(.callout.weight(.semibold)).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if app.needsFirstDream { Image(systemName: "chevron.right").font(.caption) }
+                    }
+                }.padding(.horizontal, compact ? 7 : 12).frame(height: 34).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier(app.needsFirstDream ? "dream.first.open" : "dream.open")
+            .accessibilityLabel(title).help(title)
+            if !compact && !app.needsFirstDream {
+                let hint = active ? app.t("暂停整理", "Pause Dreaming")
+                    : runtime.paused ? app.t("恢复并立即整理", "Resume and run now") : app.t("立即整理", "Run now")
+                Button {
+                    if active { runtime.setPaused(true, app: app) }
+                    else { runtime.runNow(app: app, memories: library) }
+                } label: {
+                    Image(systemName: active ? "pause.fill" : "play.fill")
+                        .font(.system(size: 12)).frame(width: 34, height: 34).contentShape(Rectangle())
+                }.accessibilityIdentifier("dream.quickAction").accessibilityLabel(hint).help(hint)
+            }
+        }.buttonStyle(.plain).foregroundStyle(app.accent).printSurface(Aizuri.well, radius: 7)
+    }
+}
+
+struct DreamReadOnlyBar: View {
+    @EnvironmentObject private var app: OddotStore
+    @ObservedObject private var runtime = DreamRuntime.shared
+    var body: some View {
+        HStack(spacing: 10) {
+            Label(app.dreamReadOnlyHint, systemImage: "lock.fill")
+                .foregroundStyle(Aizuri.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if app.section != .oddot || app.mode != .dream {
+                Button(app.t("查看进度", "Progress")) { app.section = .oddot; app.mode = .dream }
+            }
+            Button(app.t("暂停", "Pause")) { runtime.setPaused(true, app: app) }
+                .disabled(runtime.paused)
+        }.font(.callout).buttonStyle(.borderless).padding(.horizontal, 12).padding(.vertical, 7)
+            .printSurface(Aizuri.well, radius: 7).accessibilityIdentifier("dream.readOnly")
+    }
+}
+
+/// A searchable snapshot alone is not consent to send messages to a model.
+struct DreamWeChatNotice: View {
+    @EnvironmentObject private var app: OddotStore
+    @ObservedObject private var hub = ConnectorHub.shared
+    var body: some View {
+        if let wx = hub.items.first(where: { $0.id == "wechat" }), wx.connected && !wx.dreamEnabled {
+            HStack {
+                Label(app.t("微信快照未参与整理。请在微信连接器中核对会话范围和「加入整理与首页检索」。",
+                            "The WeChat snapshot is excluded. Check the chat scope and “Include in Dreaming and Home search” in Connectors."),
+                      systemImage: "bubble.left.and.exclamationmark.bubble.right")
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(app.t("查看连接器", "Connectors")) {
+                    app.firstPanel = nil
+                    app.navigate(.page(.connectors))
                 }
-            }.foregroundStyle(app.accent).padding(.horizontal, 12).padding(.vertical, 9)
-                .printSurface(Aizuri.well, radius: 7)
-        }.buttonStyle(.plain).accessibilityIdentifier("dream.first.open")
+            }.font(.callout).foregroundStyle(Aizuri.secondary)
+        }
     }
 }
 
@@ -118,6 +189,7 @@ struct FirstDreamPanel: View {
                 }
             }
         }.frame(height: min(265, CGFloat(selected.count) * 46))
+        DreamWeChatNotice()
         if selected.isEmpty { Text(t("先接入并同步希望整理的来源。", "Connect and sync the sources you want to include.")) }
         if !missing.isEmpty && !checking && !hub.refreshing {
             Text(t("授权后，请在标为橙色的连接器中点「立即同步」，再回来刷新检查。",
@@ -168,7 +240,7 @@ struct FirstDreamPanel: View {
                 FirstDreamHelp.estimate(false),
                 FirstDreamHelp.estimate(true)), systemImage: "clock"
         ).foregroundStyle(Aizuri.secondary).fixedSize(horizontal:false,vertical:true)
-        Label(t("奇异点会停留在首页。仍可使用其他应用。", "Oddot stays on Home. You can use other apps."), systemImage: "macwindow")
+        Label(t("整理期间可继续浏览和使用 Work，记忆和待办暂时只读。此后导入新资料会自动整理。", "Browse and use Work while memories and to-dos are read-only. New imports trigger Dreaming automatically."), systemImage: "macwindow")
         Text(
             (ConnectorAI.enabled ? "API" : "Codex") + "  ·  "
                 + selected.map { $0.title(app.english) }.joined(separator: " · ")
@@ -242,19 +314,10 @@ struct FirstDreamStatus: View {
     var body: some View {
         FirstDreamCaption(info: info, english: app.english, paused: runtime.paused) {
             runtime.setPaused(!runtime.paused, app: app)
-            if runtime.paused {
-                app.firstRunning = false
-                app.mode = .dream
-            }
         }
         .task {
             while !Task.isCancelled {
                 info = try? runtime.engine.firstProgress(app.home)
-                if runtime.history.cursor != nil || (runtime.running == nil && runtime.engine.job == nil) {
-                    app.firstRunning = false
-                    if runtime.history.cursor == nil { app.mode = .dream }
-                    break
-                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }

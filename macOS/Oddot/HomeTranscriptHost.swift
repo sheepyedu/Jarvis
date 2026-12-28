@@ -21,7 +21,7 @@ import SwiftUI
     func park(_ host: Host, id: UUID, app: OddotStore) {
         host.isHidden = true
         guard app.desk.chats.contains(where: { $0.id == id && $0.archivedAt == nil }),
-              !app.firstRunning, app.chatID != nil else { host.removeFromSuperview(); return }
+              app.chatID != nil else { host.removeFromSuperview(); return }
         recent.removeAll { $0 == id }
         recent.append(id)
         views[id]?.removeFromSuperview()

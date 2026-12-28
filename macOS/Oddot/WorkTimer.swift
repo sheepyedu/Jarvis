@@ -31,7 +31,7 @@ extension TodoPlanner {
     // Claim on the main actor before launching. A long briefing or a busy tab
     // must not delay unrelated schedules. Each target gets a fresh memory grant.
     func tickWork(_ app:OddotStore,now:Date=Date()) {
-        guard !app.storageProblem,!app.firstRunning,!Task.isCancelled else{return}
+        guard !app.storageProblem,!Task.isCancelled else{return}
         guard jobs.contains(where:{$0.work != nil && $0.enabled && !$0.running && $0.date<=now}) else{return}
         // This timer can be the first launch task on a cold start.
         WorkHistory.shared.load(app.home)

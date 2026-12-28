@@ -126,12 +126,12 @@ private struct DesktopUI: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(app.t("新对话", "New chat")) { if !app.firstRunning {app.openChat()} }.keyboardShortcut("n")
-                Button(app.t("添加待办", "New to-do")) { if !app.firstRunning {app.tasks()} }.keyboardShortcut(
+                Button(app.t("新对话", "New chat")) { app.openChat() }.keyboardShortcut("n")
+                Button(app.t("添加待办", "New to-do")) { app.tasks() }.disabled(app.memoryReadOnly).keyboardShortcut(
                     "t", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .appSettings) {
-                Button(app.t("设置…", "Settings…")) { if !app.firstRunning {app.showSettings = true} }.keyboardShortcut(",")
+                Button(app.t("设置…", "Settings…")) { app.showSettings = true }.keyboardShortcut(",")
             }
             CommandMenu(app.t("前往", "Go")) {
                 #if ODDOT_SANDBOX
@@ -142,13 +142,13 @@ private struct DesktopUI: App {
                     app.composing = true
                 }.keyboardShortcut("l", modifiers: .command)
                     .disabled(app.section != .oddot || app.mode != .chat || app.activeChat != nil || app.composing)
-                Button(app.t("搜索", "Search")) { if !app.firstRunning {app.showSearch = true} }.keyboardShortcut("k")
+                Button(app.t("搜索", "Search")) { app.showSearch = true }.keyboardShortcut("k")
                 Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { app.collapsed.toggle() }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
                 Button(app.t("编辑侧边栏…", "Edit sidebar…")) { app.editSidebar = true }
                 Divider()
                 ForEach(Array(app.sidebar.visible.enumerated()), id: \.offset) { i, s in
-                    Button(s.name(app.english)) { if !app.firstRunning {app.navigate(s)} }.keyboardShortcut(
+                    Button(s.name(app.english)) { app.navigate(s) }.keyboardShortcut(
                         KeyEquivalent(Character(String(i + 1))))
                 }
             }
@@ -180,8 +180,8 @@ struct DeskSurface: View {
                 DeskBackground()
                 HStack(spacing: 0) {
                     let currentWidth = min(max(204,railWidth),railLimit(bounds.size.width))
-                    Rail().disabled(app.firstRunning || app.collapsed)
-                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
+                    Rail().disabled(app.collapsed)
+                            .allowsHitTesting(!app.collapsed)
                             .accessibilityHidden(app.collapsed)
                             .frame(width: currentWidth).zIndex(3)
                             .overlay(alignment:.trailing) {
@@ -197,18 +197,21 @@ struct DeskSurface: View {
                                     .accessibilityIdentifier("rail.resize")
                                     .help(app.t("拖动调整宽度，双击还原","Drag to resize. Double-click to reset."))
                             }
-                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
+                            .allowsHitTesting(!app.collapsed)
                             .frame(width: app.collapsed ? 0 : currentWidth, alignment: .trailing)
                             .opacity(app.collapsed ? 0 : 1)
                     VStack(spacing: 0) {
-                        TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        TopBar().frame(height: 66).zIndex(2)
+                        if app.memoryReadOnly {
+                            DreamReadOnlyBar().padding(.horizontal, 28).padding(.bottom, 8)
+                        }
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
-                            let memoryVisible = !app.firstRunning && app.section == .memory
+                            let memoryVisible = app.section == .memory
                             // A recent visual board may stay warm only while the user
                             // reads a chat. Never keep it through onboarding, Work,
                             // or switching to another section. Shortcuts keep their own layout.
-                            let retainBoard = hasBoard && app.section == .oddot && !app.firstRunning
+                            let retainBoard = hasBoard && app.section == .oddot
                                 && app.mode == .chat && app.chatID != nil
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
                             if memoryVisible || retainBoard {
@@ -220,7 +223,7 @@ struct DeskSurface: View {
                             // Keep just the last foreground conversation while visiting the
                             // two frequent visual boards. It must not accept commands, focus
                             // or receipt acknowledgements while hidden.
-                            let showHome = app.firstRunning || app.section == .oddot
+                            let showHome = app.section == .oddot
                             let keepHome = memoryVisible && recentThread != nil && recentThread == app.chatID
                                 && app.mode == .chat
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
@@ -230,7 +233,7 @@ struct DeskSurface: View {
                                     .allowsHitTesting(showHome)
                                     .accessibilityHidden(!showHome)
                             }
-                            switch app.firstRunning ? .oddot : app.section {
+                            switch app.section {
                             case .oddot, .memory: EmptyView()
                             case .connectors:
                                 VStack(spacing: 12) {
@@ -255,7 +258,7 @@ struct DeskSurface: View {
         .onChange(of: app.section == .memory && (app.memoryCategory == .people || app.memoryCategory == .projects),initial:true) { _, show in
             if show { hasBoard = true }
         }
-        .onChange(of: app.section == .oddot && app.mode == .chat && !app.firstRunning ? app.chatID : nil, initial:true) { _, current in
+        .onChange(of: app.section == .oddot && app.mode == .chat ? app.chatID : nil, initial:true) { _, current in
             if let current { recentThread = current }
             else if app.section != .memory { recentThread = nil }
         }
@@ -305,7 +308,7 @@ struct RootDesk: View {
         .overlay { AgentQuestionOverlay() }
         .sheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
         .alert(app.t("奇异点准备就绪","Oddot is ready"),isPresented:$app.firstReady) {
-            Button(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .oddot }
+            Button(app.t("留在当前页面", "Stay here"), role: .cancel) {}
             Button(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
         .sheet(isPresented: $app.editSidebar) { SidebarEditor(layout: app.sidebar) }
@@ -377,7 +380,6 @@ struct RootDesk: View {
         .onChange(of: hub.lastRefresh) { _, _ in
             #if !ODDOT_PREVIEW && !ODDOT_MEMORY_TEST
                 if app.assistantLibrary != nil {
-                    DreamRuntime.shared.tick(app: app, memories: memories)
                     DreamSync.shared.tick(app: app, hub: hub)
                 }
             #endif
@@ -419,9 +421,6 @@ struct RootDesk: View {
                     DreamSync.shared.tick(app: app, hub: hub)
                 }
             #endif
-        }
-        .onChange(of: app.firstRunning) { _, active in
-            if !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
         .onChange(of: phase) { _, new in if new == .active { hub.refresh() } }
     }
@@ -478,7 +477,7 @@ struct TopBar: View {
                     ToolGlyph("sidebar.left", app.t("显示侧边栏", "Show sidebar")) { app.collapsed = false }
                         .padding(.leading, 84)
                 }
-                if app.collapsed && app.needsFirstDream { FirstDreamButton(compact:true) }
+                if app.collapsed { DreamButton(compact: true) }
                 if let type = app.focusedTopic {
                     ToolGlyph("chevron.left", app.t("返回全部记忆", "Back to all memories")) {
                         app.navigate(.page(.memory))
@@ -493,7 +492,7 @@ struct TopBar: View {
                 Spacer()
                 if app.section == .oddot {
                     if app.mode == .tasks {
-                        ToolGlyph("plus", app.t("添加待办", "Add to-do")) { app.tasks() }.tourTarget(.addTodo)
+                        ToolGlyph("plus", app.t("添加待办", "Add to-do")) { app.tasks() }.disabled(app.memoryReadOnly).tourTarget(.addTodo)
                             #if ODDOT_TODO_WINDOW_TEST
                             .windowTarget("add")
                             #endif

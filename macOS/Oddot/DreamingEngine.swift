@@ -280,9 +280,11 @@ enum OddotModel {
                     try Checkpoint.load(file)
                     ?? Checkpoint(start: end.addingTimeInterval(-DreamSetup.span(days)), end: end)
                 guard state.status != "completed" else { return }
-                if state.status == "waiting" && state.seen.isEmpty {
+                if (state.status == "waiting" || (state.status == "partial" && state.counts.isEmpty)) && state.seen.isEmpty {
                     state = Checkpoint(start: end.addingTimeInterval(-DreamSetup.span(days)), end: end)
                 }
+                try app.beginDreamWrites(memories)
+                defer { app.endDreamWrites(memories) }
                 try await organize(&state, file, selection, app, memories)
             } catch is CancellationError {
                 failure = nil
@@ -515,6 +517,8 @@ enum OddotModel {
               !scope.isEmpty,scope==loadSources().intersection(Set(setup.confirmedIDs ?? [])) else{
             throw MemoryTools.Issue.unavailable
         }
+        try app.beginDreamWrites(library)
+        defer { app.endDreamWrites(library) }
         let root=sourceRoot ?? home.deletingLastPathComponent()
         let project=app.evidenceProject, sessions=sessionRoot
         setup.scopeRevision=DreamSetup.fingerprint(scope,root:home.deletingLastPathComponent())

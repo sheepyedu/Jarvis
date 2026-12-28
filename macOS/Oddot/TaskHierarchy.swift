@@ -152,7 +152,7 @@ struct TaskAreaBoards: View {
                             Text(area.label(app.english)).font(.system(size: 16, weight: .semibold))
                             Text("\(list.count)").font(.callout).monospacedDigit().foregroundStyle(Aizuri.secondary)
                             Spacer()
-                            if !actions.preview {
+                            if !actions.preview && !app.memoryReadOnly {
                                 Button {
                                     scoped.add(TopicActions.draft(.tasks))
                                 } label: {

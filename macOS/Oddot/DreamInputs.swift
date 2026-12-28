@@ -30,21 +30,23 @@ struct DreamInputs {
     private let start: Date
     private let end: Date
     private var batch = DreamInputBatch()
+    private var importHistory: DreamHistory?
     private var seen = Set<String>()
     private var meetingCopies = Set<String>()
 
-    static func read(root: URL, sources: Set<String>, start: Date, end: Date, project: URL? = nil) throws
+    static func read(root: URL, sources: Set<String>, start: Date, end: Date, project: URL? = nil,
+                     importHistory: DreamHistory? = nil, changedWeChatTables: Set<String>? = nil) throws
         -> DreamInputBatch
     {
         guard start < end else { throw MemoryTools.Issue.invalidArguments }
-        var input = Self(root: root, start: start, end: end)
+        var input = Self(root: root, start: start, end: end, importHistory: importHistory)
         let fm = FileManager.default
         let desk = root.appendingPathComponent("desktop/desk-v1.json")
-        if fm.fileExists(atPath: desk.path) {
+        if importHistory == nil && fm.fileExists(atPath: desk.path) {
             do { try input.desktop(desk) } catch { input.batch.unavailable.append("oddot") }
         }
         let memoryChat = root.appendingPathComponent("desktop/memory-chat-v1.json")
-        if fm.fileExists(atPath: memoryChat.path) {
+        if importHistory == nil && fm.fileExists(atPath: memoryChat.path) {
             do {
                 let data = try LocalConnector.read(memoryChat, max: 64 * 1024 * 1024)
                 let logs = try JSONDecoder().decode([String: [Desk.Chat.Entry]].self, from: data)
@@ -65,7 +67,7 @@ struct DreamInputs {
                     guard WeChatSnapshot.permitted(root) else { continue }
                     let first = input.batch.rows.count
                     do {
-                        try WeChatSnapshot.read(root: root, start: start, end: end) { message in
+                        try WeChatSnapshot.read(root: root, start: start, end: end, changedTables: changedWeChatTables) { message in
                             input.append(
                                 "wechat", key: message.key, date: message.date, title: message.title,
                                 text: message.body, mine: message.mine,
@@ -253,7 +255,6 @@ struct DreamInputs {
         let ref = Self.reference(source, key)
         guard seen.insert(ref).inserted else { return }
         let clipped = title.count > 200 || text.count > 1600
-        if clipped { batch.clipped += 1 }
         let name = MemoryTools.excerpt(String(title.prefix(200)))
         let value = MemoryTools.excerpt(String(text.prefix(1600)))
         // Creating and completing the same to-do both carry its title. Keep their
@@ -263,10 +264,13 @@ struct DreamInputs {
             ? Self.reference(
                 source,
                 key.hasSuffix(":done") ? String(key.dropLast(5)) : key + ":done") : nil
-        batch.rows.append(
-            DreamEvidence(
-                ref: ref, source: source, date: date, title: name,
-                text: value + (clipped ? " [节选]" : ""), mine: mine, sessionRef: sessionRef, pairedRef: paired, directKey: directKey))
+        let event = DreamEvidence(
+            ref: ref, source: source, date: date, title: name,
+            text: value + (clipped ? " [节选]" : ""), mine: mine, sessionRef: sessionRef, pairedRef: paired, directKey: directKey)
+        // Avoid retaining and sorting years of unchanged chat bodies on reimport.
+        if let importHistory, importHistory.held(event) || !importHistory.isNew(event) { return }
+        if clipped { batch.clipped += 1 }
+        batch.rows.append(event)
     }
 
     private static func scan(

@@ -988,8 +988,8 @@ struct ConnectorPanel: View {
                     }
                     Text(
                         app.t(
-                            "开启后，Codex 可读取导入范围内的聊天文字。仅统计私聊频率。关闭不删除已生成的记忆。",
-                            "Codex can read chats in the import scope. Only direct chats count toward contact frequency. Turning off keeps existing memories."
+                            "开启后，Dreaming 会补查导入范围内的历史聊天，新消息导入后自动整理。聊天片段会发送给 Codex。仅统计私聊频率。关闭不删除已生成的记忆。",
+                            "Dreaming checks earlier chats in scope and runs after new imports. Excerpts go to Codex. Only direct chats count toward contact frequency. Turning off keeps existing memories."
                         )
                     )
                     .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
@@ -1079,7 +1079,7 @@ struct ConnectorPanel: View {
                 if id == "wechat", item.selected {
                     WeChatScopeControl(root: hub.root, exportPath: nil, scope: item.wechatScope) { scope in
                         try hub.setWeChatScope(scope)
-                    }
+                    }.disabled(app.memoryReadOnly)
                 }
                 connectionStatus
                 warnings
