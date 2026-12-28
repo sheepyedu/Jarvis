@@ -122,13 +122,15 @@ extension View {
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
         let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         guard content.bounds.contains(content.convert(point, from: nil)) else { throw Failure.failed(id) }
-        // Local queue only. No global pointer, keyboard, clipboard or accessibility access.
+        // Dispatch both halves to the same test window. The application event
+        // queue can drop a click in a locked session. This still exercises
+        // AppKit hit testing and SwiftUI buttons without global input or focus.
         for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard let event = NSEvent.mouseEvent(
                 with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
             ), event.window === window else { throw Failure.failed(id) }
-            NSApp.postEvent(event, atStart: false)
+            window.sendEvent(event)
         }
     }
 
@@ -178,6 +180,12 @@ extension View {
         window.orderFrontRegardless()
         switch phase {
         case "create":
+            try app.beginDreamWrites(memory)
+            try await click("add", in: window)
+            guard app.editTodo == nil, window.attachedSheet == nil, app.desk.todos.isEmpty else {
+                throw Failure.failed("read-only add")
+            }
+            app.endDreamWrites(memory)
             try await click("add", in: window)
             try await wait("editor") { window.attachedSheet != nil && app.editTodo?.text == "" }
             guard let sheet = window.attachedSheet else { throw Failure.failed("sheet") }
