@@ -254,6 +254,7 @@ private struct TodoWorkspace: View {
     private func row(_ info: TodoInspection) -> some View {
         let item = info.item
         let selected = selection?.id == item.id
+        let important = item.priority && item.finished == nil
         let inspect: (TodoFocus) -> Void = { selection = TodoSelection(id: item.id, focus: $0) }
         let toggleHint = item.proposedCompletion == nil
             ? app.t("切换完成状态", "Toggle completion") : app.t("确认已完成", "Confirm completion")
@@ -318,16 +319,60 @@ private struct TodoWorkspace: View {
                 .accessibilityLabel((selected ? app.t("收起待办", "Collapse to-do") : expand) + " · " + info.title)
                 .help(selected ? app.t("收起待办", "Collapse to-do") : expand)
         }.padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 11)
-            .background { Color.clear.contentShape(Rectangle()).onTapGesture { inspect(.overview) } }
-            .printSurface(selected ? Aizuri.selected : item.priority && item.finished == nil ? Aizuri.well : Aizuri.field,
+            .background {
+                // Keep the corner in the row's existing tap target, behind all controls.
+                Color.clear.overlay(alignment: .topLeading) {
+                    if important || info.locked {
+                        TodoCornerBands(important: important, localOnly: info.locked)
+                    }
+                }.contentShape(Rectangle()).onTapGesture { inspect(.overview) }
+            }
+            .printSurface(selected ? Aizuri.selected : important ? Aizuri.well : Aizuri.field,
                           radius: 8, focused: selected)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .overlay(alignment: .leading) {
-                if item.priority && item.finished == nil {
-                    Rectangle().fill(Aizuri.accent).frame(width: 3).padding(.vertical, 10)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
+    }
+}
+
+/// The solid and split bands stay distinct even without color.
+private struct TodoCornerBands: View {
+    @EnvironmentObject private var app: OddotStore
+    @Environment(\.colorScheme) private var scheme
+    let important: Bool
+    let localOnly: Bool
+
+    private var label: String {
+        if important && localOnly { return app.t("重要 · 仅限本机", "Important · Local only") }
+        return important ? app.t("重要", "Important") : app.t("仅限本机", "Local only")
+    }
+
+    private func band(_ start: CGFloat, _ end: CGFloat) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: start, y: 0))
+            path.addLine(to: CGPoint(x: end, y: 0))
+            path.addLine(to: CGPoint(x: 0, y: end))
+            path.addLine(to: CGPoint(x: 0, y: start))
+            path.closeSubpath()
+        }
+    }
+
+    var body: some View {
+        let side: CGFloat = important && localOnly ? 28 : 21
+        ZStack {
+            if important {
+                band(8, localOnly ? 16 : 21)
+                    .fill(Color(cgColor: Aizuri.pigment(scheme == .dark ? 0xFF926C : 0xCD411C)))
             }
+            if localOnly {
+                let start: CGFloat = important ? 18 : 11
+                let blue = Color(cgColor: Aizuri.pigment(scheme == .dark ? 0x63D1F5 : 0x006D9F))
+                band(start, start + 4).fill(blue)
+                band(start + 6, start + 10).fill(blue)
+            }
+        }
+        .frame(width: side, height: side)
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isImage)
+        .accessibilityLabel(label)
+        .help(label)
     }
 }
 
@@ -345,14 +390,6 @@ private struct TodoRowSummary: View {
                         #if ODDOT_TODO_WINDOW_TEST
                         .windowTarget("todoRowReference", value: reference)
                         #endif
-                }
-                if item.priority && item.finished == nil {
-                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(Aizuri.accent)
-                        .accessibilityLabel(app.t("重要", "Important"))
-                }
-                if inspection.locked {
-                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Aizuri.secondary)
-                        .accessibilityLabel(app.t("仅限本机", "Local only"))
                 }
                 TodoLinkedTitle(title: inspection.title, connections: inspection.titleLinks, inspect: inspect)
                     .font(.system(size: 14, weight: item.priority ? .semibold : .medium))
@@ -621,13 +658,23 @@ private struct TodoGuideHelp: View {
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
             Text(app.t("待办是怎样更新的？","How do to-dos change?")).font(.headline)
-            Label(app.t("点编号复制引用，在聊天里问“待办 #12 什么时候到期？”排序或完成后编号不变。",
-                        "Click a number to copy it, then ask “When is to-do #12 due?” Numbers stay the same after sorting or completion."),
+            Label {
+                Text(app.t("红橙实带表示重要，完成后隐藏。", "A solid red-orange band marks an important to-do until it’s done."))
+            } icon: {
+                TodoCornerBands(important: true, localOnly: false).accessibilityHidden(true)
+            }
+            Label {
+                Text(app.t("青蓝双线表示仅限本机。私密编号（如 #P1）只用于本机搜索（⌘K）。",
+                           "Twin blue lines mean local only. Use private numbers like #P1 only in local search (⌘K)."))
+            } icon: {
+                TodoCornerBands(important: false, localOnly: true).accessibilityHidden(true)
+            }
+            Label(app.t("点普通编号复制引用，在聊天里问“待办 #12 什么时候到期？”排序或完成后编号不变。",
+                        "Click a regular number to copy it, then ask “When is to-do #12 due?” Numbers stay the same after sorting or completion."),
                   systemImage: "number")
             Label(app.t("点击待办或高亮项，在右侧核对任务、时间和关联。","Select a row or a highlight to inspect the task, dates and links."),systemImage:"sidebar.right")
             Label(app.t("纸飞机可预览 Work 草稿。要添加到奇异点聊天，请选更多操作。","The paper plane previews a Work draft. Use More to add the task to Oddot chat."),systemImage:"paperplane")
-            Label(app.t("私密任务只在本机显示，打开来源可查看隐私状态。","Private tasks stay on this Mac. Select the icon to see the privacy status."),systemImage:"lock.fill")
-            Label(app.t("点击奇异点图标可查看来源，角标表示更多依据。","Select the Oddot icon to see the evidence. The badge counts additional references."),systemImage:"doc.text.magnifyingglass")
+            Label(app.t("点击奇异点图标可查看来源和隐私状态，角标表示更多依据。","Select the Oddot icon to check sources and privacy. The badge counts additional references."),systemImage:"doc.text.magnifyingglass")
             Label(app.t("点「自动归档」查看奇异点建议完成的工作，确认后会同步更新任务和待办。","Open Auto-archive to review suggestions. Confirmation updates linked tasks and to-dos."),systemImage:"checkmark.seal")
             Label(app.t("可逐条确认或点「全部确认完成」。还在做的事请选「仍需跟进」。","Confirm individually or choose Confirm all. Use Keep open for work in progress."),systemImage:"info.circle")
         }.font(.callout).fixedSize(horizontal:false,vertical:true).padding(18).frame(width:350,alignment:.leading)
