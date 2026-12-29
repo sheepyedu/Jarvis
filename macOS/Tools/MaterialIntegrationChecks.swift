@@ -14,8 +14,10 @@ import UniformTypeIdentifiers
         app.english = false
         app.name = "Taylor"
         app.account = WorkAccount(signedIn: true)
-        app.navigate(.page(.materials))
-        precondition(app.section == .materials)
+        app.navigate(.page(.memory))
+        precondition(!app.showingMaterials)
+        app.openMaterials()
+        precondition(app.section == .memory && app.showingMaterials && app.materials.records.isEmpty)
         let formats = """
         pdf doc docx ppt pptx xls xlsx rtf pages numbers key odt ods
         jpeg jpg png gif webp avif tiff tif bmp heic heif ico
@@ -67,11 +69,30 @@ import UniformTypeIdentifiers
         let setup = ConnectorInfo.catalog.first { $0.id == "feishu" }!
         precondition(ConnectorSetup(item: setup).choices)
         precondition(!ConnectorSetup(item: setup, materialKind: "document", materialsAuthorized: {}).choices)
-        print("Checked 62 formats, partial upload, skip, offline preview, isolation and Feishu setup.")
+        for authorized in [false, true] {
+            let session = FeishuMaterialSession(kind: "meeting")
+            library.pending = (setup, session)
+            app.navigate(.page(.connectors))
+            if authorized { library.resume = session }
+            library.finishAuthorization(in: app)
+            precondition(app.showingMaterials && library.pending == nil)
+            precondition(authorized ? library.resume === session : library.resume == nil)
+            library.resume = nil
+        }
+        app.navigate(.page(.memory))
+        library.finishAuthorization(in: app)
+        precondition(!app.showingMaterials)
+        app.openMaterials()
+        print("Checked 62 formats, partial upload, skip, offline preview, isolation and Feishu return routes.")
         library.filter = MaterialFilter(source: .local, type: .markdown)
         try await library.save(FeishuMaterialPayload(data: Data("# 评审\n讨论了第一版的范围。".utf8),
             title: "产品评审纪要", format: "md", account: "fixture", kind: "meeting",
             sourceID: "123", revision: "1"), english: false)
+        let total = library.records.count
+        app.filterLibrary(.knowledge)
+        app.openMaterials()
+        precondition(library.filter == MaterialFilter(source: .local, type: .markdown))
+        precondition(total == reopened.records.count + 1 && app.showingMaterials)
         let local = library.records.filter(library.filter.matches)
         precondition(local.map(\.name) == [file.lastPathComponent])
         precondition(library.lastImport.isDisjoint(with: local.map(\.id)))
@@ -97,11 +118,16 @@ import UniformTypeIdentifiers
                 prefs.set(grid, forKey: "jarvis.materials.grid")
                 let view = NSHostingView(rootView: RootDesk().environmentObject(app).environmentObject(catalog)
                     .defaultAppStorage(prefs))
-                let rect = NSRect(x: 0, y: 0, width: width, height: 748)
+                let rect = NSRect(x: 0, y: 0, width: width, height: width == 1020 ? 670 : 748)
                 let win = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
                 win.appearance = NSAppearance(named: .aqua)
                 view.frame = rect
                 win.contentView = view
+                if name == "overview" {
+                    app.openMaterials()
+                    try await Task.sleep(for: .milliseconds(350))
+                    app.filterLibrary(nil)
+                }
                 try await Task.sleep(for: .seconds(1))
                 view.layoutSubtreeIfNeeded()
                 let rep = view.bitmapImageRepForCachingDisplay(in: rect)!
@@ -115,6 +141,14 @@ import UniformTypeIdentifiers
             try await render("filtered", grid: false, width: 1020)
             library.filter.source = .feishu
             try await render("empty", grid: true, width: 1020)
+            prefs.set(359.0, forKey: "jarvis.sidebar.width")
+            library.filter = MaterialFilter()
+            try await render("narrow", grid: false, width: 1020)
+            library.notice = ""
+            app.english = true
+            try await render("english", grid: true, width: 1020)
+            app.navigate(.page(.memory))
+            try await render("overview", grid: false, width: 1020)
         }
     }
 

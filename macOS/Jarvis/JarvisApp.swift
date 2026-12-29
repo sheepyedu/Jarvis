@@ -252,7 +252,6 @@ struct DeskSurface: View {
                                     ConnectorsView().tint(app.accent)
                                         .modifier(MaterialAuthorization(library: app.materials))
                                 }
-                            case .materials: MaterialsView(library: app.materials)
                             case .work: WorkView()
                             }
                         }

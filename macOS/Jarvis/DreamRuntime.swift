@@ -434,21 +434,29 @@ extension DreamEntry {
             if phase == "start" { history.lastScanStartPending = totals.pending }
             if phase == "end" { history.lastScanEndPending = totals.pending }
         }
-        try await syncManifest(batch.rows, phase: "start")
+        // Keep imports out of general connector reads, first sync and report generation.
+        let materials: [DreamEvidence]
+        do {
+            materials = deltaScan ? try await MaterialDream.pending(in: app.materials.store, before: now, history: history) : []
+        } catch is CancellationError { throw CancellationError() }
+        catch { materials = [] } // An unreadable index must not stall other sources.
+        try check(app, sources)
+        let scanned = batch.rows + materials
+        try await syncManifest(scanned, phase: "start")
         history.pendingRecordings = recordingWork
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
         history.lastScan = now
-        history.scanCounts = Dictionary(grouping: batch.rows.filter { $0.date >= prior }, by: \.source).mapValues(
+        history.scanCounts = Dictionary(grouping: scanned.filter { $0.date >= prior || $0.source == MaterialDream.source }, by: \.source).mapValues(
             \.count)
         history.scanMissing = batch.unavailable
         try history.save(app.home)
         let longOffline = usesDelta && DreamSchedulerPolicy.isLongOffline(cursor: prior, now: now)
-        var endRows = batch.rows
+        var endRows = scanned
         if usesDelta {
             let coverage = DreamCoverageBuilder.summarize(sources: sources.union(["jarvis", "todos", "notes"]),
                 batch: batch, start: lookback, end: now, previous: nil)
             try await advanceDelta(now: now, prior: prior, initial: initial, manual: manual, longOffline: longOffline,
-                evening: evening, batch: batch, coverage: coverage, deferredDays: deferredDays,
+                evening: evening, batch: batch, materials: materials, coverage: coverage, deferredDays: deferredDays,
                 sources: sources, app: app, library: library)
             history.recordingRevision = recordingRevision
             try history.save(home)
@@ -540,7 +548,9 @@ extension DreamEntry {
             let late = Set(lateRows.map(\.ref))
             var changes = [DreamDeltaIndex.DeltaItem]()
             var seen = Set<String>()
-            let page = (deltaRows + lateRows).filter { $0.date >= start && $0.date < end && seen.insert($0.ref).inserted }
+            let page = (deltaRows + lateRows).filter {
+                ($0.date >= start || $0.source == MaterialDream.source) && $0.date < end && seen.insert($0.ref).inserted
+            }
             for row in page where !snapshot.held(row) {
                 try Task.checkCancellation()
                 let stamp = snapshot.stamp(for: row)
@@ -571,12 +581,21 @@ extension DreamEntry {
         }
         var draft = try await pass.prepare()
         try check(app, sources)
+        let imports = page.filter { $0.source == MaterialDream.source }
+        if !imports.isEmpty {
+            // A replacement while the model was working invalidates this draft.
+            let current = try await app.materials.store.dreamFiles()
+            let dates = Dictionary(current.map { (MaterialDream.reference($0), $0.changedAt) },
+                                   uniquingKeysWith: { _, last in last })
+            guard imports.allSatisfy({ dates[$0.ref] == $0.date }) else { throw CancellationError() }
+            try check(app, sources)
+        }
         draft.entry.pageKey = key
         draft.entry.pageIndex = 0
         draft.entry.pageCount = 1
         draft.entry.finalPage = true
         if stage.consolidates {
-            draft.entry.sources = Dictionary(grouping: index.rows.filter { $0.date >= start }, by: \.source).mapValues(\.count)
+            draft.entry.sources = Dictionary(grouping: index.rows.filter { $0.date >= start || $0.source == MaterialDream.source }, by: \.source).mapValues(\.count)
         }
         let advancesCursor = stage == .increment || (stage == .daily && end > (history.cursor ?? .distantPast))
         let (current, receipt, _) = try pass.install(draft, all: page, unavailable: history.scanMissing,
@@ -600,7 +619,7 @@ extension DreamEntry {
     }
 
     private func advanceDelta(now: Date, prior: Date, initial: Date, manual: Bool, longOffline: Bool,
-        evening: Bool, batch: DreamInputBatch, coverage: [SourceCoverageSnapshot], deferredDays: Set<Date>,
+        evening: Bool, batch: DreamInputBatch, materials: [DreamEvidence], coverage: [SourceCoverageSnapshot], deferredDays: Set<Date>,
         sources: Set<String>, app: JarvisStore, library: MemoryStore) async throws {
         let today = cal.startOfDay(for: now)
         let floor = now.addingTimeInterval(-DreamSchedulerPolicy.longOfflineThreshold)
@@ -637,13 +656,15 @@ extension DreamEntry {
         // Coalesce evening increment directly into today's first daily pass so 21:30/22:00
         // never runs an increment followed immediately by a zero-delta daily pass.
         let coalesceEveningDaily = evening && !longOffline && !history.has(.daily, day: today)
-        let eveningFresh = coalesceEveningDaily ? fresh.filter { $0.date >= start } : []
+        // Pending imports survive the 48-hour priority window and the connector
+        // lookback. Deliver them once, even after a long pause or an offline week.
+        let changes = fresh.filter { $0.date >= start } + materials.filter { $0.date < cutoff }
+        let eveningFresh = coalesceEveningDaily ? changes : []
         if start < cutoff && !coalesceEveningDaily {
-            let increment = fresh.filter { $0.date >= start }
-            if !increment.isEmpty {
-                let late = increment.filter { $0.date < prior }
+            if !changes.isEmpty {
+                let late = changes.filter { $0.date < prior }
                 try await processDelta(.increment, from: start, to: cutoff, contextRows: batch.rows,
-                    deltaRows: increment, lateRows: late, coverage: coverage, sources: sources, app: app, library: library)
+                    deltaRows: changes, lateRows: late, coverage: coverage, sources: sources, app: app, library: library)
             }
             try check(app, sources)
             history.cursor = cutoff
@@ -706,7 +727,7 @@ extension DreamEntry {
             let unpublished = daily.map { $0.saved > (lastReview?.saved ?? .distantPast) } ?? false
             let needsDaily = (daily == nil || daily?.finalPage == false) && (!rows.isEmpty || pending || (day == today && !eveningFresh.isEmpty))
             if now >= cal.date(bySettingHour: 21, minute: 30, second: 0, of: day)!,
-               needsDaily || tailUnprocessed, !unavailable || !rows.isEmpty {
+               needsDaily || tailUnprocessed, !unavailable || !rows.isEmpty || (day == today && !eveningFresh.isEmpty) {
                 let dayDeltas = (day == today && coalesceEveningDaily) ? eveningFresh : []
                 let dayLate = (day == today && coalesceEveningDaily) ? eveningFresh.filter { $0.date < prior } : []
                 try await processDelta(.daily, from: day, to: end, contextRows: batch.rows,

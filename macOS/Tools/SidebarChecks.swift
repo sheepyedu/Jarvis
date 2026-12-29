@@ -5,16 +5,20 @@ import Foundation
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(["work", "jarvis"], forKey: "jarvis.sidebar.items.v1")
-    var migrated = SidebarLayout.load(defaults)
-    precondition(migrated.visible == [.page(.work), .page(.jarvis), .page(.materials)])
-    migrated.toggle(.page(.materials))
-    defaults.set(migrated.visible.map(\.id), forKey: SidebarLayout.key)
+    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis)])
+    defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
+    let migrated = SidebarLayout.load(defaults)
+    precondition(migrated.visible == [.page(.work), .page(.memory), .page(.jarvis), .topic(.life)])
+    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["work", "memory", "jarvis", "memory.life"])
     precondition(SidebarLayout.load(defaults) == migrated)
+    defaults.set(["materials", "work", "jarvis", "memory"], forKey: SidebarLayout.key)
+    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis), .page(.memory)])
+    precondition(!SidebarLink.all.contains { $0.id == "materials" })
     defaults.removePersistentDomain(forName: suite)
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
     precondition(
-        main.sidebar == original && original.visible.count == 5 && !original.visible.contains(.topic(.people)))
+        main.sidebar == original && original.visible.count == 4 && !original.visible.contains(.topic(.people)))
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
         SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
@@ -29,8 +33,16 @@ import Foundation
         main.navigate(.topic(type))
         precondition(main.memoryCategory == type && main.focusedTopic == type && main.sidebarSelection == .topic(type))
         precondition(type.displaysGraph == (type == .people))
+        main.openMaterials()
+        precondition(main.showingMaterials && main.memoryCategory == nil && main.memoryShortcut == nil)
+        precondition(main.sidebarSelection == .page(.memory) && main.tourSpace == nil)
+        main.filterLibrary(nil)
+        precondition(!main.showingMaterials && main.tourSpace == .memory)
+        main.openMaterials()
+        main.filterLibrary(type)
+        precondition(!main.showingMaterials && main.memoryCategory == type)
     }
-    precondition(main.sidebar.visible.count == 10)
+    precondition(main.sidebar.visible.count == 9)
     for type in MemoryCategory.allCases {
         main.navigate(.topic(type))
         precondition(main.focusedTopic == type)

@@ -332,6 +332,9 @@ struct QuickSearch: View {
                             }
                         }
                     }
+                    if match("资料 Materials") {
+                        result("folder", app.t("资料", "Materials"), app.t("记忆", "Memory")) { app.openMaterials() }
+                    }
                     if match("编辑侧边栏Edit sidebar") {
                         result("sidebar.left", app.t("编辑侧边栏", "Edit sidebar"), app.t("设置", "Settings")) {
                             app.searchDestination = .sidebar

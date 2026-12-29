@@ -33,6 +33,16 @@ import Foundation
         let alias = a.deletingLastPathComponent().appendingPathComponent("./report.txt")
         let same = try await other.upload(alias)
         check(same.outcome == .skipped && same.record == first.record)
+        let index = root.appendingPathComponent("index-v1.json")
+        var legacy = try JSONSerialization.jsonObject(with: Data(contentsOf: index)) as! [String: [String: Any]]
+        legacy[legacy.keys.first!]!.removeValue(forKey: "dreamChangedAt")
+        try JSONSerialization.data(withJSONObject: legacy).write(to: index)
+        check(try await other.dreamFiles().isEmpty)
+        check(try await store.upload(a).outcome == .skipped)
+        try fm.removeItem(at: first.record.fileURL)
+        let legacyRepair = try await store.upload(a)
+        check(try await store.dreamFiles().isEmpty)
+        print("PASS no Dreaming backfill on upgrade, identical upload or copy repair")
         let separate = try await store.upload(b)
         check(separate.outcome == .added && separate.record.id != first.record.id)
         try fm.removeItem(at: b)
@@ -40,7 +50,7 @@ import Foundation
 
         bytes[bytes.count - 1] = 2
         try bytes.write(to: a)
-        check(try Data(contentsOf: first.record.fileURL) != bytes)
+        check(try Data(contentsOf: legacyRepair.record.fileURL) != bytes)
         let changed = try await other.upload(a)
         check(changed.outcome == .updated && changed.record.id == first.record.id)
         check(changed.record.fileURL != first.record.fileURL && !fm.fileExists(atPath: first.record.fileURL.path))
@@ -53,6 +63,9 @@ import Foundation
         check(restored.outcome == .updated && restored.record.id == first.record.id)
         check(try Data(contentsOf: restored.record.fileURL) == bytes)
 
+        let file = try await other.dreamFiles().first { $0.record.id == first.record.id }!
+        check(file.changedAt == changed.record.updatedAt && file.record == restored.record)
+        check(try await other.dreamData(file) == bytes)
         let hidden = tmp.appendingPathComponent(".env.txt")
         try Data().write(to: hidden)
         let empty = try await store.upload(hidden)
@@ -97,9 +110,9 @@ import Foundation
         check(try await other.list().contains(next.record))
         try fm.removeItem(at: next.record.fileURL)
         check(try await feishu("repair", revision: "r2").outcome == .updated)
+        check(try await store.dreamFiles().first { $0.record.id == next.record.id }?.changedAt == next.record.updatedAt)
         check(try await feishu("another", account: "another").outcome == .added)
         check(try await feishu("notes", kind: "meeting", format: "md").outcome == .added)
-        let index = root.appendingPathComponent("index-v1.json")
         let metadata = try String(contentsOf: index, encoding: .utf8)
         for secret in ["private-source", "secret-account", "secret-id", tmp.lastPathComponent] {
             check(!metadata.contains(secret))

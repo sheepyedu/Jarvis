@@ -297,14 +297,16 @@ enum DreamDeltaReader {
     private static func event(_ s: OpaquePointer, offset: Int = 0) throws -> Object {
         let body = string(s, 11)
         guard offset <= body.count else { throw invalid }
+        // Material excerpts already contain a bounded head and tail plus an omission marker.
+        let pageSize = string(s, 4) == MaterialDream.source ? body.count : 1500
         var result: Object = [
             "id": "e\(number(s, 0))", "ref": string(s, 1),
             "date": Date(timeIntervalSince1970: sqlite3_column_double(s, 2)).formatted(.iso8601),
             "day": string(s, 3), "source": string(s, 4), "topic": "g\(number(s, 5))", "kind": string(s, 6),
             "is_delta": number(s, 7) == 1, "change_kind": string(s, 8), "is_late": number(s, 9) == 1,
-            "title": string(s, 10), "text": String(body.dropFirst(offset).prefix(1500)),
+            "title": string(s, 10), "text": String(body.dropFirst(offset).prefix(pageSize)),
         ]
-        if body.count > offset + 1500 { result["next_text_offset"] = offset + 1500 }
+        if body.count > offset + pageSize { result["next_text_offset"] = offset + pageSize }
         if sqlite3_column_type(s, 12) != SQLITE_NULL { result["mine"] = number(s, 12) == 1 }
         return result
     }

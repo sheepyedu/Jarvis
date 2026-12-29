@@ -34,10 +34,11 @@ struct SidebarLayout: Equatable {
     static let key = "jarvis.sidebar.items.v2"
 
     static func load(_ defaults: UserDefaults?) -> Self {
-        if let ids = defaults?.stringArray(forKey: key) { return Self(ids: ids) }
-        guard let legacy = defaults?.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
-        let layout = Self(ids: legacy + [SectionID.materials.rawValue])
-        defaults?.set(layout.visible.map(\.id), forKey: key)
+        guard let ids = defaults?.stringArray(forKey: key) ?? defaults?.stringArray(forKey: "jarvis.sidebar.items.v1")
+        else { return Self() }
+        let layout = Self(ids: ids)
+        let normalized = layout.visible.map(\.id)
+        if defaults?.stringArray(forKey: key) != normalized { defaults?.set(normalized, forKey: key) }
         return layout
     }
     private(set) var visible: [SidebarLink]
@@ -45,7 +46,11 @@ struct SidebarLayout: Equatable {
 
     init(ids: [String]? = nil) {
         var used = Set<String>()
-        let items = (ids ?? []).compactMap { key -> SidebarLink? in
+        // Preserve the original Memory position, or use the former Materials
+        // slot if the user had hidden Memory.
+        let hasMemory = ids?.contains(SectionID.memory.rawValue) == true
+        let items = (ids ?? []).compactMap { id -> SidebarLink? in
+            let key = id == "materials" && !hasMemory ? SectionID.memory.rawValue : id
             guard used.insert(key).inserted else { return nil }
             return SidebarLink.all.first { $0.id == key }
         }
@@ -83,7 +88,7 @@ extension JarvisStore {
     }
     func filterLibrary(_ type: MemoryCategory?) {
         if memoryShortcut != nil { memoryShortcut = nil }
-        if memoryCategory != type { memoryCategory = type }
+        if memoryCategory != type || showingMaterials { memoryCategory = type }
     }
     func navigate(_ link: SidebarLink) {
         switch link {

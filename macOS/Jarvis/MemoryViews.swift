@@ -201,6 +201,10 @@ struct MemoryView: View {
                 MemoryPage(topic: topic, sample: $sample).id(topic).transition(.opacity)
             }
         }
+        .task(id: active && !sample && !shortcut) {
+            // The count is visible before the first visit to the Materials card.
+            if active && !sample && !shortcut { await app.materials.reload(english: app.english) }
+        }
         .onChange(of: active) { _, shown in
             if !shown { sample = false }
         }
@@ -238,6 +242,7 @@ private struct MemoryPage: View {
     @State private var standardOrder: TopicOrder = .recent
     @State private var grid = false
     @State private var compactTopic = false
+    @State private var compactCards = false
     @State private var selected: MemoryRecord?
     @State private var jump: TaskDestination?
     @State private var highlighted: UUID?
@@ -307,20 +312,23 @@ private struct MemoryPage: View {
     }
     private var libraryPage: some View {
         let pool = library
-        let results = category == .people ? [] : filtered(pool)
+        let materials = topic == nil && fixedCategory == nil && !preview && app.showingMaterials
+        let results = materials || category == .people ? [] : filtered(pool)
         let matches = stateFilter.map { state in results.filter { $0.topicFilterState == state } } ?? results
-        let summary = MemorySummary.index(pool, includeLinks: category != .people && (board == nil || compactTopic))
+        let summary = MemorySummary.index(pool, includeLinks: !materials && category != .people && (board == nil || compactTopic))
         return VStack(spacing: 14) {
             if topic == nil {
                 let faces = Array(pool.lazy.filter(\.hasPortrait).prefix(2))
+                let minimumWidth: CGFloat = app.english ? 780 : 638
                 HStack(spacing: 8) {
-                    OverviewTile(count: pool.count, active: category == nil, english: app.english, choose: reset)
+                    LibraryTile(count: pool.count, active: !materials && category == nil,
+                                english: app.english, compact: compactCards, choose: reset)
                     ForEach(MemoryCategory.allCases) { type in
                         CategoryTile(
                             type: type, count: summary.counts[type] ?? 0,
                             portraits: type == .people ? faces : [],
                             active: category == type, pinned: app.sidebar.visible.contains(.topic(type)),
-                            english: app.english,
+                            english: app.english, compact: compactCards,
                             choose: {
                                 if category == type {
                                     reset()
@@ -329,10 +337,19 @@ private struct MemoryPage: View {
                                 }
                             }, pin: { app.toggleShortcut(.topic(type)) })
                     }
+                    if !preview {
+                        MaterialsTile(library: app.materials, active: materials,
+                                      english: app.english, compact: compactCards) {
+                            if materials { reset() } else { app.openMaterials() }
+                        }
+                    }
                 }
+                .onGeometryChange(for: Bool.self) { $0.size.width < minimumWidth } action: { compactCards = $0 }
                 .padding(.top, 1)
             }
-            if category == .people {
+            if materials {
+                MaterialsView(library: app.materials)
+            } else if category == .people {
                 PeopleView(
                     librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil
                 )
@@ -815,34 +832,47 @@ struct MemorySummary {
     }
 }
 
-private struct OverviewTile: View {
-    let count: Int
-    let active, english: Bool
+private struct MaterialsTile: View {
+    @ObservedObject var library: MaterialLibrary
+    let active, english, compact: Bool
     let choose: () -> Void
-    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        LibraryTile(count: library.records.count, active: active, english: english,
+                    compact: compact, materials: true, choose: choose)
+    }
+}
+
+private struct LibraryTile: View {
+    let count: Int
+    let active, english, compact: Bool
+    var materials = false
+    let choose: () -> Void
     @EnvironmentObject private var app: JarvisStore
     @State private var over = false
     var body: some View {
-        let title = app.t("总览", "Overview")
+        let title = materials ? app.t("资料", "Materials") : app.t("总览", "Overview")
         let color = app.accent
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         Button(action: choose) {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: compact ? .center : .leading, spacing: 0) {
                 HStack(spacing: english ? 4 : 7) {
-                    Image(systemName: "square.grid.2x2.fill")
-                        .font(.system(size: english ? 19 : 21, weight: .medium)).symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(color).frame(width: english ? 25 : 31, height: 33)
-                    VStack(alignment: .leading, spacing: 2) {
+                    if !compact {
+                        Image(systemName: materials ? "folder.fill" : "square.grid.2x2.fill")
+                            .font(.system(size: english ? 19 : 21, weight: .medium)).symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(color).frame(width: english ? 25 : 31, height: 33)
+                    }
+                    VStack(alignment: compact ? .center : .leading, spacing: 2) {
                         Text(title).font(.system(size: english ? 12.5 : 14, weight: .semibold)).lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
-                }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
+                    if !compact { Spacer(minLength: 0) }
+                }.frame(height: 33).padding(.horizontal, compact ? 4 : 8).padding(.top, 9).padding(.bottom, 1)
                 HStack(spacing: 6) {
                     Rectangle().fill(color.opacity(0.14)).frame(height: 1)
-                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold))
+                    Image(systemName: materials ? "doc.on.doc" : "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(color)
                     Rectangle().fill(color.opacity(0.14)).frame(height: 1)
                 }.padding(.horizontal, 13).frame(height: 25).padding(.bottom, 5)
@@ -854,7 +884,7 @@ private struct OverviewTile: View {
                     active ? color.opacity(0.75) : Color.primary.opacity(0.1), lineWidth: active ? 1.4 : 1)
             )
             .onHover { over = $0 }
-            .accessibilityIdentifier("memory.overview").accessibilityLabel(title).accessibilityValue(String(count))
+            .accessibilityIdentifier(materials ? "memory.materials" : "memory.overview").accessibilityLabel(title).accessibilityValue(String(count))
             .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
@@ -863,7 +893,7 @@ private struct CategoryTile: View {
     let type: MemoryCategory
     let count: Int
     let portraits: [MemoryRecord]
-    let active, pinned, english: Bool
+    let active, pinned, english, compact: Bool
     let choose, pin: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.colorScheme) private var scheme
@@ -880,34 +910,36 @@ private struct CategoryTile: View {
         return VStack(spacing: 0) {
             Button(action: choose) {
                 HStack(spacing: english ? 4 : 7) {
-                    Group {
-                        if portraits.isEmpty {
-                            MemoryMotif(type: type)
-                        } else {
-                            ZStack {
-                                ForEach(Array(portraits.enumerated()), id: \.element.id) { i, person in
-                                    PersonPortrait(row: person, diameter: portraits.count == 1 ? 30 : 24)
-                                        .overlay(
-                                            Circle().strokeBorder((dark ? Color(white: 0.19) : .white), lineWidth: 1)
-                                        )
-                                        .offset(
-                                            x: portraits.count == 1 ? 0 : i == 0 ? 5 : -5,
-                                            y: portraits.count == 1 ? 0 : i == 0 ? -3 : 3)
+                    if !compact {
+                        Group {
+                            if portraits.isEmpty {
+                                MemoryMotif(type: type)
+                            } else {
+                                ZStack {
+                                    ForEach(Array(portraits.enumerated()), id: \.element.id) { i, person in
+                                        PersonPortrait(row: person, diameter: portraits.count == 1 ? 30 : 24)
+                                            .overlay(
+                                                Circle().strokeBorder((dark ? Color(white: 0.19) : .white), lineWidth: 1)
+                                            )
+                                            .offset(
+                                                x: portraits.count == 1 ? 0 : i == 0 ? 5 : -5,
+                                                y: portraits.count == 1 ? 0 : i == 0 ? -3 : 3)
+                                    }
                                 }
                             }
                         }
+                        .frame(width: english ? 25 : 31, height: 33)
+                        .shadow(color: tone.opacity(active || over ? 0.24 : 0.1), radius: 3, y: 2)
+                        .scaleEffect(over && !reduce ? 1.06 : 1)
                     }
-                    .frame(width: english ? 25 : 31, height: 33)
-                    .shadow(color: tone.opacity(active || over ? 0.24 : 0.1), radius: 3, y: 2)
-                    .scaleEffect(over && !reduce ? 1.06 : 1)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: compact ? .center : .leading, spacing: 2) {
                         Text(type.name(english)).font(.system(size: english ? 12.5 : 14, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.77)
                         Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
-                }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
+                    if !compact { Spacer(minLength: 0) }
+                }.frame(height: 33).padding(.horizontal, compact ? 4 : 8).padding(.top, 9).padding(.bottom, 1)
                     .frame(maxWidth: .infinity)
                     .contentShape(shape)
             }

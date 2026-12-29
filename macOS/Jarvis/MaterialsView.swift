@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Only this in-memory handoff survives a trip through ConnectorSetup.
 @MainActor final class MaterialLibrary: ObservableObject {
-    private let store: MaterialStore
+    let store: MaterialStore
     @Published private(set) var records = [MaterialRecord]()
     @Published private(set) var progress: String?
     @Published var filter = MaterialFilter()
@@ -16,8 +16,15 @@ import UniformTypeIdentifiers
 
     init(root: URL) { store = MaterialStore(root: root) }
 
+    func finishAuthorization(in app: JarvisStore) {
+        guard pending != nil else { return }
+        pending = nil
+        app.openMaterials()
+    }
+
     func reload(english: Bool) async {
         do { records = try await store.list() }
+        catch is CancellationError { return }
         catch { failures = [(error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription] }
     }
 
@@ -83,9 +90,7 @@ struct MaterialAuthorization: ViewModifier {
     func body(content: Content) -> some View {
         content.onAppear { target = library.pending?.account }
             .sheet(item: $target, onDismiss: {
-                guard library.pending != nil else { return }
-                library.pending = nil
-                app.navigate(.page(.materials))
+                library.finishAuthorization(in: app)
             }) { item in
                 let session = library.pending?.session
                 ConnectorSetup(item: item, materialKind: session?.kind, materialsAuthorized: {
@@ -389,7 +394,6 @@ struct MaterialsView: View {
         }
         .task {
             if let session = library.resume { library.resume = nil; importing = session }
-            await library.reload(english: en)
         }
         .sheet(item: $preview) { item in
             ChatFilePreview(file: TranscriptFile(path: item.fileURL.lastPathComponent, location: ""),
@@ -457,8 +461,8 @@ struct MaterialsView: View {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = TranscriptFile.previewExtensions.compactMap { UTType(filenameExtension: $0) }
-        panel.message = app.t("仅保存本机副本。再次上传同一路径的文件会覆盖已变化的内容。",
-                              "Files are copied locally. Upload the same path again to replace changed content.")
+        panel.message = app.t("文件保存到本机，同路径重传会覆盖已变化的内容。启用 Dreaming 后，支持的文档正文或节选将由当前模型整理为记忆。",
+                              "Files are copied locally. Re-upload to replace changed content. When Dreaming is enabled, the current model processes supported text or excerpts for memory.")
         ChatPreviewWindows.shared.chooseFiles(panel) { urls in
             Task { await library.upload(urls, english: en) }
         }

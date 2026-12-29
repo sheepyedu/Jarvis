@@ -28,6 +28,8 @@ actor MaterialStore {
         let updatedAt: Date
         let size: Int64
         let revision, digest: Data
+        // Missing on pre-Dreaming entries. Restoring a copy is not a new version.
+        let dreamChangedAt: Date?
 
         static func previewName(_ name: String) -> String {
             name.hasPrefix(".") ? "_" + name.dropFirst() : name
@@ -67,6 +69,37 @@ actor MaterialStore {
             index.values.filter { available($0, in: dir) }
                 .map { $0.record(in: root) }.sorted { $0.updatedAt > $1.updatedAt }
         }
+    }
+
+    struct DreamFile: Sendable {
+        let record: MaterialRecord
+        let changedAt: Date
+        fileprivate let digest: Data
+    }
+
+    func dreamFiles() throws -> [DreamFile] {
+        try withIndex { _, index in
+            index.values.compactMap { entry in
+                guard let date = entry.dreamChangedAt else { return nil }
+                return DreamFile(record: entry.record(in: root), changedAt: date, digest: entry.digest)
+            }
+        }
+    }
+
+    // Read the indexed immutable copy through a single descriptor. Do not hold
+    // the index lock while reading, parsing or waiting for a Dreaming pass.
+    func dreamData(_ file: DreamFile) throws -> Data {
+        let record = file.record
+        guard record.size > 0, record.size <= 128 * 1024 * 1024 else { throw Failure.invalidSource }
+        let fd = open(physicalPath(record.fileURL), readFlags | O_NOFOLLOW_ANY)
+        guard fd >= 0 else { throw Failure.storage }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_size == record.size, let data = try handle.read(upToCount: Int(record.size)),
+              data.count == record.size, fingerprint(data) == file.digest else { throw Failure.changedDuringRead }
+        return data
     }
 
     func upload(_ url: URL) throws -> MaterialResult {
@@ -125,8 +158,11 @@ actor MaterialStore {
             }
             try output.synchronize()
             try output.close()
+            let now = Date()
+            let changedAt = old?.revision == (revision ?? digest) ? old?.dreamChangedAt : now
             let entry = Entry(id: old?.id ?? UUID(), folder: folder, name: name, kind: kind,
-                              updatedAt: Date(), size: size, revision: revision ?? digest, digest: digest)
+                              updatedAt: now, size: size, revision: revision ?? digest, digest: digest,
+                              dreamChangedAt: changedAt)
             var next = current
             next[key] = entry
             try Task.checkCancellation()

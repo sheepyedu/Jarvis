@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case jarvis, memory, connectors, work, materials
+    case jarvis, memory, connectors, work
     var id: Self { self }
     var icon: String {
         switch self {
@@ -10,7 +10,6 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .memory: "square.stack.3d.up"
         case .connectors: "square.grid.2x2"
         case .work: "terminal"
-        case .materials: "folder"
         }
     }
     func title(_ en: Bool) -> String {
@@ -19,7 +18,6 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .memory: en ? "Memory" : "记忆"
         case .connectors: en ? "Connectors" : "连接器"
         case .work: "Work"
-        case .materials: en ? "Materials" : "资料"
         }
     }
 }
@@ -245,13 +243,29 @@ struct PersonalDesk: Codable {
         set {
             guard sidebarState.section != newValue else { return }
             sectionChanging.send(newValue)
+            if newValue != .memory && sidebarState.selection == .materials { sidebarState.selection = .overview }
             sidebarState.section = newValue
         }
     }
-    var memoryCategory: MemoryCategory? {
-        get { sidebarState.category }
-        set { sidebarState.category = newValue }
+    // Materials share the library navigation, but are not a stored memory category.
+    fileprivate enum MemorySelection: Equatable {
+        case overview, category(MemoryCategory), materials
     }
+    var memoryCategory: MemoryCategory? {
+        get {
+            if case .category(let type) = sidebarState.selection { return type }
+            return nil
+        }
+        set { sidebarState.selection = newValue.map(MemorySelection.category) ?? .overview }
+    }
+    var showingMaterials: Bool { section == .memory && sidebarState.selection == .materials }
+
+    func openMaterials() {
+        memoryShortcut = nil
+        sidebarState.selection = .materials
+        section = .memory
+    }
+
     var memoryShortcut: MemoryCategory? {
         get { sidebarState.shortcut }
         set { sidebarState.shortcut = newValue }
@@ -309,7 +323,7 @@ struct PersonalDesk: Codable {
         var chosen: [UUID] = []
         var parked: [UUID: PendingInput] = [:]
         var editorRevision = 0
-        var category: MemoryCategory?
+        var selection: MemorySelection = .overview
         var shortcut: MemoryCategory?
     }
     private let sidebarState = SidebarState()
