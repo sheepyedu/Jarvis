@@ -4,22 +4,27 @@ import SwiftUI
 // These transparent markers exist only in the window test build. They follow
 // SwiftUI layout, so a click exercises the button even if its position changes.
 private final class Target: NSView {
+    var value: String?
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 private struct Position: NSViewRepresentable {
     let id: String
+    let value: String?
     func makeNSView(context: Context) -> Target {
         let view = Target()
         view.identifier = NSUserInterfaceItemIdentifier(id)
         return view
     }
-    func updateNSView(_ view: Target, context: Context) {}
+    func updateNSView(_ view: Target, context: Context) {
+        view.identifier = NSUserInterfaceItemIdentifier(id)
+        view.value = value
+    }
 }
 
 extension View {
-    func windowTarget(_ id: String) -> some View {
-        background { Position(id: id).allowsHitTesting(false) }
+    func windowTarget(_ id: String, value: String? = nil) -> some View {
+        background { Position(id: id, value: value).allowsHitTesting(false) }
     }
 }
 
@@ -32,8 +37,13 @@ extension View {
     struct Fixture: View {
         @ObservedObject var app: OddotStore
         var body: some View {
-            DeskSurface().sheet(item: $app.editTodo) { draft in
-                TodoEditor(item: filled(draft))
+            // Observe the destination state without starting a Work or Chat session.
+            if app.section == .oddot && app.mode == .tasks {
+                DeskSurface().sheet(item: $app.editTodo) { draft in
+                    TodoEditor(item: filled(draft))
+                }
+            } else {
+                Color.clear
             }
         }
         private func filled(_ draft: JournalTodo) -> JournalTodo {
@@ -100,7 +110,8 @@ extension View {
         return nil
     }
 
-    static func click(_ id: String, in window: NSWindow, beforeClick: () throws -> Void = {}) async throws {
+    static func click(_ id: String, in window: NSWindow, trackMouse: Bool = false,
+                      beforeClick: () throws -> Void = {}) async throws {
         // A newly attached hosting view can report nonempty bounds before
         // SwiftUI has moved the button to its final hit-testing location.
         var previous = NSRect.zero
@@ -120,18 +131,99 @@ extension View {
         try beforeClick()
         guard !NSApp.isActive, window.windowNumber > 0, let content = window.contentView,
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
-        let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        let point = button.convert(CGPoint(x: trackMouse ? 8 : button.bounds.midX, y: button.bounds.midY), to: nil)
         guard content.bounds.contains(content.convert(point, from: nil)) else { throw Failure.failed(id) }
         // Dispatch both halves to the same test window. The application event
         // queue can drop a click in a locked session. This still exercises
         // AppKit hit testing and SwiftUI buttons without global input or focus.
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        func event(_ kind: NSEvent.EventType) throws -> NSEvent {
             guard let event = NSEvent.mouseEvent(
                 with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
             ), event.window === window else { throw Failure.failed(id) }
-            window.sendEvent(event)
+            return event
         }
+        // A native checkbox may synchronously track the mouse. Queue its
+        // release for the same invisible window before sending the press.
+        let down = try event(.leftMouseDown)
+        let up = try event(.leftMouseUp)
+        if trackMouse { NSApp.postEvent(up, atStart: true) }
+        window.sendEvent(down)
+        if !trackMouse { window.sendEvent(up) }
+    }
+
+    static func inspectionData() throws {
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        let proof = TodoProof(id: "proof", appID: "manual", date: now, summary: "source summary",
+                              excerpt: "for reference", mine: true)
+        var todo = JournalTodo(text: "明天 10:15 与小鹿检查 Orion", due: now.addingTimeInterval(-3600),
+                               priority: true, created: now.addingTimeInterval(-86400), proofs: [proof])
+        todo.plan = TodoPlan(action: "Ask 小鹿 about Orion tomorrow", importance: 2, progress: 45)
+        let person = MemoryRecord(title: "小鹿", body: "personal note", category: .people)
+        let hidden = MemoryRecord(title: "Hidden", body: "", category: .people, isPrivate: true)
+        let archived = MemoryRecord(title: "Archived", body: "", category: .projects, frozenAt: now)
+        var task = TaskSync.mirror(todo, id: UUID())
+        task.links = [person.id, hidden.id, archived.id]
+        task.fields["1"] = "Recorded owner"
+        task.fields["3"] = "do not infer a deadline"
+        let project = MemoryRecord(title: "Orion", body: "project notes", category: .projects, state: 2, links: [task.id])
+        let rows = [task, person, project, hidden, archived]
+        var desk = PersonalDesk()
+        desk.todos = [todo]
+        desk.taskPairs = [TaskPair(task, todo: todo.id, fromTodo: true)]
+        let info = TodoInspectionIndex(desk: desk, records: rows).inspect(todo)
+        let all = TodoWorkOptions(links: true, sources: true)
+        let marks = TodoMark.matches(info.title, connections: info.connections)
+        let text = "⛰️ 周五 18:30 @Nova #Field"
+        let mentions = TodoMark.matches(text, connections: [])
+        guard Set(info.connections.map(\.title)) == ["小鹿", "Orion", "Recorded owner"],
+              marks.map(\.focus) == [.record(person.id), .record(project.id), .timing],
+              mentions.map(\.focus) == [.timing, .timing, .mentions, .mentions],
+              mentions.map({ String(text[$0.range]) }) == ["周五", "18:30", "@Nova", "#Field"],
+              let basic = info.workText(english: true, options: .init(), at: now),
+              basic.contains(todo.text), basic.contains(info.title), basic.contains("Overdue"),
+              !basic.contains(proof.summary), !basic.contains("Recorded owner"),
+              let extra = info.workText(english: true, options: all, at: now),
+              extra.contains(proof.summary), extra.contains(proof.excerpt), extra.contains("Recorded owner"),
+              !extra.contains(person.body), !extra.contains(project.body), !extra.contains("Hidden"),
+              !extra.contains("Archived"), !extra.contains("infer a deadline"),
+              TodoInspection.validates(extra, item: todo, desk: desk, records: rows, english: true, options: all, at: now),
+              !TodoInspection.validates(extra, item: todo, desk: desk, records: rows, english: true, options: .init(), at: now)
+        else { throw Failure.failed("verified links, inline ranges or opt-in draft text") }
+
+        var changed = desk
+        changed.todos[0].text = "edited after preview"
+        var renamed = rows
+        renamed[1].title = "Renamed"
+        var privateRows = rows
+        privateRows[0].isPrivate = true
+        var removed = desk
+        removed.todos = []
+        var privateTodo = todo
+        privateTodo.privateTaskID = task.id
+        guard !TodoInspection.validates(extra, item: todo, desk: changed, records: rows, english: true, options: all, at: now),
+              !TodoInspection.validates(extra, item: todo, desk: desk, records: renamed, english: true, options: all, at: now),
+              !TodoInspection.validates(extra, item: todo, desk: removed, records: rows, english: true, options: all, at: now),
+              !TodoInspection.validates(basic, item: todo, desk: desk, records: privateRows, english: true, options: .init(), at: now),
+              TodoInspectionIndex(desk: desk, records: rows).inspect(privateTodo).workText(english: false, options: all) == nil,
+              TodoInspectionIndex(desk: desk, records: []).inspect(todo).workText(english: false, options: all) == nil
+        else { throw Failure.failed("stale preview, missing binding or private task") }
+
+        var sibling = JournalTodo(text: "group member")
+        sibling.actionGroup = todo.id
+        todo.actionGroup = sibling.actionGroup
+        desk.todos = [todo, sibling]
+        desk.taskPairs?.append(TaskPair(task, todo: sibling.id, fromTodo: true))
+        desk.taskPairs?[1].muted = true
+        let group = TodoInspectionIndex(desk: desk, records: rows).inspect(todo)
+        let empty = JournalTodo(text: " \n ")
+        let missing = JournalTodo(text: "Only a title")
+        let index = TodoInspectionIndex(desk: PersonalDesk(), records: [])
+        guard group.locked && group.proofs.isEmpty && group.workText(english: true, options: all) == nil,
+              index.inspect(empty).workText(english: false, options: all) == nil,
+              index.inspect(missing).workText(english: false, options: all) == "待办 · Only a title\n状态 · 未完成"
+        else { throw Failure.failed("group privacy or empty inputs") }
+        print("PASS to-do inspection, inline links, draft contents, stale and private tasks")
     }
 
     static func run(_ phase: String, _ home: URL) async throws {
@@ -140,6 +232,8 @@ extension View {
         let receipt = home.appendingPathComponent("ids.json")
         let app = OddotStore(dataFolder: desktop)
         let memory = MemoryStore(folder: folder)
+        app.name = "Test profile"
+        app.english = false
         app.mode = .tasks
         app.assistantLibrary = memory
 
@@ -166,6 +260,7 @@ extension View {
         }
 
         if phase == "create" {
+            try inspectionData()
             guard app.desk.todos.isEmpty, memory.allRecords.isEmpty else { throw Failure.failed("dirty profile") }
         } else {
             try verify(phase == "reload")
@@ -173,6 +268,7 @@ extension View {
         app.bindTaskSync(memory)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1210, height: 780),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .aqua)
         window.alphaValue = 0
         window.ignoresMouseEvents = true
         window.contentView = NSHostingView(rootView: Fixture(app: app)
@@ -195,10 +291,55 @@ extension View {
                     && app.desk.taskPairs?.count == 1
             }
             try verify(false, first: true)
+            try await click("inspect", in: window)
+            try await wait("right inspector") { target("inspectClose", window.contentView) != nil }
+            guard app.editTodo == nil, window.attachedSheet == nil,
+                  target("workStage", window.contentView) == nil else { throw Failure.failed("row opened editor or draft") }
+            try await click("inspectEdit", in: window)
+            try await wait("explicit edit") { app.editTodo?.id == app.desk.todos.first?.id && window.attachedSheet != nil }
+            app.editTodo = nil
+            try await wait("editor dismissed") { window.attachedSheet == nil }
+            try await click("source", in: window)
+            try await wait("right sources") {
+                target("inspectEdit", window.contentView) == nil && target("inspectClose", window.contentView) != nil
+            }
+            try await click("inspectClose", in: window)
+            try await wait("inspector closed") { target("inspectClose", window.contentView) == nil }
+
+            let attachment = home.appendingPathComponent("old-draft.txt")
+            app.workDraft = "do not replace"
+            WorkSession.shared.files = [attachment]
+            let tabs = WorkTabs.shared
+            let oldCount = tabs.other.count
+            try await click("workPreview", in: window)
+            func draftText() -> String? { (target("workText", window.contentView) as? Target)?.value }
+            try await wait("draft preview") { draftText()?.contains(title) == true }
+            guard app.section == .oddot, tabs.other.count == oldCount, app.workApproval == nil,
+                  app.workDraft == "do not replace", WorkSession.shared.files == [attachment],
+                  let basic = draftText() else { throw Failure.failed("preview changed the original draft") }
+            try await click("workSources", in: window, trackMouse: true)
+            try await wait("opt in to sources") { draftText().map { $0 != basic } == true }
+            guard let preview = draftText(), preview.contains(TrackingPolicy.name("manual", app.english)) else {
+                throw Failure.failed("source not reflected in preview")
+            }
+            try app.beginDreamWrites(memory)
+            try await click("workStage", in: window)
+            try await wait("new Work draft") { app.section == .work && tabs.other.count == oldCount + 1 }
+            let work = tabs.current
+            guard work !== WorkSession.shared, work.draft.utf8.elementsEqual(preview.utf8),
+                  !work.active, work.lines.isEmpty, work.files.isEmpty, work.links.isEmpty,
+                  work.memoryScope.mode == .off, work.remoteServerID == nil,
+                  app.workDraft == "do not replace", WorkSession.shared.files == [attachment],
+                  app.workApproval == nil else { throw Failure.failed("handoff changed context or started work") }
+            app.endDreamWrites(memory)
+            try verify(false)
         case "complete":
+            try await click("inspect", in: window)
+            try await wait("inspector before completion") { target("inspectClose", window.contentView) != nil }
             try await click("toggle", in: window)
             try await wait("row still open") {
                 app.desk.todos.first?.finished != nil && target("toggle", window.contentView) == nil
+                    && target("inspectClose", window.contentView) == nil
             }
             try verify(true)
         case "reload":
@@ -208,6 +349,31 @@ extension View {
             }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
+            app.english = true
+            window.setContentSize(NSSize(width: 950, height: 690))
+            window.appearance = NSAppearance(named: .darkAqua)
+            var job = TodoSchedule(prompt: "Tomorrow", enabled: false)
+            job.lastRun = Date()
+            job.result = "Synthetic result"
+            guard app.planner.save(job) else { throw Failure.failed("schedule fixture") }
+            app.planner.showScheduled = true
+            try await click("inspectSchedule", in: window)
+            try await wait("schedule inspector") { target("inspectClose", window.contentView) != nil }
+            guard app.planner.draft == nil, app.editTodo == nil else { throw Failure.failed("schedule opened editor") }
+            try await click("inspectClose", in: window)
+            try await click("scheduleTitle", in: window)
+            try await wait("inline date opened timing") {
+                (target("inspectHeading", window.contentView) as? Target)?.value == "Timing"
+            }
+            try await click("inspectClose", in: window)
+            guard let item = app.desk.todos.first else { throw Failure.failed("missing task") }
+            app.inspectTodo(item.id)
+            try await wait("external inspection of completed row") {
+                app.todoInspectionID == nil && target("oddotChat", window.contentView) != nil && app.editTodo == nil
+            }
+            try await click("oddotChat", in: window)
+            try await wait("Oddot attachment") { app.mode == .chat && app.chosen.first == app.desk.taskPairs?.first?.task }
+            guard app.section == .oddot, app.pending == nil, app.workDraft.isEmpty else { throw Failure.failed("chat draft") }
         default: throw Failure.failed("phase")
         }
         guard !NSApp.isActive, !app.storageProblem, !memory.error else { throw Failure.failed(phase) }

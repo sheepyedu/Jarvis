@@ -30,7 +30,7 @@ Organize local records, build long-term memory and follow up on tasks with Work.
 | **All-in-one connectors** | Feishu, Gmail, Notion, GitHub, Calendar, WhatsApp, Messages, meetings, browser history, and Codex / Claude sessions — unified in one place. |
 | **Native audio &amp; video (Astra 6.3)** | Listens directly to raw audio for tone, hesitation, and fleeting ideas — not just rigid transcripts — and files insights straight into your projects. |
 | **Background Dreaming &amp; living memory** | Every 2 hours, Oddot quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
-| **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
+| **To-dos and Work drafts** | Review tasks in priority order. Click the paper plane to preview your Work draft and choose which links and sources to include. |
 | **Daily &amp; weekly review** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
 ## New in 1.03
@@ -115,7 +115,9 @@ New imports from authorized sources trigger a check. WeChat snapshots and export
 
 ### People and projects
 
-Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.
+In **Memory → People**, find someone on the network map or browse by project. A person counts as a project member if they link directly to the project or share a task with it. Private and frozen memories are excluded from project comparisons.
+
+Select two or three projects and click an overlap on the Venn diagram to see who works on them together. Each person counts once. With A, B and C selected, the AB region includes people in A and B who are outside C. With more projects, expand any combination to see its members. Click a person to open their profile on the right.
 
 <table>
 <tr>
@@ -127,14 +129,16 @@ Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? 
 
 ## To-dos &amp; Work
 
-A real assistant doesn’t stop at a checklist. Oddot lines up what matters today in priority order — **tap the paper plane** to dispatch any task straight into **Work** with its context intact.
+Click a to-do to inspect the task and its sources on the right. Click a highlighted time, person or project to jump to the relevant information. Cards matched by name alone stay out of the draft. Times mentioned in the text leave the scheduled deadline unchanged.
+
+**Click the paper plane to preview a Work draft.** Start with the to-do itself, then choose whether to include linked details or sources. The preview updates as you choose. Confirm to open the exact text in a new local Work chat with Oddot memory access off. Existing drafts and attachments stay in place. Click Send in Work when ready. To attach the to-do to an Oddot chat, use the row’s More menu.
 
 <table>
 <tr>
 <td width="50%"><a href="docs/assets/en-tasks.png"><img src="docs/assets/en-tasks.png" alt="Tasks by priority"></a></td>
 <td width="50%"><a href="docs/assets/en-handoff.png"><img src="docs/assets/en-handoff.png" alt="A task attached to a conversation"></a></td>
 </tr>
-<tr><td><strong>Prioritized to-dos</strong> · What can’t slip, in order</td><td><strong>One-click handoff</strong> · Straight into Work</td></tr>
+<tr><td><strong>To-dos</strong> · Review tasks in priority order</td><td><strong>Oddot chat</strong> · Attach a to-do to a chat draft</td></tr>
 </table>
 
 ### Split-pane collaboration

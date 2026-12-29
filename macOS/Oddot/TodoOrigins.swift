@@ -23,44 +23,30 @@ struct TodoOriginIcon: View {
 }
 
 struct TodoSourceButton: View {
-    let item: JournalTodo
-    @State private var showing = false
+    let inspection: TodoInspection
+    let inspect: () -> Void
     @EnvironmentObject var app: OddotStore
-    private var sources: [TodoProof] {
-        if let proofs = item.proofs, !proofs.isEmpty { return proofs }
-        return [
-            TodoProof(
-                id: item.id.uuidString, appID: "legacy", date: item.created,
-                summary: app.t("这条待办创建时未记录来源。", "The source was not recorded when this task was created."),
-                excerpt: "", mine: nil)
-        ]
-    }
+
     var body: some View {
-        let name = item.privateTaskID == nil ? TrackingPolicy.name(sources[0].appID, app.english) : app.t("私密任务","Private task")
-        Button {
-            showing = true
-        } label: {
+        let proofs = inspection.proofs
+        let name = inspection.locked ? app.t("仅限本机", "Local only")
+            : proofs.first.map { TrackingPolicy.name($0.appID, app.english) } ?? app.t("未记录来源", "No recorded source")
+        let hint = app.t("查看待办来源 · ", "Task source · ") + name
+        Button(action: inspect) {
             TodoOriginIcon(id: "oddot")
                 .frame(width: 32, height: 32)
                 .overlay(alignment: .bottomTrailing) {
-                    if sources.count > 1 {
-                        Text("+\(sources.count-1)").font(.system(size: 9, weight: .bold, design: .rounded))
+                    if proofs.count > 1 {
+                        Text("+\(proofs.count - 1)").font(.system(size: 9, weight: .bold, design: .rounded))
                             .padding(.horizontal, 3).frame(height: 14)
                             .foregroundStyle(Aizuri.ink).printSurface(Aizuri.surface, radius: 4)
                             .offset(x: 4, y: 2)
                     }
                 }.contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .help(app.t("查看来源摘要 · ", "View evidence · ") + name)
-            .accessibilityLabel(app.t("查看待办来源 · ", "Task source · ") + name)
-            .popover(isPresented: $showing, arrowEdge: .trailing) {
-                if item.privateTaskID != nil {
-                    Label(app.t("私密任务，仅在本机显示。","Private task, shown only on this Mac."),systemImage:"lock")
-                        .padding(18)
-                } else {
-                    TodoOrigins(title:item.text,reason:item.insight?.reason,proofs:sources,english:app.english)
-                }
-            }
+        }.buttonStyle(.plain).help(hint).accessibilityLabel(hint)
+            #if ODDOT_TODO_WINDOW_TEST
+            .windowTarget("source")
+            #endif
     }
 }
 
@@ -98,7 +84,7 @@ struct TodoOrigins: View {
     }
 }
 
-private struct TodoProofRow: View {
+struct TodoProofRow: View {
     let proof: TodoProof
     let english: Bool
     var body: some View {
@@ -117,10 +103,12 @@ private struct TodoProofRow: View {
                             .locale(Locale(identifier: english ? "en_US" : "zh_CN")))
                 ).font(.caption).foregroundStyle(Aizuri.secondary)
             }
-            Text(verbatim: proof.summary).font(.system(size: 13)).lineSpacing(3).fixedSize(
-                horizontal: false, vertical: true)
-            if !proof.excerpt.isEmpty {
-                Text(verbatim: "“" + proof.excerpt + "”").font(.system(size: 12)).lineSpacing(2)
+            if let summary = TodoInspection.clean(proof.summary) {
+                Text(verbatim: summary).font(.system(size: 13)).lineSpacing(3).fixedSize(
+                    horizontal: false, vertical: true)
+            }
+            if let excerpt = TodoInspection.clean(proof.excerpt) {
+                Text(verbatim: "“" + excerpt + "”").font(.system(size: 12)).lineSpacing(2)
                     .foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 11).overlay(alignment: .leading) {
                         Rectangle().fill(Aizuri.accent).frame(width: 2)

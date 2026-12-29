@@ -1,11 +1,18 @@
 import SwiftUI
 
 struct TodoDesk: View {
-    @EnvironmentObject private var app:OddotStore
-    var body:some View { TodoWorkspace(planner:app.planner) }
+    @EnvironmentObject private var app: OddotStore
+    @EnvironmentObject private var memories: MemoryStore
+
+    var body: some View {
+        // Keep the graph outside the planner observer. Typing into the assistant
+        // should not re-index every visible person and project on each keypress.
+        TodoWorkspace(planner: app.planner, index: TodoInspectionIndex(desk: app.desk, records: memories.allRecords))
+    }
 }
 private struct TodoWorkspace: View {
     @ObservedObject var planner:TodoPlanner
+    let index: TodoInspectionIndex
     @EnvironmentObject private var app: OddotStore
     @EnvironmentObject private var memories: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -13,53 +20,88 @@ private struct TodoWorkspace: View {
     @State private var deleting: JournalTodo?
     @State private var day = Date()
     @State private var listRequest = 0
-    private var active: [JournalTodo] {
-        TaskSync.visible(memories.records, app.desk, at: Date(), finished: false)
-    }
-    private var finished: [JournalTodo] { TaskSync.visible(memories.records,app.desk,at:Date(),finished:true) }
-    private var today: [JournalTodo] {
-        active.filter { task in task.due.map { Calendar.current.isDateInToday($0) || $0 < Date() } ?? false }
-    }
-    private var completed: Int {
-        finished.filter { $0.finished.map { Calendar.current.isDateInToday($0) } ?? false }.count
-    }
-    private var items: [JournalTodo] {
-        switch filter {
-        case 1: return today
-        case 2: return finished
-        default: return active
-        }
-    }
+    @State private var selection: TodoSelection?
     @State private var help = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            header
-            TodoAssistantPanel(planner:planner).padding(.horizontal,4)
-            HStack(spacing: 8) {
-                filters
-                Button { help.toggle() } label: {
-                    Image(systemName:"questionmark.circle").foregroundStyle(Aizuri.secondary)
-                }.buttonStyle(.plain).accessibilityLabel(app.t("待办说明","About to-dos"))
-                 .popover(isPresented:$help) { TodoGuideHelp() }
+        let now = Date()
+        let records = memories.records
+        let open = TaskSync.visible(records, app.desk, at: now, finished: false)
+        let done = TaskSync.visible(records, app.desk, at: now, finished: true)
+        let today = open.filter { $0.due.map { Calendar.current.isDateInToday($0) || $0 < now } ?? false }
+        let completed = done.filter { $0.finished.map { Calendar.current.isDateInToday($0) } ?? false }.count
+        let displayed = filter == 2 ? done : filter == 1 ? today : open
+        let current = filter == 3 ? nil : displayed.first { $0.id == selection?.id }
+        let job = filter == 3 ? planner.jobs.first { $0.id == selection?.id } : nil
+        let showing = current != nil || job != nil
+
+        GeometryReader { size in
+            // The full-width composer and picker remain usable even when the
+            // list narrows. On a small canvas, use a trailing overlay instead.
+            let overlay = size.size.width < 680 || size.size.height < 465 || planner.expanded
+            let width = overlay ? min(398, size.size.width) : min(430, max(314, size.size.width * 0.40))
+            ZStack(alignment: .trailing) {
+                VStack(alignment: .leading, spacing: 13) {
+                    header(completed)
+                    TodoAssistantPanel(planner: planner).padding(.horizontal, 4)
+                    filters(open: open.count, today: today.count, done: done.count)
+                    HStack(alignment: .top, spacing: 12) {
+                        if filter == 3 {
+                            ScheduleRows(planner: planner, selected: job?.id, index: index) { job, section in
+                                selection = TodoSelection(id: job.id, focus: section)
+                            }
+                        } else if displayed.isEmpty {
+                            empty.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            rows(displayed)
+                        }
+                        if showing && !overlay {
+                            inspector(current, job).frame(width: width)
+                        }
+                    }
+                }.disabled(overlay && showing).allowsHitTesting(!(overlay && showing)).accessibilityHidden(overlay && showing)
+                if showing && overlay {
+                    Aizuri.night.opacity(0.16).contentShape(Rectangle())
+                        .onTapGesture { selection = nil }.accessibilityHidden(true)
+                    inspector(current, job).frame(width: width)
+                }
             }
-            if filter==3 { ScheduleRows(planner:planner) } else if items.isEmpty {
-                empty.frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else { rows }
-        }.animation(reduce ? nil : .smooth(duration:0.2),value:items.map(\.id))
-        .padding(.top, 6).frame(maxWidth: 895, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .animation(reduce ? nil : .easeInOut(duration: 0.17), value: showing)
+            .onChange(of: showing) { _, visible in if !visible { selection = nil } }
+        }
+        .padding(.top, 6).frame(maxWidth: showing ? 1160 : 895, maxHeight: .infinity, alignment: .top)
         .sheet(item: Binding(get: {planner.largeChat ? nil:planner.draft},set:{if !planner.largeChat {planner.draft=$0}})) { job in
             ScheduleEditor(planner:planner,job:job)
         }
-        .onChange(of:planner.showScheduled,initial:true){_,open in
-            if open {showList(3);planner.showScheduled=false}
+        .onChange(of: planner.showScheduled, initial: true) { _, show in
+            guard show else { return }
+            let requested = planner.selected
+            showList(3)
+            if let id = requested, planner.jobs.contains(where: { $0.id == id }) {
+                selection = TodoSelection(id: id, focus: .result)
+            }
+            planner.selected = nil
+            planner.showScheduled = false
+        }
+        .onChange(of: app.todoInspectionID, initial: true) { _, value in
+            guard let id = value else { return }
+            defer { app.todoInspectionID = nil }
+            if open.contains(where: { $0.id == id }) { showList(0) }
+            else if done.contains(where: { $0.id == id }) { showList(2) }
+            else { app.flash(app.t("待办已移除", "This to-do has been removed.")); return }
+            selection = TodoSelection(id: id, focus: .overview)
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in day = Date() }
         .alert(
             app.t("删除这项待办？", "Delete this to-do?"),
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
-        ) {
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
+        ) { item in
             Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("删除", "Delete"), role: .destructive) { if let deleting { app.discardTodo(deleting) } }
+            Button(app.t("删除", "Delete"), role: .destructive) {
+                guard !app.memoryReadOnly, item.privateTaskID == nil, live(item) != nil else { return }
+                app.discardTodo(item)
+            }
         }
         .onChange(of: app.desk.todos.map(\.id)) { old, new in
             let previous = Set(old)
@@ -68,11 +110,48 @@ private struct TodoWorkspace: View {
     }
 
     private func showList(_ index: Int) {
+        selection = nil
         filter = index
         listRequest += 1
     }
 
-    private var header: some View {
+    @ViewBuilder private func inspector(_ item: JournalTodo?, _ job: TodoSchedule?) -> some View {
+        if let selection {
+            TodoInspector(selection: selection, inspection: item.map(index.inspect), job: job,
+                          scheduleMentions: job.map { index.mentions(in: $0.prompt) } ?? [],
+                          change: { self.selection?.focus = $0 }, close: { self.selection = nil },
+                          edit: {
+                              if let item { edit(item) }
+                              if let job, !job.running, planner.jobs.contains(job) { planner.draft = job }
+                          }, chat: { if let item { chat(item) } })
+                .id(selection.id)
+                .transition(reduce ? .identity : .move(edge: .trailing).combined(with: .opacity))
+        }
+    }
+
+    private func live(_ item: JournalTodo) -> JournalTodo? {
+        let rows = TaskSync.visible(memories.records, app.desk, at: Date(), finished: item.finished != nil)
+        guard rows.contains(item) else {
+            app.flash(app.t("待办已变化，请重新查看。", "The to-do changed. Review it again."))
+            return nil
+        }
+        // A grouped action aggregates proofs and ranking only for display.
+        return item.privateTaskID == nil ? app.desk.todos.first(where: { $0.id == item.id }) : item
+    }
+
+    private func edit(_ item: JournalTodo) {
+        guard !app.memoryReadOnly, let original = live(item) else { return }
+        app.editTodo = original
+    }
+
+    private func chat(_ item: JournalTodo) {
+        guard live(item) != nil else { return }
+        let snapshot = TodoInspectionIndex(desk: app.desk, records: memories.allRecords).inspect(item)
+        guard snapshot.allowsChat(app) else { return }
+        app.sendToOddot(item)
+    }
+
+    private func header(_ completed: Int) -> some View {
         let date = day.formatted(Date.FormatStyle().month().day().weekday(.wide).locale(app.locale))
         return HStack(spacing: 14) {
             BriefingListArt().scaleEffect(0.67).frame(width: 64, height: 67)
@@ -108,30 +187,42 @@ private struct TodoWorkspace: View {
         }.padding(.horizontal, 3)
     }
 
-    private var filters: some View {
-        HStack {
-            Picker(app.t("筛选", "Filter"), selection: $filter) {
-                Text(app.t("未完成", "Open") + "  \(active.count)").tag(0)
-                Text(app.t("今天与逾期", "Today & overdue") + "  \(today.count)").tag(1)
-                Text(app.t("已完成", "Done") + "  \(finished.count)").tag(2)
+    private func filters(open: Int, today: Int, done: Int) -> some View {
+        HStack(spacing: 8) {
+            Picker(app.t("筛选", "Filter"), selection: Binding(get: { filter }, set: showList)) {
+                Text(app.t("未完成", "Open") + "  \(open)").tag(0)
+                Text(app.t("今天与逾期", "Today & overdue") + "  \(today)").tag(1)
+                Text(app.t("已完成", "Done") + "  \(done)").tag(2)
                 Text(app.t("定时任务","Scheduled")+"  \(planner.jobs.count)").tag(3)
-            }.labelsHidden().pickerStyle(.segmented).controlSize(.large).tourTarget(.scheduled).fixedSize(horizontal:true,vertical:false)
-            Spacer()
-            if filter != 3 && !items.isEmpty {
-                Text(filter == 2 ? app.t("最近完成", "Latest first") : app.t("按重要程度与进度排序", "Priority and progress"))
-                    .font(.caption).foregroundStyle(Aizuri.secondary)
+            }.labelsHidden().pickerStyle(.segmented).controlSize(.large).tourTarget(.scheduled)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
+            if filter != 3 && (filter == 2 ? done : filter == 1 ? today : open) > 0 {
+                ViewThatFits(in: .horizontal) {
+                    Text(filter == 2 ? app.t("最近完成", "Latest first") : app.t("按重要程度与进度排序", "Priority and progress"))
+                        .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
             }
+            Button { help.toggle() } label: {
+                Image(systemName: "questionmark.circle").foregroundStyle(Aizuri.secondary)
+            }.buttonStyle(.plain).accessibilityLabel(app.t("待办说明", "About to-dos"))
+                .popover(isPresented: $help) { TodoGuideHelp() }
         }.padding(.horizontal, 5)
     }
 
-    private var rows: some View {
-        let displayed = items
-        return ScrollView {
-            LazyVStack(spacing: 6) {
-                ForEach(displayed) { item in
-                    row(item)
-                }
-            }.padding(.vertical, 2).padding(.horizontal, 4)
+    private func rows(_ displayed: [JournalTodo]) -> some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(displayed) { item in
+                        row(index.inspect(item)).id(item.id)
+                    }
+                }.padding(.vertical, 2).padding(.horizontal, 4)
+            }
+            .onChange(of: selection?.id, initial: true) { _, id in
+                if let id { scroll.scrollTo(id) }
+            }
         }.id(listRequest)
     }
 
@@ -157,17 +248,23 @@ private struct TodoWorkspace: View {
         }
     }
 
-    private func row(_ item: JournalTodo) -> some View {
-        HStack(spacing: 12) {
+    private func row(_ info: TodoInspection) -> some View {
+        let item = info.item
+        let selected = selection?.id == item.id
+        let inspect: (TodoFocus) -> Void = { selection = TodoSelection(id: item.id, focus: $0) }
+        let toggleHint = item.proposedCompletion == nil
+            ? app.t("切换完成状态", "Toggle completion") : app.t("确认已完成", "Confirm completion")
+        let expand = app.t("展开待办", "Inspect to-do")
+        let preview = app.t("预览 Work 草稿", "Preview Work draft")
+        return HStack(spacing: 8) {
             Button {
+                guard !app.memoryReadOnly, var updated = live(item) else { return }
                 if item.proposedCompletion != nil {
-                    app.resolveCompletion(item, completed:true)
+                    app.resolveCompletion(item, completed: true)
                     return
                 }
-                var updated = app.desk.todos.first(where: { $0.id == item.id }) ?? item
                 updated.finished = item.finished == nil ? Date() : nil
-                app.persist(updated)
-                app.syncTasks()
+                if app.persist(updated) { app.syncTasks() }
             } label: {
                 Image(systemName: item.finished == nil ? "square" : "checkmark.square.fill")
                     .font(.system(size: 19, weight: .regular)).frame(width: 24, height: 30)
@@ -176,58 +273,196 @@ private struct TodoWorkspace: View {
                 #if ODDOT_TODO_WINDOW_TEST
                 .windowTarget("toggle")
                 #endif
-                .help(item.proposedCompletion == nil ? app.t("切换完成状态", "Toggle completion") : app.t("确认已完成", "Confirm completion"))
-            TodoSourceButton(item:item)
-            Button {
-                app.editTodo = app.desk.todos.first(where:{ $0.id == item.id }) ?? item
-            } label: {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        if item.priority && item.finished == nil {
-                            Image(systemName: "flag.fill").font(.caption).foregroundStyle(Aizuri.accent)
-                                .accessibilityLabel(app.t("重要", "Important"))
-                        }
-                        Text(verbatim: item.displayAction).lineLimit(3).multilineTextAlignment(.leading)
-                            .font(.system(size: 14, weight: item.priority ? .semibold : .medium))
-                            .foregroundStyle(item.finished == nil ? Aizuri.ink : Aizuri.caption)
-                            .strikethrough(item.finished != nil)
-                    }
-                    if let date = item.due {
-                        Label(
-                            date.formatted(Date.FormatStyle().month().day().hour().minute().locale(app.locale)),
-                            systemImage: "calendar"
-                        )
-                        .font(.caption).foregroundStyle(
-                            date < Date() && item.finished == nil ? Aizuri.danger : Aizuri.secondary)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Button { app.sendToOddot(item) } label: {
+                .help(toggleHint).accessibilityLabel(toggleHint + " · " + info.title)
+            TodoSourceButton(inspection: info) { inspect(.sources) }
+            TodoRowSummary(inspection: info, inspect: inspect)
+            Button { inspect(.work) } label: {
                 DispatchPlane()
-            }.buttonStyle(.plain).disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
-                .accessibilityIdentifier("todo.oddot."+item.id.uuidString)
-                .accessibilityLabel(app.t("发送给奇异点","Send to Oddot"))
-                .help(app.t("把这条待办附加到奇异点输入框，编辑后再发送。","Attach this to-do to your Oddot draft. Send when ready."))
+            }.buttonStyle(.plain)
+                #if ODDOT_TODO_WINDOW_TEST
+                .windowTarget("workPreview")
+                #endif
+                .accessibilityIdentifier("todo.work.preview." + item.id.uuidString)
+                .accessibilityLabel(preview).help(preview)
             Menu {
-                Button(app.t("编辑", "Edit")) { app.editTodo = item }.disabled(app.memoryReadOnly)
-                Button(app.t("在任务中查看", "Open in Tasks")) {
+                Button(app.t("编辑", "Edit"), systemImage: "pencil") { edit(item) }.disabled(app.memoryReadOnly)
+                Button(app.t("添加到奇异点聊天", "Add to Oddot chat"), systemImage: "bubble.left") { chat(item) }
+                    .disabled(!info.allowsChat(app))
+                Button(app.t("在任务中查看", "Open in Tasks"), systemImage: "square.stack.3d.up") {
+                    guard live(item) != nil else { return }
                     app.syncTasks()
-                    let id = app.desk.taskPairs?.first { $0.todo == item.id }?.task ?? item.id
+                    let id = item.privateTaskID ?? app.desk.taskPairs?.first {
+                        $0.todo == item.id && $0.muted != true
+                    }?.task ?? item.id
                     app.taskDestination = TaskDestination(task: id, sample: false)
                     app.navigate(.topic(.tasks))
                 }
-                if item.privateTaskID == nil && !app.memoryReadOnly { Button(app.t("删除", "Delete"), role: .destructive) { deleting = item } }
+                if item.privateTaskID == nil && !app.memoryReadOnly {
+                    Divider()
+                    Button(app.t("删除", "Delete"), systemImage: "trash", role: .destructive) { deleting = item }
+                }
             } label: {
-                Image(systemName: "ellipsis").font(.title3)
+                Image(systemName: "ellipsis").font(.title3).frame(width: 22, height: 28)
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        }.padding(.horizontal, 16).padding(.vertical, 12)
-            .printSurface(item.priority && item.finished == nil ? Aizuri.well : Aizuri.field, radius: 8)
+                .accessibilityLabel(app.t("更多待办操作", "More to-do actions"))
+            Button {
+                if selected { selection = nil } else { inspect(.overview) }
+            } label: {
+                Image(systemName: selected ? "chevron.left" : "chevron.right")
+                    .font(.system(size: 12, weight: .semibold)).frame(width: 21, height: 32)
+                    .foregroundStyle(selected ? Aizuri.accent : Aizuri.caption).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel((selected ? app.t("收起待办", "Collapse to-do") : expand) + " · " + info.title)
+                .help(selected ? app.t("收起待办", "Collapse to-do") : expand)
+        }.padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 11)
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture { inspect(.overview) } }
+            .printSurface(selected ? Aizuri.selected : item.priority && item.finished == nil ? Aizuri.well : Aizuri.field,
+                          radius: 8, focused: selected)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .overlay(alignment: .leading) {
                 if item.priority && item.finished == nil {
                     Rectangle().fill(Aizuri.accent).frame(width: 3).padding(.vertical, 10)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
+    }
+}
+
+private struct TodoRowSummary: View {
+    @EnvironmentObject private var app: OddotStore
+    let inspection: TodoInspection
+    let inspect: (TodoFocus) -> Void
+    private var item: JournalTodo { inspection.item }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if item.priority && item.finished == nil {
+                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(Aizuri.accent)
+                        .accessibilityLabel(app.t("重要", "Important"))
+                }
+                if inspection.locked {
+                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(Aizuri.secondary)
+                        .accessibilityLabel(app.t("仅限本机", "Local only"))
+                }
+                TodoLinkedTitle(title: inspection.title, connections: inspection.titleLinks, inspect: inspect)
+                    .font(.system(size: 14, weight: item.priority ? .semibold : .medium))
+                    .foregroundStyle(item.finished == nil ? Aizuri.ink : Aizuri.caption)
+                    .strikethrough(item.finished != nil).lineLimit(3)
+                    #if ODDOT_TODO_WINDOW_TEST
+                    .windowTarget("inspect")
+                    #endif
+            }
+            if item.due != nil || !inspection.connections.isEmpty || item.proposedCompletion != nil {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        if let due = item.due {
+                            let date = due.formatted(Date.FormatStyle().month().day().hour().minute().locale(app.locale))
+                            let late = due < Date() && item.finished == nil
+                            chip(date, icon: late ? "exclamationmark.circle" : "calendar",
+                                 color: late ? Aizuri.danger : Aizuri.lake, focus: .timing)
+                                .accessibilityLabel((late ? app.t("已逾期", "Overdue") : app.t("截止时间", "Due")) + " · " + date)
+                        }
+                        if item.proposedCompletion != nil {
+                            chip(app.t("待确认", "Review"), icon: "checkmark.seal", color: Aizuri.warning, focus: .overview)
+                        }
+                        ForEach(inspection.badges) { link in
+                            chip(link.title, icon: link.symbol, color: link.record?.category.color ?? Aizuri.jade, focus: link.id)
+                                .accessibilityLabel(link.kind(app.english) + " · " + link.title)
+                        }
+                    }
+                }.scrollBounceBehavior(.basedOnSize)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chip(_ text: String, icon: String, color: Color, focus: TodoFocus) -> some View {
+        Button { inspect(focus) } label: {
+            Label(text, systemImage: icon).lineLimit(1).font(.caption.weight(.medium)).foregroundStyle(color)
+                .frame(maxWidth: 165).padding(.horizontal, 7).frame(height: 23)
+                .background(color.opacity(0.10), in: .rect(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(text)
+    }
+}
+
+/// Attach each highlight to its actual text runs, including wrapped runs. The
+/// ordinary title and the highlights are separate keyboard actions. No URLs or
+/// guesses about glyph widths are needed to route a click.
+struct TodoLinkedTitle: View {
+    @EnvironmentObject private var app: OddotStore
+    let title: String
+    var connections: [TodoConnection] = []
+    let inspect: (TodoFocus) -> Void
+
+    private struct Target: TextAttribute { let index: Int }
+    private struct Hit {
+        let index: Int
+        let rect: CGRect
+        let first: Bool
+    }
+
+    var body: some View {
+        let marks = TodoMark.matches(title, connections: connections)
+        let label = Button { inspect(.overview) } label: {
+            markup(marks).multilineTextAlignment(.leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        if marks.isEmpty {
+            label
+        } else {
+            label.overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                GeometryReader { proxy in
+                    let hits = targets(in: layouts, proxy: proxy)
+                    ForEach(hits.indices, id: \.self) { i in
+                        let hit = hits[i]
+                        if marks.indices.contains(hit.index) {
+                            let mark = marks[hit.index]
+                            Button { inspect(mark.focus) } label: {
+                                Color.clear.frame(width: hit.rect.width, height: hit.rect.height)
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                                .focusable(hit.first).accessibilityHidden(!hit.first)
+                                .accessibilityLabel(String(title[mark.range]))
+                                .position(x: hit.rect.midX, y: hit.rect.midY)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func targets(in layouts: Text.LayoutKey.Value, proxy: GeometryProxy) -> [Hit] {
+        var result: [Hit] = []
+        var seen = Set<Int>()
+        for layout in layouts {
+            let origin = proxy[layout.origin]
+            for line in layout.layout {
+                for run in line {
+                    guard let target = run[Target.self] else { continue }
+                    let rect = run.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y)
+                    result.append(Hit(index: target.index, rect: rect, first: seen.insert(target.index).inserted))
+                }
+            }
+        }
+        return result
+    }
+
+    private func markup(_ marks: [TodoMark]) -> Text {
+        guard !marks.isEmpty else { return Text(verbatim: title.isEmpty ? app.t("未命名", "Untitled") : title) }
+        var result = Text(verbatim: "")
+        var cursor = title.startIndex
+        for (index, mark) in marks.prefix(64).enumerated() {
+            let before = Text(verbatim: String(title[cursor..<mark.range.lowerBound]))
+            var span = AttributedString(title[mark.range])
+            let color = mark.focus == .timing ? Aizuri.lake : Aizuri.jade
+            span.foregroundColor = color
+            span.backgroundColor = color.opacity(0.12)
+            span.underlineStyle = .single
+            let link = Text(span).customAttribute(Target(index: index))
+            result = Text("\(result)\(before)\(link)")
+            cursor = mark.range.upperBound
+        }
+        return Text("\(result)\(Text(verbatim: String(title[cursor...])))")
     }
 }
 
@@ -294,7 +529,9 @@ struct TodoEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                SheetHeading(app.t("待办详情", "To-do details"), "checkmark.circle.fill", tone: tint)
+                SheetHeading(item.privateTaskID != nil || app.desk.todos.contains(where: { $0.id == item.id })
+                             ? app.t("编辑待办", "Edit to-do") : app.t("新建待办", "New to-do"),
+                             "checkmark.circle.fill", tone: tint)
                 Spacer()
                 if item.privateTaskID != nil {
                     Label(app.t("私密", "Private"), systemImage: "lock.fill").foregroundStyle(Aizuri.secondary)
@@ -375,6 +612,8 @@ private struct TodoGuideHelp: View {
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
             Text(app.t("待办是怎样更新的？","How do to-dos change?")).font(.headline)
+            Label(app.t("点击待办或高亮项，在右侧核对任务、时间和关联。","Select a row or a highlight to inspect the task, dates and links."),systemImage:"sidebar.right")
+            Label(app.t("纸飞机可预览 Work 草稿。要添加到奇异点聊天，请选更多操作。","The paper plane previews a Work draft. Use More to add the task to Oddot chat."),systemImage:"paperplane")
             Label(app.t("私密任务只在本机显示，打开来源可查看隐私状态。","Private tasks stay on this Mac. Select the icon to see the privacy status."),systemImage:"lock.fill")
             Label(app.t("点击奇异点图标可查看来源，角标表示更多依据。","Select the Oddot icon to see the evidence. The badge counts additional references."),systemImage:"doc.text.magnifyingglass")
             Label(app.t("点「自动归档」查看奇异点建议完成的工作，确认后会同步更新任务和待办。","Open Auto-archive to review suggestions. Confirmation updates linked tasks and to-dos."),systemImage:"checkmark.seal")

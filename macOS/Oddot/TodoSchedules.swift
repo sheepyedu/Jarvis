@@ -382,53 +382,94 @@ struct ScheduleEditor: View {
         }
     }
 }
-struct ScheduleRows:View {
-    @EnvironmentObject private var app:OddotStore
-    @ObservedObject var planner:TodoPlanner
-    @State private var removing:TodoSchedule?
-    var body:some View {
-        VStack(alignment:.leading) {
+struct ScheduleRows: View {
+    @EnvironmentObject private var app: OddotStore
+    @ObservedObject var planner: TodoPlanner
+    let selected: UUID?
+    let index: TodoInspectionIndex
+    let inspect: (TodoSchedule, TodoFocus) -> Void
+    @State private var removing: TodoSchedule?
+
+    var body: some View {
+        VStack(alignment: .leading) {
             HStack {
-                Text(app.t("按本机时间执行","Uses this Mac’s time zone")).font(.callout).foregroundStyle(Aizuri.secondary)
-                Spacer()
-                Button(app.t("新建定时任务","New schedule"),systemImage:"plus"){planner.draft=TodoSchedule()}
+                Text(app.t("按本机时间执行", "Uses this Mac’s time zone")).font(.callout).foregroundStyle(Aizuri.secondary)
+                Spacer(minLength: 2)
+                Button(app.t("新建定时任务", "New schedule"), systemImage: "plus") { planner.draft = TodoSchedule() }
             }
-            ScrollView {
-                LazyVStack(spacing:8) {
-                    ForEach(planner.jobs) { job in
-                        VStack(alignment:.leading,spacing:8){
-                            HStack {
-                                Image(systemName:"clock.arrow.circlepath").foregroundStyle(app.accent)
-                                Text(verbatim:job.prompt).lineLimit(2).fontWeight(.medium)
-                                Spacer()
-                                if job.running {ProgressView().controlSize(.small)}
-                                else {
-                                    Button(app.t("编辑","Edit")){planner.draft=job}
-                                    Button {removing=job} label:{Image(systemName:"trash")}
-                                }
-                            }
-                            if let target=job.work {Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal").font(.caption).foregroundStyle(Aizuri.secondary)}
-                            Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).font(.caption).foregroundStyle(Aizuri.secondary)
-                            if let date=job.lastRun,!job.running {
-                                Button {
-                                    planner.selected=planner.selected==job.id ? nil:job.id
-                                }label:{
-                                    Label(date.formatted()+" · "+(job.failed ? app.t("未完成，点击查看","Failed, see details"):app.t("查看结果","Show result")),systemImage:planner.selected==job.id ? "chevron.down":"chevron.right")
-                                }.buttonStyle(.borderless)
-                                if planner.selected==job.id {
-                                    Text(.init(job.result ?? app.t("任务被中断或执行失败，请检查登录并重新安排。","Run interrupted or failed. Check sign-in and reschedule."))).textSelection(.enabled)
-                                }
-                            }
-                        }.padding(14).printSurface(Aizuri.field).id(job.id)
-                    }
-                    if planner.jobs.isEmpty {
-                        ContentUnavailableView(app.t("还没有定时任务","No scheduled tasks"),systemImage:"clock",description:Text(app.t("选择上方建议或直接新建任务。","Choose a suggestion or create a schedule.")))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(planner.jobs) { job in row(job).id(job.id) }
+                        if planner.jobs.isEmpty {
+                            ContentUnavailableView(app.t("还没有定时任务", "No scheduled tasks"), systemImage: "clock",
+                                description: Text(app.t("选择上方建议或直接新建任务。", "Choose a suggestion or create a schedule.")))
+                        }
                     }
                 }
+                .onChange(of: selected, initial: true) { _, id in if let id { proxy.scrollTo(id) } }
             }
-        }.alert(app.t("删除定时任务和结果？","Delete schedule and result?"),isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing){ job in
-            Button(app.t("删除","Delete"),role:.destructive){_ = planner.commit(planner.jobs.filter{$0.id != job.id})}
-            Button(app.t("取消","Cancel"),role:.cancel){}
+        }.alert(app.t("删除定时任务和结果？", "Delete schedule and result?"),
+                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { job in
+            Button(app.t("删除", "Delete"), role: .destructive) {
+                guard !job.running, planner.jobs.contains(job) else { return }
+                _ = planner.commit(planner.jobs.filter { $0.id != job.id })
+            }
+            Button(app.t("取消", "Cancel"), role: .cancel) {}
         }
+    }
+
+    private func row(_ job: TodoSchedule) -> some View {
+        let active = selected == job.id
+        let hint = app.t("查看定时任务", "Inspect schedule")
+        let date = job.date.formatted(Date.FormatStyle().month().day().hour().minute().locale(app.locale))
+        return HStack(spacing: 8) {
+            Image(systemName: "clock.arrow.circlepath").foregroundStyle(Aizuri.accent).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 7) {
+                TodoLinkedTitle(title: job.prompt, connections: index.mentions(in: job.prompt)) {
+                    inspect(job, $0)
+                }.fontWeight(.medium).lineLimit(2)
+                    #if ODDOT_TODO_WINDOW_TEST
+                    .windowTarget("scheduleTitle")
+                    #endif
+                if let target = job.work {
+                    Label("Work · " + target.agent.title + " · " + target.folder.lastPathComponent, systemImage: "terminal")
+                        .font(.caption).foregroundStyle(Aizuri.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                Button { inspect(job, .timing) } label: {
+                    Label(job.frequency.title(app.english) + " · " + (job.enabled ? date : app.t("已停用", "Disabled")),
+                          systemImage: "calendar")
+                        .font(.caption.weight(.medium)).foregroundStyle(Aizuri.lake).padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(Aizuri.lake.opacity(0.10), in: .rect(cornerRadius: 5))
+                }.buttonStyle(.plain)
+                if let run = job.lastRun, !job.running {
+                    Button { inspect(job, .result) } label: {
+                        Label(run.formatted(Date.FormatStyle().month().day().hour().minute().locale(app.locale)) + " · "
+                              + (job.failed ? app.t("未完成，点击查看", "Run failed") : app.t("查看结果", "Show result")),
+                              systemImage: "doc.text")
+                            .font(.callout).foregroundStyle(job.failed ? Aizuri.warning : Aizuri.accent)
+                    }.buttonStyle(.plain)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if job.running {
+                ProgressView().controlSize(.small).accessibilityLabel(app.t("正在执行", "Running"))
+            } else {
+                ToolGlyph("pencil", app.t("编辑", "Edit")) {
+                    guard planner.jobs.contains(job) else { return }
+                    planner.draft = job
+                }
+                ToolGlyph("trash", app.t("删除", "Delete")) { removing = job }
+            }
+            Button { inspect(job, .overview) } label: {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(Aizuri.secondary).frame(width: 22, height: 32).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(hint).accessibilityLabel(hint + " · " + job.prompt)
+                #if ODDOT_TODO_WINDOW_TEST
+                .windowTarget("inspectSchedule")
+                #endif
+        }.padding(12)
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture { inspect(job, .overview) } }
+            .printSurface(active ? Aizuri.selected : Aizuri.field, focused: active)
+            .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

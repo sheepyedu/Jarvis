@@ -54,6 +54,11 @@ import UserNotifications
             return cal.date(byAdding: .day, value: offset, to: d)!
         }
         var now = time(10)
+        OrbitChecks.checkRibbon()
+        OrbitChecks.checkTargets()
+        checkPeopleProjects()
+        try linkedContext(in: folder.appendingPathComponent("linked-context"), at: now)
+        try workDraft(in: folder.appendingPathComponent("todo-work"))
         try taskLinks(in: folder.appendingPathComponent("task-links"), at: now)
         let project = MemoryRecord(title: "桌面体验升级", body: "整理功能，完成体验评审和验收。", category: .projects, state: 1)
         func task(_ title: String, _ domain: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
@@ -434,6 +439,87 @@ import UserNotifications
 
 // Task link checks use separate stores so each restart reads the actual synchronized files.
 extension OrganizationChecks {
+    static func linkedContext(in folder: URL, at now: Date) throws {
+        let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let person = MemoryRecord(title: "Dana", body: "Private notes", category: .people)
+        let first = MemoryRecord(title: "Exhibition", body: "", category: .projects)
+        let second = MemoryRecord(title: "Book", body: "", category: .projects, links: [person.id])
+        let task = MemoryRecord(title: "Review the proof", body: "Other notes", category: .tasks,
+                                links: [first.id, person.id], importance: 2, deadline: now)
+        let rows = [first, second, person, task]
+        let raw = JournalTodo(text: "Dana 明天看 Exhibition，订好 Bookcase。")
+        let plain = TodoInspectionIndex(desk: app.desk, records: rows).inspect(raw)
+        try check(plain.mentions.map(\.id) == [.record(person.id), .record(first.id)] &&
+                  !plain.hasLinks && plain.workText(english: true, options: TodoWorkOptions(links: true), at: now) ==
+                    plain.workText(english: true, options: TodoWorkOptions(), at: now),
+                  "local name highlights respect word boundaries and never add guessed links to Work")
+        var duplicate = person
+        duplicate.id = UUID()
+        var archived = first
+        archived.frozenAt = now
+        let ambiguous = TodoInspectionIndex(desk: app.desk, records: [person, duplicate, archived]).inspect(raw)
+        try check(ambiguous.mentions.isEmpty, "skip ambiguous names and frozen records")
+        let index = PeopleProjectIndex(rows, query: "", english: true)
+        let comparison = index.comparison([first.id, second.id])
+        try check(comparison.regions[[0, 1]]?.map(\.id) == [person.id],
+                  "person shared through direct and task links")
+        let group = UUID()
+        let item = JournalTodo(text: task.title, due: now, actionGroup: group)
+        let sibling = JournalTodo(text: "Proof", actionGroup: group)
+        let done = JournalTodo(text: "Review the previous proof", finished: now, actionGroup: group)
+        app.desk.todos = [item, sibling, done]
+        app.desk.taskPairs = [TaskPair(task, todo: item.id, fromTodo: true)]
+        app.inspectTodo(sibling.id)
+        try check(app.todoInspectionID == item.id && app.editTodo == nil && app.mode == .tasks,
+                  "a grouped search result opens the visible action in the correct list")
+        let action = TaskSync.visible(rows, app.desk, at: now, finished: false)[0]
+        let inspection = TodoInspectionIndex(desk: app.desk, records: rows).inspect(action)
+        let options = TodoWorkOptions(links: true)
+        let text = inspection.workText(english: true, options: options, at: now) ?? ""
+        try check(text.contains(person.title) && text.contains(first.title) && !text.contains(second.title) &&
+                  !text.contains(person.body) && !text.contains(task.body),
+                  "the Work draft includes only the selected task's direct context")
+        var hidden = task
+        hidden.isPrivate = true
+        let updated = [first, second, person, hidden]
+        try check(PeopleProjectIndex(updated, query: "", english: true)
+                    .comparison([first.id, second.id]).regions[[0, 1]] == nil &&
+                  !TodoInspection.validates(text, item: action, desk: app.desk, records: updated,
+                                            english: true, options: options, at: now),
+                  "a privacy change removes the project intersection and invalidates an open preview")
+    }
+
+    static func workDraft(in folder: URL) throws {
+        let app = OddotStore(dataFolder: folder.appendingPathComponent("desktop"))
+        let tabs = WorkTabs.shared
+        let original = (tabs.other, tabs.selected)
+        defer { tabs.other = original.0; tabs.selected = original.1 }
+        let existing = WorkSession()
+        existing.surface = .cli
+        existing.toolsEnabled = false
+        existing.draft = "Old text"
+        let attachment = folder.appendingPathComponent("unrelated.txt")
+        existing.attach([attachment])
+        tabs.other = [existing]
+        tabs.selected = existing.tab
+        app.workDraft = "Main draft"
+        let preview = "Check the print run\nDue Friday · City Fragments"
+        try check(!app.stageTodoInWork("  \n") && tabs.current === existing && app.section == .oddot,
+                  "empty Work preview leaves the active tab alone")
+        try check(app.stageTodoInWork(preview) && app.section == .work, "open reviewed to-do in Work")
+        let draft = tabs.current
+        try check(draft !== existing && draft !== WorkSession.shared && draft.draft == preview &&
+                  draft.surface == .chat && draft.folder == app.projectRoot && draft.remoteServerID == nil &&
+                  draft.memoryScope.mode == .off && !draft.toolsEnabled && draft.files.isEmpty &&
+                  draft.lines.isEmpty && draft.links.isEmpty && !draft.active && draft.launches.isEmpty &&
+                  existing.draft == "Old text" && existing.files == [attachment] && app.workDraft == "Main draft",
+                  "exact unsent local preview, no inherited attachments, history, peers or memory")
+        app.section = .oddot
+        while tabs.other.count < 24 { tabs.other.append(WorkSession()) }
+        try check(!app.stageTodoInWork(preview) && tabs.other.count == 24 && tabs.current === draft &&
+                  app.section == .oddot && app.notify != nil, "tab limit keeps the preview and all drafts intact")
+    }
+
     static func taskLinks(in folder: URL, at now: Date) throws {
         func stores(_ name: String) -> (OddotStore, MemoryStore) {
             let root = folder.appendingPathComponent(name)

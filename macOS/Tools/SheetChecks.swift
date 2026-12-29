@@ -297,8 +297,9 @@ import SwiftUI
         newer.text = "Updated"
         precondition(state.persist(newer))
         state.finishSearch()
-        precondition(state.editTodo?.text == newer.text && state.searchDestination == nil)
-        state.editTodo = nil
+        precondition(state.desk.todos.first(where: { $0.id == state.todoInspectionID })?.text == newer.text &&
+                     state.searchDestination == nil && state.editTodo == nil && state.mode == .tasks)
+        state.todoInspectionID = nil
         state.searchDestination = .sidebar
         state.finishSearch()
         precondition(state.editSidebar && state.searchDestination == nil)

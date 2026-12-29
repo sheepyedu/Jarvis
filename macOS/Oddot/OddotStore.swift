@@ -339,19 +339,32 @@ struct PersonalDesk: Codable {
     // A new sheet can only be presented after search has finished dismissing.
     enum SearchDestination { case sidebar, todo(UUID) }
     var searchDestination: SearchDestination?
+    @Published var todoInspectionID: UUID?
+    func inspectTodo(_ id: UUID) {
+        guard let item = desk.todos.first(where: { $0.id == id }) else {
+            flash(t("待办已移除", "This to-do has been removed."))
+            return
+        }
+        // Search and Dreaming reference individual records. The desk may
+        // combine several of them into a single visible action.
+        let target: UUID
+        if let group = item.actionGroup {
+            let siblings = desk.todos.filter { $0.actionGroup == group && ($0.finished == nil) == (item.finished == nil) }
+            target = TaskSync.actionRows(siblings).first?.id ?? id
+        } else {
+            target = id
+        }
+        section = .oddot
+        mode = .tasks
+        todoInspectionID = target
+    }
+
     func finishSearch() {
         defer { searchDestination = nil }
         guard !showSearch, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
         switch searchDestination {
         case .sidebar: editSidebar = true
-        case .todo(let id):
-            guard let latest = desk.todos.first(where: { $0.id == id }) else {
-                flash(t("待办已移除", "This to-do has been removed."))
-                return
-            }
-            section = .oddot
-            mode = .tasks
-            editTodo = latest
+        case .todo(let id): inspectTodo(id)
         case nil: break
         }
     }
@@ -682,6 +695,28 @@ struct PersonalDesk: Codable {
             workDraft = text
             section = .work
         }
+    }
+    /// A reviewed to-do must never pick up a prior transcript, attachments or
+    /// a remote destination. Prepare the whole draft before revealing its tab.
+    @discardableResult func stageTodoInWork(_ text: String) -> Bool {
+        let tabs = WorkTabs.shared
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard tabs.other.count < 24 else {
+            flash(t("请先关闭一个 Work 标签，再打开待办草稿。", "Close a Work tab before opening the to-do draft."))
+            return false
+        }
+        let source = tabs.current
+        let destination = WorkSession(defaults: source.defaults)
+        destination.memoryApp = self
+        destination.agent = source.agent
+        destination.toolsEnabled = source.toolsEnabled
+        destination.folder = projectRoot
+        destination.changeMemory(.init(mode: .off))
+        destination.draft = text
+        tabs.other.append(destination)
+        tabs.selected = destination.tab
+        section = .work
+        return true
     }
     private var parkedDraft: PendingInput?
     func parkLandingDraft() {
