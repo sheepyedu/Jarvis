@@ -1,64 +1,145 @@
-"""Bounded previews and a content-only near-duplicate index. Never hide member IDs."""
+"""Format-neutral previews and content addressing. No durable copy or index."""
 
-import json
+import heapq
+import math
 import re
 import zlib
-from collections import defaultdict
+from collections import Counter
 from pathlib import Path
 
-from .store import pack
+import numpy as np
+
+from .store import pack, require
 
 
-def preview(text, ext):
-    if ext == "jsonl":
-        # One example per record shape. Keep rare shapes visible in repetitive logs.
-        examples = {}
-        for line in text.splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
+def shifts(text):
+    """Excess character surprisal in a short window relative to its local context."""
+    if len(text) < 256:
+        return []
+    chars = np.frombuffer(text.encode("utf-32le"), dtype="<u4")
+    counts = np.bincount(chars)
+    weights = -np.log2(counts.clip(1))
+    prefix = np.empty(len(chars) + 1)
+    prefix[0] = 0
+    np.cumsum(weights[chars], out=prefix[1:])
+    centers = np.arange(64, len(text) - 63, 64)
+
+    def average(radius):
+        lo = np.maximum(centers - radius, 0)
+        hi = np.minimum(centers + radius, len(text))
+        return (prefix[hi] - prefix[lo]) / (hi - lo)
+
+    contrast = average(64) - average(8192)
+    top = np.argpartition(-contrast, min(127, len(contrast) - 1))[:128]
+    peaks = []
+    for i in top[np.argsort(-contrast[top])]:
+        if contrast[i] <= 0:
+            break
+        c = int(centers[i])
+        if all(abs(c - pos) >= 1024 for _, pos in peaks):
+            peaks.append((float(contrast[i]), c))
+            if len(peaks) == 8:
                 break
-            if isinstance(row, dict):
-                examples.setdefault(tuple(row), list(row.values()))
-        if examples:
-            text = " | ".join(
-                " ".join(str(x) for x in row)[:72]
-                for row in list(examples.values())[:4]
-            )
-            return text
-    return " ".join(text[:512].split())[:64]
+    return peaks
 
 
-def catalogue(store):
-    index = defaultdict(set)
-    signatures = {}
-    rows = []
-    for row in store.db.execute(
-        "SELECT id,title,length(body),CASE WHEN title LIKE '%.jsonl' THEN body ELSE substr(body,1,1200) END FROM docs WHERE NOT suspended ORDER BY id"
-    ):
-        n, title, length, body = row
-        ext = Path(title).suffix.lower().lstrip(".")
-        sample = re.sub(r"[\W_\d]+", "", body[:800].casefold())
-        grams = {zlib.crc32(sample[i : i + 5].encode()) for i in range(len(sample) - 4)}
-        keys = sorted(grams)[:12]
-        previous = set().union(*(index[g] for g in keys))
-        match = next(
-            (
-                k
-                for k in sorted(previous)
-                if len(grams & signatures[k])
-                >= 0.68 * min(len(grams), len(signatures[k]))
-            ),
-            None,
+def documents(db):
+    return db.execute("SELECT id,title,body FROM readable ORDER BY id")
+
+
+def catalogue(store, sources, limit, *, contrast=True):
+    """Space for ordinary previews and disjoint candidate intervals. No length sort."""
+    heads, peaks, lengths = [], [], {}
+    width = max(12, min(90, int(0.76 * limit / max(len(sources), 1)) - 15))
+    for n, title, text in documents(store.db):
+        if n not in sources or not text:
+            continue
+        lengths[n] = len(text)
+        ext = Path(title).suffix[1:9].lower()
+        heads.append((n, 0, ext, " ".join(text[:512].split())[:width]))
+        if contrast:
+            for strength, pos in shifts(text):
+                sample = " ".join(text[max(0, pos - 85) : pos + 105].split())
+                peaks.append((strength, n, pos, ext, sample))
+    # Stratify by content when even minimal previews would exhaust the budget.
+    head_space = int(0.77 * limit)
+    rows, lookup = [], {}
+    used = 2
+
+    def add(n, pos, ext, sample, stop):
+        nonlocal used
+        idx = len(lookup) + 1
+        row = [idx, ext, sample]
+        cost = len(pack(row)) + 1
+        if used + cost > stop:
+            return False
+        used += cost
+        rows.append(row)
+        lookup[idx] = (n, pos)
+        return True
+
+    if sum(len(x[3]) + 17 for x in heads) > head_space:
+        heads.sort(key=lambda x: zlib.crc32(pack(x).encode()))
+    for item in heads:
+        if not add(*item, head_space):
+            break
+    head_count = len(rows)
+    seen = set()
+    for strength, n, pos, ext, sample in sorted(peaks, reverse=True):
+        if sample in seen:
+            continue
+        if not add(n, pos, ext, sample, limit):
+            break
+        seen.add(sample)
+    return rows, lookup, lengths, head_count
+
+
+def search(store, phrases, count=12):
+    """Score all matching blocks, including later matches within the same file."""
+    words = list(
+        dict.fromkeys(
+            x.strip()
+            for x in phrases
+            if isinstance(x, str) and 2 <= len(x.strip()) <= 100
         )
-        if match is not None:
-            rows[match][3].append(n)
-        else:
-            for g in keys:
-                index[g].add(len(rows))
-            signatures[len(rows)] = grams
-            rows.append([n, ext, preview(body, ext), [], length])
-    return rows
+    )
+    if not words:
+        return []
+    totals = Counter()
+    blocks = []
+    for n, _, text in documents(store.db):
+        local = {}
+        for word in words:
+            start = 0
+            while (pos := text.find(word, start)) != -1:
+                k = pos // 640
+                row = local.setdefault(k, [pos, set()])
+                row[1].add(word)
+                totals[word] += 1
+                start = (k + 1) * 640
+        for pos, found in local.values():
+            blocks.append(
+                (n, pos, found, zlib.crc32(text[max(0, pos - 50) : pos + 150].encode()))
+            )
+
+    def rank(row):
+        return (
+            sum(
+                math.log1p(len(blocks) / totals[w]) * math.log1p(len(w)) for w in row[2]
+            ),
+            row[3],
+        )
+
+    best = []
+    seen = set()
+    for n, pos, _, checksum in heapq.nlargest(count * 10, blocks, key=rank):
+        if checksum in seen:
+            continue
+        seen.add(checksum)
+        best.append((n, pos))
+        if len(best) == count:
+            break
+    return best
 
 
 def terms(text):
@@ -75,12 +156,16 @@ def fit(memory, question, limit):
     if len(pack(memory)) <= limit:
         return memory
     q = terms(question)
+    fixed = [m for m in memory if m.get("kind")]
+    require(len(pack(fixed)) <= limit)
 
-    def relevance(item):
-        return len(q & terms(item["text"])) + 2 * len(q & terms(item["title"]))
+    def score(m):
+        return len(q & terms(m["text"])) + 2 * len(q & terms(m["title"]))
 
-    rows = []
-    for row in sorted(memory, key=relevance, reverse=True):
-        if len(pack([*rows, row])) <= limit:
-            rows.append(row)
-    return rows
+    for row in sorted(
+        (m for m in memory if not m.get("kind")), key=score, reverse=True
+    ):
+        if len(pack([*fixed, row])) <= limit:
+            fixed.append(row)
+    keep = {m["id"] for m in fixed}
+    return [m for m in memory if m["id"] in keep]

@@ -15,10 +15,13 @@ PROMPTS = ()
 
 class Ark:
     def fork(self, events):
-        return Ark(events, self.enabled)
+        return Ark(events, self.enabled, self.hybrid)
 
-    def __init__(self, events, enabled):
+    def __init__(self, events, enabled, hybrid=False):
         self.events, self.enabled = events, enabled
+        self.hybrid = hybrid
+        self.meter = None
+        self.guard = None
         require(
             os.getenv("ARK_MODEL", MODEL) == MODEL
             and os.getenv("ARK_BASE_URL", BASE).rstrip("/") == BASE
@@ -29,24 +32,29 @@ class Ark:
             {"role": "system", "content": instructions},
             {"role": "user", "content": pack(data)},
         ]
-        budget = 16384 if role == "write" else 8192
+        enabled = self.enabled and not (self.hybrid and role == "plan")
+        budget = 16384 if role in ("write", "plan", "verify", "follow") else 8192
         count = 0
         async with httpx.AsyncClient(timeout=httpx.Timeout(240, connect=20)) as client:
             for _ in range(limit + 4):
                 request = {
                     "model": MODEL,
                     "temperature": 0,
-                    "thinking": {"type": "enabled" if self.enabled else "disabled"},
+                    "thinking": {"type": "enabled" if enabled else "disabled"},
                     "messages": messages,
                     "max_tokens": budget,
                 }
-                if self.enabled:
-                    request["reasoning_effort"] = "high"
+                if enabled:
+                    request["reasoning_effort"] = "low" if role == "plan" else "high"
                 if count < limit and schemas:
                     request["tools"] = [
                         {"type": "function", "function": s} for s in schemas
                     ]
                 for attempt in range(5):
+                    if self.guard:
+                        self.guard()
+                    if self.meter:
+                        self.meter.debit(role, pack(request))
                     try:
                         response = await client.post(
                             BASE + "/v3/chat/completions",
@@ -75,6 +83,8 @@ class Ark:
                 message = choice["message"]
                 event = {
                     "role": role,
+                    "thinking": enabled,
+                    "effort": request.get("reasoning_effort"),
                     "uncached": u["prompt_tokens"] - cache,
                     "cached": cache,
                     "output": u["completion_tokens"],
@@ -95,7 +105,7 @@ class Ark:
                     continue
                 if finish == "stop" and not message.get("tool_calls"):
                     answer = message.get("content") or ""
-                    if answer.strip() and "DSML" not in answer:
+                    if answer.strip() and "<｜DSML｜" not in answer:
                         return answer
                     break
                 if finish != "tool_calls" or "tools" not in request:

@@ -26,8 +26,26 @@ CREATE TABLE authority(scope TEXT, uuid TEXT, epoch INTEGER);
 CREATE TABLE docs(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, suspended INTEGER DEFAULT 0);
 CREATE TABLE memory(id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT, version INTEGER,
  title TEXT, body TEXT, spans TEXT, dependencies TEXT, UNIQUE(slot,version));
-CREATE TABLE pointers(kind TEXT, slot TEXT, title TEXT, source INTEGER, PRIMARY KEY(kind,slot));
+CREATE TABLE pointers(kind TEXT, slot TEXT, title TEXT, source INTEGER, deps TEXT, PRIMARY KEY(kind,slot));
+CREATE TABLE repair(source INTEGER PRIMARY KEY);
+CREATE TABLE retired(source INTEGER PRIMARY KEY);
+CREATE TABLE replaced(old INTEGER PRIMARY KEY, newer INTEGER);
+CREATE VIEW readable AS SELECT * FROM docs d WHERE NOT d.suspended
+    AND d.id NOT IN retired
+    AND NOT EXISTS (SELECT 1 FROM pointers t JOIN pointers p ON p.slot=t.slot
+                    WHERE p.kind='directive' AND t.kind='task'
+                    AND t.source=d.id AND p.source IS NOT t.source);
 """
+
+
+class Context(dict):
+    """Stable entry keys. Retain explicit pointer lookup by host slot for v2 clients."""
+
+    def __missing__(self, slot):
+        for item in self.values():
+            if item.get("kind") and item["title"] == slot:
+                return item
+        raise KeyError(slot)
 
 
 class Store:
@@ -82,7 +100,18 @@ class Store:
 
     def import_all(self, docs):
         with self.transaction(advance=True) as db:
-            db.executemany("INSERT INTO docs(id,title,body) VALUES(?,?,?)", docs)
+            start = db.execute(
+                "SELECT seq FROM sqlite_sequence WHERE name='docs'"
+            ).fetchone()
+            floor = start[0] if start else 0
+            ids = set()
+            for n, title, text in docs:
+                require(type(n) is int and n > floor and n not in ids)
+                db.execute(
+                    "INSERT INTO docs(id,title,body) VALUES(?,?,?)", (n, title, text)
+                )
+                ids.add(n)
+            return ids
 
     def add(self, title, text):
         with self.transaction() as db:
@@ -93,7 +122,8 @@ class Store:
     def available(self, ids):
         return all(
             self.db.execute(
-                "SELECT 1 FROM docs WHERE id=? AND NOT suspended", (i,)
+                "SELECT 1 FROM readable WHERE id=?",
+                (i,),
             ).fetchone()
             for i in ids
         )
@@ -108,8 +138,18 @@ class Store:
             )
 
     def revoke(self, n):
+        require(type(n) is int and n > 0)
         with self.transaction(advance=True) as db:
             require(db.execute("DELETE FROM docs WHERE id=?", (n,)).rowcount == 1)
+            db.execute("DELETE FROM retired WHERE source=?", (n,))
+            db.execute("DELETE FROM repair WHERE source=?", (n,))
+            db.execute(
+                """INSERT OR IGNORE INTO repair
+                SELECT DISTINCT j.value FROM memory m, json_each(m.dependencies) j
+                JOIN docs d ON d.id=j.value
+                WHERE EXISTS(SELECT 1 FROM json_each(m.dependencies) WHERE value=?)""",
+                (n,),
+            )
             # Every version, including indirect exposures and never-reopened rows.
             db.execute(
                 """UPDATE memory SET title=NULL,body=NULL,spans=NULL,dependencies=NULL
@@ -117,7 +157,9 @@ class Store:
                 (n,),
             )
             db.execute(
-                "UPDATE pointers SET source=NULL,title=NULL WHERE source=?", (n,)
+                """UPDATE pointers SET source=NULL,title=NULL,deps=NULL
+                  WHERE source=? OR EXISTS(SELECT 1 FROM json_each(pointers.deps) WHERE value=?)""",
+                (n, n),
             )
 
     def history(self, slot):
@@ -131,47 +173,76 @@ class Store:
 
     def direct(self, slot, n):
         with self.transaction(advance=True) as db:
-            require(n is None or self.available([n]))
+            if n is not None:
+                require(type(n) is int)
+                db.execute("DELETE FROM retired WHERE source=?", (n,))
+                require(
+                    db.execute(
+                        "SELECT 1 FROM docs WHERE id=? AND NOT suspended", (n,)
+                    ).fetchone()
+                )
             db.execute(
-                "INSERT OR REPLACE INTO pointers VALUES('directive',?,?,?)",
-                (key(slot), slot, n),
+                """INSERT OR IGNORE INTO retired
+                SELECT source FROM pointers WHERE kind='directive' AND slot=?
+                AND source IS NOT NULL AND source IS NOT ?""",
+                (key(slot), n),
             )
+            db.execute(
+                "INSERT OR REPLACE INTO pointers VALUES('directive',?,?,?,?)",
+                (key(slot), slot if n else None, n, pack([n] if n else [])),
+            )
+
+    def supersede(self, old, newer):
+        with self.transaction(advance=True) as db:
+            live = {x["id"] for x in self.active()}
+            for previous, current in zip(old, newer, strict=True):
+                require(previous in live and current in live and current not in old)
+                db.execute("INSERT INTO replaced VALUES(?,?)", (previous, current))
 
     def active(self):
         return list(
             self.db.execute("""SELECT * FROM memory WHERE id IN
-          (SELECT max(id) FROM memory GROUP BY slot) AND body IS NOT NULL ORDER BY id""")
+          (SELECT max(id) FROM memory GROUP BY slot) AND body IS NOT NULL
+          AND id NOT IN (SELECT old FROM replaced) ORDER BY id""")
         )
 
     def context(self):
         stamp = self.snapshot()
         reserved = set()
-        result = {}
+        result = Context()
         # A withdrawn or temporarily inaccessible directive reserves its key.
         for row in self.db.execute("""SELECT p.*,d.body,d.suspended FROM pointers p LEFT JOIN docs d
            ON d.id=p.source ORDER BY p.kind"""):
             if row["slot"] in reserved:
                 continue
             reserved.add(row["slot"])
-            if row["body"] is not None and not row["suspended"]:
-                result[row["title"]] = {
-                    "id": self.handle(stamp, row["slot"], row["source"]),
+            if (
+                row["body"] is not None
+                and not row["suspended"]
+                and self.available(json.loads(row["deps"]))
+            ):
+                token = self.handle(stamp, row["slot"], row["source"])
+                result[token] = {
+                    "id": token,
+                    "kind": row["kind"],
+                    "title": row["title"],
                     "text": row["body"],
+                    "spans": [[row["source"], 0, len(row["body"])]],
                 }
         view = self.view(stamp)
         for entry in self.active():
-            if entry["slot"] not in reserved and (item := view.visible(entry)):
-                result.setdefault(entry["title"], item)
+            if entry["slot"] not in reserved and (item := view.visible(entry["id"])):
+                result[item["id"]] = item
         require(stamp == self.snapshot())
         return result
 
     @staticmethod
     def handle(stamp, slot, n):
-        return hashlib.sha256(pack([stamp, slot, n]).encode()).hexdigest()
+        return "M@" + hashlib.sha256(pack([stamp, slot, n]).encode()).hexdigest()[:20]
 
     def expand(self, handle):
         for item in self.context().values():
-            if len(handle) == 64 and item["id"] == handle:
+            if item.get("kind") and item["id"] == handle:
                 return item["text"]
         raise PermissionError("Expired handle")
 
@@ -187,7 +258,7 @@ class View:
 
     def fetch(self, n, start=0, stop=None):
         self.check()
-        require(type(n) is int and type(start) is int)
+        require(type(n) is int and type(start) is int and self.store.available([n]))
         row = self.store.db.execute(
             "SELECT body FROM docs WHERE id=? AND NOT suspended", (n,)
         ).fetchone()
@@ -202,8 +273,15 @@ class View:
         self.receipts[token] = spans
         return {"id": token, "text": text[start:stop], "spans": spans}
 
-    def visible(self, row):
+    def visible(self, number):
         self.check()
+        require(type(number) is int)
+        row = self.store.db.execute(
+            """SELECT * FROM memory m WHERE id=?
+            AND id NOT IN (SELECT old FROM replaced)
+            AND NOT EXISTS(SELECT 1 FROM memory newer WHERE newer.slot=m.slot AND newer.version>m.version)""",
+            (number,),
+        ).fetchone()
         if not row or row["body"] is None:
             return None
         mask = self.store.db.execute(
@@ -224,12 +302,11 @@ class View:
         return {"id": token, "title": row["title"], "text": row["body"], "spans": spans}
 
     def memory(self, slot):
-        return self.visible(
-            self.store.db.execute(
-                "SELECT * FROM memory WHERE slot=? ORDER BY version DESC LIMIT 1",
-                (key(slot),),
-            ).fetchone()
-        )
+        self.check()
+        n = self.store.db.execute(
+            "SELECT max(id) FROM memory WHERE slot=?", (key(slot),)
+        ).fetchone()[0]
+        return self.visible(n) if n else None
 
     def publish(self, slot, expected, text, receipts, *, title=None):
         require(
@@ -258,12 +335,32 @@ class View:
             )
         return expected + 1
 
+    def commit_batch(self, namespace, rows):
+        with self.store.transaction(self.stamp) as db:
+            require(self.store.available(self.exposed))
+            for j, row in enumerate(rows):
+                refs = [
+                    s for k in dict.fromkeys(row["sources"]) for s in self.receipts[k]
+                ]
+                require(row["title"].strip() and row["text"].strip() and refs)
+                db.execute(
+                    """INSERT INTO memory(slot,version,title,body,spans,dependencies)
+                       VALUES(?,1,?,?,?,?)""",
+                    (
+                        key(f"{namespace}/{j}"),
+                        row["title"],
+                        row["text"],
+                        pack(refs),
+                        pack(sorted(self.exposed)),
+                    ),
+                )
+
     def working(self, slot, n):
         with self.store.transaction(self.stamp) as db:
-            require(self.store.available([n]))
+            require(type(n) is int and self.store.available([n]))
             db.execute(
-                "INSERT OR REPLACE INTO pointers VALUES('task',?,?,?)",
-                (key(slot), slot, n),
+                "INSERT OR REPLACE INTO pointers VALUES('task',?,?,?,?)",
+                (key(slot), slot, n, pack(sorted(self.exposed | {n}))),
             )
 
     def replace_tasks(self, ids):
@@ -273,5 +370,6 @@ class View:
             for n in ids:
                 slot = "event/" + str(n)
                 db.execute(
-                    "INSERT INTO pointers VALUES('task',?,?,?)", (key(slot), slot, n)
+                    "INSERT INTO pointers VALUES('task',?,?,?,?)",
+                    (key(slot), slot, n, pack([n])),
                 )

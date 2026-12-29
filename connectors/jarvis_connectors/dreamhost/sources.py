@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-
 MAX_FILE = 25 * 1024**2
 MAX_TEXT = 25_000_000
 CHUNK = 1600

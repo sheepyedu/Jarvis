@@ -161,6 +161,13 @@ async def assess(root):
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:] == ["calibrate"]:
+        from calibrate import run
+
+        asyncio.run(run())
+        raise SystemExit
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["plan", "replay", "judge"])
     opts = parser.parse_args()
