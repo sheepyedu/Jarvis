@@ -97,6 +97,16 @@ import Foundation
                 DreamTransaction.interruptAfterFile = nil
                 let manifest = try Data(contentsOf: journal)
                 precondition(!String(decoding: manifest, as: UTF8.self).contains("Private synthetic text"))
+                var fields = try JSONSerialization.jsonObject(with: manifest) as! [String: Any]
+                precondition(fields["version"] as? Int == 1)
+                if i == 0 {
+                    // Never recover only part of a full Dreaming transaction.
+                    fields["version"] = 2
+                    for key in ["before", "after"] { fields[key] = Array((fields[key] as! [Any]).prefix(2)) }
+                    try JSONSerialization.data(withJSONObject: fields).write(to: journal, options: .atomic)
+                    try reject(.damaged) { try DreamTransaction.recover(home: liveHome) }
+                    try manifest.write(to: journal, options: .atomic)
+                }
                 let permissions = try fm.attributesOfItem(atPath: journal.path)
                 precondition(permissions[.posixPermissions] as? Int == 0o600)
                 do {
@@ -131,6 +141,9 @@ import Foundation
                 precondition(restored.feedback.count == count && restored.feedback["next"] == "applied")
                 precondition(!fm.fileExists(atPath: journal.path))
             }
+            try taskMirrors(base.appendingPathComponent("mirrors"))
+            for i in 0...1 { try interruptedTasks(base.appendingPathComponent("tasks-\(i)"), after: i) }
+            print("PASS task transactions, history isolation, private mirrors, interrupted sync and batch recovery")
         #endif
         try Data("broken".utf8).write(to: intent, options: .atomic)
         do {
@@ -141,4 +154,133 @@ import Foundation
         print(
             "PASS: Dreaming transaction, shadow rollback, conflict preservation, crash recovery, restart and scope.")
     }
+
+    #if ODDOT_MEMORY_TEST
+        private static func reject(_ reason: DreamTransaction.Failure, _ work: () throws -> Void) throws {
+            do {
+                try work()
+                preconditionFailure("Expected transaction failure: \(reason)")
+            } catch let failure as DreamTransaction.Failure where failure == reason {}
+        }
+
+        private static func taskMirrors(_ base: URL) throws {
+            let now = Date(timeIntervalSince1970: 1_700_000_000)
+            let app = OddotStore(dataFolder: base.appendingPathComponent("desktop"))
+            let library = MemoryStore(folder: base.appendingPathComponent("memory"))
+            app.assistantLibrary = library
+            app.homeAccess = .selected
+            let todo = JournalTodo(text: "Public", created: now)
+            precondition(app.persist(todo))
+            try DreamTransaction.syncTasks(app: app, library: library, at: now)
+            let file = DreamHistory.file(app.home)
+            // First sync still initializes a valid ledger when none exists.
+            let bytes = try Data(contentsOf: file)
+            let version = DreamHistory.FileVersion(file)
+            let hidden = MemoryRecord(title: "Local only", body: "", category: .tasks, isPrivate: true, importance: 2)
+            precondition(library.save(hidden))
+            for done in [true, false] {
+                for id in [todo.id, hidden.id] {
+                    var item = TaskSync.visible(library.records, app.desk, at: now, finished: !done).first { $0.id == id }!
+                    item.finished = done ? now : nil
+                    precondition(app.persist(item))
+                    app.syncTasks(at: now)
+                    precondition(library.allRecords.contains { $0.id == id && ($0.state == 4) == done })
+                    precondition(app.desk.todos.map(\.id) == [todo.id] && app.desk.taskPairs?.first?.done == done)
+                    precondition(library.matchesSavedLibrary() && AssistantEdits.matchesSavedDesk(app))
+                }
+            }
+            let unchanged = try Data(contentsOf: file)
+            precondition(unchanged == bytes && version != nil && DreamHistory.FileVersion(file) == version)
+
+            // Recovery of an old private mirror genuinely depends on graph
+            // receipts. A broken ledger must not mark that repair complete.
+            app.desk.taskPrivacyRepair = nil
+            try Data("broken".utf8).write(to: file, options: .atomic)
+            try reject(.damaged) { try DreamTransaction.syncTasks(app: app, library: library, at: now) }
+            precondition(app.desk.taskPrivacyRepair == nil && app.desk.todos.count == 1)
+            var prior = TaskSync.mirror(todo, id: todo.id)
+            prior.isPrivate = true
+            var history = DreamHistory()
+            history.entries = [DreamEntry(stage: .daily, start: now.addingTimeInterval(-3600), end: now,
+                mergedIDs: [todo.id.uuidString], graphBackup: DreamGraphBackup(before: [prior], after: []))]
+            try history.save(app.home)
+            try DreamTransaction.syncTasks(app: app, library: library, at: now)
+            precondition(app.desk.taskPrivacyRepair == 1 && app.desk.todos.isEmpty)
+            precondition(library.allRecords.contains { $0.id == todo.id && $0.isPrivate })
+        }
+
+        private static func interruptedTasks(_ base: URL, after index: Int) throws {
+            let now = Date(timeIntervalSince1970: 1_700_000_000)
+            let fm = FileManager.default
+            let home = base.appendingPathComponent("desktop")
+            let folder = base.appendingPathComponent("memory")
+            let app = OddotStore(dataFolder: home)
+            let library = MemoryStore(folder: folder)
+            let file = DreamHistory.file(home)
+            let journal = file.deletingLastPathComponent().appendingPathComponent("transaction-v1.json")
+            var history = DreamHistory()
+            history.feedback["other"] = "preserve"
+            try history.save(home)
+            let bytes = try Data(contentsOf: file)
+            let version = DreamHistory.FileVersion(file)
+            for name in ["First", "Second"] {
+                var item = JournalTodo(text: name, created: now)
+                item.suggestCompletion(at: now, reason: "Done", evidence: [name], sources: ["oddot"])
+                precondition(app.persist(item))
+            }
+            let batch = index == 1
+            if batch { try DreamTransaction.syncTasks(app: app, library: library, at: now) }
+            let selection = ArchiveSuggestion.pending(library.records, app.desk)
+            precondition(selection.count == 2)
+            DreamTransaction.interruptAfterFile = index
+            defer { DreamTransaction.interruptAfterFile = nil }
+            try reject(.storage) {
+                if batch {
+                    try DreamTransaction.reviewArchive(selection, complete: true, app: app, library: library, at: now)
+                } else {
+                    try DreamTransaction.syncTasks(app: app, library: library, at: now)
+                }
+            }
+            DreamTransaction.interruptAfterFile = nil
+            let manifest = try Data(contentsOf: journal)
+            let fields = try JSONSerialization.jsonObject(with: manifest) as! [String: Any]
+            precondition(fields["version"] as? Int == 2 && (fields["before"] as? [Any])?.count == 2
+                && (fields["after"] as? [Any])?.count == 2)
+            let shadow = journal.deletingLastPathComponent().appendingPathComponent(".transaction-" + (fields["ticket"] as! String))
+            precondition(!fm.fileExists(atPath: shadow.appendingPathComponent("dreaming").path))
+            try reject(.pending) { try DreamHistory().save(home) }
+            try reject(.pending) { try DreamTransaction.commit(app: app, library: library) { _, _ in } }
+            try reject(.pending) { try DreamTransaction.reviewArchive(selection, complete: true, app: app, library: library) }
+            if !batch {
+                let desk = home.appendingPathComponent("desk-v1.json")
+                let saved = try Data(contentsOf: desk)
+                for patch: [String: Any] in [["version": 1], ["version": 3], ["before": []],
+                    ["after": [NSNull(), NSNull()]], ["after": [NSNull(), NSNull(), NSNull()]]] {
+                    let damaged = fields.merging(patch, uniquingKeysWith: { _, new in new })
+                    try JSONSerialization.data(withJSONObject: damaged).write(to: journal, options: .atomic)
+                    try reject(.damaged) { try DreamTransaction.recover(home: home) }
+                    precondition(DreamTransaction.hasPending(home: home))
+                }
+                try manifest.write(to: journal, options: .atomic)
+                var external = app.desk
+                external.notes["other"] = "independent edit"
+                let changed = try JSONEncoder().encode(external)
+                try changed.write(to: desk, options: .atomic)
+                try reject(.conflict) { try DreamTransaction.recover(home: home) }
+                let retained = try Data(contentsOf: desk)
+                precondition(retained == changed && DreamTransaction.hasPending(home: home))
+                try saved.write(to: desk, options: .atomic)
+            }
+            try DreamTransaction.recover(home: home)
+            try DreamTransaction.recover(home: home)
+            let reopened = OddotStore(dataFolder: home)
+            let restored = MemoryStore(folder: folder)
+            precondition(reopened.desk.todos.count == 2 && reopened.desk.taskPairs?.count == 2)
+            precondition(reopened.desk.todos.allSatisfy { ($0.finished != nil) == batch })
+            precondition(restored.records.count == 2 && restored.records.allSatisfy { ($0.state == 4) == batch })
+            let unchanged = try Data(contentsOf: file)
+            precondition(unchanged == bytes && DreamHistory.FileVersion(file) == version)
+            precondition(!DreamTransaction.hasPending(home: home) && !fm.fileExists(atPath: shadow.path))
+        }
+    #endif
 }

@@ -663,7 +663,7 @@ enum TaskSync {
         guard taskObserver != nil, !taskSyncPending, !syncingTasks else { return }
         taskSyncPending = true
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.taskSyncPending else { return }
             self.taskSyncPending = false
             self.syncTasks()
         }
@@ -672,7 +672,12 @@ enum TaskSync {
         guard !memoryReadOnly, let store = assistantLibrary, !syncingTasks, !store.error, !storageProblem else { return }
         syncingTasks = true
         defer { syncingTasks = false }
-        do { try DreamTransaction.syncTasks(app: self, library: store, at: now) } catch {
+        do {
+            try DreamTransaction.syncTasks(app: self, library: store, at: now)
+            // Saving a checkbox also enqueues an observer callback. This
+            // synchronous reconciliation already covered all pending edits.
+            taskSyncPending = false
+        } catch {
             flash(t("任务同步暂未完成，将自动重试", "Task sync pending. Will retry automatically."))
         }
     }

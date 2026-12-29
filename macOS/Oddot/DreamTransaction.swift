@@ -2,7 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// A synchronous main-actor transaction. Only these three fixed paths participate.
+/// A synchronous main-actor transaction over a fixed set of documents.
 /// The immutable intent is published after the staged files have reached disk.
 /// Recovery rolls forward and never invokes the model or repeats the edit body.
 @MainActor
@@ -11,12 +11,26 @@ enum DreamTransaction {
         case conflict, damaged, pending, busy, storage, unauthorized
     }
 
-    private static let files = ["memory/library-v1.json", "desktop/desk-v1.json", "dreaming/history-v1.json"]
+    // Keep one lock and one pending filename. An older build will see a
+    // pending v2 transaction and refuse to recover or write through it.
+    private enum Version: Int, Codable {
+        case dreaming = 1, tasks = 2
+        var files: [String] {
+            let pair = ["memory/library-v1.json", "desktop/desk-v1.json"]
+            return self == .dreaming ? pair + ["dreaming/history-v1.json"] : pair
+        }
+    }
     private struct Intent: Codable {
-        let version: Int
+        let version: Version
         let ticket: UUID
         let before: [String?]
         let after: [String?]
+
+        var valid: Bool {
+            let count = version.files.count
+            // The history (v1) or desk (v2) must exist after installation.
+            return before.count == count && after.count == count && after[count - 1] != nil
+        }
     }
 
     private struct Paths {
@@ -50,8 +64,7 @@ enum DreamTransaction {
         let paths = try Paths(home: home)
         try locked(paths) {
             guard let bytes = try read(paths.intent, limit: 4096) else { return }
-            guard bytes.count <= 4096, let intent = try? JSONDecoder().decode(Intent.self, from: bytes),
-                intent.version == 1, intent.before.count == files.count, intent.after.count == files.count
+            guard bytes.count <= 4096, let intent = try? JSONDecoder().decode(Intent.self, from: bytes), intent.valid
             else { throw Failure.damaged }
             try finish(paths, intent)
         }
@@ -61,7 +74,7 @@ enum DreamTransaction {
         app: OddotStore, library: MemoryStore,
         body: (OddotStore, MemoryStore) throws -> T
     ) throws -> T {
-        try commitLocal(app: app, library: library, requiresModelAccess: true, body: body)
+        try commitLocal(app: app, library: library, edit: .dreaming, body: body)
     }
 
     /// This local-only entry point exposes no edit closure or user-controlled file paths.
@@ -69,48 +82,55 @@ enum DreamTransaction {
         guard Set(app.desk.todos.map(\.id)).count == app.desk.todos.count else { throw Failure.damaged }
         var rows = library.allRecords
         var desk = app.desk
-        var migrate = false
-        if desk.taskPrivacyRepair == nil, !desk.todos.isEmpty,let history = try? DreamHistory.read(app.home) {
-            _ = TaskSync.recoverMirrorPrivacy(&rows,desk:desk,history:history)
-            desk.taskPrivacyRepair = 1
-            migrate = true
-        }
-        guard TaskSync.reconcile(&rows, &desk, at: now) || migrate else { return }
-        try commitLocal(app: app, library: library, requiresModelAccess: false) { shadow, store in
+        let migrate = desk.taskPrivacyRepair == nil && !desk.todos.isEmpty
+        guard migrate || TaskSync.reconcile(&rows, &desk, at: now) else { return }
+        // Only legacy mirrors can need evidence from history. Read that
+        // evidence from the locked, conflict-checked v1 snapshot.
+        let needsHistory = migrate && desk.taskPairs?.contains { $0.fromTodo && $0.task == $0.todo } == true
+        try commitLocal(app: app, library: library, edit: needsHistory ? .repairPrivacy : .tasks) { shadow, store in
+            if migrate {
+                if needsHistory {
+                    _ = TaskSync.recoverMirrorPrivacy(&rows, desk: desk, history: try DreamHistory.read(shadow.home))
+                }
+                desk.taskPrivacyRepair = 1
+                _ = TaskSync.reconcile(&rows, &desk, at: now)
+            }
             if rows != store.allRecords && !store.commitConsolidation(rows) { throw Failure.storage }
             shadow.desk = desk
-            if !FileManager.default.fileExists(atPath: DreamHistory.file(shadow.home).path) {
-                try DreamHistory().save(shadow.home)
-            }
         }
     }
 
     static func reviewArchive(_ entries: [ArchiveSuggestion], complete: Bool,
                               app: OddotStore, library: MemoryStore, at now: Date = Date()) throws {
         guard Set(app.desk.todos.map(\.id)).count == app.desk.todos.count else { throw Failure.damaged }
-        try commitLocal(app: app, library: library, requiresModelAccess: false) { shadow, store in
+        try commitLocal(app: app, library: library, edit: .tasks) { shadow, store in
             var rows = store.allRecords
             var desk = shadow.desk
             try ArchiveSuggestion.resolve(entries, complete: complete, rows: &rows, desk: &desk, at: now)
             if rows != store.allRecords && !store.commitConsolidation(rows) { throw Failure.storage }
             shadow.desk = desk
-            if !FileManager.default.fileExists(atPath: DreamHistory.file(shadow.home).path) {
-                try DreamHistory().save(shadow.home)
-            }
         }
     }
 
+    private enum Edit { case dreaming, repairPrivacy, tasks }
+
     private static func commitLocal<T>(
-        app: OddotStore, library: MemoryStore, requiresModelAccess: Bool,
+        app: OddotStore, library: MemoryStore, edit: Edit,
         body: (OddotStore, MemoryStore) throws -> T
     ) throws -> T {
+        let requiresModelAccess = edit == .dreaming
         guard requiresModelAccess || !app.memoryReadOnly else { throw Failure.busy }
         let paths = try Paths(home: app.home)
         guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
-        guard library.references(paths.root.appendingPathComponent(files[0])) else { throw Failure.conflict }
+        guard library.references(paths.root.appendingPathComponent(Version.tasks.files[0])) else { throw Failure.conflict }
         return try locked(paths) {
             guard !hasPending(home: app.home) else { throw Failure.pending }
             guard !app.storageProblem, !library.error else { throw Failure.damaged }
+            // Preserve first-use creation of an empty history in the full
+            // transaction. Routine task edits never stage an existing ledger.
+            let version: Version = edit == .tasks && FileManager.default.fileExists(atPath: DreamHistory.file(app.home).path)
+                ? .tasks : .dreaming
+            let files = version.files
             let ticket = UUID()
             let shadow = paths.copy(ticket)
             guard mkdir(shadow.path, 0o700) == 0 else { throw Failure.storage }
@@ -128,10 +148,14 @@ enum DreamTransaction {
             let desk = shadow.appendingPathComponent("desktop")
             let stagedApp = OddotStore(dataFolder: desk)
             let stagedLibrary = MemoryStore(folder: shadow.appendingPathComponent("memory"))
-            guard !stagedApp.storageProblem, !stagedLibrary.error, (try? DreamHistory.read(desk)) != nil else {
+            guard !stagedApp.storageProblem, !stagedLibrary.error,
+                version == .tasks || (try? DreamHistory.read(desk)) != nil else {
                 throw Failure.damaged
             }
             let value = try body(stagedApp, stagedLibrary)
+            if !requiresModelAccess && version == .dreaming && before[2] == nil {
+                try DreamHistory().save(desk)
+            }
             try Task.checkCancellation()
             guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
             guard !stagedApp.storageProblem, !stagedLibrary.error, stagedLibrary.matchesSavedLibrary(),
@@ -145,11 +169,11 @@ enum DreamTransaction {
                 try syncDirectory(file.deletingLastPathComponent())
                 return data.map(digest)
             }
-            guard after[2] != nil else { throw Failure.damaged }
+            let intent = Intent(version: version, ticket: ticket, before: before, after: after)
+            guard intent.valid else { throw Failure.damaged }
             guard library.matchesSavedLibrary(), AssistantEdits.matchesSavedDesk(app),
-                try fingerprints(paths.root) == before
+                try fingerprints(paths.root, files) == before
             else { throw Failure.conflict }
-            let intent = Intent(version: 1, ticket: ticket, before: before, after: after)
             let pending = shadow.appendingPathComponent("intent")
             try write(try JSONEncoder().encode(intent), to: pending)
             try syncDirectory(shadow)
@@ -170,11 +194,18 @@ enum DreamTransaction {
     #endif
 
     private static func finish(_ paths: Paths, _ intent: Intent) throws {
+        let files = intent.version.files
         let shadow = paths.copy(intent.ticket)
         guard try ownedDirectory(shadow) else { throw Failure.damaged }
+        // A full v1 staging tree must never be discarded as a truncated
+        // two-file intent, even if the version field was also damaged.
+        if intent.version == .tasks {
+            var info = stat()
+            guard lstat(shadow.appendingPathComponent("dreaming").path, &info) != 0, errno == ENOENT
+            else { throw Failure.damaged }
+        }
         var pending = [Int]()
-        // First examine every pair. Even an unrelated conflict in the last
-        // document prevents us from touching the first two during recovery.
+        // Examine every pair before installing any part of the transaction.
         for (i, relative) in files.enumerated() {
             let old = intent.before[i]
             let new = intent.after[i]
@@ -182,7 +213,7 @@ enum DreamTransaction {
             let staged = try read(shadow.appendingPathComponent(relative))
             let current = live.map(digest)
             let copy = staged.map(digest)
-            guard new != nil || (old == nil && i != 2) else { throw Failure.damaged }
+            guard new != nil || old == nil else { throw Failure.damaged }
             if current == new {
                 guard copy == old else { throw Failure.damaged }
                 try validate(i, live)
@@ -217,7 +248,7 @@ enum DreamTransaction {
                 if interruptAfterFile == i { throw Failure.storage }
             #endif
         }
-        guard try fingerprints(paths.root) == intent.after else { throw Failure.conflict }
+        guard try fingerprints(paths.root, files) == intent.after else { throw Failure.conflict }
         guard unlink(paths.intent.path) == 0 else { throw Failure.storage }
         try syncDirectory(paths.journal)
         try? FileManager.default.removeItem(at: shadow)
@@ -241,7 +272,7 @@ enum DreamTransaction {
         }
     }
 
-    private static func fingerprints(_ root: URL) throws -> [String?] {
+    private static func fingerprints(_ root: URL, _ files: [String]) throws -> [String?] {
         try files.map { try read(root.appendingPathComponent($0)).map(digest) }
     }
     private static func digest(_ data: Data) -> String {
