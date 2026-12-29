@@ -198,6 +198,9 @@ final class MemoryStore: ObservableObject {
     var dreamWriting = false
     private var canWrite = true
     private let file: URL
+    var privateTodoNumbersFile: URL {
+        file.deletingLastPathComponent().appendingPathComponent(".local-todos/numbers-v1.json")
+    }
     init(folder: URL? = nil) {
         let dir =
             folder

@@ -335,6 +335,141 @@ enum EditChecks {
             precondition((try? JSONDecoder().decode(TodoNumbers.self, from: data)) == nil)
         }
         print("PASS numbered to-dos · 120 legacy items, exact search, chat, stale saves, privacy, sync, deletion and Dreaming")
+        try await privateNumbers(root: root.resolvingSymlinksInPath())
+    }
+
+    private static func privateNumbers(root: URL) async throws {
+        let fm = FileManager.default, base = root.appendingPathComponent("local-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+        let app = OddotStore(dataFolder: home), library = MemoryStore(folder: folder)
+        let now = Date(), shared = JournalTodo(text: "Public reminder")
+        let secret = MemoryRecord(title: "LocalOnly", body: "", category: .tasks,
+                                  updated: now.addingTimeInterval(-60), isPrivate: true, importance: 2)
+        var finished = MemoryRecord(title: "Private history", body: "", category: .tasks, isPrivate: true, state: 4)
+        finished.privateReminder = JournalTodo(text: finished.title, finished: now, actionGroup: shared.id)
+        precondition(library.commitConsolidation([finished, secret]) && app.persist(shared))
+        app.assistantLibrary = library
+        app.bindTaskSync(library)
+        precondition(app.todoReference(shared) == "#1" && app.privateTodoNumber(secret.id) == 1)
+        precondition(app.localTodoMatches("#1").map(\.id) == [shared.id])
+        for query in ["#P1", "待办 #P1", "待办事项 ＃Ｐ１", "to-do #p1", "Todo#P1"] {
+            precondition(TodoReference.mentions(in: query, scoped: true).isEmpty)
+            precondition(TodoReference.privateMentions(in: query, scoped: true) == [1])
+            precondition(app.localTodoMatches(query).map(\.id) == [secret.id])
+        }
+        precondition(TodoReference.privateMentions(in: "PR #1, #P12abc, #P1.5", scoped: true).isEmpty)
+        precondition(app.localTodoMatches("#P12").isEmpty && app.localTodoMatches(secret.title).isEmpty)
+        precondition(app.localTodoMatches("#P2").first?.id == finished.id)
+        app.searchDestination = .privateTodo(secret.id, number: 1)
+        app.finishSearch()
+        precondition(app.todoInspectionID == secret.id)
+        var item = app.localTodoMatches("#P1")[0]
+        precondition(app.todoReference(item) == "#P1" && app.desk.todoReference(item) == nil)
+        item.finished = now
+        precondition(app.persist(item) && app.localTodoMatches("#P1").first?.finished != nil)
+        item.finished = nil
+        precondition(app.persist(item) && app.localTodoMatches("#P1").first?.id == secret.id)
+        precondition(app.localTodoMatches("#P1").first?.finished == nil)
+        app.syncTasks()
+        let file = library.privateTodoNumbersFile
+        let original = try Data(contentsOf: file)
+        let attributes = try fm.attributesOfItem(atPath: file.path)
+        precondition((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        precondition(!String(decoding: original, as: UTF8.self).contains(secret.id.uuidString))
+
+        let question = "查看私密待办 #P1"
+        app.draft = question
+        app.send(records: library.records)
+        precondition(app.pending == nil && app.draft == question && app.desk.chats.isEmpty)
+        app.sendToOddot(item)
+        precondition(app.chatAttachments(in: library.records).map(\.id) == [secret.id])
+        app.chatID = UUID()
+        app.pending = app.chatID
+        app.chosen = [finished.id]
+        precondition(!app.enqueueHome() && app.draft == question)
+        app.chosen = [secret.id]
+        precondition(app.enqueueHome() && app.followUps.first?.memories == [secret.id])
+        app.pending = nil
+        app.dequeueHome(app.followUps[0])
+        let planner = app.planner
+        planner.executor = { _, _ in preconditionFailure("A private number reached the model") }
+        planner.input = question + " 和待办 #1"
+        await planner.chat(app, includeTasks: true)
+        precondition(planner.history.selectedChat?.turns.last?.answer.contains("⌘K") == true)
+        let restored = TodoPlanner(home: home)
+        restored.executor = { prompt, _ in
+            precondition(!prompt.contains("#P1") && !prompt.contains(secret.title) && !prompt.contains(secret.id.uuidString))
+            return #"{"action":"chat","answer":"OK"}"#
+        }
+        restored.input = "Ordinary message"
+        await restored.chat(app, includeTasks: true)
+        for full in [false, true] {
+            let tools = MemoryTools(root: base, includePrivate: full, sources: [])
+            let result = tools.invoke(["name": "desktop_search", "arguments": ["kind": "todos", "query": "#P1"]])
+            precondition((result["items"] as? [MemoryTools.Object])?.isEmpty == true)
+        }
+        let fresh = OddotStore(dataFolder: home), store = MemoryStore(folder: folder)
+        fresh.assistantLibrary = store
+        fresh.bindTaskSync(store)
+        let reread = try Data(contentsOf: file)
+        precondition(reread == original && fresh.privateTodoNumber(secret.id) == 1 && fresh.todoReference(shared) == "#1")
+        let imported = MemoryRecord(title: "New local task", body: "", category: .tasks, isPrivate: true, importance: 2)
+        try fresh.beginDreamWrites(store)
+        try DreamTransaction.commit(app: fresh, library: store) { shadow, memory in
+            precondition(memory.commitConsolidation([imported] + memory.allRecords.reversed()))
+            try DreamHistory().save(shadow.home)
+        }
+        precondition(fresh.memoryReadOnly && fresh.privateTodoNumber(imported.id) == 3)
+        precondition(store.matchesSavedLibrary() && AssistantEdits.matchesSavedDesk(fresh))
+        fresh.endDreamWrites(store)
+        var frozen = store.allRecords
+        frozen[frozen.firstIndex { $0.id == secret.id }!].frozenAt = now
+        precondition(store.commitConsolidation(frozen))
+        precondition(fresh.localTodoMatches("#P1").isEmpty && fresh.localTodoMatches(secret.title).isEmpty)
+        precondition(store.remove(imported.id))
+        let replacement = MemoryRecord(title: imported.title, body: "", category: .tasks, isPrivate: true, importance: 2)
+        precondition(store.save(replacement) && fresh.privateTodoNumber(replacement.id) == 4)
+        fresh.searchDestination = .privateTodo(imported.id, number: 3)
+        fresh.finishSearch()
+        precondition(fresh.todoInspectionID == nil && fresh.localTodoMatches("#P3").isEmpty)
+        let desktop = String(decoding: try Data(contentsOf: home.appendingPathComponent("desk-v1.json")), as: UTF8.self)
+        for row in [secret, finished, imported, replacement] {
+            precondition(!desktop.contains(row.id.uuidString) && !desktop.contains(row.title))
+        }
+        try privateNumberFiles(root: base)
+        print("PASS private numbers · first display, search, navigation, completion, restart, import, freeze, deletion and isolation")
+    }
+
+    private static func privateNumberFiles(root: URL) throws {
+        let fm = FileManager.default, base = root.appendingPathComponent("files")
+        let home = base.appendingPathComponent("desktop")
+        let memory = MemoryStore(folder: base.appendingPathComponent("memory"))
+        let item = MemoryRecord(title: "Local", body: "", category: .tasks, isPrivate: true, importance: 2)
+        precondition(memory.save(item))
+        let file = memory.privateTodoNumbersFile
+        func bind() -> Int? {
+            let app = OddotStore(dataFolder: home)
+            app.assistantLibrary = memory
+            app.bindTaskSync(memory)
+            return app.privateTodoNumber(item.id)
+        }
+        let pending = base.appendingPathComponent("dreaming/transaction-v1.json")
+        try fm.createDirectory(at: pending.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("pending".utf8).write(to: pending)
+        precondition(bind() == nil && !fm.fileExists(atPath: file.path))
+        try fm.removeItem(at: pending)
+        precondition(bind() == 1)
+        let backup = file.appendingPathExtension("backup")
+        try fm.moveItem(at: file, to: backup)
+        try fm.createSymbolicLink(at: file, withDestinationURL: backup)
+        precondition(bind() == nil)
+        try fm.removeItem(at: file)
+        let corrupt = Data("{}".utf8)
+        precondition(fm.createFile(atPath: file.path, contents: corrupt, attributes: [.posixPermissions: 0o600]))
+        precondition(bind() == nil)
+        let untouched = try Data(contentsOf: file)
+        precondition(untouched == corrupt)
     }
 
     private static func archiveChecks(root: URL) throws {

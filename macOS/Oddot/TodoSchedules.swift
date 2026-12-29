@@ -178,9 +178,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
             if currentRequest==ticket {currentRequest=nil;composing=false;chatTask=nil;asking=nil}
         }
         input=""
-        let past=(history.selectedChat?.turns.suffix(3) ?? []).map {
-            "User: "+String($0.question.prefix(2000))+"\nOddot: "+String($0.answer.prefix(3000))
-        }.joined(separator:"\n")
+        let past = history.modelContext
         func finish(_ value:String) {
             var next=history
             next.add(question:query,answer:value)

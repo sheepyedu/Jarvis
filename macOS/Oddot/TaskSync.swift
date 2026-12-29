@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Keep project notes, links and progress on the task. Only the shared fields are shared.
@@ -181,14 +182,28 @@ extension PersonalDesk {
 /// explicitly scoped to-do lookup, never inferred from a PR or issue number.
 enum TodoReference {
     private static let label = try! NSRegularExpression(
-        pattern: #"(?i)(?:待办(?:事项)?|(?<![a-z0-9_])to[- ]?dos?)\s*[#＃]\s*([0-9]+)(?![a-z0-9_]|[./-][0-9])"#)
+        pattern: #"(?i)(?:待办(?:事项)?|(?<![a-z0-9_])to[- ]?dos?)\s*#\s*([0-9]+)(?![a-z0-9_]|[./-][0-9])"#)
+    private static let localLabel = try! NSRegularExpression(
+        pattern: #"(?i)(?:^|待办(?:事项)?|(?<![a-z0-9_])to[- ]?dos?)\s*#\s*p\s*([0-9]+)(?![a-z0-9_]|[./-][0-9])"#)
+    private static let localToken = try! NSRegularExpression(
+        pattern: #"(?i)#\s*p\s*([0-9]+)(?![a-z0-9_]|[./-][0-9])"#)
 
     static func mentions(in text: String, scoped: Bool = false) -> [Int] {
         guard text.contains("#") || text.contains("＃") else { return [] }
-        let value = scoped && (text.first == "#" || text.first == "＃") ? "待办" + text : text
+        let value = text.folding(options: .widthInsensitive, locale: nil)
+        return numbers(in: scoped && value.first == "#" ? "待办" + value : value, matching: label)
+    }
+
+    static func privateMentions(in text: String, scoped: Bool = false) -> [Int] {
+        guard text.contains("#") || text.contains("＃") else { return [] }
+        return numbers(in: text.folding(options: .widthInsensitive, locale: nil),
+                       matching: scoped ? localToken : localLabel)
+    }
+
+    private static func numbers(in value: String, matching pattern: NSRegularExpression) -> [Int] {
         var result = [Int]()
         var seen = Set<Int>()
-        for match in label.matches(in: value, range: NSRange(value.startIndex..., in: value)) {
+        for match in pattern.matches(in: value, range: NSRange(value.startIndex..., in: value)) {
             guard let range = Range(match.range(at: 1), in: value) else { continue }
             // An impossible number must remain a failed exact lookup, never
             // fall through to a substring search or a new to-do.
@@ -355,6 +370,9 @@ enum TaskSync {
             var value = row.privateReminder ?? project(row,as:row.id)
             value.id = row.id
             value.privateTaskID = row.id
+            // A stale group from a former public reminder must never join
+            // this local projection to a public action or another task.
+            value.actionGroup = nil
             value.text = row.title
             value.priority = row.importance == 2
             value.due = row.taskDeadline
@@ -649,6 +667,93 @@ enum TaskSync {
     }
 }
 
+/// Only the live library binds this index. The position of an opaque identity
+/// is its local number forever, even after deletion, hiding or freezing.
+private struct PrivateTodoLedger {
+    private struct Archive: Codable {
+        let keys: [String]
+        let checksum: String
+        init(_ keys: [String]) {
+            self.keys = keys
+            checksum = TodoDiscovery.hash(keys.joined())
+        }
+    }
+    private var issued = [String]()
+
+    mutating func resolve(_ ids: [UUID], file: URL, writable: Bool) throws -> [UUID: Int] {
+        // Pin both directories. Neither an ancestor symlink nor a redirected
+        // ledger can make this code read or replace a file outside Memory.
+        let folder = file.deletingLastPathComponent()
+        let parent = open(folder.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW_ANY)
+        guard parent >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(parent) }
+        if writable, mkdirat(parent, folder.lastPathComponent, 0o700) != 0, errno != EEXIST {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        let dir = openat(parent, folder.lastPathComponent, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        if dir == -1 && errno == ENOENT && !writable { return [:] }
+        guard dir >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(dir) }
+        var info = stat()
+        guard fstat(dir, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0,
+              flock(dir, LOCK_EX | LOCK_NB) == 0 else { throw CocoaError(.fileReadNoPermission) }
+        let name = file.lastPathComponent
+        var keys = try Self.read(dir, name)
+        let storedCount = keys.count
+        // Don't start over after a failed read, an external rollback or a
+        // missing file in a running profile.
+        guard keys.starts(with: issued) else { throw CocoaError(.fileReadCorruptFile) }
+        var index = [String: Int]()
+        for (offset, key) in keys.enumerated() {
+            guard key.utf8.count == 64, index.updateValue(offset + 1, forKey: key) == nil
+            else { throw CocoaError(.fileReadCorruptFile) }
+        }
+        var result = [UUID: Int]()
+        for id in ids {
+            let token = TodoDiscovery.hash("oddot.private.todo." + id.uuidString)
+            if index[token] == nil && writable {
+                keys.append(token)
+                index[token] = keys.count
+            }
+            result[id] = index[token]
+        }
+        if keys.count > storedCount {
+            let bytes = try JSONEncoder().encode(Archive(keys))
+            try Self.write(bytes, dir, name)
+        }
+        issued = keys
+        return result
+    }
+
+    private static func read(_ dir: Int32, _ name: String) throws -> [String] {
+        let fd = openat(dir, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        if fd == -1 && errno == ENOENT { return [] }
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == geteuid(),
+              info.st_nlink == 1, info.st_mode & 0o777 == 0o600, info.st_size <= 64 << 20,
+              let bytes = try handle.readToEnd(), bytes.count == info.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        let archive = try JSONDecoder().decode(Archive.self, from: bytes)
+        guard !archive.keys.isEmpty, archive.checksum == TodoDiscovery.hash(archive.keys.joined())
+        else { throw CocoaError(.fileReadCorruptFile) }
+        return archive.keys
+    }
+
+    private static func write(_ bytes: Data, _ dir: Int32, _ name: String) throws {
+        let temp = "." + UUID().uuidString
+        let fd = openat(dir, temp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        defer { unlinkat(dir, temp, 0) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        try handle.write(contentsOf: bytes)
+        try handle.synchronize()
+        try handle.close()
+        guard renameat(dir, temp, dir, name) == 0, fsync(dir) == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+}
+
 @MainActor extension OddotStore {
     func bindTaskSync(_ memory: MemoryStore) {
         guard taskObserver == nil else { return }
@@ -656,7 +761,37 @@ enum TaskSync {
             guard let self, !self.syncingTasks, !changes.isEmpty else { return }
             self.desk.record(changes)
         }
-        taskObserver = memory.$memoryIndex.sink { [weak self] _ in self?.queueTaskSync() }
+        var ledger = PrivateTodoLedger()
+        taskObserver = memory.$memoryIndex.sink { [weak self, weak memory] index in
+            guard let self, let memory else { return }
+            self.queueTaskSync()
+            // Reserve future deadlines too: crossing midnight can make a
+            // reminder visible without another memory edit or a view write.
+            let tasks = index.active.filter {
+                $0.category == .tasks && $0.isPrivate && ($0.privateReminder != nil ||
+                    ($0.state < 4 && ($0.importance == 2 || $0.taskDeadline != nil)))
+            }
+            let cached = self.privateTodoNumbers
+            guard tasks.count != cached.count || tasks.contains(where: { cached[$0.id] == nil }) else { return }
+            let live = Set(tasks.map(\.id))
+            var next = cached.filter { live.contains($0.key) }
+            let additions = tasks.filter { cached[$0.id] == nil }.sorted {
+                $0.updated == $1.updated ? $0.id.uuidString < $1.id.uuidString : $0.updated < $1.updated
+            }
+            if !additions.isEmpty {
+                // This publication follows a committed load/save, including
+                // DreamTransaction.adopt while the library is still read-only.
+                // Only the standalone display index is writable here.
+                let writable = !memory.error && !self.storageProblem && !DreamTransaction.hasPending(home: self.home)
+                do {
+                    let assigned = try ledger.resolve(additions.map(\.id), file: memory.privateTodoNumbersFile, writable: writable)
+                    next.merge(assigned, uniquingKeysWith: { old, _ in old })
+                } catch {
+                    self.flash(self.t("无法读取或保存本机待办编号。", "Couldn't read or save local to-do numbers."))
+                }
+            }
+            if next != cached { self.privateTodoNumbers = next }
+        }
         queueTaskSync()
     }
     func queueTaskSync() {

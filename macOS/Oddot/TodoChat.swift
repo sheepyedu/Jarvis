@@ -19,6 +19,11 @@ struct TodoChatChange: Equatable {
 }
 
 extension TodoPlanner {
+    private func localHint(_ app: OddotStore, query: String) -> String? {
+        guard !TodoReference.privateMentions(in: query, scoped: true).isEmpty else { return nil }
+        return app.t("私密待办编号仅在本机使用。请按 ⌘K 搜索查看。", "Private to-do numbers are local. Press ⌘K to look them up.")
+    }
+
     private func chatTodos(_ app: OddotStore) -> [JournalTodo] {
         guard !app.storageProblem, app.effectiveHomeAccess != .selected, app.assistantLibrary?.error != true
         else { return [] }
@@ -43,6 +48,7 @@ extension TodoPlanner {
     }
 
     func referencePreview(_ app: OddotStore, query: String) -> String? {
+        if let hint = localHint(app, query: query) { return hint }
         guard let items = selection(app, query) else { return nil }
         guard !items.isEmpty else { return app.t("待办编号不可用，请检查编号或权限。", "Check the to-do number or access.") }
         return app.t("仅引用 ", "Only sharing ") + items.compactMap { item in
@@ -51,6 +57,7 @@ extension TodoPlanner {
     }
 
     func numberedChat(_ app: OddotStore, query: String, past _: String) async -> String? {
+        if let hint = localHint(app, query: query) { return hint }
         guard let items = selection(app, query) else { return nil }
         let unavailable = app.t("待办不可用或已变化，请检查编号和权限。", "Check the to-do number and access. The item may have changed.")
         guard !items.isEmpty, app.assistantLibrary?.matchesSavedLibrary() != false, AssistantEdits.matchesSavedDesk(app)
@@ -109,6 +116,15 @@ struct TodoChatHistory: Codable {
     var threads:[Thread]=[]
     var selected:UUID?
     var selectedChat:Thread? {threads.first{$0.id==selected}}
+    // A locally answered turn must not be replayed to a provider on the
+    // next ordinary request, including after the conversation is reopened.
+    var modelContext: String {
+        (selectedChat?.turns.suffix(3) ?? []).compactMap { turn in
+            guard TodoReference.privateMentions(in: turn.question, scoped: true).isEmpty,
+                  TodoReference.privateMentions(in: turn.answer, scoped: true).isEmpty else { return nil }
+            return "User: " + String(turn.question.prefix(2000)) + "\nOddot: " + String(turn.answer.prefix(3000))
+        }.joined(separator: "\n")
+    }
     mutating func add(question:String,answer:String) {
         var thread=selectedChat ?? Thread()
         threads.removeAll{$0.id==thread.id}

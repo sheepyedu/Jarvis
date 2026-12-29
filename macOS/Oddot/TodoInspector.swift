@@ -16,13 +16,18 @@ struct TodoReferenceButton: View {
 
     var body: some View {
         let mention = app.t("待办 \(reference)", "To-do \(reference)")
-        let hint = app.t("复制“\(mention)”以便在聊天中引用", "Copy “\(mention)” to use in chat")
+        let local = reference.hasPrefix("#P")
+        let hint = local
+            ? app.t("复制“\(mention)”以便用 ⌘K 在本机查找", "Copy “\(mention)” to find it locally with ⌘K")
+            : app.t("复制“\(mention)”以便在聊天中引用", "Copy “\(mention)” to use in chat")
         Button {
             let board = NSPasteboard.general
             board.clearContents()
             let copied = board.setString(mention, forType: .string)
-            app.flash(copied ? app.t("已复制\(mention)", "Copied \(mention)")
-                             : app.t("无法复制待办编号", "Couldn't copy the to-do number"))
+            let confirmation = local
+                ? app.t("已复制\(mention)，按 ⌘K 在本机查找", "Copied \(mention). Use ⌘K to find it locally.")
+                : app.t("已复制\(mention)", "Copied \(mention)")
+            app.flash(copied ? confirmation : app.t("无法复制待办编号", "Couldn't copy the to-do number"))
         } label: {
             Text(verbatim: reference)
                 .font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -74,7 +79,7 @@ struct TodoInspector: View {
                     #if ODDOT_TODO_WINDOW_TEST
                     .windowTarget("inspectHeading", value: heading)
                     #endif
-                if let inspection, let reference = app.desk.todoReference(inspection.item) {
+                if let inspection, let reference = app.todoReference(inspection.item) {
                     TodoReferenceButton(reference: reference)
                         #if ODDOT_TODO_WINDOW_TEST
                         .windowTarget("todoInspectorReference", value: reference)
@@ -249,7 +254,7 @@ struct TodoInspector: View {
                     note(t("列表显示最早的截止时间，点编号可单独引用每条待办。",
                            "The list shows the earliest due date. Click a number to refer to one to-do."))
                     ForEach(members) { member in
-                        if let ref = app.desk.todoReference(member) {
+                        if let ref = app.todoReference(member) {
                             HStack(alignment: .firstTextBaseline, spacing: 7) {
                                 TodoReferenceButton(reference: ref)
                                 VStack(alignment: .leading, spacing: 3) {

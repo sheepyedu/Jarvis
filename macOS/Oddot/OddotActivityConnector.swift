@@ -12,12 +12,15 @@ struct OddotChange: Codable, Identifiable {
     var viaAssistant = false
 
     static func memoryChanges(_ old: [MemoryRecord], _ new: [MemoryRecord], assistant: Bool) -> [Self] {
+        // The activity index is written into the shared desk. A task's
+        // identity stays local even on deletion or a visibility transition.
+        func privateTask(_ row: MemoryRecord) -> Bool { row.category == .tasks && row.isPrivate }
         let prior = Dictionary(uniqueKeysWithValues: old.map { ($0.id, $0) })
         let current = Set(new.map(\.id))
         var changes = [Self]()
         for row in new {
             let previous = prior[row.id]
-            guard previous != row, !row.isFrozen else { continue }
+            guard previous != row, !row.isFrozen, !privateTask(row), previous.map(privateTask) != true else { continue }
             var fields = [String]()
             if let before = previous {
                 if row.title != before.title { fields.append("标题") }
@@ -43,7 +46,7 @@ struct OddotChange: Codable, Identifiable {
                     action: (previous == nil ? "新增" : "修改") + row.category.name(false), details: fields,
                     viaAssistant: assistant))
         }
-        for row in old where !current.contains(row.id) {
+        for row in old where !current.contains(row.id) && !privateTask(row) {
             changes.append(
                 Self(target: row.id, area: "memory", action: "移除" + row.category.name(false), viaAssistant: assistant)
             )

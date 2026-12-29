@@ -30,6 +30,9 @@ extension MemoryTools {
         guard let kind = args.values["kind"] as? String, desktopKinds.contains(kind) else {
             throw Issue.invalidArguments
         }
+        if kind == "todos", !TodoReference.privateMentions(in: args.query, scoped: true).isEmpty {
+            return args.page([])
+        }
         var rows: [Object] = []
         var skipped = 0
         func match(_ text: String, date: Date, attributes: Object = [:], exact: Bool = false) {

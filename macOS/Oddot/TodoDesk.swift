@@ -340,7 +340,7 @@ private struct TodoRowSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if let reference = app.desk.todoReference(item) {
+                if let reference = app.todoReference(item) {
                     TodoReferenceButton(reference: reference)
                         #if ODDOT_TODO_WINDOW_TEST
                         .windowTarget("todoRowReference", value: reference)
