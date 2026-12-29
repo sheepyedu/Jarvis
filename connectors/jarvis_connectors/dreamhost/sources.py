@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
+import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +14,7 @@ from uuid import UUID
 from dreaming.wiki.evidence import EvidenceChunk
 
 MAX_FILE = 25 * 1024**2
-MAX_TEXT = 5_000_000
+MAX_TEXT = 25_000_000
 CHUNK = 1600
 SECTION = 40 * CHUNK
 
@@ -52,8 +54,18 @@ def _office(raw, suffix):
 
             body = fromstring(z.read("word/document.xml"))
 
-            def text(node):
-                return "".join(t.text or "" for t in node.iterfind(".//{*}t"))
+            def text(node, deleted=False):
+                kind = node.tag.split("}")[-1]
+                if kind == "t" or (kind == "delText" and deleted):
+                    return node.text or ""
+                if kind == "delText":
+                    return f"[DEL]{node.text or ''}[/DEL]"
+                if kind in ("br", "cr", "tab"):
+                    return "\t" if kind == "tab" else "\n"
+                value = "".join(text(c, deleted or kind == "del") for c in node)
+                if value and kind in ("ins", "del", "moveFrom", "moveTo"):
+                    return f"[{kind.upper()}]{value}[/{kind.upper()}]"
+                return value
 
             def blocks(parent):
                 for node in parent:
@@ -121,27 +133,91 @@ def _office(raw, suffix):
             cache.close()
 
 
+def _html(source):
+    from bs4 import BeautifulSoup
+
+    tree = BeautifulSoup(source, "html.parser")
+    for tag in tree(["script", "style", "template"]):
+        tag.decompose()
+    return tree.get_text("\n", strip=True)
+
+
+def _structured(raw, suffix):
+    # Some export tools write a JSON array as .jsonl or cut the last record.
+    # Preserve malformed records and duplicate fields rather than losing evidence.
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate field")
+        return dict(pairs)
+
+    def decode(text):
+        json.loads(text, object_pairs_hook=unique)
+        # Unescape strings without rewriting decimals, dates or exponents.
+        if "\\u" not in text:
+            return text
+        result = re.sub(
+            r'"(?:[^"\\]|\\.)*"',
+            lambda m: json.dumps(json.loads(m[0]), ensure_ascii=False),
+            text,
+        )
+        result.encode()
+        return result
+
+    source = raw.decode("utf-8-sig")
+    try:
+        return decode(source)
+    except (ValueError, RecursionError):
+        if suffix == ".json":
+            return "[RAW_JSON]\n" + source
+    rows = []
+    for line in source.split("\n"):
+        try:
+            rows.append(decode(line) if line.strip() else line)
+        except (ValueError, RecursionError):
+            rows.append("[RAW_JSON] " + line)
+    return "\n".join(rows)
+
+
 def _blocks(raw, suffix):
     if suffix in (".md", ".txt", ".csv"):
         yield "UTF-8", raw.decode("utf-8-sig")
     elif suffix in (".xlsx", ".docx"):
         yield from _office(raw, suffix)
+    elif suffix == ".html":
+        yield "HTML", _html(raw.decode("utf-8-sig"))
+    elif suffix in (".json", ".jsonl"):
+        yield suffix, _structured(raw, suffix)
+    elif suffix == ".eml":
+        from email import policy
+        from email.parser import BytesParser
+
+        msg = BytesParser(policy=policy.default).parsebytes(raw)
+        yield "Headers", "\n".join(f"{k}: {v}" for k, v in msg.items())
+        for i, part in enumerate(msg.walk(), 1):
+            if part.is_multipart():
+                continue
+            kind = part.get_content_type()
+            if kind in ("text/plain", "text/html"):
+                body = part.get_content()
+                yield f"MIME {i}", _html(body) if kind == "text/html" else body
+            else:
+                yield f"MIME {i}", f"[UNPARSED_ATTACHMENT] {kind}"
+    elif suffix == ".png" and raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        yield "p.1", None
     elif suffix == ".pdf":
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(raw))
-        if reader.is_encrypted or len(reader.pages) > 2000:
-            raise ValueError("Encrypted or oversized PDF")
-        readable = False
+        # Some public PDFs carry a permissions dictionary but open without
+        # credentials. Let the reader reject password-protected documents.
+        if len(reader.pages) > 2000:
+            raise ValueError("Oversized PDF")
         for i, page in enumerate(reader.pages, 1):
             text = page.extract_text()
             if not text.replace("\x00", "").strip():
                 yield f"p.{i}", None
                 continue
-            readable = True
             yield f"p.{i}", text
-        if not readable:
-            raise ValueError("Scanned PDF")
     else:
         raise ValueError("Unsupported material format")
 
@@ -217,12 +293,14 @@ def extract(path: Path):
     for label, text in _blocks(raw, path.suffix.lower()):
         if text is None:
             gaps.append(int(label.split(".")[1]))
-            text = f"[{label} 本页无可提取文字，请核对原件 / No text layer]"
-        elif path.suffix.lower() == ".pdf" and "\x00" in text:
+            text = f"[UNPARSED_VISUAL_PAGES] {label} 本页无可提取文字，请核对原件 / No text layer"
+        elif path.suffix.lower() == ".pdf" and re.search(
+            "[\\x00\\ud800-\\udfff]", text
+        ):
             gaps.append(int(label.split(".")[1]))
             text = (
                 f"[{label} 部分文字无法解码 / Check replacement characters]\n"
-                + text.replace("\x00", "�")
+                + re.sub("[\\x00\\ud800-\\udfff]", "�", text)
             )
         if parts:
             size += 1

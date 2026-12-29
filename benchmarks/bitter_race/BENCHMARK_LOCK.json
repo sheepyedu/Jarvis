@@ -1,0 +1,49 @@
+{
+  "algorithm": "sha256",
+  "identities": {
+    "S5_S6": "8bdbf785ef9f2030626f7a2a94172494a3f08a68bc82b40938afe94a0ba56fb8",
+    "pool_L": "e45218e0cb62df29e5bbd2679a29580311a6daa4c31414482ed0e41c7d60a00f",
+    "pool_M": "b28b75c16d6159262258b3b1f96e306d863709d3f9fa0d4104800da7fa819879",
+    "pool_S": "07ac8befddff537cfb048a1b83ccf8b4702131fbbc04b00986ad86dda9e71031",
+    "pool_XL": "c7d142e3f686a3e776f997930448f63a50bafb9efb849cede8e2e704375d83f8"
+  },
+  "judge": "71061a971bccf50c56be23a9dd76dc5ddf94f9d13d2879a74e7937b0862428d9",
+  "manifest_format": "UTF-8 sorted-key indent=2 JSON + LF, relative paths in frozen order",
+  "private": {
+    "S5_S6": "7c10b4495dc2878c534f0f9eb63a544c40b96e9484119d17f9ce9a50a4516942",
+    "inventory": "0743096f6b7447417b505142bf2f14b9fedfe630ecc263914c2500187d895273",
+    "needles": "dd6f3b9723bfd37357d484534da39d7ce1110742c97ca38f0d050568af4e3132",
+    "pool": "f49332abbc25b779d93a40aeff38792a7b5d79e98f3e466716b878c09aeba4cd",
+    "pool_L": "9a37637a553c9aab6d7d4cb4a5b4cb43aaadd96bb07c69908bc83486cf27dfb9",
+    "pool_M": "1753c2b29bd867ed7c3aa403e947a4151b089e6f07667c1f5d8e819f53d46dec",
+    "pool_S": "a7325f48b985958e2134283004a9a482cf9f887a1a4e71897e7c7b9a9f2625d6",
+    "pool_XL": "8910188f8ee113961af79cbd854b9df385bb868e3247cc10ae1a0eef75e0cc3b",
+    "selection": "fe3ff645e86b22d0dd80359de451877872aeb649ca7da9777838dd5c33bfce19",
+    "special": "4b671e5d56c3137a6ec32159f3be1612270a79de67f07c108595bfb159462eac"
+  },
+  "scripts": {
+    "corpus.py": "1ca918bf88f884c3bb7e166b8b69da6702101a94cd19183057b9f2760aae71f0",
+    "freeze.py": "4145b85d1b63e416c5f5e28a389a27a5e9bee0efe6de24648132126beeea48a7",
+    "lifecycle.py": "2f566f77209e010a05f0dc394e42b57d0b6f6c8756187cbc90f83dc05280c499",
+    "protocol.py": "08afa21f59a4b6cd7176f91457f63c59d1800851ebcd3724b7a959a74a043ddb",
+    "run.py": "a8c674b0ea643fa4d263c9963b1c2b6ce86d54e1edaa2b57f3d9590842a47dde",
+    "score.py": "9d76effb6d268c39fa958c80eb38369925b621fd3a68999f0f2746714ea8be35"
+  },
+  "seed": "bitter-1",
+  "sizes": {
+    "S5_S6": 33,
+    "pool_L": 497,
+    "pool_M": 277,
+    "pool_S": 112,
+    "pool_XL": 2476
+  },
+  "templates": {
+    "S5_S6": "5d3c8ce3d73b5b26bb6ff5b56ce8462cd75870aaecff20ec352d7bb52865e3f8",
+    "pool_L": "447d80439b9937185606db4636835b183b331371202b6f07173ce44b7fbada99",
+    "pool_M": "4c30529c933f979fc1eec250636fbd2bdc3f9313479cc5d5d5b75062c815b497",
+    "pool_S": "5ac2c16c444fa0c31044211c8c8103aab877a8e838a6cd0850a5e9554c41425d",
+    "pool_XL": "4af29566fa31c0f0401fb3893574c4ec32f29a4b91175b5a5abfa432449304d8"
+  },
+  "transport": "5854bf0c455dfc1fcf416ed7c04d7dc8208020f6c6748d0487b7d526037afbe2",
+  "version": 1
+}
