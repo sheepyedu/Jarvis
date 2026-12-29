@@ -23,16 +23,16 @@ struct DailyReview: View {
         let scope: Scope
         let lastRefresh: Date?
     }
-    private var selection: ReviewActivitySelection { ReviewActivitySelection(selected) }
-    private var scope: Scope {
-        Scope(
-            day: calendar.startOfDay(for: date), zone: calendar.timeZone,
+    private var query: Request {
+        let cal = calendar
+        let selection = ReviewActivitySelection(selected)
+        let scope = Scope(
+            day: cal.startOfDay(for: date), zone: cal.timeZone,
             enabled: selection.enabled(in: hub.items), readable: selection.readable(in: hub.items),
             preferences: selected, tick: tick)
+        return Request(scope: scope, lastRefresh: hub.lastRefresh)
     }
-    private var query: Request { Request(scope: scope, lastRefresh: hub.lastRefresh) }
-    private var loaded: Bool { loadedKey == scope }
-    private var unavailable: [String] {
+    private func unavailable(in scope: Scope) -> [String] {
         let absent = scope.enabled.subtracting(signals.map(\.id))
         return ReviewActivitySelection.ids.filter(absent.contains).map { DaySignal.title($0, english: app.english) }
     }
@@ -43,13 +43,7 @@ struct DailyReview: View {
         let noteDay = key
         return Binding(get: { app.desk.notes[noteDay] ?? "" }, set: { if !app.memoryReadOnly { app.desk.notes[noteDay] = $0 } })
     }
-    private var done: [JournalTodo] {
-        app.desk.todos.filter { $0.finished.map { calendar.isDate($0, inSameDayAs: date) } ?? false }
-    }
-    private var newCount: Int {
-        memory.records.filter { !$0.isPrivate && calendar.isDate($0.updated, inSameDayAs: date) }.count
-    }
-    private var summary: String {
+    private func summary(done: [JournalTodo], newCount: Int) -> String {
         let tasks = done.map { "✓ " + $0.text }
         let stats = signals.map { $0.summary(app.english) }
         return
@@ -59,20 +53,33 @@ struct DailyReview: View {
     }
 
     var body: some View {
+        // Share a single day's results between the dashboard and its preview.
+        // The upper bound excludes midnight on the next local calendar day.
+        let request = query
+        let loaded = loadedKey == request.scope
+        let cal = calendar
+        let interval = cal.dateInterval(of: .day, for: date)
+        let inDay: (Date) -> Bool = { stamp in
+            guard let interval else { return cal.isDate(stamp, inSameDayAs: date) }
+            return interval.start <= stamp && stamp < interval.end
+        }
+        let done = app.desk.todos.filter { $0.finished.map(inDay) ?? false }
+        let newCount = memory.records.count { !$0.isPrivate && inDay($0.updated) }
         VStack(alignment: .leading, spacing: 16) {
             dateBar
-            BriefingDesk(kind: .review, day: date, facts: loaded ? summary : "", ready: loaded) {
+            BriefingDesk(kind: .review, day: date, facts: loaded ? summary(done: done, newCount: newCount) : "", ready: loaded) {
                 ScrollView {
                     VStack(spacing: 14) {
                         DailyRhythm(
                             signals: loaded ? signals : [], loading: !loaded,
-                            hasSelection: !selection.sources.isEmpty, unavailable: loaded ? unavailable : []
+                            hasSelection: !ReviewActivitySelection(selected).sources.isEmpty,
+                            unavailable: loaded ? unavailable(in: request.scope) : []
                         ) {
                             tick += 1
                             hub.refresh()
                         }
                         HStack(alignment: .top, spacing: 14) {
-                            progress
+                            progress(done: done, newCount: newCount)
                             journal
                         }
                     }.padding(.horizontal, 4).padding(.vertical, 3)
@@ -81,10 +88,8 @@ struct DailyReview: View {
         }
         .padding(.top, 10).frame(maxWidth: 895, maxHeight: .infinity, alignment: .top)
         .sheet(isPresented: $app.reportArchive) { WeeklyHistory() }
-        .task(id: query) {
-            let request = query
+        .task(id: request) {
             let root = app.home.deletingLastPathComponent()
-            let cal = calendar
             let job = Task.detached(priority: .utility) {
                 DaySignal.load(date: request.scope.day, enabled: request.scope.readable, root: root, calendar: cal)
             }
@@ -141,7 +146,7 @@ struct DailyReview: View {
         .padding(.horizontal, 4)
     }
 
-    private var progress: some View {
+    private func progress(done: [JournalTodo], newCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
                 BriefingGlyph(symbol: "checkmark.circle", color: Aizuri.jade)

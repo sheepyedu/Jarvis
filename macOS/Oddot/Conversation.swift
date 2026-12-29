@@ -7,7 +7,9 @@ struct DeskHome: View {
         ZStack {
             switch app.mode {
             case .chat: Conversation()
-            case .tasks: TodoDesk()
+            // A fading lazy stack can keep changing row phases and updating
+            // its AppKit menus after navigation. Detach it in this transaction.
+            case .tasks: TodoDesk().transition(.identity)
             case .review: DailyReview()
             case .dream: DreamDesk()
             }
