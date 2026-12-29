@@ -1,6 +1,8 @@
 import Combine
 import CryptoKit
+import Darwin
 import Foundation
+import os
 
 enum DreamStage: String, Codable, CaseIterable {
     case initial, increment, late, daily, weekly, monthly, review, audit
@@ -192,10 +194,45 @@ struct DreamHistory: Codable {
     static func file(_ home: URL) -> URL {
         home.deletingLastPathComponent().appendingPathComponent("dreaming/history-v1.json")
     }
+    /// The ledger can contain hundreds of thousands of stamps. Keep one decoded
+    /// value, shared by the scheduler, status queries and the Dreaming window.
+    /// Recheck the file on every read, including after an atomic transaction swap.
+    struct FileVersion: Equatable {
+        let path: String
+        let device: dev_t
+        let inode: ino_t
+        let size: off_t
+        let modified, modifiedNS, changed, changedNS: Int
+
+        init?(_ url: URL) {
+            var s = stat()
+            guard lstat(url.path, &s) == 0, s.st_mode & S_IFMT == S_IFREG,
+                  access(url.path, R_OK) == 0 else { return nil }
+            path = url.path
+            device = s.st_dev
+            inode = s.st_ino
+            size = s.st_size
+            modified = s.st_mtimespec.tv_sec
+            modifiedNS = s.st_mtimespec.tv_nsec
+            changed = s.st_ctimespec.tv_sec
+            changedNS = s.st_ctimespec.tv_nsec
+        }
+    }
+    private static let cache = OSAllocatedUnfairLock<(FileVersion, DreamHistory)?>(initialState: nil)
+
     static func read(_ home: URL) throws -> Self {
-        do { return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file(home))) } catch let e
-            as CocoaError where e.code == .fileReadNoSuchFile
-        { return Self() }
+        let url = file(home)
+        let version = FileVersion(url)
+        if let version, let hit = cache.withLock({ $0?.0 == version ? $0?.1 : nil }) { return hit }
+        do {
+            let decoded = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+            if let version, version == FileVersion(url) {
+                cache.withLock { $0 = (version, decoded) }
+            }
+            return decoded
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return Self()
+        }
     }
     static func stamp(_ date: Date) -> String {
         let f = DateFormatter()
@@ -214,8 +251,17 @@ struct DreamHistory: Codable {
         defer { try? fm.removeItem(at: tmp) }
         let bytes = try JSONEncoder().encode(self)
         guard fm.createFile(atPath: tmp.path, contents: bytes, attributes: [.posixPermissions: 0o600]),
-            try Data(contentsOf: tmp) == bytes, rename(tmp.path, url.path) == 0
+            try Data(contentsOf: tmp) == bytes
         else { throw MemoryTools.Issue.unavailable }
+        let written = FileVersion(tmp)
+        guard rename(tmp.path, url.path) == 0 else { throw MemoryTools.Issue.unavailable }
+        // Don't associate our value with a concurrent writer's replacement.
+        if let written, let installed = FileVersion(url),
+           written.device == installed.device, written.inode == installed.inode,
+           written.size == installed.size, written.modified == installed.modified,
+           written.modifiedNS == installed.modifiedNS {
+            Self.cache.withLock { $0 = (installed, self) }
+        }
     }
     // A return to a previous value is a new revision. Derive it from the last
     // commit so a retry before installation gets exactly the same ticket.

@@ -76,7 +76,8 @@ struct DreamSetup: Codable, Equatable {
         do {
             let state = try engine.selection(home)
             firstDream = state
-            if state.runID != nil, let existing = try? DreamHistory.read(home), existing.cursor != nil {
+            if state.runID != nil, state.completedNotice != true,
+               let existing = try? DreamHistory.read(home), existing.cursor != nil {
                 finishFirstNotice()
             }
             if state.stage == .selecting || (state.stage == .deferred && tour.pending(.connectors) != nil) {

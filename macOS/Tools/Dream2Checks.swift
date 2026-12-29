@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SQLite3
 
@@ -17,10 +18,18 @@ import SQLite3
         DreamHarness.runIfRequested()
         do {
             let fm = FileManager.default
-            let root = fm.temporaryDirectory.appendingPathComponent("Dream2Checks-" + UUID().uuidString)
+            let benchmark = CommandLine.arguments.contains("--history-perf")
+            let historyOnly = benchmark || CommandLine.arguments.contains("--history-only")
+            let project = ProcessInfo.processInfo.environment["ODDOT_PROJECT_ROOT"]
+            let parent = historyOnly ? project.map { URL(fileURLWithPath: $0) } : nil
+            let root = (parent ?? fm.temporaryDirectory).appendingPathComponent("Dream2Checks-" + UUID().uuidString)
             try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: root) }
             try expect(WorkBridge.resolve("codex")?.hasSuffix("/mock-assistant") == true, "fixture CLI required")
+            try historyPersistence(root)
+            try await historyDisplay(root)
+            if benchmark { try await historyPerformance(root) }
+            if historyOnly { return }
             try deadlines(root)
             try progressLabels()
             try schedule()
@@ -40,6 +49,277 @@ import SQLite3
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func historyPersistence(_ root: URL) throws {
+        let fm = FileManager.default
+        let home = root.appendingPathComponent("history-a/desktop")
+        let other = root.appendingPathComponent("history-b/desktop")
+        let file = DreamHistory.file(home)
+        // V1 predates stamp sources, revisions and optional scheduler state. Use
+        // fixed-length records and restore mtime to exercise more than size + date.
+        func legacy(_ signature: String) -> Data {
+            Data(#"""
+                {"entries":[],"messages":[],"seen":{"ref":{"at":123,"signature":"\#(signature)"}},
+                 "scanCounts":{},"scanMissing":[],"dailyRevisions":{},"feedback":{}}
+                """#.utf8)
+        }
+        func replace(_ home: URL, _ bytes: Data) throws {
+            let url = DreamHistory.file(home)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: url, options: .atomic)
+            try fm.setAttributes([.modificationDate: now], ofItemAtPath: url.path)
+        }
+        func check(_ home: URL, _ signature: String, _ label: String) throws {
+            let value = try DreamHistory.read(home)
+            let stamp = value.seen["ref"]
+            try expect(value.seen.count == 1 && stamp?.signature == signature && stamp?.source == nil
+                && stamp?.revision == nil && value.feedback.isEmpty && value.usesDeltaMode, label)
+        }
+        try replace(home, legacy("A"))
+        for _ in 0..<8 { try check(home, "A", "repeated legacy reads") }
+        var draft = try DreamHistory.read(home)
+        draft.seen["ref"]?.signature = "Z"
+        draft.feedback["edit"] = "local"
+        try check(home, "A", "unsaved mutations must remain private")
+
+        let writer = try FileHandle(forWritingTo: file)
+        try writer.write(contentsOf: legacy("B"))
+        try writer.close()
+        try fm.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        try check(home, "B", "same-size edit in place with restored mtime")
+        try replace(home, legacy("C"))
+        try check(home, "C", "atomic replacement with matching length and mtime")
+        try replace(other, legacy("D"))
+        try check(other, "D", "switch profile")
+        try check(home, "C", "return to original profile")
+
+        try replace(home, Data(repeating: 0x21, count: legacy("C").count))
+        for _ in 0..<2 {
+            do {
+                _ = try DreamHistory.read(home)
+                throw Failure(check: "corruption must not return stale or empty history")
+            } catch is DecodingError {}
+        }
+        try replace(home, legacy("E"))
+        try check(home, "E", "read repaired ledger")
+        try fm.removeItem(at: file)
+        let missing = try DreamHistory.read(home)
+        try expect(missing.seen.isEmpty && missing.feedback.isEmpty, "deleted history reads as empty")
+        try draft.save(home)
+        draft.seen.removeAll()
+        let disk = try JSONDecoder().decode(DreamHistory.self, from: Data(contentsOf: file))
+        let saved = try DreamHistory.read(home)
+        try expect(disk.seen["ref"]?.signature == "Z" && saved.seen["ref"]?.signature == "Z"
+            && disk.feedback == saved.feedback && saved.feedback["edit"] == "local", "committed snapshot")
+        print("PASS legacy history, value isolation, external edits, profile changes, damage, deletion and save")
+    }
+
+    static func switchDuringRefresh(_ runtime: DreamRuntime, _ app: OddotStore) async throws {
+        let before = runtime.historyRevision
+        let leaving = Task { await runtime.refreshForDisplay(app) }
+        let returning = Task {
+            leaving.cancel()
+            await runtime.refreshForDisplay(app)
+        }
+        let concurrent = Task { await runtime.refreshForDisplay(app) }
+        await leaving.value
+        await returning.value
+        await concurrent.value
+        try expect(runtime.historyRevision == before + 1 && runtime.issue == nil, "one install across overlapping refreshes")
+    }
+
+    static func historyDisplay(_ root: URL) async throws {
+        let app = OddotStore(dataFolder: root.appendingPathComponent("display/desktop"))
+        let file = DreamHistory.file(app.home)
+        let runtime = DreamRuntime(engine: DreamingEngine(clock: { now }, sources: { [] }, replay: true))
+        try DreamSetup(stage: .authorized, days: 30, chosenAt: now, runID: UUID()).store(app.home)
+        var h = DreamHistory()
+        let entry = DreamEntry(stage: .increment, start: now.addingTimeInterval(-3600), end: now)
+        let message = DreamMessage(at: now, kind: "question", title: "A", text: "A", refs: [], replay: false)
+        h.initialStart = entry.start
+        h.cursor = now
+        h.entries = [entry]
+        h.messages = [message]
+        let bytes = try JSONEncoder().encode(h)
+        try bytes.write(to: file, options: .atomic)
+        var changes = 0
+        let observer = runtime.objectWillChange.sink { changes += 1 }
+        defer { observer.cancel() }
+        func expectSilent(_ profile: OddotStore, _ label: String) async throws {
+            let previous = changes, version = runtime.historyRevision
+            for _ in 0..<3 {
+                runtime.load(profile)
+                await runtime.refreshForDisplay(profile)
+            }
+            try expect(changes == previous && runtime.historyRevision == version, label)
+        }
+        let abandoned = Task { await runtime.refreshForDisplay(app) }
+        abandoned.cancel()
+        await abandoned.value
+        try expect(changes == 0 && runtime.history.cursor == nil, "cancelled display cannot publish history")
+        try bytes.write(to: file, options: .atomic)
+        try await switchDuringRefresh(runtime, app)
+        try expect(changes == 1 && runtime.history.cursor == now, "returning display receives the new ledger")
+        let revision = runtime.historyRevision
+        try await expectSilent(app, "unchanged history stays silent on reentry")
+        let pause = file.deletingLastPathComponent().appendingPathComponent("paused")
+        try Data().write(to: pause)
+        await runtime.refreshForDisplay(app)
+        try expect(runtime.paused && changes == 2 && runtime.historyRevision == revision, "only pause changed")
+        try FileManager.default.removeItem(at: pause)
+        runtime.load(app)
+        try expect(!runtime.paused && changes == 3 && runtime.historyRevision == revision, "only pause cleared")
+        app.prepareFirstDream(engine: runtime.engine)
+        try expect(try DreamSetup.load(app.home).completedNotice == true, "pending first-pass notice")
+
+        let damaged = Data("invalid".utf8)
+        try damaged.write(to: file, options: .atomic)
+        await runtime.refreshForDisplay(app)
+        try expect(runtime.issue == "history_unreadable" && runtime.historyRevision == revision
+            && runtime.history.cursor == now && runtime.history.entries.first?.id == entry.id
+            && runtime.history.messages.first?.id == message.id, "keep the last good snapshot of the same profile")
+        try await expectSilent(app, "repeated read errors stay silent")
+        let library = MemoryStore(folder: root.appendingPathComponent("display/memory"))
+        do {
+            try await runtime.advance(to: now, app: app, library: library, manual: true)
+            throw Failure(check: "must not advance with an unreadable ledger")
+        } catch MemoryTools.Issue.unavailable {}
+        try expect(try Data(contentsOf: file) == damaged, "never overwrite a damaged ledger")
+        h.cursor = now.addingTimeInterval(60)
+        try h.save(app.home)
+        await runtime.refreshForDisplay(app)
+        try expect(runtime.issue == nil && runtime.history.cursor == h.cursor && runtime.historyRevision == revision + 1,
+            "display recovers after a committed change")
+        let other = OddotStore(dataFolder: root.appendingPathComponent("display-other/desktop"))
+        let otherFile = DreamHistory.file(other.home)
+        try FileManager.default.createDirectory(at: otherFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try damaged.write(to: otherFile, options: .atomic)
+        await runtime.refreshForDisplay(other)
+        try expect(runtime.issue == "history_unreadable" && runtime.history.cursor == nil
+            && runtime.history.entries.isEmpty && runtime.history.messages.isEmpty, "no history carried into broken profile")
+        try await expectSilent(other, "repeated errors after switching profiles stay silent")
+        var repaired = DreamHistory()
+        repaired.cursor = now.addingTimeInterval(120)
+        try repaired.save(other.home)
+        runtime.load(other)
+        try expect(runtime.issue == nil && runtime.history.cursor == repaired.cursor && runtime.history.messages.isEmpty,
+            "load repaired profile without restoring previous messages")
+        runtime.load(app)
+        try expect(runtime.history.cursor == h.cursor && runtime.history.messages.first?.id == message.id,
+            "restore original profile")
+        try FileManager.default.removeItem(at: file)
+        await runtime.refreshForDisplay(app)
+        try expect(runtime.history.cursor == nil && runtime.history.entries.isEmpty && runtime.history.messages.isEmpty
+            && runtime.issue == nil, "display clears deleted history")
+        try await expectSilent(app, "repeated missing ledger stays silent")
+        try h.save(app.home)
+        await runtime.refreshForDisplay(app)
+        try expect(runtime.history.cursor == h.cursor && runtime.issue == nil, "display recovers after recreation")
+        print("PASS display cancellation, concurrent refresh, first notice, silent reloads, damaged profiles and recovery")
+    }
+
+    // Tools/check-dream2.sh --history-only runs the small regressions. Use
+    // --history-perf to also time a large ledger, replacing it to force misses.
+    static func historyPerformance(_ root: URL) async throws {
+        let home = root.appendingPathComponent("history-perf/desktop")
+        let file = DreamHistory.file(home)
+        let day = Calendar.current.startOfDay(for: now)
+        let perDay = 8_192
+        let count = 70 * perDay
+        let entries = 50, messages = 20
+        func fixture() -> DreamHistory {
+            var h = DreamHistory()
+            h.cursor = now
+            h.seen.reserveCapacity(count)
+            for i in 0..<count {
+                let ref = String(format: "%024x", i)
+                let seconds = i % perDay * 10 - i / perDay * 86400
+                h.seen[ref] = DreamStamp(at: day.addingTimeInterval(Double(seconds) + 0.125),
+                    signature: String(ref.suffix(20)), source: i.isMultiple(of: 2) ? "calendar" : "wechat")
+                if i == 0 { h.heldRefs = [ref] }
+            }
+            for i in 0..<entries {
+                let start = day.addingTimeInterval(Double(i + 1 - entries) * 86400)
+                h.entries.append(DreamEntry(stage: .daily, start: start, end: start.addingTimeInterval(86400),
+                    saved: start, summary: "day \(i)"))
+            }
+            for i in 0..<messages {
+                h.messages.append(DreamMessage(at: day.addingTimeInterval(Double(i + 1)), kind: "question",
+                    title: "item \(i)", text: "fixture", refs: [], replay: false))
+            }
+            return h
+        }
+        func verify(_ h: DreamHistory) throws {
+            try expect(h.seen.count == count && h.entries.count == entries && h.messages.count == messages,
+                "large ledger shape")
+        }
+        func elapsed(_ start: UInt64) -> Double {
+            Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+        }
+        func measure(_ label: String, _ n: Int, _ run: @MainActor () async throws -> Void) async throws {
+            var times = [Double]()
+            for _ in 0..<n {
+                let start = DispatchTime.now().uptimeNanoseconds
+                try await run()
+                times.append(elapsed(start))
+            }
+            times.sort()
+            let median = (times[(n - 1) / 2] + times[n / 2]) / 2
+            print("PERF \(label) n=\(n)", String(format: "ms total=%.4f median=%.4f min=%.4f max=%.4f",
+                times.reduce(0, +), median, times[0], times[n - 1]))
+        }
+        do {
+            let h = fixture()
+            try await measure("save", 1) { try h.save(home) }
+            try await measure("read.after-save", 1) { try verify(DreamHistory.read(home)) }
+        }
+        let bytes = try Data(contentsOf: file)
+        print("PERF history bytes=\(bytes.count) seen=\(count) entries=\(entries) messages=\(messages) events/day=\(perDay)")
+        try await measure("decode", 3) { try verify(JSONDecoder().decode(DreamHistory.self, from: bytes)) }
+        try bytes.write(to: file, options: .atomic)
+        try await measure("read.first", 1) { try verify(DreamHistory.read(home)) }
+        try await measure("read.repeat", 10) { try verify(DreamHistory.read(home)) }
+
+        let app = OddotStore(dataFolder: home)
+        let runtime = DreamRuntime(engine: DreamingEngine(clock: { now }, sources: { [] }, replay: true))
+        try DreamSetup(stage: .authorized, days: 30, chosenAt: now, runID: UUID(), completedNotice: true).store(home)
+        try bytes.write(to: file, options: .atomic)
+        try await measure("setup.completed", 1) { app.prepareFirstDream(engine: runtime.engine) }
+        try expect(app.firstDream?.completedNotice == true && !app.firstReady, "no repeat first-pass notice")
+        try bytes.write(to: file, options: .atomic)
+        let start = DispatchTime.now().uptimeNanoseconds
+        let pulse = Task { @MainActor in elapsed(start) }
+        await runtime.refreshForDisplay(app)
+        let first = elapsed(start)
+        try verify(runtime.history)
+        print(String(format: "PERF display.first ms total=%.4f mainActorProbe=%.4f", first, await pulse.value))
+        var changes = 0
+        let observer = runtime.objectWillChange.sink { changes += 1 }
+        defer { observer.cancel() }
+        try await measure("display.repeat", 5) {
+            await runtime.refreshForDisplay(app)
+            try verify(runtime.history)
+        }
+        print("PERF display.repeat objectWillChange=\(changes)")
+        changes = 0
+        try await measure("load.repeat", 5) {
+            runtime.load(app)
+            try verify(runtime.history)
+        }
+        print("PERF load.repeat objectWillChange=\(changes)")
+        try await measure("day.summary", 11) {
+            let s = DreamDaySummary(history: runtime.history, day: day)
+            try expect(s.events == perDay && s.bins.reduce(0, +) == perDay && s.withheld == 1
+                && s.sources.count == 2 && s.digest == "day \(entries - 1)" && s.message?.title == "item \(messages - 1)",
+                "large day summary")
+        }
+        try bytes.write(to: file, options: .atomic)
+        changes = 0
+        try await measure("display.concurrent", 1) { try await switchDuringRefresh(runtime, app) }
+        try verify(runtime.history)
+        try expect(changes == 1, "one publication for concurrent cold reads")
+        print("PERF display.concurrent objectWillChange=\(changes)")
     }
 
     static func deadlines(_ root: URL) throws {

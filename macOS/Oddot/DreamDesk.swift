@@ -16,6 +16,12 @@ struct DreamDesk: View {
     @State private var selectedFocus: DreamAttention?
     @State private var featuredTodo: UUID?
     @State private var pendingTodo: UUID?
+    private struct SummaryRequest: Equatable {
+        let day: Date
+        let calendar: Calendar
+        let revision: UInt64
+    }
+    @State private var summary: (request: SummaryRequest, value: DreamDaySummary)?
     @ObservedObject private var hub = ConnectorHub.shared
     @State private var text = ""
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
@@ -69,7 +75,6 @@ struct DreamDesk: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .onAppear {
-            runtime.load(app)
             showcase = DreamShowcase.load(app.home)
             day = app.dreamDay ?? Calendar.current.startOfDay(for: Date())
         }
@@ -123,7 +128,10 @@ struct DreamDesk: View {
     }
     private func move(_ n: Int) { day = Calendar.current.date(byAdding: .day, value: n, to: day) ?? day }
     @MainActor private func route() async {
-        guard let id = app.dreamMessageID else { return }
+        guard let id = app.dreamMessageID else {
+            await runtime.refreshForDisplay(app)
+            return
+        }
         setup = false
         showCalendar = false
         page = 2
@@ -133,8 +141,8 @@ struct DreamDesk: View {
                 || showArchive || comparison || selectedMessage != nil {
             do { try await Task.sleep(for:.milliseconds(200)) } catch { return }
         }
+        await runtime.refreshForDisplay(app)
         guard !Task.isCancelled, app.dreamMessageID == id else { return }
-        runtime.load(app)
         let featured = app.dreamFeaturedTodo
         app.dreamFeaturedTodo = nil
         app.dreamMessageID = nil
@@ -324,6 +332,31 @@ struct DreamDesk: View {
         app.reviewDay = day
         app.mode = .review
     }
+    // Scanning the event index is proportional to the entire import, even for
+    // a quiet day. Only a new day or a new ledger needs another pass.
+    private var dayOverview: some View {
+        let request = SummaryRequest(day: day, calendar: .current, revision: runtime.historyRevision)
+        return Group {
+            if let summary, summary.request == request {
+                DreamOverview(snapshot: summary.value, openTimeline: { page = 1 },
+                              openReview: openReview, reply: { selectedMessage = $0 })
+                    .id(day)
+            } else {
+                ProgressView(t("正在汇总当日记录…", "Summarizing the day…"))
+                    .controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
+            }
+        }
+        .task(id: request) {
+            guard summary?.request != request else { return }
+            let history = h
+            let job = Task.detached(priority: .userInitiated) {
+                DreamDaySummary(history: history, day: request.day, calendar: request.calendar)
+            }
+            let value = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
+            guard !Task.isCancelled, request.day == day, request.revision == runtime.historyRevision else { return }
+            summary = (request, value)
+        }
+    }
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -355,11 +388,7 @@ struct DreamDesk: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14).printSurface(Aizuri.field)
                 }
-                DreamOverview(
-                    snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
-                    openReview: openReview, reply: { selectedMessage = $0 }
-                )
-                .id(day)
+                dayOverview
             }.padding(.horizontal, 3).padding(.bottom, 18)
         }.scrollBounceBehavior(.basedOnSize)
     }

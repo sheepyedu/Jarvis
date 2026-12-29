@@ -47,7 +47,19 @@ struct DreamImports: Sendable {
 @MainActor final class DreamRuntime: ObservableObject {
     static let shared = DreamRuntime(engine: .shared)
     let engine: DreamingEngine
-    @Published private(set) var history = DreamHistory()
+    @Published private(set) var history = DreamHistory() {
+        didSet {
+            historyRevision &+= 1
+            loadedSource = nil
+        }
+    }
+    private(set) var historyRevision: UInt64 = 0
+    private enum HistorySource: Equatable {
+        case missing, file(DreamHistory.FileVersion)
+    }
+    private var loadedSource: HistorySource?
+    private var pendingRead: (version: DreamHistory.FileVersion, job: Task<DreamHistory, Error>)?
+    private var starting = false
     @Published private(set) var running: String?
     @Published private(set) var liveStatus: DreamLiveStatus?
     private var usesDelta: Bool {
@@ -147,11 +159,65 @@ struct DreamImports: Sendable {
     }
     func load(_ app: OddotStore) {
         do {
-            history = try DreamHistory.read(app.home)
+            let version = DreamHistory.FileVersion(DreamHistory.file(app.home))
+            let value = try DreamHistory.read(app.home)
+            install(value, version: version, app: app)
+        } catch { failedToLoad(app) }
+    }
+    private func install(_ value: DreamHistory, version: DreamHistory.FileVersion?, app: OddotStore) {
+        let source = version.map(HistorySource.file)
+            ?? (FileManager.default.fileExists(atPath: DreamHistory.file(app.home).path) ? nil : .missing)
+        if source == nil || source != loadedSource || profile != app.home {
+            history = value
+            loadedSource = source
+        }
+        profile = app.home
+        updatePauseState(app)
+        let code = history.retry?.code ?? history.lastError
+        if issue != code { issue = code }
+    }
+    private func failedToLoad(_ app: OddotStore) {
+        // Keep a last-known-good value only within its original profile.
+        if profile != app.home {
+            history = DreamHistory()
             profile = app.home
-            paused = FileManager.default.fileExists(atPath: pauseURL(app).path)
-            issue = history.retry?.code ?? history.lastError
-        } catch { issue = "history_unreadable" }
+        }
+        updatePauseState(app)
+        if issue != "history_unreadable" { issue = "history_unreadable" }
+    }
+    private func updatePauseState(_ app: OddotStore) {
+        let stopped = FileManager.default.fileExists(atPath: pauseURL(app).path)
+        if paused != stopped { paused = stopped }
+    }
+
+    /// A view coming back on screen must never replace the scheduler's working
+    /// copy, or wait for a large cold ledger to decode on the main actor.
+    func refreshForDisplay(_ app: OddotStore) async {
+        guard !Task.isCancelled, !busy else { return }
+        let home = app.home
+        let url = DreamHistory.file(home)
+        let version = DreamHistory.FileVersion(url)
+        let revision = historyRevision
+        if let version, loadedSource == .file(version), profile == home {
+            install(history, version: version, app: app)
+            return
+        }
+        // Switching away and back during a cold read should join the same job.
+        let job: Task<DreamHistory, Error>
+        if let pendingRead, pendingRead.version == version {
+            job = pendingRead.job
+        } else {
+            job = Task.detached(priority: .userInitiated) { try DreamHistory.read(home) }
+            if let version { pendingRead = (version, job) }
+        }
+        let result = await job.result
+        if pendingRead?.job == job { pendingRead = nil }
+        guard !Task.isCancelled, !busy, revision == historyRevision, home == app.home,
+              version == DreamHistory.FileVersion(url) else { return }
+        switch result {
+        case .success(let value): install(value, version: version, app: app)
+        case .failure: failedToLoad(app)
+        }
     }
     private func pauseURL(_ app: OddotStore) -> URL {
         DreamHistory.file(app.home).deletingLastPathComponent().appendingPathComponent("paused")
@@ -214,14 +280,30 @@ struct DreamImports: Sendable {
 
     /// Called on activation, after connector refresh and by the application's minute clock.
     func tick(app: OddotStore, memories: MemoryStore, manual: Bool = false) {
-        if profile != app.home || paused != FileManager.default.fileExists(atPath: pauseURL(app).path) {
+        // Login, connector refresh and the window can all request the first
+        // automatic check together. Re-evaluate current permissions and imports
+        // after the background read, leaving explicit user actions synchronous.
+        if !manual, profile == nil, self === Self.shared, !busy,
+           DreamHistory.FileVersion(DreamHistory.file(app.home)) != nil {
+            guard !starting else { return }
+            starting = true
+            Task {
+                await refreshForDisplay(app)
+                starting = false
+                if profile == app.home, issue != "history_unreadable" { tick(app: app, memories: memories) }
+            }
+            return
+        }
+        if profile != app.home || issue == "history_unreadable"
+            || paused != FileManager.default.fileExists(atPath: pauseURL(app).path) {
             load(app)
             lastTick = .distantPast
         }
+        guard issue != "history_unreadable" else { return }
         let now = engine.clock()
         // Delivery uses saved local references. It needs no login, sync or model quota.
         if profile == app.home, !paused, engine === DreamingEngine.shared, !engine.replay,
-           app.homeAccess == .full, issue != "history_unreadable",
+           app.homeAccess == .full,
            DreamNotifications.shared.canCatchUp(at: now), now.timeIntervalSince(lastCatchUp) >= 50 || now < lastCatchUp {
             lastCatchUp = now
             Task { [weak self] in await self?.deliverPendingNighttimeAttention(at: now, app: app) }
@@ -345,6 +427,7 @@ struct DreamImports: Sendable {
                 return
             }
             load(app)
+            guard issue != "history_unreadable" else { return }
             if history.cursor == nil, let raw = result["end_exclusive"] as? String,
                 let end = ISO8601DateFormatter().date(from: raw)
             {
@@ -422,7 +505,8 @@ struct DreamImports: Sendable {
     func advance(to now: Date, app: OddotStore, library: MemoryStore, manual: Bool = false,
                  imports: DreamImports = DreamImports(), retryManual: Bool = false) async throws {
         load(app)
-        guard !paused, app.homeAccess == .full, let initial = history.initialStart, let prior = history.cursor,
+        guard issue != "history_unreadable", !paused, app.homeAccess == .full,
+            let initial = history.initialStart, let prior = history.cursor,
             now >= prior, !app.storageProblem, !library.error
         else { throw MemoryTools.Issue.unavailable }
         let lock = open(
