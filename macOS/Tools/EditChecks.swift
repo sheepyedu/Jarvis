@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 @MainActor
@@ -335,7 +336,13 @@ enum EditChecks {
             precondition((try? JSONDecoder().decode(TodoNumbers.self, from: data)) == nil)
         }
         print("PASS numbered to-dos · 120 legacy items, exact search, chat, stale saves, privacy, sync, deletion and Dreaming")
-        try await privateNumbers(root: root.resolvingSymlinksInPath())
+        // Foundation can turn /private/var back into the /var symlink even
+        // after resolvingSymlinksInPath(). Use a physical test directory so
+        // the production O_NOFOLLOW_ANY policy is exercised unchanged.
+        let temp = ProcessInfo.processInfo.environment["TMPDIR"] ?? root.path
+        guard let path = realpath(temp, nil) else { throw CocoaError(.fileReadUnknown) }
+        defer { free(path) }
+        try await privateNumbers(root: URL(fileURLWithPath: String(cString: path), isDirectory: true))
     }
 
     private static func privateNumbers(root: URL) async throws {
@@ -351,7 +358,8 @@ enum EditChecks {
         precondition(library.commitConsolidation([finished, secret]) && app.persist(shared))
         app.assistantLibrary = library
         app.bindTaskSync(library)
-        precondition(app.todoReference(shared) == "#1" && app.privateTodoNumber(secret.id) == 1)
+        precondition(app.todoReference(shared) == "#1", "Unexpected public reference")
+        precondition(app.privateTodoNumber(secret.id) == 1, "Missing first private reference")
         precondition(app.localTodoMatches("#1").map(\.id) == [shared.id])
         for query in ["#P1", "待办 #P1", "待办事项 ＃Ｐ１", "to-do #p1", "Todo#P1"] {
             precondition(TodoReference.mentions(in: query, scoped: true).isEmpty)
