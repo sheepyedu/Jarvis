@@ -1,0 +1,295 @@
+{
+  "samples": [
+    {
+      "source": "clip_0ddad8c6.md",
+      "article": 171,
+      "start": 230075,
+      "end": 231230,
+      "sha256": "106f6fd2372a5366d941392d8642433368d35d492a421edfd2748fdc038a2a05"
+    },
+    {
+      "source": "clip_42980653.md",
+      "article": 179,
+      "start": 247156,
+      "end": 247986,
+      "sha256": "3578e8d6edaeee9cbead28b8d62c2b618e490eb1ce728a8cf778a6da91fdce0a"
+    }
+  ],
+  "selftest": {
+    "ok": true,
+    "tools": [
+      "build_context",
+      "list_knowledge",
+      "read_knowledge",
+      "search_raw",
+      "read_evidence"
+    ]
+  },
+  "study": {
+    "head": 1,
+    "model": "deepseek-v4-1-flash-261214",
+    "elapsed_ms": 29665,
+    "events": [
+      {
+        "ms": 108,
+        "provider": "seed",
+        "model": "deepseek-v4-1-flash-261214",
+        "effort": "medium"
+      },
+      {
+        "ms": 114,
+        "request": 1
+      },
+      {
+        "ms": 1027,
+        "status": 200
+      },
+      {
+        "ms": 1027,
+        "tokens": 3239,
+        "input": 3166,
+        "output": 73,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 1028,
+        "tool": "catalog",
+        "ok": true,
+        "read_left": 354922
+      },
+      {
+        "ms": 1028,
+        "tool": "list_sources",
+        "ok": true,
+        "read_left": 354848
+      },
+      {
+        "ms": 1031,
+        "request": 1
+      },
+      {
+        "ms": 1882,
+        "status": 200
+      },
+      {
+        "ms": 1882,
+        "tokens": 6668,
+        "input": 3368,
+        "output": 61,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 1883,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 1886,
+        "request": 1
+      },
+      {
+        "ms": 2722,
+        "status": 200
+      },
+      {
+        "ms": 2722,
+        "tokens": 11545,
+        "input": 4793,
+        "output": 84,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 2724,
+        "tool": "search_wiki",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 2724,
+        "tool": "list_wiki",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 2726,
+        "request": 1
+      },
+      {
+        "ms": 9983,
+        "status": 200
+      },
+      {
+        "ms": 9984,
+        "tokens": 17776,
+        "input": 4933,
+        "output": 1298,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 9985,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 9987,
+        "request": 1
+      },
+      {
+        "ms": 14431,
+        "status": 200
+      },
+      {
+        "ms": 14431,
+        "tokens": 24904,
+        "input": 6276,
+        "output": 852,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 14432,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 14434,
+        "request": 1
+      },
+      {
+        "ms": 19996,
+        "status": 200
+      },
+      {
+        "ms": 19996,
+        "tokens": 33387,
+        "input": 7173,
+        "output": 1310,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 19997,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 352643
+      },
+      {
+        "ms": 19999,
+        "request": 1
+      },
+      {
+        "ms": 20818,
+        "status": 200
+      },
+      {
+        "ms": 20818,
+        "tokens": 41959,
+        "input": 8528,
+        "output": 44,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 20819,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 349287
+      },
+      {
+        "ms": 20821,
+        "request": 1
+      },
+      {
+        "ms": 24442,
+        "status": 200
+      },
+      {
+        "ms": 24443,
+        "tokens": 53609,
+        "input": 10787,
+        "output": 863,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 24444,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 349287
+      },
+      {
+        "ms": 24446,
+        "request": 1
+      },
+      {
+        "ms": 26358,
+        "status": 200
+      },
+      {
+        "ms": 26358,
+        "tokens": 65578,
+        "input": 11695,
+        "output": 274,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 26359,
+        "tool": "create_index",
+        "ok": true,
+        "read_left": 349287
+      },
+      {
+        "ms": 26369,
+        "request": 1
+      },
+      {
+        "ms": 29655,
+        "status": 200
+      },
+      {
+        "ms": 29655,
+        "tokens": 78005,
+        "input": 12014,
+        "output": 413,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "stop"
+      }
+    ],
+    "gain": 1985,
+    "targets": 2,
+    "edits": 3,
+    "lead_calls": 20
+  },
+  "entries": 3,
+  "verified_ui_chunks": 2,
+  "budgets": {
+    "1100": {
+      "handles": 4,
+      "expanded": [
+        0,
+        1
+      ],
+      "both": true,
+      "cursor": true
+    },
+    "8000": {
+      "handles": 4,
+      "expanded": [
+        0,
+        1
+      ],
+      "both": true,
+      "cursor": false
+    }
+  },
+  "revoked_handle_rejected": true,
+  "rollback_head": 0
+}

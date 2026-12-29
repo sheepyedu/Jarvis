@@ -98,6 +98,10 @@ def main():
             return 64
         del sys.argv[1:3]
     mode = sys.argv[1]
+    if mode == "dreaming":
+        from jarvis_connectors.dreamhost.__main__ import main as dreaming
+
+        return dreaming(sys.argv[2:])
     if mode in ("--setup", "--cli", "--imap-setup", "--sync", "batch", "timed"):
         from jarvis_connectors import auth
 

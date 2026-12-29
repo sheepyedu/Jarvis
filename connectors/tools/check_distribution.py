@@ -81,6 +81,13 @@ def audit_resources(root):
     print(f"PASS {len(BUILTINS)} bundled guides, {len(EXTRAS)} additional sources, both languages, standalone readers and illustrations")
 
 
+def engine_sandbox(path, runtime):
+    return (path == runtime / "dependencies/dreaming/agent/sandbox.py"
+            and path.is_file() and not path.is_symlink()
+            and hashlib.sha256(path.read_bytes()).hexdigest()
+            == "5239f5163bc7644fe44eb79cde720905b3f4e22392a53de0a4018127138b0886")
+
+
 def audit(app):
     if app.name != "Jarvis.app" or not (app / "Contents/MacOS/Jarvis").is_file():
         raise ValueError("Missing Jarvis release executable")
@@ -107,7 +114,7 @@ def audit(app):
         raise ValueError("Sandbox identifier in Info.plist")
     count = 0
     for path in app.rglob("*"):
-        if "sandbox" in path.name.lower():
+        if "sandbox" in path.name.lower() and not engine_sandbox(path, runtime):
             failures.append((path.name, "sandbox artifact"))
         if path.is_symlink():
             raise ValueError("unexpected symbolic link")

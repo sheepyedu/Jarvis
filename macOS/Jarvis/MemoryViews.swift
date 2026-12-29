@@ -232,6 +232,7 @@ private struct MemoryPage: View {
         nonmutating set { app.filterLibrary(newValue) }
     }
     @State private var showPrivate = false
+    @State private var showResearch = false
     @State private var stateFilter: Int?
     @State private var refinement = TopicRefinement()
     @State private var rankedOrder: TopicOrder = .priority
@@ -509,6 +510,12 @@ private struct MemoryPage: View {
                 TopicFilters(type: board, results: results, selection: $stateFilter, english: app.english)
             }
             Spacer(minLength: 4)
+            if !preview, category == nil, ConnectorRuntime.installed {
+                Button { showResearch = true } label: {
+                    Label(app.t("项目研究", "Research"), systemImage: "books.vertical")
+                }.buttonStyle(QuietPill(compact: true))
+                    .sheet(isPresented: $showResearch) { ResearchLibrary().environmentObject(app) }
+            }
             MemorySearch(text: $search, hint: searchHint).frame(
                 minWidth: 125, idealWidth: 210, maxWidth: 250)
             Menu {

@@ -1,0 +1,2474 @@
+{
+  "gold": {
+    "issue": [
+      [
+        0,
+        1,
+        158,
+        163
+      ],
+      [
+        0,
+        1,
+        363,
+        374
+      ]
+    ],
+    "close": [
+      [
+        1,
+        1,
+        281,
+        290
+      ],
+      [
+        1,
+        1,
+        295,
+        301
+      ]
+    ],
+    "telecom": [
+      [
+        2,
+        1,
+        584,
+        591
+      ],
+      [
+        3,
+        1,
+        789,
+        793
+      ]
+    ],
+    "purchase": [
+      [
+        3,
+        1,
+        227,
+        231
+      ],
+      [
+        3,
+        1,
+        201,
+        205
+      ]
+    ],
+    "alias": [
+      [
+        4,
+        1,
+        43,
+        46
+      ],
+      [
+        5,
+        1,
+        31,
+        41
+      ],
+      [
+        6,
+        1,
+        31,
+        37
+      ]
+    ],
+    "restated": [
+      [
+        7,
+        1,
+        33,
+        40
+      ],
+      [
+        8,
+        1,
+        35,
+        42
+      ]
+    ],
+    "scope": [
+      [
+        8,
+        1,
+        35,
+        42
+      ],
+      [
+        9,
+        1,
+        36,
+        42
+      ]
+    ],
+    "receivable": [
+      [
+        11,
+        1,
+        28,
+        34
+      ],
+      [
+        12,
+        1,
+        30,
+        36
+      ]
+    ],
+    "table": [
+      [
+        13,
+        1,
+        12,
+        16
+      ],
+      [
+        13,
+        1,
+        1721,
+        1728
+      ]
+    ],
+    "global": [
+      [
+        7,
+        1,
+        33,
+        40
+      ],
+      [
+        8,
+        1,
+        35,
+        42
+      ],
+      [
+        11,
+        1,
+        28,
+        34
+      ],
+      [
+        12,
+        1,
+        30,
+        36
+      ]
+    ],
+    "absent": []
+  },
+  "documents": 74,
+  "chunks": 75,
+  "chars": 88901,
+  "landing": {
+    "pages": [
+      {
+        "page": 1,
+        "version": 1,
+        "kind": "concept",
+        "refs": 15,
+        "count": 73,
+        "cited": 52,
+        "other": 10,
+        "missing": 11
+      },
+      {
+        "page": 2,
+        "version": 1,
+        "kind": "concept",
+        "refs": 10,
+        "count": 38,
+        "cited": 31,
+        "other": 3,
+        "missing": 4
+      },
+      {
+        "page": 3,
+        "version": 1,
+        "kind": "concept",
+        "refs": 7,
+        "count": 16,
+        "cited": 11,
+        "other": 4,
+        "missing": 1
+      },
+      {
+        "page": 4,
+        "version": 1,
+        "kind": "concept",
+        "refs": 4,
+        "count": 78,
+        "cited": 65,
+        "other": 2,
+        "missing": 11
+      },
+      {
+        "page": 5,
+        "version": 1,
+        "kind": "concept",
+        "refs": 7,
+        "count": 9,
+        "cited": 7,
+        "other": 1,
+        "missing": 1
+      },
+      {
+        "page": 6,
+        "version": 1,
+        "kind": "index",
+        "refs": 0,
+        "count": 23,
+        "cited": 0,
+        "other": 18,
+        "missing": 5
+      }
+    ],
+    "total": {
+      "count": 237,
+      "cited": 166,
+      "other": 38,
+      "missing": 33
+    }
+  },
+  "notes": 0,
+  "metrics": {
+    "model": "deepseek-v4-1-flash-261214",
+    "elapsed_ms": 34167,
+    "events": [
+      {
+        "ms": 116,
+        "context": 1,
+        "provider": "seed",
+        "model": "deepseek-v4-1-flash-261214",
+        "effort": "medium"
+      },
+      {
+        "ms": 116,
+        "context": 1,
+        "stage": "start",
+        "role": "review",
+        "limit": 20,
+        "read_left": 355000
+      },
+      {
+        "ms": 123,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 1012,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 1012,
+        "context": 1,
+        "tokens": 4237,
+        "input": 4163,
+        "output": 74,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 1017,
+        "context": 1,
+        "tool": "catalog",
+        "ok": true,
+        "read_left": 354927,
+        "compactions": 0
+      },
+      {
+        "ms": 1020,
+        "context": 1,
+        "tool": "scan_sources",
+        "ok": true,
+        "read_left": 322645,
+        "compactions": 0
+      },
+      {
+        "ms": 1032,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 2360,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 2360,
+        "context": 1,
+        "tokens": 15871,
+        "input": 11448,
+        "output": 186,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 2363,
+        "context": 1,
+        "tool": "scan_sources",
+        "ok": true,
+        "read_left": 307018,
+        "compactions": 0
+      },
+      {
+        "ms": 2370,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 3400,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 3400,
+        "context": 1,
+        "tokens": 34981,
+        "input": 18967,
+        "output": 143,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 3403,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 302897,
+        "compactions": 0
+      },
+      {
+        "ms": 3405,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 299829,
+        "compactions": 0
+      },
+      {
+        "ms": 3412,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 4476,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 4476,
+        "context": 1,
+        "tokens": 58732,
+        "input": 23633,
+        "output": 118,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 4478,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 296869,
+        "compactions": 0
+      },
+      {
+        "ms": 4483,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 288590,
+        "compactions": 0
+      },
+      {
+        "ms": 4491,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 5540,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 5540,
+        "context": 1,
+        "tokens": 89024,
+        "input": 30183,
+        "output": 109,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 5545,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 286366,
+        "compactions": 0
+      },
+      {
+        "ms": 5547,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 5555,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 11682,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 11682,
+        "context": 1,
+        "tokens": 124973,
+        "input": 34880,
+        "output": 1069,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 11686,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 11695,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 15584,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 15584,
+        "context": 1,
+        "tokens": 161663,
+        "input": 35994,
+        "output": 696,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 15585,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 15590,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 18331,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 18331,
+        "context": 1,
+        "tokens": 198839,
+        "input": 36735,
+        "output": 441,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 18333,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 18340,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 23596,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 23597,
+        "context": 1,
+        "tokens": 237009,
+        "input": 37221,
+        "output": 949,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 23600,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 23608,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 26008,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 26008,
+        "context": 1,
+        "tokens": 275617,
+        "input": 38215,
+        "output": 393,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 26012,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 26021,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 28268,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 28268,
+        "context": 1,
+        "tokens": 314618,
+        "input": 38653,
+        "output": 348,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 28271,
+        "context": 1,
+        "tool": "create_index",
+        "ok": false,
+        "read_left": 281966,
+        "compactions": 0
+      },
+      {
+        "ms": 28280,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 29002,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 29002,
+        "context": 1,
+        "tokens": 353684,
+        "input": 39044,
+        "output": 22,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 29004,
+        "context": 1,
+        "tool": "list_wiki",
+        "ok": true,
+        "read_left": 281567,
+        "compactions": 0
+      },
+      {
+        "ms": 29012,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 30894,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 30894,
+        "context": 1,
+        "tokens": 393306,
+        "input": 39274,
+        "output": 348,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "tool_calls"
+      },
+      {
+        "ms": 30897,
+        "context": 1,
+        "tool": "create_index",
+        "ok": true,
+        "read_left": 281567,
+        "compactions": 0
+      },
+      {
+        "ms": 30905,
+        "context": 1,
+        "request": 1
+      },
+      {
+        "ms": 34140,
+        "context": 1,
+        "status": 200
+      },
+      {
+        "ms": 34140,
+        "context": 1,
+        "tokens": 433415,
+        "input": 39667,
+        "output": 442,
+        "model": "deepseek-v4-1-flash-261214",
+        "finish": "stop"
+      },
+      {
+        "ms": 34143,
+        "context": 1,
+        "stage": "end",
+        "reason": "completed",
+        "read_left": 281567
+      }
+    ],
+    "gain": 36673,
+    "targets": 74,
+    "edits": 6,
+    "lead_calls": 20,
+    "tokens": 433415
+  },
+  "covered": 36673,
+  "grid": {
+    "single_raw": {
+      "first": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "queries": {
+        "issue": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 8785
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 17208,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "close": {
+          "first_complete": {
+            "page": 1,
+            "reads": 2,
+            "rpc": 3,
+            "chars": 10451
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 15881,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "telecom": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 11400
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 17544,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "purchase": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 9170
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10522,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "alias": {
+          "first_complete": {
+            "page": 1,
+            "reads": 8,
+            "rpc": 9,
+            "chars": 13058
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 13058,
+              "targets": {
+                "raw": [
+                  0,
+                  1,
+                  2
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "restated": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 15501,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "scope": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10570,
+              "targets": {
+                "raw": [
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "receivable": {
+          "first_complete": {
+            "page": 1,
+            "reads": 2,
+            "rpc": 3,
+            "chars": 5866
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10567,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "table": {
+          "first_complete": {
+            "page": 1,
+            "reads": 2,
+            "rpc": 3,
+            "chars": 8104
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 11126,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "global": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 12955,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "absent": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 18155,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        }
+      },
+      "exploratory": {
+        "alias_only": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 2,
+              "reads": 2,
+              "chars": 961,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "catalogue": {
+          "pages": 0,
+          "reads": 0,
+          "global_hits": 0
+        }
+      }
+    },
+    "single_combined": {
+      "first": {
+        "all": 10,
+        "raw": 6,
+        "wiki": 10,
+        "note": 0,
+        "paged": 10
+      },
+      "queries": {
+        "issue": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 8785
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 21780,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 28095,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "close": {
+          "first_complete": {
+            "page": 1,
+            "reads": 4,
+            "rpc": 5,
+            "chars": 12684
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 19,
+              "chars": 19725,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 13,
+              "reads": 24,
+              "chars": 31620,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "telecom": {
+          "first_complete": {
+            "page": 1,
+            "reads": 4,
+            "rpc": 5,
+            "chars": 13233
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 29203,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "purchase": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 10665
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 19164,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20099,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "alias": {
+          "first_complete": {
+            "page": 1,
+            "reads": 7,
+            "rpc": 8,
+            "chars": 10523
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 20,
+              "chars": 20491,
+              "targets": {
+                "raw": [
+                  0
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 11,
+              "reads": 23,
+              "chars": 23448,
+              "targets": {
+                "raw": [
+                  0,
+                  1,
+                  2
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "restated": {
+          "first_complete": {
+            "page": 1,
+            "reads": 5,
+            "rpc": 6,
+            "chars": 9185
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 26837,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "scope": {
+          "first_complete": {
+            "page": 1,
+            "reads": 5,
+            "rpc": 6,
+            "chars": 9231
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 27084,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "receivable": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 6489
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 17171,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20402,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "table": {
+          "first_complete": {
+            "page": 1,
+            "reads": 5,
+            "rpc": 6,
+            "chars": 8430
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 17158,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20379,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "global": {
+          "first_complete": {
+            "page": 1,
+            "reads": 12,
+            "rpc": 13,
+            "chars": 14567
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 20,
+              "chars": 21526,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 11,
+              "reads": 23,
+              "chars": 23087,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "absent": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 18155,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        }
+      },
+      "exploratory": {
+        "alias_only": {
+          "first_complete": {
+            "page": 1,
+            "reads": 8,
+            "rpc": 9,
+            "chars": 5308
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 4,
+              "reads": 13,
+              "chars": 6053,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "catalogue": {
+          "pages": 2,
+          "reads": 22,
+          "global_hits": 4
+        }
+      }
+    },
+    "mixed_raw": {
+      "first": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "queries": {
+        "issue": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 8785
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 17208,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "close": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 9167
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 15881,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "telecom": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 11400
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 17544,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "purchase": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 9170
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10522,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "alias": {
+          "first_complete": {
+            "page": 1,
+            "reads": 6,
+            "rpc": 7,
+            "chars": 11141
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 13210,
+              "targets": {
+                "raw": [
+                  0,
+                  1,
+                  2
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "restated": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 15501,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "scope": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10570,
+              "targets": {
+                "raw": [
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "receivable": {
+          "first_complete": {
+            "page": 1,
+            "reads": 2,
+            "rpc": 3,
+            "chars": 5866
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10567,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "table": {
+          "first_complete": {
+            "page": 1,
+            "reads": 2,
+            "rpc": 3,
+            "chars": 7815
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 10502,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "global": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 12961,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "absent": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 18155,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        }
+      },
+      "exploratory": {
+        "alias_only": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 2,
+              "reads": 2,
+              "chars": 961,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "catalogue": {
+          "pages": 0,
+          "reads": 0,
+          "global_hits": 0
+        }
+      }
+    },
+    "mixed_combined": {
+      "first": {
+        "all": 10,
+        "raw": 6,
+        "wiki": 10,
+        "note": 0,
+        "paged": 10
+      },
+      "queries": {
+        "issue": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 8785
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 21780,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 28095,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "close": {
+          "first_complete": {
+            "page": 1,
+            "reads": 1,
+            "rpc": 2,
+            "chars": 9167
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 19,
+              "chars": 19725,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 13,
+              "reads": 24,
+              "chars": 31524,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "telecom": {
+          "first_complete": {
+            "page": 1,
+            "reads": 4,
+            "rpc": 5,
+            "chars": 13233
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 29203,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "purchase": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 10665
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 19164,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20099,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "alias": {
+          "first_complete": {
+            "page": 1,
+            "reads": 7,
+            "rpc": 8,
+            "chars": 10766
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 20,
+              "chars": 19755,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 11,
+              "reads": 23,
+              "chars": 24668,
+              "targets": {
+                "raw": [
+                  0,
+                  1,
+                  2
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "restated": {
+          "first_complete": {
+            "page": 1,
+            "reads": 5,
+            "rpc": 6,
+            "chars": 9185
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 27001,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "scope": {
+          "first_complete": {
+            "page": 1,
+            "reads": 5,
+            "rpc": 6,
+            "chars": 8187
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 24,
+              "chars": 25508,
+              "targets": {
+                "raw": [
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            }
+          ]
+        },
+        "receivable": {
+          "first_complete": {
+            "page": 1,
+            "reads": 3,
+            "rpc": 4,
+            "chars": 6489
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 17171,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20402,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "table": {
+          "first_complete": {
+            "page": 1,
+            "reads": 6,
+            "rpc": 7,
+            "chars": 10584
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 21,
+              "chars": 17510,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 10,
+              "reads": 23,
+              "chars": 20062,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "global": {
+          "first_complete": {
+            "page": 1,
+            "reads": 12,
+            "rpc": 13,
+            "chars": 14440
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 20,
+              "chars": 21516,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "cursor": true,
+              "degraded": false
+            },
+            {
+              "page": 2,
+              "items": 11,
+              "reads": 23,
+              "chars": 23083,
+              "targets": {
+                "raw": [],
+                "wiki": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "absent": {
+          "first_complete": null,
+          "steps": [
+            {
+              "page": 1,
+              "items": 8,
+              "reads": 8,
+              "chars": 18155,
+              "targets": {
+                "raw": [],
+                "wiki": [],
+                "note": [],
+                "all": []
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        }
+      },
+      "exploratory": {
+        "alias_only": {
+          "first_complete": {
+            "page": 1,
+            "reads": 8,
+            "rpc": 9,
+            "chars": 5308
+          },
+          "steps": [
+            {
+              "page": 1,
+              "items": 4,
+              "reads": 13,
+              "chars": 6053,
+              "targets": {
+                "raw": [
+                  0,
+                  1
+                ],
+                "wiki": [
+                  0,
+                  1,
+                  2
+                ],
+                "note": [],
+                "all": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              "cursor": false,
+              "degraded": false
+            }
+          ]
+        },
+        "catalogue": {
+          "pages": 2,
+          "reads": 22,
+          "global_hits": 4
+        }
+      }
+    }
+  }
+}

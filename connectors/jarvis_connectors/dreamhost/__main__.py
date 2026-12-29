@@ -1,0 +1,399 @@
+"""Jarvis --connector dreaming. Stdio is either one JSON result or MCP, never both."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import signal
+import sys
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from dreaming import ModelSettings, StorageConflictError
+from dreaming.agent.runtime import ResearchError, open_thread
+
+from .anchors import locate
+from .ledger import Project, ReplacementRequired
+from .service import DEFAULT_PROVIDER, MODELS, Reader, server, settings, study
+
+ROOT = Path.home() / "Library/Application Support/Jarvis/Research"
+
+
+async def show(project):
+    s = await project.snapshot()
+    chunks = s.chunks
+    sharing, shared_head, shared = project.shared()
+    sources, entries = [], []
+    numbers = {}
+    for i, doc in s.vault().docs.items():
+        numbers.setdefault(str(doc.chunks[0].input_id), []).append(i)
+    for key, material in s.sources.items():
+        sources.append(
+            {
+                "id": key,
+                "title": material.title,
+                "revision": s.manifest[key],
+                "published": key in s.published,
+                "shared": key in shared,
+                "missing": list(material.missing_pages),
+                "documents": numbers[key],
+                "chars": len(material.text),
+                "covered": sum(
+                    s.covered(d)
+                    for d, c in s.library.items()
+                    if str(c[0].input_id) == key
+                ),
+            }
+        )
+
+    def cite(ref, numbers=None):
+        c = chunks[ref.key]
+        src = s.sources[str(c.input_id)]
+        a, b = c.source_spans[0]
+        return {
+            "id": c.chunk_id,
+            "number": (numbers or {}).get(c.document_id),
+            "title": src.title,
+            "location": src.locate(a, b),
+            "start": a,
+            "end": b,
+        }
+
+    for page in sorted(s.pages, key=lambda p: p.page_id):
+        ordered, hits = locate(page, chunks)
+        entries.append(
+            {
+                "id": str(page.wiki_id),
+                "title": f"W{page.page_id} · {page.title}",
+                "body": page.body,
+                "version": page.version,
+                "kind": page.page_type,
+                "documents": dict(page.documents),
+                "links": [str(x) for x in page.links],
+                "anchors": [
+                    {
+                        "number": n,
+                        "chunk": rows[0][0] if rows else None,
+                        "offset": rows[0][1] if rows else None,
+                    }
+                    for n, rows in hits.items()
+                ],
+                "evidence": [cite(r, dict(page.documents)) for r in ordered],
+            }
+        )
+    for note in (await s.store.load_notes(s.scope)).values():
+        for i, part in enumerate(note.passages):
+            entries.append(
+                {
+                    "id": f"{note.note_id}.{i}",
+                    "title": part.text[:50],
+                    "body": part.text,
+                    "version": note.version,
+                    "kind": "note",
+                    "evidence": [cite(r) for r in part.sources],
+                }
+            )
+    project.check(s.version)
+    return {
+        "id": project.id,
+        "name": s.version.name,
+        "head": s.version.head,
+        "generation": s.version.generation,
+        "epoch": s.version.epoch,
+        "sharing": sharing,
+        "shared_head": shared_head,
+        "provider": next(
+            (e["provider"] for e in s.metrics.get("events", []) if "provider" in e),
+            None,
+        ),
+        "effort": next(
+            (e["effort"] for e in s.metrics.get("events", []) if "effort" in e), None
+        ),
+        "model": s.metrics.get("model"),
+        "calls": sum("tool" in event for event in s.metrics.get("events", [])),
+        "gain": s.metrics.get("gain", 0),
+        "seconds": round(s.metrics.get("elapsed_ms", 0) / 1000),
+        "sources": sources,
+        "entries": entries,
+    }
+
+
+async def selftest():
+    # Exercise the actual app-server RPC, strict bridge, vault, store and read side offline.
+    def configure(provider, observe):
+        steps = iter(
+            [
+                ("read_sources", {"doc_ids": [1]}),
+                ("create_wiki", {"title": "Test", "body": "Probe [1]", "sources": [1]}),
+            ]
+        )
+
+        async def complete(body):
+            step = next(steps, None)
+            message = {"content": "DONE"}
+            if step:
+                name, args = step
+                message = {
+                    "tool_calls": [
+                        {
+                            "id": "call_" + name,
+                            "function": {"name": name, "arguments": json.dumps(args)},
+                        }
+                    ]
+                }
+            return {
+                "model": body["model"],
+                "choices": [
+                    {
+                        "message": message,
+                        "finish_reason": "tool_calls" if step else "stop",
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 1,
+                    "completion_tokens": 1,
+                    "total_tokens": 2,
+                },
+            }
+
+        return ModelSettings(model="fixture", completion=complete, observe=observe)
+
+    with TemporaryDirectory() as d:
+        p = Project.create(Path(d), "Self test")
+        source = Path(d) / "sample.txt"
+        source.write_text("Probe", encoding="utf8")
+        p.ingest([source])
+        await study(p, "fixture", configure=configure)
+        with closing(await Reader.open(p)) as r:
+            result = await r.call("search_raw", query="Probe")
+            handle = result["items"][0]["evidence"][0]
+            if (await r.call("read_evidence", handle=handle))["text"] != "Probe":
+                raise RuntimeError("Evidence mismatch")
+            return {"ok": True, "tools": [t.name for t in await server(r).list_tools()]}
+
+
+async def readiness():
+    cfg = settings("codex", None)
+    probe = SimpleNamespace(
+        allow_shell=False, specs=[], limit=48, left=355000, calls=0, limit_stop=False
+    )
+    async with asyncio.timeout(30), open_thread(cfg, probe, "", "") as thread:
+        email = thread.identity.get("email") or ""
+        return {
+            "ready": True,
+            "login": "chatgpt",
+            "pin": thread.owner,
+            "label": (email[:1] + "•••" if email else "ChatGPT")
+            + " · "
+            + thread.owner[:8],
+        }
+
+
+async def execute(args):
+    if args.action in ("ready", "selftest", "study") and not shutil.which("codex"):
+        raise ResearchError("install_codex")
+    if args.action == "ready":
+        return await readiness()
+    if args.action == "selftest":
+        return await selftest()
+    if args.action == "create":
+        return {"id": Project.create(args.root, args.name).id}
+    if args.action == "projects":
+        projects = []
+        for path in sorted(args.root.glob("*.sqlite3")):
+            v = Project(args.root, path.stem).version()
+            projects.append({"id": v.project, "name": v.name, "head": v.head})
+        return {"projects": projects}
+    project = Project(args.root, args.project)
+    if args.action == "show":
+        return await show(project)
+    if args.action == "share":
+        return {"shared": project.share(args.mode, args.expected)}
+    if args.action == "import":
+        return {
+            "ids": project.ingest(
+                args.files,
+                target=args.target,
+                choice=args.choice,
+                confirmation=args.confirmation,
+            )
+        }
+    if args.action == "feishu":
+        from .feishu import snapshot
+
+        return {
+            "ids": project.add(
+                project.version(),
+                [snapshot(sys.stdin.readline(4096))],
+                choice=args.choice,
+                confirmation=args.confirmation,
+            )
+        }
+    if args.action == "study":
+        if args.provider == "ark" and not os.getenv("ARK_API_KEY"):
+            raise ResearchError("ark_key")
+
+        def progress(event):
+            if args.progress:
+                print(json.dumps({"progress": event}), flush=True)
+
+        task = asyncio.current_task()
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
+        return await study(
+            project,
+            args.provider,
+            focus=args.focus,
+            calls=args.calls,
+            expected=args.expected,
+            effort=args.effort,
+            progress=progress,
+            account=args.account,
+        )
+    if args.action == "revoke":
+        return {"head": project.revoke(args.source, args.revision).head}
+    if args.action == "preview":
+        s = await project.snapshot()
+        source = s.sources[args.source]
+        a = args.offset
+        b = min(a + 6000, len(source.text))
+        if s.version.epoch != args.epoch or not 0 <= a < b:
+            raise ValueError("Expired preview or invalid offset")
+        project.check(s.version)
+        return {
+            "text": source.text[a:b],
+            "location": source.locate(a, b),
+            "start": a,
+            "end": b,
+        }
+    if args.action == "evidence":
+        s = await project.snapshot()
+        if s.version.epoch != args.epoch:
+            raise ValueError("Expired evidence")
+        chunk = s.chunks[args.chunk]
+        project.check(s.version)
+        return {"text": chunk.text}
+    if args.action == "query":
+        with closing(await Reader.open(project)) as r:
+            return await r.call("build_context", query=args.query, budget=args.budget)
+    if args.action == "serve-mcp":
+        with closing(await Reader.open(project, external=True)) as r:
+            await server(r).run_stdio_async()
+        return None
+
+
+def main(argv=None):
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(prog="Jarvis --connector dreaming")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("projects")
+    sub.add_parser("selftest")
+    sub.add_parser("ready")
+    sub.add_parser("create").add_argument("name")
+    for action in (
+        "import",
+        "share",
+        "feishu",
+        "show",
+        "study",
+        "revoke",
+        "evidence",
+        "preview",
+        "serve-mcp",
+        "query",
+    ):
+        p = sub.add_parser(action)
+        p.add_argument("project")
+        if action == "import":
+            p.add_argument("files", nargs="+", type=Path)
+            p.add_argument("--target")
+        if action in ("import", "feishu"):
+            p.add_argument("--choice", choices=("copy", "replace"))
+            p.add_argument("--confirmation")
+        if action == "share":
+            p.add_argument("mode", choices=("private", "release", "raw"))
+            p.add_argument("--expected", nargs=3, type=int, required=True)
+        if action == "study":
+            p.add_argument(
+                "provider",
+                choices=MODELS,
+                nargs="?",
+                default=DEFAULT_PROVIDER,
+                help="Default: local Codex login, gpt-6.3-astra / high. Ark is opt-in.",
+            )
+            p.add_argument("--focus", nargs="+")
+            p.add_argument("--effort", choices=("high", "medium"), default="high")
+            p.add_argument("--account")
+            p.add_argument("--progress", action="store_true")
+            p.add_argument(
+                "--expected", type=int, nargs=2, metavar=("GENERATION", "HEAD")
+            )
+            p.add_argument(
+                "--calls",
+                type=int,
+                default=48,
+                help="Single-context tool call limit (1–48)",
+            )
+        if action == "revoke":
+            p.add_argument("source")
+            p.add_argument("revision", type=int)
+        if action == "evidence":
+            p.add_argument("chunk")
+            p.add_argument("epoch", type=int)
+        if action == "preview":
+            p.add_argument("source")
+            p.add_argument("epoch", type=int)
+            p.add_argument("offset", type=int)
+        if action == "query":
+            p.add_argument("query")
+            p.add_argument("--budget", type=int, default=8000)
+    args = parser.parse_args(argv)
+    try:
+        result = asyncio.run(execute(args))
+    except ReplacementRequired as exc:
+        print(json.dumps({"error": "confirmation_required", **exc.impact}))
+        return 2
+    except (Exception, asyncio.CancelledError) as exc:  # noqa: BLE001 - redact all provider failures
+        code = type(exc).__name__
+        if isinstance(exc, ResearchError):
+            code = str(exc)
+        if isinstance(exc, StorageConflictError):
+            code = "project_changed"
+        if args.action == "feishu" and str(exc) in (
+            "permission_denied",
+            "export_forbidden",
+            "invalid_link",
+            "login_required",
+            "account_changed",
+            "changed",
+            "unsupported",
+        ):
+            code = str(exc)
+        if args.action == "import" and str(exc) == "Scanned PDF":
+            code = "scanned_pdf"
+        if args.action == "import" and str(exc) in (
+            "Material too large",
+            "File too large",
+            "Office archive too large",
+            "Sheet dimensions too large",
+        ):
+            code = "too_large"
+        if args.action == "import" and str(exc) == "Encrypted or oversized PDF":
+            code = "protected_or_oversized_pdf"
+        print(
+            json.dumps({"error": code}),
+            file=sys.stderr if args.action == "serve-mcp" else sys.stdout,
+        )
+        return 1
+    if result is not None:
+        print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -37,6 +37,13 @@ RUNTIME = [
     "charset-normalizer",
     "urllib3",
     "soupsieve",
+    # Locked research engine (wheel, including prompt resources) and MCP transport.
+    "memorax-dreaming", "mcp", "pypdf", "httpx", "httpx-sse", "socksio",
+    "aiohappyeyeballs", "aiohttp", "aiosignal", "annotated-types", "anyio", "attrs",
+    "click", "frozenlist", "h11", "httpcore", "jsonschema", "jsonschema-specifications",
+    "multidict", "propcache", "pydantic", "pydantic-core", "pydantic-settings",
+    "pyjwt", "python-dotenv", "python-multipart", "referencing", "rpds-py",
+    "sse-starlette", "starlette", "typing-inspection", "uvicorn", "yarl",
 ]
 
 
@@ -97,7 +104,18 @@ def copy_runtime(resources):
                 path = dest / file
                 path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, path)
+    # A local non-editable wheel can be cached across source edits. Fail closed.
+    engine = HERE.parents[2] / "memorax-dreaming/src/dreaming"
+    for source in engine.rglob("*"):
+        if source.suffix in (".py", ".md"):
+            installed = dest / "dreaming" / source.relative_to(engine)
+            if not installed.is_file() or installed.read_bytes() != source.read_bytes():
+                raise RuntimeError("Refresh engine with uv sync --reinstall-package memorax-dreaming")
     for file in resources.rglob("*"):
+        # Some upstream macOS wheels include cibuildwheel paths in Mach-O
+        # debug symbols. Remove those symbols before signing, retain the audit.
+        if file.suffix == ".so" and b"/private/var/folders/" in file.read_bytes():
+            subprocess.run(["/usr/bin/strip", "-S", file], check=True, capture_output=True)
         if (
             file.suffix in {".so", ".dylib"}
             or file.name == "python3.12"

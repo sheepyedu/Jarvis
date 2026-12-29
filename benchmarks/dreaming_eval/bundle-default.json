@@ -1,0 +1,438 @@
+{
+  "samples": [
+    {
+      "source": "clip_13f06208.md",
+      "article": 40,
+      "start": 54726,
+      "end": 55400,
+      "sha256": "c8e9d27b5cc98fc4d562528199c82b038ef06396e54333556762ff8750c6c393"
+    },
+    {
+      "source": "clip_83e392e9.md",
+      "article": 1,
+      "start": 926,
+      "end": 1980,
+      "sha256": "dec1a6e39bb2c4bd4b26e05b1a42863407b58db3bfa9f7a989083cefdcc56c2d"
+    },
+    {
+      "source": "clip_0ddad8c6.md",
+      "article": 171,
+      "start": 230075,
+      "end": 231230,
+      "sha256": "106f6fd2372a5366d941392d8642433368d35d492a421edfd2748fdc038a2a05"
+    },
+    {
+      "source": "clip_42980653.md",
+      "article": 179,
+      "start": 247156,
+      "end": 247986,
+      "sha256": "3578e8d6edaeee9cbead28b8d62c2b618e490eb1ce728a8cf778a6da91fdce0a"
+    }
+  ],
+  "selftest": {
+    "ok": true,
+    "tools": [
+      "build_context",
+      "list_knowledge",
+      "read_knowledge",
+      "search_raw",
+      "read_evidence"
+    ]
+  },
+  "study": {
+    "head": 1,
+    "model": "gpt-6.3-astra",
+    "elapsed_ms": 136673,
+    "events": [
+      {
+        "ms": 3818,
+        "provider": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "ms": 11965,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 354752
+      },
+      {
+        "ms": 11966,
+        "tool": "list_wiki",
+        "ok": true,
+        "read_left": 354752
+      },
+      {
+        "ms": 11966,
+        "tool": "scan_sources",
+        "ok": true,
+        "read_left": 350663
+      },
+      {
+        "ms": 11967,
+        "tokens": 10432,
+        "input": 10382,
+        "output": 50,
+        "cached": 0
+      },
+      {
+        "ms": 15212,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 350415
+      },
+      {
+        "ms": 15213,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 346286
+      },
+      {
+        "ms": 15735,
+        "tokens": 23999,
+        "input": 23879,
+        "output": 120,
+        "cached": 10379
+      },
+      {
+        "ms": 22463,
+        "tokens": 40815,
+        "input": 40502,
+        "output": 313,
+        "cached": 23873
+      },
+      {
+        "ms": 39075,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 346286
+      },
+      {
+        "ms": 39347,
+        "tokens": 58490,
+        "input": 57449,
+        "output": 1041,
+        "cached": 40493
+      },
+      {
+        "ms": 55991,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 346286
+      },
+      {
+        "ms": 55992,
+        "tokens": 76912,
+        "input": 75178,
+        "output": 1734,
+        "cached": 57437
+      },
+      {
+        "ms": 69803,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 346286
+      },
+      {
+        "ms": 69816,
+        "tokens": 95989,
+        "input": 93654,
+        "output": 2335,
+        "cached": 75163
+      },
+      {
+        "ms": 86360,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 346286
+      },
+      {
+        "ms": 86362,
+        "tokens": 115860,
+        "input": 112785,
+        "output": 3075,
+        "cached": 93636
+      },
+      {
+        "ms": 89997,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 89999,
+        "tokens": 135837,
+        "input": 132710,
+        "output": 3127,
+        "cached": 112764
+      },
+      {
+        "ms": 102183,
+        "tokens": 159158,
+        "input": 155537,
+        "output": 3621,
+        "cached": 132686
+      },
+      {
+        "ms": 105615,
+        "tokens": 182563,
+        "input": 178909,
+        "output": 3654,
+        "cached": 155510
+      },
+      {
+        "ms": 119787,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 119787,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 119788,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 119789,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 119790,
+        "tokens": 218064,
+        "input": 213943,
+        "output": 4121,
+        "cached": 178879
+      },
+      {
+        "ms": 128534,
+        "tool": "create_index",
+        "ok": true,
+        "read_left": 342166
+      },
+      {
+        "ms": 128618,
+        "tokens": 254051,
+        "input": 249591,
+        "output": 4460,
+        "cached": 213910
+      },
+      {
+        "ms": 133354,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 337321
+      },
+      {
+        "ms": 133369,
+        "tokens": 290221,
+        "input": 285632,
+        "output": 4589,
+        "cached": 249555
+      },
+      {
+        "ms": 136653,
+        "tokens": 327555,
+        "input": 322894,
+        "output": 4661,
+        "cached": 285593
+      }
+    ],
+    "gain": 3713,
+    "targets": 4,
+    "edits": 5,
+    "lead_calls": 48
+  },
+  "entries": 5,
+  "verified_ui_chunks": 4,
+  "budgets": {
+    "1100": {
+      "handles": 3,
+      "expanded": [
+        0,
+        3
+      ],
+      "both": false,
+      "cursor": true
+    },
+    "8000": {
+      "handles": 8,
+      "expanded": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "both": true,
+      "cursor": false
+    }
+  },
+  "grid": {
+    "1100": {
+      "issue": [
+        {
+          "expanded": [
+            0,
+            2,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            2,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "close": [
+        {
+          "expanded": [
+            0,
+            1,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "revenue": [
+        {
+          "expanded": [
+            0,
+            3
+          ],
+          "hit": false
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "plan": [
+        {
+          "expanded": [
+            0,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            2,
+            3
+          ],
+          "hit": true
+        },
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ]
+    },
+    "8000": {
+      "issue": [
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "close": [
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "revenue": [
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ],
+      "plan": [
+        {
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "hit": true
+        }
+      ]
+    }
+  },
+  "revoked_handle_rejected": true,
+  "revoked_cursor_rejected": true,
+  "rollback_head": 0
+}

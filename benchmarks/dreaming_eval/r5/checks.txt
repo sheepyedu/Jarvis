@@ -1,0 +1,54 @@
+2026-12-29 · Apple Silicon · Xcode 27.3 · Python 3.12.16 · codex-cli 0.180.0-alpha.5.1
+Release 1.04 (73). Sanitized extracts only. Checks ran in separate suites across implementation.
+
+python
+PASS connectors       18.6s
+PASS guides           0.7s
+PASS memorax-dreaming 0.9s
+PASS jarvis-remote    18.2s
+PASS mobile relay     0.6s
+
+swift
+PASS feed             3.0s
+PASS messages         87.1s
+PASS native sources   86.4s
+PASS recovery         171.3s
+PASS dreaming 2.0     103.5s
+PASS organization     113.2s
+PASS filter server    15.4s
+PASS iOS core         9.9s
+PASS mobile gateway   60.8s
+
+debug
+PASS remote team      91.1s
+PASS remote media     89.9s
+PASS debug            50.3s
+PASS voice            144.9s
+PASS watch            157.4s
+
+gui2
+PASS find             7.8s
+PASS todo             109.5s
+PASS tour             220.1s
+
+First GUI attempt before the complete rerun
+FAIL window check failed("missing completed row")
+PASS window create pid 90432
+PASS window complete pid 90436
+PASS window reload pid 90442
+
+Python and opt-in engine tests
+427 passed in 18.15s
+65 passed, 3 skipped in 0.55s
+68 passed in 2.13s
+
+CONFIGURATION=Release bash macOS/build.sh · temporary JARVIS_ZSTD_LIBRARY
+PASS 21 bundled guides, 9 additional sources, both languages, standalone readers and illustrations
+PASS 3007 files, 20 native executables/libraries, credential and build-path checks
+PASS isolated runtime: 59 distributions, 83 dependency edges, 77 connector modules, 3 standalone workers and TLS
+
+Archive verification
+SHA256 5b0f51588f4ac70cc600315d696ea3de0c68fab53a79ea1ab5eae6469c58fa68
+PASS 21 bundled guides, 9 additional sources, both languages, standalone readers and illustrations
+PASS 3007 files, 20 native executables/libraries, credential and build-path checks
+5b0f51588f4ac70cc600315d696ea3de0c68fab53a79ea1ab5eae6469c58fa68  Jarvis-1.04-73-macOS-arm64.zip

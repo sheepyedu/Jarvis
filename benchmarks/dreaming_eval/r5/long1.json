@@ -1,0 +1,1170 @@
+{
+  "round": 1,
+  "prior": {
+    "docs": [
+      {
+        "n": 1,
+        "section": 0,
+        "chars": 63971,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 44,
+        "spans": []
+      },
+      {
+        "n": 2,
+        "section": 1,
+        "chars": 63949,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 43,
+        "spans": []
+      },
+      {
+        "n": 3,
+        "section": 2,
+        "chars": 62525,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 42,
+        "spans": []
+      },
+      {
+        "n": 4,
+        "section": 3,
+        "chars": 60682,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 41,
+        "spans": []
+      },
+      {
+        "n": 5,
+        "section": 4,
+        "chars": 30960,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 22,
+        "spans": []
+      },
+      {
+        "n": 6,
+        "section": 0,
+        "chars": 63669,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 42,
+        "spans": []
+      },
+      {
+        "n": 7,
+        "section": 1,
+        "chars": 63990,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 43,
+        "spans": []
+      },
+      {
+        "n": 8,
+        "section": 2,
+        "chars": 63092,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 42,
+        "spans": []
+      },
+      {
+        "n": 9,
+        "section": 3,
+        "chars": 63823,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 43,
+        "spans": []
+      },
+      {
+        "n": 10,
+        "section": 4,
+        "chars": 23693,
+        "covered": 0,
+        "touched": 0,
+        "blocks": 16,
+        "spans": []
+      }
+    ],
+    "chars": 560354,
+    "covered": 0,
+    "blocks": 378,
+    "touched": 0,
+    "pages": 0,
+    "citations": []
+  },
+  "published": {
+    "docs": [
+      {
+        "n": 1,
+        "section": 0,
+        "chars": 63971,
+        "covered": 63971,
+        "touched": 44,
+        "blocks": 44,
+        "spans": [
+          [
+            0,
+            63971
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "section": 1,
+        "chars": 63949,
+        "covered": 63949,
+        "touched": 43,
+        "blocks": 43,
+        "spans": [
+          [
+            0,
+            63949
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "section": 2,
+        "chars": 62525,
+        "covered": 3897,
+        "touched": 4,
+        "blocks": 42,
+        "spans": [
+          [
+            0,
+            576
+          ],
+          [
+            18722,
+            20301
+          ],
+          [
+            56921,
+            58519
+          ],
+          [
+            62381,
+            62525
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "section": 3,
+        "chars": 60682,
+        "covered": 60682,
+        "touched": 41,
+        "blocks": 41,
+        "spans": [
+          [
+            0,
+            60682
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "section": 4,
+        "chars": 30960,
+        "covered": 7162,
+        "touched": 8,
+        "blocks": 22,
+        "spans": [
+          [
+            0,
+            5500
+          ],
+          [
+            7036,
+            8554
+          ],
+          [
+            30816,
+            30960
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "section": 0,
+        "chars": 63669,
+        "covered": 3891,
+        "touched": 4,
+        "blocks": 42,
+        "spans": [
+          [
+            0,
+            576
+          ],
+          [
+            10325,
+            11925
+          ],
+          [
+            56887,
+            58458
+          ],
+          [
+            63525,
+            63669
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "section": 1,
+        "chars": 63990,
+        "covered": 21248,
+        "touched": 15,
+        "blocks": 43,
+        "spans": [
+          [
+            0,
+            18500
+          ],
+          [
+            38998,
+            40463
+          ],
+          [
+            62707,
+            63990
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "section": 2,
+        "chars": 63092,
+        "covered": 5438,
+        "touched": 5,
+        "blocks": 42,
+        "spans": [
+          [
+            0,
+            576
+          ],
+          [
+            3147,
+            4740
+          ],
+          [
+            41834,
+            44959
+          ],
+          [
+            62948,
+            63092
+          ]
+        ]
+      },
+      {
+        "n": 9,
+        "section": 3,
+        "chars": 63823,
+        "covered": 63823,
+        "touched": 43,
+        "blocks": 43,
+        "spans": [
+          [
+            0,
+            63823
+          ]
+        ]
+      },
+      {
+        "n": 10,
+        "section": 4,
+        "chars": 23693,
+        "covered": 23693,
+        "touched": 16,
+        "blocks": 16,
+        "spans": [
+          [
+            0,
+            23693
+          ]
+        ]
+      }
+    ],
+    "chars": 560354,
+    "covered": 317754,
+    "blocks": 378,
+    "touched": 223,
+    "pages": 12,
+    "citations": [
+      168,
+      44,
+      87,
+      87,
+      85,
+      136,
+      159,
+      167,
+      122,
+      43,
+      51,
+      210
+    ]
+  },
+  "metrics": {
+    "head": 1,
+    "model": "gpt-6.3-astra",
+    "elapsed_ms": 538094,
+    "events": [
+      {
+        "ms": 3133,
+        "context": 1,
+        "provider": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "ms": 3133,
+        "context": 1,
+        "stage": "start",
+        "role": "review",
+        "limit": 48,
+        "read_left": 355000
+      },
+      {
+        "ms": 9305,
+        "context": 1,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 354349,
+        "compactions": 0
+      },
+      {
+        "ms": 9833,
+        "context": 1,
+        "tokens": 2330,
+        "last_input": 2311,
+        "window": 237500,
+        "input": 2311,
+        "output": 19,
+        "cached": 0
+      },
+      {
+        "ms": 12096,
+        "context": 1,
+        "tool": "scan_sources",
+        "ok": true,
+        "read_left": 346111,
+        "compactions": 0
+      },
+      {
+        "ms": 12098,
+        "context": 1,
+        "tokens": 4964,
+        "last_input": 2593,
+        "window": 237500,
+        "input": 4904,
+        "output": 60,
+        "cached": 2308
+      },
+      {
+        "ms": 14579,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 333135,
+        "compactions": 0
+      },
+      {
+        "ms": 14581,
+        "context": 1,
+        "tokens": 13420,
+        "last_input": 8428,
+        "window": 237500,
+        "input": 13332,
+        "output": 88,
+        "cached": 4898
+      },
+      {
+        "ms": 29248,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 333135,
+        "compactions": 0
+      },
+      {
+        "ms": 29276,
+        "context": 1,
+        "tokens": 31295,
+        "last_input": 17451,
+        "window": 237500,
+        "input": 30783,
+        "output": 512,
+        "cached": 13323
+      },
+      {
+        "ms": 32240,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 314131,
+        "compactions": 0
+      },
+      {
+        "ms": 32244,
+        "context": 1,
+        "tokens": 49241,
+        "last_input": 17918,
+        "window": 237500,
+        "input": 48701,
+        "output": 540,
+        "cached": 30771
+      },
+      {
+        "ms": 38846,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 295169,
+        "compactions": 0
+      },
+      {
+        "ms": 38849,
+        "context": 1,
+        "tokens": 81168,
+        "last_input": 31898,
+        "window": 237500,
+        "input": 80599,
+        "output": 569,
+        "cached": 48686
+      },
+      {
+        "ms": 44729,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 275819,
+        "compactions": 0
+      },
+      {
+        "ms": 44731,
+        "context": 1,
+        "tokens": 127203,
+        "last_input": 46006,
+        "window": 237500,
+        "input": 126605,
+        "output": 598,
+        "cached": 80581
+      },
+      {
+        "ms": 49212,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 267183,
+        "compactions": 0
+      },
+      {
+        "ms": 49220,
+        "context": 1,
+        "tokens": 187319,
+        "last_input": 60087,
+        "window": 237500,
+        "input": 186692,
+        "output": 627,
+        "cached": 126584
+      },
+      {
+        "ms": 66890,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 267183,
+        "compactions": 0
+      },
+      {
+        "ms": 66921,
+        "context": 1,
+        "tokens": 254127,
+        "last_input": 66018,
+        "window": 237500,
+        "input": 252710,
+        "output": 1417,
+        "cached": 186668
+      },
+      {
+        "ms": 69829,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 248196,
+        "compactions": 0
+      },
+      {
+        "ms": 69834,
+        "context": 1,
+        "tokens": 321006,
+        "last_input": 66851,
+        "window": 237500,
+        "input": 319561,
+        "output": 1445,
+        "cached": 252683
+      },
+      {
+        "ms": 74227,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 229348,
+        "compactions": 0
+      },
+      {
+        "ms": 74229,
+        "context": 1,
+        "tokens": 402064,
+        "last_input": 81029,
+        "window": 237500,
+        "input": 400590,
+        "output": 1474,
+        "cached": 319531
+      },
+      {
+        "ms": 76889,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 210338,
+        "compactions": 0
+      },
+      {
+        "ms": 76894,
+        "context": 1,
+        "tokens": 496700,
+        "last_input": 94607,
+        "window": 237500,
+        "input": 495197,
+        "output": 1503,
+        "cached": 400557
+      },
+      {
+        "ms": 82865,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 201732,
+        "compactions": 0
+      },
+      {
+        "ms": 82888,
+        "context": 1,
+        "tokens": 605613,
+        "last_input": 108884,
+        "window": 237500,
+        "input": 604081,
+        "output": 1532,
+        "cached": 495161
+      },
+      {
+        "ms": 99795,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 201732,
+        "compactions": 0
+      },
+      {
+        "ms": 99801,
+        "context": 1,
+        "tokens": 721927,
+        "last_input": 115584,
+        "window": 237500,
+        "input": 719665,
+        "output": 2262,
+        "cached": 604042
+      },
+      {
+        "ms": 129416,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 201732,
+        "compactions": 0
+      },
+      {
+        "ms": 129418,
+        "context": 1,
+        "tokens": 839547,
+        "last_input": 116357,
+        "window": 237500,
+        "input": 836022,
+        "output": 3525,
+        "cached": 719623
+      },
+      {
+        "ms": 133199,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 188902,
+        "compactions": 0
+      },
+      {
+        "ms": 133237,
+        "context": 1,
+        "tokens": 957269,
+        "last_input": 117663,
+        "window": 237500,
+        "input": 953685,
+        "output": 3584,
+        "cached": 835977
+      },
+      {
+        "ms": 137485,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 169842,
+        "compactions": 0
+      },
+      {
+        "ms": 137487,
+        "context": 1,
+        "tokens": 1084163,
+        "last_input": 126843,
+        "window": 237500,
+        "input": 1080528,
+        "output": 3635,
+        "cached": 953637
+      },
+      {
+        "ms": 140450,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 150861,
+        "compactions": 0
+      },
+      {
+        "ms": 140710,
+        "context": 1,
+        "tokens": 1225155,
+        "last_input": 140963,
+        "window": 237500,
+        "input": 1221491,
+        "output": 3664,
+        "cached": 1080477
+      },
+      {
+        "ms": 144210,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 131914,
+        "compactions": 0
+      },
+      {
+        "ms": 144213,
+        "context": 1,
+        "tokens": 1380672,
+        "last_input": 155488,
+        "window": 237500,
+        "input": 1376979,
+        "output": 3693,
+        "cached": 1221437
+      },
+      {
+        "ms": 148022,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 126499,
+        "compactions": 0
+      },
+      {
+        "ms": 148024,
+        "context": 1,
+        "tokens": 1550255,
+        "last_input": 169554,
+        "window": 237500,
+        "input": 1546533,
+        "output": 3722,
+        "cached": 1376922
+      },
+      {
+        "ms": 174555,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 126499,
+        "compactions": 0
+      },
+      {
+        "ms": 174557,
+        "context": 1,
+        "tokens": 1725272,
+        "last_input": 173799,
+        "window": 237500,
+        "input": 1720332,
+        "output": 4940,
+        "cached": 1546473
+      },
+      {
+        "ms": 199920,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 126499,
+        "compactions": 0
+      },
+      {
+        "ms": 199992,
+        "context": 1,
+        "tokens": 1901486,
+        "last_input": 175060,
+        "window": 237500,
+        "input": 1895392,
+        "output": 6094,
+        "cached": 1720269
+      },
+      {
+        "ms": 203338,
+        "context": 1,
+        "tool": "fast_search",
+        "ok": true,
+        "read_left": 121660,
+        "compactions": 0
+      },
+      {
+        "ms": 203374,
+        "context": 1,
+        "tokens": 2077807,
+        "last_input": 176257,
+        "window": 237500,
+        "input": 2071649,
+        "output": 6158,
+        "cached": 1895326
+      },
+      {
+        "ms": 207413,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 102571,
+        "compactions": 0
+      },
+      {
+        "ms": 207415,
+        "context": 1,
+        "tokens": 2257526,
+        "last_input": 179668,
+        "window": 237500,
+        "input": 2251317,
+        "output": 6209,
+        "cached": 2071580
+      },
+      {
+        "ms": 211366,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 97184,
+        "compactions": 0
+      },
+      {
+        "ms": 211369,
+        "context": 1,
+        "tokens": 2451107,
+        "last_input": 193552,
+        "window": 237500,
+        "input": 2444869,
+        "output": 6238,
+        "cached": 2251245
+      },
+      {
+        "ms": 214862,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 78080,
+        "compactions": 0
+      },
+      {
+        "ms": 214905,
+        "context": 1,
+        "tokens": 2648685,
+        "last_input": 197532,
+        "window": 237500,
+        "input": 2642401,
+        "output": 6284,
+        "cached": 2444794
+      },
+      {
+        "ms": 238883,
+        "context": 1,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 78080,
+        "compactions": 0
+      },
+      {
+        "ms": 238885,
+        "context": 1,
+        "tokens": 2861411,
+        "last_input": 211873,
+        "window": 237500,
+        "input": 2854274,
+        "output": 7137,
+        "cached": 2642323
+      },
+      {
+        "ms": 269315,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 78080,
+        "compactions": 0
+      },
+      {
+        "ms": 269315,
+        "context": 1,
+        "tokens": 3075533,
+        "last_input": 212769,
+        "window": 237500,
+        "input": 3067043,
+        "output": 8490,
+        "cached": 2854193
+      },
+      {
+        "ms": 295678,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 78080,
+        "compactions": 0
+      },
+      {
+        "ms": 295680,
+        "context": 1,
+        "tokens": 3290890,
+        "last_input": 214165,
+        "window": 237500,
+        "input": 3281208,
+        "output": 9682,
+        "cached": 3066959
+      },
+      {
+        "ms": 300558,
+        "context": 1,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 77015,
+        "compactions": 0
+      },
+      {
+        "ms": 300560,
+        "context": 1,
+        "tokens": 3506320,
+        "last_input": 215400,
+        "window": 237500,
+        "input": 3496608,
+        "output": 9712,
+        "cached": 3281121
+      },
+      {
+        "ms": 303720,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 58133,
+        "compactions": 0
+      },
+      {
+        "ms": 303736,
+        "context": 1,
+        "tokens": 3722254,
+        "last_input": 215881,
+        "window": 237500,
+        "input": 3712489,
+        "output": 9765,
+        "cached": 3496518
+      },
+      {
+        "ms": 365414,
+        "context": 1,
+        "tokens": 3722254,
+        "last_input": 0,
+        "window": 237500,
+        "input": 3712489,
+        "output": 9765,
+        "cached": 3496518
+      },
+      {
+        "ms": 365414,
+        "context": 1,
+        "stage": "compacted",
+        "compactions": 1
+      },
+      {
+        "ms": 368554,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 39058,
+        "compactions": 1
+      },
+      {
+        "ms": 368588,
+        "context": 1,
+        "tokens": 3727275,
+        "last_input": 4992,
+        "window": 237500,
+        "input": 3717481,
+        "output": 9794,
+        "cached": 3498826
+      },
+      {
+        "ms": 373129,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 19988,
+        "compactions": 1
+      },
+      {
+        "ms": 373143,
+        "context": 1,
+        "tokens": 3746306,
+        "last_input": 19002,
+        "window": 237500,
+        "input": 3736483,
+        "output": 9823,
+        "cached": 3501134
+      },
+      {
+        "ms": 412609,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 19988,
+        "compactions": 1
+      },
+      {
+        "ms": 412937,
+        "context": 1,
+        "tokens": 3781056,
+        "last_input": 33133,
+        "window": 237500,
+        "input": 3769616,
+        "output": 11440,
+        "cached": 3520133
+      },
+      {
+        "ms": 416477,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 11262,
+        "compactions": 1
+      },
+      {
+        "ms": 416478,
+        "context": 1,
+        "tokens": 3815878,
+        "last_input": 34793,
+        "window": 237500,
+        "input": 3804409,
+        "output": 11469,
+        "cached": 3553263
+      },
+      {
+        "ms": 421928,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 5603,
+        "compactions": 1
+      },
+      {
+        "ms": 421929,
+        "context": 1,
+        "tokens": 3857578,
+        "last_input": 41638,
+        "window": 237500,
+        "input": 3846047,
+        "output": 11531,
+        "cached": 3588053
+      },
+      {
+        "ms": 425800,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 3272,
+        "compactions": 1
+      },
+      {
+        "ms": 426505,
+        "context": 1,
+        "tokens": 3903484,
+        "last_input": 45876,
+        "window": 237500,
+        "input": 3891923,
+        "output": 11561,
+        "cached": 3629688
+      },
+      {
+        "ms": 430343,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 3184,
+        "compactions": 1
+      },
+      {
+        "ms": 430500,
+        "context": 1,
+        "tokens": 3951123,
+        "last_input": 47597,
+        "window": 237500,
+        "input": 3939520,
+        "output": 11603,
+        "cached": 3675561
+      },
+      {
+        "ms": 433184,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 1658,
+        "compactions": 1
+      },
+      {
+        "ms": 433184,
+        "context": 1,
+        "tokens": 3998850,
+        "last_input": 47697,
+        "window": 237500,
+        "input": 3987217,
+        "output": 11633,
+        "cached": 3723155
+      },
+      {
+        "ms": 472101,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 1658,
+        "compactions": 1
+      },
+      {
+        "ms": 472211,
+        "context": 1,
+        "tokens": 4049360,
+        "last_input": 48737,
+        "window": 237500,
+        "input": 4035954,
+        "output": 13406,
+        "cached": 3770849
+      },
+      {
+        "ms": 475765,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 549,
+        "compactions": 1
+      },
+      {
+        "ms": 475791,
+        "context": 1,
+        "tokens": 4099958,
+        "last_input": 50553,
+        "window": 237500,
+        "input": 4086507,
+        "output": 13451,
+        "cached": 3819583
+      },
+      {
+        "ms": 504896,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 549,
+        "compactions": 1
+      },
+      {
+        "ms": 504987,
+        "context": 1,
+        "tokens": 4152708,
+        "last_input": 51428,
+        "window": 237500,
+        "input": 4137935,
+        "output": 14773,
+        "cached": 3870133
+      },
+      {
+        "ms": 516240,
+        "context": 1,
+        "tool": "create_index",
+        "ok": false,
+        "read_left": 549,
+        "compactions": 1
+      },
+      {
+        "ms": 516396,
+        "context": 1,
+        "tokens": 4205915,
+        "last_input": 52792,
+        "window": 237500,
+        "input": 4190727,
+        "output": 15188,
+        "cached": 3921558
+      },
+      {
+        "ms": 531295,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 549,
+        "compactions": 1
+      },
+      {
+        "ms": 531882,
+        "context": 1,
+        "tokens": 4259770,
+        "last_input": 53246,
+        "window": 237500,
+        "input": 4243973,
+        "output": 15797,
+        "cached": 3974347
+      },
+      {
+        "ms": 538075,
+        "context": 1,
+        "tokens": 4313772,
+        "last_input": 53897,
+        "window": 237500,
+        "input": 4297870,
+        "output": 15902,
+        "cached": 4027590
+      },
+      {
+        "ms": 538078,
+        "context": 1,
+        "stage": "end",
+        "reason": "completed",
+        "read_left": 549
+      }
+    ],
+    "gain": 317754,
+    "targets": 10,
+    "edits": 12,
+    "lead_calls": 48,
+    "tokens": 4313772
+  }
+}

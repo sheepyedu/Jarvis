@@ -1,0 +1,222 @@
+{
+  "samples": [
+    {
+      "source": "clip_0ddad8c6.md",
+      "article": 171,
+      "start": 230075,
+      "end": 231230,
+      "sha256": "106f6fd2372a5366d941392d8642433368d35d492a421edfd2748fdc038a2a05"
+    },
+    {
+      "source": "clip_42980653.md",
+      "article": 179,
+      "start": 247156,
+      "end": 247986,
+      "sha256": "3578e8d6edaeee9cbead28b8d62c2b618e490eb1ce728a8cf778a6da91fdce0a"
+    }
+  ],
+  "selftest": {
+    "ok": true,
+    "tools": [
+      "build_context",
+      "list_knowledge",
+      "read_knowledge",
+      "search_raw",
+      "read_evidence"
+    ]
+  },
+  "study": {
+    "head": 1,
+    "model": "gpt-6.3-astra",
+    "elapsed_ms": 111722,
+    "events": [
+      {
+        "ms": 4022,
+        "provider": "openai",
+        "model": "gpt-6.3-astra"
+      },
+      {
+        "ms": 14865,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 352795
+      },
+      {
+        "ms": 14867,
+        "tokens": 10372,
+        "input": 10344,
+        "output": 28,
+        "cached": 0
+      },
+      {
+        "ms": 18857,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 352671
+      },
+      {
+        "ms": 18859,
+        "tool": "list_wiki",
+        "ok": true,
+        "read_left": 352671
+      },
+      {
+        "ms": 18861,
+        "tokens": 22397,
+        "input": 22342,
+        "output": 55,
+        "cached": 10341
+      },
+      {
+        "ms": 36678,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 352671
+      },
+      {
+        "ms": 36680,
+        "tokens": 35214,
+        "input": 34471,
+        "output": 743,
+        "cached": 22336
+      },
+      {
+        "ms": 50932,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 352671
+      },
+      {
+        "ms": 50960,
+        "tokens": 48633,
+        "input": 47342,
+        "output": 1291,
+        "cached": 34462
+      },
+      {
+        "ms": 70500,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 352671
+      },
+      {
+        "ms": 70530,
+        "tokens": 62939,
+        "input": 60815,
+        "output": 2124,
+        "cached": 47330
+      },
+      {
+        "ms": 74098,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 349711
+      },
+      {
+        "ms": 74587,
+        "tokens": 77326,
+        "input": 75175,
+        "output": 2151,
+        "cached": 60800
+      },
+      {
+        "ms": 86223,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 346751
+      },
+      {
+        "ms": 86227,
+        "tokens": 94251,
+        "input": 91650,
+        "output": 2601,
+        "cached": 75157
+      },
+      {
+        "ms": 90598,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 343791
+      },
+      {
+        "ms": 91114,
+        "tokens": 111281,
+        "input": 108619,
+        "output": 2662,
+        "cached": 91629
+      },
+      {
+        "ms": 102956,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 343791
+      },
+      {
+        "ms": 102959,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 343791
+      },
+      {
+        "ms": 102960,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 343791
+      },
+      {
+        "ms": 102961,
+        "tokens": 128918,
+        "input": 125850,
+        "output": 3068,
+        "cached": 108595
+      },
+      {
+        "ms": 107491,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 340739
+      },
+      {
+        "ms": 107492,
+        "tokens": 146729,
+        "input": 143603,
+        "output": 3126,
+        "cached": 125823
+      },
+      {
+        "ms": 111711,
+        "tokens": 164756,
+        "input": 161570,
+        "output": 3186,
+        "cached": 143573
+      }
+    ],
+    "gain": 1985,
+    "targets": 2,
+    "edits": 3
+  },
+  "entries": 3,
+  "verified_ui_chunks": 2,
+  "budgets": {
+    "1100": {
+      "handles": 4,
+      "expanded": [
+        0,
+        1
+      ],
+      "both": true,
+      "cursor": true
+    },
+    "8000": {
+      "handles": 4,
+      "expanded": [
+        0,
+        1
+      ],
+      "both": true,
+      "cursor": false
+    }
+  },
+  "revoked_handle_rejected": true,
+  "rollback_head": 0
+}

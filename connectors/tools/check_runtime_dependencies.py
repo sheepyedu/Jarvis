@@ -24,6 +24,13 @@ def probe(resources):
     from packaging.utils import canonicalize_name
     import jarvis_connectors
     import certifi
+    import dreaming
+    import sqlite3
+    from mcp.server.fastmcp import FastMCP
+
+    assert FastMCP and len(list(Path(dreaming.__file__).parent.rglob("*.md"))) == 4
+    with sqlite3.connect(":memory:") as test:
+        test.execute("CREATE VIRTUAL TABLE docs USING fts5(body)")
 
     distributions = {canonicalize_name(d.name): d for d in metadata.distributions()}
     edges = 0
