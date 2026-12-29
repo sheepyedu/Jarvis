@@ -1,0 +1,6373 @@
+{
+  "eligible": false,
+  "engine": {
+    "by_file": {
+      "connectors/jarvis_connectors/dreamhost/__init__.py": 1,
+      "connectors/jarvis_connectors/dreamhost/__main__.py": 422,
+      "connectors/jarvis_connectors/dreamhost/anchors.py": 59,
+      "connectors/jarvis_connectors/dreamhost/conflicts.py": 90,
+      "connectors/jarvis_connectors/dreamhost/feishu.py": 81,
+      "connectors/jarvis_connectors/dreamhost/foreground.py": 223,
+      "connectors/jarvis_connectors/dreamhost/ledger.py": 464,
+      "connectors/jarvis_connectors/dreamhost/service.py": 507,
+      "connectors/jarvis_connectors/dreamhost/sources.py": 280,
+      "memorax-dreaming/src/dreaming/__init__.py": 28,
+      "memorax-dreaming/src/dreaming/agent/__init__.py": 1,
+      "memorax-dreaming/src/dreaming/agent/bridge.py": 271,
+      "memorax-dreaming/src/dreaming/agent/coverage.py": 60,
+      "memorax-dreaming/src/dreaming/agent/harness.py": 274,
+      "memorax-dreaming/src/dreaming/agent/knowledge.py": 204,
+      "memorax-dreaming/src/dreaming/agent/lead.py": 163,
+      "memorax-dreaming/src/dreaming/agent/mcp.py": 58,
+      "memorax-dreaming/src/dreaming/agent/notes.py": 254,
+      "memorax-dreaming/src/dreaming/agent/origins.py": 34,
+      "memorax-dreaming/src/dreaming/agent/recall.py": 336,
+      "memorax-dreaming/src/dreaming/agent/runtime.py": 481,
+      "memorax-dreaming/src/dreaming/agent/sandbox.py": 127,
+      "memorax-dreaming/src/dreaming/agent/session.py": 226,
+      "memorax-dreaming/src/dreaming/agent/specs.py": 16,
+      "memorax-dreaming/src/dreaming/agent/task.py": 312,
+      "memorax-dreaming/src/dreaming/context/__init__.py": 1,
+      "memorax-dreaming/src/dreaming/context/assembly.py": 252,
+      "memorax-dreaming/src/dreaming/context/directives.py": 36,
+      "memorax-dreaming/src/dreaming/context/manager.py": 412,
+      "memorax-dreaming/src/dreaming/context/search.py": 32,
+      "memorax-dreaming/src/dreaming/context/tools.py": 67,
+      "memorax-dreaming/src/dreaming/context/working.py": 82,
+      "memorax-dreaming/src/dreaming/events.py": 129,
+      "memorax-dreaming/src/dreaming/model.py": 48,
+      "memorax-dreaming/src/dreaming/store.py": 160,
+      "memorax-dreaming/src/dreaming/wiki/__init__.py": 1,
+      "memorax-dreaming/src/dreaming/wiki/evidence.py": 43,
+      "memorax-dreaming/src/dreaming/wiki/explorer.py": 274,
+      "memorax-dreaming/src/dreaming/wiki/fast.py": 82,
+      "memorax-dreaming/src/dreaming/wiki/pipeline.py": 397,
+      "memorax-dreaming/src/dreaming/wiki/specs.py": 95,
+      "memorax-dreaming/src/dreaming/wiki/vault.py": 297
+    },
+    "files": 42,
+    "imports": [
+      "aiohttp",
+      "bs4",
+      "defusedxml",
+      "httpx",
+      "jsonschema",
+      "mcp",
+      "openpyxl",
+      "pydantic",
+      "pypdf"
+    ],
+    "mcp_tools": [
+      "build_context",
+      "list_knowledge",
+      "read_evidence",
+      "read_knowledge",
+      "recall_context",
+      "search_raw",
+      "take_step_context",
+      "update_working_memory"
+    ],
+    "offline_tools": [
+      "brief_review",
+      "catalog",
+      "create_index",
+      "create_wiki",
+      "delete_wiki",
+      "fast_search",
+      "forget_note",
+      "inspect_state",
+      "library_shell",
+      "list_sources",
+      "list_wiki",
+      "merge_wiki",
+      "propose_context",
+      "read_evidence",
+      "read_learning_source",
+      "read_sources",
+      "read_trace",
+      "read_wiki",
+      "retire_learning",
+      "save_learning",
+      "save_note",
+      "scan_sources",
+      "search_learnings",
+      "search_notes",
+      "search_wiki",
+      "set_agenda",
+      "source_coverage",
+      "update_wiki"
+    ],
+    "runtime_sha256": "a8108c90a1c034080e40a68756d548365649d44c0cd5eb98d9a4d7b796bd0a8a",
+    "sloc": 7380,
+    "trees": {
+      "connectors/jarvis_connectors/dreamhost": 2127,
+      "memorax-dreaming/src/dreaming": 5253
+    }
+  },
+  "inventory": {
+    "by_format": {
+      ".csv": 3,
+      ".docx": 2,
+      ".eml": 94,
+      ".html": 450,
+      ".json": 135,
+      ".jsonl": 142,
+      ".md": 679,
+      ".pdf": 158,
+      ".png": 14,
+      ".txt": 688,
+      ".xlsx": 111
+    },
+    "errors": 0,
+    "files": 2476,
+    "pdf_no_text_pages": 16,
+    "pdf_partial_decode_pages": 2,
+    "png_visual": 14,
+    "truncated_json": 2
+  },
+  "limitations": [
+    "Reconstructed Tier 1, no original V3 gold or judge prompt supplied",
+    "Special slice includes one synthetic final turn",
+    "Single trial per condition",
+    "Judges see limited gold excerpts and may penalize correct extra facts",
+    "51 invalid references in 11 responses"
+  ],
+  "lock_sha256": "e01ac9fbff23e3046fe2ab1198a089a5a99917d71143040b83dfd675041b85c1",
+  "protocol": {
+    "deterministic": "mean question atom coverage",
+    "eligible": false,
+    "fatal": "questions flagged",
+    "judge_mapping": {
+      "Astra": "A",
+      "DS": "B"
+    },
+    "memory": "published wiki with direct receipts plus notes",
+    "missing_pure": "No publication. Hybrid ran with raw retrieval only.",
+    "timing": "sum of per-answer seconds excluding index startup and judges",
+    "traceable": "all cited ids shown and mapped to verified source spans"
+  },
+  "provider": {
+    "A": {
+      "effort": "high",
+      "model": "gpt-6.3-astra",
+      "read_chars_per_context": 260000
+    },
+    "B": {
+      "model": "deepseek-v4-1-flash-261214",
+      "read_chars_per_context": 355000,
+      "temperature": 0,
+      "thinking": "disabled"
+    }
+  },
+  "round": 0,
+  "runtime_commit": "d1fb5e2",
+  "slices": {
+    "S5_S6": {
+      "bytes_source": 1310467,
+      "chars": 256366,
+      "derived_turns": 1,
+      "documents": 33,
+      "questions": 16
+    },
+    "pool_L": {
+      "bytes_source": 213941544,
+      "chars": 110673319,
+      "derived_turns": 0,
+      "documents": 497,
+      "questions": 10
+    },
+    "pool_M": {
+      "bytes_source": 96319893,
+      "chars": 50925905,
+      "derived_turns": 0,
+      "documents": 277,
+      "questions": 10
+    },
+    "pool_S": {
+      "bytes_source": 9115786,
+      "chars": 3393773,
+      "derived_turns": 0,
+      "documents": 112,
+      "questions": 10
+    },
+    "pool_XL": {
+      "bytes_source": 1359275052,
+      "chars": 782460006,
+      "derived_turns": 0,
+      "documents": 2476,
+      "questions": 10
+    }
+  },
+  "tests": {
+    "codex_isolation": true,
+    "engine": 68,
+    "host_formats_protocol": 26
+  },
+  "tracks": {
+    "A": {
+      "S5_S6": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 0,
+            "score": 0.92,
+            "tokens": 26608
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.953125,
+            "tokens": 22691
+          },
+          "answers_sha256": "ed8e10b962366b359c3ff8d501d592d7bc7826053672baf04e45773ef423239f",
+          "fatal_disagreement": 0,
+          "invalid_ids": 0,
+          "judge_mae": 0.0331,
+          "median_s": 35.573,
+          "n": 16,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 14.806,
+                "tokens": 1484
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 1.092,
+                "tokens": 1239
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 28.671,
+              "tokens": 14824,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 12.778,
+                "tokens": 1948
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 1.09,
+                "tokens": 1711
+              },
+              "rounds": 8,
+              "score": 1.0,
+              "seconds": 52.032,
+              "tokens": 98071,
+              "tool_errors": 0,
+              "tools": 7,
+              "trace": {
+                "grounded": true,
+                "total": 19,
+                "valid": 19
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 21.995,
+                "tokens": 2263
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.181,
+                "tokens": 2051
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 51.718,
+              "tokens": 35582,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 29.376,
+                "tokens": 1804
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 0.884,
+                "tokens": 1613
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 52.5,
+              "tokens": 17955,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 12.795,
+                "tokens": 2024
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.099,
+                "tokens": 1765
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 44.552,
+              "tokens": 27899,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 18,
+                "valid": 18
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 12.822,
+                "tokens": 1465
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.137,
+                "tokens": 1216
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 35.288,
+              "tokens": 16799,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 12.233,
+                "tokens": 2922
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.264,
+                "tokens": 2557
+              },
+              "rounds": 7,
+              "score": 1.0,
+              "seconds": 76.33,
+              "tokens": 65324,
+              "tool_errors": 0,
+              "tools": 6,
+              "trace": {
+                "grounded": true,
+                "total": 26,
+                "valid": 26
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 12.239,
+                "tokens": 1685
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.006,
+                "tokens": 1436
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 38.215,
+              "tokens": 27334,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.387,
+                "tokens": 890
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.024,
+                "tokens": 666
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 18.772,
+              "tokens": 10084,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 14.358,
+                "tokens": 1384
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.089,
+                "tokens": 1128
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 29.308,
+              "tokens": 26267,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.836,
+                "tokens": 1494
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.128,
+                "tokens": 1255
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 31.839,
+              "tokens": 12769,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 13.412,
+                "tokens": 1479
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 0.954,
+                "tokens": 1181
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 35.859,
+              "tokens": 10406,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 11.9,
+                "tokens": 1356
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.098,
+                "tokens": 1152
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 31.269,
+              "tokens": 34506,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 12.548,
+                "tokens": 1907
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.018,
+                "tokens": 1611
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 45.893,
+              "tokens": 46748,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 13.56,
+                "tokens": 1330
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.309,
+                "tokens": 1118
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 28.801,
+              "tokens": 24066,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 12.408,
+                "tokens": 1173
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.169,
+                "tokens": 992
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 25.334,
+              "tokens": 17035,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 626.381,
+          "tokens": 485669,
+          "tools": 44,
+          "traceable": 16
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 2,
+            "score": 0.809375,
+            "tokens": 26840
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.933125,
+            "tokens": 22517
+          },
+          "answers_sha256": "b7c9ebfe0907209077f66c033b7991298eed7cf5dad46ed278b44d10fee7d53c",
+          "fatal_disagreement": 2,
+          "invalid_ids": 0,
+          "judge_mae": 0.125,
+          "median_s": 30.902,
+          "n": 16,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.82,
+                "seconds": 13.185,
+                "tokens": 1309
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.143,
+                "tokens": 1045
+              },
+              "rounds": 1,
+              "score": 0.857143,
+              "seconds": 23.581,
+              "tokens": 9842,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 13.019,
+                "tokens": 1804
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 1.226,
+                "tokens": 1556
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 34.917,
+              "tokens": 10302,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 12.558,
+                "tokens": 1877
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.399,
+                "tokens": 1682
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 36.468,
+              "tokens": 10371,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 13.56,
+                "tokens": 1652
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.222,
+                "tokens": 1455
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 31.814,
+              "tokens": 10110,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.533,
+                "tokens": 2388
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.003,
+                "tokens": 2109
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 46.325,
+              "tokens": 10884,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 24,
+                "valid": 24
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.893,
+                "tokens": 1605
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.395,
+                "tokens": 1305
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 28.096,
+              "tokens": 10088,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 21.86,
+                "tokens": 2869
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.478,
+                "tokens": 2435
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 62.282,
+              "tokens": 11276,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 25,
+                "valid": 25
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 12.721,
+                "tokens": 1878
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.021,
+                "tokens": 1584
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 44.893,
+              "tokens": 10401,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.879,
+                "tokens": 938
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 0.98,
+                "tokens": 719
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 17.824,
+              "tokens": 9450,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 12.658,
+                "tokens": 1568
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.723,
+                "tokens": 1243
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 29.99,
+              "tokens": 10078,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 14.188,
+                "tokens": 1507
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.171,
+                "tokens": 1230
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 32.703,
+              "tokens": 10036,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 12.398,
+                "tokens": 1591
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.066,
+                "tokens": 1267
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 28.112,
+              "tokens": 10088,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 14.601,
+                "tokens": 1330
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.123,
+                "tokens": 1091
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 23.506,
+              "tokens": 9785,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.391,
+                "tokens": 1936
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.094,
+                "tokens": 1612
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 36.38,
+              "tokens": 10439,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 12.343,
+                "tokens": 1565
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.283,
+                "tokens": 1354
+              },
+              "rounds": 1,
+              "score": 0.875,
+              "seconds": 29.807,
+              "tokens": 10154,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 16,
+                "valid": 16
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.496,
+                "tokens": 1023
+              },
+              "DS": {
+                "fatal": false,
+                "score": 1.0,
+                "seconds": 0.932,
+                "tokens": 830
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 18.145,
+              "tokens": 9582,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            }
+          ],
+          "score": 0.983259,
+          "seconds": 524.843,
+          "tokens": 162886,
+          "tools": 0,
+          "traceable": 16
+        },
+        "write": {
+          "cached": 1819820,
+          "chars": 12504,
+          "contexts": 1,
+          "entries": 15,
+          "event_sha256": "6716ecdaa7bc2068853ff1d999b763b5de36023e36cba78f9ad7f6a14fe3e9fb",
+          "input": 1893475,
+          "limits": 0,
+          "needles": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "pages": 15,
+          "roles": [
+            "review"
+          ],
+          "rounds": 44,
+          "seconds": 339.278,
+          "stage_usage": [
+            {
+              "cached": 1819820,
+              "context": 1,
+              "input": 1893475,
+              "last_ms": 339236,
+              "rounds": 44,
+              "tokens": 1903959,
+              "tool_errors": 0,
+              "tools": 43
+            }
+          ],
+          "status": "published",
+          "tokens": 1903959,
+          "tool_counts": {
+            "create_wiki": 15,
+            "read_sources": 18,
+            "source_coverage": 1,
+            "update_wiki": 9
+          },
+          "tool_errors": 0,
+          "tools": 43
+        }
+      },
+      "life": {
+        "cached": 27053,
+        "checks": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "input": 35921,
+        "overwrite": false,
+        "rounds": 31,
+        "scope": true,
+        "seconds": 146.006,
+        "time": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "tokens": 36783,
+        "tool_errors": 2,
+        "tools": 23,
+        "withdrawn": true,
+        "work": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "zero_derived": false,
+        "zero_online": true
+      },
+      "pool_L": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 0,
+            "score": 0.862,
+            "tokens": 12058
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.931,
+            "tokens": 9813
+          },
+          "answers_sha256": "67882a23244bb11af9a44b65b9eec052c67629b59bd0da2673217b85b348e93a",
+          "fatal_disagreement": 0,
+          "invalid_ids": 0,
+          "judge_mae": 0.069,
+          "median_s": 25.896,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 12.622,
+                "tokens": 1895
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.009,
+                "tokens": 1629
+              },
+              "rounds": 9,
+              "score": 1.0,
+              "seconds": 59.182,
+              "tokens": 152819,
+              "tool_errors": 2,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.72,
+                "seconds": 12.886,
+                "tokens": 1392
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 1.093,
+                "tokens": 1164
+              },
+              "rounds": 8,
+              "score": 0.833333,
+              "seconds": 38.705,
+              "tokens": 64791,
+              "tool_errors": 2,
+              "tools": 7,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 13.051,
+                "tokens": 1505
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.093,
+                "tokens": 1231
+              },
+              "rounds": 9,
+              "score": 0.833333,
+              "seconds": 44.73,
+              "tokens": 85527,
+              "tool_errors": 3,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.574,
+                "tokens": 1133
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.096,
+                "tokens": 914
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 26.48,
+              "tokens": 9158,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 11.361,
+                "tokens": 994
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.075,
+                "tokens": 808
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 21.714,
+              "tokens": 12775,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 15.248,
+                "tokens": 1075
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.714,
+                "tokens": 838
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 20.674,
+              "tokens": 7156,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 11.773,
+                "tokens": 1104
+              },
+              "DS": {
+                "fatal": false,
+                "score": 1.0,
+                "seconds": 0.862,
+                "tokens": 891
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 35.558,
+              "tokens": 27240,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.79,
+                "seconds": 13.422,
+                "tokens": 958
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.143,
+                "tokens": 788
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 25.312,
+              "tokens": 6417,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 12.938,
+                "tokens": 780
+              },
+              "DS": {
+                "fatal": false,
+                "score": 1.0,
+                "seconds": 0.712,
+                "tokens": 586
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 24.877,
+              "tokens": 104482,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 3,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 11.712,
+                "tokens": 1222
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.092,
+                "tokens": 964
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 25.129,
+              "tokens": 6089,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            }
+          ],
+          "score": 0.966667,
+          "seconds": 322.361,
+          "tokens": 476454,
+          "tools": 36,
+          "traceable": 10
+        },
+        "pure": null,
+        "write": {
+          "cached": 14669048,
+          "chars": 0,
+          "contexts": 5,
+          "diagnosis": "Wall cap reached before atomic publication. Token usage is a lower bound.",
+          "entries": 0,
+          "event_sha256": "94a871f073cedf6d112462f4537cd5a9944f7817ebac92f31475c1f2c3cc342b",
+          "input": 15219691,
+          "limits": 1,
+          "needles": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "pages": 0,
+          "roles": [
+            "plan",
+            "coverage",
+            "coverage",
+            "followup",
+            "followup"
+          ],
+          "rounds": 202,
+          "seconds": 1201.226,
+          "stage_usage": [
+            {
+              "cached": 2890243,
+              "context": 1,
+              "input": 3012362,
+              "last_ms": 326639,
+              "rounds": 48,
+              "tokens": 3022106,
+              "tool_errors": 0,
+              "tools": 47
+            },
+            {
+              "cached": 4110232,
+              "context": 2,
+              "input": 4243264,
+              "last_ms": 621040,
+              "rounds": 48,
+              "tokens": 4252226,
+              "tool_errors": 0,
+              "tools": 47
+            },
+            {
+              "cached": 4376394,
+              "context": 3,
+              "input": 4522620,
+              "last_ms": 934808,
+              "rounds": 49,
+              "tokens": 4532089,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 3186329,
+              "context": 4,
+              "input": 3307236,
+              "last_ms": 1145984,
+              "rounds": 47,
+              "tokens": 3312585,
+              "tool_errors": 0,
+              "tools": 46
+            },
+            {
+              "cached": 105850,
+              "context": 5,
+              "input": 134209,
+              "last_ms": 1184960,
+              "rounds": 10,
+              "tokens": 135167,
+              "tool_errors": 0,
+              "tools": 10
+            }
+          ],
+          "status": "wall_limit",
+          "tokens": 15254173,
+          "tool_counts": {
+            "catalog": 2,
+            "create_wiki": 32,
+            "fast_search": 17,
+            "list_sources": 5,
+            "list_wiki": 4,
+            "read_sources": 84,
+            "read_wiki": 6,
+            "scan_sources": 22,
+            "set_agenda": 1,
+            "source_coverage": 19,
+            "update_wiki": 6
+          },
+          "tool_errors": 0,
+          "tools": 198
+        }
+      },
+      "pool_M": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.834,
+            "tokens": 13337
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.931,
+            "tokens": 10983
+          },
+          "answers_sha256": "359f5e78441a9128682a4de10766d9d1e0a8ea98f26aeeaa230b9ab9704c678e",
+          "fatal_disagreement": 1,
+          "invalid_ids": 1,
+          "judge_mae": 0.111,
+          "median_s": 27.702,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 13.121,
+                "tokens": 2130
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.856,
+                "tokens": 1814
+              },
+              "rounds": 9,
+              "score": 1.0,
+              "seconds": 62.544,
+              "tokens": 110078,
+              "tool_errors": 0,
+              "tools": 8,
+              "trace": {
+                "grounded": false,
+                "total": 17,
+                "valid": 16
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 12.376,
+                "tokens": 1589
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 1.169,
+                "tokens": 1384
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 34.867,
+              "tokens": 28157,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 11.433,
+                "tokens": 1654
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.954,
+                "tokens": 1382
+              },
+              "rounds": 6,
+              "score": 1.0,
+              "seconds": 41.641,
+              "tokens": 63204,
+              "tool_errors": 0,
+              "tools": 5,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 28.843,
+                "tokens": 1203
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.151,
+                "tokens": 981
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 23.885,
+              "tokens": 12029,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 13.643,
+                "tokens": 1004
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.145,
+                "tokens": 824
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 20.539,
+              "tokens": 13151,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 14.573,
+                "tokens": 1185
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.019,
+                "tokens": 950
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 24.009,
+              "tokens": 11701,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 14.316,
+                "tokens": 1159
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.104,
+                "tokens": 985
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 29.415,
+              "tokens": 58988,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.8,
+                "seconds": 12.616,
+                "tokens": 915
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 0.926,
+                "tokens": 726
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 25.989,
+              "tokens": 5375,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 11.403,
+                "tokens": 810
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.854,
+                "tokens": 640
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 19.68,
+              "tokens": 23415,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 15.193,
+                "tokens": 1688
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.06,
+                "tokens": 1297
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 37.746,
+              "tokens": 33207,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 320.315,
+          "tokens": 359305,
+          "tools": 28,
+          "traceable": 9
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.824,
+            "tokens": 13631
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.927,
+            "tokens": 11131
+          },
+          "answers_sha256": "1fd26a48ca8f7d2255d6f363417e1a6a12ba4947e9b98b6bb135d3f6349b49ba",
+          "fatal_disagreement": 1,
+          "invalid_ids": 0,
+          "judge_mae": 0.115,
+          "median_s": 25.767,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 14.461,
+                "tokens": 1956
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.053,
+                "tokens": 1704
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 37.638,
+              "tokens": 11425,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 12.09,
+                "tokens": 1483
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.29,
+                "tokens": 1317
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 28.836,
+              "tokens": 10988,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 20.123,
+                "tokens": 1562
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.137,
+                "tokens": 1165
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 28.109,
+              "tokens": 10930,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 16.469,
+                "tokens": 1485
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.264,
+                "tokens": 1212
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 29.706,
+              "tokens": 11013,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 13.403,
+                "tokens": 1059
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.145,
+                "tokens": 835
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 23.425,
+              "tokens": 10551,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 26.501,
+                "tokens": 1234
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.882,
+                "tokens": 1005
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 23.363,
+              "tokens": 10761,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 15.371,
+                "tokens": 1057
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.004,
+                "tokens": 869
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 19.843,
+              "tokens": 10526,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 14.901,
+                "tokens": 1072
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 1.072,
+                "tokens": 867
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 20.865,
+              "tokens": 10604,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 7,
+                "valid": 7
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.97,
+                "seconds": 29.609,
+                "tokens": 818
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.853,
+                "tokens": 642
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 16.147,
+              "tokens": 10403,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.8,
+                "seconds": 15.304,
+                "tokens": 1905
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.051,
+                "tokens": 1515
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 35.12,
+              "tokens": 11333,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 20,
+                "valid": 20
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 263.052,
+          "tokens": 108534,
+          "tools": 0,
+          "traceable": 10
+        },
+        "write": {
+          "cached": 3987129,
+          "chars": 13444,
+          "contexts": 1,
+          "entries": 16,
+          "event_sha256": "d3a0c284311793f4bef08a686b1831d90774fde65db16aa385e74bb705870386",
+          "input": 4107842,
+          "limits": 1,
+          "needles": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "pages": 17,
+          "roles": [
+            "review"
+          ],
+          "rounds": 49,
+          "seconds": 368.8,
+          "stage_usage": [
+            {
+              "cached": 3987129,
+              "context": 1,
+              "input": 4107842,
+              "last_ms": 368036,
+              "rounds": 49,
+              "tokens": 4120103,
+              "tool_errors": 0,
+              "tools": 48
+            }
+          ],
+          "status": "published",
+          "tokens": 4120103,
+          "tool_counts": {
+            "create_index": 1,
+            "create_wiki": 16,
+            "fast_search": 4,
+            "list_wiki": 1,
+            "read_sources": 18,
+            "scan_sources": 5,
+            "source_coverage": 1,
+            "update_wiki": 2
+          },
+          "tool_errors": 0,
+          "tools": 48
+        }
+      },
+      "pool_S": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 2,
+            "score": 0.773,
+            "tokens": 14050
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.94,
+            "tokens": 11686
+          },
+          "answers_sha256": "f77685a4f743f4545640daa4c1b14c149ad3afe7520a14a1ec003a097348292e",
+          "fatal_disagreement": 2,
+          "invalid_ids": 0,
+          "judge_mae": 0.169,
+          "median_s": 32.677,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 14.581,
+                "tokens": 2431
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.096,
+                "tokens": 2152
+              },
+              "rounds": 6,
+              "score": 1.0,
+              "seconds": 57.273,
+              "tokens": 73222,
+              "tool_errors": 0,
+              "tools": 5,
+              "trace": {
+                "grounded": true,
+                "total": 25,
+                "valid": 25
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 14.302,
+                "tokens": 1617
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 0.97,
+                "tokens": 1431
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 35.875,
+              "tokens": 26638,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.009,
+                "tokens": 1700
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.196,
+                "tokens": 1403
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 36.946,
+              "tokens": 33495,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 14.776,
+                "tokens": 1330
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.122,
+                "tokens": 1097
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 30.296,
+              "tokens": 18923,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 16.366,
+                "tokens": 980
+              },
+              "DS": {
+                "fatal": false,
+                "score": 1.0,
+                "seconds": 0.991,
+                "tokens": 784
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 24.838,
+              "tokens": 12150,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 14.535,
+                "tokens": 1322
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.18,
+                "tokens": 1103
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 27.596,
+              "tokens": 11520,
+              "tool_errors": 0,
+              "tools": 1,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 18.61,
+                "tokens": 1169
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.053,
+                "tokens": 971
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 35.057,
+              "tokens": 27233,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 14.707,
+                "tokens": 1099
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.024,
+                "tokens": 850
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 19.257,
+              "tokens": 5394,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 12.113,
+                "tokens": 841
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 0.968,
+                "tokens": 648
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 20.369,
+              "tokens": 23794,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 14.204,
+                "tokens": 1561
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.132,
+                "tokens": 1247
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 39.791,
+              "tokens": 45186,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 327.298,
+          "tokens": 277555,
+          "tools": 23,
+          "traceable": 10
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.826,
+            "tokens": 13605
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.94,
+            "tokens": 11231
+          },
+          "answers_sha256": "a353d454012159e4c0e28caaec5392fcd6f0d4a0b6643ecdfbd2b19090323446",
+          "fatal_disagreement": 1,
+          "invalid_ids": 0,
+          "judge_mae": 0.114,
+          "median_s": 26.222,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 13.891,
+                "tokens": 2320
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.914,
+                "tokens": 2034
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 44.65,
+              "tokens": 10769,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 20,
+                "valid": 20
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.017,
+                "tokens": 1612
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.299,
+                "tokens": 1395
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 29.271,
+              "tokens": 10083,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 16.732,
+                "tokens": 1442
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.552,
+                "tokens": 1113
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 26.676,
+              "tokens": 9899,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 13.399,
+                "tokens": 1367
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.11,
+                "tokens": 1125
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 25.769,
+              "tokens": 9907,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 25.301,
+                "tokens": 949
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.041,
+                "tokens": 753
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 17.05,
+              "tokens": 9474,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 11.329,
+                "tokens": 1186
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.187,
+                "tokens": 973
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 24.043,
+              "tokens": 9710,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 12.7,
+                "tokens": 1105
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.103,
+                "tokens": 918
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 20.909,
+              "tokens": 9570,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 15.216,
+                "tokens": 1096
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.986,
+                "tokens": 935
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 20.683,
+              "tokens": 9650,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 14.075,
+                "tokens": 888
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.924,
+                "tokens": 697
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 30.225,
+              "tokens": 9437,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.8,
+                "seconds": 16.015,
+                "tokens": 1640
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.178,
+                "tokens": 1288
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 30.263,
+              "tokens": 10071,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 269.539,
+          "tokens": 98570,
+          "tools": 0,
+          "traceable": 10
+        },
+        "write": {
+          "cached": 2897307,
+          "chars": 12548,
+          "contexts": 1,
+          "entries": 16,
+          "event_sha256": "0f1f8efbf1a053bd0a7752e33955cec8845c9b38db3d02e6113af1effcf5d313",
+          "input": 2988169,
+          "limits": 1,
+          "needles": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "pages": 17,
+          "roles": [
+            "review"
+          ],
+          "rounds": 49,
+          "seconds": 334.245,
+          "stage_usage": [
+            {
+              "cached": 2897307,
+              "context": 1,
+              "input": 2988169,
+              "last_ms": 334135,
+              "rounds": 49,
+              "tokens": 2999704,
+              "tool_errors": 0,
+              "tools": 48
+            }
+          ],
+          "status": "published",
+          "tokens": 2999704,
+          "tool_counts": {
+            "create_index": 1,
+            "create_wiki": 16,
+            "fast_search": 3,
+            "list_wiki": 1,
+            "read_sources": 17,
+            "read_wiki": 2,
+            "scan_sources": 3,
+            "source_coverage": 2,
+            "update_wiki": 3
+          },
+          "tool_errors": 0,
+          "tools": 48
+        }
+      },
+      "pool_XL": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 0,
+            "score": 0.778,
+            "tokens": 12448
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.834,
+            "tokens": 10200
+          },
+          "answers_sha256": "7082c6c013d63a508f915d3e8c1b7087dfde64b0f0ebb420a64e513b669cbe7c",
+          "fatal_disagreement": 0,
+          "invalid_ids": 0,
+          "judge_mae": 0.062,
+          "median_s": 35.17,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 12.594,
+                "tokens": 1715
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.922,
+                "tokens": 1475
+              },
+              "rounds": 9,
+              "score": 1.0,
+              "seconds": 51.131,
+              "tokens": 140019,
+              "tool_errors": 3,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 16,
+                "valid": 16
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.73,
+                "seconds": 11.926,
+                "tokens": 1566
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 1.017,
+                "tokens": 1340
+              },
+              "rounds": 9,
+              "score": 0.833333,
+              "seconds": 46.807,
+              "tokens": 109106,
+              "tool_errors": 2,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.67,
+                "seconds": 16.644,
+                "tokens": 1495
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.084,
+                "tokens": 1193
+              },
+              "rounds": 9,
+              "score": 0.666667,
+              "seconds": 43.913,
+              "tokens": 38338,
+              "tool_errors": 3,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 11.153,
+                "tokens": 1205
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.905,
+                "tokens": 971
+              },
+              "rounds": 7,
+              "score": 1.0,
+              "seconds": 37.437,
+              "tokens": 35720,
+              "tool_errors": 2,
+              "tools": 6,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 11.805,
+                "tokens": 994
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.966,
+                "tokens": 781
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 21.584,
+              "tokens": 10013,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 15.158,
+                "tokens": 1233
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.141,
+                "tokens": 1013
+              },
+              "rounds": 5,
+              "score": 1.0,
+              "seconds": 31.437,
+              "tokens": 12477,
+              "tool_errors": 1,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.23,
+                "seconds": 11.374,
+                "tokens": 910
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 1.097,
+                "tokens": 727
+              },
+              "rounds": 9,
+              "score": 0.4,
+              "seconds": 32.903,
+              "tokens": 79769,
+              "tool_errors": 0,
+              "tools": 8,
+              "trace": {
+                "grounded": true,
+                "total": 2,
+                "valid": 2
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.77,
+                "seconds": 11.543,
+                "tokens": 968
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.035,
+                "tokens": 792
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 24.883,
+              "tokens": 9813,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 11.256,
+                "tokens": 810
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.988,
+                "tokens": 629
+              },
+              "rounds": 4,
+              "score": 1.0,
+              "seconds": 21.057,
+              "tokens": 18368,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 3,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 10.802,
+                "tokens": 1552
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.265,
+                "tokens": 1279
+              },
+              "rounds": 6,
+              "score": 1.0,
+              "seconds": 40.108,
+              "tokens": 40226,
+              "tool_errors": 1,
+              "tools": 5,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            }
+          ],
+          "score": 0.89,
+          "seconds": 351.26,
+          "tokens": 493849,
+          "tools": 55,
+          "traceable": 10
+        },
+        "pure": null,
+        "write": {
+          "cached": 13470642,
+          "chars": 0,
+          "contexts": 5,
+          "diagnosis": "Wall cap reached before atomic publication. Token usage is a lower bound.",
+          "entries": 0,
+          "event_sha256": "bb4d97dca64e58de8a298b496bc91db45731bbc3a307c6bd482def4bfd944ce9",
+          "input": 13947572,
+          "limits": 2,
+          "needles": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "pages": 0,
+          "roles": [
+            "plan",
+            "coverage",
+            "coverage",
+            "coverage",
+            "coverage"
+          ],
+          "rounds": 193,
+          "seconds": 1200.498,
+          "stage_usage": [
+            {
+              "cached": 3149517,
+              "context": 1,
+              "input": 3256533,
+              "last_ms": 401465,
+              "rounds": 49,
+              "tokens": 3264466,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 3206733,
+              "context": 2,
+              "input": 3321216,
+              "last_ms": 652861,
+              "rounds": 43,
+              "tokens": 3328246,
+              "tool_errors": 0,
+              "tools": 42
+            },
+            {
+              "cached": 3543516,
+              "context": 3,
+              "input": 3650812,
+              "last_ms": 901436,
+              "rounds": 47,
+              "tokens": 3658023,
+              "tool_errors": 0,
+              "tools": 46
+            },
+            {
+              "cached": 3513969,
+              "context": 4,
+              "input": 3631440,
+              "last_ms": 1167789,
+              "rounds": 49,
+              "tokens": 3639263,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 56907,
+              "context": 5,
+              "input": 87571,
+              "last_ms": 1193471,
+              "rounds": 5,
+              "tokens": 87705,
+              "tool_errors": 0,
+              "tools": 5
+            }
+          ],
+          "status": "wall_limit",
+          "tokens": 13977703,
+          "tool_counts": {
+            "catalog": 1,
+            "create_wiki": 35,
+            "fast_search": 25,
+            "list_sources": 7,
+            "list_wiki": 2,
+            "read_sources": 77,
+            "read_wiki": 8,
+            "scan_sources": 21,
+            "set_agenda": 1,
+            "source_coverage": 4,
+            "update_wiki": 8
+          },
+          "tool_errors": 0,
+          "tools": 189
+        }
+      }
+    },
+    "B": {
+      "S5_S6": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 4,
+            "score": 0.683125,
+            "tokens": 31801
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.8775,
+            "tokens": 27150
+          },
+          "answers_sha256": "0b9508dfe9771951210155f968db784814628ca9c77d5ed9c55db7f368e45fa2",
+          "fatal_disagreement": 4,
+          "invalid_ids": 6,
+          "judge_mae": 0.1956,
+          "median_s": 6.807,
+          "n": 16,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.202,
+                "tokens": 2112
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 1.093,
+                "tokens": 1785
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.547,
+              "tokens": 6599,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": false,
+                "total": 13,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.631,
+                "tokens": 2164
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.279,
+                "tokens": 1905
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 8.662,
+              "tokens": 26923,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 20,
+                "valid": 20
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.286,
+                "tokens": 2110
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.06,
+                "tokens": 1880
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 7.364,
+              "tokens": 13819,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 13.107,
+                "tokens": 2021
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.148,
+                "tokens": 1826
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 7.272,
+              "tokens": 13192,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.169,
+                "tokens": 2887
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.275,
+                "tokens": 2538
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 12.423,
+              "tokens": 15056,
+              "tool_errors": 0,
+              "tools": 3,
+              "trace": {
+                "grounded": true,
+                "total": 27,
+                "valid": 27
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 13.215,
+                "tokens": 1770
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.249,
+                "tokens": 1450
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.184,
+              "tokens": 6484,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 14.439,
+                "tokens": 2249
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.798,
+                "tokens": 1785
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.068,
+              "tokens": 6191,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 11.529,
+                "tokens": 1995
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.986,
+                "tokens": 1724
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.257,
+              "tokens": 6313,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 12.825,
+                "tokens": 1384
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.62,
+                "seconds": 1.034,
+                "tokens": 1181
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 4.74,
+              "tokens": 11833,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": false,
+                "total": 8,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 13.207,
+                "tokens": 1382
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.066,
+                "tokens": 1154
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.725,
+              "tokens": 5956,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": false,
+                "total": 11,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.82,
+                "seconds": 13.848,
+                "tokens": 2148
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.184,
+                "tokens": 1841
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.388,
+              "tokens": 6262,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 20,
+                "valid": 20
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 13.023,
+                "tokens": 2147
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.521,
+                "tokens": 1805
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.322,
+              "tokens": 5756,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": false,
+                "total": 18,
+                "valid": 16
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 12.828,
+                "tokens": 1905
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.108,
+                "tokens": 1637
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 7.857,
+              "tokens": 24650,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 14.095,
+                "tokens": 2372
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.193,
+                "tokens": 2030
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 8.477,
+              "tokens": 7018,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 24,
+                "valid": 24
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.65,
+                "seconds": 13.573,
+                "tokens": 1455
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.72,
+                "seconds": 1.015,
+                "tokens": 1171
+              },
+              "rounds": 1,
+              "score": 0.75,
+              "seconds": 4.306,
+              "tokens": 5237,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.72,
+                "seconds": 14.974,
+                "tokens": 1700
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.627,
+                "tokens": 1438
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.585,
+              "tokens": 5934,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 13,
+                "valid": 13
+              }
+            }
+          ],
+          "score": 0.984375,
+          "seconds": 110.177,
+          "tokens": 167223,
+          "tools": 17,
+          "traceable": 12
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 3,
+            "score": 0.525,
+            "tokens": 32276
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.6575,
+            "tokens": 27659
+          },
+          "answers_sha256": "34236ca92857d211978b7d492c3da96eda9a7d83fb92bf04c612eeb73129f3be",
+          "fatal_disagreement": 3,
+          "invalid_ids": 0,
+          "judge_mae": 0.165,
+          "median_s": 6.806,
+          "n": 16,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.41,
+                "seconds": 13.779,
+                "tokens": 1847
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 1.321,
+                "tokens": 1541
+              },
+              "rounds": 1,
+              "score": 0.571429,
+              "seconds": 6.305,
+              "tokens": 4330,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.8,
+                "seconds": 14.38,
+                "tokens": 2310
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.124,
+                "tokens": 2017
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.533,
+              "tokens": 4779,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 22,
+                "valid": 22
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 15.648,
+                "tokens": 2276
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.146,
+                "tokens": 2008
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.308,
+              "tokens": 4764,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 18,
+                "valid": 18
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.8,
+                "seconds": 13.85,
+                "tokens": 1965
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.466,
+                "tokens": 1788
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.945,
+              "tokens": 4508,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 13.693,
+                "tokens": 3081
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 0.987,
+                "tokens": 2747
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 10.614,
+              "tokens": 5522,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 33,
+                "valid": 33
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.03,
+                "seconds": 13.376,
+                "tokens": 1553
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.12,
+                "seconds": 1.174,
+                "tokens": 1251
+              },
+              "rounds": 1,
+              "score": 0.285714,
+              "seconds": 5.235,
+              "tokens": 4065,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.62,
+                "seconds": 13.915,
+                "tokens": 2248
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.22,
+                "tokens": 1887
+              },
+              "rounds": 1,
+              "score": 0.857143,
+              "seconds": 8.298,
+              "tokens": 4684,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 18,
+                "valid": 18
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.14,
+                "seconds": 15.371,
+                "tokens": 2331
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.12,
+                "seconds": 1.085,
+                "tokens": 1991
+              },
+              "rounds": 1,
+              "score": 0.375,
+              "seconds": 7.307,
+              "tokens": 4780,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 23,
+                "valid": 23
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 11.007,
+                "tokens": 1081
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 1.023,
+                "tokens": 883
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.944,
+              "tokens": 3741,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.05,
+                "seconds": 14.558,
+                "tokens": 1232
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 1.098,
+                "tokens": 958
+              },
+              "rounds": 1,
+              "score": 0.0,
+              "seconds": 3.622,
+              "tokens": 3813,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 19.144,
+                "tokens": 2395
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.1,
+                "tokens": 2061
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 9.316,
+              "tokens": 4883,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 17.269,
+                "tokens": 1637
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.077,
+                "tokens": 1349
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.258,
+              "tokens": 4196,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.838,
+                "tokens": 1791
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.202,
+                "tokens": 1508
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.268,
+              "tokens": 4294,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.14,
+                "seconds": 13.104,
+                "tokens": 2081
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.62,
+                "seconds": 1.291,
+                "tokens": 1826
+              },
+              "rounds": 1,
+              "score": 0.125,
+              "seconds": 7.422,
+              "tokens": 4598,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 21,
+                "valid": 21
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.23,
+                "seconds": 30.542,
+                "tokens": 3063
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.42,
+                "seconds": 0.984,
+                "tokens": 2694
+              },
+              "rounds": 1,
+              "score": 0.25,
+              "seconds": 10.402,
+              "tokens": 5480,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 33,
+                "valid": 33
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.58,
+                "seconds": 13.74,
+                "tokens": 1385
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.083,
+                "tokens": 1150
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.624,
+              "tokens": 3996,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            }
+          ],
+          "score": 0.716518,
+          "seconds": 107.401,
+          "tokens": 72433,
+          "tools": 0,
+          "traceable": 16
+        },
+        "write": {
+          "cached": 1075200,
+          "chars": 4899,
+          "contexts": 1,
+          "entries": 5,
+          "event_sha256": "c605950b9a07e9707326eb1542cf81546ededa0899de3dfda44486f46543fec0",
+          "input": 1206376,
+          "limits": 1,
+          "needles": [
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            false,
+            false
+          ],
+          "pages": 5,
+          "roles": [
+            "review"
+          ],
+          "rounds": 30,
+          "seconds": 53.933,
+          "stage_usage": [
+            {
+              "cached": 1075200,
+              "context": 1,
+              "input": 1206376,
+              "last_ms": 53886,
+              "rounds": 30,
+              "tokens": 1213132,
+              "tool_errors": 0,
+              "tools": 48
+            }
+          ],
+          "status": "published",
+          "tokens": 1213132,
+          "tool_counts": {
+            "catalog": 1,
+            "create_wiki": 5,
+            "fast_search": 35,
+            "list_sources": 1,
+            "read_sources": 3,
+            "scan_sources": 3
+          },
+          "tool_errors": 0,
+          "tools": 48
+        }
+      },
+      "life": {
+        "cached": 227968,
+        "checks": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "input": 240348,
+        "overwrite": false,
+        "rounds": 61,
+        "scope": true,
+        "seconds": 57.674,
+        "time": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "tokens": 245951,
+        "tool_errors": 22,
+        "tools": 64,
+        "withdrawn": true,
+        "work": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "zero_derived": false,
+        "zero_online": true
+      },
+      "pool_L": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 2,
+            "score": 0.722,
+            "tokens": 16737
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.843,
+            "tokens": 13944
+          },
+          "answers_sha256": "d4ddad272ffaee57682f685172e2307d79a5ca40cc7bc88c02e5377e46760ef0",
+          "fatal_disagreement": 2,
+          "invalid_ids": 23,
+          "judge_mae": 0.121,
+          "median_s": 4.835,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.23,
+                "seconds": 14.393,
+                "tokens": 2203
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.62,
+                "seconds": 1.536,
+                "tokens": 1933
+              },
+              "rounds": 4,
+              "score": 0.833333,
+              "seconds": 12.111,
+              "tokens": 57057,
+              "tool_errors": 0,
+              "tools": 6,
+              "trace": {
+                "grounded": false,
+                "total": 23,
+                "valid": 0
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.74,
+                "seconds": 13.676,
+                "tokens": 1678
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.094,
+                "tokens": 1418
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.963,
+              "tokens": 3073,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 16.119,
+                "tokens": 1676
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.218,
+                "tokens": 1201
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.383,
+              "tokens": 4501,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.89,
+                "seconds": 13.159,
+                "tokens": 2762
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.083,
+                "tokens": 2400
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 9.694,
+              "tokens": 7471,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 26,
+                "valid": 26
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 12.607,
+                "tokens": 1146
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.166,
+                "tokens": 958
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.966,
+              "tokens": 3864,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 13.099,
+                "tokens": 1507
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.981,
+                "tokens": 1220
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.707,
+              "tokens": 6317,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 11.932,
+                "tokens": 1608
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.974,
+                "tokens": 1413
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.348,
+              "tokens": 6264,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 17.173,
+                "tokens": 1488
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.18,
+                "tokens": 1238
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.155,
+              "tokens": 6198,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.24,
+                "seconds": 11.819,
+                "tokens": 1088
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.42,
+                "seconds": 0.837,
+                "tokens": 857
+              },
+              "rounds": 4,
+              "score": 0.666667,
+              "seconds": 6.846,
+              "tokens": 67923,
+              "tool_errors": 1,
+              "tools": 6,
+              "trace": {
+                "grounded": true,
+                "total": 3,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 13.161,
+                "tokens": 1581
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.135,
+                "tokens": 1306
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.383,
+              "tokens": 6085,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 16,
+                "valid": 16
+              }
+            }
+          ],
+          "score": 0.95,
+          "seconds": 59.556,
+          "tokens": 168753,
+          "tools": 12,
+          "traceable": 9
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.782,
+            "tokens": 17362
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.878,
+            "tokens": 14556
+          },
+          "answers_sha256": "c63dcc632cdce9f6cc4da100b490f9cb0a4a380a0f35bc80afaac0a31df2fd95",
+          "fatal_disagreement": 1,
+          "invalid_ids": 0,
+          "judge_mae": 0.096,
+          "median_s": 4.801,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 14.045,
+                "tokens": 3109
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.076,
+                "tokens": 2708
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 10.581,
+              "tokens": 16971,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 35,
+                "valid": 35
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 13.541,
+                "tokens": 2020
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.98,
+                "seconds": 0.938,
+                "tokens": 1785
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.834,
+              "tokens": 16096,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 22,
+                "valid": 22
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 13.553,
+                "tokens": 1686
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.196,
+                "tokens": 1373
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.263,
+              "tokens": 15684,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 12.304,
+                "tokens": 1861
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.117,
+                "tokens": 1548
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.001,
+              "tokens": 15881,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.787,
+                "tokens": 1375
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.13,
+                "tokens": 1122
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.949,
+              "tokens": 15441,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 12.356,
+                "tokens": 1487
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.186,
+                "tokens": 1199
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.31,
+              "tokens": 15562,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 11.357,
+                "tokens": 1193
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.001,
+                "tokens": 1001
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.114,
+              "tokens": 15320,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.82,
+                "seconds": 12.317,
+                "tokens": 1337
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.103,
+                "tokens": 1092
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.84,
+              "tokens": 15440,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.0,
+                "seconds": 12.426,
+                "tokens": 1825
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.3,
+                "seconds": 1.076,
+                "tokens": 1604
+              },
+              "rounds": 1,
+              "score": 0.333333,
+              "seconds": 6.584,
+              "tokens": 15927,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 13.999,
+                "tokens": 1469
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.067,
+                "tokens": 1124
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.34,
+              "tokens": 15486,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            }
+          ],
+          "score": 0.933333,
+          "seconds": 54.816,
+          "tokens": 157808,
+          "tools": 0,
+          "traceable": 10
+        },
+        "write": {
+          "cached": 22514048,
+          "chars": 23621,
+          "contexts": 10,
+          "entries": 11,
+          "event_sha256": "5ef6e3a8476954c06cba9866107824b0eb388befbfc876794c261de94bb72275",
+          "input": 24548744,
+          "limits": 6,
+          "needles": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "pages": 11,
+          "roles": [
+            "plan",
+            "coverage",
+            "coverage",
+            "followup",
+            "followup",
+            "followup",
+            "followup",
+            "followup",
+            "followup",
+            "review"
+          ],
+          "rounds": 319,
+          "seconds": 657.258,
+          "stage_usage": [
+            {
+              "cached": 4488704,
+              "context": 1,
+              "input": 4755048,
+              "last_ms": 125882,
+              "rounds": 49,
+              "tokens": 4766441,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 1866112,
+              "context": 2,
+              "input": 2137110,
+              "last_ms": 179310,
+              "rounds": 32,
+              "tokens": 2142126,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 2062592,
+              "context": 3,
+              "input": 2329759,
+              "last_ms": 238816,
+              "rounds": 33,
+              "tokens": 2335850,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 2382464,
+              "context": 4,
+              "input": 2574896,
+              "last_ms": 298167,
+              "rounds": 26,
+              "tokens": 2581278,
+              "tool_errors": 0,
+              "tools": 45
+            },
+            {
+              "cached": 946048,
+              "context": 5,
+              "input": 1090434,
+              "last_ms": 344886,
+              "rounds": 26,
+              "tokens": 1095876,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 1780224,
+              "context": 6,
+              "input": 1910341,
+              "last_ms": 402787,
+              "rounds": 25,
+              "tokens": 1917658,
+              "tool_errors": 0,
+              "tools": 44
+            },
+            {
+              "cached": 1948544,
+              "context": 7,
+              "input": 2082275,
+              "last_ms": 465153,
+              "rounds": 26,
+              "tokens": 2088737,
+              "tool_errors": 0,
+              "tools": 47
+            },
+            {
+              "cached": 3361920,
+              "context": 8,
+              "input": 3470311,
+              "last_ms": 537435,
+              "rounds": 45,
+              "tokens": 3478520,
+              "tool_errors": 0,
+              "tools": 47
+            },
+            {
+              "cached": 2060032,
+              "context": 9,
+              "input": 2353630,
+              "last_ms": 588803,
+              "rounds": 27,
+              "tokens": 2358349,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 1617408,
+              "context": 10,
+              "input": 1844940,
+              "last_ms": 655374,
+              "rounds": 30,
+              "tokens": 1853748,
+              "tool_errors": 3,
+              "tools": 48
+            }
+          ],
+          "status": "published",
+          "tokens": 24618583,
+          "tool_counts": {
+            "catalog": 6,
+            "create_wiki": 13,
+            "fast_search": 281,
+            "list_sources": 5,
+            "list_wiki": 7,
+            "read_sources": 102,
+            "read_wiki": 16,
+            "scan_sources": 21,
+            "set_agenda": 1,
+            "source_coverage": 1,
+            "update_wiki": 18
+          },
+          "tool_errors": 3,
+          "tools": 471
+        }
+      },
+      "pool_M": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.628,
+            "tokens": 15747
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.745,
+            "tokens": 13116
+          },
+          "answers_sha256": "8e7b2df0d8881eb28dccc4bcbdcf25ee9c0cdc4a7ef31072f6569b9e17e51c5d",
+          "fatal_disagreement": 1,
+          "invalid_ids": 5,
+          "judge_mae": 0.131,
+          "median_s": 4.728,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.75,
+                "seconds": 15.951,
+                "tokens": 1961
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 1.121,
+                "tokens": 1640
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 8.708,
+              "tokens": 28942,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": false,
+                "total": 15,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.19,
+                "seconds": 15.9,
+                "tokens": 2601
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.42,
+                "seconds": 1.583,
+                "tokens": 2212
+              },
+              "rounds": 3,
+              "score": 0.833333,
+              "seconds": 12.425,
+              "tokens": 30129,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 23,
+                "valid": 23
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 11.97,
+                "tokens": 2018
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.103,
+                "tokens": 1719
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.815,
+              "tokens": 6792,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 18,
+                "valid": 18
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.949,
+                "tokens": 1538
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.094,
+                "tokens": 1218
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.205,
+              "tokens": 6308,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 13.197,
+                "tokens": 1469
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.854,
+                "tokens": 1217
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.851,
+              "tokens": 6188,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 13.821,
+                "tokens": 1588
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.059,
+                "tokens": 1334
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.251,
+              "tokens": 5912,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.27,
+                "seconds": 12.666,
+                "tokens": 1183
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 1.115,
+                "tokens": 974
+              },
+              "rounds": 4,
+              "score": 0.4,
+              "seconds": 6.42,
+              "tokens": 53576,
+              "tool_errors": 0,
+              "tools": 6,
+              "trace": {
+                "grounded": true,
+                "total": 3,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 14.188,
+                "tokens": 1288
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.256,
+                "tokens": 1098
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.499,
+              "tokens": 5732,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.44,
+                "seconds": 12.213,
+                "tokens": 790
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.55,
+                "seconds": 1.096,
+                "tokens": 611
+              },
+              "rounds": 2,
+              "score": 0.5,
+              "seconds": 2.781,
+              "tokens": 19767,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 2,
+                "valid": 2
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 12.743,
+                "tokens": 1311
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.044,
+                "tokens": 1093
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.742,
+              "tokens": 5877,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            }
+          ],
+          "score": 0.873333,
+          "seconds": 57.697,
+          "tokens": 169223,
+          "tools": 16,
+          "traceable": 9
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.575,
+            "tokens": 18039
+          },
+          "DS": {
+            "fatal": 1,
+            "score": 0.681,
+            "tokens": 15144
+          },
+          "answers_sha256": "603fca33e3f20141afb292cc2d64c54c90b355e8ff59548f88750ea70f40d9bf",
+          "fatal_disagreement": 2,
+          "invalid_ids": 0,
+          "judge_mae": 0.106,
+          "median_s": 6.885,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 14.205,
+                "tokens": 2294
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.13,
+                "tokens": 1955
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.151,
+              "tokens": 5877,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 25,
+                "valid": 25
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.06,
+                "seconds": 13.248,
+                "tokens": 2094
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 0.948,
+                "tokens": 1761
+              },
+              "rounds": 1,
+              "score": 0.5,
+              "seconds": 7.462,
+              "tokens": 5665,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 12.619,
+                "tokens": 2185
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.131,
+                "tokens": 1874
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.833,
+              "tokens": 5812,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 21,
+                "valid": 21
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.74,
+                "seconds": 12.608,
+                "tokens": 2728
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.12,
+                "tokens": 2287
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 10.004,
+              "tokens": 6246,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 22,
+                "valid": 22
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.73,
+                "seconds": 13.906,
+                "tokens": 1004
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.054,
+                "tokens": 780
+              },
+              "rounds": 1,
+              "score": 0.666667,
+              "seconds": 2.54,
+              "tokens": 4753,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 4,
+                "valid": 4
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 16.154,
+                "tokens": 1063
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.063,
+                "tokens": 846
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.682,
+              "tokens": 4837,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.0,
+                "seconds": 13.333,
+                "tokens": 988
+              },
+              "DS": {
+                "fatal": true,
+                "score": 0.0,
+                "seconds": 1.055,
+                "tokens": 801
+              },
+              "rounds": 1,
+              "score": 0.0,
+              "seconds": 2.537,
+              "tokens": 4757,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 3,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.83,
+                "seconds": 13.076,
+                "tokens": 1239
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.926,
+                "tokens": 1049
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.517,
+              "tokens": 5027,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.0,
+                "seconds": 12.877,
+                "tokens": 1973
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 0.938,
+                "tokens": 1676
+              },
+              "rounds": 1,
+              "score": 0.166667,
+              "seconds": 6.618,
+              "tokens": 5645,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 17,
+                "valid": 17
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 14.273,
+                "tokens": 2471
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.303,
+                "tokens": 2115
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 8.691,
+              "tokens": 6078,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 22,
+                "valid": 22
+              }
+            }
+          ],
+          "score": 0.733333,
+          "seconds": 59.035,
+          "tokens": 54697,
+          "tools": 0,
+          "traceable": 10
+        },
+        "write": {
+          "cached": 2234880,
+          "chars": 6416,
+          "contexts": 1,
+          "entries": 7,
+          "event_sha256": "615e8ce4923c8910b80664e121bd51643dc41d8ef607fb66590c6b575cec5637",
+          "input": 2342398,
+          "limits": 0,
+          "needles": [
+            true,
+            true,
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "pages": 8,
+          "roles": [
+            "review"
+          ],
+          "rounds": 29,
+          "seconds": 77.73,
+          "stage_usage": [
+            {
+              "cached": 2234880,
+              "context": 1,
+              "input": 2342398,
+              "last_ms": 77286,
+              "rounds": 29,
+              "tokens": 2350819,
+              "tool_errors": 1,
+              "tools": 44
+            }
+          ],
+          "status": "published",
+          "tokens": 2350819,
+          "tool_counts": {
+            "catalog": 1,
+            "create_index": 2,
+            "create_wiki": 7,
+            "fast_search": 29,
+            "list_wiki": 2,
+            "read_sources": 1,
+            "scan_sources": 1,
+            "update_wiki": 1
+          },
+          "tool_errors": 1,
+          "tools": 44
+        }
+      },
+      "pool_S": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.799,
+            "tokens": 16658
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.921,
+            "tokens": 14086
+          },
+          "answers_sha256": "91d35bcab982b5352e913c6a0c739da4b5058cfd2de55770f5c6bca5b5d357c6",
+          "fatal_disagreement": 1,
+          "invalid_ids": 1,
+          "judge_mae": 0.122,
+          "median_s": 4.97,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 13.212,
+                "tokens": 1862
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.183,
+                "tokens": 1608
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 9.542,
+              "tokens": 30932,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.94,
+                "seconds": 11.909,
+                "tokens": 1746
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.194,
+                "tokens": 1582
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 9.362,
+              "tokens": 28735,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 14.939,
+                "tokens": 2050
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.169,
+                "tokens": 1762
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 6.766,
+              "tokens": 6120,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 20,
+                "valid": 20
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.76,
+                "seconds": 15.214,
+                "tokens": 2354
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.12,
+                "tokens": 1880
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 8.005,
+              "tokens": 6833,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 12.643,
+                "tokens": 1303
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.238,
+                "tokens": 1103
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.274,
+              "tokens": 6002,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 13.664,
+                "tokens": 1635
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.983,
+                "tokens": 1359
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.668,
+              "tokens": 5839,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": false,
+                "total": 16,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.84,
+                "seconds": 12.44,
+                "tokens": 1463
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.414,
+                "tokens": 1263
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 4.771,
+              "tokens": 15873,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 10,
+                "valid": 10
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.83,
+                "seconds": 11.586,
+                "tokens": 1412
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.068,
+                "tokens": 1214
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.862,
+              "tokens": 5772,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 13.458,
+                "tokens": 1135
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.987,
+                "tokens": 899
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.78,
+              "tokens": 5709,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.88,
+                "seconds": 15.774,
+                "tokens": 1698
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.371,
+                "tokens": 1416
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.168,
+              "tokens": 5925,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            }
+          ],
+          "score": 1.0,
+          "seconds": 58.198,
+          "tokens": 117740,
+          "tools": 10,
+          "traceable": 9
+        },
+        "pure": {
+          "Astra": {
+            "fatal": 1,
+            "score": 0.768,
+            "tokens": 17890
+          },
+          "DS": {
+            "fatal": 0,
+            "score": 0.922,
+            "tokens": 15203
+          },
+          "answers_sha256": "beba38f7e1ffe4bab14bcdc19744f49d40637626e83c769266bf3ee4e0335839",
+          "fatal_disagreement": 1,
+          "invalid_ids": 0,
+          "judge_mae": 0.154,
+          "median_s": 5.659,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.85,
+                "seconds": 12.115,
+                "tokens": 3011
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.134,
+                "tokens": 2693
+              },
+              "rounds": 1,
+              "score": 0.833333,
+              "seconds": 9.634,
+              "tokens": 8053,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 39,
+                "valid": 39
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.74,
+                "seconds": 13.377,
+                "tokens": 1919
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 0.944,
+                "tokens": 1662
+              },
+              "rounds": 1,
+              "score": 0.833333,
+              "seconds": 5.717,
+              "tokens": 7069,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 21,
+                "valid": 21
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.82,
+                "seconds": 13.561,
+                "tokens": 2176
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.96,
+                "seconds": 1.337,
+                "tokens": 1855
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 7.814,
+              "tokens": 7266,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 19,
+                "valid": 19
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 14.299,
+                "tokens": 2464
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.247,
+                "tokens": 2129
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 9.184,
+              "tokens": 7568,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 24,
+                "valid": 24
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 12.623,
+                "tokens": 1217
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.988,
+                "tokens": 956
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.939,
+              "tokens": 6413,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 8,
+                "valid": 8
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.81,
+                "seconds": 12.482,
+                "tokens": 1705
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.143,
+                "tokens": 1435
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 5.602,
+              "tokens": 6875,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 16,
+                "valid": 16
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.9,
+                "seconds": 15.464,
+                "tokens": 1067
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 0.902,
+                "tokens": 846
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 2.508,
+              "tokens": 6274,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 6,
+                "valid": 6
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 13.858,
+                "tokens": 1367
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 0.973,
+                "tokens": 1163
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 4.011,
+              "tokens": 6608,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.78,
+                "seconds": 16.028,
+                "tokens": 1156
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.042,
+                "tokens": 966
+              },
+              "rounds": 1,
+              "score": 1.0,
+              "seconds": 3.63,
+              "tokens": 6427,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 17.575,
+                "tokens": 1808
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.173,
+                "tokens": 1498
+              },
+              "rounds": 1,
+              "score": 0.8,
+              "seconds": 6.356,
+              "tokens": 6931,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 12,
+                "valid": 12
+              }
+            }
+          ],
+          "score": 0.946667,
+          "seconds": 57.395,
+          "tokens": 69484,
+          "tools": 0,
+          "traceable": 10
+        },
+        "write": {
+          "cached": 1663104,
+          "chars": 9084,
+          "contexts": 1,
+          "entries": 11,
+          "event_sha256": "8e69ca31ec414688ca5260a0b2f863d7ac79c9662ae3a9b6ba60af7c0d502728",
+          "input": 1784717,
+          "limits": 1,
+          "needles": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "pages": 11,
+          "roles": [
+            "review"
+          ],
+          "rounds": 37,
+          "seconds": 76.245,
+          "stage_usage": [
+            {
+              "cached": 1663104,
+              "context": 1,
+              "input": 1784717,
+              "last_ms": 76170,
+              "rounds": 37,
+              "tokens": 1794921,
+              "tool_errors": 0,
+              "tools": 48
+            }
+          ],
+          "status": "published",
+          "tokens": 1794921,
+          "tool_counts": {
+            "catalog": 1,
+            "create_wiki": 11,
+            "fast_search": 8,
+            "read_sources": 24,
+            "scan_sources": 3,
+            "update_wiki": 1
+          },
+          "tool_errors": 0,
+          "tools": 48
+        }
+      },
+      "pool_XL": {
+        "hybrid": {
+          "Astra": {
+            "fatal": 3,
+            "score": 0.53,
+            "tokens": 15880
+          },
+          "DS": {
+            "fatal": 1,
+            "score": 0.615,
+            "tokens": 13037
+          },
+          "answers_sha256": "32ce78dbe6f6846b282d61f08c2b79be421c299bbcd828a56b8e599f5738a276",
+          "fatal_disagreement": 2,
+          "invalid_ids": 15,
+          "judge_mae": 0.137,
+          "median_s": 8.191,
+          "n": 10,
+          "rows": [
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.25,
+                "seconds": 14.544,
+                "tokens": 2119
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.72,
+                "seconds": 1.125,
+                "tokens": 1784
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 10.804,
+              "tokens": 24443,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 18,
+                "valid": 18
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.1,
+                "seconds": 12.158,
+                "tokens": 2408
+              },
+              "DS": {
+                "fatal": true,
+                "score": 0.2,
+                "seconds": 1.087,
+                "tokens": 2111
+              },
+              "rounds": 1,
+              "score": 0.833333,
+              "seconds": 10.963,
+              "tokens": 5905,
+              "tool_errors": 0,
+              "tools": 0,
+              "trace": {
+                "grounded": true,
+                "total": 15,
+                "valid": 15
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.44,
+                "seconds": 12.817,
+                "tokens": 1791
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.72,
+                "seconds": 1.169,
+                "tokens": 1489
+              },
+              "rounds": 3,
+              "score": 0.333333,
+              "seconds": 10.274,
+              "tokens": 13654,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 14,
+                "valid": 14
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.91,
+                "seconds": 11.58,
+                "tokens": 1730
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.93,
+                "seconds": 1.191,
+                "tokens": 1420
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 9.685,
+              "tokens": 23132,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 11,
+                "valid": 11
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.87,
+                "seconds": 17.031,
+                "tokens": 1527
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.077,
+                "tokens": 1022
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 7.218,
+              "tokens": 16806,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 5,
+                "valid": 5
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.92,
+                "seconds": 12.339,
+                "tokens": 1398
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.95,
+                "seconds": 1.069,
+                "tokens": 1154
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 6.636,
+              "tokens": 5448,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": true,
+                "total": 9,
+                "valid": 9
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.32,
+                "seconds": 11.81,
+                "tokens": 1035
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.2,
+                "seconds": 1.197,
+                "tokens": 843
+              },
+              "rounds": 3,
+              "score": 0.4,
+              "seconds": 5.904,
+              "tokens": 26042,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": true,
+                "total": 2,
+                "valid": 2
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.73,
+                "seconds": 12.25,
+                "tokens": 1194
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.86,
+                "seconds": 1.114,
+                "tokens": 997
+              },
+              "rounds": 2,
+              "score": 1.0,
+              "seconds": 6.622,
+              "tokens": 6067,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": false,
+                "total": 4,
+                "valid": 3
+              }
+            },
+            {
+              "Astra": {
+                "fatal": true,
+                "score": 0.0,
+                "seconds": 10.83,
+                "tokens": 917
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.0,
+                "seconds": 0.868,
+                "tokens": 728
+              },
+              "rounds": 2,
+              "score": 0.333333,
+              "seconds": 4.917,
+              "tokens": 8853,
+              "tool_errors": 0,
+              "tools": 2,
+              "trace": {
+                "grounded": false,
+                "total": 0,
+                "valid": 0
+              }
+            },
+            {
+              "Astra": {
+                "fatal": false,
+                "score": 0.76,
+                "seconds": 11.471,
+                "tokens": 1761
+              },
+              "DS": {
+                "fatal": false,
+                "score": 0.62,
+                "seconds": 1.192,
+                "tokens": 1489
+              },
+              "rounds": 3,
+              "score": 1.0,
+              "seconds": 9.165,
+              "tokens": 28096,
+              "tool_errors": 0,
+              "tools": 4,
+              "trace": {
+                "grounded": false,
+                "total": 14,
+                "valid": 0
+              }
+            }
+          ],
+          "score": 0.79,
+          "seconds": 82.188,
+          "tokens": 158446,
+          "tools": 30,
+          "traceable": 7
+        },
+        "pure": null,
+        "write": {
+          "cached": 16643712,
+          "chars": 0,
+          "contexts": 5,
+          "diagnosis": "Bridge RuntimeError after ten rejected updates. Final HTTP 200, 12288 output tokens, termination reason unavailable.",
+          "entries": 0,
+          "event_sha256": "7f88af55ffd5b39a88727ec6d6813fe4e2c785f4b99100271546d49e2a8a4b14",
+          "input": 17540303,
+          "limits": 1,
+          "needles": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "pages": 0,
+          "roles": [
+            "plan",
+            "coverage",
+            "coverage",
+            "coverage",
+            "coverage"
+          ],
+          "rounds": 181,
+          "seconds": 861.052,
+          "stage_usage": [
+            {
+              "cached": 2659328,
+              "context": 1,
+              "input": 2812631,
+              "last_ms": 231125,
+              "rounds": 33,
+              "tokens": 2824532,
+              "tool_errors": 0,
+              "tools": 44
+            },
+            {
+              "cached": 3945600,
+              "context": 2,
+              "input": 4153412,
+              "last_ms": 376000,
+              "rounds": 35,
+              "tokens": 4175760,
+              "tool_errors": 3,
+              "tools": 43
+            },
+            {
+              "cached": 2408832,
+              "context": 3,
+              "input": 2626215,
+              "last_ms": 433222,
+              "rounds": 47,
+              "tokens": 2629924,
+              "tool_errors": 0,
+              "tools": 48
+            },
+            {
+              "cached": 2680576,
+              "context": 4,
+              "input": 2830192,
+              "last_ms": 558353,
+              "rounds": 28,
+              "tokens": 2851235,
+              "tool_errors": 1,
+              "tools": 31
+            },
+            {
+              "cached": 4949376,
+              "context": 5,
+              "input": 5117853,
+              "last_ms": 854696,
+              "rounds": 38,
+              "tokens": 5187084,
+              "tool_errors": 12,
+              "tools": 45
+            }
+          ],
+          "status": "RuntimeError",
+          "tokens": 17668535,
+          "tool_counts": {
+            "catalog": 2,
+            "create_wiki": 6,
+            "fast_search": 61,
+            "list_sources": 4,
+            "list_wiki": 6,
+            "read_sources": 29,
+            "read_wiki": 5,
+            "scan_sources": 19,
+            "search_wiki": 1,
+            "set_agenda": 1,
+            "source_coverage": 43,
+            "update_wiki": 34
+          },
+          "tool_errors": 16,
+          "tools": 211
+        }
+      }
+    }
+  },
+  "upstream": "d6e86b1",
+  "violations": [
+    "I3: revoked L3 head retained and slot blocked"
+  ],
+  "write_wall_cap_s": 1200
+}
