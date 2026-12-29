@@ -1,0 +1,137 @@
+[
+  {
+    "pages": [
+      {
+        "page": 1,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 5,
+        "counts": {
+          "cited": 10,
+          "missing": 6
+        }
+      },
+      {
+        "page": 2,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 4,
+        "counts": {
+          "cited": 23,
+          "missing": 8
+        }
+      },
+      {
+        "page": 3,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 4,
+        "counts": {
+          "cited": 44,
+          "missing": 4
+        }
+      },
+      {
+        "page": 4,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 4,
+        "counts": {
+          "cited": 25
+        }
+      },
+      {
+        "page": 5,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 6,
+        "counts": {
+          "cited": 6,
+          "missing": 4
+        }
+      },
+      {
+        "page": 6,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 2,
+        "counts": {
+          "cited": 3,
+          "missing": 3
+        }
+      },
+      {
+        "page": 7,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 3,
+        "counts": {
+          "missing": 3,
+          "cited": 1
+        }
+      },
+      {
+        "page": 8,
+        "version": 1,
+        "kind": "source",
+        "phase": "no_current_edit",
+        "refs": 2,
+        "counts": {
+          "cited": 2,
+          "missing": 1
+        }
+      },
+      {
+        "page": 9,
+        "version": 1,
+        "kind": "concept",
+        "phase": "no_current_edit",
+        "refs": 60,
+        "counts": {
+          "missing": 11,
+          "cited": 2
+        }
+      },
+      {
+        "page": 10,
+        "version": 1,
+        "kind": "index",
+        "phase": "no_current_edit",
+        "refs": 0,
+        "counts": {
+          "via_link": 6
+        }
+      }
+    ],
+    "counts": {
+      "small": {
+        "cited": 114,
+        "missing": 29
+      },
+      "no_current_edit": {
+        "cited": 116,
+        "missing": 40,
+        "via_link": 6
+      },
+      "all": {
+        "cited": 116,
+        "missing": 40,
+        "via_link": 6
+      },
+      "wide": {
+        "missing": 11,
+        "cited": 2
+      },
+      "index": {
+        "via_link": 6
+      }
+    }
+  }
+]

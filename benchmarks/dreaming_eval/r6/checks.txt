@@ -1,0 +1,56 @@
+Jarvis 1.05 (74) • Apple Silicon • Python 3.12.16 • Xcode 27.3 • codex-cli 0.180.0-alpha.5.1
+Sanitized extracts. Suites were run separately during implementation. The final signed ZIP was exercised through its bundled CLI.
+
+python
+PASS connectors       15.2s
+PASS guides           0.4s
+PASS memorax-dreaming 0.6s
+PASS jarvis-remote    18.6s
+PASS mobile relay     0.6s
+443 passed in 14.90s
+65 passed, 3 skipped in 0.39s
+
+swift
+PASS feed             3.0s
+PASS messages         71.3s
+PASS native sources   71.9s
+PASS recovery         120.2s
+PASS dreaming 2.0     75.8s
+PASS organization     96.6s
+PASS filter server    16.7s
+PASS iOS core         10.4s
+PASS mobile gateway   60.3s
+
+debug
+PASS remote team      78.9s
+PASS remote media     77.1s
+PASS debug            40.3s
+PASS voice            128.1s
+PASS watch            115.5s
+
+gui4
+PASS find             8.0s
+PASS todo             77.6s
+PASS tour             187.3s
+
+Codex engine opt-in
+68 passed in 0.75s
+
+Earlier GUI attempts, prior to synchronous local event dispatch
+gui FAIL window check failed("editor")
+gui2 FAIL window check failed("editor")
+gui3 FAIL window check failed("editor")
+Both local NSWindow events exercised the actual hit target. No activation, user input, or data-store assertions were removed.
+PASS window create
+PASS window complete
+PASS window reload
+
+CONFIGURATION=Release bash macOS/build.sh (temporary JARVIS_ZSTD_LIBRARY; cleared evaluation PYTHONPATH)
+PASS 21 bundled guides, 9 additional sources, both languages, standalone readers and illustrations
+PASS 2958 files, 20 native executables/libraries, credential and build-path checks
+PASS isolated runtime: 59 distributions, 83 dependency edges, 78 connector modules, 3 standalone workers and TLS
+
+Local ZIP, ditto --keepParent --norsrc, unpacked and verified via codesign --verify --strict --deep
+297977ede74ac23eb9e8c09b31e37601d965d993c028b01d6bccc93b4612de43  Jarvis-1.05-74-macOS-arm64.zip
+PASS isolated runtime: 59 distributions, 83 dependency edges, 78 connector modules, 3 standalone workers and TLS
+Tested with r6/bundle.py (see zip.json), scope change during an actual Astra study, previous receipt refused.

@@ -1,0 +1,389 @@
+{
+  "tools": [
+    "build_context",
+    "list_knowledge",
+    "read_knowledge",
+    "search_raw",
+    "read_evidence"
+  ],
+  "samples": 2,
+  "closed_during_study": true,
+  "old_reader_denied": true,
+  "private_head": 1,
+  "verified": 2,
+  "rollback_head": 0,
+  "home": {
+    "before": 8158,
+    "after": 8158,
+    "changed": [
+      {
+        "path_id": "c633fa51912f7b9b",
+        "group": "sqlite",
+        "before": [
+          28325032,
+          1798559361552937430
+        ],
+        "after": [
+          28325032,
+          1798559441548825920
+        ]
+      },
+      {
+        "path_id": "055a6e48c2e80169",
+        "group": "models_cache.json",
+        "before": [
+          573943,
+          1798559358048408725
+        ],
+        "after": [
+          573943,
+          1798559368594181778
+        ]
+      },
+      {
+        "path_id": "756d54f781cf4cb2",
+        "group": "sessions",
+        "before": [
+          9821762,
+          1798559360262334283
+        ],
+        "after": [
+          10005207,
+          1798559453938587373
+        ]
+      },
+      {
+        "path_id": "ac64efd300a004b6",
+        "group": "other",
+        "before": [
+          4140632,
+          1798558934274497192
+        ],
+        "after": [
+          4140632,
+          1798559430803641638
+        ]
+      },
+      {
+        "path_id": "9525ea79272971cf",
+        "group": "sqlite",
+        "before": [
+          4136512,
+          1798559360262850993
+        ],
+        "after": [
+          4136512,
+          1798559453939253251
+        ]
+      },
+      {
+        "path_id": "e8769838bb7c977d",
+        "group": "other",
+        "before": [
+          4177712,
+          1798559360262671409
+        ],
+        "after": [
+          4177712,
+          1798559453939046208
+        ]
+      },
+      {
+        "path_id": "bd46c39b076a2130",
+        "group": "tmp",
+        "before": null,
+        "after": [
+          0,
+          1798559373954670463
+        ]
+      },
+      {
+        "path_id": "6d4f2af1f14e6551",
+        "group": "tmp",
+        "before": null,
+        "after": [
+          95,
+          1798559373954697130
+        ]
+      },
+      {
+        "path_id": "012fd4dc970fc39f",
+        "group": "tmp",
+        "before": null,
+        "after": [
+          95,
+          1798559373954719589
+        ]
+      },
+      {
+        "path_id": "8949ac49d09c05cf",
+        "group": "tmp",
+        "before": [
+          0,
+          1798558971532030692
+        ],
+        "after": null
+      },
+      {
+        "path_id": "d0ee9f5e51c920a2",
+        "group": "tmp",
+        "before": [
+          95,
+          1798558971532057526
+        ],
+        "after": null
+      },
+      {
+        "path_id": "4e0b94c6d2ea7fb9",
+        "group": "tmp",
+        "before": [
+          95,
+          1798558971532082317
+        ],
+        "after": null
+      },
+      {
+        "path_id": "d9b7bdd6e1b1d9b4",
+        "group": "other",
+        "before": [
+          510912,
+          1798559360260703903
+        ],
+        "after": [
+          749872,
+          1798559453939263167
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "head": 1,
+    "model": "gpt-6.3-astra",
+    "elapsed_ms": 93386,
+    "events": [
+      {
+        "ms": 6000,
+        "context": 1,
+        "provider": "openai",
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "ms": 6000,
+        "context": 1,
+        "stage": "start",
+        "role": "review",
+        "limit": 20,
+        "read_left": 260000
+      },
+      {
+        "ms": 10382,
+        "context": 1,
+        "tool": "list_wiki",
+        "ok": true,
+        "read_left": 260000,
+        "compactions": 0
+      },
+      {
+        "ms": 10383,
+        "context": 1,
+        "tokens": 2188,
+        "last_input": 2173,
+        "window": 237500,
+        "input": 2173,
+        "output": 15,
+        "cached": 0
+      },
+      {
+        "ms": 12319,
+        "context": 1,
+        "tool": "source_coverage",
+        "ok": true,
+        "read_left": 259876,
+        "compactions": 0
+      },
+      {
+        "ms": 12319,
+        "context": 1,
+        "tokens": 4423,
+        "last_input": 2216,
+        "window": 237500,
+        "input": 4389,
+        "output": 34,
+        "cached": 2170
+      },
+      {
+        "ms": 14339,
+        "context": 1,
+        "tool": "read_sources",
+        "ok": true,
+        "read_left": 257671,
+        "compactions": 0,
+        "ranges": [
+          [
+            2,
+            0,
+            1155
+          ],
+          [
+            1,
+            0,
+            830
+          ]
+        ]
+      },
+      {
+        "ms": 14355,
+        "context": 1,
+        "tokens": 6761,
+        "last_input": 2312,
+        "window": 237500,
+        "input": 6701,
+        "output": 60,
+        "cached": 4383
+      },
+      {
+        "ms": 40200,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 257671,
+        "compactions": 0,
+        "page": 1,
+        "version": 1
+      },
+      {
+        "ms": 40411,
+        "context": 1,
+        "tokens": 11845,
+        "last_input": 3952,
+        "window": 237500,
+        "input": 10653,
+        "output": 1192,
+        "cached": 6692
+      },
+      {
+        "ms": 55344,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 257671,
+        "compactions": 0,
+        "page": 2,
+        "version": 1
+      },
+      {
+        "ms": 55503,
+        "context": 1,
+        "tokens": 17637,
+        "last_input": 5127,
+        "window": 237500,
+        "input": 15780,
+        "output": 1857,
+        "cached": 10641
+      },
+      {
+        "ms": 80876,
+        "context": 1,
+        "tool": "create_wiki",
+        "ok": true,
+        "read_left": 257671,
+        "compactions": 0,
+        "page": 3,
+        "version": 1
+      },
+      {
+        "ms": 81426,
+        "context": 1,
+        "tokens": 24618,
+        "last_input": 5835,
+        "window": 237500,
+        "input": 21615,
+        "output": 3003,
+        "cached": 15765
+      },
+      {
+        "ms": 84774,
+        "context": 1,
+        "tool": "read_wiki",
+        "ok": true,
+        "read_left": 254278,
+        "compactions": 0
+      },
+      {
+        "ms": 84797,
+        "context": 1,
+        "tokens": 31679,
+        "last_input": 7024,
+        "window": 237500,
+        "input": 28639,
+        "output": 3040,
+        "cached": 21597
+      },
+      {
+        "ms": 87170,
+        "context": 1,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 254278,
+        "compactions": 0,
+        "page": 1,
+        "version": 2
+      },
+      {
+        "ms": 87171,
+        "context": 1,
+        "tokens": 41298,
+        "last_input": 9574,
+        "window": 237500,
+        "input": 38213,
+        "output": 3085,
+        "cached": 28618
+      },
+      {
+        "ms": 89717,
+        "context": 1,
+        "tool": "update_wiki",
+        "ok": true,
+        "read_left": 254278,
+        "compactions": 0,
+        "page": 2,
+        "version": 2
+      },
+      {
+        "ms": 89726,
+        "context": 1,
+        "tokens": 50990,
+        "last_input": 9662,
+        "window": 237500,
+        "input": 47875,
+        "output": 3115,
+        "cached": 38189
+      },
+      {
+        "ms": 93374,
+        "context": 1,
+        "tokens": 60827,
+        "last_input": 9735,
+        "window": 237500,
+        "input": 57610,
+        "output": 3217,
+        "cached": 47848
+      },
+      {
+        "ms": 93378,
+        "context": 1,
+        "stage": "end",
+        "reason": "completed",
+        "read_left": 254278
+      }
+    ],
+    "gain": 1155,
+    "targets": 1,
+    "edits": 3,
+    "lead_calls": 20,
+    "read_budget": 260000,
+    "conflicts": true,
+    "tokens": 60827
+  }
+}

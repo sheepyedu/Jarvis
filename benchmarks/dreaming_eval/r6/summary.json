@@ -1,0 +1,962 @@
+{
+  "runs": {
+    "long1": {
+      "ms": 464842,
+      "tokens": 5383272,
+      "peak": 205679,
+      "cached": 5161171,
+      "calls": 48,
+      "errors": 1,
+      "stop": "limit",
+      "compactions": 0,
+      "read": 259542,
+      "target_gain": 240005,
+      "pages": 13,
+      "chars": 560354,
+      "covered": 240005,
+      "touched": 246,
+      "chunks": 378,
+      "home": {
+        "other_modified": 5,
+        "sqlite_modified": 4,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "tmp_new": 3
+      }
+    },
+    "long2": {
+      "ms": 401955,
+      "tokens": 5936826,
+      "peak": 206181,
+      "cached": 5716852,
+      "calls": 48,
+      "errors": 1,
+      "stop": "limit",
+      "compactions": 0,
+      "read": 259378,
+      "target_gain": 202950,
+      "pages": 24,
+      "chars": 560354,
+      "covered": 442955,
+      "touched": 334,
+      "chunks": 378,
+      "home": {
+        "sqlite_deleted": 2,
+        "sqlite_modified": 4,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "other_modified": 5,
+        "tmp_new": 3,
+        "tmp_deleted": 3
+      }
+    },
+    "long3": {
+      "ms": 435008,
+      "tokens": 5042801,
+      "peak": 186860,
+      "cached": 4840897,
+      "calls": 48,
+      "errors": 1,
+      "stop": "limit",
+      "compactions": 0,
+      "read": 228609,
+      "target_gain": 117399,
+      "pages": 37,
+      "chars": 560354,
+      "covered": 560354,
+      "touched": 378,
+      "chunks": 378,
+      "home": {
+        "sqlite_modified": 4,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "other_deleted": 2,
+        "other_modified": 4,
+        "tmp_deleted": 6
+      }
+    },
+    "standard1": {
+      "ms": 240652,
+      "tokens": 1629521,
+      "peak": 91287,
+      "cached": 1530428,
+      "calls": 31,
+      "errors": 0,
+      "stop": "completed",
+      "compactions": 0,
+      "read": 118060,
+      "target_gain": 88901,
+      "pages": 10,
+      "chars": 88901,
+      "covered": 88901,
+      "touched": 75,
+      "chunks": 75,
+      "home": {
+        "sqlite_modified": 3,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "other_modified": 4
+      }
+    },
+    "conflicts1": {
+      "ms": 306858,
+      "tokens": 1887624,
+      "peak": 99441,
+      "cached": 1777622,
+      "calls": 30,
+      "errors": 0,
+      "stop": "completed",
+      "compactions": 0,
+      "read": 125200,
+      "target_gain": 88901,
+      "pages": 6,
+      "chars": 88901,
+      "covered": 88901,
+      "touched": 75,
+      "chunks": 75,
+      "home": {
+        "other_modified": 5,
+        "sqlite_deleted": 2,
+        "sqlite_modified": 4,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "tmp_deleted": 3,
+        "tmp_new": 3
+      }
+    },
+    "zip": {
+      "ms": 93386,
+      "tokens": 60827,
+      "peak": 9735,
+      "cached": 47848,
+      "calls": 9,
+      "errors": 0,
+      "stop": "completed",
+      "compactions": 0,
+      "read": 5722,
+      "target_gain": 1155,
+      "home": {
+        "sqlite_modified": 2,
+        "models_cache.json_modified": 1,
+        "sessions_modified": 1,
+        "other_modified": 3,
+        "tmp_new": 3,
+        "tmp_deleted": 3
+      }
+    }
+  },
+  "curves": {
+    "standard": {
+      "raw": {
+        "scores": [
+          6,
+          6,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10620,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "combined": {
+        "scores": [
+          9,
+          9,
+          9
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 3,
+          "rpc": 4,
+          "chars": 11400,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "raw_paired": {
+        "scores": [
+          7,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6323,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      },
+      "combined_paired": {
+        "scores": [
+          10,
+          10,
+          10
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6209,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      }
+    },
+    "conflicts": {
+      "raw": {
+        "scores": [
+          6,
+          6,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10620,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "combined": {
+        "scores": [
+          4,
+          6,
+          6
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 3,
+          "rpc": 4,
+          "chars": 10857,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "raw_paired": {
+        "scores": [
+          7,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6323,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      },
+      "combined_paired": {
+        "scores": [
+          5,
+          7,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 7198,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      }
+    },
+    "old-mixed": {
+      "raw": {
+        "scores": [
+          6,
+          6,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10620,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "combined": {
+        "scores": [
+          9,
+          9,
+          9
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 3,
+          "rpc": 4,
+          "chars": 11400,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "raw_paired": {
+        "scores": [
+          7,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6323,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      },
+      "combined_paired": {
+        "scores": [
+          10,
+          10,
+          10
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 5951,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      }
+    },
+    "old-legacy": {
+      "raw": {
+        "scores": [
+          6,
+          6,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10620,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "combined": {
+        "scores": [
+          9,
+          9,
+          9
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10721,
+          "over": false,
+          "targets": [
+            2,
+            3
+          ],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "raw_paired": {
+        "scores": [
+          7,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6323,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      },
+      "combined_paired": {
+        "scores": [
+          10,
+          10,
+          10
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 5373,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      }
+    },
+    "old-ark": {
+      "raw": {
+        "scores": [
+          6,
+          6,
+          7
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 10620,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "combined": {
+        "scores": [
+          5,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 3,
+          "rpc": 4,
+          "chars": 11389,
+          "over": false,
+          "targets": [],
+          "ok": false
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 8820,
+          "over": false,
+          "targets": [],
+          "ok": false
+        }
+      },
+      "raw_paired": {
+        "scores": [
+          7,
+          7,
+          8
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 6323,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      },
+      "combined_paired": {
+        "scores": [
+          6,
+          8,
+          9
+        ],
+        "over": 0,
+        "global4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 7223,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        },
+        "raw4": {
+          "reads": 4,
+          "rpc": 5,
+          "chars": 1576,
+          "over": false,
+          "targets": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "ok": true
+        }
+      }
+    },
+    "long1": {
+      "raw": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      },
+      "combined": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      }
+    },
+    "long2": {
+      "raw": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      },
+      "combined": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      }
+    },
+    "long3": {
+      "raw": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      },
+      "combined": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      }
+    },
+    "old-long1": {
+      "raw": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      },
+      "combined": {
+        "scores": [
+          2,
+          2,
+          3
+        ],
+        "over": 0,
+        "hit12": [
+          "close",
+          "close_formal",
+          "purchase_formal"
+        ]
+      }
+    },
+    "old-long2": {
+      "raw": {
+        "scores": [
+          2,
+          2,
+          2
+        ],
+        "over": 0,
+        "hit12": [
+          "close_formal",
+          "purchase_formal"
+        ]
+      },
+      "combined": {
+        "scores": [
+          2,
+          2,
+          3
+        ],
+        "over": 0,
+        "hit12": [
+          "close",
+          "close_formal",
+          "purchase_formal"
+        ]
+      }
+    }
+  },
+  "numbers": {
+    "standard": [
+      {
+        "cited": 123,
+        "current": 123,
+        "missing": 48,
+        "via_link": 5
+      }
+    ],
+    "conflicts": [
+      {
+        "missing": 47,
+        "cited": 110,
+        "current": 110,
+        "other": 1,
+        "via_link": 1
+      }
+    ],
+    "old-mixed": [
+      {
+        "cited": 116,
+        "missing": 40,
+        "via_link": 6
+      }
+    ],
+    "old-legacy": [
+      {
+        "cited": 124,
+        "missing": 46,
+        "via_link": 4
+      }
+    ],
+    "old-ark": [
+      {
+        "missing": 67,
+        "cited": 124,
+        "other": 7,
+        "via_link": 5
+      }
+    ],
+    "long": [
+      {
+        "cited": 635,
+        "current": 623,
+        "other": 47,
+        "missing": 173,
+        "not_reopened": 12
+      },
+      {
+        "cited": 1069,
+        "other": 91,
+        "missing": 338,
+        "current": 597,
+        "not_reopened": 87
+      },
+      {
+        "cited": 1388,
+        "other": 135,
+        "missing": 511,
+        "not_reopened": 116,
+        "current": 497
+      }
+    ],
+    "old-long": [
+      {
+        "cited": 549,
+        "other": 27,
+        "missing": 93
+      },
+      {
+        "cited": 891,
+        "missing": 128,
+        "other": 49
+      }
+    ]
+  },
+  "performance": {
+    "chars": 1123065,
+    "chunks": 757,
+    "replay_ms": 5.805,
+    "preview_ms": 0.989,
+    "first_show_ms": 6.89,
+    "warm_show_ms": 0.304,
+    "first_fts_ms": 360.059,
+    "warm_fts_ms": 7.619,
+    "db_bytes": 10928128
+  }
+}

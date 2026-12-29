@@ -1,0 +1,23 @@
+{
+  "scope": "r5 mixed W7 and legacy W3, local inspection of synthetic fixtures only",
+  "independent_blind_review": false,
+  "pages": [
+    "mixed:7",
+    "legacy:3"
+  ],
+  "counts_per_page": {
+    "old_other": 4,
+    "list_ordinals": 3,
+    "chinese_days_rewritten_in_digits": 1,
+    "old_missing": 2,
+    "prior_days_rewritten_in_digits": 1,
+    "calculated_difference_in_days": 1,
+    "old_cited": 1,
+    "literal_amount_with_unit": 1
+  },
+  "source_ordinals_zero_based": [
+    4,
+    5,
+    6
+  ]
+}

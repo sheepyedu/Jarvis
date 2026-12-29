@@ -1,0 +1,47 @@
+{
+  "timings": {
+    "chars": 1123065,
+    "chunks": 757,
+    "replay_ms": 5.805,
+    "preview_ms": 0.989,
+    "first_show_ms": 6.89,
+    "warm_show_ms": 0.304,
+    "first_fts_ms": 360.059,
+    "warm_fts_ms": 7.619,
+    "db_bytes": 10928128
+  },
+  "controls": {
+    "unmarked": {
+      "priority": [
+        0,
+        1
+      ],
+      "retrieved": [
+        0,
+        1
+      ]
+    },
+    "similar_name": {
+      "priority": [
+        2,
+        1
+      ],
+      "retrieved": [
+        2,
+        1
+      ]
+    },
+    "missing_original": {
+      "priority": [
+        0
+      ],
+      "retrieved": [
+        0
+      ]
+    },
+    "consistent": {
+      "priority": [],
+      "retrieved": []
+    }
+  }
+}

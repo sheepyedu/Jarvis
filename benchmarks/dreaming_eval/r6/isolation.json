@@ -1,0 +1,22 @@
+{
+  "control": {
+    "mcp_enabled": true,
+    "mcp_started": true,
+    "notify_configured": true,
+    "notify_fired": false,
+    "sqlite_redirect": false,
+    "exporters_off": false
+  },
+  "protected": {
+    "mcp_enabled": false,
+    "mcp_started": false,
+    "notify_configured": false,
+    "notify_fired": false,
+    "sqlite_redirect": true,
+    "exporters_off": true
+  },
+  "rejected": [
+    "provider_override",
+    "otel"
+  ]
+}
