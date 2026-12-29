@@ -104,8 +104,11 @@ private struct TodoWorkspace: View {
             }
         }
         .onChange(of: app.desk.todos.map(\.id)) { old, new in
+            // Background additions shouldn't close a preview or override a
+            // search/Dreaming jump delivered with the same desk update.
+            guard selection == nil, app.todoInspectionID == nil, filter != 3 else { return }
             let previous = Set(old)
-            if filter != 3, new.contains(where: { !previous.contains($0) }) { showList(0) }
+            if new.contains(where: { !previous.contains($0) }) { showList(0) }
         }
     }
 

@@ -129,7 +129,7 @@ struct TodoInspection {
     }
     var titleLinks: [TodoConnection] { mentions + badges }
     var title: String { Self.clean(item.displayAction) ?? Self.clean(item.text) ?? "" }
-    var proofs: [TodoProof] { locked ? [] : (item.proofs ?? []) }
+    let proofs: [TodoProof]
     var reason: String? { locked ? nil : Self.clean(item.insight?.reason) }
     var hasSources: Bool { !proofs.isEmpty || reason != nil }
     var hasLinks: Bool { !connections.isEmpty || !tasks.isEmpty }
@@ -141,6 +141,13 @@ struct TodoInspection {
         self.tasks = tasks
         self.connections = connections
         self.mentions = mentions
+        // TaskSync.project used the chat source ID for a task placeholder.
+        // Correct its display only when the linked task's identity verifies it.
+        proofs = self.locked ? [] : (item.proofs ?? []).map { proof in
+            guard proof.appID == "oddot", proof.summary == "Task", proof.excerpt.isEmpty, proof.mine == nil,
+                  tasks.contains(where: { TodoDiscovery.hash($0.id.uuidString) == proof.id }) else { return proof }
+            return TodoProof(id: proof.id, appID: "tasks", date: proof.date, summary: "", excerpt: "", mine: nil)
+        }
     }
 
     static func clean(_ value: String?) -> String? {
@@ -178,14 +185,17 @@ struct TodoInspection {
         if let finished = item.finished { lines.append(line("完成时间", "Completed", Self.timestamp(finished, en))) }
         if options.links && hasLinks {
             lines.append(en ? "\nLinked information" : "\n关联信息")
+            func caption(_ name: String, _ record: MemoryRecord) -> String {
+                guard record.category.states.indices.contains(record.state) else { return name }
+                return name.isEmpty ? record.topicStatus(en) : name + " · " + record.topicStatus(en)
+            }
             for task in tasks {
-                let status = task.topicStatus(en)
-                let label = Self.clean(task.title).map { $0 + " · " + status } ?? status
-                lines.append(line("任务", "Task", label))
+                let label = caption(Self.clean(task.title) ?? "", task)
+                if !label.isEmpty { lines.append(line("任务", "Task", label)) }
             }
             for link in connections {
-                let status = link.record.map { " · " + $0.topicStatus(en) } ?? ""
-                lines.append(link.kind(en) + " · " + link.title + status)
+                let label = link.record.map { caption(link.title, $0) } ?? link.title
+                lines.append(link.kind(en) + " · " + label)
             }
         }
         if options.sources && hasSources {

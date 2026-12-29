@@ -172,6 +172,11 @@ extension View {
         desk.todos = [todo]
         desk.taskPairs = [TaskPair(task, todo: todo.id, fromTodo: true)]
         let info = TodoInspectionIndex(desk: desk, records: rows).inspect(todo)
+        let projected = TaskSync.project(task, as: todo.id)
+        let projection = TodoInspectionIndex(desk: desk, records: rows).inspect(projected)
+        guard projection.proofs.first?.appID == "tasks", projected.proofs.first?.appID == "oddot" else {
+            throw Failure.failed("task evidence mislabeled as chat or stored proof changed")
+        }
         let all = TodoWorkOptions(links: true, sources: true)
         let marks = TodoMark.matches(info.title, connections: info.connections)
         let text = "⛰️ 周五 18:30 @Nova #Field"
@@ -371,8 +376,12 @@ extension View {
             try await wait("external inspection of completed row") {
                 app.todoInspectionID == nil && target("oddotChat", window.contentView) != nil && app.editTodo == nil
             }
+            guard app.persist(JournalTodo(text: "Unrelated incoming to-do")) else { throw Failure.failed("incoming fixture") }
             try await click("oddotChat", in: window)
-            try await wait("Oddot attachment") { app.mode == .chat && app.chosen.first == app.desk.taskPairs?.first?.task }
+            try await wait("Oddot attachment") {
+                let pair = app.desk.taskPairs?.first { $0.todo == item.id }
+                return app.mode == .chat && app.chosen.first == pair?.task && pair != nil
+            }
             guard app.section == .oddot, app.pending == nil, app.workDraft.isEmpty else { throw Failure.failed("chat draft") }
         default: throw Failure.failed("phase")
         }
