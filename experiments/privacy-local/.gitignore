@@ -1,0 +1,11 @@
+# Keep model downloads and local review data out of Git.
+/models/
+/artifacts/
+/profiles/
+/samples/
+*.onnx
+*.plocal
+*.plreview
+*.ndjson
+*.csv
+tokenizer.json

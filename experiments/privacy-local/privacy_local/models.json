@@ -1,0 +1,47 @@
+{
+  "nano": {
+    "sha256": "e336ca6a3898b706a6dfd3c88fcaf5ce87a9c7d02f08fa38bbabb65516830bc1",
+    "source": "newmean-ai/pii-nano",
+    "revision": "7dcc20b0c5cd0db24facd0b3d79c5e6e9afe491b",
+    "original": "24b87d9933a0cbdb42b201b44488ad297f3d7fda000731c6683913d8e9af1360",
+    "hidden": "/m/roberta/encoder/layer.0/block/output/LayerNorm_3/LayerNormalization_output_0"
+  },
+  "large": {
+    "sha256": "c8a9a3bd03e0e6bc682128010f97863a75591b7494a6b9f30e35ba9c5b1a2297",
+    "source": "newmean-ai/pii-large",
+    "revision": "1434be9ffb6f789468acdfedde9faedaae6f297e",
+    "original": "576a030d803517d21423a2dc97d7a83fcb68563eec768ee7fbb0d95da91def40",
+    "hidden": "/m/roberta/encoder/layer.5/output/LayerNorm/LayerNormalization_output_0"
+  },
+  "tokenizer": "547c77a3f8f9ef1373006affb044bc8d487868a11e3cd199e72e6ba2266969fa",
+  "tags": [
+    "O",
+    "B-PERSON",
+    "I-PERSON",
+    "B-PERSON_L2",
+    "I-PERSON_L2",
+    "B-EMAIL",
+    "I-EMAIL",
+    "B-PHONE",
+    "I-PHONE",
+    "B-ADDRESS",
+    "I-ADDRESS",
+    "B-ID_NUMBER",
+    "I-ID_NUMBER",
+    "B-FINANCIAL",
+    "I-FINANCIAL",
+    "B-ORG",
+    "I-ORG",
+    "B-USERNAME",
+    "I-USERNAME",
+    "B-URL",
+    "I-URL",
+    "B-URL_L2",
+    "I-URL_L2",
+    "B-DATE_OF_BIRTH",
+    "I-DATE_OF_BIRTH",
+    "B-SECRET",
+    "I-SECRET"
+  ],
+  "version": "1.1.0"
+}

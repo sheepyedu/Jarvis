@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>隐私检测台 · 本地版</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+    <script src="/batch.js" defer></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+      <defs>
+        <symbol id="icon-shield" viewBox="0 0 24 24">
+          <path d="M3.5 4.8 12 2l8.5 2.8V11c0 5-4 9-8.5 11-4.5-2-8.5-6-8.5-11z" />
+          <path d="m8 11.8 2.7 2.7L16.5 9" />
+        </symbol>
+        <symbol id="icon-gear" viewBox="0 0 24 24">
+          <path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h1m4 0h13" />
+          <circle cx="10" cy="6" r="2" />
+          <circle cx="6" cy="12" r="2" />
+          <circle cx="15" cy="18" r="2" />
+        </symbol>
+        <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24">
+          <path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="icon-scan" viewBox="0 0 24 24">
+          <path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M2 12h20M8 8h8M8 16h5" />
+        </symbol>
+        <symbol id="icon-file" viewBox="0 0 24 24">
+          <path d="M5 3h9l5 5v13H5ZM14 3v6h5M8 13h8m-8 4h6" />
+        </symbol>
+        <symbol id="icon-undo" viewBox="0 0 24 24">
+          <path d="M4 5v6h6M4 11l3-3a8 8 0 1 1 0 10" />
+        </symbol>
+        <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+        <symbol id="icon-copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M16 5V3H3v13h2" />
+        </symbol>
+        <symbol id="icon-tune" viewBox="0 0 24 24">
+          <path d="M5 18 16 7m-8 0H4V3m8 14h4v4" />
+          <circle cx="17" cy="6" r="3" />
+          <circle cx="5" cy="18" r="2" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <span class="logo"
+            ><svg><use href="#icon-shield" /></svg></span
+          >隐私检测台
+        </div>
+        <div class="right">
+          <span id="online" class="online">连接中</span
+          ><button id="batch" class="plain">批量评测</button
+          ><button id="manage" class="plain">
+            <svg><use href="#icon-gear" /></svg>参数管理</button
+          ><button id="exit" class="plain">退出</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>检测与纠正 · 实验版</h1>
+          <p>支持中英文、数字和符号。可单独检测一个值，也可以粘贴整段对话。</p>
+        </div>
+        <span class="device">Newmean Large + Nano　·　CPU</span>
+      </div>
+      <div class="grid">
+        <section class="card input">
+          <div class="bar">
+            <h2>输入文本</h2>
+            <div class="right">
+              <button id="open" class="link">
+                <svg><use href="#icon-file" /></svg>打开文本</button
+              ><input
+                type="file"
+                id="file"
+                accept=".txt,.md,.csv,.log,.json,.jsonl,text/plain"
+                hidden
+              /><button id="clear" class="link muted">清空</button>
+            </div>
+          </div>
+          <div id="box">
+            <textarea
+              aria-label="输入文本"
+              id="text"
+              rows="6"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              data-gramm="false"
+              data-lpignore="true"
+              placeholder="在这里输入一段文字…"
+            ></textarea>
+            <div class="bar under">
+              <span id="selectTip">选中文字可提交反馈</span><span id="count">0 / 32,768</span>
+            </div>
+          </div>
+          <div class="examples">
+            <span>试一试</span><button data-sample="0">混合文本</button
+            ><button data-sample="1">漏标示例</button><button data-sample="2">误报示例</button>
+          </div>
+          <div class="actions bar">
+            <div class="settings">
+              <label
+                >本地电话
+                <select id="region" aria-label="本地电话地区"></select></label
+              ><label title="降低定位门槛，可能多标普通内容"
+                ><input type="checkbox" id="sensitive" /> 高召回</label
+              >
+            </div>
+            <button id="detect" class="primary">
+              开始检测<svg><use href="#icon-arrow" /></svg>
+            </button>
+          </div>
+        </section>
+        <section class="card output">
+          <div class="bar">
+            <h2>检测结果</h2>
+            <div class="switch">
+              <button id="now" aria-pressed="true">当前</button
+              ><button id="base" aria-pressed="false">原版</button
+              ><button id="mask" aria-pressed="false">遮挡预览</button>
+            </div>
+          </div>
+          <div id="blank">
+            <div class="empty-icon">
+              <svg><use href="#icon-scan" /></svg>
+            </div>
+            <b>等待检测</b>
+            <p>检测后可查看候选位置，对比原版与反馈后的变化。</p>
+          </div>
+          <div id="filled" hidden>
+            <div class="bar resultbar">
+              <strong id="decision"></strong><span id="summary"></span>
+            </div>
+            <div id="preview" tabindex="0" aria-label="定位结果"></div>
+            <div class="legend">
+              <span><i></i>规则确认</span><span><i></i>待复核</span
+              ><small id="hint">点选高亮可纠正</small>
+            </div>
+          </div>
+          <div id="outFoot" class="bar">
+            <span id="stats">仅在本机处理</span
+            ><button id="copy" class="link" disabled>
+              <svg><use href="#icon-copy" /></svg>复制遮挡文本
+            </button>
+          </div>
+        </section>
+      </div>
+      <section class="card feedback">
+        <div class="bar">
+          <h2>
+            <svg><use href="#icon-tune" /></svg>纠正模型 <span id="steps">已学习 0 次</span>
+          </h2>
+          <div class="right">
+            <button id="undo" class="link" disabled>
+              <svg><use href="#icon-undo" /></svg>撤销</button
+            ><button id="reset" class="link muted" disabled>重置</button>
+          </div>
+        </div>
+        <div class="feedbackline">
+          <div>
+            <div class="selection" id="selection">
+              选中输入框中的文字，或点击检测结果中的高亮片段。
+            </div>
+            <div class="note" id="instruction">
+              反馈只针对选中部分。单独输入一个值时，可直接选中全文。
+            </div>
+          </div>
+          <div class="rate">
+            <button id="whole" class="plain">选中全文</button
+            ><button id="negative" disabled>不是隐私</button
+            ><button id="positive" class="primary" disabled>是隐私</button>
+          </div>
+        </div>
+        <div class="note" id="message" role="status" aria-live="polite">
+          反馈在当前进程中学习。退出后自动丢弃，除非你主动导出参数。
+        </div>
+      </section>
+      <footer class="bar">
+        <span>仅供核对。未发现证据、已遮挡都不保证可以安全发送。</span
+        ><button id="about" class="link muted">使用说明与限制</button>
+      </footer>
+    </main>
+    <dialog id="bench" aria-labelledby="benchTitle">
+      <div class="bar">
+        <h2 id="benchTitle">批量评测</h2>
+        <button class="plain" data-close aria-label="关闭并清除结果">
+          <svg><use href="#icon-close" /></svg>
+        </button>
+      </div>
+      <p>
+        选择 UTF-8 文件。TXT 每行一条，JSONL 可加标注及分组。最多 1,000 条，合计 50
+        万字。整条标注只更新复核统计。关闭窗口或重新评测会清除本批结果和标注。
+      </p>
+      <details>
+        <summary>标注格式与指标</summary>
+        <p>
+          每行一个对象。private 为 1 或 0。spans 填隐私位置，按 Unicode 字符从 0
+          开始，右端不包含。标注可省略，省略的指标不参与计算。可用 group
+          字符串标明同一对话，按行序提供上下文。请使用临时代号。
+        </p>
+        <pre>
+{"text":"昵称 Cedar","private":1,"spans":[[3,8]]}
+{"text":"明天见","private":0,"spans":[]}</pre
+        >
+        <p>
+          定位召回为已覆盖的隐私字符占所有已标注隐私字符的比例。确认精确率为系统确认的文本中真实私密的比例，复核项不算确认。分母为零显示横线。两列使用相同的地区，原版固定默认定位阈值。
+        </p>
+      </details>
+      <div class="rate">
+        <button id="benchExample">运行示例</button
+        ><button id="benchOpen" class="primary">选择评测文件</button
+        ><input type="file" id="benchFile" accept=".txt,.jsonl" hidden /><button
+          id="stopBatch"
+          hidden
+        >
+          停止
+        </button>
+      </div>
+      <p id="benchStatus" role="status"></p>
+      <div id="benchResult" hidden>
+        <div id="metrics"></div>
+        <p>点击行号查看原文。整条标注不会修改上方评测指标或训练模型。</p>
+        <div class="bar">
+          <select id="reviewFilter" aria-label="筛选复核记录">
+            <option value="all">全部结果</option>
+            <option value="pending">待复核</option>
+            <option value="marked">已标注</option>
+          </select>
+          <span id="reviewStats" role="status"></span>
+          <button class="link" id="undoMark" disabled>撤销标注</button>
+        </div>
+        <section id="reviewDetail" hidden>
+          <div class="bar">
+            <strong id="reviewTitle"></strong
+            ><label
+              >同组上下文
+              <select id="radius">
+                <option value="0">隐藏</option>
+                <option value="1">前后各 1 条</option>
+                <option value="3">前后各 3 条</option>
+                <option value="5">前后各 5 条</option>
+              </select></label
+            >
+          </div>
+          <div id="reviewText"></div>
+          <div class="rate">
+            <button data-mark="private">是隐私</button><button data-mark="ordinary">不是隐私</button
+            ><button data-mark="defer">暂缓</button
+            ><button class="link" id="loadLine">载入单条纠正</button>
+          </div>
+        </section>
+        <div id="caseList"></div>
+      </div>
+    </dialog>
+    <dialog id="settings">
+      <div class="bar">
+        <h2>参数管理</h2>
+        <button class="plain" data-close aria-label="关闭">
+          <svg><use href="#icon-close" /></svg>
+        </button>
+      </div>
+      <p>默认只在内存里更新两套模型的输出层。你可以加密保存参数，下次启动时手动导入。</p>
+      <p>
+        文件不含原文或反馈清单。参数也可能反映样本信息，请妥善保管。导入将替换当前调整并清空撤销记录。
+      </p>
+      <label class="password"
+        >文件口令<input
+          id="pass"
+          type="password"
+          placeholder="设置或输入口令（至少 10 个字符）"
+          autocomplete="new-password"
+          spellcheck="false"
+      /></label>
+      <div class="note">口令只用于浏览器内加解密，不可找回。</div>
+      <div class="rate">
+        <button id="upload">导入参数</button
+        ><input type="file" id="profile" accept=".plocal" hidden /><button
+          id="save"
+          class="primary"
+        >
+          加密导出
+        </button>
+      </div>
+      <p id="fileMsg" role="status"></p>
+    </dialog>
+    <dialog id="guide">
+      <div class="bar">
+        <h2>使用说明与限制</h2>
+        <button class="plain" data-close aria-label="关闭">
+          <svg><use href="#icon-close" /></svg>
+        </button>
+      </div>
+      <p>
+        1. 点击示例或粘贴文本，按 Ctrl / ⌘ + Enter 也可检测。文本按重叠窗口处理。每次最多 32,768
+        个字符，超过时会直接提示。打开文件按 UTF-8 文本读取，每次检测一个文件。
+      </p>
+      <p>
+        2. 选中具体值，点击“是隐私”补标或“不是隐私”纠正。每次最多 512 字。选区按原模型的 token
+        边界学习，可能影响其他输入。可撤销最近 15 次更新。
+      </p>
+      <p>
+        3. 原版使用未纠正的两个模型和默认阈值。高召回将候选阈值从 0.10 降至
+        0.03。模型负责定位，强规则负责最终确认。即使学习有效，候选仍可能需要复核。规则补位可能保留已纠正的数字或邮箱。
+      </p>
+      <p>
+        4.
+        请用没有反馈过的样本另行验证。检测器不提供发送功能。复制会写入系统剪贴板，浏览器扩展、输入法和系统记录不受本工具控制。退出请使用右上角“退出”，单关标签页不能停止服务。
+      </p>
+      <p>
+        Powered by newmean.ai · Based on newmean-pii-large and newmean-pii-nano v1.1.0。模型来源见
+        models.json，许可见 licenses 文件夹。
+      </p>
+    </dialog>
+  </body>
+</html>
