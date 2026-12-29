@@ -34,6 +34,16 @@
 
 只同步你勾选且当前账号可见的聊天。「浏览器授权」会通过 refresh_token 自动续期（若在飞书侧撤销授权，重新授权即可）；临时令牌和已有 CLI 仍保留为备选方式。
 
+## 从「资料」导入
+
+在「资料」选择飞书文档或会议，使用同一个连接器授权。首次从这里连接只申请资料权限和 `offline_access`，无需勾选聊天。已有浏览器授权时，可将 App ID 和 App Secret 都留空来补充权限。应用需要发布以下用户身份权限。
+
+- 文档搜索与读取需要 `search:docs:read`、`wiki:node:retrieve`、`docx:document:readonly`。
+- 导出需要 `docs:permission.member:auth`、`docs:document:export`。
+- 会议、纪要和妙记摘要需要 `vc:meeting.search:read`、`vc:meeting.meetingevent:read`、`vc:note:read`、`vc:record:readonly`、`minutes:minutes.artifacts:read`。
+
+可从最近打开的文档中选择、搜索标题或粘贴 Docx 和 Wiki 文档链接。会议列表包含今天和之前六天参加的会议。导入前先预览，确认后才会检查导出权限并下载，单份上限 25 MiB。会议优先读取已有纪要文档，未生成纪要文档时才查找妙记摘要。导出受限时不会用预览正文替代文件。
+
 ## 确认结果
 
 在 Jarvis 里，点「完成」回到列表，再打开这项连接。查看「最近成功同步」的时间是否与刚才的操作相符。

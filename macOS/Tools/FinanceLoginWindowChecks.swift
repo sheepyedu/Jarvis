@@ -122,6 +122,11 @@ private struct TestDesk: View {
         let folder = home.appendingPathComponent("workspace", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("Preview".utf8).write(to: folder.appendingPathComponent(file.path))
+        await app.materials.upload([folder.appendingPathComponent(file.path)], english: true)
+        let imported = app.materials.records.first!
+        let authorization = FeishuMaterialSession(kind: "document")
+        app.materials.pending = (ConnectorInfo.catalog.first { $0.id == "feishu" }!, authorization)
+        app.materials.resume = authorization
         let previews = ChatPreviewWindows.shared
         guard let preview = previews.show(file, in: folder, en: true, present: false) else { preconditionFailure() }
         app.showSettings = true
@@ -130,6 +135,7 @@ private struct TestDesk: View {
         try await render()
         precondition(account == nil && !app.showSettings && !app.showSearch && preview.contentView == nil)
         precondition(previews.show(file, in: folder, en: true, present: false) == nil)
+        precondition(app.materials.pending == nil && app.materials.resume == nil)
         session.state = .signedOut
         try await render()
         session.state = .signedIn("b@example.invalid")
@@ -138,6 +144,11 @@ private struct TestDesk: View {
         precondition(account?.email == "b@example.invalid" && firstPanels == 1 && session.restores == 1)
         precondition(app.account?.signedIn == true && observer === app.taskObserver)
         precondition(app.desk.todos.contains { $0.id == todo.id })
+        await app.materials.reload(english: true)
+        precondition(app.materials.records.map(\.id) == [imported.id])
+        let sharedText = try String(contentsOf: imported.fileURL, encoding: .utf8)
+        precondition(sharedText == "Preview")
+        print("PASS shared materials survive account changes without resuming a stale Feishu authorization")
         session.expire = true
         session.openDesktop(reveal: {}) { preconditionFailure("Expired command ran") }
         try await render()

@@ -371,10 +371,15 @@ def handle(d):
     if op == "gmail_app" and s == "gmail":
         auth.gmail_app_password_login(d.get("account", ""), d.get("secret", ""), "default")
         return {}
+    if op == "materials" and s == "feishu":
+        from ..feishu import materials
+
+        return materials.handle(d)
     if op == "feishu_oauth" and s == "feishu":
         from ..feishu import oauth as feishu_oauth
 
-        feishu_oauth.login(d.get("account", "").strip(), d.get("secret", "").strip())
+        options = {"material_kind": d["materialKind"]} if "materialKind" in d else {}
+        feishu_oauth.login(d.get("account", "").strip(), d.get("secret", "").strip(), **options)
         return {}
     if op == "google" and s == "gmail":
         path = Path(d["path"])
@@ -482,6 +487,15 @@ def main():
             "feishu_oauth_denied",
             "feishu_token_error",
             "feishu_browser",
+            "export_forbidden",
+            "permission_denied",
+            "changed",
+            "invalid_link",
+            "no_notes",
+            "too_large",
+            "unsupported",
+            "timeout",
+            "request_failed",
             "port_busy",
             "folder",
             "missing_scope",

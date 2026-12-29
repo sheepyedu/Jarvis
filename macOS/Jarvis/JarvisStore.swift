@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case jarvis, memory, connectors, work
+    case jarvis, memory, connectors, work, materials
     var id: Self { self }
     var icon: String {
         switch self {
@@ -10,6 +10,7 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .memory: "square.stack.3d.up"
         case .connectors: "square.grid.2x2"
         case .work: "terminal"
+        case .materials: "folder"
         }
     }
     func title(_ en: Bool) -> String {
@@ -18,6 +19,7 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .memory: en ? "Memory" : "记忆"
         case .connectors: en ? "Connectors" : "连接器"
         case .work: "Work"
+        case .materials: en ? "Materials" : "资料"
         }
     }
 }
@@ -577,6 +579,7 @@ struct PersonalDesk: Codable {
         return projectRoot
     }
     let home: URL
+    let materials: MaterialLibrary
     var accent: Color { tone.color }
     var locale: Locale { Locale(identifier: english ? "en_US" : "zh_CN") }
     var activeChat: ChatLog? { desk.chats.first(where: { $0.id == chatID }) }
@@ -596,7 +599,8 @@ struct PersonalDesk: Codable {
         inputSession.homeEditor = true
         self.sidebarDefaults = defaults
         homeAccess = defaults?.string(forKey: HomeAccess.key).flatMap(HomeAccess.init(rawValue:)) ?? .full
-        sidebar = SidebarLayout(ids: defaults?.stringArray(forKey: SidebarLayout.key))
+        sidebar = SidebarLayout.load(defaults)
+        materials = MaterialLibrary(root: (dataFolder ?? ConnectorBridge.home).appendingPathComponent("Materials", isDirectory: true))
         home =
             dataFolder
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(

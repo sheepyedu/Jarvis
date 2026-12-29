@@ -1,6 +1,6 @@
 # 飞书
 
-选择常用的飞书私聊和群聊，方便随时回顾约定与分工。内置浏览器一键 OAuth 授权，支持自动续期，开箱即用。
+从「资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。以下聊天设置仅用于同步消息。
 
 ## 用户操作
 
@@ -26,7 +26,9 @@
 
 1. 在飞书应用的「权限管理」页，选择用户身份，开通 `im:chat:read`、`im:message:readonly`、`im:message.p2p_msg:get_as_user`、`im:message.group_msg:get_as_user`、`im:chat.members:read`、`contact:user.base:readonly` 和 `offline_access`（用于自动续期）。
 
-2. 在飞书应用的「版本管理与发布」页，创建版本，确认可用范围包含自己的账号，提交发布。若组织要求审批，等管理员批准后再授权。
+2. 在飞书应用的「权限管理」页，若只从「资料」导入，无需聊天权限或选择会话。请开通 `offline_access`、`docx:document:readonly`、`docs:permission.member:auth` 和 `docs:document:export`。文档另需 `search:docs:read`、`wiki:node:retrieve`。会议另需 `vc:meeting.search:read`、`vc:meeting.meetingevent:read`、`vc:note:read`、`vc:record:readonly` 和 `minutes:minutes.artifacts:read`。
+
+3. 在飞书应用的「版本管理与发布」页，创建版本，确认可用范围包含自己的账号，提交发布。若组织要求审批，等管理员批准后再授权。
 
 ## 读取范围
 

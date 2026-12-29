@@ -4,13 +4,20 @@ import Quartz
 
 extension TranscriptFile {
     var ext: String { (path as NSString).pathExtension.lowercased() }
-    var image:Bool { ["jpeg","jpg","png","gif","webp","avif","tiff","tif","bmp","heic","heif","ico"].contains(ext) }
-    var video:Bool { ["mp4","mov","m4v","webm","mpg","mpeg"].contains(ext) }
-    var audio:Bool { ["m4a","mp3","aiff","wav","caf","aac","flac"].contains(ext) }
+    static let imageExtensions: Set<String> = ["jpeg","jpg","png","gif","webp","avif","tiff","tif","bmp","heic","heif","ico"]
+    var image: Bool { Self.imageExtensions.contains(ext) }
+    static let videoExtensions: Set<String> = ["mp4","mov","m4v","webm","mpg","mpeg"]
+    var video: Bool { Self.videoExtensions.contains(ext) }
+    static let audioExtensions: Set<String> = ["m4a","mp3","aiff","wav","caf","aac","flac"]
+    var audio: Bool { Self.audioExtensions.contains(ext) }
     var media:Bool { image || video || audio }
-    var plain:Bool { ["txt","md","markdown","json","log","swift","csv","tsv","py","rs","js","ts","css","sh","xml","yaml","yml","sql","toml","mmd","mermaid"].contains(ext) }
-    var office:Bool { ["doc","docx","ppt","pptx","xls","xlsx","rtf","pages","numbers","key","odt","ods"].contains(ext) }
-    var previewable: Bool { office || media || plain || ["pdf","htm","html","svg"].contains(ext) }
+    static let plainExtensions: Set<String> = ["txt","md","markdown","json","log","swift","csv","tsv","py","rs","js","ts","css","sh","xml","yaml","yml","sql","toml","mmd","mermaid"]
+    var plain: Bool { Self.plainExtensions.contains(ext) }
+    static let officeExtensions: Set<String> = ["doc","docx","ppt","pptx","xls","xlsx","rtf","pages","numbers","key","odt","ods"]
+    var office: Bool { Self.officeExtensions.contains(ext) }
+    static let previewExtensions = imageExtensions.union(videoExtensions).union(audioExtensions)
+        .union(plainExtensions).union(officeExtensions).union(["pdf","htm","html","svg"])
+    var previewable: Bool { Self.previewExtensions.contains(ext) }
     var icon: String { image ? "photo" : video ? "film" : audio ? "waveform" : plain ? "doc.text" : ext == "pdf" ? "doc.richtext" : office ? "doc.text" : previewable ? "globe" : "doc" }
     func regular(in root:URL) -> URL? {
         guard let file = resolve(in:root), (try? file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true else { return nil }
@@ -40,6 +47,7 @@ struct ChatFilePreview: View {
     let root: URL
     let en: Bool
     var remote: ChatRemoteContext? = nil
+    var materialName: String?
     var dismiss: () -> Void = {}
     @State private var remoteImage:Data?
     @State private var remoteMarkdown:ChatRemoteContext?
@@ -56,9 +64,9 @@ struct ChatFilePreview: View {
     var body: some View {
         VStack(spacing:10) {
             HStack {
-                Label((file.path as NSString).lastPathComponent,systemImage:file.icon).lineLimit(1)
+                Label(materialName ?? (file.path as NSString).lastPathComponent,systemImage:file.icon).lineLimit(1)
                 Spacer()
-                FileActions(file:file,root:root,en:en,toolbar:true,remote:remote)
+                if materialName == nil { FileActions(file:file,root:root,en:en,toolbar:true,remote:remote) }
                 Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Group {
@@ -82,7 +90,7 @@ struct ChatFilePreview: View {
                 }
                 else if let html {
                     if ["mmd","mermaid"].contains(file.ext) { ChatDiagram(source:html,en:en,large:true) }
-                    else if ["md","markdown"].contains(file.ext) { ScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,markdownFolder ?? root).environment(\.chatProjectRoots,remote == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
+                    else if ["md","markdown"].contains(file.ext) { ScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,materialName == nil ? (markdownFolder ?? root) : nil).environment(\.chatProjectRoots,remote == nil && materialName == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
                     else if file.plain {ScrollView([.horizontal,.vertical]) { Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12) }}
                     else {WorkPreview(html:html)}
                 }
@@ -217,13 +225,23 @@ private struct ChatOfficePreview: NSViewRepresentable {
     private var panels = [ObjectIdentifier: NSSavePanel]()
 
     func choose(_ panel: NSSavePanel, completion: @escaping (URL) -> Void) {
+        present(panel) {
+            if let url = panel.url { completion(url) }
+        }
+    }
+
+    func chooseFiles(_ panel: NSOpenPanel, completion: @escaping ([URL]) -> Void) {
+        present(panel) { completion(panel.urls) }
+    }
+
+    private func present(_ panel: NSSavePanel, completion: @escaping () -> Void) {
         guard canPresent() else { return }
         let id = ObjectIdentifier(panel)
         panels[id] = panel
         panel.begin { [weak self] answer in
-            guard let self, let panel = self.panels.removeValue(forKey: id),
-                  answer == .OK, self.canPresent(), let chosen = panel.url else { return }
-            completion(chosen)
+            guard let self, self.panels.removeValue(forKey: id) != nil,
+                  answer == .OK, self.canPresent() else { return }
+            completion()
         }
     }
 

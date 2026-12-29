@@ -97,6 +97,9 @@ import Combine
 
     private static func lockDesktop(_ app: JarvisStore) {
         ChatPreviewWindows.shared.closeAll()
+        // Keep shared files, but never resume an old Feishu authorization on the next sign-in.
+        app.materials.pending = nil
+        app.materials.resume = nil
         DreamNotifications.shared.discardQueuedNavigation()
         app.searchDestination = nil
         app.showSettings = false
