@@ -174,7 +174,7 @@ extension View {
         let info = TodoInspectionIndex(desk: desk, records: rows).inspect(todo)
         let projected = TaskSync.project(task, as: todo.id)
         let projection = TodoInspectionIndex(desk: desk, records: rows).inspect(projected)
-        guard projection.proofs.first?.appID == "tasks", projected.proofs.first?.appID == "oddot" else {
+        guard projection.proofs.first?.appID == "tasks", projected.proofs?.first?.appID == "oddot" else {
             throw Failure.failed("task evidence mislabeled as chat or stored proof changed")
         }
         let all = TodoWorkOptions(links: true, sources: true)
