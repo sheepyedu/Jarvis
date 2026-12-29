@@ -1,303 +1,330 @@
-"""Tier 1 reference driver. Raw answers, traces, errors and verdicts stay private."""
+"""Tier-1 driver. Perform write/answer and judge in separate processes."""
 
 import argparse
 import asyncio
+import json
 import os
-import shutil
 import sys
 import tempfile
 import time
 from contextlib import closing
 
-from corpus import CACHE, HERE, dump, load, sha
-from dreaming.agent.bridge import pack
-from dreaming.agent.runtime import ResearchError
-from freeze import SIZES, template, verify
-from jarvis_connectors.dreamhost.foreground import configure, hybrid, publication
-from jarvis_connectors.dreamhost.ledger import Project
-from jarvis_connectors.dreamhost.service import Reader, study
+from adapter import BUDGET, MODES, TRACKS
+from freeze import CACHE, HERE, ROOT, SIZES, Exam, digest, load, save, verify
+from judge_wire import pack, require
 from lifecycle import lifecycle
-from protocol import citations, deterministic, judge, needle_hits, provenance
-
-LIMIT = 1200
-MODELS = {"A": "codex", "B": "ark"}
-JUDGES = {"Astra": "codex", "DS": "ark"}
+from protocol import needles, package, review
+from score import copy_rates, counters, frozen_response, raw_baseline, summary
+from size import fingerprint, loaded
 
 
-def metrics(events):
-    ark = [e for e in events if "billed" in e]
-    tools = [e for e in events if "tool" in e]
-    counts = {"tools": len(tools), "tool_errors": sum(not e["ok"] for e in tools)}
-    if ark:
-        return dict(
-            counts,
-            rounds=len(ark),
-            tokens=sum(e["billed"] for e in ark),
-            input=sum(e["prompt"] for e in ark),
-            cached=None
-            if any(e["cache"] is None for e in ark)
-            else sum(e["cache"] for e in ark),
-        )
-    rounds, heads, session = 0, {}, 0
-    for e in events:
-        if "provider" in e:
-            session += 1
-        if "tokens" in e and "cached" in e:
-            if e["tokens"] > heads.get(session, {}).get("tokens", 0):
-                rounds += 1
-            heads[session] = e
-    return dict(
-        counts,
-        rounds=rounds,
-        **{k: sum(v[k] for v in heads.values()) for k in ("tokens", "input", "cached")},
+def legacy_path(track, name, repeat):
+    if repeat:
+        require(name == "S5_S6" and track == "B-")
+        return CACHE / "noise-v1-d1fb5e2" / f"fixed{repeat}"
+    return CACHE / "r00" / track[0] / name
+
+
+def group(opts, name):
+    if opts.kind == "legacy":
+        require(opts.track != "B+")
+        rev = "d1fb5e2"
+    else:
+        rev = opts.revision
+    key = [opts.round, rev, opts.track, opts.kind, opts.repeat, name, BUDGET, opts.lock]
+    path = (
+        CACHE
+        / "v2"
+        / f"r{opts.round:02}-{rev[:16]}-{opts.lock[:12]}"
+        / opts.kind
+        / opts.track
+        / str(opts.repeat)
+        / name
     )
+    return path, digest(key)
 
 
-def elapsed(start):
-    return round(time.monotonic() - start, 3)
+def get_track(opts):
+    from dreamlite import select
+
+    return select(opts.track)
 
 
-def reason(exc):
-    if isinstance(exc, TimeoutError):
-        return "wall_limit"
-    if str(exc) in (
-        "No Wiki pages created",
-        "Missing research agenda",
-        "Incomplete Codex tool transcript",
-        "model_mismatch",
-        "unsafe_config",
-        "model_access",
-        "login_required",
-        "context_limit",
-        "transport",
-        "quota",
-    ):
-        return str(exc)
-    if isinstance(exc, ResearchError):
-        return "provider_error"
-    return type(exc).__name__
+def manifest(adapter):
+    return {**adapter.manifest(), "modules": loaded()}
 
 
-async def write(root, provider, name):
-    path = template(name)
-    private = root / "project"
-    private.mkdir()
-    shutil.copyfile(path, private / path.name)
-    project = Project(private, path.stem)
-    events = []
-    start = time.monotonic()
-    status = "published"
-    with (root / "events.jsonl").open("x") as stream:
-
-        def observe(row):
-            events.append(row)
-            print(pack(row), file=stream, flush=True)
-
-        try:
-            async with asyncio.timeout(LIMIT):
-                await study(project, provider, configure=configure, progress=observe)
-        except Exception as exc:  # noqa: BLE001 - closed failure categories
-            status = reason(exc)
-    result = dict(
-        status=status,
-        seconds=elapsed(start),
-        **metrics(events),
-        contexts=sum("provider" in e for e in events),
-        limits=sum(e.get("reason") == "limit" for e in events),
-        roles=[e["role"] for e in events if "role" in e],
+async def detached(opts, memory, question):
+    payload = pack(
+        {"track": opts.track, "memory": memory, "question": question, "budget": BUDGET}
     )
-    state = await project.snapshot()
-    assert bool(state.version.head) == (status == "published")
-    memory = await publication(project, state)
-    spans, resolve = provenance(state, load(path.parent / "ids.json"))
-    for page in state.pages:
-        spans[str(page.wiki_id)] = resolve(page.citations)
-    for key, note in (await state.store.load_notes(state.scope)).items():
-        spans[key] = resolve(note.sources)
-    assert all(spans.get(m["id"]) for m in memory)
-    result.update(
-        needles=needle_hits(memory, spans, load(CACHE / "needles.json")),
-        pages=len(state.pages),
-        entries=len(memory),
-        chars=sum(len(m["text"]) for m in memory),
-    )
-    dump(root / "memory.json", memory)
-    dump(root / "spans.json", spans)
-    dump(root / "write.json", result)
-    print(provider, name, "write", result, flush=True)
-
-
-async def pure(provider, question, memory):
-    env = {
-        k: os.environ[k]
-        for k in (
+    with tempfile.TemporaryDirectory() as cwd:
+        cmd = [sys.executable, "-m", "dreamlite"]
+        if sys.platform == "darwin":
+            profile = (
+                "(version 1)(allow default)(deny file-read* (subpath "
+                + pack(str(CACHE.parent.resolve()))
+                + "))"
+            )
+            cmd = ["/usr/bin/sandbox-exec", "-p", profile, *cmd]
+        keys = [
             "PATH",
-            "HOME",
-            "LANG",
             "USER",
+            "HOME",
             "TMPDIR",
-            "CODEX_HOME",
+            "LANG",
             "ALL_PROXY",
-            "HTTP_PROXY",
             "HTTPS_PROXY",
+            "HTTP_PROXY",
+        ]
+        keys += (
+            ["CODEX_HOME"]
+            if opts.track == "A"
+            else ["ARK_API_KEY", "ARK_MODEL", "ARK_BASE_URL"]
         )
-        if k in os.environ
-    }
-    env["PYTHONPATH"] = os.pathsep.join(
-        str(HERE.parents[1] / p) for p in ("memorax-dreaming/src", "connectors")
-    )
-    if provider == "ark":
-        env.update(
-            {k: os.environ[k] for k in ("ARK_API_KEY", "ARK_BASE_URL", "ARK_MODEL")}
+        env = {k: os.environ[k] for k in keys if k in os.environ}
+        env["PYTHONPATH"] = os.pathsep.join(
+            str(ROOT / p) for p in ("connectors", "memorax-dreaming/src")
         )
-    with tempfile.TemporaryDirectory() as work:
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "jarvis_connectors.dreamhost.foreground",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-            cwd=work,
-            env=env,
+        p = await asyncio.create_subprocess_exec(
+            *cmd, cwd=cwd, env=env, stdin=-1, stdout=-1, stderr=-3
         )
         try:
-            payload = pack(
-                {"provider": provider, "question": question, "memory": memory}
+            raw, _ = await p.communicate(payload.encode())
+            require(p.returncode == 0)
+            row = json.loads(raw)
+            require(row["memory_chars"] == len(pack(row["shown"])) <= BUDGET["pure"])
+            require(
+                all(e in memory for e in row["shown"])
+                and counters(row["events"])["tools"] == 0
             )
-            output, _ = await proc.communicate(payload.encode())
-            if proc.returncode:
-                raise RuntimeError("Detached process failed")
-            import json
-
-            return json.loads(output)
+            return row
         finally:
-            if proc.returncode is None:
-                proc.kill()
-                await proc.wait()
+            if p.returncode is None:
+                p.kill()
+                await p.wait()
 
 
-def questions(name):
-    return load(CACHE / ("special.json" if name == "S5_S6" else "pool.json"))
+def import_legacy(exam, path, opts):
+    group_path = legacy_path(opts.track, exam.name, opts.repeat)
+    old = load(group_path / "write.json")
+    spans = load(group_path / "spans.json")
+    mem = load(group_path / "memory.json")
+    ledger = load(HERE / "runs/round_00.json")["tracks"][opts.track[0]][exam.name]
+    if not opts.repeat:
+        for k, v in old.items():
+            require(v == ledger["write"][k])
+        for mode in MODES:
+            if ledger[mode]:
+                hashes = [digest(p) for p in sorted((group_path / mode).glob("*.json"))]
+                import hashlib
 
-
-async def read(root, provider, name, mode):
-    path = template(name)
-    project = Project(root / "project", path.stem)
-    state = await project.snapshot()
-    memory = await publication(project, state)
-    assert memory == load(root / "memory.json")
-    sources = load(root / "spans.json")
-    if mode == "pure" and not memory:
-        print(provider, name, "pure unavailable (empty publication)", flush=True)
-        return
-    dest = root / mode
-    dest.mkdir(exist_ok=True)
-    with (
-        closing(Reader(project, state))
-        if mode == "hybrid"
-        else tempfile.TemporaryDirectory() as reader
-    ):
-        for i, q in enumerate(questions(name)):
-            target = dest / f"{i:02}.json"
-            if target.exists():
-                continue
-            events = []
-            started = time.monotonic()
-            project.check(state.version)
-            if mode == "hybrid":
-                answer, packets = await hybrid(
-                    provider, reader, q["question"], events.append
+                require(
+                    hashlib.sha256("".join(hashes).encode()).hexdigest()
+                    == ledger[mode]["answers_sha256"]
                 )
-            else:
-                result = await pure(provider, q["question"], memory)
-                answer, packets, events = (
-                    result["answer"],
-                    [{"items": memory}],
-                    result["events"],
-                )
-            project.check(state.version)
-            trace = citations(answer, packets, sources)
-            row = dict(
-                seconds=elapsed(started),
-                answer=answer,
-                events=events,
-                **metrics(events),
-                score=deterministic(answer, q),
-                trace=trace,
-            )
-            dump(target, row)
-            if mode == "hybrid":
-                dump(dest / f"{i:02}.packets", packets)
-            print(provider, name, mode, i, row["tokens"], flush=True)
-
-
-async def evaluate(root, name, mode, referee):
-    path = root / mode
-    dest = path / referee
-    if mode == "pure" and not load(root / "memory.json"):
-        return
-    dest.mkdir(exist_ok=True)
-    for i, q in enumerate(questions(name)):
-        source = path / f"{i:02}.json"
-        target = dest / source.name
-        if target.exists():
-            assert load(target)["response_sha"] == sha(source.read_bytes())
+    entries = [
+        {**r, "spans": [[exam.numbers[p], a, b] for p, a, b in spans[r["id"]]]}
+        for r in mem
+    ]
+    for mode in MODES:
+        if mode == "pure" and not mem:
             continue
-        events = []
-        row = load(source)
+        for i in range(len(exam.bank)):
+            yield mode, i, frozen_response(exam, group_path, mode, i, spans, mem)
+    usage = {
+        "uncached": old["input"] - old["cached"],
+        "cached": old["cached"],
+        "output": old["tokens"] - old["input"],
+        "tools": old["tools"],
+        "rounds": old["rounds"],
+    }
+    return entries, {
+        "status": old["status"],
+        "seconds": old["seconds"],
+        "events": [usage],
+    }
+
+
+async def produce(exam, path, identity, opts):
+    db = path / "project.sqlite"
+    path.mkdir(parents=True, exist_ok=True)
+    control = opts.kind in ("oracle", "smallest")
+    modes = ["pure"] if control else list(MODES)
+    legacy = opts.kind == "legacy"
+    archived = {}
+    if legacy:
+        iterator = import_legacy(exam, path, opts)
+        while True:
+            try:
+                mode, i, row = next(iterator)
+                archived[mode, i] = row
+            except StopIteration as end:
+                memory, stats = end.value
+                break
+        if not memory:
+            modes.remove("pure")
+    else:
+        adapter = get_track(opts)
         started = time.monotonic()
-        result = await judge(
-            JUDGES[referee], q, row["answer"], row["trace"], events.append
+        if control:
+            memory = raw_baseline(exam, opts.kind, BUDGET["pure"])
+            stats = {"events": [], "status": "control"}
+        elif (path / "write.json").exists():
+            memory = adapter.published(db)
+            stats = load(path / "write.json")
+        else:
+            try:
+                async with asyncio.timeout(BUDGET["seconds"]):
+                    stats = await adapter.write(db, exam.documents(), BUDGET.copy())
+            except TimeoutError:
+                stats = {"events": adapter.events, "status": "partial"}
+            memory = adapter.published(db)
+            require(stats["status"] in ("published", "partial") and memory)
+        stats["seconds"] = time.monotonic() - started
+    require(len({r["id"] for r in memory}) == len(memory))
+    for row in memory:
+        require(row["text"] and row["spans"])
+        for ref in row["spans"]:
+            exam.validate(ref)
+    mem_hash = digest(memory)
+    key = digest([identity, mem_hash])
+    target = path / "write.json"
+    if target.exists():
+        require(
+            load(target)["key"] == key
+            and digest(load(path / "memory.json")) == mem_hash
         )
-        dump(
+    else:
+        save(path / "memory.json", memory)
+        events = stats.pop("events")
+        save(path / "events.json", events)
+        save(
             target,
             dict(
-                **result,
-                response_sha=sha(source.read_bytes()),
-                seconds=elapsed(started),
-                **metrics(events),
+                **stats,
+                usage=counters(events),
+                modes=modes,
+                key=key,
+                memory_sha256=mem_hash,
+                lock=opts.lock,
+                template=digest(exam.paths),
+                needles=needles(exam, memory),
+                entries=len(memory),
+                serialized=len(pack(memory)),
+                event_sha256=digest(events),
+                identity=identity,
             ),
         )
-        print(root.parent.name, name, mode, referee, i, flush=True)
+    print("ready", opts.kind, opts.track, exam.name, len(memory), flush=True)
+    sem = asyncio.Semaphore(opts.parallel)
+
+    async def answer(mode, i, q):
+        out = path / mode / f"{i:02}.json"
+        signature = digest([key, mode, q["question"], i])
+        if out.exists():
+            require(load(out)["key"] == signature)
+            return
+        async with sem:
+            if legacy:
+                row = archived[mode, i]
+            else:
+                started = time.monotonic()
+                if mode == "pure":
+                    row = await detached(opts, memory, q["question"])
+                else:
+                    row = await adapter.hybrid(db, q["question"], BUDGET.copy())
+                row["seconds"] = time.monotonic() - started
+                require(package(exam, i, row)["citation_audit"]["grounded"])
+                for item in row["shown"]:
+                    if item["id"].startswith("M"):
+                        require(item in memory)
+                    else:
+                        require(
+                            len(item["spans"]) == 1
+                            and exam.validate(item["spans"][0]) == item["text"]
+                        )
+            save(out, {**row, "key": signature})
+            print("answer", opts.track, exam.name, mode, i, flush=True)
+
+    await asyncio.gather(
+        *(answer(m, i, q) for m in modes for i, q in enumerate(exam.bank))
+    )
+    if not legacy:
+        require(fingerprint() == opts.revision)
+        if not (path / "manifest.json").exists():
+            save(path / "manifest.json", manifest(adapter))
 
 
-async def run(args):
-    os.umask(0o077)
-    provider = MODELS[args.track]
-    root = CACHE / "r00" / args.track / args.name
-    root.mkdir(parents=True, exist_ok=True)
-    if args.name == "life":
-        verify()
-        events = []
-        start = time.monotonic()
-        assert not (root / "life.json").exists()
-        result = await lifecycle(provider, events.append)
-        result.update(seconds=elapsed(start), **metrics(events))
-        dump(root / "events.json", events)
-        dump(root / "life.json", result)
-        print(provider, result, flush=True)
+async def assess(exam, path, identity, opts):
+    w = load(path / "write.json")
+    require(w["lock"] == opts.lock and w["identity"] == identity)
+    sem = asyncio.Semaphore(opts.parallel)
+
+    async def one(m, i, j):
+        async with sem:
+            src = path / m / f"{i:02}.json"
+            row = load(src)
+            require(row["key"] == digest([w["key"], m, exam.bank[i]["question"], i]))
+            payload = package(exam, i, row)
+            await review(src.parent / j / src.name, j, digest(src), payload, opts.lock)
+            print("judge", opts.track, exam.name, m, i, j, flush=True)
+
+    await asyncio.gather(
+        *(
+            one(m, i, j)
+            for m in w["modes"]
+            for i in range(len(exam.bank))
+            for j in ("DS", "Astra")
+        )
+    )
+
+
+async def main(args):
+    args.lock = verify()
+    if not args.revision:
+        args.revision = fingerprint()
+    if args.kind != "legacy" and args.action in ("produce", "life"):
+        require(args.revision == fingerprint())
+    if args.action == "life":
+        path, identity = group(args, "life")
+        adapter = get_track(args)
+        life = await lifecycle(adapter, path)
+        save(
+            path / "result.json",
+            dict(**life, identity=identity, manifest=manifest(adapter)),
+        )
+        print(life["checks"])
         return
-    verify(args.name)
-    if args.stage in ("all", "write"):
-        await write(root, provider, args.name)
-    for mode in ("hybrid", "pure"):
-        if args.stage in ("all", mode):
-            await read(root, provider, args.name, mode)
-        if args.stage in ("all", *JUDGES):
-            for referee in JUDGES:
-                if args.stage in ("all", referee):
-                    await evaluate(root, args.name, mode, referee)
+    for name in args.names or SIZES:
+        verify(name)
+        path, identity = group(args, name)
+        with closing(Exam(name)) as exam:
+            if args.action == "produce":
+                await produce(exam, path, identity, args)
+            elif args.action == "judge":
+                await assess(exam, path, identity, args)
+            else:
+                w = load(path / "write.json")
+                require(
+                    w["identity"] == identity
+                    and digest(load(path / "events.json")) == w["event_sha256"]
+                )
+                result = summary(exam, path, args.lock)
+                result["copy"] = copy_rates(exam, load(path / "memory.json"))
+                save(path / "score.json", result)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("track", choices=MODELS)
-    parser.add_argument("name", choices=[*SIZES, "life"])
+    parser.add_argument("action", choices=("produce", "judge", "score", "life"))
+    parser.add_argument("track", choices=TRACKS)
+    parser.add_argument("names", nargs="*")
+    parser.add_argument("--round", type=int, required=True)
     parser.add_argument(
-        "stage",
-        choices=["all", "write", "hybrid", "pure", *JUDGES],
-        default="all",
-        nargs="?",
+        "--kind", choices=("track", "legacy", "oracle", "smallest"), default="track"
     )
-    asyncio.run(run(parser.parse_args()))
+    parser.add_argument("--repeat", type=int, default=0)
+    parser.add_argument("--parallel", type=int, default=4)
+    parser.add_argument("--revision")
+    asyncio.run(main(parser.parse_args()))

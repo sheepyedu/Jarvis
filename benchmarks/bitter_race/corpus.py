@@ -11,7 +11,7 @@ from jarvis_connectors.dreamhost.sources import extract
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE.parents[1] / ".race_ref/bench_cache"
-POOL = Path(os.environ.get("POOL", Path.home() / "Downloads/pool_inputs"))
+POOL = Path(os.environ.get("POOL_INPUTS_DIR", Path.home() / "Downloads/pool_inputs"))
 MATERIALS = CACHE / "materials"
 LOCK = HERE / "BENCHMARK_LOCK.json"
 

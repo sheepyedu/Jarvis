@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-from dreaming.wiki.evidence import EvidenceChunk
 
 MAX_FILE = 25 * 1024**2
 MAX_TEXT = 25_000_000
@@ -234,6 +233,8 @@ class Material:
     missing_pages: tuple[int, ...] = ()
 
     def library(self, key: str, revision: int):
+        from dreaming.wiki.evidence import EvidenceChunk
+
         pos = 0
         if min(self.chunk, self.section) < 1:
             raise ValueError("Invalid partition")

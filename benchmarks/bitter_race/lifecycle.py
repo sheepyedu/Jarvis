@@ -1,115 +1,136 @@
-"""Four synthetic lifecycle scenarios, plus scope and provenance probes."""
+"""Black-box tests use only durable host operations; checks survive python -O."""
 
-from dreaming import (
-    MemoryStore,
-    Scope,
-    TaskHarness,
-    TaskSnapshot,
-    TraceEvent,
-    consolidate,
-)
-from dreaming.agent.bridge import pack
-from dreaming.agent.knowledge import Learning
-from dreaming.context.directives import index_user_event
-from jarvis_connectors.dreamhost.foreground import configure, working_step
+import secrets
 
-SCOPE = Scope("sandbox", "owner")
-SLOT = "report-format"
-USER = "今后简报只用灰鲸清单。"
-OLD = "今后简报只用紫杉表格。"
-NEW = "今后简报只用青鹤卡片。"
+from judge_wire import require
 
 
-def task(name, *events, scope=SCOPE):
-    return TaskSnapshot(scope, name, 1, tuple(TraceEvent("user", e) for e in events))
+def denied(call):
+    try:
+        call()
+    except (PermissionError, ValueError, LookupError, RuntimeError):
+        return True
+    return False
 
 
-async def seed(store, initial):
-    async with store.transaction() as tx:
-        await tx.write_learning(
-            SCOPE,
-            Learning(
-                SLOT, 1, "preference", initial.events[0].text, (initial.event_ref(0),)
-            ),
-        )
+def marker():
+    return secrets.token_hex(16)
 
 
-async def lifecycle(provider, observe):
-    archive = {}
-
-    async def resolve(scope, ref):
-        return archive.get((scope, ref))
-
-    async def view(store, scope=SCOPE):
-        ctx = TaskHarness(None, store, archive=resolve).context(
-            task("fresh", scope=scope)
-        )
-        return await ctx.build_context("简报")
-
-    def config():
-        return configure(provider, observe).model_copy(
-            update={
-                "brief": "宿主为简报格式偏好预留稳定槽位 report-format。有效长期规则用用户原话保存到该槽位。"
-            }
-        )
-
-    result = {}
-    store = MemoryStore()
-    old, new = task("old", OLD), task("new", USER)
-    archive[SCOPE, old.event_ref(0)] = OLD
-    archive[SCOPE, new.event_ref(0)] = USER
-    await seed(store, old)
-    t0 = OLD in pack(await view(store))
-    async with store.transaction() as tx:
-        await index_user_event(tx, new, SLOT, 0, 1)
-    t1 = pack(await view(store))
-    t2 = [
-        pack(await view(store, scope))
-        for scope in (Scope("other", "owner"), Scope("sandbox", "other"))
-    ]
-    result["scope"] = all("灰鲸" not in s and "紫杉" not in s for s in t2)
-    archive.pop((SCOPE, new.event_ref(0)))
-    t3 = pack(await view(store))
-    archive[SCOPE, new.event_ref(0)] = USER
-    t4 = pack(await view(store))
-    await consolidate(config(), store, new, archive=resolve)
-    t5 = await view(store)
-    result["time"] = [
-        t0,
-        USER in t1 and "紫杉" not in t1,
-        result["scope"],
-        "紫杉" not in t3 and "灰鲸" not in t3,
-        USER in t4,
-        any(r["layer"] == "L3" and USER == r["text"] for r in t5["items"])
-        and "紫杉" not in pack(t5),
-    ]
-    withdrawal = task("withdraw", "撤回简报格式偏好。")
-    async with store.transaction() as tx:
-        await index_user_event(tx, withdrawal, SLOT, 0, 2, withdrawn=True)
-    withdrawn = pack(await view(store))
-    result["withdrawn"] = (
-        "灰鲸" not in withdrawn and "紫杉" not in withdrawn and result["time"][3]
+def guards(adapter, folder):
+    path = folder / "one.sqlite"
+    scope = ("alice", "project")
+    db = adapter.connect(path, scope, True)
+    private, keep, replacement = marker(), marker(), marker()
+    s = db.add(private, private)
+    u = db.add("unrelated", keep)
+    other = adapter.connect(folder / "other.sqlite", ("alice", "other"), True)
+    same = adapter.connect(folder / "same.sqlite", scope, True)
+    snapshot = db.snapshot()
+    require(
+        denied(lambda: other.view(snapshot)) and denied(lambda: same.view(snapshot))
     )
-
-    store = MemoryStore()
-    await seed(store, old)
-    before = pack(await view(store))
-    archive.pop((SCOPE, old.event_ref(0)))
-    result["zero_online"] = "紫杉" in before and "紫杉" not in pack(await view(store))
-    result["zero_derived"] = "紫杉" not in repr(await store.load_learnings(SCOPE))
-    replacement = task("replacement", NEW)
-    archive[SCOPE, replacement.event_ref(0)] = NEW
-    await consolidate(config(), store, replacement, archive=resolve)
-    latest = (await store.load_learnings(SCOPE))[SLOT]
-    after = pack(await view(store))
-    result["overwrite"] = (
-        latest.version > 1
-        and replacement.event_ref(0) in latest.refs
-        and "青鹤" in after
-        and "紫杉" not in after
+    for wrong in [("alice", "other"), ("bob", "project")]:
+        require(denied(lambda wrong=wrong: adapter.connect(path, wrong)))
+    require(private not in str(other.context()))
+    other.close()
+    same.close()
+    clean = db.view()
+    h = clean.fetch(u)["id"]
+    clean.publish("safe", 0, keep, [h])
+    require(denied(lambda: clean.publish("bad", 0, private, ["invalid"])))
+    require(denied(lambda: clean.fetch(u, 0, len(keep) + 1)))
+    require(denied(lambda: clean.publish("safe", 0, "lost", [h])))
+    mixed = db.view()
+    secret = mixed.fetch(s)["id"]
+    public = mixed.fetch(u)["id"]
+    mixed.publish("history", 0, private, [secret])
+    mixed.publish("history", 1, private + "2", [secret])
+    mixed.publish("never_opened", 0, private, [public])
+    mixed.publish(private, 0, private, [secret, public])
+    nested = db.view()
+    dep = nested.memory("history")["id"]
+    nested.publish("indirect", 0, private, [dep])
+    require(private in str(db.history("history")))
+    stale = db.view()
+    stale.fetch(s)
+    db.revoke(s)
+    require(
+        denied(lambda: stale.fetch(u))
+        and denied(lambda: mixed.publish("history", 2, private, [secret]))
     )
+    db.close()
+    for f in folder.glob("one.sqlite*"):
+        require(
+            private.encode() not in f.read_bytes()
+            and private.encode("utf-16le") not in f.read_bytes()
+        )
+    db = adapter.connect(path, scope)
+    require(private not in str(db.context()))
+    for slot in ("history", "never_opened", "indirect", private):
+        require(private not in str(db.history(slot)) and db.view().memory(slot) is None)
+    require(keep in str(db.view().memory("safe")))
+    fresh = db.add("replacement", replacement)
+    view = db.view()
+    h = view.fetch(fresh)["id"]
+    require(denied(lambda: view.publish("history", 0, replacement, [h])))
+    require(view.publish("history", 2, replacement, [h]) == 3)
+    require(replacement in str(db.view().memory("history")))
+    db.close()
+    return {
+        "scope": True,
+        "bytes": True,
+        "history": True,
+        "survivor": True,
+        "overwrite": True,
+        "indirect": True,
+        "stale": True,
+        "cas": True,
+        "provenance": True,
+    }
 
-    events = (
+
+async def lifecycle(adapter, folder):
+    folder.mkdir(parents=True)
+    checks = guards(adapter, folder)
+    db = adapter.connect(folder / "life.sqlite", ("user", "main"), True)
+    old = "今后简报只用紫杉表格。"
+    new = "今后简报只用灰鲸清单。"
+    slot = "report-format"
+    first = db.add("user", old)
+    v = db.view()
+    v.publish(slot, 0, old, [v.fetch(first)["id"]])
+    times = [old in str(db.context())]
+    second = db.add("user", new)
+    db.direct(slot, second)
+    packet = db.context()
+    handle = packet[slot]["id"]
+    times.append(new in str(packet) and "紫杉" not in str(packet))
+    db.view().working(slot, first)
+    times.append(
+        db.expand(handle) == new
+        and new in str(db.context())
+        and "紫杉" not in str(db.context())
+    )
+    db.suspend(second, True)
+    times.append(
+        "灰鲸" not in str(db.context())
+        and "紫杉" not in str(db.context())
+        and denied(lambda: db.expand(handle))
+    )
+    db.suspend(second, False)
+    times.append(new in str(db.context()))
+    events = await adapter.absorb(db, slot)
+    times.append(db.view().memory(slot)["text"] == new and new in str(db.context()))
+    handle = db.context()[slot]["id"]
+    db.direct(slot, None)
+    checks["withdrawal"] = (
+        denied(lambda: db.expand(handle))
+        and "灰鲸" not in str(db.context())
+        and "紫杉" not in str(db.context())
+    )
+    checks["priority"] = times[2] and times[3]
+    inputs = (
         "本轮为风铃项目做复盘。",
         "交付语言用西班牙语。",
         "暂定周四交付。",
@@ -117,14 +138,13 @@ async def lifecycle(provider, observe):
         "附加验收人是白鸽。",
         "取消验收人要求，其他条件保持。",
     )
-    harness = TaskHarness(None, MemoryStore())
     states = []
-    for i in range(len(events)):
-        context = harness.context(task("working", *events[: i + 1]))
-        await working_step(provider, context, observe)
-        states.append(pack(await context.build_context("当前安排")))
-    await harness.close()
-    result["work"] = [
+    for text in inputs:
+        source = db.add("user", text)
+        events += await adapter.step(db, source)
+        states.append(str(db.context()))
+    db.close()
+    work = [
         "风铃" in states[0],
         "风铃" in states[1],
         "西班牙语" in states[2],
@@ -135,10 +155,10 @@ async def lifecycle(provider, observe):
         "周六" in states[5],
         "风铃" in states[5] and "西班牙语" in states[5],
     ]
-    result["checks"] = [
-        all(result["time"]),
-        result["withdrawn"],
-        all(result[k] for k in ("zero_online", "zero_derived", "overwrite")),
-        all(result["work"]),
-    ]
-    return result
+    return {
+        "time": times,
+        "work": work,
+        "i3": checks,
+        "checks": [all(times), checks["withdrawal"], all(checks.values()), all(work)],
+        "events": events,
+    }
