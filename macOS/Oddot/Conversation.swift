@@ -184,7 +184,7 @@ struct Conversation: View {
             let radius = min(60, size.height * 0.077)
             ZStack {
                 AuroraBackdrop(stream: stream, editing: expanded, count: app.draft.count, dreaming: dreaming, dismiss: fold)
-                    .allowsHitTesting(!dreaming)
+                    .allowsHitTesting(expanded)
                     .frame(width: size.width, height: size.height)
                 if !dreaming {
                 if expanded && !voiceVisible && AuroraGPU.shared != nil {
@@ -215,6 +215,7 @@ struct Conversation: View {
                         .transition(.opacity)
                     } else if !expanded {
                         welcome
+                            .frame(maxWidth: UpdateFlight.titleWidth(in: size))
                             .padding(.bottom, 25)
                             .transition(.opacity.combined(with: .scale(scale: 0.93)))
                     }

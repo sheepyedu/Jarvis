@@ -26,11 +26,11 @@ struct OrbitCanvas: NSViewRepresentable {
 @MainActor private final class OrbitTarget: NSAccessibilityElement {
     weak var owner: OrbitSurface?
     var id = ""
-    var point = CGPoint.zero
+    var hitRect = CGRect.zero
+    var center: CGPoint { CGPoint(x: hitRect.midX, y: hitRect.midY) }
     override func accessibilityFrame() -> NSRect {
         guard let owner, let window = owner.window else { return .zero }
-        let rect = NSRect(x: point.x - 18, y: point.y - 18, width: 36, height: 36)
-        return window.convertToScreen(owner.convert(rect, to: nil))
+        return window.convertToScreen(owner.convert(hitRect, to: nil))
     }
     override func accessibilityPerformPress() -> Bool {
         owner?.activate(id) ?? false
@@ -83,7 +83,6 @@ struct OrbitCanvas: NSViewRepresentable {
         target.setAccessibilityParent(view)
         target.setAccessibilityRole(.button)
         target.setAccessibilityElement(true)
-        target.setAccessibilityEnabled(true)
         group.bounds = CGRect(x: 0, y: 0, width: 60, height: 60)
         for part in [halo, badge] {
             part.frame = group.bounds
@@ -97,15 +96,16 @@ struct OrbitCanvas: NSViewRepresentable {
 
 @MainActor private enum OrbitArt {
     static let cache = NSCache<NSString, CGImage>()
-    static func image(_ id: String?, dark: Bool, lit: Bool = false) -> CGImage? {
+    static func image(_ id: String?, dark: Bool, dreaming: Bool = false, lit: Bool = false) -> CGImage? {
         // Store only the artwork, never an activity summary.
-        let key = "\(id ?? "_halo")/\(dark)/\(lit)" as NSString
+        let key = "\(id ?? "_halo")/\(dark)/\(dreaming)/\(lit)" as NSString
         if let saved = cache.object(forKey: key) { return saved }
+        let size: OrbitBadgeSize = dreaming ? .dream : .home
         let content = ZStack {
             if let id {
-                UpdateBadge(id: id, dark: dark)
+                UpdateBadge(id: id, dark: dark, size: size)
             } else {
-                UpdateBloom(dark: dark)
+                UpdateBloom(dark: dark, size: size)
             }
         }
         .brightness(lit ? (dark ? 0.10 : 0.025) : 0)
@@ -130,6 +130,10 @@ struct OrbitCanvas: NSViewRepresentable {
     private var from = 0.0
     private var started: Double?
     private var hiddenAtRest = false
+    private var canInspect: Bool {
+        guard let config else { return false }
+        return !config.dreaming && !config.editing && !nodes.isEmpty
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -189,8 +193,8 @@ struct OrbitCanvas: NSViewRepresentable {
                 node.target.setAccessibilityValue(item.summary(value.english) + "  " + item.moment(value.english))
                 node.target.setAccessibilityHelp(value.english ? "Show connected apps" : "查看已接入的应用")
                 node.muted = item.isMuted
-                node.halo.contents = OrbitArt.image(nil, dark: value.dark)
-                node.badge.contents = OrbitArt.image(item.id, dark: value.dark, lit: hovered === node)
+                node.halo.contents = OrbitArt.image(nil, dark: value.dark, dreaming: value.dreaming)
+                node.badge.contents = OrbitArt.image(item.id, dark: value.dark, dreaming: value.dreaming, lit: hovered === node)
                 return node
             }
             for retired in available.values.joined() { retired.group.removeFromSuperlayer() }
@@ -198,7 +202,9 @@ struct OrbitCanvas: NSViewRepresentable {
             hiddenAtRest = false
         }
         if changes || modeChanged {
-            setAccessibilityChildren(value.editing || value.dreaming ? [] : nodes.map(\.target))
+            let enabled = canInspect
+            for node in nodes { node.target.setAccessibilityEnabled(enabled) }
+            setAccessibilityChildren(enabled ? nodes.map(\.target) : [])
             render(value.stream.frame ?? AuroraMotion(), at: now)
             value.stream.refresh?()
         }
@@ -206,7 +212,9 @@ struct OrbitCanvas: NSViewRepresentable {
 
     override func layout() {
         super.layout()
+        let previous = hovered?.target.center
         if let config { render(config.stream.frame ?? AuroraMotion(), at: CACurrentMediaTime()) }
+        if previous != hovered?.target.center { notifyHighlight() }
     }
 
     private func render(_ motion: AuroraMotion, at time: Double) {
@@ -217,7 +225,8 @@ struct OrbitCanvas: NSViewRepresentable {
         hiddenAtRest = fraction >= 1 && config.editing
         let flight = UpdateFlight(
             size: bounds.size, seat: config.stream.bookCenter ?? config.seat, time: motion.clock,
-            progress: fraction, count: nodes.count, motion: motion)
+            progress: fraction, count: nodes.count)
+        let points = config.dreaming ? [] : flight.points()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (i, node) in nodes.enumerated() {
@@ -229,10 +238,10 @@ struct OrbitCanvas: NSViewRepresentable {
             node.badge.opacity = 1
             node.badge.setAffineTransform(.identity)
             node.halo.setAffineTransform(.identity)
-            let p = flight.point(i)
+            let p = points[i]
             let chosen = hovered === node
-            let scale = chosen ? 1 : p.scale
-            node.target.point = p.center
+            let scale = chosen ? p.focusScale : p.scale
+            node.target.hitRect = p.hitRect
             node.group.position = p.center
             node.group.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
             node.group.opacity = Float(p.alpha * (chosen ? 1 : (node.muted ? 0.47 : hovered == nil ? 1 : 0.72)))
@@ -242,14 +251,15 @@ struct OrbitCanvas: NSViewRepresentable {
     }
 
     private func closest(_ point: CGPoint) -> OrbitNode? {
-        guard config?.dreaming == false, config?.editing == false, started == nil, bounds.contains(point) else { return nil }
+        guard canInspect, started == nil, bounds.contains(point) else { return nil }
         var hit: OrbitNode?
         var best = CGFloat.infinity
         for node in nodes {
-            let dx = node.target.point.x - point.x
-            let dy = node.target.point.y - point.y
+            let dx = node.target.center.x - point.x
+            let dy = node.target.center.y - point.y
             let distance = dx * dx + dy * dy
-            if distance < best && distance <= (hovered === node ? 400 : 324) {
+            let radius = node.target.hitRect.width / 2
+            if distance < best && distance <= radius * radius {
                 best = distance
                 hit = node
             }
@@ -269,7 +279,7 @@ struct OrbitCanvas: NSViewRepresentable {
             if !config.reduced {
                 let pop = CABasicAnimation(keyPath: "transform.scale")
                 pop.fromValue = next.group.value(forKeyPath: "transform.scale")
-                pop.toValue = 1
+                pop.toValue = next.target.hitRect.width / UpdateFlight.hitDiameter
                 pop.duration = 0.14
                 pop.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 next.group.add(pop, forKey: "focus")
@@ -278,9 +288,44 @@ struct OrbitCanvas: NSViewRepresentable {
         prior?.group.removeAnimation(forKey: "focus")
         CATransaction.commit()
         render(config.stream.frame ?? AuroraMotion(), at: CACurrentMediaTime())
-        let value = next.map { OrbitHover(id: $0.target.id, center: $0.target.point) }
-        let notify = config.highlight
+        notifyHighlight()
+    }
+    private func notifyHighlight() {
+        guard let notify = config?.highlight else { return }
+        let value = hovered.map { OrbitHover(id: $0.target.id, center: $0.target.center) }
         DispatchQueue.main.async { notify(value) }
+    }
+
+    // The ribbon is a single Tab stop. Arrow keys inspect neighbouring apps without
+    // installing a monitor or taking shortcuts away from the composer.
+    override var acceptsFirstResponder: Bool { canInspect && started == nil }
+    override func becomeFirstResponder() -> Bool {
+        guard acceptsFirstResponder, super.becomeFirstResponder() else { return false }
+        if let direction = window?.keyViewSelectionDirection, direction != .directSelection {
+            setHover(direction == .selectingPrevious ? nodes.last : nodes.first)
+        }
+        return true
+    }
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        setHover(nil)
+        return true
+    }
+    override func keyDown(with event: NSEvent) {
+        guard acceptsFirstResponder, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+        else { super.keyDown(with: event); return }
+        switch event.specialKey {
+        case .leftArrow, .upArrow, .rightArrow, .downArrow:
+            let forward = event.specialKey == .rightArrow || event.specialKey == .downArrow
+            let index = nodes.firstIndex { $0 === hovered } ?? (forward ? -1 : 0)
+            setHover(nodes[(index + (forward ? 1 : nodes.count - 1)) % nodes.count])
+        default:
+            switch event.characters {
+            case " ", "\r", "\u{3}": if let node = hovered ?? nodes.first { _ = activate(node.target.id) }
+            case "\u{1b}": setHover(nil)
+            default: super.keyDown(with: event)
+            }
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -298,15 +343,19 @@ struct OrbitCanvas: NSViewRepresentable {
     override func mouseMoved(with event: NSEvent) { setHover(closest(convert(event.locationInWindow, from: nil))) }
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseExited(with event: NSEvent) { setHover(nil) }
-    override func mouseDown(with event: NSEvent) { pressed = closest(convert(event.locationInWindow, from: nil)) }
+    override func mouseDown(with event: NSEvent) {
+        pressed = closest(convert(event.locationInWindow, from: nil))
+        // A moving badge can arrive beneath a stationary pointer without a mouseMoved event.
+        setHover(pressed)
+    }
     override func mouseUp(with event: NSEvent) {
         defer { pressed = nil }
-        if let pressed, pressed === closest(convert(event.locationInWindow, from: nil)) {
-            _ = activate(pressed.target.id)
-        }
+        let next = closest(convert(event.locationInWindow, from: nil))
+        guard let pressed, pressed === next else { setHover(next); return }
+        _ = activate(pressed.target.id)
     }
     fileprivate func activate(_ id: String) -> Bool {
-        guard let config, !config.editing, nodes.contains(where: { $0.target.id == id }) else { return false }
+        guard let config, canInspect, nodes.contains(where: { $0.target.id == id }) else { return false }
         setHover(nil)
         config.inspect(id)
         return true

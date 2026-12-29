@@ -4,9 +4,10 @@ cd "$(dirname "$0")"/..
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 src="${1:-Oddot}"
 base="$PWD/Tools"
-mkdir -p .build
-dest=$(mktemp -d "$PWD/.build/display.XXXXXX")
+dest=$(mktemp -d "${TMPDIR:-/tmp}/oddot-display.XXXXXXXX")
 trap 'rm -rf "$dest"' EXIT
+mkdir -p "$dest/home"
+export HOME="$dest/home" CFFIXED_USER_HOME="$dest/home"
 cp "$src"/*.swift "$dest/"
 cd "$dest"
 sed -i '' '/@main struct OddotDesktop/,/^}/d' OddotApp.swift
@@ -15,7 +16,8 @@ from pathlib import Path
 # No user account loading, bootstrapping, background sync, app activation, or model calls.
 p=Path("OddotApp.swift")
 s=p.read_text()
-p.write_text(s[:s.index("        .task { await GitHubIdentity.shared.bootstrap() }")]+s[s.index("\n    }\n}\n\nstruct ToolGlyph"):])
+start=s.index("        #if !ODDOT_SANDBOX\n        .task { await GitHubIdentity.shared.bootstrap() }")
+p.write_text(s[:start]+s[s.index("\n    }\n}", start):])
 p=Path("ConnectorHub.swift")
 p.write_text(p.read_text()+"""
 extension ConnectorHub {
@@ -27,23 +29,18 @@ extension ConnectorHub {
     }
 }
 """)
-p=Path('AuroraView.swift')
-s=p.read_text().replace('self.front = active','self.front = true')
-s=s.replace('        gpu.draw(to:', '        drawable.addPresentedHandler { d in FrameMeter.shared.shown(d.presentedTime) }\n        gpu.draw(to:')
-s=s.replace('        // Hold the filament','''        let sampleTime = CACurrentMediaTime()-FrameMeter.shared.start
-        if sampleTime >= 3.5 && sampleTime < 6.2 {
-            motion.aim(CGPoint(x:465+300*cos(sampleTime*3),y:355+203*sin(sampleTime*3)),pressure:1.2)
-            interact()
-        }
-        // Hold the filament''')
-p.write_text(s)
-p=Path('UpdateCloud.swift')
-s=p.read_text().replace('                    let stage = progress(now, editing)','                    let _ = FrameMeter.shared.badge(t)\n                    let stage = progress(now, editing)')
-p.write_text(s)
-p=Path('OrbitSurface.swift')
-if p.exists():
-    s=p.read_text().replace('let flight = UpdateFlight(', 'FrameMeter.shared.badge(motion.clock)\n        let flight = UpdateFlight(')
-    p.write_text(s)
+def replace_once(file, marker, replacement):
+    path = Path(file)
+    text = path.read_text()
+    if text.count(marker) != 1:
+        raise SystemExit(f"Expected one benchmark hook in {file}: {marker}")
+    path.write_text(text.replace(marker, replacement))
+
+replace_once('AuroraView.swift', 'self.front = active', 'self.front = true')
+replace_once('AuroraView.swift', '        gpu.draw(to:',
+             '        drawable.addPresentedHandler { d in FrameMeter.shared.shown(d.presentedTime) }\n        gpu.draw(to:')
+replace_once('OrbitSurface.swift', '        let flight = UpdateFlight(',
+             '        FrameMeter.shared.badge(motion.clock)\n        let flight = UpdateFlight(')
 PY
 xcrun swiftc -parse-as-library -O -swift-version 5 -target arm64-apple-macos26.0 -j 5 *.swift "$base/DisplayChecks.swift" -o bench
 if [[ -n "${BENCH_OUTPUT:-}" ]]; then

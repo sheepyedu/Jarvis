@@ -1,8 +1,114 @@
-import Foundation
+import AppKit
 
 /// No real accounts, keychain, app preferences or connector databases.
 @main struct OrbitChecks {
-    static func main() throws {
+    static func checkRibbon() {
+        let art = OrbitBadgeSize.home
+        precondition(art.logo >= 27 && art.codex >= art.logo && art.disc < art.halo)
+        precondition(art.halo + 1.1 < UpdateFlight.hitDiameter && OrbitBadgeSize.dream.disc <= 32)
+        for (w, h) in [(661, 670), (720, 560), (930, 748), (1440, 900)] {
+            let size = CGSize(width: w, height: h)
+            let width = UpdateFlight.titleWidth(in: size)
+            let prompt = CGRect(x: (size.width - width) / 2, y: size.height * 0.52 - 68, width: width, height: 136)
+            let seat = CGPoint(x: 120, y: 335)
+            for count in [1, 2, 12, 20, 41, 72] {
+                let times = (0..<120).map { Double($0) * 0.73 } + [718.8, 1_124.496]
+                for time in times {
+                    let flight = UpdateFlight(size: size, seat: seat, time: time, progress: 0, count: count)
+                    let points = flight.points()
+                    precondition(points.count == count)
+                    for (i, point) in points.enumerated() {
+                        let orbit = flight.orbit(i)
+                        precondition(abs(flight.distanceToStrand(angle: orbit.angle, radius: orbit.radius)) < 0.00001)
+                        precondition(point.hitDiameter > 0 && point.scale <= point.focusScale + 0.00001)
+                        precondition(point.focusScale <= 1 && point.hitRect.minY >= 66)
+                        precondition(CGRect(origin: .zero, size: size).contains(point.hitRect))
+                        precondition(!point.hitRect.intersects(prompt))
+                        let sunY = size.height * 0.52 - min(155, size.height * 0.213) - 5
+                        let distance = hypot(point.center.x - size.width / 2 - 22, point.center.y - sunY)
+                        precondition(distance > point.hitDiameter / 2 + 12)
+                        if count <= 12 {
+                            precondition(art.logo * point.scale > 22 && point.hitDiameter >= 46)
+                        }
+                        for other in points.prefix(i) {
+                            let gap = hypot(point.center.x - other.center.x, point.center.y - other.center.y)
+                            precondition(gap + 0.001 >= (point.hitDiameter + other.hitDiameter) / 2)
+                        }
+                    }
+                }
+                let folded = UpdateFlight(size: size, seat: seat, time: 2, progress: 1, count: count)
+                for i in 0..<count {
+                    let point = folded.point(i)
+                    precondition(point.alpha == 0 && hypot(point.center.x - seat.x, point.center.y - seat.y) < 0.01)
+                }
+            }
+        }
+        print("PASS ribbon size, hit clearance, narrow/wide layouts, dense imports and book target")
+    }
+
+    @MainActor static func checkTargets() {
+        let size = CGSize(width: 720, height: 560)
+        let host = NSView(frame: CGRect(origin: .zero, size: size))
+        let view = OrbitSurface(frame: host.bounds)
+        host.addSubview(view)
+        let stream = AuroraStream()
+        stream.frame = AuroraMotion(clock: 2)
+        let items = ["wechat", "feishu", "gmail"].map {
+            ConnectorUpdate(ConnectorInfo($0, "测试 " + $0, "Test " + $0, "", ""), at: nil, "示例", "Example")
+        }
+        let marker = UpdateFlight(size: size, seat: .zero, time: 2, progress: 0, count: items.count).point(0)
+        var opened = ""
+        func configure(dark: Bool, editing: Bool = false, dreaming: Bool = false) {
+            view.configure(OrbitCanvas(
+                stream: stream, items: items, seat: .zero, editing: editing, reduced: true, dark: dark,
+                english: dark, dreaming: dreaming, inspect: { opened = $0 }, highlight: { _ in }))
+        }
+        func key(_ characters: String, _ code: UInt16) {
+            view.keyDown(with: NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
+        }
+        for dark in [false, true] {
+            configure(dark: dark)
+            let targets = view.accessibilityChildren() as? [NSAccessibilityElement] ?? []
+            precondition(view.acceptsFirstResponder && targets.count == items.count)
+            precondition(targets[0].accessibilityLabel() == items[0].name(dark))
+            let layers = view.layer?.sublayers?.first?.sublayers ?? []
+            precondition(layers.count == 2 && layers.allSatisfy { $0.contents != nil && $0.contentsScale >= 3 })
+            let edge = CGPoint(x: marker.hitRect.maxX - 0.5, y: marker.center.y)
+            precondition(view.hitTest(view.convert(edge, to: host)) === view)
+            precondition(view.hitTest(view.convert(CGPoint(x: edge.x + 1, y: edge.y), to: host)) == nil)
+            func mouse(_ type: NSEvent.EventType) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: view.convert(edge, to: nil), modifierFlags: [], timestamp: 0,
+                                   windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+            }
+            view.mouseMoved(with: mouse(.mouseMoved))
+            precondition(stream.inspecting && view.layer?.sublayers?.first?.animation(forKey: "focus") == nil)
+            view.mouseDown(with: mouse(.leftMouseDown))
+            view.mouseUp(with: mouse(.leftMouseUp))
+            precondition(opened == items[0].id && !stream.inspecting)
+            view.mouseDown(with: mouse(.leftMouseDown))
+            precondition(stream.inspecting)
+            view.mouseUp(with: mouse(.leftMouseUp))
+            key("\u{f703}", 124)
+            key("\u{f703}", 124)
+            key("\r", 36)
+            precondition(opened == items[1].id && !stream.inspecting)
+            precondition(targets[2].accessibilityPerformPress() && opened == items[2].id)
+            configure(dark: dark, editing: true)
+            precondition(!view.acceptsFirstResponder && !targets[0].accessibilityPerformPress())
+            configure(dark: dark, dreaming: true)
+            precondition(!view.acceptsFirstResponder && !targets[0].accessibilityPerformPress())
+            precondition(view.accessibilityChildren()?.isEmpty != false && view.hitTest(view.convert(edge, to: host)) == nil)
+        }
+        view.detach()
+        precondition(stream.renderOrbit == nil && !stream.inspecting)
+        print("PASS ribbon edge clicks, keyboard, reduced motion, bilingual accessibility and Dream protection")
+    }
+
+    @MainActor static func main() throws {
+        checkRibbon()
+        checkTargets()
         precondition(UpdateFlight.dreamCount==20)
         for size in [CGSize(width:720,height:560),CGSize(width:1100,height:760),CGSize(width:1440,height:900)] {
             var dispersed=false

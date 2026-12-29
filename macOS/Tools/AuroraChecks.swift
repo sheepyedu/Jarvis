@@ -51,53 +51,81 @@ struct AuroraStill: View {
 
 @MainActor func checkAurora(_ out: URL) throws {
     let gpu = try AuroraGPU()
-    var state = AuroraMotion()
     let size = CGSize(width: 800, height: 610)
     let dt = 1.0 / 60
+    // Deliver synthetic events only to an offscreen view. No window or system event posting.
+    let surface = AuroraSurface(gpu)
+    var dismissals = 0
+    surface.dismissEditor = { dismissals += 1 }
+    func mouse(_ type: NSEvent.EventType, x: CGFloat = 421) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 180), modifierFlags: [], timestamp: 0,
+                           windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    for editing in [false, true] {
+        surface.configure(dark: false, active: true, reduced: false, editing: editing, count: 0, dreaming: false)
+        let before = surface.motion
+        surface.mouseMoved(with: mouse(.mouseMoved))
+        surface.mouseDown(with: mouse(.leftMouseDown))
+        surface.mouseDragged(with: mouse(.leftMouseDragged, x: 230))
+        surface.mouseUp(with: mouse(.leftMouseUp))
+        precondition(dismissals == 0 && surface.motion == before)
+        surface.mouseDown(with: mouse(.leftMouseDown))
+        surface.mouseUp(with: mouse(.leftMouseUp))
+        precondition(dismissals == (editing ? 1 : 0) && surface.motion == before)
+    }
+
     for dark in [false, true] {
-        state = AuroraMotion()
-        state.clock = 2
-        let pt = CGPoint(x: 191, y: 193)
-        var samples: Set<Data> = []
-        func capture() throws {
-            // Compare at identical animation times to isolate the gesture from slow rotation.
-            var frame = state.frame(size, dark: dark)
-            frame.surface.z = 2
+        var state = AuroraMotion(clock: 2)
+        func capture(_ frame: AuroraFrame) throws -> Data {
             let image = try gpu.snapshot(size, frame)
-            samples.insert(image.dataProvider!.data! as Data)
+            return image.dataProvider!.data! as Data
+        }
+        func headland(_ pixels: Data) -> Data {
+            // Include the sun, ridges, antialiased edges and reflections inside the paper margin.
+            let w = Int(size.width), x = w / 2
+            let y = Int(size.height * 0.52 - min(155, size.height * 0.213))
+            let sun = ((y - 10) * w + x + 22) * 4
+            let ridge = ((y + 20) * w + x) * 4
+            precondition(Array(pixels[sun..<sun+3]) == [44, 74, 220])
+            precondition(Array(pixels[ridge..<ridge+3]) == (dark ? [174, 173, 143] : [125, 106, 66]))
+            var result = Data()
+            for row in (y - 18)...(y + 35) {
+                let offset = (row * w + x - 105) * 4
+                result.append(pixels[offset..<offset + 210 * 4])
+            }
+            return result
         }
         func tick(_ times: Int, editing: Bool = false) {
             for _ in 0..<times { state.advance(by: dt, editing: editing, reduced: false) }
         }
-        try capture()
-        state.aim(pt, pressure: 0.86)
+        let idle = try capture(state.frame(size, dark: dark))
+        let printPixels = headland(idle)
+        for time in [0.0, 1.2, 5.7, 11.3, 42, 112] {
+            let later = try capture(AuroraFrame(size: size, time: time, dark: dark))
+            precondition(later != idle && headland(later) == printPixels, "Only the ribbon should move")
+        }
+        let dream = try capture(state.frame(size, dark: dark, dreaming: true))
         tick(30)
-        try capture()
-        state.press(pt)
-        tick(9)
-        try capture()
-        state.aim(CGPoint(x: 574, y: 474), pressure: 1.72)
-        tick(16)
-        try capture()
-        state.destination.z = 0
-        tick(9)
-        try capture()
+        let drift = try capture(state.frame(size, dark: dark, dreaming: true))
+        precondition(dream != idle && dream != drift)
         tick(9, editing: true)
         precondition(state.progress > 0.45 && state.progress < 0.9)
-        try capture()
+        let folding = try capture(state.frame(size, dark: dark))
         tick(60, editing: true)
-        precondition(state.progress > 0.998 && state.hand.z < 0.001)
-        try capture()
+        precondition(state.progress > 0.998)
+        let folded = try capture(state.frame(size, dark: dark))
         state.typing = 1
+        let typing = try capture(state.frame(size, dark: dark))
+        precondition(Set([idle, folding, folded, typing]).count == 4)
         tick(2, editing: true)
-        try capture()
-        precondition(samples.count == 8, "Missing Metal gesture, editor or typing response")
+        precondition(state.typing > 0 && state.typing < 1)
         tick(75)
         precondition(state.progress < 0.001)
         let clock = state.clock
-        state.press(pt)
         state.advance(by: dt, editing: true, reduced: true)
-        precondition(state.clock == clock && state.hand == .zero && state.progress == 1 && state.age == 10)
+        precondition(state == AuroraMotion(clock: clock, progress: 1))
+        state.advance(by: dt, editing: false, reduced: true)
+        precondition(state == AuroraMotion(clock: clock))
     }
-    print("Metal passed for light/dark, pointer, press, drag, release, focus, typing, reduced motion")
+    print("Metal passed for light/dark, fixed print, moving ribbon, click dismissal, drag, fold, typing, Dream and reduced motion")
 }

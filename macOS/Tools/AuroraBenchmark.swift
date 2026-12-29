@@ -5,7 +5,6 @@ import MetalKit
 private struct Case {
     var label: String
     var focus: Double
-    var pressure: Double
     var typing = 0.0
 }
 
@@ -14,12 +13,6 @@ private struct Inputs {
     var time: Double
     var dark: Bool
     var scene: Case
-
-    var hand: SIMD3<Double> {
-        SIMD3(size.width * (0.29 + 0.24 * cos(time)), size.height * (0.47 + 0.28 * sin(time)), scene.pressure)
-    }
-    var origin: CGPoint { .init(x: size.width * 0.58, y: size.height * 0.27) }
-    var age: Double { scene.pressure == 0 ? 10 : time.truncatingRemainder(dividingBy: 2) }
 }
 
 private struct Comparison {
@@ -43,14 +36,12 @@ private struct Comparison {
             reference.draw(
                 to: texture,
                 frame: OriginalFrame(
-                    size: f.size, time: f.time, dark: f.dark, focus: f.scene.focus,
-                    hand: f.hand, origin: f.origin, age: f.age, typing: f.scene.typing), on: c)
+                    size: f.size, time: f.time, dark: f.dark, focus: f.scene.focus, typing: f.scene.typing), on: c)
         } else {
             candidate.draw(
                 to: texture,
                 frame: AuroraFrame(
-                    size: f.size, time: f.time, dark: f.dark, focus: f.scene.focus,
-                    hand: f.hand, origin: f.origin, age: f.age, typing: f.scene.typing), on: c)
+                    size: f.size, time: f.time, dark: f.dark, focus: f.scene.focus, typing: f.scene.typing), on: c)
         }
         c.commit()
         c.waitUntilCompleted()
@@ -98,6 +89,7 @@ private struct Comparison {
         var changed = 0
         var total = 0
         var largest = 0
+        var printChanges = 0
         for (w, h, s) in [(790, 670, 1.0), (1000, 600, 2.0), (1237, 803, 1.55)] {
             let image = try target(Int((Double(w) * s).rounded()), Int((Double(h) * s).rounded()))
             let bytes = 4 * image.width * image.height
@@ -114,7 +106,19 @@ private struct Comparison {
                             try draw(false, f, to: image)
                             image.getBytes(&b, bytesPerRow: 4 * image.width, from: region, mipmapLevel: 0)
                             var delta = 0
+                            // The old headland moved. AuroraChecks compares the fixed print across times.
+                            let height = Double(h)
+                            let printY = height * 0.52 - (height * 0.02 + min(152, height * 0.207)) * scene.focus
+                                - min(155, height * 0.213) + 8
                             for j in a.indices where a[j] != b[j] {
+                                if scene.focus < 0.55 {
+                                    let x = (Double(j / 4 % image.width) + 0.5) * Double(w) / Double(image.width)
+                                    let y = (Double(j / 4 / image.width) + 0.5) * height / Double(image.height)
+                                    if hypot((x - Double(w) / 2) / 144, (y - printY) / 42) < 1.32 {
+                                        printChanges += 1
+                                        continue
+                                    }
+                                }
                                 changed += 1
                                 delta = max(delta, abs(Int(a[j]) - Int(b[j])))
                             }
@@ -128,8 +132,8 @@ private struct Comparison {
             }
         }
         print(
-            "Full BGRA8 comparison ·", count, "pairs,", changed, "of", total, "channel values changed, max delta",
-            largest)
+            "BGRA8 comparison ·", count, "pairs,", printChanges, "channel changes inside the print,",
+            changed, "elsewhere, max delta outside the print", largest)
         precondition(largest <= 1 && changed * 10000 < total, "Aurora visual regression")
     }
 }
@@ -140,18 +144,17 @@ private struct Comparison {
         precondition(compare.candidate.device.registryID == compare.reference.device.registryID)
         print(compare.candidate.device.name)
         let states = [
-            Case(label: "Idle", focus: 0, pressure: 0),
-            Case(label: "Drag", focus: 0, pressure: 1.72),
-            Case(label: "Folding", focus: 0.67, pressure: 1.72),
-            Case(label: "Typing", focus: 1, pressure: 1.72, typing: 1),
+            Case(label: "Idle", focus: 0),
+            Case(label: "Folding", focus: 0.67),
+            Case(label: "Typing", focus: 1, typing: 1),
         ]
         try compare.benchmark(states)
         try compare.validate(
             states + [
-                Case(label: "Hover", focus: 0, pressure: 0.86),
-                Case(label: "Near crop", focus: 0.999, pressure: 0.13, typing: 0.4),
-                Case(label: "Cropped", focus: 0.9999, pressure: 1.72, typing: 1),
-                Case(label: "Folded", focus: 1, pressure: 0),
+                Case(label: "Fading headland", focus: 0.32),
+                Case(label: "Near crop", focus: 0.999, typing: 0.4),
+                Case(label: "Cropped", focus: 0.9999, typing: 1),
+                Case(label: "Folded", focus: 1),
             ])
     }
 }

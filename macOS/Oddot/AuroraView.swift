@@ -14,39 +14,19 @@ import SwiftUI
     }
 }
 
-/// Pointer, spring and clock state live on the rendering surface. Only the editor state crosses
-/// back into SwiftUI. In particular, moving the pointer doesn't reconstruct the conversation.
-struct AuroraMotion {
+/// The backdrop is driven solely by the display clock and the composer.
+struct AuroraMotion: Equatable {
     var clock = 0.0
-    var hand = SIMD3<Double>.zero
-    var destination = SIMD3<Double>.zero
     var progress = 0.0
     var velocity = 0.0
     var typing = 0.0
-    var origin = CGPoint.zero
-    var age = 10.0
-
-    mutating func aim(_ point: CGPoint, pressure: Double) {
-        let position = SIMD3(Double(point.x), Double(point.y), pressure)
-        if hand.z < 0.001 { hand = SIMD3(position.x, position.y, 0) }
-        destination = position
-    }
-
-    mutating func press(_ point: CGPoint) {
-        age = 0
-        origin = point
-        aim(point, pressure: 1.65)
-    }
 
     mutating func advance(by elapsed: Double, editing: Bool, reduced: Bool) {
         let target: Double = editing ? 1 : 0
         if reduced {
             progress = target
             velocity = 0
-            hand = .zero
-            destination = .zero
             typing = 0
-            age = 10
             return
         }
         let dt = min(max(elapsed, 0), 0.08)
@@ -57,20 +37,16 @@ struct AuroraMotion {
         let decay = exp(-rate * dt)
         velocity = (velocity - rate * dt * slope) * decay
         progress = target + (change + dt * slope) * decay
-        hand += (destination - hand) * (1 - exp(-dt * (destination.z > 0 ? 14 : 6.8)))
         typing *= exp(-dt * 4.3)
-        age = min(age + dt, 10)
-        clock += dt * (0.81 + 0.38 * hand.z + 0.65 * typing + 0.30 * abs(velocity))
+        clock += dt * (0.81 + 0.65 * typing + 0.30 * abs(velocity))
     }
 
     func frame(_ size: CGSize, dark: Bool, dreaming: Bool = false) -> AuroraFrame {
-        .init(
-            size: size, time: clock, dark: dark, focus: progress, hand: hand, origin: origin, age: age, typing: typing, dreaming: dreaming
-        )
+        .init(size: size, time: clock, dark: dark, focus: progress, typing: typing, dreaming: dreaming)
     }
 }
 
-@MainActor private final class AuroraSurface: MTKView, MTKViewDelegate {
+@MainActor final class AuroraSurface: MTKView, MTKViewDelegate {
     var dreaming = false
     var editing = false
     var dark = false
@@ -88,8 +64,7 @@ struct AuroraMotion {
     var dismissEditor: () -> Void = {}
     private let gpu: AuroraGPU
     private var lastFrame = 0.0
-    private var tracking: NSTrackingArea?
-    private var pointerDown = false
+    private var dismissOrigin: CGPoint?
     private var previousCount = 0
     private var link: CADisplayLink?
     private var sampleTime = 0.0
@@ -206,16 +181,12 @@ struct AuroraMotion {
         if let link, link.isPaused != stop {
             link.isPaused = stop
             lastFrame = 0
-            if inactive {
-                pointerDown = false
-                motion.destination = .zero
-                motion.hand = .zero
-            }
         }
         if inactive { requestStill() }
     }
 
     func configure(dark: Bool, active: Bool, reduced: Bool, editing: Bool, count: Int, dreaming: Bool) {
+        if !editing || dreaming || !active { dismissOrigin = nil }
         if self.editing != editing || previousCount != count {
             if previousCount != count && editing { motion.typing = min(1, motion.typing + 0.58) }
             interact()
@@ -235,50 +206,27 @@ struct AuroraMotion {
         visibility()
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(
-            rect: .zero, options: [.inVisibleRect, .mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow],
-            owner: self)
-        tracking = area
-        addTrackingArea(area)
-    }
-
-    private func pointer(_ e: NSEvent) -> CGPoint {
-        let p = convert(e.locationInWindow, from: nil)
-        return CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
-    }
     private func interact() {
         guard lowPower else { return }
         let idle = interactiveUntil == 0
         interactiveUntil = CACurrentMediaTime() + 1.3
         if idle { applyRate() }
     }
-    override func mouseMoved(with event: NSEvent) {
-        guard !pointerDown && !reduced else { return }
-        motion.aim(pointer(event), pressure: 0.86)
-        interact()
-    }
-    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
-    override func mouseExited(with event: NSEvent) {
-        if !pointerDown { motion.destination.z = 0 }
-    }
+
+    // A click on empty paper dismisses the composer. A drag never does, even if it returns.
     override func mouseDown(with event: NSEvent) {
-        pointerDown = true
-        motion.press(pointer(event))
-        interact()
+        dismissOrigin = editing && !dreaming ? event.locationInWindow : nil
     }
     override func mouseDragged(with event: NSEvent) {
-        motion.aim(pointer(event), pressure: 1.72)
-        interact()
+        guard let origin = dismissOrigin else { return }
+        let point = event.locationInWindow
+        if hypot(point.x - origin.x, point.y - origin.y) >= 5 { dismissOrigin = nil }
     }
     override func mouseUp(with event: NSEvent) {
-        let point = pointer(event)
-        let click = hypot(point.x - motion.origin.x, point.y - motion.origin.y) < 5
-        pointerDown = false
-        motion.aim(point, pressure: bounds.contains(point) ? 0.8 : 0)
-        if editing && click { dismissEditor() }
+        defer { dismissOrigin = nil }
+        guard let origin = dismissOrigin, editing, !dreaming else { return }
+        let point = event.locationInWindow
+        if hypot(point.x - origin.x, point.y - origin.y) < 5 { dismissEditor() }
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {

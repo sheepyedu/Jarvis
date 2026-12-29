@@ -5,23 +5,19 @@ import SwiftUI
 /// Dimensions and input are in points, never physical pixels, so a Retina display changes only sampling.
 struct AuroraFrame {
     var surface: SIMD4<Float>  // dimensions, active seconds, dark mode
-    var motion: SIMD4<Float>  // focus progress, cursor in points, attraction
+    var motion: SIMD4<Float>  // focus progress, typing kick, padding
     var dream: SIMD4<Float>
     static func drift(_ time: Double, _ size: CGSize) -> CGPoint {
         let d = min(6, min(size.width, size.height) * 0.007)
         return CGPoint(x: d * sin(time * 0.54), y: d * 0.72 * sin(time * 0.73))
     }
-    var touch: SIMD4<Float>  // click position, age, typing kick
-
     init(
-        size: CGSize, time: Double, dark: Bool, focus: Double = 0, hand: SIMD3<Double> = .zero,
-        origin: CGPoint = .zero, age: Double = 10, typing: Double = 0, dreaming: Bool = false
+        size: CGSize, time: Double, dark: Bool, focus: Double = 0, typing: Double = 0, dreaming: Bool = false
     ) {
         surface = .init(Float(size.width), Float(size.height), Float(time), dark ? 1 : 0)
-        motion = .init(Float(focus), Float(hand.x), Float(hand.y), Float(hand.z))
+        motion = .init(Float(focus), Float(typing), 0, 0)
         let offset = dreaming ? Self.drift(time, size) : .zero
         dream = .init(dreaming ? 1 : 0, Float(offset.x), Float(offset.y), 0)
-        touch = .init(Float(origin.x), Float(origin.y), Float(age), Float(typing))
     }
 }
 
@@ -51,20 +47,15 @@ final class AuroraGPU {
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
         // Once folded, the shader returns the exact paper color past radius 2.8.
-        // Clear that area in tile memory and shade just a conservative box. The
-        // displacement on either axis is bounded by .145 * |grab| from the
-        // Gaussian pull, .074 * |grab| from the shift, and .061 from the ripple.
-        // Typing scales the result by 1 - .059 * kick. Include rounding margin.
+        // Allow for the typing pulse and a small rounding margin in the crop.
         var crop: MTLScissorRect?
         let width = Double(frame.surface.x), height = Double(frame.surface.y)
         let k = Double(frame.motion.x)
-        if k > 0.999 && k <= 1 && width > 0 && height > 0
-            && abs(frame.motion.w) <= 1.72 && frame.touch.z >= 0 && frame.touch.w <= 1
-        {
+        if k > 0.999 && k <= 1 && width > 0 && height > 0 && frame.motion.y <= 1 {
             let xScale = Double(target.width) / width, yScale = Double(target.height) / height
             let y = height * 0.52 - (height * 0.02 + min(152, height * 0.207)) * k
             let small = min(60, height * 0.077) * k
-            let extent = 2.81 / (1 - 0.059 * Double(frame.touch.w)) + 0.23 * abs(Double(frame.motion.w)) + 0.07
+            let extent = 2.81 / (1 - 0.059 * Double(frame.motion.y))
             let dx = (width * 0.423 * (1 - k) + small) * extent
             let dy = (height * 0.383 * (1 - k) + small) * extent
             let x0 = max(0, Int((width * 0.5 - dx) * xScale) - 1)
@@ -90,7 +81,7 @@ final class AuroraGPU {
         #include <metal_stdlib>
         using namespace metal;
         struct Varying { float4 position [[position]]; float2 uv; };
-        struct Input { float4 surface; float4 motion; float4 dream; float4 touch; };
+        struct Input { float4 surface; float4 motion; float4 dream; };
         vertex Varying vertex_main(uint id [[vertex_id]]) {
             float2 p = float2((id<<1)&2,id&2);
             return {float4(p*float2(2,-2)+float2(-1,1),0,1),p};
@@ -155,17 +146,14 @@ final class AuroraGPU {
             return mix(paper,color,1.-smoothstep(7.,10.,b));
         }
 
-        // A small sun with three low, carved ridgelines above the greeting.
-        // Their contour moves with the same point-space lens as the main current.
-        float3 headland(float2 q, float t, float3 paper, float dark) {
-            if (abs(q.x)>144. || abs(q.y)>42.) return paper;
+        // The sun and ridgelines are a fixed print on the paper.
+        float3 headland(float2 q, float3 paper, float dark) {
             float3 color=paper;
             float r=length(q-float2(22.,-5.));
-            float radius=10.+.52*sin(.83*t);
-            color=mix(color,seal,1.-smoothstep(radius-.6,radius+.6,r));
+            color=mix(color,seal,1.-smoothstep(9.4,10.6,r));
             for(int i=0;i<3;i++){
                 float j=float(i);
-                float x=q.x + 32.*cos(j*2.7) + 1.9*sin(.27*t+j);
+                float x=q.x + 32.*cos(j*2.7) + 1.9*sin(j);
                 float hill=exp2(-.026*abs(x))*(19.-j*3.);
                 float ridge=8.+4.*j-hill + 1.7*sin(x*.084+j) + .65*cos(x*.19-j)
                     + .35*sin(.52*x+j)*sin(.079*x);
@@ -196,19 +184,9 @@ final class AuroraGPU {
 
             float2 ctr = float2(.5*size.x, mix(.52*size.y, .5*size.y - min(152.,.207*size.y),k));
             float2 axes = mix(float2(size.x*.423, size.y*.383),float2(min(60.,size.y*.077)),k);
-            float2 p = (pixel-ctr) / axes;
-            float2 hand = (f.motion.yz-ctr) / axes;
-            float grab = f.motion.w;
-            float dist = length(p-hand);
-            float force = grab*bell(1.86*dist);
-            float2 d = p-hand;
-            p += (d*.58+float2(d.y,-d.x)*.25)*force;
-            p -= .074 * clamp(hand,-1.0,1.0)*grab;
-            float age = f.touch.z;
-            float ring = length((pixel-f.touch.xy)/axes);
-            float push = bell((ring-1.48*age)*4.0)*exp2(-2.9*age);
-            p -= .16*push*(pixel-f.touch.xy)/axes;
-            p *= 1.-.059*f.touch.w;
+            // Round once before the angular harmonics, even at long-running phases.
+            float2 p = fma(in.uv, size, -ctr) / axes;
+            p *= 1.-.059*f.motion.y;
             float rho = max(0.00001,length(p));
             float a = atan2(p.y,p.x);
             float breath = cos(.79*t)*.028;
@@ -216,7 +194,6 @@ final class AuroraGPU {
             if (rho > 2.8 && k > .999) return float4(paper,1.);
 
             // UpdateFlight.distanceToStrand solves this exact implicit contour.
-            // Keep its root, the pointer lens and the click displacement in sync.
             float u=a+.29*t+.35*sin(.42*t)+.32*(rho-1.);
             float v=2.*a-.39*t;
             float w=3.*a+.17*t;
@@ -238,7 +215,7 @@ final class AuroraGPU {
             float3 shallow=mix(celadon,stone,dark);
             float3 wash=mix(pale,indigo,dark);
             float cover=smoothstep(.45,.73,rho)*(1.-smoothstep(1.72,2.72,rho));
-            float strike=.26*force+.55*push+.34*f.touch.w;
+            float strike=.34*f.motion.y;
             float tide=smoothstep(-.52,.77,sin(2.*a-.28*t+.48*sin(w)+.7));
             float opacity=clamp(.29+.41*mass+.23*k+strike,0.,1.);
             if (cover>0.) {
@@ -295,12 +272,14 @@ final class AuroraGPU {
                 float3 lens=horizon(xy,unit,t,paper,dark);
                 color=mix(color,lens,1.-smoothstep(7.,10.,length(xy)/unit));
             } else if(k<.55) {
-                float2 shift=clamp(p*axes-(pixel-ctr),float2(-7.),float2(7.));
-                float2 q=pixel-ctr+shift+float2(0.,min(155.,size.y*.213));
-                color=mix(color,headland(q,t,color,dark),1.-smoothstep(.0,.55,k));
+                float2 q=pixel-ctr+float2(0.,min(155.,size.y*.213));
+                // Leave paper under the print so a moving strand cannot tint its fine edges.
+                float field=length((q-float2(0.,8.))/float2(144.,42.));
+                if (field<1.32) {
+                    float mask=(1.-smoothstep(1.,1.32,field))*(1.-smoothstep(.0,.55,k));
+                    color=mix(color,headland(q,paper,dark),mask);
+                }
             }
-            float echo=rule((ring-1.48*age)*axes.y,.82,.58)*exp2(-2.9*age);
-            color=mix(color,mid,cover*min(.55,echo*.66+push*.14));
             return float4(color,1.);
         }
         """

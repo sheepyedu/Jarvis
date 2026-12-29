@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// The dream animation cuts its disc into an 8 × 8 grid of four-point patches.
+struct OrbitBadgeSize: Equatable {
+    let logo, codex, disc, halo: CGFloat
+    static let home = Self(logo: 28, codex: 31, disc: 40, halo: 45)
+    static let dream = Self(logo: 17, codex: 21, disc: 28, halo: 33)
+}
+
 /// Coordinates are local to the chat pane. The end point is measured from the book itself,
 /// so the icons land in the right place after side bar, locale or line count changes.
 struct UpdateFlight {
@@ -8,28 +15,14 @@ struct UpdateFlight {
     let time: Double
     let progress: Double
     let count: Int
-    var motion: AuroraMotion? = nil
+    static let hitDiameter: CGFloat = 48
 
-    // Mirror the first Metal strand in Aurora.swift, including its implicit radial term,
-    // pointer lens and click displacement. Solve along a ray rather than projecting an ellipse.
-    func distanceToStrand(angle a: Double, radius r: Double) -> Double {
-        var p = SIMD2(cos(a) * r, sin(a) * r)
-        if let motion, motion.hand.z > 0.0001 || motion.age < 3 {
-            let axes = SIMD2(size.width * 0.423, size.height * 0.383)
-            let center = SIMD2(size.width * 0.5, size.height * 0.52)
-            let pixel = p * axes + center
-            let hand = (SIMD2(motion.hand.x, motion.hand.y) - center) / axes
-            let d = p - hand
-            let force = motion.hand.z * exp2(-1.45 * 1.86 * 1.86 * (d.x * d.x + d.y * d.y))
-            p += (d * 0.58 + SIMD2(d.y, -d.x) * 0.25) * force
-            p -= SIMD2(max(-1, min(1, hand.x)), max(-1, min(1, hand.y))) * (0.074 * motion.hand.z)
-            let origin = (pixel - SIMD2(motion.origin.x, motion.origin.y)) / axes
-            let wave = (hypot(origin.x, origin.y) - 1.48 * motion.age) * 4
-            p -= origin * (0.16 * exp2(-1.45 * wave * wave - 2.9 * motion.age))
-            p *= 1 - 0.059 * motion.typing
-        }
-        let rho = hypot(p.x, p.y)
-        let angle = atan2(p.y, p.x)
+    static func titleWidth(in size: CGSize) -> CGFloat {
+        min(410, max(310, size.width * 0.44))
+    }
+
+    // Mirror the first Metal strand in Aurora.swift, including its implicit radial term.
+    func distanceToStrand(angle: Double, radius rho: Double) -> Double {
         let u = angle + 0.29 * time + 0.35 * sin(0.42 * time) + 0.32 * (rho - 1)
         let v = 2 * angle - 0.39 * time
         let w = 3 * angle + 0.17 * time
@@ -46,46 +39,23 @@ struct UpdateFlight {
         let slot = (Double(i) + 0.48 + 0.048 * sin(phase)) / Double(max(1, count))
         let base = 2 * Double.pi * slot - 2.75 - time * 0.132
         let angle = base + 0.036 * sin(2 * base + 0.24 * time)
-        if motion.map({ $0.hand.z <= 0.0001 && $0.age >= 3 }) ?? true {
-            // Without lens deformation only u varies with radius. Its contribution
-            // is a contraction with derivative <= .32 * (.106 + .043). Four
-            // iterations locate the root to < 0.000003. Retain subpixel precision
-            // instead of snapping each position to the old binary-search grid.
-            let u0 = angle + 0.29 * time + 0.35 * sin(0.42 * time)
-            let fixed =
-                0.967 + 0.028 * cos(0.79 * time)
-                + 0.102 * sin(2 * angle - 0.39 * time) + 0.074 * cos(3 * angle + 0.17 * time)
-                + 0.024 * cos(5 * angle - 0.17 * time)
-            let y = max(0, min(1, (-sin(angle) - 0.65) / 0.35))
-            let limit = 1.108 - 0.098 * y * y * (3 - 2 * y)
-            let arc = 4 * angle + 0.63 * time
-            func strand(_ r: Double) -> Double {
-                let u = sin(u0 + 0.32 * (r - 1))
-                let value = fixed + 0.106 * u + 0.043 * sin(arc + u)
-                return limit - 0.09 * log1p(exp((limit - value) / 0.09))
-            }
-            var r = 1.0
-            for _ in 0..<4 { r = strand(r) }
-            return (angle, r)
+        // Only u varies with radius. Its derivative is bounded by .32 * (.106 + .043).
+        // Four iterations locate the root to within 0.000003.
+        let u0 = angle + 0.29 * time + 0.35 * sin(0.42 * time)
+        let fixed =
+            0.967 + 0.028 * cos(0.79 * time)
+            + 0.102 * sin(2 * angle - 0.39 * time) + 0.074 * cos(3 * angle + 0.17 * time)
+            + 0.024 * cos(5 * angle - 0.17 * time)
+        let y = max(0, min(1, (-sin(angle) - 0.65) / 0.35))
+        let limit = 1.108 - 0.098 * y * y * (3 - 2 * y)
+        let arc = 4 * angle + 0.63 * time
+        var r = 1.0
+        for _ in 0..<4 {
+            let u = sin(u0 + 0.32 * (r - 1))
+            let value = fixed + 0.106 * u + 0.043 * sin(arc + u)
+            r = limit - 0.09 * log1p(exp((limit - value) / 0.09))
         }
-        var lo = 0.56
-        var hi = 1.42
-        // Interpolate inside the final bracket to keep high-refresh pointer motion continuous.
-        var below = 0.0
-        var above = 0.0
-        for _ in 0..<11 {
-            let mid = (lo + hi) * 0.5
-            let value = distanceToStrand(angle: angle, radius: mid)
-            if value < 0 {
-                lo = mid
-                below = value
-            } else {
-                hi = mid
-                above = value
-            }
-        }
-        guard above > below else { return (angle, (lo + hi) * 0.5) }
-        return (angle, lo + (hi - lo) * (-below / (above - below)))
+        return (angle, r)
     }
 
     struct Point {
@@ -93,19 +63,54 @@ struct UpdateFlight {
         var scale: Double
         var alpha: Double
         var intensity: Double
+        var hitDiameter: CGFloat
+        var focusScale: CGFloat { hitDiameter / UpdateFlight.hitDiameter }
+        var hitRect: CGRect {
+            CGRect(x: center.x - hitDiameter / 2, y: center.y - hitDiameter / 2, width: hitDiameter, height: hitDiameter)
+        }
     }
 
-    func point(_ i: Int) -> Point {
-        let seed = Double(i) * 2.39996
+    private typealias Anchor = (center: CGPoint, angle: Double)
+    private func anchor(_ i: Int) -> Anchor {
         let (angle, r) = orbit(i)
-        let start = CGPoint(
-            x: max(28, min(size.width - 28, size.width * (0.5 + 0.423 * r * cos(angle)))),
-            y: max(88, min(size.height - 32, size.height * (0.52 + 0.383 * r * sin(angle)))))
+        // At the deepest troughs on a narrow pane, keep the greeting and composer clear.
+        let dx = size.width * 0.423 * r * cos(angle)
+        let dy = size.height * 0.383 * r * sin(angle)
+        let x = abs(dx) / (Self.titleWidth(in: size) / 2 + 30)
+        var fit = min(1, max(x, abs(dy) / 96))
+        if dy < 0 {
+            // Round the upper corners of the reserved area around the fixed print.
+            let y = -dy / (min(155, size.height * 0.213) + 46)
+            fit = min(fit, sqrt(hypot(x * x, y * y)))
+        }
+        guard fit > 0 else { return (.zero, angle) }
+        let center = CGPoint(
+            x: max(30, min(size.width - 30, size.width * 0.5 + dx / fit)),
+            y: max(92, min(size.height - 32, size.height * 0.52 + dy / fit)))
+        return (center, angle)
+    }
+
+    // Solve each position once per display frame, including the wrap between last and first.
+    func points() -> [Point] {
+        let anchors = (0..<count).map(anchor)
+        return anchors.indices.map { i in point(i, using: { anchors[$0] }) }
+    }
+
+    func point(_ i: Int) -> Point { point(i, using: anchor) }
+
+    private func point(_ i: Int, using position: (Int) -> Anchor) -> Point {
+        let seed = Double(i) * 2.39996
+        let (start, angle) = position(i)
+        // Reserve room for the full hover state. Only tightly spaced neighbours shrink.
+        var diameter = Self.hitDiameter
+        if count > 1 {
+            for index in [(i + count - 1) % count, (i + 1) % count] {
+                let other = position(index).center
+                diameter = min(diameter, hypot(start.x - other.x, start.y - other.y))
+            }
+        }
         let depth = 0.5 + 0.5 * cos(seed + 0.83 * sin(time * 0.44 + seed) + 0.53 * angle)
-        // Keep the original art size for typical installations. A large import library
-        // gets smaller marks instead of silently dropping connectors after the first 20.
-        let density = min(1, max(0.35, min(size.width, size.height) / (Double(max(1, count)) * 21)))
-        let scale = (0.62 + 0.38 * depth) * density
+        let scale = (0.82 + 0.18 * depth) * diameter / Self.hitDiameter
         let delay = 0.19 * (0.5 + 0.5 * sin(seed + 0.65))
         let t = min(1, max(0, (progress - delay) / 0.74))
         let eased = t * t * (3 - 2 * t)
@@ -117,7 +122,7 @@ struct UpdateFlight {
             y: y - (start.x - seat.x) * 0.13 * wave - 55 * wave)
         return Point(
             center: center, scale: scale * (1 - 0.87 * eased), alpha: min(1, (1 - t) * 8),
-            intensity: 0.5 + 0.5 * sin(1.37 * time + seed))
+            intensity: 0.5 + 0.5 * sin(1.37 * time + seed), hitDiameter: diameter)
     }
 
     static func tooltip(_ p: CGPoint, size: CGSize, width: CGFloat) -> CGPoint {
@@ -163,6 +168,7 @@ struct UpdateCloud: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .disabled(editing || dreaming)
         .allowsHitTesting(!editing && !dreaming)
         .accessibilityHidden(editing || dreaming)
         .onDisappear { stream.inspecting = false }
@@ -172,17 +178,19 @@ struct UpdateCloud: View {
     @ViewBuilder private var still: some View {
         if !editing {
             let flight = UpdateFlight(size: size, seat: seat, time: 2, progress: 0, count: items.count)
+            let points = flight.points()
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                let marker = flight.point(i)
-                let selected = hover?.id == item.id
+                let marker = points[i]
+                let selected = !dreaming && hover?.id == item.id
                 Button {
                     inspect(item.id)
                 } label: {
                     UpdateLight(
-                        id: item.id, highlighted: selected, intensity: marker.intensity, dark: scheme == .dark
+                        id: item.id, highlighted: selected, intensity: marker.intensity, dark: scheme == .dark,
+                        size: dreaming ? .dream : .home
                     )
-                    .scaleEffect(selected ? 1 : marker.scale)
-                    .frame(width: 36, height: 36).contentShape(Circle())
+                    .scaleEffect(selected ? marker.focusScale : marker.scale)
+                    .frame(width: marker.hitDiameter, height: marker.hitDiameter).contentShape(Circle())
                 }.buttonStyle(.plain)
                     .accessibilityLabel(item.name(app.english))
                     .accessibilityValue(item.summary(app.english) + "  " + item.moment(app.english))
@@ -205,26 +213,27 @@ struct UpdateLight: View {
     let highlighted: Bool
     let intensity: Double
     let dark: Bool
+    let size: OrbitBadgeSize
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         ZStack {
-            UpdateBloom(dark: dark).opacity(highlighted ? 1 : 0.55 + intensity * 0.32)
-            UpdateBadge(id: id, dark: dark).equatable()
+            UpdateBloom(dark: dark, size: size).opacity(highlighted ? 1 : 0.55 + intensity * 0.32)
+            UpdateBadge(id: id, dark: dark, size: size).equatable()
         }
         .brightness(highlighted ? (dark ? 0.10 : 0.025) : 0)
         .animation(reduced ? nil : .spring(duration: 0.25, bounce: 0.23), value: highlighted)
-        .frame(width: 36, height: 36)
-        .contentShape(Circle())
+        .frame(width: UpdateFlight.hitDiameter, height: UpdateFlight.hitDiameter)
     }
 }
 
 struct UpdateBloom: View {
     let dark: Bool
+    let size: OrbitBadgeSize
     var body: some View {
         Circle()
             .trim(from: 0.04, to: 0.80)
             .stroke(dark ? Aizuri.celadon : Aizuri.azurite, lineWidth: 1.1)
-            .frame(width: 33, height: 33)
+            .frame(width: size.halo, height: size.halo)
     }
 }
 
@@ -232,13 +241,14 @@ struct UpdateBloom: View {
 struct UpdateBadge: View, Equatable {
     let id: String
     let dark: Bool
+    let size: OrbitBadgeSize
 
     var body: some View {
         ZStack {
             Circle().fill(dark ? Aizuri.indigo : Aizuri.washi)
-                .frame(width: 28, height: 28)
+                .frame(width: size.disc, height: size.disc)
                 .overlay(Circle().strokeBorder(Aizuri.celadon, lineWidth: 0.85))
-            ConnectorLogo(id: id, size: id == "codex" ? 21 : 17)
+            ConnectorLogo(id: id, size: id == "codex" ? size.codex : size.logo)
         }
     }
 }
