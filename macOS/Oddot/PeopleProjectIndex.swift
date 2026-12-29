@@ -12,6 +12,7 @@ struct PeopleProjectIndex {
     struct Project: Identifiable {
         let id: UUID
         let title: String
+        let isPrivate: Bool
         let links: [UUID: Link]
         var count: Int { links.count }
     }
@@ -21,10 +22,12 @@ struct PeopleProjectIndex {
     let projects: [Project]
     let unlinked: [MemoryRecord]
     let suggested: [UUID]
+    let includesPrivate: Bool
 
-    init(_ records: [MemoryRecord], query: String, english: Bool) {
+    init(_ records: [MemoryRecord], query: String, english: Bool, includePrivate: Bool = false) {
+        includesPrivate = includePrivate
         // Filter every endpoint, including intermediate tasks and reverse links.
-        let hidden = Set(records.lazy.filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+        let hidden = Set(records.lazy.filter { $0.isFrozen || ($0.isPrivate && !includePrivate) }.map(\.id))
         var seen = Set<UUID>()
         let library = records.filter { !hidden.contains($0.id) && seen.insert($0.id).inserted }
         self.library = library
@@ -58,7 +61,7 @@ struct PeopleProjectIndex {
                 }
             }
             for id in links.keys where !linked.insert(id).inserted { shared.insert(id) }
-            projects.append(Project(id: row.id, title: titles[row.id] ?? row.title, links: links))
+            projects.append(Project(id: row.id, title: titles[row.id] ?? row.title, isPrivate: row.isPrivate, links: links))
         }
         self.unlinked = people.filter { !linked.contains($0.id) }
         projects.sort {

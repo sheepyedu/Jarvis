@@ -158,6 +158,10 @@ enum TopicChecks {
         precondition(followup.state == 1 && followup.links == [life.id] && followup.isPrivate)
         let journal = TopicActions.draft(.life)
         precondition(journal.isPrivate && journal.occurred != nil)
+        let person = MemoryRecord(title: "联络人", body: "", category: .people, isPrivate: true)
+        let noteDraft = TopicActions.draft(.knowledge, linkedTo: person)
+        precondition(noteDraft.isPrivate && noteDraft.links == [person.id])
+        precondition(!TopicActions.draft(.knowledge).isPrivate)
         var active = task
         active.state = 2
         active.fields = ["1": "林一", "3": "周六午后", "4": "等场地方回复"]
@@ -197,16 +201,20 @@ enum TopicChecks {
         let sections: [MemoryCategory] = [.projects, .tasks, .knowledge, .life]
         for type in sections { app.toggleShortcut(.topic(type)) }
         func capture<V: View>(_ page: V, _ name: String, dark: Bool) async throws {
+            // The 624-point editor sheet needs both 20-point margins. Keep the compact board target.
+            let size = page is MemoryEditor ? NSSize(width: frame.width, height: 624 + 40) : frame.size
+            window.contentView = nil
+            window.setContentSize(size)
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             let view = NSHostingView(
                 rootView:
                     page.frame(maxWidth: .infinity, maxHeight: .infinity).padding(20).background(DeskBackground())
                     .environment(\.locale, app.locale).environmentObject(app).environmentObject(store))
-            view.frame = frame
+            view.frame = NSRect(origin: .zero, size: size)
             window.contentView = view
             try await Task.sleep(for: .milliseconds(220))
             view.layoutSubtreeIfNeeded()
-            precondition(view.bounds.size == size)
+            precondition(view.bounds.size == size, "\(name) rendered at \(view.bounds.size), expected \(size)")
             let rep = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,

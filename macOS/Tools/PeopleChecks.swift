@@ -119,6 +119,12 @@ func checkPeopleProjects() {
     precondition(index.projects.count == 4 && index.people.count == 3)
     precondition(!index.library.contains { $0.title == "Hidden" })
     precondition(index.unlinked.map(\.id) == [outside.id] && index.comparison([]).members == index.unlinked)
+    let local = PeopleProjectIndex(library, query: "", english: false, includePrivate: true)
+    let expanded = local.comparison([a.id, b.id, c.id, privateProject.id])
+    precondition(local.includesPrivate && expanded.projects.last?.isPrivate == true)
+    precondition(expanded.membership[privatePerson.id] == [0])
+    precondition(expanded.membership[outside.id] == [2, 3]) // Private task and project, never the frozen task.
+    precondition(!local.library.contains { $0.isFrozen } && index.comparison(nil).members.allSatisfy { !$0.isPrivate })
     precondition(index.comparison([empty.id]).members.isEmpty)
     let selection = [a.id, b.id, c.id, a.id, privateProject.id, UUID()]
     let comparison = index.comparison(selection)

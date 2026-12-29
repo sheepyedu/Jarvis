@@ -115,7 +115,7 @@ New imports from authorized sources trigger a check. WeChat snapshots and export
 
 ### People and projects
 
-In **Memory → People**, find someone on the network map or browse by project. A person counts as a project member if they link directly to the project or share a task with it. Private and frozen memories are excluded from project comparisons.
+In **Memory → People**, find someone on the network map or browse by project. A person counts as a project member if they link directly to the project or share a task with it. Private memories are hidden by default. Choose **Include private memories** to see links through private people, tasks and projects on this Mac. The setting turns off when you leave the project view. Frozen memories always stay hidden.
 
 Select two or three projects and click an overlap on the Venn diagram to see who works on them together. Each person counts once. With A, B and C selected, the AB region includes people in A and B who are outside C. With more projects, expand any combination to see its members. Click a person to open their profile on the right.
 

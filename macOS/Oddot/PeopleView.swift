@@ -90,6 +90,7 @@ struct PeopleView: View {
     private enum Presentation { case network, list, projects }
     @State private var group: PeopleGroup = .friends
     @State private var presentation: Presentation = .network
+    @State private var includePrivate = false
     @State private var selected: UUID?
     @State private var editing: MemoryRecord?
     @State private var detail: MemoryRecord?
@@ -134,6 +135,7 @@ struct PeopleView: View {
                 get: { presentation },
                 set: { next in
                     if next == .projects || presentation == .projects { selected = nil }
+                    if next != .projects { includePrivate = false }
                     presentation = next
                 }
             )) {
@@ -144,7 +146,17 @@ struct PeopleView: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             .accessibilityIdentifier("people.presentation")
             if presentation == .projects {
-                Text(app.t("全部分组", "All groups")).font(.callout).foregroundStyle(Aizuri.secondary)
+                if !preview {
+                    Toggle(isOn: Binding(get: { includePrivate }, set: { value in
+                        selected = nil
+                        includePrivate = value
+                    })) {
+                        Label(app.t("包含私密记忆", "Include private memories"), systemImage: "lock.fill")
+                    }
+                    .toggleStyle(.checkbox).fixedSize()
+                    .help(app.t("仅在本机查看。离开项目视图后自动关闭。", "Local to this view. Turns off when you leave Projects."))
+                    .accessibilityIdentifier("people.projects.private")
+                }
             } else {
                 let picker = Picker(app.t("人物分组", "People group"), selection: $group) {
                     ForEach(PeopleGroup.allCases) { value in
@@ -249,7 +261,10 @@ struct PeopleView: View {
                   refresh[id] == result.request else { return }
             values.merge(result.counts) { _, fresh in fresh }
         }
-        let projects = presentation == .projects ? PeopleProjectIndex(records, query: query, english: app.english) : nil
+        let visible = !managedVisibility || (app.section == .memory && app.memoryCategory == .people)
+        let showPrivate = includePrivate && !preview && visible
+        let projects = presentation == .projects
+            ? PeopleProjectIndex(records, query: query, english: app.english, includePrivate: showPrivate) : nil
         let matches = projects == nil ? matchesByGroup : [:]
         let matchingPeople = projects?.people ?? matches[group] ?? []
         let people = projects?.people ?? sortedPeople(matchingPeople, counts: counts, sample: preview)
@@ -274,7 +289,7 @@ struct PeopleView: View {
                         VStack(spacing: 10) {
                             if let projects {
                                 PeopleProjectView(index: projects, query: query, selected: focused?.id, select: { selected = $0 })
-                                    .id(preview)
+                                    .id(preview ? 0 : showPrivate ? 2 : 1)
                             } else if presentation == .network {
                                 PeopleMap(
                                     rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview, managedVisibility: managedVisibility
@@ -290,7 +305,7 @@ struct PeopleView: View {
                                 value in
                                 detail = value
                             } add: {
-                                editing = MemoryRecord(title: "", body: "", category: .knowledge, links: [focused.id])
+                                editing = TopicActions.draft(.knowledge, linkedTo: focused)
                             }
                             .frame(width: pane, height: proxy.size.height)
                             .id(focused.id)
@@ -309,7 +324,11 @@ struct PeopleView: View {
             if old != nil, current == nil, old == selected { selected = nil }
         }
         .onChange(of: query) { _, _ in selected = nil }
-        .onChange(of: preview) { _, _ in selected = nil }
+        .onChange(of: preview) { _, _ in selected = nil; includePrivate = false }
+        .onChange(of: visible) { _, shown in
+            if !shown && includePrivate { selected = nil; includePrivate = false }
+        }
+        .onDisappear { includePrivate = false }
         .animation(reduce ? nil : .smooth(duration: 0.25), value: presentation)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
         .animation(reduce ? nil : .smooth(duration: 0.26), value: selected != nil)

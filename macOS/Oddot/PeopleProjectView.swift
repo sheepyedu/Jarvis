@@ -91,7 +91,7 @@ struct PeopleProjectView: View {
                 LazyVStack(spacing: 4) {
                     ForEach(shown) { project in
                         let checked = chosen.contains(project.id)
-                        projectButton(project.title, count: project.count, chosen: checked) {
+                        projectButton(project.title, count: project.count, chosen: checked, isPrivate: project.isPrivate) {
                             selection = checked ? ids.filter { $0 != project.id } : ids + [project.id]
                         }
                         .accessibilityIdentifier("people.projects.project.\(project.id)")
@@ -106,20 +106,22 @@ struct PeopleProjectView: View {
             projectButton(app.t("未关联项目", "Unlinked"), count: index.unlinked.count, chosen: ids.isEmpty) {
                 selection = []
             }
-            Text(app.t("可多选。统计所有分组中直接关联项目或通过任务关联的人物，排除私密记忆。",
-                       "Select one or more projects. Includes all groups linked directly or via tasks. Private memories are excluded."))
+            Text(index.includesPrivate
+                 ? app.t("已包含私密记忆，仅在本机显示。离开项目视图后自动隐藏。", "Includes private memories on this Mac. They hide when you leave this view.")
+                 : app.t("可多选。统计直接或通过任务关联的成员。私密记忆默认隐藏。", "Select projects to compare direct and task links. Private memories are hidden by default."))
                 .font(.caption).foregroundStyle(Aizuri.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(12).modifier(MemoryPanel(radius: Aizuri.paneRadius))
     }
 
-    private func projectButton(_ title: String, count: Int, chosen: Bool, action: @escaping () -> Void) -> some View {
+    private func projectButton(_ title: String, count: Int, chosen: Bool, isPrivate: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: chosen ? "checkmark.square.fill" : "square")
                     .foregroundStyle(chosen ? Aizuri.accent : Aizuri.caption)
                 Text(title).fontWeight(chosen ? .semibold : .regular)
                     .multilineTextAlignment(.leading).lineLimit(2).truncationMode(.middle)
+                if isPrivate { Image(systemName: "lock.fill").font(.caption).foregroundStyle(Aizuri.secondary) }
                 Spacer(minLength: 2)
                 Text(String(count)).monospacedDigit().foregroundStyle(Aizuri.secondary).fixedSize()
             }
@@ -128,7 +130,8 @@ struct PeopleProjectView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(title)
-        .accessibilityLabel(title).accessibilityValue(app.t("\(count) 人", count == 1 ? "1 member" : "\(count) members"))
+        .accessibilityLabel((isPrivate ? app.t("私密 · ", "Private · ") : "") + title)
+        .accessibilityValue(app.t("\(count) 人", count == 1 ? "1 member" : "\(count) members"))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
@@ -329,13 +332,14 @@ private struct PeopleProjectMembers: View {
                             }.font(.caption).foregroundStyle(Aizuri.secondary)
                         }.lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Aizuri.caption)
+                        Image(systemName: person.isPrivate ? "lock.fill" : "chevron.right").font(.caption).foregroundStyle(Aizuri.caption)
                     }
                     .padding(10).contentShape(Rectangle()).modifier(MemoryPanel(selected: chosen))
                 }
                 .buttonStyle(.plain)
                 .help(evidence.isEmpty ? person.title : person.title + "\n" + evidence)
-                .accessibilityLabel(person.title).accessibilityValue(evidence.isEmpty ? subtitle : evidence)
+                .accessibilityLabel((person.isPrivate ? app.t("私密 · ", "Private · ") : "") + person.title)
+                .accessibilityValue(evidence.isEmpty ? subtitle : evidence)
                 .accessibilityHint(chosen ? app.t("收起详情", "Close details") : app.t("查看人物详情", "Show profile"))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .accessibilityIdentifier("people.projects.member.\(person.id)")

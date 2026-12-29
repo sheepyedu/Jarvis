@@ -43,7 +43,7 @@ struct TopicActions {
     static func draft(_ type: MemoryCategory, state: Int? = nil, linkedTo origin: MemoryRecord? = nil) -> MemoryRecord
     {
         MemoryRecord(
-            title: "", body: "", category: type, isPrivate: origin?.isPrivate == true,
+            title: "", body: "", category: type, isPrivate: type == .life || origin?.isPrivate == true,
             state: state ?? (type == .tasks ? 1 : 0), links: origin.map { [$0.id] } ?? [],
             occurred: type == .life ? Date() : nil)
     }
