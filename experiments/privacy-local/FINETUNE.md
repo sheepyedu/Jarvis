@@ -6,7 +6,7 @@
 
 ## Goal
 
-A number can be an account or an ordinary reference. After reviewing uncertain messages, a user could explicitly train a personal classifier to prioritize the next review queue. Nano would supply features. Nano, Large, their classification layers, strong rules and all 768 existing deltas would stay fixed. Disabling or removing the personal model would restore the original path.
+A number can be an account or an ordinary reference. Users could train a personal classifier on previously uncertain messages they have labeled and approved for training. Once enabled, it would make the first assessment of new messages flagged for review. Nano would supply features. Nano, Large, their classification layers, strong rules and all 768 existing deltas would stay fixed. Disabling or removing the personal model would restore the original path.
 
 ## Training eligibility
 
@@ -24,7 +24,7 @@ The first version would classify **whole messages**. A positive label means at l
 1. Reuse the pinned tokenizer and Nano with 256-token windows and 64-token overlap. Exclude special tokens, count each overlapping position once and mean-pool valid vectors from the target message into 384 features. Stop training on empty inputs or invalid features.
 2. Initialize fresh weights for a `384 → 32 → 1` classifier with a tanh hidden layer and a single privacy score. Including biases, this is 12,353 parameters or 49,412 bytes in float32, before metadata and runtime overhead. Keep these weights separate throughout.
 3. Set a reproducible seed. Deduplicate and keep near duplicates together before splitting by conversation or time. Train with class-weighted binary cross-entropy and stop early based on validation performance. Keep the previous version if samples are scarce, only one class is present or independent validation is impossible.
-4. Initially score in parallel locally to measure potential improvements in review order. Leave uncertain items for people. The personal classifier must never override a strong rule, authorize release or send a message.
+4. Validate locally and set separate thresholds for private and non-private recommendations on held-out data. Once validated and enabled by the user, the classifier would assess every review item first. Scores meeting either threshold yield the corresponding recommendation. Scores between the thresholds, an unavailable model or an inference error route the item to a person. Recommendations cannot become training labels on their own, override strong rules, authorize release or send messages.
 
 ## Proposed API
 

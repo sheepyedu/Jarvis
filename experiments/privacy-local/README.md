@@ -13,13 +13,20 @@ flowchart TD
     B -->|Possible span or risk signal| D["Local rules check format and context"]
     D -->|Strong match| E(["Private"])
     D -->|No strong match| F(["Needs review"])
-    F --> G["Read the original and optional context"]
-    G --> H["Label the row<br/>Update queue and counts"]
+    F -->|First when enabled| M["Personal classifier<br/>Proposed"]
+    M -->|Confident| J["Suggest private<br/>or non-private"]
+    F -->|Current version or no model| G["Human review<br/>Optional context"]
+    M -->|Unsure or error| G
+    G --> H["Label an uncertain row<br/>Update queue and counts"]
+    H -.->|Train with consent| M
     G --> I["Correct a span<br/>Adjust this session"]
     style C fill:#edf2f7,stroke:#64748b,color:#1e293b
     style E fill:#ffe4e6,stroke:#be123c,color:#881337
     style F fill:#fef3c7,stroke:#b45309,color:#78350f
+    style M fill:#eef2ff,stroke:#4338ca,color:#312e81,stroke-width:2px,stroke-dasharray:6 4
 ```
+
+**The dashed box shows the [proposed independent classifier](FINETUNE.md).** Training would use previously uncertain rows that the user labels private or non-private and explicitly approves for training. Deferred rows stay out. Once enabled, the classifier would assess new review items first and pass uncertain cases or errors to a person. Its suggestions cannot authorize release. The current version sends all review items directly to a person.
 
 For example, `102039485` alone could be a reference number and goes to review by default. With the prefix `QQ号：`, an account rule can confirm the digits. The diagram shows the review path. You can also correct other results. **A negative label, a masked preview or a result of “no evidence” cannot establish that a message is safe to send.**
 
