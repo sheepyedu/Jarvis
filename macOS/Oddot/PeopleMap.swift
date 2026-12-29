@@ -341,7 +341,7 @@ struct PeopleMap: View {
         .accessibilityValue(details)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .contextMenu {
-            if !preview {
+            if !preview && !app.memoryReadOnly {
                 Button { editingPerson = row } label: {
                     Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
                 }

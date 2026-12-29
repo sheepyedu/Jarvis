@@ -6,6 +6,7 @@ import SwiftUI
 /// Compare the fast bounding-box rejection against the previous circular hit test, including
 /// the exit allowance and preference for the preceding contact where hover zones overlap.
 func checkPeopleLayout() {
+    checkPeopleProjects()
     var person = MemoryRecord(title: "Dana", body: "", category: .people, source: "Manual")
     precondition(!person.usesWeChatFrequency)
     person.evidenceTrail = ["wechat#" + String(repeating: "b", count: 24)]
@@ -83,6 +84,89 @@ func checkPeopleLayout() {
     checkFlow()
     checkSpokeMotion()
     print("People map passed \(layouts) layouts and \(points) hover checks")
+}
+
+/// Only fictional records. A contact can be in several projects, but can have
+/// only one exact signature for any particular selection.
+func checkPeopleProjects() {
+    for english in [false, true] {
+        let index = PeopleProjectIndex(MemoryPreview.records(english), query: "", english: english)
+        let comparison = index.comparison(nil)
+        precondition(comparison.projects.map(\.count) == [5, 2])
+        precondition(comparison.members.count == 6 && index.unlinked.count == 2)
+        precondition(comparison.regions[[0]]?.count == 4 && comparison.regions[[1]]?.count == 1)
+        precondition(comparison.regions[[0, 1]]?.map(\.circle) == [.family])
+    }
+
+    var a = MemoryRecord(title: "Twin", body: "", category: .projects)
+    var b = MemoryRecord(title: "Twin", body: "", category: .projects)
+    let c = MemoryRecord(title: "Cloud", body: "", category: .projects)
+    let empty = MemoryRecord(title: "Empty", body: "Dana", category: .projects, fields: ["1": "Dana"])
+    var dana = MemoryRecord(title: "Dana", body: "", category: .people, formerNames: ["Old name"])
+    let other = MemoryRecord(title: "Dana", body: "", category: .people, links: [a.id])
+    let task = MemoryRecord(title: "Review", body: "", category: .tasks, links: [c.id, c.id])
+    dana.links = [a.id, a.id, task.id, dana.id, UUID()]
+    a.links = [task.id, dana.id, b.id]
+    b.links = [task.id, task.id]
+    let outside = MemoryRecord(title: "Unlinked", body: "", category: .people, links: [dana.id])
+    let privatePerson = MemoryRecord(title: "Hidden", body: "", category: .people, isPrivate: true, links: [a.id])
+    let privateProject = MemoryRecord(title: "Hidden", body: "", category: .projects, isPrivate: true, links: [outside.id])
+    let privateTask = MemoryRecord(title: "Hidden", body: "", category: .tasks, isPrivate: true, links: [outside.id, c.id])
+    let frozen = MemoryRecord(title: "Hidden", body: "", category: .tasks, links: [outside.id, b.id], frozenAt: Date())
+    let note = MemoryRecord(title: "Note", body: "", category: .knowledge, links: [outside.id, c.id])
+    let library = [a, b, c, empty, dana, other, task, outside, privatePerson, privateProject, privateTask, frozen, note, dana]
+    let index = PeopleProjectIndex(library, query: "", english: true)
+    precondition(index.projects.count == 4 && index.people.count == 3)
+    precondition(!index.library.contains { $0.title == "Hidden" })
+    precondition(index.unlinked.map(\.id) == [outside.id] && index.comparison([]).members == index.unlinked)
+    precondition(index.comparison([empty.id]).members.isEmpty)
+    let selection = [a.id, b.id, c.id, a.id, privateProject.id, UUID()]
+    let comparison = index.comparison(selection)
+    precondition(comparison.projects.map(\.id) == [a.id, b.id, c.id])
+    precondition(Set(comparison.projects.map(\.title)).count == 3)
+    precondition(comparison.projects[0].links[dana.id] == .direct)
+    precondition(comparison.projects[1].links[dana.id] == .task(task.title))
+    precondition(comparison.projects[2].links[dana.id] == .task(task.title))
+    precondition(comparison.regions[[0, 1, 2]] == [dana] && comparison.regions[[0]] == [other])
+    precondition(comparison.regions[[0, 1]] == nil)
+    precondition(index.comparison([b.id, a.id]).regions[[0, 1]] == [dana])
+    let search = PeopleProjectIndex(library, query: " old NAME ", english: true)
+    precondition(search.comparison(selection).regions[[0, 1, 2]] == [dana])
+    precondition(search.people == [dana] && search.unlinked.isEmpty)
+    precondition(PeopleProjectIndex(library, query: "Hidden", english: true).people.isEmpty)
+    precondition(PeopleProjectIndex([], query: "", english: false).comparison(nil).members.isEmpty)
+
+    // Include more than a machine word of projects. Enumerate every subset
+    // of the first four and make the final project a common member of each key.
+    let many = (0..<80).map { MemoryRecord(title: "Set \($0)", body: "", category: .projects) }
+    let people = (0..<16).map { mask in
+        let indices = (0..<4).filter { mask & (1 << $0) != 0 } + [79]
+        return MemoryRecord(title: "Person \(mask)", body: "", category: .people, links: indices.map { many[$0].id })
+    }
+    let groups = PeopleProjectIndex(many + people, query: "", english: true).comparison(many.map(\.id))
+    precondition(groups.orderedRegions.count == people.count && groups.members.count == people.count)
+    for (mask, person) in people.enumerated() {
+        let key = (0..<4).filter { mask & (1 << $0) != 0 } + [79]
+        precondition(groups.regions[key] == [person])
+    }
+
+    for count in [2, 3] {
+        for width: CGFloat in [220, 231, 257.5, 278] {
+            let layout = PeopleProjectLayout(count: count, width: width)
+            precondition(Set(layout.regions.map(\.id)).count == (1 << count) - 1)
+            for region in layout.regions {
+                precondition(layout.region(at: region.point) == region.id && region.path.contains(region.point))
+                // Entire circular button must stay inside its labeled region.
+                for step in 0..<36 {
+                    let angle = CGFloat(step) * .pi / 18
+                    let point = CGPoint(x: region.point.x + 19 * cos(angle), y: region.point.y + 19 * sin(angle))
+                    precondition(layout.region(at: point) == region.id)
+                    precondition(region.path.contains(point))
+                }
+            }
+        }
+    }
+    print("People projects passed explicit links, privacy, search, 80 sets and 1,440 region checks")
 }
 
 private func originalHit(_ layout: ContactLayout, _ point: CGPoint, _ previous: ContactLayout.Target?)

@@ -87,8 +87,9 @@ struct PeopleView: View {
         }
         return requests
     }
+    private enum Presentation { case network, list, projects }
     @State private var group: PeopleGroup = .friends
-    @State private var graph = true
+    @State private var presentation: Presentation = .network
     @State private var selected: UUID?
     @State private var editing: MemoryRecord?
     @State private var detail: MemoryRecord?
@@ -113,20 +114,58 @@ struct PeopleView: View {
             return $0.row.id.uuidString < $1.row.id.uuidString
         }.map(\.row)
     }
-    private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
-        return HStack(spacing: 10) {
-            Picker(app.t("人物分组", "People group"), selection: $group) {
-                ForEach(PeopleGroup.allCases) { value in
-                    Text("\(value.name(app.english))  \(matches[value]?.count ?? 0)")
-                        .monospacedDigit().tag(value)
+    private func toolbar(_ matches: [PeopleGroup: [MemoryRecord]]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                selectors(matches)
+                Spacer(minLength: 2)
+                actions
+            }
+            VStack(spacing: 6) {
+                selectors(matches)
+                actions
+            }
+        }.padding(.horizontal, 2)
+    }
+
+    private func selectors(_ matches: [PeopleGroup: [MemoryRecord]]) -> some View {
+        HStack(spacing: 10) {
+            Picker(app.t("人物视图", "People view"), selection: Binding(
+                get: { presentation },
+                set: { next in
+                    if next == .projects || presentation == .projects { selected = nil }
+                    presentation = next
                 }
+            )) {
+                Text(app.t("关系图", "Network")).tag(Presentation.network)
+                Text(app.t("列表", "List")).tag(Presentation.list)
+                Text(app.t("项目", "Projects")).tag(Presentation.projects)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .accessibilityIdentifier("people.group")
-            if !preview, standaloneSearch == nil {
+            .accessibilityIdentifier("people.presentation")
+            if presentation == .projects {
+                Text(app.t("全部分组", "All groups")).font(.callout).foregroundStyle(Aizuri.secondary)
+            } else {
+                let picker = Picker(app.t("人物分组", "People group"), selection: $group) {
+                    ForEach(PeopleGroup.allCases) { value in
+                        Text("\(value.name(app.english))  \(matches[value]?.count ?? 0)")
+                            .monospacedDigit().tag(value)
+                    }
+                }.labelsHidden().accessibilityIdentifier("people.group")
+                ViewThatFits(in: .horizontal) {
+                    picker.pickerStyle(.segmented).fixedSize()
+                    picker.pickerStyle(.menu)
+                }
+            }
+            if presentation == .network, !preview, standaloneSearch == nil {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
                     .font(.callout).foregroundStyle(Aizuri.secondary).lineLimit(1)
             }
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
             if preview {
                 if librarySample {
                     Text(app.t("示例", "Sample")).font(.caption).foregroundStyle(Aizuri.secondary)
@@ -134,19 +173,10 @@ struct PeopleView: View {
                     sample
                 }
             }
-            Spacer(minLength: 2)
             if let standaloneSearch {
                 MemorySearch(text: standaloneSearch, hint: app.t("搜索人物", "Search people"))
-                    .frame(minWidth: 135, idealWidth: 210, maxWidth: 250)
+                    .frame(minWidth: 135, idealWidth: 150, maxWidth: 250)
             }
-            Button {
-                graph.toggle()
-            } label: {
-                Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 26, height: 28)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(Aizuri.secondary)
-                .help(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
-                .accessibilityLabel(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
             if !librarySample {
                 Menu {
                     Button {
@@ -177,7 +207,7 @@ struct PeopleView: View {
                     .help(app.t("添加人物或导入联系人", "Add or import people"))
                     .accessibilityLabel(app.t("添加人物或导入联系人", "Add or import people"))
             }
-        }.padding(.horizontal, 2)
+        }
     }
 
     private var sample: some View {
@@ -219,28 +249,33 @@ struct PeopleView: View {
                   refresh[id] == result.request else { return }
             values.merge(result.counts) { _, fresh in fresh }
         }
-        let matches = matchesByGroup
-        let matchingPeople=matches[group] ?? []
-        let people=sortedPeople(matchingPeople,counts:counts,sample:preview)
+        let projects = presentation == .projects ? PeopleProjectIndex(records, query: query, english: app.english) : nil
+        let matches = projects == nil ? matchesByGroup : [:]
+        let matchingPeople = projects?.people ?? matches[group] ?? []
+        let people = projects?.people ?? sortedPeople(matchingPeople, counts: counts, sample: preview)
         let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
             toolbar(matches)
-            if people.isEmpty && !query.isEmpty {
+            if projects == nil && people.isEmpty && !query.isEmpty {
                 ContentUnavailableView {
                     Label(app.t("没有找到匹配的人物", "No matching people"), systemImage: "magnifyingglass")
                 } description: {
                     Text(app.t("请换个关键词，或清除搜索。", "Try a different name or clear the search."))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if people.isEmpty {
+            } else if projects == nil && people.isEmpty {
                 empty
             } else {
                 GeometryReader { proxy in
-                    let pane = min(304, max(228, proxy.size.width * 0.305))
-                    let reserved = focused == nil ? 0 : pane + 14
+                    let cover = projects != nil && proxy.size.width < 516 && focused != nil
+                    let pane = cover ? proxy.size.width : min(304, max(228, proxy.size.width * 0.305))
+                    let reserved = focused == nil || cover ? 0 : pane + 14
                     ZStack(alignment: .topTrailing) {
                         VStack(spacing: 10) {
-                            if graph {
+                            if let projects {
+                                PeopleProjectView(index: projects, query: query, selected: focused?.id, select: { selected = $0 })
+                                    .id(preview)
+                            } else if presentation == .network {
                                 PeopleMap(
                                     rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview, managedVisibility: managedVisibility
                                 ).id(group)
@@ -249,8 +284,9 @@ struct PeopleView: View {
                             }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             .modifier(PeopleRegion(inset: reserved))
+                            .accessibilityHidden(cover).allowsHitTesting(!cover).opacity(cover ? 0 : 1)
                         if let focused {
-                            PeopleProfile(item: focused, all: records, preview: preview, close: { selected = nil }) {
+                            PeopleProfile(item: focused, all: projects?.library ?? records, preview: preview, close: { selected = nil }) {
                                 value in
                                 detail = value
                             } add: {
@@ -269,17 +305,18 @@ struct PeopleView: View {
         .onChange(of: group) { _, _ in
             if !matchingPeople.contains(where: { $0.id == selected }) { selected = nil }
         }
-        .onChange(of: selected == nil ? [] : store.records.map { $0.circle }) { _, _ in
-            if let id = selected, !matchingPeople.contains(where: { $0.id == id }) { selected = nil }
+        .onChange(of: focused?.id) { old, current in
+            if old != nil, current == nil, old == selected { selected = nil }
         }
         .onChange(of: query) { _, _ in selected = nil }
         .onChange(of: preview) { _, _ in selected = nil }
-        .animation(reduce ? nil : .smooth(duration: 0.25), value: graph)
+        .animation(reduce ? nil : .smooth(duration: 0.25), value: presentation)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
         .animation(reduce ? nil : .smooth(duration: 0.26), value: selected != nil)
         .sheet(item: $editing) { draft in
             MemoryEditor(initial: draft, forcePeople: draft.category == .people) { saved in
                 if saved.category == .people {
+                    if presentation == .projects { presentation = .list }
                     group = saved.circle
                     selected = saved.id
                     resetSearch()
@@ -289,7 +326,8 @@ struct PeopleView: View {
         .sheet(
             item: $detail,
             onDismiss: {
-                if let selected, let person = records.first(where: { $0.id == selected }), person.circle != group {
+                if presentation != .projects, let selected,
+                   let person = records.first(where: { $0.id == selected }), person.circle != group {
                     group = person.circle
                 }
             }
@@ -398,6 +436,7 @@ private struct PeopleProfile: View {
                                     .background(Aizuri.well, in: Circle())
                             }
                             .buttonStyle(.plain).help(app.t("收起详情", "Close details"))
+                            .accessibilityLabel(app.t("收起详情", "Close details"))
                         }
                     Text(item.personName).font(.system(size: 19, weight: .semibold)).multilineTextAlignment(.center)
                     if !item.personSubtitle.isEmpty && item.personSubtitle != item.fields["0"] {
@@ -440,7 +479,7 @@ private struct PeopleProfile: View {
                         Spacer()
                         if !preview {
                             Button(action: add) { Image(systemName: "plus").frame(width: 22, height: 22) }
-                                .buttonStyle(.plain).foregroundStyle(app.accent).help(
+                                .buttonStyle(.plain).foregroundStyle(app.accent).disabled(app.memoryReadOnly).help(
                                     app.t("关联新记忆", "Add linked memory"))
                         }
                     }.padding(.top, 9)

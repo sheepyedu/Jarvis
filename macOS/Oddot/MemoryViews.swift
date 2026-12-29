@@ -882,9 +882,8 @@ private struct CategoryTile: View {
                         Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
                             .monospacedDigit().foregroundStyle(Aizuri.secondary)
                     }
-                    Spacer(minLength: 0)
-                }.padding(.horizontal, 8).padding(.top, 9).padding(.bottom, 1)
-                    .frame(maxWidth: .infinity)
+                }.padding(.horizontal, english ? 5 : 8).padding(.top, 9).padding(.bottom, 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(shape)
             }
             .buttonStyle(.plain)
