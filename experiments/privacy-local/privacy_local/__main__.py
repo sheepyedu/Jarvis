@@ -77,7 +77,10 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send(200, b"{}")
                 self.server.shutdown()
                 return
-            response = self.server.engine.call(request)
+            if self.server.memory is None:
+                response = self.server.engine.call(request)
+            else:
+                response = self.server.memory.call(self.server.engine, request)
             data = json.dumps(response, allow_nan=False, separators=(",", ":")).encode()
         except InputError as e:
             return self.send(400, json.dumps({"error": str(e)}).encode())
@@ -94,18 +97,42 @@ class LocalServer(ThreadingHTTPServer):
     def handle_error(self, *args):
         pass  # no request content or tracebacks
 
-    def __init__(self, engine):
+    def __init__(self, engine, memory=None):
         super().__init__(("127.0.0.1", 0), LocalHandler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.secret = secrets.token_urlsafe(32)
         self.engine = engine
+        self.memory = memory
+
+    def service_actions(self):
+        super().service_actions()
+        if self.memory is not None:
+            self.memory.expire()
+
+    def server_close(self):
+        if getattr(self, "memory", None) is not None:
+            self.memory.close()
+        super().server_close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--models", type=Path, default=DEFAULT_MODELS)
+    parser.add_argument(
+        "--review-memory", action="store_true",
+        help="Enable exact-match review hints and optional macOS Keychain storage",
+    )
     args = parser.parse_args()
+    memory = None
+    if args.review_memory:
+        try:
+            from .review_memory import ReviewMemory
+            from .review_store import ReviewStore
+
+            memory = ReviewMemory(ReviewStore.local())
+        except (ImportError, OSError):
+            parser.exit(1, "Review memory requires macOS and requirements-memory.txt.\n")
     print("Loading two local models ...", flush=True)
     try:
         engine = Engine(args.models)
@@ -116,7 +143,7 @@ def main():
         )
 
     try:
-        with LocalServer(engine) as server:
+        with LocalServer(engine, memory) as server:
             url = "http://" + server.host + "/#" + server.secret
             print("Press Ctrl+C to stop.", flush=True)
             if args.no_browser:

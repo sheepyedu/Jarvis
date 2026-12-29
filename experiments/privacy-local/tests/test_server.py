@@ -56,6 +56,13 @@ class LoopbackTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertNotIn(text.encode(), body)
 
+    def test_memory_is_opt_in(self):
+        status, body = self.post({"action": "info"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("reviewMemory", json.loads(body))
+        status, _ = self.post({"action": "review-open"})
+        self.assertEqual(status, 400)
+
     def test_reject_oversized_request(self):
         # The server can respond before a large upload finishes.
         status, _ = self.post({}, {"Content-Length": "800001"})

@@ -1,0 +1,4 @@
+# Optional macOS review memory. The normal detector uses requirements.txt.
+-r requirements.txt
+cryptography==51.0.1
+pyobjc-framework-Security==13.1 ; sys_platform == "darwin"

@@ -130,22 +130,113 @@
     $('benchResult').hidden = true;
     status('');
   }
-  // Keep review state in the dialog. Only the single-text editor can call learn.
+  // Row marks are local to this dialog. Exact clip hints are a separate opt-in.
   let reviewRows = [],
     selected = null;
   const markHistory = [];
   const marks = { private: '是隐私', ordinary: '不是隐私', defer: '暂缓' };
   const pendingReview = (row) => row.mark === 'defer' || (!row.mark && row.decision === 'review');
 
+  let batch = null,
+    expiry = null,
+    saving = false;
+  const memoryEnabled = () => !$('memoryNotice').hidden;
+  const clipChoice = $('clipChoice');
+  const clipButtons = ['clipPrivate', 'clipOrdinary', 'clipForget', 'clipSave', 'clipChoice'];
+  function describe(hint) {
+    if (!hint.label) return '尚未标注片段';
+    return (hint.scope === 'saved' ? '长期' : '本批') + ' · ' + marks[hint.label];
+  }
+  function showHint() {
+    const hint = selected?.hints[clipChoice.selectedIndex];
+    $('clipPanel').hidden = !hint;
+    $('clipSave').checked = false;
+    $('clipHint').className = '';
+    $('clipHint').textContent = '';
+    if (!hint) return;
+    const n = reviewRows.filter((r) => r.hints.some((x) => x.token === hint.token)).length;
+    $('clipHint').textContent = describe(hint) + ' · 本批共 ' + n + ' 行包含这个片段';
+    for (const id of clipButtons) $(id).disabled = saving;
+    $('clipForget').hidden = !hint.label;
+    if (hint.scope === 'saved') {
+      $('clipSave').checked = true;
+      $('clipSave').disabled = true;
+    }
+  }
+  clipChoice.onchange = showHint;
+  function retireHints(message) {
+    for (const row of reviewRows) row.hints = [];
+    endMemory();
+    selectRow(selected);
+    renderRows();
+    status(message, true);
+  }
+  function scheduleExpiry() {
+    clearTimeout(expiry);
+    expiry = setTimeout(
+      () => {
+        if (batch) retireHints('片段记忆已超时。重新评测可加载长期标注。');
+      },
+      15 * 60 * 1000,
+    );
+  }
+  async function markClip(label) {
+    const hint = selected?.hints[clipChoice.selectedIndex];
+    if (!hint || !batch || saving) return;
+    const scope = label === 'forget' ? hint.scope : $('clipSave').checked ? 'saved' : 'session';
+    if (scope === 'saved') {
+      const prompt =
+        label === 'forget'
+          ? '从本机加密名单中移除这个片段的标注？'
+          : '长期记住该片段为「' + marks[label] + '」？本机将加密保存匹配标识和标注。';
+      if (!confirm(prompt)) return;
+    }
+    const clip = Array.from(selected.text)
+      .slice(...hint.span)
+      .join('');
+    const owner = batch;
+    saving = true;
+    showHint();
+    let failure;
+    try {
+      const change = await api('review-mark', { batch, token: hint.token, clip, label, scope });
+      if (owner !== batch) return;
+      for (const row of reviewRows)
+        for (const item of row.hints) if (item.token === change.token) Object.assign(item, change);
+      scheduleExpiry();
+      renderRows();
+    } catch (err) {
+      failure = err instanceof TypeError ? '无法确认保存状态，请重新评测。' : err.message;
+    } finally {
+      saving = false;
+      showHint();
+      if (failure && owner === batch) retireHints(failure);
+    }
+  }
+  $('clipPrivate').onclick = () => markClip('private');
+  $('clipOrdinary').onclick = () => markClip('ordinary');
+  $('clipForget').onclick = () => markClip('forget');
+  function endMemory() {
+    clearTimeout(expiry);
+    if (batch) api('review-close', { batch }).catch(() => {});
+    batch = null;
+  }
   function selectRow(row) {
     selected = row;
     $('reviewDetail').hidden = !row;
     $('reviewText').replaceChildren();
     $('radius').value = '0';
+    clipChoice.replaceChildren();
+    if (row?.hints.length) {
+      const chars = Array.from(row.text);
+      for (const hint of row.hints) clipChoice.add(new Option(chars.slice(...hint.span).join('')));
+    }
+    showHint();
     if (!row) return;
     $('radius').disabled = !row.group;
     $('reviewTitle').textContent = '第 ' + row.line + ' 行 · ' + (marks[row.mark] || row.after);
     renderContext();
+    if (row.hints.length) $('reviewDetail').scrollIntoView({ block: 'nearest' });
   }
   function renderContext() {
     const row = selected;
@@ -172,6 +263,7 @@
     }
   }
   function resetReview() {
+    endMemory();
     reviewRows = [];
     markHistory.length = 0;
     $('reviewFilter').value = 'all';
@@ -201,7 +293,10 @@
         a.className = 'link';
         a.textContent = '第 ' + x.line + ' 行';
         a.onclick = () => selectRow(x);
-        return [a, x.before, x.after, x.note, marks[x.mark] || '—'];
+        const hints = x.hints.filter((h) => h.label).map(describe);
+        const note = hints.length ? [...new Set(hints)].join('、') : '';
+        const detail = [x.note === '—' ? '' : x.note, note].filter(Boolean).join(' · ');
+        return [a, x.before, x.after, detail || '—', marks[x.mark] || '—'];
       });
     matrix('caseList', ['查看', '原版', '当前', '当前表现', '人工标注'], body);
   }
@@ -280,14 +375,22 @@
           results = [];
         const region = $('region').value,
           sensitive = $('sensitive').checked;
+        let memoryError = '';
+        if (memoryEnabled()) {
+          batch = (await api('review-open')).batch;
+          if (!box.open || stop) return;
+        }
         for (const row of rows) {
           if (stop) break;
           status('已评测 ' + results.length + ' / ' + rows.length + ' 条…');
-          const {
-            original: b,
-            current: c,
-            revision,
-          } = await api('detect', { text: row.text, region, sensitive });
+          const response = await api('detect', {
+            text: row.text,
+            region,
+            sensitive,
+            ...(batch && !memoryError ? { batch } : {}),
+          });
+          const { original: b, current: c, revision } = response;
+          if (response.memoryError) memoryError = response.memoryError;
           if (revision !== info.revision) throw Error('模型参数发生变化，请刷新后重新评测。');
           measure(totals[0], row, b);
           const { lost, falseAlarm } = measure(totals[1], row, c);
@@ -302,6 +405,7 @@
             text: row.text,
             group: row.group,
             decision: c.decision,
+            hints: response.hints || [],
             before: labels[b.decision],
             after: labels[c.decision],
             marked: row.spans !== undefined,
@@ -314,10 +418,17 @@
           if (box.open) status('已停止，本次结果已清除。');
           return;
         }
+        if (memoryError) {
+          for (const row of results) row.hints = [];
+          endMemory();
+        }
         report(totals, results);
+        if (batch) scheduleExpiry();
+        if (memoryError) status(memoryError, true);
       } catch (e) {
         if (box.open) status(e instanceof TypeError ? '无法连接本机检测服务。' : e.message, true);
       } finally {
+        if ($('benchResult').hidden) endMemory();
         $('benchExample').disabled = $('benchOpen').disabled = false;
         $('stopBatch').hidden = true;
       }

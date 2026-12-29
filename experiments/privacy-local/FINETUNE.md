@@ -2,7 +2,7 @@
 
 [简体中文](FINETUNE.zh-CN.md) · [Current API and detection flowchart](README.md)
 
-**Design only.** The current engine supports single-span `learn` and rejects `finetune` requests. Closing the batch discards its review labels. Existing `.plocal` profiles contain neither source text nor labels from which to retrain.
+**Design only.** The current engine supports single-span `learn` and rejects `finetune` requests. Closing the batch discards row labels and session hints. Explicitly saved [clip hints](REVIEW_MEMORY.md) persist across batches and never enter training. Neither the review list nor a `.plocal` profile contains source text for retraining.
 
 ## Goal
 

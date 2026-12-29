@@ -740,6 +740,32 @@ dialog .rate {
 #reviewStats {
   font-size: 13px;
 }
+#memoryNotice,
+#clipPanel {
+  font-size: 14px;
+  padding: 10px 14px;
+  background: var(--tint);
+  border: 0;
+  border-radius: 10px;
+  min-width: 0;
+}
+#clipPanel legend {
+  font-weight: 650;
+}
+#clipChoice {
+  max-width: 100%;
+}
+#clipPanel .bar {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+#clipHint {
+  margin: 6px 0;
+}
+#clipHint.warn {
+  color: #ae441c;
+}
 #benchResult .bar {
   flex-wrap: wrap;
 }

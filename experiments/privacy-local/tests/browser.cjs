@@ -4,9 +4,61 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { chromium } = require('playwright-core');
 
+async function checkMemory(page) {
+  const run = async () => {
+    await page.locator('#benchFile').setInputFiles({
+      name: 'synthetic.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('102039485\nQQ号：102039485\n我们 102039485'),
+    });
+    await page.locator('#caseList button').nth(2).waitFor();
+  };
+  const choose = (n) => page.getByText('第 ' + n + ' 行', { exact: true }).click();
+  const hint = (text) => page.locator('#clipHint').filter({ hasText: text }).waitFor();
+  await page.locator('#memoryNotice').waitFor();
+  await run();
+  await choose(1);
+  await hint('共 2 行');
+  await page.click('#clipPrivate');
+  await hint('本批 · 是隐私');
+  await choose(3);
+  await hint('本批 · 是隐私');
+  await choose(2);
+  assert.equal(await page.locator('#clipPanel').isVisible(), false);
+  await page.click('#bench [data-close]');
+  await page.click('#batch');
+  await run();
+  await choose(3);
+  await hint('尚未标注');
+  await page.check('#clipSave');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.click('#clipOrdinary');
+  await hint('尚未标注');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.click('#clipOrdinary');
+  await hint('长期 · 不是隐私');
+  await page.click('#bench [data-close]');
+  await page.click('#batch');
+  await run();
+  await choose(1);
+  await hint('长期 · 不是隐私');
+  assert.match(await page.textContent('#reviewStats'), /待复核 2/);
+  if (process.env.MEMORY_PREVIEW)
+    await page.locator('#reviewDetail').screenshot({ path: process.env.MEMORY_PREVIEW });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.click('#clipForget');
+  await hint('尚未标注');
+  await choose(3);
+  await hint('尚未标注');
+}
+
 async function check() {
+  const memory = process.argv.includes('--memory');
   const browser = await chromium.launch();
-  const server = spawn(process.env.PYTHON || 'python', ['-m', 'privacy_local', '--no-browser'], {
+  const args = memory
+    ? ['-B', '-m', 'tests.memory_fixture', '--no-browser', '--review-memory']
+    : ['-B', '-m', 'privacy_local', '--no-browser'];
+  const server = spawn(process.env.PYTHON || 'python', args, {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   try {
@@ -51,7 +103,13 @@ async function check() {
     assert.equal(await page.getByText('第 4 行', { exact: true }).count(), 0);
     await page.click('#undoMark');
     assert.match(await page.textContent('#reviewStats'), /暂缓 1/);
-    assert.deepEqual(actions, ['info', ...Array(6).fill('detect')]);
+    if (memory) {
+      await checkMemory(page);
+      assert.equal(actions.includes('learn'), false);
+    } else {
+      assert.deepEqual(actions, ['info', ...Array(6).fill('detect')]);
+      assert.equal(await page.locator('#memoryNotice').isVisible(), false);
+    }
     await page.click('#bench [data-close]');
     await page.locator('#caseList:empty').waitFor({ state: 'attached' });
     await page.click('[data-sample="1"]');
@@ -61,6 +119,11 @@ async function check() {
     await page.click('#undo');
     await page.locator('#steps').filter({ hasText: '已学习 0 次' }).waitFor();
     assert.deepEqual(errors, []);
+    if (memory) {
+      await page.evaluate(() => api('exit'));
+      if (server.exitCode === null) await new Promise((resolve) => server.once('exit', resolve));
+      assert.equal(server.exitCode, 0);
+    }
     console.log('Browser checks passed');
   } finally {
     server.kill();

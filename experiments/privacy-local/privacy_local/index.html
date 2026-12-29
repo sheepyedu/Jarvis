@@ -229,6 +229,9 @@
         </button>
       </div>
       <p id="benchStatus" role="status"></p>
+      <p id="memoryNotice" hidden>
+        已启用片段记忆。点开待复核行，可为检测到的片段添加提示。默认仅本批有效，长期保存需单独确认。
+      </p>
       <div id="benchResult" hidden>
         <div id="metrics"></div>
         <p>点击行号查看原文。整条标注不会修改上方评测指标或训练模型。</p>
@@ -255,6 +258,18 @@
             >
           </div>
           <div id="reviewText"></div>
+          <fieldset id="clipPanel" hidden>
+            <legend>片段记忆</legend>
+            <select id="clipChoice" aria-label="要记住的片段"></select>
+            <p id="clipHint" role="status"></p>
+            <div class="bar">
+              <label><input type="checkbox" id="clipSave" /> 长期保存在本机</label>
+              <button id="clipPrivate">记为隐私</button>
+              <button id="clipOrdinary">记为非隐私</button>
+              <button id="clipForget" class="link">忘记片段</button>
+            </div>
+            <small>只提示相同片段，不会自动放行、修改整行标注或训练模型。</small>
+          </fieldset>
           <div class="rate">
             <button data-mark="private">是隐私</button><button data-mark="ordinary">不是隐私</button
             ><button data-mark="defer">暂缓</button

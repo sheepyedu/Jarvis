@@ -1,6 +1,6 @@
 # PrivacyLocal text privacy checker
 
-[简体中文](README.zh-CN.md) · [Independent classifier proposal](FINETUNE.md)
+[简体中文](README.zh-CN.md) · [Review memory and risks](REVIEW_MEMORY.md) · [Independent classifier proposal](FINETUNE.md)
 
 This **standalone experiment** highlights potentially private text for human review on a local CPU. It runs separately from Jarvis. It has no chat connector, reads only the text and UTF-8 files you supply, and makes no cloud model calls. Images, audio and binary attachments are outside its scope.
 
@@ -15,7 +15,10 @@ flowchart TD
     D -->|No strong match| F(["Needs review"])
     F -->|First when enabled| M["Personal classifier<br/>Proposed"]
     M -->|Confident| J["Suggest private<br/>or non-private"]
-    F -->|Current version or no model| G["Human review<br/>Optional context"]
+    F -->|Review memory enabled| K["Exact match against session or saved labels"]
+    K -->|Hint or no match| G["Human review<br/>Optional context"]
+    F -->|Review memory disabled| G
+    J --> G
     M -->|Unsure or error| G
     G --> H["Label an uncertain row<br/>Update queue and counts"]
     H -.->|Train with consent| M
@@ -26,7 +29,9 @@ flowchart TD
     style M fill:#eef2ff,stroke:#4338ca,color:#312e81,stroke-width:2px,stroke-dasharray:6 4
 ```
 
-**The dashed box shows the [proposed independent classifier](FINETUNE.md).** Training would use previously uncertain rows that the user labels private or non-private and explicitly approves for training. Deferred rows stay out. Once enabled, the classifier would assess new review items first and pass uncertain cases or errors to a person. Its suggestions cannot authorize release. The current version sends all review items directly to a person.
+**A person reviews uncertain items.** With [review memory](REVIEW_MEMORY.md) enabled, an exact candidate match can show a previous label. Hints cannot override strong rules or authorize release.
+
+The dashed box shows the [proposed independent classifier](FINETUNE.md). Training would use previously uncertain rows that the user labels private or non-private and explicitly approves for training. Deferred rows stay out. Once enabled, the classifier would assess new review items first. A person would still check its suggestions.
 
 For example, `102039485` alone could be a reference number and goes to review by default. With the prefix `QQ号：`, an account rule can confirm the digits. The diagram shows the review path. You can also correct other results. **A negative label, a masked preview or a result of “no evidence” cannot establish that a message is safe to send.**
 
@@ -51,6 +56,8 @@ python -m privacy_local
 - The browser connects to a random port on `127.0.0.1`. If automatic launch fails, run `python -m privacy_local --no-browser` and open the full private link on the same machine. Keep that link private. Click **退出** or press Ctrl+C to stop the server. Closing a tab leaves the server running.
 
 ## Try a review
+
+On macOS, [review memory](REVIEW_MEMORY.md) is optional and off by default. After model setup, run `python -m pip install -r requirements-memory.txt` in the active environment, then `python -m privacy_local --review-memory`. Clip hints are separate from row labels, model updates and profile exports.
 
 The current UI is in Chinese.
 

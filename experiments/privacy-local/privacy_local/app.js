@@ -89,6 +89,7 @@ function controls() {
   el.readOnly = pending;
 }
 function state(res) {
+  if (res.reviewMemory) $('memoryNotice').hidden = false;
   info = { revision: res.revision, steps: res.steps, undo: res.undo, active: res.active };
 }
 async function work(fn) {
