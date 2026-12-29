@@ -127,7 +127,7 @@ PAGES = {
         "在「日历」里，确认事件所在的账号已同步到 Mac。回到 Jarvis 重新读取范围，查看同名日历旁边的账号。|In Calendar, check that the account containing the event has synced to your Mac. Reload the choices in Jarvis and compare accounts beside duplicate calendar names.",
     ),
     "feishu": page(
-        "选择常用的飞书私聊和群聊，方便随时回顾约定与分工。内置浏览器一键 OAuth 授权，支持自动续期，开箱即用。|Choose Feishu direct and group chats to review decisions and follow-ups. Built-in browser OAuth renews tokens automatically out of the box.",
+        "从「资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。以下聊天设置仅用于同步消息。|In Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. The chat setup below applies only to message sync.",
         [
             at("飞书开放平台网页上", "On the Feishu Open Platform", "用工作账号登录「开发者后台」，新建或打开「企业自建应用」。按下方「需要的权限」申请并发布版本。|sign in to the developer console with your work account and open or create an enterprise custom app. Request the permissions below and publish a version."),
             at("飞书应用的「安全设置 → 重定向 URL」", "In the app’s Security Settings → Redirect URLs", "添加 `http://127.0.0.1:56330/feishu/callback` 并保存。|add `http://127.0.0.1:56330/feishu/callback` and save."),
@@ -139,6 +139,7 @@ PAGES = {
         ],
         [
             at("飞书应用的「权限管理」页", "On the app’s Permissions page", "选择用户身份，开通 `im:chat:read`、`im:message:readonly`、`im:message.p2p_msg:get_as_user`、`im:message.group_msg:get_as_user`、`im:chat.members:read`、`contact:user.base:readonly` 和 `offline_access`（用于自动续期）。|choose user identity and enable `im:chat:read`, `im:message:readonly`, `im:message.p2p_msg:get_as_user`, `im:message.group_msg:get_as_user`, `im:chat.members:read`, `contact:user.base:readonly` and `offline_access` (for auto-renewal)."),
+            at("飞书应用的「权限管理」页", "On the app’s Permissions page", "若只从「资料」导入，无需聊天权限或选择会话。请开通 `offline_access`、`docx:document:readonly`、`docs:permission.member:auth` 和 `docs:document:export`。文档另需 `search:docs:read`、`wiki:node:retrieve`。会议另需 `vc:meeting.search:read`、`vc:meeting.meetingevent:read`、`vc:note:read`、`vc:record:readonly` 和 `minutes:minutes.artifacts:read`。|for Materials, skip chat permissions and selection. Enable `offline_access`, `docx:document:readonly`, `docs:permission.member:auth` and `docs:document:export`. For documents add `search:docs:read` and `wiki:node:retrieve`. For meetings add `vc:meeting.search:read`, `vc:meeting.meetingevent:read`, `vc:note:read`, `vc:record:readonly` and `minutes:minutes.artifacts:read`."),
             at("飞书应用的「版本管理与发布」页", "On the Feishu version and release page", "创建版本，确认可用范围包含自己的账号，提交发布。若组织要求审批，等管理员批准后再授权。|create a version, include your account in its availability range and submit it for release."),
         ],
         "只同步你勾选且当前账号可见的聊天。「浏览器授权」会通过 refresh_token 自动续期（若在飞书侧撤销授权，重新授权即可）；临时令牌和已有 CLI 仍保留为备选方式。|Syncs only the selected chats visible to your account. Browser OAuth renews automatically via refresh_token (reauthorize if revoked in Feishu); temporary tokens and existing CLI logins remain available as fallbacks.",

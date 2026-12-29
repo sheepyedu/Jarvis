@@ -1,6 +1,6 @@
 # Feishu
 
-Choose Feishu direct and group chats to review decisions and follow-ups. Built-in browser OAuth renews tokens automatically out of the box.
+In Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. The chat setup below applies only to message sync.
 
 ## What to do
 
@@ -26,7 +26,9 @@ Choose Feishu direct and group chats to review decisions and follow-ups. Built-i
 
 1. On the app’s Permissions page, choose user identity and enable `im:chat:read`, `im:message:readonly`, `im:message.p2p_msg:get_as_user`, `im:message.group_msg:get_as_user`, `im:chat.members:read`, `contact:user.base:readonly` and `offline_access` (for auto-renewal).
 
-2. On the Feishu version and release page, create a version, include your account in its availability range and submit it for release.
+2. On the app’s Permissions page, for Materials, skip chat permissions and selection. Enable `offline_access`, `docx:document:readonly`, `docs:permission.member:auth` and `docs:document:export`. For documents add `search:docs:read` and `wiki:node:retrieve`. For meetings add `vc:meeting.search:read`, `vc:meeting.meetingevent:read`, `vc:note:read`, `vc:record:readonly` and `minutes:minutes.artifacts:read`.
+
+3. On the Feishu version and release page, create a version, include your account in its availability range and submit it for release.
 
 ## Access and limits
 

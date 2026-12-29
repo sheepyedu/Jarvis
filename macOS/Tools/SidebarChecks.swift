@@ -4,10 +4,17 @@ import Foundation
     let suite = "local.jarvis.sidebar.check." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(["work", "jarvis"], forKey: "jarvis.sidebar.items.v1")
+    var migrated = SidebarLayout.load(defaults)
+    precondition(migrated.visible == [.page(.work), .page(.jarvis), .page(.materials)])
+    migrated.toggle(.page(.materials))
+    defaults.set(migrated.visible.map(\.id), forKey: SidebarLayout.key)
+    precondition(SidebarLayout.load(defaults) == migrated)
+    defaults.removePersistentDomain(forName: suite)
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
     precondition(
-        main.sidebar == original && original.visible.count == 4 && !original.visible.contains(.topic(.people)))
+        main.sidebar == original && original.visible.count == 5 && !original.visible.contains(.topic(.people)))
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
         SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
@@ -23,7 +30,7 @@ import Foundation
         precondition(main.memoryCategory == type && main.focusedTopic == type && main.sidebarSelection == .topic(type))
         precondition(type.displaysGraph == (type == .people))
     }
-    precondition(main.sidebar.visible.count == 9)
+    precondition(main.sidebar.visible.count == 10)
     for type in MemoryCategory.allCases {
         main.navigate(.topic(type))
         precondition(main.focusedTopic == type)

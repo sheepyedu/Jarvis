@@ -1,0 +1,464 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Only this in-memory handoff survives a trip through ConnectorSetup.
+@MainActor final class MaterialLibrary: ObservableObject {
+    private let store: MaterialStore
+    @Published private(set) var records = [MaterialRecord]()
+    @Published private(set) var progress: String?
+    @Published var filter = MaterialFilter()
+    @Published private(set) var lastImport = Set<UUID>()
+    @Published var notice = ""
+    @Published var failures = [String]()
+    var pending: (account: ConnectorInfo, session: FeishuMaterialSession)?
+    var resume: FeishuMaterialSession?
+
+    init(root: URL) { store = MaterialStore(root: root) }
+
+    func reload(english: Bool) async {
+        do { records = try await store.list() }
+        catch { failures = [(error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription] }
+    }
+
+    func upload(_ urls: [URL], english: Bool) async {
+        guard progress == nil, !urls.isEmpty else { return }
+        defer { progress = nil }
+        var added = 0, updated = 0, skipped = 0
+        var errors = [String]()
+        var imported = Set<UUID>()
+        notice = ""
+        failures = []
+        for (index, url) in urls.enumerated() {
+            progress = "\(index + 1) / \(urls.count)   \(url.lastPathComponent)"
+            guard TranscriptFile.previewExtensions.contains(url.pathExtension.lowercased()) else {
+                errors.append(url.lastPathComponent + (english ? " · Unsupported format" : " · 不支持此格式"))
+                continue
+            }
+            do {
+                if try url.resourceValues(forKeys: [.isPackageKey]).isPackage == true && url.hasDirectoryPath {
+                    errors.append(url.lastPathComponent + (english ? " · Save as a single file first" : " · 请先另存为单个文件"))
+                    continue
+                }
+                let result = try await store.upload(url)
+                imported.insert(result.record.id)
+                switch result.outcome {
+                case .added: added += 1
+                case .updated: updated += 1
+                case .skipped: skipped += 1
+                }
+            } catch {
+                let message = (error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription
+                errors.append(url.lastPathComponent + " · " + message)
+            }
+        }
+        lastImport = imported
+        failures = errors
+        notice = english ? "\(added) added · \(updated) updated · \(skipped) unchanged"
+                         : "新增 \(added) 份 · 覆盖 \(updated) 份 · 跳过 \(skipped) 份"
+        await reload(english: english)
+    }
+
+    func save(_ payload: FeishuMaterialPayload, english: Bool) async throws {
+        let result = try await store.importFeishu(
+            data: payload.data, title: payload.title, format: payload.format, account: payload.account,
+            kind: payload.kind, sourceID: payload.sourceID, revision: payload.revision)
+        lastImport = [result.record.id]
+        failures = []
+        switch result.outcome {
+        case .added: notice = english ? "Imported" : "导入成功"
+        case .updated: notice = english ? "Local copy updated" : "已更新本机副本"
+        case .skipped: notice = english ? "Unchanged · Skipped" : "内容相同，已跳过"
+        }
+        await reload(english: english)
+    }
+}
+
+/// Present the existing connector setup in its own section, never run chat setup's apply/sync.
+struct MaterialAuthorization: ViewModifier {
+    @EnvironmentObject private var app: JarvisStore
+    let library: MaterialLibrary
+    @State private var target: ConnectorInfo?
+
+    func body(content: Content) -> some View {
+        content.onAppear { target = library.pending?.account }
+            .sheet(item: $target, onDismiss: {
+                guard library.pending != nil else { return }
+                library.pending = nil
+                app.navigate(.page(.materials))
+            }) { item in
+                ConnectorSetup(item: item, materialKind: library.pending?.session.kind, materialsAuthorized: {
+                    library.resume = library.pending?.session
+                }).environmentObject(app)
+            }
+    }
+}
+
+enum MaterialFileType: CaseIterable {
+    case image, markdown, html, presentation, spreadsheet, document, pdf, text, audio, video, code, json, diagram
+
+    init(extension ext: String) {
+        let key = ext.lowercased()
+        switch key {
+        case "md", "markdown": self = .markdown
+        case "htm", "html": self = .html
+        case "ppt", "pptx", "key": self = .presentation
+        case "xls", "xlsx", "numbers", "ods", "csv", "tsv": self = .spreadsheet
+        case "pdf": self = .pdf
+        case "txt", "log": self = .text
+        case "json": self = .json
+        case "mmd", "mermaid": self = .diagram
+        case "svg": self = .image
+        default:
+            if TranscriptFile.imageExtensions.contains(key) { self = .image }
+            else if TranscriptFile.audioExtensions.contains(key) { self = .audio }
+            else if TranscriptFile.videoExtensions.contains(key) { self = .video }
+            else if TranscriptFile.officeExtensions.contains(key) { self = .document }
+            else { self = .code }
+        }
+    }
+
+    var styles: (zh: String, en: String, icon: String, color: Color) {
+        switch self {
+        case .image: ("图像", "Images", "photo", .teal)
+        case .markdown: ("Markdown", "Markdown", "text.alignleft", .indigo)
+        case .html: ("网页", "Web pages", "globe", .blue)
+        case .presentation: ("演示文稿", "Presentations", "rectangle.on.rectangle.angled", .orange)
+        case .spreadsheet: ("表格", "Spreadsheets", "tablecells", .green)
+        case .document: ("文档", "Documents", "doc.text", .blue)
+        case .pdf: ("PDF", "PDF", "doc.richtext", .red)
+        case .text: ("纯文本", "Plain text", "doc.plaintext", .secondary)
+        case .audio: ("音频", "Audio", "waveform", .purple)
+        case .video: ("视频", "Videos", "film", .pink)
+        case .code: ("代码", "Code", "chevron.left.forwardslash.chevron.right", .indigo)
+        case .json: ("JSON", "JSON", "curlybraces", .orange)
+        case .diagram: ("图表", "Diagrams", "point.3.connected.trianglepath.dotted", .teal)
+        }
+    }
+}
+
+struct MaterialFilter: Hashable {
+    enum Source: CaseIterable { case all, feishu, local }
+    var source = Source.all
+    var type: MaterialFileType?
+
+    func matches(_ record: MaterialRecord) -> Bool {
+        switch source {
+        case .all: break
+        case .feishu: guard record.kind == "document" || record.kind == "meeting" else { return false }
+        case .local: guard record.kind == "local" else { return false }
+        }
+        return type == nil || type == record.fileType
+    }
+}
+
+private extension MaterialRecord {
+    var fileType: MaterialFileType { MaterialFileType(extension: fileURL.pathExtension) }
+    func sourceLabel(_ en: Bool) -> String {
+        switch kind {
+        case "meeting": en ? "Meeting notes" : "飞书会议纪要"
+        case "document": en ? "Feishu doc" : "飞书文档"
+        default: en ? "Local file" : "本地上传"
+        }
+    }
+}
+
+private struct MaterialToolbar: View {
+    @Binding var filter: MaterialFilter
+    @Binding var grid: Bool
+    let en: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            tab(.all, en ? "All" : "全部")
+            tab(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane")
+            tab(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up")
+            Spacer(minLength: 8)
+            Menu {
+                Picker(en ? "File type" : "文件类型", selection: $filter.type) {
+                    Text(en ? "All types" : "全部类型").tag(nil as MaterialFileType?)
+                    ForEach(MaterialFileType.allCases, id: \.self) { type in
+                        Label(en ? type.styles.en : type.styles.zh, systemImage: type.styles.icon).tag(Optional(type))
+                    }
+                }.pickerStyle(.inline)
+            } label: {
+                let title = filter.type.map { en ? $0.styles.en : $0.styles.zh } ?? (en ? "Filter" : "筛选")
+                Label(title, systemImage: "line.3.horizontal.decrease")
+                    .foregroundStyle(filter.type == nil ? Color.secondary : Color.accentColor)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .padding(.horizontal, 10).frame(height: 32)
+            .background(Color.primary.opacity(filter.type == nil ? 0.045 : 0.08), in: .rect(cornerRadius: 9))
+            .help(en ? "Filter by file type" : "按文件类型筛选")
+            .accessibilityIdentifier("materials.filter")
+            if filter.type != nil {
+                Button { filter.type = nil } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 20, height: 32)
+                }.help(en ? "Clear file type" : "清除文件类型筛选")
+                .accessibilityLabel(en ? "Clear file type" : "清除文件类型筛选")
+            }
+            layout(false, "list.bullet", en ? "List view" : "列表视图")
+            layout(true, "square.grid.2x2", en ? "Grid view" : "网格视图")
+        }
+        .buttonStyle(.plain).lineLimit(1)
+    }
+
+    private func tab(_ source: MaterialFilter.Source, _ name: String, icon: String? = nil) -> some View {
+        let selected = filter.source == source
+        return Button { filter.source = source } label: {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon) }
+                Text(name)
+            }.fontWeight(.medium).padding(.horizontal, 10).frame(height: 32)
+        }.buttonStyle(MaterialOptionStyle(selected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("materials.source.\(source)")
+    }
+
+    private func layout(_ isGrid: Bool, _ icon: String, _ name: String) -> some View {
+        Button { grid = isGrid } label: {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium)).frame(width: 34, height: 32)
+        }.buttonStyle(MaterialOptionStyle(selected: grid == isGrid))
+        .help(name).accessibilityLabel(name).accessibilityAddTraits(grid == isGrid ? .isSelected : [])
+        .accessibilityIdentifier(isGrid ? "materials.grid" : "materials.list")
+    }
+}
+
+private struct MaterialOptionStyle: ButtonStyle {
+    let selected: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .background(Color.primary.opacity(configuration.isPressed ? 0.13 : selected ? 0.075 : 0),
+                        in: .rect(cornerRadius: 9))
+            .contentShape(Rectangle())
+    }
+}
+
+private struct MaterialCard: View {
+    let record: MaterialRecord
+    let en: Bool
+    @State private var thumbnail: CGImage?
+    @State private var hovered = false
+
+    var body: some View {
+        let style = record.fileType.styles
+        VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(style.color.opacity(0.085)).frame(height: 98)
+                .overlay {
+                    if let thumbnail {
+                        Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: style.icon).font(.system(size: 32, weight: .regular)).foregroundStyle(style.color)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 8))
+            Text(verbatim: record.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 4) {
+                Text(record.sourceLabel(en))
+                Spacer(minLength: 0)
+                Text(record.fileURL.pathExtension.uppercased()).fontWeight(.medium)
+            }.foregroundStyle(.secondary).lineLimit(1)
+            Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
+                .foregroundStyle(.secondary)
+        }
+        .font(.callout).padding(12)
+        .background(Color.primary.opacity(hovered ? 0.055 : 0.018), in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.105)) }
+        .contentShape(Rectangle()).onHover { hovered = $0 }
+        .task(id: record.fileURL) {
+            thumbnail = nil
+            let file = TranscriptFile(path: record.fileURL.lastPathComponent, location: "")
+            guard file.image || file.video else { return }
+            let image = await ThumbnailJobs.shared.load(file, in: record.fileURL.deletingLastPathComponent())
+            if !Task.isCancelled { thumbnail = image }
+        }
+    }
+}
+
+struct MaterialsView: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject var library: MaterialLibrary
+    @State private var importing: FeishuMaterialSession?
+    @State private var preview: MaterialRecord?
+    @State private var errorsVisible = false
+    @AppStorage("jarvis.materials.grid") private var grid = false
+    private var en: Bool { app.english }
+
+    var body: some View {
+        let rows = library.records.filter(library.filter.matches)
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                if let progress = library.progress {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: progress).lineLimit(1).truncationMode(.middle)
+                } else if library.filter != MaterialFilter() {
+                    Text(en ? "Showing \(rows.count) of \(library.records.count)" : "显示 \(rows.count) / \(library.records.count) 份")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                    Button(app.t("清除条件", "Clear filters")) { library.filter = MaterialFilter() }.buttonStyle(.link)
+                } else {
+                    Text(en ? "\(library.records.count) local copies" : "本机共 \(library.records.count) 份")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
+                Menu {
+                    Button(app.t("飞书文档", "Feishu documents")) { start("document") }
+                    Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
+                } label: {
+                    HStack(spacing: 6) {
+                        ConnectorLogo(id: "feishu", size: 18)
+                        Text(app.t("飞书导入", "Import from Feishu"))
+                        Image(systemName:"chevron.down").font(.caption)
+                    }
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityIdentifier("materials.feishu")
+                Button(action: chooseFiles) {
+                    Label(app.t("本地上传", "Upload files"), systemImage: "square.and.arrow.up")
+                }.buttonStyle(ConnectorPrimary()).accessibilityIdentifier("materials.upload")
+            }.disabled(library.progress != nil)
+            MaterialToolbar(filter: $library.filter, grid: $grid, en: en)
+            if !library.notice.isEmpty || !library.failures.isEmpty {
+                let hidden = library.records.filter { library.lastImport.contains($0.id) && !library.filter.matches($0) }
+                HStack {
+                    Text(library.notice).foregroundStyle(.secondary)
+                    if !library.notice.isEmpty && !hidden.isEmpty {
+                        Text(en ? "\(hidden.count) hidden by filters" : "当前筛选未显示 \(hidden.count) 份")
+                            .foregroundStyle(.secondary)
+                        if hidden.count == 1 {
+                            Button(app.t("查看本次上传", "View import")) { preview = hidden.first }.buttonStyle(.link)
+                        } else {
+                            Menu(app.t("查看未显示的资料", "Hidden imports")) {
+                                ForEach(hidden) { item in
+                                    Button(item.name) { preview = item }
+                                }
+                            }.menuStyle(.borderlessButton).fixedSize()
+                        }
+                    }
+                    Spacer()
+                    if !library.failures.isEmpty {
+                        Button(en ? "Errors (\(library.failures.count))" : "查看失败原因（\(library.failures.count)）") {
+                            errorsVisible = true
+                        }.buttonStyle(.link).foregroundStyle(.orange)
+                    }
+                    Button { library.notice = ""; library.failures = [] } label: {
+                        Image(systemName: "xmark").accessibilityLabel(app.t("关闭", "Close"))
+                    }.buttonStyle(.plain)
+                }.font(.callout)
+            }
+            if library.records.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "folder.badge.plus").font(.system(size: 42, weight: .light))
+                        .foregroundStyle(app.accent).padding(.bottom, 4)
+                    Text(app.t("还没有资料", "No materials yet")).font(.title2.weight(.semibold))
+                    Text(app.t("从飞书导入或上传本地文件，即可在这里离线预览。", "Import from Feishu or upload files to preview them offline."))
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if rows.isEmpty {
+                ContentUnavailableView {
+                    Label(app.t("没有符合条件的资料", "No matching materials"), systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button(app.t("清除筛选", "Clear filters")) { library.filter = MaterialFilter() }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    if grid {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 186), spacing: 14)], spacing: 14) {
+                            ForEach(rows) { record in
+                                Button { preview = record } label: {
+                                    MaterialCard(record: record, en: en).id(record.fileURL)
+                                }.help(record.name)
+                            }
+                        }
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            columns(nil).font(.callout).foregroundStyle(.secondary).padding(.bottom, 10)
+                            ForEach(rows) { record in
+                                Divider()
+                                Button { preview = record } label: {
+                                    columns(record).frame(height: 58).contentShape(Rectangle())
+                                }.help(record.name)
+                            }
+                        }.padding(.horizontal, 4)
+                    }
+                }
+                .buttonStyle(.plain).disabled(library.progress != nil)
+                .id(library.filter)
+            }
+        }
+        .task {
+            if let session = library.resume { library.resume = nil; importing = session }
+            await library.reload(english: en)
+        }
+        .sheet(item: $preview) { item in
+            ChatFilePreview(file: TranscriptFile(path: item.fileURL.lastPathComponent, location: ""),
+                            root: item.fileURL.deletingLastPathComponent(), en: en, materialName: item.name,
+                            dismiss: { preview = nil })
+                .id(item.fileURL).sheetBounds(width: 980, height: 720)
+        }
+        .sheet(isPresented: $errorsVisible) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(app.t("导入失败", "Import failed")).font(.title2)
+                ScrollView { Text(verbatim: library.failures.joined(separator: "\n")).textSelection(.enabled) }
+                Button(app.t("关闭", "Close")) { errorsVisible = false }.keyboardShortcut(.cancelAction)
+            }.padding(24).sheetBounds(width: 520, height: 300)
+        }
+        .sheet(item: $importing, onDismiss: {
+            if library.pending != nil { app.navigate(.page(.connectors)) }
+        }) { session in
+            FeishuMaterialImport(session: session, authorize: { id in
+                if let item = ConnectorHub.shared.items.first(where: { $0.id == id && $0.provider == "feishu" }) {
+                    library.pending = (item, session)
+                } else {
+                    library.failures = [app.t("飞书账号已变化，请重新选择。", "Feishu accounts changed. Select again.")]
+                }
+                importing = nil
+            }, save: { payload in try await library.save(payload, english: en) }).environmentObject(app)
+        }
+    }
+
+    private func start(_ kind: String) {
+        library.notice = ""
+        library.failures = []
+        importing = FeishuMaterialSession(kind: kind)
+    }
+
+    private func columns(_ record: MaterialRecord?) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                if let record {
+                    let style = record.fileType.styles
+                    Image(systemName: style.icon)
+                        .font(.system(size: 17)).frame(width: 32, height: 36)
+                        .foregroundStyle(style.color).background(style.color.opacity(0.09), in: .rect(cornerRadius: 8))
+                    Text(verbatim: record.name).fontWeight(.medium).truncationMode(.middle)
+                } else { Text(app.t("名称", "Name")) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if let record {
+                    Text(record.sourceLabel(en))
+                } else { Text(app.t("来源", "Source")) }
+            }.frame(width: 100, alignment: .leading)
+            Text(record?.fileURL.pathExtension.uppercased() ?? app.t("格式", "Format"))
+                .frame(width: 80, alignment: .leading)
+            Group {
+                if let record {
+                    Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
+                } else { Text(app.t("导入时间", "Imported")) }
+            }.frame(width: 160, alignment: .leading)
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary).opacity(record == nil ? 0 : 1)
+        }.lineLimit(1)
+    }
+
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        panel.title = app.t("本地上传", "Upload files")
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = TranscriptFile.previewExtensions.compactMap { UTType(filenameExtension: $0) }
+        panel.message = app.t("仅保存本机副本。再次上传同一路径的文件会覆盖已变化的内容。",
+                              "Files are copied locally. Upload the same path again to replace changed content.")
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        Task { await library.upload(urls, english: en) }
+    }
+}

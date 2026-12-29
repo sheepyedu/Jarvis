@@ -31,7 +31,15 @@ enum SidebarLink: Hashable, Identifiable {
 }
 
 struct SidebarLayout: Equatable {
-    static let key = "jarvis.sidebar.items.v1"
+    static let key = "jarvis.sidebar.items.v2"
+
+    static func load(_ defaults: UserDefaults?) -> Self {
+        if let ids = defaults?.stringArray(forKey: key) { return Self(ids: ids) }
+        guard let legacy = defaults?.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
+        let layout = Self(ids: legacy + [SectionID.materials.rawValue])
+        defaults?.set(layout.visible.map(\.id), forKey: key)
+        return layout
+    }
     private(set) var visible: [SidebarLink]
     var hidden: [SidebarLink] { SidebarLink.all.filter { !visible.contains($0) } }
 

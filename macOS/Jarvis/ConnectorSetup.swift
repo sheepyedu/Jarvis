@@ -29,6 +29,7 @@ struct SetupRequest: Encodable, Sendable {
     var path = ""
     var days = 7
     var chat = false
+    var materialKind: String?
 
     func wireRequest() -> Self {
         var payload = self
@@ -90,10 +91,15 @@ struct ConnectorSetup: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.dismiss) var dismiss
     let item: ConnectorInfo
+    var materialKind: String? = nil
+    var materialsAuthorized: (() -> Void)? = nil
+    private var usesToken: Bool {
+        FileManager.default.fileExists(atPath: ConnectorBridge.home.appendingPathComponent(ConnectorAccount.folder(item.id)+"/use-token").path)
+    }
     var id: String { item.provider }
     var social: Bool { ["feishu", "github"].contains(id) }
     var cloud: Bool { ["notion", "gmail", "imap", "zoom"].contains(id) }
-    var choices: Bool { social || ["messages", "browser", "whatsapp", "calendar", "jarvis", "x"].contains(id) }
+    var choices: Bool { materialsAuthorized == nil && (social || ["messages", "browser", "whatsapp", "calendar", "jarvis", "x"].contains(id)) }
     @State var busy = false
     @State var result: SetupReply?
     @State var original = Set<String>()
@@ -145,6 +151,10 @@ struct ConnectorSetup: View {
     func problem(_ code: String) -> String {
         if ConnectorReadFailure.isMail(id), let problem = ConnectorReadFailure.classify(code, for: id) {
             return problem.hint(item.title(app.english), english: app.english)
+        }
+        if materialKind != nil && ["missing_scope", "invalid_scope"].contains(code) {
+            return t("请在飞书开放平台开通并发布下列资料权限，然后重新授权。",
+                     "Enable and publish the material permissions listed here, then authorize again.")
         }
         switch code {
         case "folder","folder_unavailable","zoom_folder_unavailable": return t("目录不可用。请核对访问权限，或点「修改目录」。","Folder unavailable. Check access or use Change folder.")
@@ -238,7 +248,7 @@ struct ConnectorSetup: View {
         permissionURL = nil
         let req = SetupRequest(
             source: item.id, operation: op, account: account, secret: ["token", "gmail_app", "feishu_oauth"].contains(op) ? secret : "", selected: selected.sorted(),
-            revision: result?.revision ?? "", path: path, days: days, chat: chat)
+            revision: result?.revision ?? "", path: path, days: days, chat: chat, materialKind: materialKind)
         if ["token", "gmail_app", "feishu_oauth"].contains(op) {secret = ""}
         Task { @MainActor in
             let reply = await Task.detached(priority: .userInitiated) { req.run() }.value
@@ -247,6 +257,11 @@ struct ConnectorSetup: View {
             busy = false
             failed = !reply.ok
             if reply.ok {
+                if let materialsAuthorized {
+                    materialsAuthorized()
+                    dismiss()
+                    return
+                }
                 let hub=ConnectorHub.shared
                 if op=="folder",["zoom","tencent-meeting"].contains(id), var choice=hub.items.first(where:{$0.id==id})?.timing {
                     choice.file=URL(fileURLWithPath:req.path).standardizedFileURL.path
@@ -337,9 +352,22 @@ struct ConnectorSetup: View {
     @ViewBuilder var authFields: some View {
         if social || id == "notion" {
             if id == "feishu" {
+                if let materialKind {
+                    Text(t("连接后将返回资料导入，无需选择或同步聊天。请在飞书开放平台开通以下用户身份权限并发布应用。",
+                           "Enable and publish these user permissions in Feishu. You’ll return to the import without selecting or syncing chats."))
+                        .fixedSize(horizontal: false, vertical: true)
+                    let shared = "offline_access docx:document:readonly docs:document:export docs:permission.member:auth "
+                    let extra = materialKind == "meeting"
+                        ? "vc:meeting.search:read vc:meeting.meetingevent:read vc:note:read vc:record:readonly minutes:minutes.artifacts:read"
+                        : "search:docs:read wiki:node:retrieve"
+                    Text(verbatim: shared + extra).textSelection(.enabled).font(.caption.monospaced())
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Picker("", selection: $mode) {
                     Text(t("浏览器授权（推荐）", "Browser OAuth")).tag(0)
-                    Text(t("临时令牌", "Temp token")).tag(1)
+                    if materialKind == nil || (!usesToken && !item.connected) {
+                        Text(t("临时令牌", "Temp token")).tag(1)
+                    }
                     Text(t("已有 CLI", "Existing CLI")).tag(2)
                 }.labelsHidden().pickerStyle(.segmented)
             } else if id == "github" {
@@ -360,12 +388,19 @@ struct ConnectorSetup: View {
                         NSPasteboard.general.setString("http://127.0.0.1:56330/feishu/callback", forType: .string)
                     }.buttonStyle(.link).font(.caption)
                 }
-                Text(t("在飞书应用的「安全设置 → 重定向 URL」添加上方地址，并开通 6 项只读权限及 offline_access。授权后自动续期，开箱即用。", "Add the redirect URL above under Security Settings in your Feishu app and enable the 6 read scopes plus offline_access. Renews automatically once authorized."))
-                    .font(.caption).foregroundStyle(.secondary)
+                if materialsAuthorized != nil {
+                    Text(t("在飞书应用的安全设置中添加上方重定向地址。已有浏览器授权时可留空两项，直接补充授权。",
+                           "Add the redirect URL in Security Settings. Leave both fields blank to extend an existing browser grant."))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(t("在飞书应用的「安全设置 → 重定向 URL」添加上方地址，并开通 6 项只读权限及 offline_access。授权后自动续期，开箱即用。", "Add the redirect URL above under Security Settings in your Feishu app and enable the 6 read scopes plus offline_access. Renews automatically once authorized."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 HStack {
                     Button(t("在浏览器授权飞书", "Authorize in browser")) { perform("feishu_oauth") }
                         .buttonStyle(.borderedProminent)
-                        .disabled(account.isEmpty || secret.isEmpty)
+                        .disabled((account.isEmpty || secret.isEmpty) &&
+                                  !(materialsAuthorized != nil && usesToken && account.isEmpty && secret.isEmpty))
                     Link(t("打开飞书开放平台", "Open Feishu Console"), destination: URL(string: "https://open.feishu.cn/app")!)
                 }
             } else if (id == "feishu" && mode == 1) || (id != "feishu" && mode == 0) {
@@ -402,7 +437,17 @@ struct ConnectorSetup: View {
                     Text(t("使用本机已登录的 gh 或飞书 jarvis 配置。切换前确认当前账号。",
                            "Use signed-in gh or Feishu’s jarvis profile. Confirm the active identity."))
                 }
-                if FileManager.default.fileExists(atPath: ConnectorBridge.home.appendingPathComponent(ConnectorAccount.folder(item.id)+"/use-token").path) {
+                if let materialsAuthorized {
+                    if usesToken {
+                        Text(t("请在浏览器补充授权。若要更换登录方式，请从飞书连接器设置切换。",
+                               "Extend browser access or change the sign-in method in Feishu connector settings."))
+                    } else {
+                        Button(t("使用本机账号继续导入", "Continue with this Mac’s account")) {
+                            materialsAuthorized()
+                            dismiss()
+                        }
+                    }
+                } else if usesToken {
                     Button(t("切换到 CLI", "Use CLI")) { ask("cli") }
                 } else {
                     Button(t("用本机账号读取范围", "Load from this Mac")) { perform("inventory") }
@@ -475,7 +520,7 @@ struct ConnectorSetup: View {
                     .disabled(!item.connected && !connectedThisVisit && item.lastSync == nil)
             }
         }
-        if (social || cloud) && (item.connected || connectedThisVisit) && !(id == "feishu" ? mode == 2 : social && mode == 1) {
+        if materialsAuthorized == nil && (social || cloud) && (item.connected || connectedThisVisit) && !(id == "feishu" ? mode == 2 : social && mode == 1) {
             Button(t("移除本机凭据", "Remove saved credential"), role: .destructive) { ask("disconnect") }.buttonStyle(
                 .link)
         }
@@ -586,7 +631,7 @@ struct ConnectorSetup: View {
             }
             Divider()
             HStack {
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(materialsAuthorized == nil ? t("完成", "Done") : t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 if choices {
                     Button(
@@ -605,7 +650,7 @@ struct ConnectorSetup: View {
             .onAppear {
                 guard !attemptedDefaults else { return }
                 attemptedDefaults = true
-                if item.awaitingSelection {
+                if materialsAuthorized == nil && item.awaitingSelection {
                     connectedThisVisit = true
                     feedback = t("已保存授权。请读取范围，勾选项目后保存并同步。",
                                  "Access saved. Load choices, select items, then save and sync.")

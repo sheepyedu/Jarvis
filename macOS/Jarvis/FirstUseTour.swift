@@ -526,6 +526,7 @@ extension JarvisStore {
         case .jarvis: .jarvis
         case .memory: memoryCategory == nil && memoryShortcut == nil ? .memory : nil
         case .work: .work
+        case .materials: nil
         case .connectors: nil // The connector list and its sheet have separate coordinate spaces.
         }
     }

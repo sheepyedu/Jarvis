@@ -248,7 +248,9 @@ struct DeskSurface: View {
                                         DreamPickHeader(onHome: { app.returnToFirstDream() })
                                     }
                                     ConnectorsView().tint(app.accent)
+                                        .modifier(MaterialAuthorization(library: app.materials))
                                 }
+                            case .materials: MaterialsView(library: app.materials)
                             case .work: WorkView()
                             }
                         }
