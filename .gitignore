@@ -58,3 +58,4 @@ watchOS/Signing.local.xcconfig
 
 # Private benchmark inputs, credentials, publications and judge responses.
 /.race_ref/
+/.race_audits/
