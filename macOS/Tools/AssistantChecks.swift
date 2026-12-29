@@ -105,6 +105,7 @@ import Foundation
         print("PASS managed CLI discovery, npm, nvm versions, mise, Volta, selected, node and mock isolation")
         try DreamInputChecks.run(root: root)
         try EditChecks.run(root: root)
+        try await EditChecks.numberedTodos(root: root)
         try SetupChecks.changes(root)
         try await WorkScopeChecks.run(root: root)
         try await ConsolidationChecks.run(root: root)

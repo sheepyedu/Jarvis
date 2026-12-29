@@ -4,27 +4,6 @@ extension MemoryTools {
     /// Read only the projections needed here. Never expose chat history, task evidence,
     /// provider identifiers, or tracking settings into model-facing fields.
     private struct Desktop: Decodable {
-        struct Todo: Decodable {
-            let id: UUID
-            let text: String
-            let created: Date
-            let finished, due: Date?
-            let priority: Bool
-            let taskDomain: String?
-            let revision: String?
-            enum CodingKeys: String, CodingKey { case id, text, created, finished, due, priority, taskDomain }
-            init(from decoder: Decoder) throws {
-                let fields = try decoder.container(keyedBy: CodingKeys.self)
-                id = try fields.decode(UUID.self, forKey: .id)
-                text = try fields.decode(String.self, forKey: .text)
-                created = try fields.decode(Date.self, forKey: .created)
-                due = try fields.decodeIfPresent(Date.self, forKey: .due)
-                finished = try fields.decodeIfPresent(Date.self, forKey: .finished)
-                priority = try fields.decode(Bool.self, forKey: .priority)
-                taskDomain = try fields.decodeIfPresent(String.self, forKey: .taskDomain)
-                revision = (try? JournalTodo(from: decoder)).map { AssistantEdits.revision($0) }
-            }
-        }
         struct Tracking: Decodable {
             struct Result: Decodable {
                 let date: Date
@@ -32,7 +11,9 @@ extension MemoryTools {
             }
             let results: [Result]
         }
-        let todos: [Todo]
+        let todos: [JournalTodo]
+        let todoNumbers: TodoNumbers?
+        let taskPairs: [TaskPair]?
         let notes: [String: String]
         let tracking: Tracking?
     }
@@ -51,8 +32,8 @@ extension MemoryTools {
         }
         var rows: [Object] = []
         var skipped = 0
-        func match(_ text: String, date: Date, attributes: Object = [:]) {
-            guard args.matches(text) else { return }
+        func match(_ text: String, date: Date, attributes: Object = [:], exact: Bool = false) {
+            guard exact || args.matches(text) else { return }
             if skipped < args.offset {
                 skipped += 1
                 return
@@ -83,7 +64,15 @@ extension MemoryTools {
         } else if let desk = try load("desktop/desk-v1.json", as: Desktop.self) {
             switch kind {
             case "todos":
-                for todo in desk.todos.sorted(by: {
+                guard !DreamTransaction.hasPending(home: root.appendingPathComponent("desktop")) else { throw Issue.unavailable }
+                let records = try load("memory/library-v1.json", as: [MemoryRecord].self) ?? []
+                var snapshot = PersonalDesk(todos: desk.todos, todoNumbers: desk.todoNumbers, taskPairs: desk.taskPairs)
+                snapshot.assignTodoNumbers()
+                let references = Set(TodoReference.mentions(in: args.query, scoped: true))
+                let matches = snapshot.chatTodos(in: records).filter { item in
+                    references.isEmpty ? args.matches(item.text) : snapshot.todoNumber(item.id).map(references.contains) == true
+                }
+                for todo in matches.sorted(by: {
                     $0.created == $1.created ? $0.id.uuidString < $1.id.uuidString : $0.created > $1.created
                 }) {
                     guard
@@ -92,11 +81,13 @@ extension MemoryTools {
                     var attrs: Object = [
                         "id": todo.id.uuidString, "priority": todo.priority, "done": todo.finished != nil,
                     ]
+                    attrs["reference"] = snapshot.todoReference(todo)
+                    if todo.actionGroup != nil { attrs["grouped"] = true }
                     attrs["taskDomain"] = todo.taskDomain
-                    if includePrivate, let revision = todo.revision { attrs["revision"] = revision }
+                    if includePrivate { attrs["revision"] = AssistantEdits.revision(todo) }
                     if let date = todo.finished { attrs["finished"] = Self.iso(date) }
                     if let date = todo.due { attrs["due"] = Self.iso(date) }
-                    match(todo.text, date: todo.created, attributes: attrs)
+                    match(todo.text, date: todo.created, attributes: attrs, exact: true)
                     if rows.count > args.limit { break }
                 }
             case "notes":

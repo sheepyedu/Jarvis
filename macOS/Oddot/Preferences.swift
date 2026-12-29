@@ -263,6 +263,15 @@ struct QuickSearch: View {
     @FocusState var focus: Bool
     @State var query = ""
     func match(_ s: String) -> Bool { query.isEmpty || s.localizedCaseInsensitiveContains(query) }
+    private var matchingTodos: [JournalTodo] {
+        let input = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let numbers = Set(TodoReference.mentions(in: input, scoped: true))
+        guard !numbers.isEmpty else { return app.desk.todos.filter { match($0.text) } }
+        return app.desk.todos.filter { item in
+            guard item.privateTaskID == nil, let number = app.desk.todoNumber(item.id) else { return false }
+            return numbers.contains(number)
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -305,8 +314,9 @@ struct QuickSearch: View {
                             chat.archived ? app.t("已归档", "Archived") : app.t("聊天", "Chat")
                         ) { app.openChat(chat.id) }
                     }
-                    ForEach(app.desk.todos.filter { match($0.text) }) { item in
-                        result("checkmark.circle", item.text, app.t("待办", "To-do")) {
+                    ForEach(matchingTodos) { item in
+                        let label = app.t("待办", "To-do") + (app.desk.todoReference(item).map { " " + $0 } ?? "")
+                        result("checkmark.circle", item.text, label) {
                             app.searchDestination = .todo(item.id)
                         }
                     }

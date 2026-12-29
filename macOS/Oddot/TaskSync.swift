@@ -85,7 +85,88 @@ struct TodoPlan: Codable,Equatable,Sendable {
     var sameAs:UUID?
 }
 
+/// Numbers belong to reminder UUIDs, never to a position, task pair or action
+/// group. Keep reservations when a reminder disappears (including temporary
+/// loss of eligibility) so that neither deletion nor a restart recycles a number.
+struct TodoNumbers: Codable {
+    private var active: [String: Int] = [:]
+    private var reserved: [String: Int] = [:]
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        active = try values.decode([String: Int].self, forKey: .active)
+        reserved = try values.decode([String: Int].self, forKey: .reserved)
+        let count = active.count + reserved.count
+        let numbers = Set(active.values).union(reserved.values)
+        guard numbers.count == count, numbers.allSatisfy({ $0 > 0 && $0 <= count }),
+              Set(active.keys).isDisjoint(with: reserved.keys),
+              active.keys.allSatisfy({ UUID(uuidString: $0)?.uuidString == $0 }),
+              reserved.keys.allSatisfy({ UUID(uuidString: $0)?.uuidString == $0 })
+        else { throw DecodingError.dataCorruptedError(forKey: .active, in: values, debugDescription: "Invalid to-do numbers") }
+    }
+
+    func number(_ id: UUID) -> Int? { active[id.uuidString] }
+    func isReserved(_ id: UUID) -> Bool { reserved[id.uuidString] != nil }
+
+    func updated(for todos: [JournalTodo]) -> Self? {
+        guard active.count != todos.count || todos.contains(where: { number($0.id) == nil || $0.privateTaskID != nil })
+        else { return nil }
+        let live = Set(todos.lazy.filter { $0.privateTaskID == nil }.map { $0.id.uuidString })
+        var next = self
+        for id in active.keys where !live.contains(id) {
+            next.reserved[id] = next.active.removeValue(forKey: id)
+        }
+        // Old files and batches can have identical creation times. Resolve ties
+        // deterministically, independent of filtering, priority and display order.
+        let additions = todos.filter { $0.privateTaskID == nil && number($0.id) == nil }
+        for item in additions.sorted(by: {
+            $0.created == $1.created ? $0.id.uuidString < $1.id.uuidString : $0.created < $1.created
+        }) {
+            let key = item.id.uuidString
+            if next.active[key] == nil {
+                next.active[key] = next.reserved.removeValue(forKey: key) ?? (next.active.count + next.reserved.count + 1)
+            }
+        }
+        return next.active == active ? nil : next
+    }
+}
+
 extension PersonalDesk {
+    func todoNumber(_ id: UUID) -> Int? { todoNumbers?.number(id) }
+    func todoReference(_ id: UUID) -> String? { todoNumber(id).map { "#\($0)" } }
+    func todoReference(_ item: JournalTodo) -> String? { item.privateTaskID == nil ? todoReference(item.id) : nil }
+    func updatedTodoNumbers() -> TodoNumbers? { (todoNumbers ?? TodoNumbers()).updated(for: todos) }
+    @discardableResult mutating func assignTodoNumbers() -> Bool {
+        guard let numbers = updatedTodoNumbers() else { return false }
+        todoNumbers = numbers
+        return true
+    }
+
+    /// Check the actual bindings again, including the interval between a
+    /// privacy/freeze change and the next TaskSync transaction. A combined
+    /// action can affect all its members, so a restricted member locks it.
+    func chatTodos(in records: [MemoryRecord]) -> [JournalTodo] {
+        guard Set(todos.map(\.id)).count == todos.count,
+              Set(records.map(\.id)).count == records.count else { return [] }
+        let tasks = Set(records.lazy.filter { $0.category == .tasks && !$0.isPrivate && !$0.isFrozen }.map(\.id))
+        var blocked = Set(records.lazy.filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+        var paired = Set<UUID>()
+        var owners = [UUID: UUID]()
+        for pair in taskPairs ?? [] {
+            if !paired.insert(pair.todo).inserted || pair.muted == true || !tasks.contains(pair.task) {
+                blocked.insert(pair.todo)
+            }
+            if let other = owners.updateValue(pair.todo, forKey: pair.task) {
+                blocked.insert(pair.todo)
+                blocked.insert(other)
+            }
+        }
+        func restricted(_ item: JournalTodo) -> Bool { item.privateTaskID != nil || blocked.contains(item.id) }
+        let groups = Set(todos.filter(restricted).compactMap(\.actionGroup))
+        return todos.filter { !restricted($0) && $0.actionGroup.map(groups.contains) != true }
+    }
+
     mutating func removePlanReferences(to ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
         for i in todos.indices {
@@ -93,6 +174,29 @@ extension PersonalDesk {
                 todos[i].plan?.sameAs = nil
             }
         }
+    }
+}
+
+/// Home interprets only labelled references. A bare #N is accepted by an
+/// explicitly scoped to-do lookup, never inferred from a PR or issue number.
+enum TodoReference {
+    private static let label = try! NSRegularExpression(
+        pattern: #"(?i)(?:待办(?:事项)?|(?<![a-z0-9_])to[- ]?dos?)\s*[#＃]\s*([0-9]+)(?![a-z0-9_]|[./-][0-9])"#)
+
+    static func mentions(in text: String, scoped: Bool = false) -> [Int] {
+        guard text.contains("#") || text.contains("＃") else { return [] }
+        let value = scoped && (text.first == "#" || text.first == "＃") ? "待办" + text : text
+        var result = [Int]()
+        var seen = Set<Int>()
+        for match in label.matches(in: value, range: NSRange(value.startIndex..., in: value)) {
+            guard let range = Range(match.range(at: 1), in: value) else { continue }
+            // An impossible number must remain a failed exact lookup, never
+            // fall through to a substring search or a new to-do.
+            let digits = value[range]
+            let number = digits.first == "0" ? 0 : Int(digits) ?? 0
+            if seen.insert(number).inserted { result.append(number) }
+        }
+        return result
     }
 }
 
@@ -540,6 +644,7 @@ enum TaskSync {
             changed = true
         }
         changed = unify(&rows,&desk,previous:previousStates,at:now) || changed
+        changed = desk.assignTodoNumbers() || changed
         return clearObsoleteSuggestions(&rows) || changed
     }
 }

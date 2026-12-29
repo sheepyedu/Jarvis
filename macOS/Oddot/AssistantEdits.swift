@@ -114,7 +114,7 @@ enum AssistantEdits {
             makeTodo,
             tool(
                 "todo_update",
-                "Patch a to-do by ID and revision from desktop_search. true for done proposes completion pending explicit user confirmation. false reopens it. Omitted fields stay unchanged.",
+                "Patch a to-do by UUID and fresh revision from desktop_search. Look up a numbered to-do with kind=todos and query=#N first. true for done proposes completion pending explicit user confirmation. false reopens it. Omitted fields stay unchanged.",
                 todo, ["id", "expectedRevision"]),
         ]
     }
@@ -306,7 +306,7 @@ enum AssistantEdits {
         if name.hasPrefix("memory_") {
             return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording)
         }
-        return try editTodo(create, id, args, app, dreaming, dreaming ? eventTime : nil)
+        return try editTodo(create, id, args, app, memories, dreaming, dreaming ? eventTime : nil)
     }
 
     private static func memoryDraft(_ old: MemoryRecord?, _ id: UUID?, _ args: Object) throws -> MemoryRecord {
@@ -463,7 +463,11 @@ enum AssistantEdits {
         }
         var previous = data
         var current = app.desk
-        guard previous.tracking?.policy.sources == current.tracking?.policy.sources else { return false }
+        guard previous.tracking?.policy.sources == current.tracking?.policy.sources,
+              previous.dispatchTitles == current.dispatchTitles else { return false }
+        // UUID-keyed dictionaries encode as unordered arrays, even with sortedKeys.
+        previous.dispatchTitles = nil
+        current.dispatchTitles = nil
         // Set is unordered. Compare its members above, then canonicalize dictionaries for the rest.
         previous.tracking?.policy.sources = []
         current.tracking?.policy.sources = []
@@ -502,13 +506,28 @@ enum AssistantEdits {
     }
 
     private static func editTodo(
-        _ create: Bool, _ id: UUID?, _ args: Object, _ app: OddotStore, _ dreaming: Bool, _ eventTime: Date?
+        _ create: Bool, _ id: UUID?, _ args: Object, _ app: OddotStore, _ memories: MemoryStore,
+        _ dreaming: Bool, _ eventTime: Date?
     ) throws -> Object {
         guard !app.storageProblem, Set(app.desk.todos.map(\.id)).count == app.desk.todos.count else {
             throw Failure.storage
         }
         guard matchesSavedDesk(app) else { throw Failure.stale }
         let old = app.desk.todos.first { $0.id == id }
+        if create, let id, app.desk.todoNumbers?.isReserved(id) == true { throw Failure.duplicate }
+        func checkAccess(_ item: JournalTodo) throws {
+            guard !dreaming else { return }
+            guard memories.matchesSavedLibrary() else { throw Failure.stale }
+            guard !memories.error, app.desk.chatTodos(in: memories.allRecords).contains(where: { $0.id == item.id })
+            else { throw Failure.protected }
+        }
+        func todoReceipt(_ item: JournalTodo, created: Bool = false, changed: Bool = false) -> Object {
+            var result = receipt(item.id, revision(item), created: created, changed: changed)
+            result["reference"] = app.desk.todoReference(item)
+            if item.proposedCompletion != nil { result["completion"] = "pending_user_confirmation" }
+            return result
+        }
+        if let old { try checkAccess(old) }
         if !create {
             guard let old else { throw Failure.missing }
             guard let rev = args["expectedRevision"] as? String, !rev.isEmpty, rev == revision(old) else {
@@ -535,14 +554,15 @@ enum AssistantEdits {
                     args["source"] == nil
                         || row.proofs?.contains(where: { $0.summary == args["source"] as? String }) == true
                 {
-                    return receipt(row.id, revision(row), created: false, changed: false)
+                    try checkAccess(row)
+                    return todoReceipt(row)
                 }
                 throw Failure.duplicate
             }
         }
         if let old {
             if revision(item) == revision(old) {
-                return receipt(old.id, revision(old), created: false, changed: false)
+                return todoReceipt(old)
             }
             guard !create else { throw Failure.duplicate }
         }
@@ -550,8 +570,6 @@ enum AssistantEdits {
         item.dreamManaged = dreaming ? true : nil
         guard app.persistAssistantTodo(item) else { throw Failure.storage }
         let saved = app.desk.todos.first(where: { $0.id == item.id }) ?? item
-        var result = receipt(item.id, revision(saved), created: old == nil, changed: true)
-        if saved.proposedCompletion != nil { result["completion"] = "pending_user_confirmation" }
-        return result
+        return todoReceipt(saved, created: old == nil, changed: true)
     }
 }

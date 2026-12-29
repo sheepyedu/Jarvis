@@ -8,6 +8,33 @@ extension TodoInspection {
     }
 }
 
+/// A short, unambiguous chat reference. Copying it never includes the title,
+/// supporting evidence or links to other records.
+struct TodoReferenceButton: View {
+    @EnvironmentObject private var app: OddotStore
+    let reference: String
+
+    var body: some View {
+        let mention = app.t("待办 \(reference)", "To-do \(reference)")
+        let hint = app.t("复制“\(mention)”以便在聊天中引用", "Copy “\(mention)” to use in chat")
+        Button {
+            let board = NSPasteboard.general
+            board.clearContents()
+            let copied = board.setString(mention, forType: .string)
+            app.flash(copied ? app.t("已复制\(mention)", "Copied \(mention)")
+                             : app.t("无法复制待办编号", "Couldn't copy the to-do number"))
+        } label: {
+            Text(verbatim: reference)
+                .font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Aizuri.lake).padding(.horizontal, 6).padding(.vertical, 3)
+                .background(Aizuri.lake.opacity(0.10), in: .rect(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).fixedSize().help(hint)
+        .accessibilityLabel(app.t("复制\(mention)", "Copy \(mention)"))
+    }
+}
+
 struct TodoInspector: View {
     @EnvironmentObject private var app: OddotStore
     let selection: TodoSelection
@@ -47,6 +74,12 @@ struct TodoInspector: View {
                     #if ODDOT_TODO_WINDOW_TEST
                     .windowTarget("inspectHeading", value: heading)
                     #endif
+                if let inspection, let reference = app.desk.todoReference(inspection.item) {
+                    TodoReferenceButton(reference: reference)
+                        #if ODDOT_TODO_WINDOW_TEST
+                        .windowTarget("todoInspectorReference", value: reference)
+                        #endif
+                }
                 Spacer(minLength: 2)
                 if selection.focus == .overview {
                     ToolGlyph("pencil", t("编辑", "Edit"), action: edit)
@@ -127,6 +160,7 @@ struct TodoInspector: View {
                 field(t("建议完成", "Completion suggested"), TodoInspection.clean(suggestion.reason) ?? stamp(suggestion.at))
             }
             jump(t("截止时间", "Due"), value: item.due.map(stamp) ?? t("未设置", "Not set"), icon: "calendar", focus: .timing)
+            groupedReferences(info)
             if !info.connections.isEmpty {
                 section(t("人物与项目", "People and projects"))
                 ForEach(info.connections) { link in
@@ -150,6 +184,7 @@ struct TodoInspector: View {
         case .timing:
             title(info.title)
             field(t("截止时间", "Due"), item.due.map(stamp) ?? t("未设置", "Not set"))
+            groupedReferences(info)
             if let due = item.due, item.finished == nil, due < Date() {
                 Label(t("已逾期", "Overdue"), systemImage: "exclamationmark.circle").foregroundStyle(Aizuri.danger)
             }
@@ -198,6 +233,34 @@ struct TodoInspector: View {
             forMentions(in: info.title, focus: .mentions)
             if info.hasSources { jump(t("来源", "Sources"), value: sourceLabel(info), icon: "doc.text", focus: .sources) }
         case .work, .result: EmptyView()
+        }
+    }
+
+    // A row can display the earliest date from several original reminders.
+    // Show which number actually owns each date before the user references it.
+    @ViewBuilder private func groupedReferences(_ info: TodoInspection) -> some View {
+        if !info.locked, let group = info.item.actionGroup {
+            let members = app.desk.todos.filter {
+                $0.actionGroup == group && ($0.finished == nil) == (info.item.finished == nil)
+            }
+            if members.count > 1 {
+                VStack(alignment: .leading, spacing: 9) {
+                    section(t("合并显示的待办", "To-dos shown together"))
+                    note(t("列表显示最早的截止时间，点编号可单独引用每条待办。",
+                           "The list shows the earliest due date. Click a number to refer to one to-do."))
+                    ForEach(members) { member in
+                        if let ref = app.desk.todoReference(member) {
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                TodoReferenceButton(reference: ref)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(verbatim: member.text).fixedSize(horizontal: false, vertical: true)
+                                    note(member.due.map(stamp) ?? t("未设置截止时间", "No due date"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

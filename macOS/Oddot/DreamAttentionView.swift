@@ -103,6 +103,10 @@ struct DreamAttentionDetail: View {
                             )
                             .foregroundStyle(
                                 item.finished != nil ? Aizuri.jade : item.priority ? Aizuri.warning : Aizuri.secondary)
+                            if let ref = app.desk.todoReference(item) {
+                                Text(verbatim: ref).font(.callout.weight(.semibold)).monospacedDigit()
+                                    .foregroundStyle(Aizuri.lake).fixedSize()
+                            }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: item.displayAction).strikethrough(item.finished != nil).multilineTextAlignment(
                                     .leading)

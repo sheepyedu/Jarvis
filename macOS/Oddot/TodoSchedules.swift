@@ -107,8 +107,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
         return commit(([job]+jobs.filter{$0.id != job.id}).sorted{$0.date<$1.date})
     }
     func context(_ app:OddotStore)->String {
-        let open=app.desk.todos.filter{$0.finished == nil && $0.privateTaskID == nil}.prefix(100)
-        return open.map { String($0.text.prefix(220))+" · "+($0.due?.formatted() ?? "—") }.joined(separator:"\n")
+        numberedOpenTasks(app)
     }
     struct Plan:Decodable {
         let answer:String
@@ -186,6 +185,10 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
             var next=history
             next.add(question:query,answer:value)
             saveChat(next)
+        }
+        if let answer = await numberedChat(app, query: query, past: past) {
+            if currentRequest == ticket, !Task.isCancelled { finish(answer) }
+            return
         }
         let time=Self.formatter()
         let request="""

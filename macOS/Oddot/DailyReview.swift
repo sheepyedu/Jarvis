@@ -161,6 +161,9 @@ struct DailyReview: View {
             ForEach(done) { todo in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Aizuri.jade)
+                    if let ref = app.desk.todoReference(todo) {
+                        TodoReferenceButton(reference: ref)
+                    }
                     Text(todo.text).lineLimit(2)
                 }
             }

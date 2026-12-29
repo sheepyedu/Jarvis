@@ -476,8 +476,9 @@ struct DreamDesk: View {
                         if msg.resolved == nil {
                             HStack {
                                 Button(t("回复", "Reply")) { selectedMessage = msg }
-                                if let id = msg.todo, app.desk.todos.contains(where: { $0.id == id }) {
-                                    Button(t("查看待办", "Open to-do")) { app.inspectTodo(id) }
+                                if let id = msg.todo, let todo = app.desk.todos.first(where: { $0.id == id }) {
+                                    let suffix = app.desk.todoReference(todo).map { " " + $0 } ?? ""
+                                    Button(t("查看待办", "Open to-do") + suffix) { app.inspectTodo(id) }
                                 }
                                 Button(t("已阅", "Dismiss")) { runtime.resolve(msg.id, response: nil, app: app) }
                             }

@@ -175,6 +175,8 @@ struct PersonalDesk: Codable {
     var dispatchTitles:[UUID:String]? = nil
     var chats: [ChatLog] = []
     var todos: [JournalTodo] = []
+    // Desk-local metadata, deliberately outside JournalTodo's revision and sync payloads.
+    var todoNumbers: TodoNumbers?
     var notes: [String: String] = [:]
     var tracking: TrackingLedger? = nil
     var taskPairs: [TaskPair]? = nil
@@ -434,6 +436,7 @@ struct PersonalDesk: Codable {
     @Published var failed: UUID?
     @Published var notify: String?
     @Published var editTodo: JournalTodo?
+    @Published var todoChatChange: TodoChatChange?
     @Published var workApproval: String?
     @Published private var localAccount: WorkAccount?
     var account: WorkAccount? {
@@ -446,12 +449,23 @@ struct PersonalDesk: Codable {
         set { localAccount = newValue }
     }
     private var adoptingDesk = false
+    private var assigningTodoNumbers = false
     var taskObserver: AnyCancellable?
     var taskSyncPending = false
     var syncingTasks = false
     let sidebarConversations = SidebarConversationIndex()
     @Published var desk = PersonalDesk() {
         didSet {
+            // Also cover bulk replacements. Normal writes and staged transactions
+            // assign the numbers before publishing the updated desk.
+            guard !assigningTodoNumbers else { return }
+            if !adoptingDesk, !oldValue.todos.elementsEqual(desk.todos, by: {
+                $0.id == $1.id && $0.privateTaskID == $1.privateTaskID
+            }), let numbers = desk.updatedTodoNumbers() {
+                assigningTodoNumbers = true
+                desk.todoNumbers = numbers
+                assigningTodoNumbers = false
+            }
             sidebarConversations.invalidate()
             if !adoptingDesk { save() }
             queueTaskSync()
@@ -648,10 +662,15 @@ struct PersonalDesk: Codable {
             .sink { [weak self] _ in self?.objectWillChange.send() }
         let file = home.appendingPathComponent("desk-v1.json")
         do {
+            var migrated = false
             if FileManager.default.fileExists(atPath: file.path) {
-                desk = try JSONDecoder().decode(PersonalDesk.self, from: Data(contentsOf: file))
+                var restored = try JSONDecoder().decode(PersonalDesk.self, from: Data(contentsOf: file))
+                guard Set(restored.todos.map(\.id)).count == restored.todos.count else { throw CocoaError(.fileReadCorruptFile) }
+                migrated = restored.assignTodoNumbers()
+                desk = restored
             }
             canWrite = true
+            if migrated { save() }
             if dataFolder == nil { WorkSession.shared.restoreDispatches(from:self) }
         } catch { storageProblem = true }
     }
@@ -896,6 +915,7 @@ struct PersonalDesk: Codable {
         }
         next.todos.removeAll { $0.id == item.id }
         next.todos.insert(saved, at: 0)
+        next.assignTodoNumbers()
         desk = next
         if storageProblem {
             // Do not leave an uncommitted edit visible or sync it to Memory.

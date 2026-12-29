@@ -226,6 +226,7 @@ enum TodoDiscovery {
         ledger.processed = Array(
             (ledger.processed + evidence.filter { newIDs.contains($0.id) }.map(fingerprint)).suffix(2000))
         desk.tracking = ledger
+        desk.assignTodoNumbers()
         return created
     }
 }
@@ -242,6 +243,7 @@ extension OddotStore {
         }
         if let done = TodoDiscovery.completion(item) { log.invalidate(done, todos: desk.todos) }
         next.todos.removeAll { $0.id == item.id || (item.actionGroup != nil && $0.actionGroup == item.actionGroup) }
+        next.assignTodoNumbers()
         next.record([OddotChange(target:item.id,area:"todo",action:"移除待办")])
         next.tracking = log
         desk = next

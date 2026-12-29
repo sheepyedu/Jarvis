@@ -190,6 +190,153 @@ enum EditChecks {
         )
     }
 
+    static func numberedTodos(root: URL) async throws {
+        typealias Input = [String: Any]
+        let base = root.appendingPathComponent("numbers-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let home = base.appendingPathComponent("desktop")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let file = home.appendingPathComponent("desk-v1.json")
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let rows = (1...120).map { n in
+            JournalTodo(text: n == 120 ? "Review PR #12" : "Example \(n)", created: start.addingTimeInterval(Double(n)))
+        }
+        let target = rows[11], other = rows[119]
+        try JSONEncoder().encode(PersonalDesk(todos: rows.reversed())).write(to: file)
+        let app = OddotStore(dataFolder: home)
+        let library = MemoryStore(folder: base.appendingPathComponent("memory"))
+        app.assistantLibrary = library
+        precondition(AssistantEdits.matchesSavedDesk(app))
+        precondition(app.desk.todoReference(target) == "#12" && app.desk.todoReference(other) == "#120")
+        let migrated = try JSONDecoder().decode(PersonalDesk.self, from: Data(contentsOf: file))
+        precondition(migrated.todoNumber(target.id) == 12 && migrated.todos == rows.reversed())
+        app.desk.dispatchTitles = [UUID(): "A", UUID(): "B", UUID(): "C"]
+        precondition(AssistantEdits.matchesSavedDesk(app))
+        func search(_ query: String, full: Bool = true) -> [Input] {
+            let tool = MemoryTools(root: base, includePrivate: full, sources: [])
+            let reply = tool.invoke(["name": "desktop_search", "arguments": ["kind": "todos", "query": query]])
+            return reply["items"] as! [Input]
+        }
+        precondition(search("#1").count == 1 && search("#12").count == 1 && search("#999").isEmpty)
+        precondition(search("待办 #12").first?["id"] as? String == target.id.uuidString)
+        precondition(search("PR #12").first?["id"] as? String == other.id.uuidString)
+        precondition(search("#12", full: false).first?["revision"] == nil)
+        precondition(search("#12").first?["revision"] as? String == AssistantEdits.revision(target))
+        precondition(TodoReference.mentions(in: "PR #12, issue #12, #123").isEmpty)
+        precondition(TodoReference.mentions(in: "把待办 #12 改到明天，与 To-do #120 对比") == [12, 120])
+        for access in [HomeAccess.full, .memory, .selected] {
+            let chat = HomeChat(access: access, sources: [], directory: base)
+            let prompt = try chat.prompt(question: "待办 #12 到期了吗", history: [], attachments: [], english: false)
+            precondition(prompt.contains("query=\"#12\"") == (access != .selected))
+            let pr = try chat.prompt(question: "修订 PR #12", history: [], attachments: [], english: false)
+            precondition(!pr.contains("query=\"#12\""))
+        }
+        let planner = app.planner
+        precondition(!planner.context(app).split(separator: "\n").contains { $0.hasPrefix("#12 ") })
+        precondition(planner.referencePreview(app, query: "待办 #12 到期了吗")?.contains(target.text) == true)
+        planner.executor = { prompt, web in
+            precondition(!web && prompt.contains(target.text) && !prompt.contains(other.text))
+            return #"{"answer":"预览","action":"reschedule","when":"2030-05-02 11:45"}"#
+        }
+        planner.input = "把待办 #12 改到明天"
+        await planner.chat(app, includeTasks: false)
+        guard let change = app.todoChatChange else { preconditionFailure("Missing preview") }
+        app.todoChatChange = nil
+        precondition(change.id == target.id && app.desk.todos.last { $0.id == target.id }?.due == nil)
+        app.homeAccess = .memory
+        precondition(!change.save(in: app))
+        app.homeAccess = .full
+        precondition(change.save(in: app) && !change.save(in: app))
+        precondition(app.desk.todos.first?.id == target.id && app.desk.todos.first?.due == change.due)
+        do {
+            _ = try AssistantChannel.execute("todo_update", args: [
+                "id": other.id.uuidString, "expectedRevision": AssistantEdits.revision(other), "done": true,
+            ], app: app, memories: library, references: [12])
+            preconditionFailure("A different valid ID and revision must not bypass the number")
+        } catch AssistantEdits.Failure.missing {}
+        planner.executor = { _, _ in preconditionFailure("Unavailable reference sent to model") }
+        app.homeAccess = .selected
+        planner.input = "待办 #12"
+        await planner.chat(app, includeTasks: false)
+        app.homeAccess = .full
+        planner.input = "待办 #999"
+        await planner.chat(app, includeTasks: true)
+        planner.executor = { _, _ in
+            try? await Task.sleep(for: .milliseconds(50))
+            return #"{"answer":"预览","action":"reschedule","when":"2030-05-03"}"#
+        }
+        planner.input = "待办 #12 改到下周"
+        planner.submitChat(app)
+        await Task.yield()
+        planner.stopChat()
+        try await Task.sleep(for: .milliseconds(75))
+        precondition(app.todoChatChange == nil && planner.proposed == nil)
+        var done = app.desk.todos.first!
+        done.finished = start
+        precondition(app.persist(done) && search("#12").first?["done"] as? Bool == true)
+        done.finished = nil
+        precondition(app.persist(done) && app.desk.todoNumber(done.id) == 12)
+        app.desk.todos.reverse()
+        app.discardTodo(other)
+        let restarted = OddotStore(dataFolder: home)
+        precondition(AssistantEdits.matchesSavedDesk(restarted) && restarted.desk.todoNumber(target.id) == 12)
+        precondition(search("#120").isEmpty && restarted.desk.todoReference(other) == nil)
+        let new = JournalTodo(text: "New")
+        precondition(restarted.persist(new) && restarted.desk.todoNumber(new.id) == 121)
+        let created = try DreamTransaction.commit(app: restarted, library: library) { staged, memory in
+            try DreamHistory().save(staged.home)
+            return try AssistantEdits.apply(name: "todo_create", args: ["text": "Dream"], app: staged, memories: memory, dreaming: true)
+        }
+        precondition(created["reference"] as? String == "#122" && search("#122").first?["excerpt"] as? String == "Dream")
+        let mirror = MemoryRecord(title: "Mirror", body: "", category: .tasks, importance: 2)
+        var synced = PersonalDesk(), records = [mirror]
+        precondition(TaskSync.reconcile(&records, &synced, at: start) && synced.todoNumber(mirror.id) == 1)
+        records[0].importance = 1
+        _ = TaskSync.reconcile(&records, &synced, at: start)
+        precondition(synced.todoNumber(mirror.id) == nil)
+        records[0].importance = 2
+        _ = TaskSync.reconcile(&records, &synced, at: start)
+        precondition(synced.todoNumber(mirror.id) == 1)
+        var grouped = target, sibling = other
+        grouped.actionGroup = sibling.id
+        sibling.actionGroup = sibling.id
+        let pair = TaskPair(mirror, todo: sibling.id, fromTodo: true)
+        var desk = PersonalDesk(todos: [grouped, sibling], taskPairs: [pair])
+        desk.assignTodoNumbers()
+        precondition(desk.todoNumber(grouped.id) != desk.todoNumber(sibling.id))
+        precondition(desk.chatTodos(in: records).count == 2)
+        records[0].isPrivate = true
+        precondition(desk.chatTodos(in: records).isEmpty)
+        records[0].isPrivate = false
+        records[0].frozenAt = start
+        precondition(desk.chatTodos(in: records).isEmpty && desk.chatTodos(in: []).isEmpty)
+        restarted.desk.taskPairs = [TaskPair(records[0], todo: target.id, fromTodo: true)]
+        precondition(library.commitConsolidation(records) && search("#12").isEmpty)
+        records[0].isPrivate = true
+        records[0].frozenAt = nil
+        precondition(library.commitConsolidation(records) && search("#12", full: false).isEmpty)
+        let current = restarted.desk.todos.first { $0.id == target.id }!
+        do {
+            _ = try AssistantChannel.execute("todo_update", args: [
+                "id": target.id.uuidString, "expectedRevision": AssistantEdits.revision(current), "priority": true,
+            ], app: restarted, memories: library, references: [12])
+            preconditionFailure("Private binding accepted a numbered edit")
+        } catch AssistantEdits.Failure.protected {}
+        sibling.privateTaskID = mirror.id
+        precondition(desk.todoReference(sibling) == nil)
+        let bulk = OddotStore(dataFolder: base.appendingPathComponent("bulk/desktop"))
+        bulk.desk.todos = [grouped, other]
+        precondition(AssistantEdits.matchesSavedDesk(bulk) && bulk.desk.todoNumber(grouped.id) == 1)
+        bulk.desk.todos = [grouped]
+        precondition(AssistantEdits.matchesSavedDesk(bulk) && bulk.desk.todoNumber(other.id) == nil)
+        for n in [0, 1, 4] {
+            let corrupt: Input = ["active": [grouped.id.uuidString: 1, sibling.id.uuidString: n], "reserved": [:]]
+            let data = try JSONSerialization.data(withJSONObject: corrupt)
+            precondition((try? JSONDecoder().decode(TodoNumbers.self, from: data)) == nil)
+        }
+        print("PASS numbered to-dos · 120 legacy items, exact search, chat, stale saves, privacy, sync, deletion and Dreaming")
+    }
+
     private static func archiveChecks(root: URL) throws {
         typealias Input = [String: Any]
         let folder = root.appendingPathComponent("memory")

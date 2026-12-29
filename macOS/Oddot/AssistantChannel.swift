@@ -161,6 +161,10 @@ struct AssistantChannel: Sendable {
         app: OddotStore, memories: MemoryStore, work: WorkChain? = nil, memoryOnly: Bool = false, cleanup: Bool = true,
         active: @escaping @MainActor () -> Bool
     ) async {
+        let question = work.flatMap { turn in
+            app.desk.chats.first { $0.id == turn.chat }?.entries.first { $0.id == turn.question && $0.user }?.text
+        }
+        let references = Set(TodoReference.mentions(in: question ?? ""))
         while !Task.isCancelled && active() {
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { break }
             for file in names where file.hasSuffix(".request") {
@@ -204,7 +208,7 @@ struct AssistantChannel: Sendable {
                     } else if name == "file_search" {
                         result = try await Task.detached(priority: .utility) { try AssistantFiles.search(args) }.value
                     } else {
-                        result = try Self.execute(name, args: args, app: app, memories: memories)
+                        result = try Self.execute(name, args: args, app: app, memories: memories, references: references)
                     }
                 } catch let e as MemoryTools.Issue { result = ["error": e.rawValue] } catch {
                     result = [
@@ -224,11 +228,18 @@ struct AssistantChannel: Sendable {
         }
     }
 
-    @MainActor static func execute(_ name: String, args: Object, app: OddotStore, memories: MemoryStore) throws
+    @MainActor static func execute(_ name: String, args: Object, app: OddotStore, memories: MemoryStore,
+                                   references: Set<Int> = []) throws
         -> Object
     {
         guard app.homeAccess == .full else { throw MemoryTools.Issue.unavailable }
         try validate(name, args)
+        // A failed reference must not turn a requested edit into a new item.
+        if !references.isEmpty && name == "todo_create" { throw AssistantEdits.Failure.protected }
+        if !references.isEmpty && name == "todo_update" {
+            guard let raw = args["id"] as? String, let id = UUID(uuidString: raw),
+                  let number = app.desk.todoNumber(id), references.contains(number) else { throw AssistantEdits.Failure.missing }
+        }
         switch name {
         case "work_send", "work_status", "work_team", "work_targets", "work_document", "work_desktop_new":
             // Work requests are only legal with the live Home request and original chat.
@@ -354,6 +365,8 @@ extension AssistantChannel {
         knowledge or life event use memory_create or memory_update. For actual checkboxes use todo_create or todo_update.
         Read memory_get or desktop_search(kind=todos) immediately before edits, pass revision as expectedRevision,
         preserve unrelated details and cite evidence. On conflict re-read and reconcile. Never write store files yourself.
+        For 待办 #N or to-do #N, read desktop_search(kind=todos, query="#N"). Only todo_update with that exact result's
+        UUID and fresh revision may change it. Never use its number as an ID, a task memory, a grouped sibling or a replacement.
         Use evidence_search with a day for the timeline, or with a Dreaming source#ref to check the current excerpt.
         Search local folders with file_search. Use review_generate for a daily review and review_status to verify the outcome.
         Use work_targets for authorized SSH servers and groups. Use work_team to create or manage a group, work_document create for additional boards, then work_send to exact member IDs. Remote and bound desktop members never receive local memory. Only send explicit tasks and public collaboration data.\n        Use dream_status or dream_first for initial organization. Choose the narrowest relevant memory_scope when dispatching. Never paste private context into a worker brief. Default to direct answers and scoped tools for quick searches, simple actions and progress checks. Use work_send only for an explicit delegation or for substantial multi-step or collaborative work. Use a stable

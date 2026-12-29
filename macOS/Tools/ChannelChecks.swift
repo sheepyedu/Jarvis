@@ -217,7 +217,12 @@ enum ChannelChecks {
         let open = try await client.call("desktop_search", query)
         let item = (open["items"] as! [Object])[0]
         precondition(item["id"] as? String == todo["id"] as? String && item["priority"] as? Bool == true)
-        try await client.call("todo_update", ["id": item["id"]!, "expectedRevision": item["revision"]!, "done": true])
+        guard let reference = todo["reference"] as? String, reference == item["reference"] as? String else { throw WorkIssue.failed }
+        let lookup = try await client.call("desktop_search", ["kind": "todos", "query": reference])
+        let exact = (lookup["items"] as! [Object])[0]
+        precondition(exact["id"] as? String == todo["id"] as? String)
+        let receipt = try await client.call("todo_update", ["id": exact["id"]!, "expectedRevision": exact["revision"]!, "done": true])
+        precondition(receipt["completion"] as? String == "pending_user_confirmation" && receipt["reference"] as? String == reference)
         let done = try await client.call("desktop_search", query)
         precondition((done["items"] as? [Object])?.first?["done"] as? Bool == false)
         guard let pending = app.desk.todos.first, pending.finished == nil, pending.proposedCompletion != nil else { throw WorkIssue.failed }

@@ -340,6 +340,12 @@ private struct TodoRowSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let reference = app.desk.todoReference(item) {
+                    TodoReferenceButton(reference: reference)
+                        #if ODDOT_TODO_WINDOW_TEST
+                        .windowTarget("todoRowReference", value: reference)
+                        #endif
+                }
                 if item.priority && item.finished == nil {
                     Image(systemName: "flag.fill").font(.caption).foregroundStyle(Aizuri.accent)
                         .accessibilityLabel(app.t("重要", "Important"))
@@ -615,6 +621,9 @@ private struct TodoGuideHelp: View {
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
             Text(app.t("待办是怎样更新的？","How do to-dos change?")).font(.headline)
+            Label(app.t("点编号复制引用，在聊天里问“待办 #12 什么时候到期？”排序或完成后编号不变。",
+                        "Click a number to copy it, then ask “When is to-do #12 due?” Numbers stay the same after sorting or completion."),
+                  systemImage: "number")
             Label(app.t("点击待办或高亮项，在右侧核对任务、时间和关联。","Select a row or a highlight to inspect the task, dates and links."),systemImage:"sidebar.right")
             Label(app.t("纸飞机可预览 Work 草稿。要添加到奇异点聊天，请选更多操作。","The paper plane previews a Work draft. Use More to add the task to Oddot chat."),systemImage:"paperplane")
             Label(app.t("私密任务只在本机显示，打开来源可查看隐私状态。","Private tasks stay on this Mac. Select the icon to see the privacy status."),systemImage:"lock.fill")
