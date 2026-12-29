@@ -213,7 +213,36 @@ private struct ChatOfficePreview: NSViewRepresentable {
         let instance:String?
     }
     private var windows=[Key:NSWindow]()
+    var canPresent: () -> Bool = { true }
+    private var panels = [ObjectIdentifier: NSSavePanel]()
+
+    func choose(_ panel: NSSavePanel, completion: @escaping (URL) -> Void) {
+        guard canPresent() else { return }
+        let id = ObjectIdentifier(panel)
+        panels[id] = panel
+        panel.begin { [weak self] answer in
+            guard let self, let panel = self.panels.removeValue(forKey: id),
+                  answer == .OK, self.canPresent(), let chosen = panel.url else { return }
+            completion(chosen)
+        }
+    }
+
+    func closeAll() {
+        // Invalidate callbacks first. A delayed completion must not reopen a file
+        // even if the user has already signed into a new session.
+        let pending = panels.values
+        panels.removeAll()
+        for panel in pending { panel.cancel(nil) }
+        for window in Array(windows.values) {
+            window.orderOut(nil)
+            window.close()
+            window.contentView = nil
+        }
+        windows.removeAll()
+    }
+
     @discardableResult func show(_ file:TranscriptFile,in root:URL,en:Bool,present:Bool=true,remote:ChatRemoteContext?=nil) -> NSWindow? {
+        guard canPresent() else { return nil }
         let url:URL?
         let key:Key
         if let remote {
@@ -233,8 +262,7 @@ private struct ChatOfficePreview: NSViewRepresentable {
             panel.message=en ? "Select the original file to preview it. It may have moved or be outside this workspace." : "文件可能已移动或在当前工作目录之外。请选择原文件进行预览。"
             panel.canChooseDirectories=false
             panel.allowsMultipleSelection=false
-            panel.begin { answer in
-                guard answer == .OK,let chosen=panel.url else{return}
+            choose(panel) { chosen in
                 let parent=chosen.deletingLastPathComponent()
                 let entry=TranscriptFile(path:chosen.lastPathComponent,location:"")
                 guard entry.regular(in:parent) != nil else{ NSSound.beep();return }
@@ -320,8 +348,7 @@ struct FileActions:View {
             panel.nameFieldStringValue=url.lastPathComponent
         }
         panel.canCreateDirectories=true
-        panel.begin { answer in
-            guard answer == .OK,let destination=panel.url else{return}
+        ChatPreviewWindows.shared.choose(panel) { destination in
             Task { @MainActor in
                 do {
                     if let remote {

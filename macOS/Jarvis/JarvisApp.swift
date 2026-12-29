@@ -55,96 +55,98 @@ private struct DesktopUI: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var app = JarvisStore()
     @StateObject private var memories = MemoryStore()
-    @State private var mobileBound = false
+    @StateObject private var session = FinanceSession()
+    @StateObject private var services = DesktopServices()
+    @Environment(\.scenePhase) private var phase
+
+    private func reveal() {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.headless { return }
+        #endif
+        openWindow(id: "desk")
+    }
+
+    private func command(_ action: () -> Void) {
+        session.openDesktop(reveal: reveal, action: action)
+    }
 
     var body: some Scene {
         Window("Jarvis", id: "desk") {
-            RootDesk()
-                .environmentObject(app).environmentObject(memories)
-                .environment(\.locale, app.locale)
-                .preferredColorScheme(app.theme.scheme)
-                .modifier(DeskWindowBounds())
+            FinanceLoginWindow(session: session) {
+                RootDesk()
+                    .modifier(DeskWindowBounds())
+                    #if JARVIS_SANDBOX
+                    .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
+                    .defaultAppStorage(UserDefaults.standard)
+                    #endif
+            }
+            .environmentObject(app).environmentObject(memories)
+            .environment(\.locale, app.locale)
+            .preferredColorScheme(app.theme.scheme)
+            .onAppear {
+                services.start(app: app, memories: memories, session: session, reveal: reveal)
                 #if JARVIS_SANDBOX
-                .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
-                .defaultAppStorage(UserDefaults.standard)
+                if SandboxRuntime.headless { return }
                 #endif
-                .onAppear {
-                    app.assistantLibrary = memories
-                    app.bindTaskSync(memories)
-                    HookMemoryObservation.shared.bind(memories)
-                    if let week = ReportWeek.history(home: app.home).first { app.offerReport(week, at: Date()) }
-                    app.prepareFirstDream()
-                    if app.dreamDay == nil, let receipt = DreamShowcase.load(app.home),
-                        !UserDefaults.standard.bool(forKey: "jarvis.replay.opened." + DreamHistory.stamp(receipt.day))
-                    {
-                        app.dreamDay = receipt.day
-                        app.mode = .dream
-                        UserDefaults.standard.set(
-                            true, forKey: "jarvis.replay.opened." + DreamHistory.stamp(receipt.day))
-                    }
-                    DreamNotifications.shared.attach(app: app) { [openWindow] in
-                        #if JARVIS_SANDBOX
-                        if SandboxRuntime.headless { return }
-                        #endif
-                        // SwiftUI Window (not WindowGroup) reveals the original scene or
-                        // recreates it if the last window was closed while Jarvis stayed alive.
-                        openWindow(id: "desk")
-                    }
-                    #if JARVIS_SANDBOX
-                    SandboxRuntime.shared.attach(app: app, memories: memories)
-                    #else
-                    AppUpdater.shared.start(app: app)
-                    #endif
-                    #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                        _ = ConnectorFilterManager.shared
-                        #if !JARVIS_SANDBOX
-                        RemoteRuntimeClient.shared.restoreOnLaunch()
-                        SharedDirectory.shared.resume()
-                        WorkRecovery.shared.start(app)
-                        DreamClock.shared.bind(app: app, memories: memories)
-                        JarvisWatchSync.shared.bind(app: app, memories: memories)
-                        // Reopening the desk must not restart active phone sessions.
-                        if !mobileBound {
-                            MobileGateway.shared.bind(app: app, memories: memories)
-                            mobileBound = true
-                        }
-                        #endif
-                    #endif
-                    #if JARVIS_SANDBOX
-                    if SandboxRuntime.headless { return }
-                    #endif
-                    NSApp.setActivationPolicy(.regular)
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .onChange(of: session.state) { old, next in
+                guard old == .waiting else { return }
+                switch next {
+                case .verifying, .signedIn, .failed:
+                    reveal()
                     NSApp.activate(ignoringOtherApps: true)
+                default: break
                 }
+            }
+            .onChange(of: phase) { _, value in
+                if value == .active {
+                    session.checkDeadline()
+                    ConnectorHub.shared.refresh()
+                }
+            }
+            #if !JARVIS_SANDBOX
+            .onChange(of: app.account?.signedIn) { _, ready in
+                if ready == true && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
+                    DreamRuntime.shared.tick(app: app, memories: memories)
+                }
+            }
+            .onChange(of: app.homeAccess) { _, access in
+                if access == .full && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
+                    DreamRuntime.shared.tick(app: app, memories: memories)
+                }
+            }
+            #endif
         }
         .defaultSize(width: DeskWindowBounds.preferred.width, height: DeskWindowBounds.preferred.height)
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(app.t("新对话", "New chat")) { if !app.firstRunning {app.openChat()} }.keyboardShortcut("n")
-                Button(app.t("添加待办", "New to-do")) { if !app.firstRunning {app.tasks()} }.keyboardShortcut(
+                Button(app.t("新对话", "New chat")) { command { if !app.firstRunning {app.openChat()} } }.keyboardShortcut("n")
+                Button(app.t("添加待办", "New to-do")) { command { if !app.firstRunning {app.tasks()} } }.keyboardShortcut(
                     "t", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .appSettings) {
-                Button(app.t("设置…", "Settings…")) { if !app.firstRunning {app.showSettings = true} }.keyboardShortcut(",")
+                Button(app.t("设置…", "Settings…")) { command { if !app.firstRunning {app.showSettings = true} } }.keyboardShortcut(",")
             }
             CommandMenu(app.t("前往", "Go")) {
                 #if JARVIS_SANDBOX
-                Button("Sandbox HUD") { SandboxRuntime.shared.hudVisible.toggle() }
+                Button("Sandbox HUD") { command { SandboxRuntime.shared.hudVisible.toggle() } }
                     .keyboardShortcut("s", modifiers: [.command, .option, .shift])
                 #endif
                 Button(app.t("展开输入框", "Expand composer")) {
-                    app.composing = true
+                    command { app.composing = true }
                 }.keyboardShortcut("l", modifiers: .command)
-                    .disabled(app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing)
-                Button(app.t("搜索", "Search")) { if !app.firstRunning {app.showSearch = true} }.keyboardShortcut("k")
-                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { app.collapsed.toggle() }.keyboardShortcut(
+                    .disabled(session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
+                Button(app.t("搜索", "Search")) { command { if !app.firstRunning {app.showSearch = true} } }.keyboardShortcut("k")
+                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { app.collapsed.toggle() } }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
-                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { app.editSidebar = true }
+                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { app.editSidebar = true } }
                 Divider()
                 ForEach(Array(app.sidebar.visible.enumerated()), id: \.offset) { i, s in
-                    Button(s.name(app.english)) { if !app.firstRunning {app.navigate(s)} }.keyboardShortcut(
+                    Button(s.name(app.english)) { command { if !app.firstRunning {app.navigate(s)} } }.keyboardShortcut(
                         KeyEquivalent(Character(String(i + 1))))
                 }
             }
@@ -288,8 +290,6 @@ struct DeskSurface: View {
 struct RootDesk: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memories: MemoryStore
-    @Environment(\.scenePhase) var phase
-    @ObservedObject private var hub = ConnectorHub.shared
 
     var body: some View {
         DeskSurface()
@@ -340,97 +340,9 @@ struct RootDesk: View {
         #if !JARVIS_SANDBOX
         .task { await GitHubIdentity.shared.bootstrap() }
         #endif
-        .task {
-            let status=SystemPermissionStatus.shared
-            await status.refresh()
-            if CommandLine.arguments.contains("--verify-installation"),let access=status.snapshot {
-                // Optional local installation smoke check. Never requests access or prints account details.
-                let report=["notifications":access.notifications,"disk":access.disk == .readable,
-                            "calendar":access.calendar,"accessibility":access.accessibility]
-                if let data=try? JSONEncoder().encode(report) {FileHandle.standardOutput.write(data+Data([10]))}
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await SystemPermissionStatus.shared.refresh() }
-        }
-        // In the E2E build only explicit test actions may start work. An idle
-        // world must not race the virtual clock, launch SSH or run native sync.
-        #if !JARVIS_SANDBOX
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    await Task.detached(priority: .utility) { ConnectorRuntime.upgradeSchedule() }.value
-                    if !app.storageProblem {
-                        RecordingSync.shared.tick(hub: hub, app: app)
-                        RecordingSync.pulse.tick(hub: hub, app: app)
-                        JarvisWatchSync.shared.tick(app: app, memories: memories)
-                        await AdditionalRefresh.shared.tick(hub: hub, app: app)
-                        DreamSync.shared.tick(app: app, hub: hub)
-                    }
-                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                }
-            #endif
-        }
-        .onChange(of: app.account?.signedIn) { _, ready in
-            if ready == true && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
-                DreamRuntime.shared.tick(app: app, memories: memories)
-            }
-        }
-        .onChange(of: app.homeAccess) { _, access in
-            if access == .full && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
-                DreamRuntime.shared.tick(app: app, memories: memories)
-            }
-        }
-        .onChange(of: hub.lastRefresh) { _, _ in
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                if app.assistantLibrary != nil {
-                    DreamRuntime.shared.tick(app: app, memories: memories)
-                    DreamSync.shared.tick(app: app, hub: hub)
-                }
-            #endif
-        }
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    await app.planner.tick(app)
-                    do { try await Task.sleep(for:.seconds(15)) } catch {return}
-                }
-            #endif
-        }
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    app.planner.tickWork(app)
-                    do { try await Task.sleep(for:.seconds(5)) } catch {return}
-                }
-            #endif
-        }
-        #endif
-        .task {
-            WorkHistory.shared.load(app.home)
-            #if !JARVIS_SANDBOX
-            WorkHistory.shared.importDispatches(WorkSession.shared.launches, in: app)
-            for chat in app.desk.chats where chat.peerGroup != nil && !chat.archived {
-                _ = app.collaborationEndpoint(chat.id)
-            }
-            WorkDiscovery.shared.start()
-            #endif
-            hub.refresh()
-            // An empty connector picker needs no provider login or quota requests.
-            if app.firstDream?.stage != .selecting {
-                await app.loadAccount()
-            }
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST && !JARVIS_SANDBOX
-                if app.assistantLibrary != nil {
-                    DreamRuntime.shared.tick(app: app, memories: memories)
-                    DreamSync.shared.tick(app: app, hub: hub)
-                }
-            #endif
-        }
         .onChange(of: app.firstRunning) { _, active in
             if !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
-        .onChange(of: phase) { _, new in if new == .active { hub.refresh() } }
     }
 }
 

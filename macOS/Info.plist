@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
 <key>CFBundleIconFile</key><string>Jarvis.icns</string>
+<key>FinanceClientID</key><string>$(JARVIS_FINANCE_CLIENT_ID)</string>
+<key>FinanceCallbackPath</key><string>$(JARVIS_FINANCE_CALLBACK_PATH)</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 <key>NSRemindersFullAccessUsageDescription</key><string>Read selected reminders and due dates for your local schedule. No reminders will be changed.</string>
 <key>NSAppleEventsUsageDescription</key><string>Read the Notes folders you select. Locked notes are skipped.</string>

@@ -107,6 +107,7 @@ final class DreamNotifications: NSObject, ObservableObject {
     private weak var app: JarvisStore?
     private var queuedOpen: String?
     private var revealDesk: (() -> Void)?
+    private var canNavigate: () -> Bool = { true }
     @Published private(set) var showsDetails: Bool
     private var deliveries: [Delivery]
     private var sending = false
@@ -144,6 +145,11 @@ final class DreamNotifications: NSObject, ObservableObject {
     }
 
     func attach(app: JarvisStore, reveal: (() -> Void)? = nil) {
+        attach(app: app, canNavigate: { true }, reveal: reveal)
+    }
+
+    func attach(app: JarvisStore, canNavigate: @escaping () -> Bool, reveal: (() -> Void)?) {
+        self.canNavigate = canNavigate
         install()
         revealDesk = reveal
         self.app = app
@@ -442,10 +448,17 @@ final class DreamNotifications: NSObject, ObservableObject {
         note.body=app.t("打开待办查看结果。","Open To-dos to see the result.")
         try? await client.send(UNNotificationRequest(identifier:"schedule."+job.id.uuidString,content:note,trigger:nil))
     }
+    func discardQueuedNavigation() { queuedOpen = nil }
     func resumeQueuedNavigation() {
         if let token = queuedOpen, app?.firstRunning == false { open(token: token) }
     }
     func open(token: String) {
+        guard canNavigate() else {
+            queuedOpen = nil
+            revealDesk?()
+            client.activate()
+            return
+        }
         if (token.hasPrefix("input.") || token.hasPrefix("reply.")), app?.firstRunning == true {
             queuedOpen = token
             return

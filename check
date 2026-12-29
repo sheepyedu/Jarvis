@@ -145,7 +145,10 @@ def build(tmp, env):
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
-    run("bash", copy / "build.sh", env=dict(env, CONFIGURATION="Debug"), timeout=1500)
+    build_env = dict(env, CONFIGURATION="Debug")
+    if "ZSTD_LIBRARY" in os.environ:
+        build_env["ZSTD_LIBRARY"] = str(Path(os.environ["ZSTD_LIBRARY"]).resolve())
+    run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
 
@@ -219,6 +222,7 @@ def main():
             ),
             ("python", "guides", lambda: run(PYTHON, TOOLS / "check-connector-guides.py", env=env)),
             ("python", "jarvis-remote", lambda: run(PYTHON, TOOLS / "check-jarvis-remote.py", env=env)),
+            ("swift", "finance login", script("check-finance-login.sh")),
             ("swift", "feed", script("feed-check.sh")),
             ("swift", "messages", script("check-message-actions.sh", tmp / "messages")),
             ("swift", "native sources", script("check-connectors.sh", "--swift-only")),
@@ -228,6 +232,7 @@ def main():
             ("swift", "filter server", script("check-filter-server.sh")),
             (integration, "remote team", lambda: run(PYTHON, TOOLS / "check-remote-work-team.py", env=env)),
             (integration, "remote media", lambda: run(PYTHON, TOOLS / "check-remote-media-pagination.py", env=env)),
+            ("gui", "finance window", script("check-finance-window.sh", tmp / "finance-window")),
             ("gui", "find", script("check-transcript-find.sh")),
             ("gui", "todo", lambda: window(tmp, env)),
             ("gui", "tour", script("check-first-use-tour.sh", tmp / "tour")),

@@ -215,6 +215,8 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 
 ## Build from source
 
+The Mac workspace requires MemoraX sign-in. Builds without a registered client stay on the sign-in screen. See [local testing and signed builds](docs/FINANCE_LOGIN.md).
+
 Requires an Apple Silicon Mac, macOS 26 or later, Xcode with the macOS 26 SDK, Homebrew, and Git. The build embeds a standalone Python 3.12 runtime from the checked-in lockfile.
 
 ```sh

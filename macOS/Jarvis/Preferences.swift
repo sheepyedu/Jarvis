@@ -3,6 +3,8 @@ import SwiftUI
 struct PreferencePane: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.dismiss) var dismiss
+    @Environment(\.financeAccount) private var finance
+    @State private var confirmingLogout = false
     @State var account = false
     #if JARVIS_VOICE_CHECKS
     @State private var page = 1
@@ -60,6 +62,21 @@ struct PreferencePane: View {
 
     private var general: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let finance {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(app.t("MemoraX 账号", "MemoraX account")).font(.headline)
+                    Text(verbatim: finance.email).foregroundStyle(.secondary).textSelection(.enabled)
+                        .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
+                    Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
+                        .buttonStyle(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
+                        .alert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
+                            Button(app.t("取消", "Cancel"), role: .cancel) {}
+                            Button(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
+                        } message: {
+                            Text(FinanceAccount.logoutNotice(app.english))
+                        }
+                }.sheetInset()
+            }
             SettingsPermissionRow()
             IdentityCard()
             VStack(alignment: .leading, spacing: 12) {

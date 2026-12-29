@@ -215,6 +215,8 @@ shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
 
 ## 从源码构建
 
+Mac 工作台需要 MemoraX 登录。未配置客户端的构建会停留在登录页。请参阅[联调版与正式签名配置](docs/FINANCE_LOGIN.md)。
+
 需要 Apple 芯片 Mac、macOS 26 及以上、包含 macOS 26 SDK 的 Xcode、Homebrew 和 Git。构建脚本会按依赖锁文件自动打包独立的 Python 3.12 运行环境。
 
 ```sh
