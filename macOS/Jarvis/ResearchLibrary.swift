@@ -31,6 +31,12 @@ private enum ResearchCommand {
             let shared: Bool
             let missing: [Int]
             let documents: [Int]
+            struct Segment: Decodable, Identifiable {
+                let id: String
+                let number, covered, chars: Int
+            }
+            let segments: [Segment]
+            let historical: Bool
         }
         struct Citation: Decodable, Identifiable {
             let id, title, location: String
@@ -38,7 +44,7 @@ private enum ResearchCommand {
             let number: Int?
         }
         struct Entry: Decodable, Identifiable {
-            struct Anchor: Decodable { let number: String; let chunk: String?; let offset: Int? }
+            struct Anchor: Decodable { let number: String; let chunk: String?; let offset: Int?; let linked: Bool }
             let anchors: [Anchor]?
             let links: [String]?
             let id, title, body, kind: String
@@ -104,6 +110,7 @@ private enum ResearchCommand {
 
 @MainActor private final class ResearchJob: ObservableObject {
     static let shared = ResearchJob()
+    var projectID = ""
     @Published var running = false
     @Published var status = ""
     @Published var finished = ""
@@ -127,6 +134,9 @@ struct ResearchLibrary: View {
     @State private var name = ""
     @State private var provider = "codex"
     @State private var limited = false
+    @State private var conflicts = false
+    @State private var expanded = false
+    @State private var focus: Set<String> = []
     @State private var key = ""
     @State private var link = ""
     @State private var activeEntry = ""
@@ -181,6 +191,18 @@ struct ResearchLibrary: View {
                 Divider()
                 accessControls(library)
                 HStack {
+                    Toggle(app.t("核对更正与口径冲突", "Review corrections and scope"), isOn: $conflicts)
+                    if provider == "codex" {
+                        Toggle(app.t("扩大至 35.5 万字符（可能压缩）", "355k characters (may compact)"), isOn: $expanded)
+                    }
+                    Spacer()
+                    if focus.isEmpty {
+                        Text(app.t("自动选择重点", "Automatic focus"))
+                    } else {
+                        Button(app.t("清除 \(focus.count) 个重点段", "Clear \(focus.count) segments")) { focus.removeAll() }
+                    }
+                }.font(.caption).disabled(busy || studying)
+                HStack {
                     Picker("", selection: $provider) {
                         Text("Codex · 6.3 Astra").tag("codex")
                         Text("Ark · DeepSeek Flash").tag("ark")
@@ -207,9 +229,12 @@ struct ResearchLibrary: View {
                                        systemImage: "folder.badge.plus")
             }
         }
-        .frame(width: 860, height: 570).padding(22)
+        .frame(width: 890, height: 620).padding(22)
         .interactiveDismissDisabled(busy)
-        .onAppear { reload() }
+        .onAppear {
+            if studying { project = job.projectID }
+            reload()
+        }
         .onChange(of: studying) { _, running in if !running && !busy { reload() } }
         .onChange(of: provider) { _, _ in readiness = ""; login = nil; key = "" }
         .alert(app.t("确认更改 MCP 授权", "Change MCP access?"), isPresented: Binding(get:{share != nil},set:{if !$0 {share=nil}}), presenting: share) { mode in
@@ -233,14 +258,14 @@ struct ResearchLibrary: View {
         .sheet(item: $preview) { row in
             if let library { ResearchPreview(project: library.id, epoch: library.epoch, source: row) }
         }
-        .onChange(of: project) { _, _ in if !busy { reload() } }
+        .onChange(of: project) { _, _ in focus.removeAll(); if !busy { reload() } }
         .alert(app.t("确认发送项目资料", "Send project materials?"), isPresented: $confirm) {
             Button(app.t("取消", "Cancel"), role: .cancel) {}
             Button(app.t("发送并研究", "Send and research")) { study() }
         } message: {
             Text((login.map { "ChatGPT / Codex · \($0.label)" } ?? "Ark API · DeepSeek") + "\n" +
-                 app.t("使用该账户的服务条款及额度。所选服务可接收本项目全部规范文本、文件名和已有研究。撤权无法收回已发送内容。研究不会自动扩大 MCP 授权。",
-                       "Account terms and quota apply. All text, filenames and prior research may be sent. Revocation cannot recall sent data. Research never expands MCP access."))
+                 app.t("使用该账户的服务条款及额度。所选服务可接收本项目全部规范文本、文件名和已有研究。撤权无法收回已发送内容。勾选重点不限制可见资料。研究不会自动扩大 MCP 授权。",
+                       "Account terms and quota apply. All text, filenames and prior research may be sent. Revocation cannot recall sent data. Focus does not limit access. Research never expands MCP access."))
         }
         .alert(app.t("撤下本地副本并回滚研究？", "Remove local copy and roll back research?"),
                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { source in
@@ -264,12 +289,21 @@ struct ResearchLibrary: View {
             Text("MCP · \(data.sharing)" + (data.shared_head > 0 ? " #\(data.shared_head)" : ""))
             Menu(app.t("更改授权", "Change access")) {
                 Button(app.t("不共享", "Private")) { share = "private" }
-                Button(app.t("仅当前原文", "Current originals only")) { share = "raw" }.disabled(data.sources.isEmpty)
-                Button(app.t("当前研究及其原文", "Current release and sources")) { share = "release" }.disabled(data.head == 0)
+                Button(app.t("仅当前原文", "Current originals only")) { share = "raw" }.disabled(data.sources.isEmpty || studying)
+                Button(app.t("当前研究及其原文", "Current release and sources")) { share = "release" }.disabled(data.head == 0 || studying)
             }.fixedSize()
             Spacer()
             Button(app.t("复制 MCP 配置", "Copy MCP config")) { copyConfig() }.disabled(data.sharing=="private")
-        }.disabled(busy || studying)
+        }.disabled(busy)
+    }
+
+    private func focusToggle(_ ids: Set<String>, _ label: String) -> some View {
+        Toggle(label, isOn: Binding(
+            get: { ids.isSubset(of: focus) },
+            set: { enabled in
+                if enabled { focus.formUnion(ids) } else { focus.subtract(ids) }
+            }
+        )).toggleStyle(.checkbox).disabled(studying)
     }
 
     private func materials(_ data: ResearchCommand.Library) -> some View {
@@ -303,6 +337,17 @@ struct ResearchLibrary: View {
                                 Button(role: .destructive) { pending = row } label: {
                                     Image(systemName: "trash")
                                 }.buttonStyle(.borderless).help(app.t("撤下资料", "Remove material"))
+                            }
+                            focusToggle(Set(row.segments.map(\.id)), app.t("重点研究此文件", "Focus on file"))
+                            if row.historical {
+                                Text(app.t("历史口径 · 已被新版取代", "Historical · superseded")).foregroundStyle(.orange)
+                            }
+                            if row.segments.count > 1 {
+                                DisclosureGroup(app.t("按分段选择", "Select segments")) {
+                                    ForEach(row.segments) { segment in
+                                        focusToggle([segment.id], "[\(segment.number)] · \(segment.covered) / \(segment.chars)")
+                                    }
+                                }.font(.caption)
                             }
                             ProgressView(value: Double(row.covered), total: Double(row.chars))
                             if !row.missing.isEmpty {
@@ -345,7 +390,7 @@ struct ResearchLibrary: View {
                             }
                             ForEach(entry.anchors ?? [],id:\.number) { hit in
                                 if let chunk=hit.chunk, let offset=hit.offset {
-                                    Button("\(hit.number) · \(offset)") { read(chunk,epoch:data.epoch) }.buttonStyle(.link)
+                                    Button("\(hit.number) · \(offset)" + (hit.linked ? app.t(" · 关联页", " · Linked page") : "")) { read(chunk,epoch:data.epoch) }.buttonStyle(.link)
                                 } else {
                                     Text(hit.number + app.t(" · 引用中未逐字找到", " · No literal match in citations")).foregroundStyle(.orange)
                                 }
@@ -400,6 +445,7 @@ struct ResearchLibrary: View {
                 if !id.isEmpty {
                     project = id
                     let data: ResearchCommand.Library = try await ResearchCommand.run(["show", id])
+                    focus.formIntersection(data.sources.flatMap { $0.segments.map(\.id) })
                     library = data
                     activeEntry = data.entries.first?.id ?? ""
                 }
@@ -438,12 +484,16 @@ struct ResearchLibrary: View {
 
     private func study() {
         guard let data = library, !studying else { return }
+        job.projectID = data.id
         job.running = true
         job.finished = ""
         job.status = app.t("正在启动", "Starting")
         let cap = limited && data.sources.flatMap(\.documents).count <= 430
         var args = ["study",data.id,provider,"--expected",String(data.generation),String(data.head),"--progress"]
         if cap { args += ["--calls","20"] }
+        if conflicts { args.append("--conflicts") }
+        if expanded && provider == "codex" { args.append("--expanded") }
+        if !focus.isEmpty { args += ["--focus"] + focus.sorted() }
         if let login { args += ["--account", login.pin,"--effort",medium ? "medium" : "high"] }
         let secret = key
         key = ""
@@ -457,6 +507,7 @@ struct ResearchLibrary: View {
             } catch {
                 let code = (error as? ResearchCommand.Problem)?.error ?? "runtime"
                 let detail = [
+                    "unsafe_config":app.t("Codex 配置包含不兼容的端点、遥测或外部工具","Check Codex endpoints, telemetry and external tools"),
                     "quota":app.t("额度耗尽或请求限流","Quota or rate limit"),
                     "login_required":app.t("请重新登录","Sign in again"),
                     "account_changed":app.t("账号已变更，请重新确认","Confirm changed account"),

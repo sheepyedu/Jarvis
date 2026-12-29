@@ -229,6 +229,7 @@ for line in sys.stdin:
     msg=json.loads(line)
     if msg.get("method")=="initialized":continue
     if msg.get("method")=="initialize":emit(id=msg["id"],result={})
+    elif msg.get("method")=="config/read":emit(id=msg["id"],result={"config":{}})
     elif msg.get("method")=="account/read":
         emit(id=msg["id"],result={"account":{"type":"chatgpt","email":"demo"}})
     elif msg.get("method")=="thread/start":

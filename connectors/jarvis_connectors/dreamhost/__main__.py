@@ -25,18 +25,41 @@ ROOT = Path.home() / "Library/Application Support/Jarvis/Research"
 
 
 async def show(project):
+    version = project.version()
+    token = f"show-v2:{version.generation}:{version.grant_epoch}:{version.share_epoch}:{version.head}"
+    cached = project.cached("show", token)
+    if cached:
+        data = json.loads(cached)
+        if project.version().share_epoch != version.share_epoch:
+            raise StorageConflictError("Refresh project")
+        project.check(version)
+        return data
     s = await project.snapshot()
     chunks = s.chunks
+    pages = {p.wiki_id: p for p in s.pages}
+    segments = {}
     sharing, shared_head, shared = project.shared()
     sources, entries = [], []
     numbers = {}
     for i, doc in s.vault().docs.items():
-        numbers.setdefault(str(doc.chunks[0].input_id), []).append(i)
+        source = str(doc.chunks[0].input_id)
+        numbers.setdefault(source, []).append(i)
+        segments.setdefault(source, []).append(
+            {
+                "id": doc.id,
+                "number": i,
+                "chars": len(doc.text),
+                "covered": s.covered(doc.id),
+            }
+        )
     for key, material in s.sources.items():
         sources.append(
             {
                 "id": key,
                 "title": material.title,
+                "segments": segments[key],
+                "historical": key in s.superseded,
+                "superseded_by": s.superseded.get(key),
                 "revision": s.manifest[key],
                 "published": key in s.published,
                 "shared": key in shared,
@@ -58,14 +81,15 @@ async def show(project):
         return {
             "id": c.chunk_id,
             "number": (numbers or {}).get(c.document_id),
-            "title": src.title,
+            "title": ("[历史口径] " if str(c.input_id) in s.superseded else "")
+            + src.title,
             "location": src.locate(a, b),
             "start": a,
             "end": b,
         }
 
     for page in sorted(s.pages, key=lambda p: p.page_id):
-        ordered, hits = locate(page, chunks)
+        ordered, hits = locate(page, chunks, pages)
         entries.append(
             {
                 "id": str(page.wiki_id),
@@ -78,6 +102,7 @@ async def show(project):
                 "anchors": [
                     {
                         "number": n,
+                        "linked": bool(rows and not page.citations),
                         "chunk": rows[0][0] if rows else None,
                         "offset": rows[0][1] if rows else None,
                     }
@@ -99,12 +124,16 @@ async def show(project):
                 }
             )
     project.check(s.version)
-    return {
+    if s.version.share_epoch != project.version().share_epoch:
+        raise StorageConflictError("Refresh project")
+    result = {
         "id": project.id,
         "name": s.version.name,
         "head": s.version.head,
         "generation": s.version.generation,
         "epoch": s.version.epoch,
+        "share_epoch": s.version.share_epoch,
+        "grant_epoch": s.version.grant_epoch,
         "sharing": sharing,
         "shared_head": shared_head,
         "provider": next(
@@ -121,6 +150,11 @@ async def show(project):
         "sources": sources,
         "entries": entries,
     }
+    if s.version == version and s.version.share_epoch == version.share_epoch:
+        project.remember(
+            version, "show", token, json.dumps(result, ensure_ascii=False).encode()
+        )
+    return result
 
 
 async def selftest():
@@ -253,17 +287,17 @@ async def execute(args):
             effort=args.effort,
             progress=progress,
             account=args.account,
+            expanded=args.expanded,
+            conflicts=args.conflicts,
         )
     if args.action == "revoke":
         return {"head": project.revoke(args.source, args.revision).head}
     if args.action == "preview":
-        s = await project.snapshot()
-        source = s.sources[args.source]
+        _, source = project.material(args.source, args.epoch)
         a = args.offset
         b = min(a + 6000, len(source.text))
-        if s.version.epoch != args.epoch or not 0 <= a < b:
+        if not 0 <= a < b or project.version().epoch != args.epoch:
             raise ValueError("Expired preview or invalid offset")
-        project.check(s.version)
         return {
             "text": source.text[a:b],
             "location": source.locate(a, b),
@@ -271,11 +305,16 @@ async def execute(args):
             "end": b,
         }
     if args.action == "evidence":
-        s = await project.snapshot()
-        if s.version.epoch != args.epoch:
+        key = args.chunk.partition(".")[0]
+        rev, source = project.material(key, args.epoch)
+        chunk = next(
+            c
+            for _, group in source.library(key, rev)
+            for c in group
+            if c.chunk_id == args.chunk
+        )
+        if project.version().epoch != args.epoch:
             raise ValueError("Expired evidence")
-        chunk = s.chunks[args.chunk]
-        project.check(s.version)
         return {"text": chunk.text}
     if args.action == "query":
         with closing(await Reader.open(project)) as r:
@@ -326,7 +365,17 @@ def main(argv=None):
                 default=DEFAULT_PROVIDER,
                 help="Default: local Codex login, gpt-6.3-astra / high. Ark is opt-in.",
             )
-            p.add_argument("--focus", nargs="+")
+            p.add_argument("--focus", nargs="+", help="Exact segment IDs from show")
+            p.add_argument(
+                "--expanded",
+                action="store_true",
+                help="Allow 355k characters, with increased risk of compaction",
+            )
+            p.add_argument(
+                "--conflicts",
+                action="store_true",
+                help="Review corrections and reporting scope",
+            )
             p.add_argument("--effort", choices=("high", "medium"), default="high")
             p.add_argument("--account")
             p.add_argument("--progress", action="store_true")

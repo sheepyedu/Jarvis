@@ -7,7 +7,9 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
+import tomllib
 from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 
@@ -23,9 +25,13 @@ class ResearchError(RuntimeError):
 
 def category(error):
     value = str(error).lower()
+    if re.search(
+        r"\b401\b|\bunauthorized\b|\b(?:not logged in|login required|login expired|expired token|authentication required|invalid_grant)\b",
+        value,
+    ):
+        return "login_required"
     for code, words in (
         ("quota", ("limitexceeded", "429", "quota", "usage limit", "rate limit")),
-        ("login_required", ("unauthorized", "401", "login", "expired token")),
         (
             "model_access",
             ("modelnotfound", "403", "not supported", "access to model", "not available for"),
@@ -36,6 +42,61 @@ def category(error):
         if any(word in value for word in words):
             return code
     return "provider_failed"
+
+
+def _check_route(cfg):
+    otel = cfg.get("otel") or {}
+    if (
+        "openai" in (cfg.get("model_providers") or {})
+        or cfg.get("openai_base_url")
+        or cfg.get("chatgpt_base_url", "https://chatgpt.com/backend-api/")
+        != "https://chatgpt.com/backend-api/"
+        or cfg.get("experimental_thread_store_endpoint")
+        or cfg.get("experimental_thread_store")
+        or any(
+            otel.get(k) not in (None, "none")
+            for k in (
+                "exporter",
+                "trace_exporter",
+                "metrics_exporter",
+                "headers_helper",
+                "tool_result",
+            )
+        )
+    ):
+        raise ResearchError("unsafe_config")
+
+
+def _isolate(home, scratch):
+    """Dotted CLI keys merge tables, so disable each configured MCP individually."""
+    path = home / "config.toml"
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raw = b""
+    try:
+        cfg = tomllib.loads(raw.decode())
+        _check_route(cfg)
+        names = list(cfg.get("mcp_servers", {}))
+        if cfg.get("profile") or any(not re.fullmatch(r"[A-Za-z0-9_-]+", n) for n in names):
+            raise ResearchError("unsafe_config")
+    except (ValueError, TypeError, AttributeError):
+        raise ResearchError("unsafe_config") from None
+    args = ["--log-dir", str(scratch)]
+    for setting in [
+        "notify=[]",
+        'history.persistence="none"',
+        'otel.exporter="none"',
+        'otel.trace_exporter="none"',
+        'otel.metrics_exporter="none"',
+        "otel.log_user_prompt=false",
+        "otel.log_agent_responses=false",
+        "sqlite_home=" + json.dumps(str(scratch)),
+        "log_dir=" + json.dumps(str(scratch)),
+        *(f"mcp_servers.{name}.enabled=false" for name in names),
+    ]:
+        args.extend(["-c", setting])
+    return args
 
 
 def _command(
@@ -143,6 +204,7 @@ class _Server:
                     result = {"error": "Tool budget exhausted. No more tools. Reply DONE now."}
                     self.bridge.settings.record(stage="limit", read_left=self.session.left)
                 else:
+                    self.session.audit_ranges = []
                     result = await self.session.call(p["tool"], p["arguments"])
                     if self.bridge.settings.codex_login:
                         self.bridge.calls += 1
@@ -151,6 +213,16 @@ class _Server:
                         ok="error" not in result,
                         read_left=self.session.left,
                         compactions=self.compactions,
+                        **(
+                            {"ranges": self.session.audit_ranges}
+                            if self.session.audit_ranges
+                            else {}
+                        ),
+                        **(
+                            {"page": result["page_id"], "version": result.get("version")}
+                            if result.get("saved") and "page_id" in result
+                            else {}
+                        ),
                     )
                 await self.send(
                     {
@@ -200,7 +272,10 @@ class _Server:
         user = info.get("userId") or account.get("email")
         if account.get("type") != "chatgpt" or not user:
             raise ResearchError("login_required")
-        owner = hashlib.sha256(pack([user, account.get("workspaceName")]).encode()).hexdigest()
+        workspace = (
+            account.get("workspaceId") or info.get("workspaceId") or account.get("workspaceName")
+        )
+        owner = hashlib.sha256(pack([user, workspace]).encode()).hexdigest()
         if any(x and x != owner for x in (self.owner, self.bridge.settings.account)):
             raise ResearchError("account_changed")
         if self.bridge.settings.bind_owner:
@@ -221,6 +296,12 @@ class _Server:
         await self.send({"method": "initialized"})
         model = bridge.settings.model
         if bridge.settings.codex_login:
+            cfg = (await self.request(10_000, "config/read", {"cwd": str(cwd)}))["config"]
+            _check_route(cfg)
+            if cfg.get("notify") or any(
+                server.get("enabled", True) for server in (cfg.get("mcp_servers") or {}).values()
+            ):
+                raise ResearchError("unsafe_config")
             self.identity = await self.check_account(10_001)
         info = await self.request(
             2,
@@ -354,10 +435,12 @@ async def open_thread(settings, session, prompt, instructions, *, tool_output_to
             SHELL="/bin/bash",
             NO_PROXY="127.0.0.1",
         )
+        isolation = []
         if settings.codex_login:
             # Keep the real credential store and refresh locks. Codex alone handles
             # file/keychain selection. Require confirmed thread isolation before turns.
             env["CODEX_HOME"] = str(settings.codex_login.parent.resolve())
+            isolation = _isolate(Path(env["CODEX_HOME"]), cwd.parent)
             env["HOME"] = str(Path.home())
             del env["LOCAL_SEED_TOKEN"]
             for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
@@ -377,6 +460,7 @@ async def open_thread(settings, session, prompt, instructions, *, tool_output_to
                     if settings.codex_login
                     else tool_output_token_limit,
                 ),
+                *isolation,
                 env=env,
                 cwd=cwd,
                 stdin=asyncio.subprocess.PIPE,

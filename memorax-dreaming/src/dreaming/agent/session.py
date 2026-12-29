@@ -116,6 +116,8 @@ class DreamingAgent:
         return self.library.consume_shell(self, value)
 
     def covered(self, key, start, size):
+        if key.startswith("doc:") and getattr(self, "audit_ranges", None) is not None:
+            self.audit_ranges.append((int(key[4:]), start, start + size))
         self.coverage.add(key, start, size)
         self.local_coverage.add(key, start, size)
 

@@ -395,6 +395,7 @@ async def research(
         if step == 0:
             await lead.run(settings, session, prompt)
         else:
+            session.left = min(session.left, lead_budget.chars)
             if session.task:
                 session.trace_remaining = session.limit // 4
             await session.run(settings, prompt)
