@@ -47,22 +47,83 @@ def documents(db):
     return db.execute("SELECT id,title,body FROM readable ORDER BY id")
 
 
+def sample_text(text, width):
+    size = len(text)
+    if text.startswith("["):
+        labels = list(
+            dict.fromkeys(re.findall(r"(?m)^\[([^\]\n]{1,80})\] [A-Z]+[0-9]+=", text))
+        )
+        if len(labels) > 1:
+            title = " ".join(labels)[: width * 2 // 3]
+            return title + " " + " ".join(text[-(width // 3) :].split())
+    k = width // 3
+    if size > width:
+        text = (
+            text[:k]
+            + " "
+            + text[(size - k) // 2 : (size - k) // 2 + k]
+            + " "
+            + text[-k:]
+        )
+    return " ".join(text.split())
+
+
+def words(text):
+    for word in re.findall("[A-Za-z][A-Za-z0-9_-]{3,}|[\u3400-\u9fff]+", text):
+        if word.isascii():
+            yield word
+        else:
+            for i in range(len(word) - 3):
+                yield word[i : i + 4]
+
+
+def linked(store, memory, selected, sources):
+    """Query expansion by exact phrases in separate evidence batches."""
+    vocab = Counter()
+    for m in memory:
+        vocab.update(set(words(m["title"] + " " + m["text"])))
+    matches, df = {}, Counter()
+    for n, _, text in documents(store.db):
+        if n not in sources:
+            continue
+        sample = sample_text(text, 6000)
+        hit = vocab.keys() & set(words(sample))
+        df.update(hit)
+        if hit and n not in selected:
+            matches[n] = hit
+
+    def weight(w):
+        return math.log1p(len(sources) / df[w]) ** 2 * min(3, math.log1p(vocab[w]))
+
+    scores = {
+        n: sum(weight(w) for w in sorted(found) if df[w] > 1)
+        for n, found in matches.items()
+    }
+    used = set()
+    for n in sorted(scores, key=scores.get, reverse=True):
+        signature = frozenset(matches[n])
+        if signature in used or not scores[n]:
+            continue
+        used.add(signature)
+        yield n, 0
+
+
 def catalogue(store, sources, limit, *, contrast=True):
     """Space for ordinary previews and disjoint candidate intervals. No length sort."""
     heads, peaks, lengths = [], [], {}
-    width = max(12, min(90, int(0.76 * limit / max(len(sources), 1)) - 15))
+    width = max(12, min(120, int(0.79 * limit / max(len(sources), 1)) - 18))
     for n, title, text in documents(store.db):
         if n not in sources or not text:
             continue
         lengths[n] = len(text)
         ext = Path(title).suffix[1:9].lower()
-        heads.append((n, 0, ext, " ".join(text[:512].split())[:width]))
+        heads.append((n, 0, ext, sample_text(text, width)))
         if contrast:
             for strength, pos in shifts(text):
                 sample = " ".join(text[max(0, pos - 85) : pos + 105].split())
                 peaks.append((strength, n, pos, ext, sample))
     # Stratify by content when even minimal previews would exhaust the budget.
-    head_space = int(0.77 * limit)
+    head_space = int(0.83 * limit)
     rows, lookup = [], {}
     used = 2
 
@@ -80,12 +141,17 @@ def catalogue(store, sources, limit, *, contrast=True):
 
     if sum(len(x[3]) + 17 for x in heads) > head_space:
         heads.sort(key=lambda x: zlib.crc32(pack(x).encode()))
+    # Present like formats together, without dropping an entire format on overflow.
+    if sum(len(x[3]) + 17 for x in heads) <= head_space:
+        heads.sort(key=lambda x: x[2])
     for item in heads:
         if not add(*item, head_space):
             break
     head_count = len(rows)
     seen = set()
     for strength, n, pos, ext, sample in sorted(peaks, reverse=True):
+        if len(seen) >= 160:
+            break
         if sample in seen:
             continue
         if not add(n, pos, ext, sample, limit):
