@@ -103,6 +103,52 @@ private final class Fixture: FinanceKeys, FinanceTransport, FinanceBrowser, @unc
         await engine.run(operation, verifying: {}).state
     }
 
+    private static func guestChecks() async throws {
+        let unconfigured = FinanceSession(engine: nil, clock: .live())
+        unconfigured.restore()
+        try expect(!unconfigured.signInAvailable)
+        unconfigured.enterGuest()
+        try expect(unconfigured.state == .guest)
+        unconfigured.logout()
+        try expect(unconfigured.state == .failed(.configuration, .login))
+
+        let f = Fixture()
+        let session = FinanceSession(engine: f.engine(), clock: f.clock)
+        session.restore()
+        try await wait(session, .signedOut)
+        session.enterGuest()
+        session.restore()
+        session.checkDeadline()
+        try expect(session.state == .guest && f.refs.isEmpty && f.items.isEmpty)
+        session.logout()
+        try expect(session.state == .signedOut && f.logins == 0 && f.queries == 0 && f.logouts == 0 && f.p1 == 0)
+        session.enterGuest()
+        session.login()
+        session.enterGuest()
+        try await wait(session, alice)
+        session.enterGuest()
+        try expect(session.state == alice && f.logins == 1)
+        session.logout()
+        try await wait(session, .signedOut)
+
+        let offline = Fixture()
+        try expect(await run(offline.engine(), .login) == alice)
+        offline.offline = true
+        let returning = FinanceSession(engine: offline.engine(), clock: offline.clock)
+        returning.restore()
+        try await wait(returning, .failed(.network, .restore))
+        let saved = offline.items
+        returning.enterGuest()
+        returning.logout()
+        try expect(returning.state == .failed(.network, .restore) && offline.items == saved && offline.logouts == 0)
+        returning.enterGuest()
+        offline.offline = false
+        returning.login()
+        try await wait(returning, alice)
+        try expect(offline.logins == 1 && offline.p2 == 1)
+        print("PASS guest access without credentials, guest exit, sign-in and offline restore")
+    }
+
     private static func sessionChecks() async throws {
         let f = Fixture()
         let session = FinanceSession(engine: f.engine(), clock: f.clock)
@@ -279,6 +325,7 @@ private final class Fixture: FinanceKeys, FinanceTransport, FinanceBrowser, @unc
     static func main() async throws {
         try FinanceProofChecks.run()
         try await FinanceTransportChecks.run()
+        try await guestChecks()
         try await sessionChecks()
         try await restoreChecks()
         try await failureChecks()

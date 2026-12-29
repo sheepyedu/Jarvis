@@ -64,17 +64,31 @@ struct PreferencePane: View {
         VStack(alignment: .leading, spacing: 12) {
             if let finance {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(app.t("MemoraX 账号", "MemoraX account")).font(.headline)
-                    Text(verbatim: finance.email).foregroundStyle(.secondary).textSelection(.enabled)
-                        .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
-                    Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
-                        .buttonStyle(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
-                        .alert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
-                            Button(app.t("取消", "Cancel"), role: .cancel) {}
-                            Button(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
-                        } message: {
-                            Text(FinanceAccount.logoutNotice(app.english))
+                    if let email = finance.email {
+                        Text(app.t("MemoraX 账号", "MemoraX account")).font(.headline)
+                        Text(verbatim: email).foregroundStyle(.secondary).textSelection(.enabled)
+                            .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
+                        Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
+                            .buttonStyle(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
+                            .alert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
+                                Button(app.t("取消", "Cancel"), role: .cancel) {}
+                                Button(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
+                            } message: {
+                                Text(FinanceAccount.logoutNotice(app.english))
+                            }
+                    } else {
+                        Label(app.t("游客模式", "Guest mode"), systemImage: "person.crop.circle").font(.headline)
+                        Text(app.t("游客与登录账号共用本机数据。", "Guests and signed-in accounts share data on this Mac."))
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            if let signIn = finance.signIn {
+                                Button(app.t("登录 MemoraX", "Sign in to MemoraX")) { signIn() }
+                                    .buttonStyle(.borderedProminent).accessibilityIdentifier("finance.signIn")
+                            }
+                            Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
+                                .buttonStyle(.bordered).accessibilityIdentifier("finance.exitGuest")
                         }
+                    }
                 }.sheetInset()
             }
             SettingsPermissionRow()

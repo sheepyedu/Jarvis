@@ -9,6 +9,8 @@ import Foundation
     private var timer: Task<Void, Never>?
     private var deadline: Date?
     private var generation = 0
+    private var guestReturnState: FinanceLoginState = .signedOut
+    var signInAvailable: Bool { engine != nil }
 
     convenience init() {
         let clock = FinanceClock.live()
@@ -40,9 +42,22 @@ import Foundation
         #endif
     }
 
+    func enterGuest() {
+        guard state.canEnterGuest, work == nil else { return }
+        // A failed restore can still have a valid saved session. Leave it
+        // untouched until the user explicitly retries or restarts the app.
+        guestReturnState = state
+        resetTimer()
+        state = .guest
+    }
+
     func login() {
-        guard state == .signedOut else { return }
-        start(.login)
+        guard state == .signedOut || state == .guest else { return }
+        if state == .guest, case .failed(_, .restore) = guestReturnState {
+            start(.restore)
+        } else {
+            start(.login)
+        }
     }
 
     func retry() {
@@ -51,6 +66,10 @@ import Foundation
     }
 
     func logout() {
+        if state == .guest {
+            state = guestReturnState
+            return
+        }
         guard case .signedIn = state else { return }
         start(.logout)
     }

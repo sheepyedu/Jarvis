@@ -2,8 +2,15 @@ import Foundation
 
 enum FinanceRetry: Equatable { case login, restore, verify, logout }
 enum FinanceLoginState: Equatable {
-    case restoring, signedOut, waiting, verifying, signedIn(String), signingOut
+    case restoring, signedOut, waiting, verifying, signedIn(String), guest, signingOut
     case failed(FinanceFailure, FinanceRetry)
+
+    var canEnterGuest: Bool {
+        switch self {
+        case .signedOut, .failed(_, .login), .failed(_, .restore): return true
+        default: return false
+        }
+    }
 }
 
 struct FinanceClock: Sendable {

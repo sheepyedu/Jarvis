@@ -7,11 +7,13 @@ import SwiftUI
     var states: Published<FinanceLoginState>.Publisher { $state }
     var restores = 0, logins = 0, retries = 0, cancels = 0
     var expire = false
+    var signInAvailable = true
+    func enterGuest() { if state.canEnterGuest { state = .guest } }
     func restore() { restores += 1 }
     func login() { logins += 1; state = .waiting }
     func retry() { retries += 1; state = .verifying }
     func cancel() { cancels += 1; state = .signedOut }
-    func logout() { state = .signingOut }
+    func logout() { state = state == .guest ? .signedOut : .signingOut }
     func checkDeadline() {
         if expire { state = .failed(.expired, .login) }
     }
@@ -115,7 +117,7 @@ private struct TestDesk: View {
         session.state = .signedIn("a@example.invalid")
         try await render("account-en-dark")
         precondition(account?.email == "a@example.invalid" && app.firstDream != nil && firstPanels == 1)
-        precondition(FinanceAccount.logoutNotice(false) == "其他账号登录后也能使用此 Mac 上的数据。已配对的设备将继续同步。")
+        precondition(FinanceAccount.logoutNotice(false) == "游客和其他账号也能使用此 Mac 上的数据。已配对的设备将继续同步。")
         let todo = JournalTodo(text: "Local item")
         precondition(app.persist(todo))
         let file = TranscriptFile(path: "example.txt", location: "")
@@ -138,6 +140,27 @@ private struct TestDesk: View {
         precondition(app.materials.pending == nil && app.materials.resume == nil)
         session.state = .signedOut
         try await render()
+        session.signInAvailable = false
+        session.state = .failed(.configuration, .login)
+        try await render("guest-only-en-dark")
+        press(36, "\r")
+        try await render()
+        precondition(session.state == .guest && account != nil && account?.email == nil && account?.signIn == nil)
+        precondition(session.logins == 1 && firstPanels == 1)
+        account?.logout()
+        try await render()
+        precondition(session.state == .signedOut && account == nil)
+        session.signInAvailable = true
+        session.enterGuest()
+        try await render("guest-account-en-dark")
+        precondition(account?.email == nil && account?.signIn != nil && session.state.hasDesktopAccess)
+        var navigated = false
+        session.openDesktop(reveal: {}) { navigated = true }
+        precondition(navigated && app.materials.records.contains { $0.id == imported.id })
+        account?.signIn?()
+        try await render()
+        precondition(session.state == .waiting && session.logins == 2 && account == nil)
+        print("PASS guest entry without configuration, shared materials, exit and transition to sign-in")
         session.state = .signedIn("b@example.invalid")
         try await render()
         start()

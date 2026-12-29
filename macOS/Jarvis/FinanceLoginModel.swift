@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor protocol FinanceLoginModel: ObservableObject {
     var state: FinanceLoginState { get }
     var states: Published<FinanceLoginState>.Publisher { get }
+    var signInAvailable: Bool { get }
+    func enterGuest()
     func restore()
     func login()
     func cancel()
@@ -19,8 +21,10 @@ extension FinanceSession: FinanceLoginModel {
 
 extension FinanceLoginState {
     var hasDesktopAccess: Bool {
-        if case .signedIn = self { return true }
-        return false
+        switch self {
+        case .signedIn, .guest: return true
+        default: return false
+        }
     }
 
     var canCancelLogin: Bool {
@@ -32,6 +36,14 @@ extension FinanceLoginState {
 }
 
 extension FinanceLoginModel {
+    var desktopAccount: FinanceAccount? {
+        switch state {
+        case .signedIn(let email): return FinanceAccount(email: email, logout: logout, signIn: nil)
+        case .guest: return FinanceAccount(email: nil, logout: logout, signIn: signInAvailable ? login : nil)
+        default: return nil
+        }
+    }
+
     func openDesktop(reveal: () -> Void, action: () -> Void) {
         checkDeadline()
         reveal()
@@ -49,13 +61,14 @@ extension FinanceLoginModel {
 }
 
 struct FinanceAccount {
-    let email: String
+    let email: String?
     let logout: @MainActor () -> Void
+    let signIn: (@MainActor () -> Void)?
 
     static func logoutNotice(_ english: Bool) -> String {
         english
-            ? "Other accounts can access the data on this Mac after signing in. Paired devices will keep syncing."
-            : "其他账号登录后也能使用此 Mac 上的数据。已配对的设备将继续同步。"
+            ? "Guests and other accounts can access the data on this Mac. Paired devices will keep syncing."
+            : "游客和其他账号也能使用此 Mac 上的数据。已配对的设备将继续同步。"
     }
 }
 
@@ -69,7 +82,7 @@ extension FinanceFailure {
         func t(_ zh: String, _ en: String) -> String { english ? en : zh }
         switch self {
         case .configuration:
-            return t("此版本尚未配置 MemoraX 登录。请使用已配置的 Jarvis 版本。", "MemoraX sign-in isn’t configured in this build. Use a configured build of Jarvis.")
+            return t("此版本暂不支持 MemoraX 登录。", "MemoraX sign-in is unavailable in this build.")
         case .unavailable:
             return t("此 Mac 暂时无法登录。请检查默认浏览器、本机回调、安全密钥支持和应用签名。", "Sign-in unavailable. Check the default browser, local callback, secure key support and app signing.")
         case .locked:

@@ -9,9 +9,9 @@ struct FinanceLoginWindow<Model: FinanceLoginModel, Desk: View>: View {
 
     var body: some View {
         Group {
-            if case let .signedIn(email) = session.state {
+            if let account = session.desktopAccount {
                 desk()
-                    .environment(\.financeAccount, FinanceAccount(email: email, logout: session.logout))
+                    .environment(\.financeAccount, account)
                     .onAppear { prepareDesktop() }
             } else {
                 FinanceLoginView(session: session)
@@ -78,51 +78,78 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
         let state = session.state
         ZStack {
             DeskBackground()
-            VStack(spacing: 0) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().interpolation(.high).frame(width: 72, height: 72)
-                    .accessibilityHidden(true)
-                Text(app.t("欢迎使用 Jarvis", "Welcome to Jarvis"))
-                    .font(.system(size: 25, weight: .bold)).padding(.top, 10)
-                    .accessibilityAddTraits(.isHeader)
-                message(state)
-                    .font(.system(size: 14)).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-                #if DEBUG && JARVIS_FINANCE_WORK_TEST
-                Text(app.t("联调版使用 Work 授权，退出应用后需重新登录。", "This test build uses Work authorization. Sign in again after quitting Jarvis."))
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
-                #endif
-                control(state).padding(.top, 24)
-                if state.canCancelLogin {
-                    Button(app.t("取消登录", "Cancel sign-in")) {
-                        if session.state == state { session.cancel() }
-                    }
-                    .buttonStyle(.link).keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("finance.cancel").padding(.top, 14)
-                }
+            ViewThatFits(in: .vertical) {
+                signInContent(state)
+                ScrollView { signInContent(state).frame(maxWidth: .infinity) }
             }
-            .frame(maxWidth: 360).padding(.horizontal, 24)
+            .padding(.top, 36).padding(.bottom, 20)
         }
-        .overlay(alignment: .topTrailing) {
-            Menu {
-                Picker(app.t("界面语言", "Language"), selection: $app.english) {
-                    Text("简体中文").tag(false)
-                    Text("English").tag(true)
-                }.pickerStyle(.inline)
-            } label: {
-                Label(app.t("简体中文", "English"), systemImage: "globe")
-            }
-            .menuStyle(.borderlessButton).fixedSize().tint(Color.secondary)
-            .accessibilityIdentifier("finance.language").padding(.trailing, 18).padding(.top, 8)
-        }
+        .overlay(alignment: .topTrailing) { languagePicker }
         .tint(app.accent).frame(minWidth: 320, minHeight: 340)
+    }
+
+    private func signInContent(_ state: FinanceLoginState) -> some View {
+        VStack(spacing: 0) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().interpolation(.high).frame(width: 72, height: 72)
+                .accessibilityHidden(true)
+            Text(app.t("欢迎使用 Jarvis", "Welcome to Jarvis"))
+                .font(.system(size: 25, weight: .bold)).padding(.top, 10)
+                .accessibilityAddTraits(.isHeader)
+            message(state)
+                .font(.system(size: 14)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            #if DEBUG && JARVIS_FINANCE_WORK_TEST
+            Text(app.t("联调版使用 Work 授权，退出应用后需重新登录。", "This test build uses Work authorization. Sign in again after quitting Jarvis."))
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            #endif
+            control(state).padding(.top, 20)
+            if state.canEnterGuest {
+                if session.signInAvailable {
+                    guestButton(state)
+                        .buttonStyle(.link).padding(.top, 14)
+                }
+                Text(app.t("游客与登录账号共用本机数据", "Guests and signed-in accounts share data on this Mac."))
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            } else if state.canCancelLogin {
+                Button(app.t("取消登录", "Cancel sign-in")) {
+                    if session.state == state { session.cancel() }
+                }
+                .buttonStyle(.link).keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("finance.cancel").padding(.top, 14)
+            }
+        }
+        .frame(maxWidth: 360).padding(.horizontal, 24)
+    }
+
+    private func guestButton(_ state: FinanceLoginState) -> some View {
+        Button(app.t("以游客身份使用", "Continue as guest")) {
+            if session.state == state { session.enterGuest() }
+        }
+        .accessibilityIdentifier("finance.guest")
+    }
+
+    private var languagePicker: some View {
+        Menu {
+            Picker(app.t("界面语言", "Language"), selection: $app.english) {
+                Text("简体中文").tag(false)
+                Text("English").tag(true)
+            }.pickerStyle(.inline)
+        } label: {
+            Label(app.t("简体中文", "English"), systemImage: "globe")
+        }
+        .menuStyle(.borderlessButton).fixedSize().tint(Color.secondary)
+        .accessibilityIdentifier("finance.language").padding(.trailing, 18).padding(.top, 8)
     }
 
     @ViewBuilder private func message(_ state: FinanceLoginState) -> some View {
         switch state {
         case .waiting:
             Text(app.t("授权完成后，Jarvis 会自动回到前台。", "Jarvis will return to the foreground after authorization.")).foregroundStyle(.secondary)
+        case .failed(.configuration, _):
+            Text(FinanceFailure.configuration.message(english: app.english)).foregroundStyle(.secondary)
         case let .failed(reason, _):
             Text(reason.message(english: app.english)).foregroundStyle(.red)
                 .accessibilityIdentifier("finance.error")
@@ -133,6 +160,9 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
 
     @ViewBuilder private func control(_ state: FinanceLoginState) -> some View {
         switch state {
+        case .failed(.configuration, _):
+            guestButton(state)
+                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
         case .signedOut, .failed:
             Button { session.performLoginAction(for: state) } label: {
                 Text(actionLabel(state)).font(.system(size: 15, weight: .semibold))
@@ -157,7 +187,6 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
         case .failed(_, .verify): return app.t("重试核对账号", "Retry verification")
         case .failed(_, .restore): return app.t("重试恢复", "Retry restoring session")
         case .failed(_, .logout): return app.t("重试退出", "Retry sign-out")
-        case .failed(.configuration, _): return app.t("重试", "Retry")
         default: return app.t("在浏览器中登录", "Sign in with browser")
         }
     }
