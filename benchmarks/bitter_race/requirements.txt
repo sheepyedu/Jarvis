@@ -1,0 +1,2 @@
+# Evaluation only. The contestant has no dependency on this automaton.
+pyahocorasick==2.3.1
