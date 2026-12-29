@@ -356,7 +356,175 @@ extension View {
         print("PASS to-do references, inline dates and page transitions at two widths")
     }
 
+    // Stream a valid, roughly 58 MiB ledger. Building the entire dictionary
+    // first would make fixture allocation dominate the memory measurement.
+    private static func checkboxHistory(_ desktop: URL) throws {
+        let encoder = JSONEncoder()
+        let stamp = DreamStamp(at: Date(timeIntervalSinceReferenceDate: 700_000_000),
+                               signature: "synthetic-test-stamp", source: "manual", revision: 1)
+        let value = String(decoding: try encoder.encode(stamp), as: UTF8.self)
+        let data = try encoder.encode(DreamHistory())
+        guard let seen = data.range(of: Data("\"seen\":{}".utf8)) else { throw Failure.failed("history format") }
+        let path = DreamHistory.file(desktop)
+        try data.prefix(seen.upperBound - 1).write(to: path)
+        let file = try FileHandle(forWritingTo: path)
+        defer { try? file.close() }
+        try file.seekToEnd()
+        for start in stride(from: 0, to: 570_000, by: 1_000) {
+            var chunk = ""
+            for i in start..<(start + 1_000) {
+                if i != 0 { chunk += "," }
+                chunk += "\"synthetic-task-\(i)\":\(value)"
+            }
+            try file.write(contentsOf: Data(chunk.utf8))
+        }
+        try file.write(contentsOf: data.suffix(from: seen.upperBound - 1))
+        print("Checkbox history bytes", try file.offset())
+    }
+
+    private static func checkCheckboxes(_ home: URL) async throws {
+        let desktop = home.appendingPathComponent("desktop")
+        let folder = home.appendingPathComponent("memory")
+        let app = OddotStore(dataFolder: desktop)
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.mode = .tasks
+        app.english = false
+        let now = Date()
+        var desk = PersonalDesk()
+        let project = MemoryRecord(title: "纸鸢", body: "展览", category: .projects)
+        var cards = [project] + (1...116).map { MemoryRecord(title: "资料 \($0)", body: "样例", category: .knowledge) }
+        for local in [false, true] {
+            for i in 0..<(local ? 7 : 6) {
+                let created = now.addingTimeInterval(Double(i - 20) * 60)
+                let prefix = local ? "本机样例" : "展览样例"
+                let text = "\(prefix) \(i) 明天和小鹿检查纸鸢展览，确认场地与音响安排，整理反馈并附上演示清单。"
+                let done = i >= (local ? 5 : 4)
+                var todo = JournalTodo(text: text, due: i < 2 ? now : nil, priority: i < 2,
+                                       created: created, finished: done ? created : nil)
+                todo.plan = TodoPlan(action: text, importance: 1, progress: (local ? 99 : 88) - i)
+                if local {
+                    if i == 0 {
+                        todo.suggestCompletion(at: created, reason: "本机材料已交付", evidence: ["test"], sources: ["manual"])
+                    }
+                    var row = MemoryRecord(id: todo.id, title: text, body: "本机正文 \(i)", category: .tasks,
+                                           updated: created, isPrivate: true, state: done ? 4 : 1)
+                    row.importance = i < 2 || i == 4 ? 2 : 1
+                    row.deadline = todo.due
+                    if i != 4 { row.privateReminder = todo } // Also exercise an unbound, projected task.
+                    cards.append(row)
+                } else {
+                    desk.todos.append(todo)
+                    if i == 0 {
+                        var linked = TaskSync.mirror(todo, id: UUID())
+                        linked.links = [project.id]
+                        cards.append(linked)
+                    }
+                }
+            }
+        }
+        guard memory.commitConsolidation(cards) else { throw Failure.failed("checkbox cards") }
+        app.desk = desk
+        app.bindTaskSync(memory)
+        app.syncTasks()
+        // Model an existing library. The initial privacy migration and mirror
+        // creation are complete before the large ledger and user clicks.
+        try checkboxHistory(desktop)
+        func visible(_ done: Bool) -> [JournalTodo] {
+            TaskSync.visible(memory.records, app.desk, at: now, finished: done)
+        }
+        func references(_ store: OddotStore, _ library: MemoryStore) throws -> [UUID: String] {
+            var result: [UUID: String] = [:]
+            for done in [false, true] {
+                for row in TaskSync.visible(library.records, store.desk, at: now, finished: done) {
+                    let prefix = row.privateTaskID == nil ? "#" : "#P"
+                    guard let ref = store.todoReference(row), ref.hasPrefix(prefix),
+                          let number = Int(ref.dropFirst(prefix.count)), number > 0,
+                          result.updateValue(ref, forKey: row.id) == nil else { throw Failure.failed("missing reference") }
+                }
+            }
+            guard result.count == 13, Set(result.values).count == 13 else { throw Failure.failed("duplicate reference") }
+            return result
+        }
+        guard visible(false).count == 9, visible(true).count == 4, memory.records.count == 130,
+              app.desk.taskPairs?.count == 6 else { throw Failure.failed("mixed task fixture") }
+        let original = try references(app, memory)
+        var done = Set(visible(true).map(\.id))
+        func verify() throws {
+            let raw = try Data(contentsOf: desktop.appendingPathComponent("desk-v1.json"))
+            let saved = try JSONDecoder().decode(PersonalDesk.self, from: raw)
+            let rows = try JSONDecoder().decode([MemoryRecord].self,
+                from: Data(contentsOf: folder.appendingPathComponent("library-v1.json")))
+            guard !DreamTransaction.hasPending(home: desktop), !app.storageProblem, !memory.error,
+                  saved.todos.count == 6, saved.taskPairs?.count == 6, rows.count == 130,
+                  Set(TaskSync.visible(rows, saved, at: now, finished: true).map(\.id)) == done,
+                  Set(visible(true).map(\.id)) == done, try references(app, memory) == original
+            else { throw Failure.failed("lost checkmark or changed number") }
+            for pair in saved.taskPairs ?? [] {
+                guard let task = rows.first(where: { $0.id == pair.task }), !task.isPrivate,
+                      pair.done == done.contains(pair.todo), (task.state >= 4) == pair.done
+                else { throw Failure.failed("stale task mirror") }
+            }
+            let json = String(decoding: raw, as: UTF8.self)
+            for row in cards where row.isPrivate {
+                guard !json.localizedCaseInsensitiveContains(row.id.uuidString),
+                      !json.contains(row.title), !json.contains(row.body)
+                else { throw Failure.failed("private task leaked into desk") }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1210, height: 780),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.contentView = NSHostingView(rootView: DeskSurface().environmentObject(app).environmentObject(memory))
+        window.orderFrontRegardless()
+        let first = Array(visible(false).prefix(3))
+        guard first[0].proposedCompletion != nil, first[1].privateTaskID != nil, first[2].privateTaskID == nil
+        else { throw Failure.failed("expected suggestion, private and linked public tasks") }
+        try app.beginDreamWrites(memory)
+        try await click("toggle", in: window)
+        try verify()
+        app.endDreamWrites(memory)
+        for reopening in [false, true] {
+            if reopening { try await click("completed", in: window) }
+            for item in reopening ? Array(first.reversed()) : first {
+                guard let ref = original[item.id], visible(reopening).first?.id == item.id
+                else { throw Failure.failed("unexpected row order") }
+                try await checkReference(ref, in: window)
+                if !reopening {
+                    try await click("inspect", in: window)
+                    try await checkReference(ref, in: window, inspector: true)
+                }
+                var start = 0.0
+                try await click("toggle", in: window) { start = ProcessInfo.processInfo.systemUptime }
+                let pending = app.taskSyncPending
+                func milliseconds() -> Int { Int((ProcessInfo.processInfo.systemUptime - start) * 1000) }
+                let returned = milliseconds()
+                if reopening { done.remove(item.id) } else { done.insert(item.id) }
+                try await Task.sleep(for: .milliseconds(16))
+                window.contentView?.layoutSubtreeIfNeeded()
+                CATransaction.flush()
+                let frame = milliseconds()
+                try verify()
+                print("Checkbox", ref, reopening ? "reopen" : "complete", "eventMs", returned, "layoutMs", frame,
+                      "verifiedMs", milliseconds(), "syncPendingAtReturn", pending)
+                guard frame < 2_000 else { throw Failure.failed("slow checkbox " + ref) }
+                try await wait("stale checkbox inspector") { target("inspectClose", window.contentView) == nil }
+            }
+        }
+        let restored = OddotStore(dataFolder: desktop)
+        let library = MemoryStore(folder: folder)
+        restored.assistantLibrary = library
+        restored.bindTaskSync(library)
+        guard try references(restored, library) == original, !NSApp.isActive else { throw Failure.failed("reopened references") }
+        print("PASS checkbox, linked and private tasks, read-only, numbering and persistence")
+    }
+
     static func run(_ phase: String, _ home: URL) async throws {
+        if phase == "checkbox" {
+            try await checkCheckboxes(home.appendingPathComponent("checkbox"))
+            return
+        }
         let desktop = home.appendingPathComponent("desktop")
         let folder = home.appendingPathComponent("memory")
         let receipt = home.appendingPathComponent("ids.json")

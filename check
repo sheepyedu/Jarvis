@@ -106,7 +106,7 @@ def window(tmp, env):
     profile = tmp / "profile"
     private = environment(profile)
     (tmp / "outside").touch()
-    for phase in ("create", "complete", "reload"):
+    for phase in ("create", "complete", "reload", "checkbox"):
         run(
             "/usr/bin/sandbox-exec",
             "-D",
