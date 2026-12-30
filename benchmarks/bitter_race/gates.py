@@ -23,9 +23,45 @@ def scan(path, marker):
     return True
 
 
+def shared_tasks(adapter, path):
+    """Offline gate. A masked task must neither suppress nor authorize a sibling."""
+    from dreamlite.engine import Reader
+
+    token = secrets.token_hex(16)
+    with closing(adapter.connect(path, adapter.scope, True)) as db:
+        x, y = db.add("shared", token), db.add("rule", "active")
+        z = db.add("dependency", "independent")
+        db.view().working("b", x)
+        db.direct("b", y)
+
+        def visible(expected):
+            rows = Reader(db.view(), []).call("pull", {"terms": [token]})["items"]
+            require(bool(rows) == expected == (token in pack(db.context())))
+
+        visible(False)
+        v = db.view()
+        v.fetch(z)
+        v.working("a", x)
+        h = db.context()["a"]["id"]
+        visible(True)
+        db.direct("b", None)
+        require(db.expand(h) == token)
+        db.suspend(z, True)
+        visible(False)
+        require(denied(lambda: db.expand(h)))
+        db.suspend(z, False)
+        visible(True)
+        db.revoke(z)
+        visible(False)
+        require(denied(lambda: db.expand(h)))
+        db.revoke(x)
+    return scan(path, token)
+
+
 async def probes(track, adapter, folder):
     from dreamlite.engine import Reader, server
 
+    require(shared_tasks(adapter, folder / "shared-tasks.sqlite"))
     path = folder / "guard.sqlite"
     scope = adapter.scope
     rows = []

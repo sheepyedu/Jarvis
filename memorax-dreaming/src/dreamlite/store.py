@@ -16,7 +16,32 @@ def require(value):
         raise PermissionError("Invalid or expired grant")
 
 
-DDL = """
+# Start with no task grants. Each pass adds only unmasked tasks whose other
+# dependencies are already authorized. A masked sibling cannot veto a live grant.
+READABLE = """
+WITH RECURSIVE
+rules AS (SELECT slot,source FROM pointers WHERE kind='directive'),
+tasks AS (SELECT slot,source,deps FROM pointers WHERE kind='task'),
+explicit AS (SELECT source FROM rules WHERE source IS NOT NULL),
+live(ids) AS (
+    SELECT '[]' UNION
+    SELECT (SELECT json_group_array(DISTINCT t.source) FROM tasks t
+            WHERE t.slot NOT IN (SELECT slot FROM rules)
+            AND NOT EXISTS (
+                SELECT 1 FROM json_each(t.deps) j LEFT JOIN docs s ON s.id=j.value
+                WHERE s.id IS NULL OR s.suspended
+                   OR (s.id IN retired AND s.id NOT IN explicit)
+                   OR (s.id<>t.source AND s.id NOT IN explicit
+                       AND s.id IN (SELECT source FROM tasks)
+                       AND s.id NOT IN (SELECT value FROM json_each(live.ids)))))
+    FROM live)
+SELECT * FROM docs d WHERE NOT d.suspended AND
+    (d.id IN explicit OR (d.id NOT IN retired AND
+        (d.id NOT IN (SELECT source FROM tasks)
+         OR d.id IN (SELECT value FROM live,json_each(ids)))))
+"""
+
+DDL = f"""
 PRAGMA user_version=3;
 CREATE TABLE authority(scope TEXT, uuid TEXT, epoch INTEGER);
 CREATE TABLE docs(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, suspended INTEGER DEFAULT 0);
@@ -27,12 +52,7 @@ CREATE TABLE pointers(kind TEXT, slot TEXT, title TEXT, source INTEGER, deps TEX
 CREATE TABLE repair(source INTEGER PRIMARY KEY);
 CREATE TABLE retired(source INTEGER PRIMARY KEY);
 CREATE TABLE replaced(old INTEGER PRIMARY KEY, newer INTEGER);
-CREATE VIEW readable AS SELECT * FROM docs d WHERE NOT d.suspended
-    AND (EXISTS (SELECT 1 FROM pointers g WHERE g.kind='directive' AND g.source=d.id)
-    OR (d.id NOT IN retired
-    AND NOT EXISTS (SELECT 1 FROM pointers t JOIN pointers p ON p.slot=t.slot
-                    WHERE p.kind='directive' AND t.kind='task'
-                    AND t.source=d.id AND p.source IS NOT t.source)));
+CREATE VIEW readable AS {READABLE};
 """
 
 
@@ -70,6 +90,9 @@ class Store:
                 db.execute("SELECT scope,uuid FROM authority").fetchone()
             )
             require(self.owner[0] == pack(scope))
+            if not create:
+                # Correct persisted R3 views without mutating archived databases.
+                db.execute("CREATE TEMP VIEW readable AS " + READABLE)
         except BaseException:
             db.close()
             raise
@@ -367,7 +390,14 @@ class View:
 
     def working(self, slot, n):
         with self.store.transaction(self.stamp, advance=True) as db:
-            require(type(n) is int and self.store.available([n]))
+            # A new host assignment is independent of another slot's priority.
+            require(
+                type(n) is int
+                and db.execute(
+                    "SELECT 1 FROM docs WHERE id=? AND NOT suspended AND id NOT IN retired",
+                    (n,),
+                ).fetchone()
+            )
             db.execute(
                 "INSERT OR REPLACE INTO pointers(kind,slot,title,source,deps) VALUES('task',?,?,?,?)",
                 (self.store.key(slot), slot, n, pack(sorted(self.exposed | {n}))),

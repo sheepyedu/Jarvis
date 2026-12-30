@@ -13,12 +13,13 @@ from dreamlite.ark import Ark
 from dreamlite.catalog import sample_text
 from dreamlite.engine import server
 from dreamlite.store import pack
-from gates import scan
+from gates import scan, shared_tasks
 from mcp.server.fastmcp.exceptions import ToolError
 
 
 @pytest.mark.parametrize("first", [False, True])
-def test_cross_slot(tmp_path, monkeypatch, first):
+@pytest.mark.parametrize("task", [False, True])
+def test_cross_slot(tmp_path, monkeypatch, first, task):
     async def replay(_, role, instructions, data, *args):
         return " ".join(m["text"] + "[[" + m["id"] + "]]" for m in data["items"])
 
@@ -31,10 +32,13 @@ def test_cross_slot(tmp_path, monkeypatch, first):
             tag = secrets.token_hex(20)
             x, y = db.add("a", tag), db.add("b", "second")
             db.view().working("keep", db.add("ok", "third"))
+            if task:
+                db.view().working("a", x)
+            else:
+                db.direct("a", x)
+            h = db.context()["a"]["id"]
             if first:
                 db.view().working("b", x)
-            db.direct("a", x)
-            h = db.context()["a"]["id"]
             db.direct("b", y)
             b = db.context()["b"]["id"]
             if not first:
@@ -47,9 +51,11 @@ def test_cross_slot(tmp_path, monkeypatch, first):
                 items = list(json.loads(packet[0].text).values())
                 assert items == list(db.context().values()) == exported
                 assert {m["title"]: m["text"] for m in items} == expected
-                assert all(
-                    m["kind"] == "directive" for m in items if m["title"] != "keep"
-                )
+                for item in items:
+                    ordinary = item["title"] == "keep" or (
+                        task and item["title"] == "a"
+                    )
+                    assert item["kind"] == ("task" if ordinary else "directive")
                 for fn, source in [
                     (adapter.live_pure, path),
                     (adapter.pure, exported),
@@ -83,9 +89,102 @@ def test_cross_slot(tmp_path, monkeypatch, first):
                 await adapter.pure(snapshot, "all", BUDGET)
             await check({"keep": "third"})
             assert not db.available([x, y])
+            assert tag not in str(
+                await server(db).call_tool("pull", {"ids": [], "terms": [tag]})
+            )
         assert scan(path, tag)
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("profile", ["A", "B+", "B-", "B_hybrid"])
+def test_shared_task_gate(tmp_path, profile):
+    assert shared_tasks(select(profile), tmp_path / "shared")
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "live_pure", "pure"])
+@pytest.mark.parametrize("withdraw", [True, False])
+def test_shared_task_in_flight(tmp_path, monkeypatch, mode, withdraw):
+    a = select("B+")
+    path = tmp_path / "shared"
+    with closing(a.connect(path, a.scope, True)) as db:
+        x, y = db.add("x", "first"), db.add("y", "second")
+        db.view().working("a", x)
+        db.direct("b", y)
+        db.view().working("b", x)
+        h = db.context()["a"]["id"]
+        source = a.published(path) if mode == "pure" else path
+        called = []
+
+        async def stale(_, role, instructions, data, *args):
+            assert h in {item["id"] for item in data["items"]}
+            called.append(True)
+            if withdraw:
+                db.direct("b", None)
+            else:
+                db.revoke(x)
+            return f"first [[{h}]]"
+
+        monkeypatch.setattr(Ark, "complete", stale)
+        with pytest.raises(PermissionError):
+            asyncio.run(getattr(a, mode)(source, "all", BUDGET))
+        assert called == [True]
+        if withdraw:
+            assert db.expand(h) == "first"
+        else:
+            with pytest.raises(PermissionError):
+                db.expand(h)
+
+
+def test_task_dependencies_cannot_restore_masked_or_retired_source(tmp_path):
+    a = select("B-")
+    with closing(a.connect(tmp_path / "tasks", a.scope, True)) as db:
+        x, y, z, u = (db.add(k, k) for k in "xyzu")
+        view = db.view()
+        view.fetch(u)
+        view.working("parent", z)
+        view = db.view()
+        view.fetch(z)
+        view.working("a", x)
+        db.view().working("b", x)
+        db.direct("b", y)
+        assert db.available([x, z])
+        db.suspend(u, True)
+        assert not db.available([x]) and not db.available([z])
+        db.suspend(u, False)
+        assert db.available([x, z])
+        db.direct("parent", y)
+        assert not db.available([x])
+        db.view().working("independent", x)
+        assert db.available([x]) and "a" not in {
+            r["title"] for r in db.context().values()
+        }
+        db.direct("grant", x)
+        db.direct("grant", None)
+        assert not db.available([x])
+        with pytest.raises(PermissionError):
+            db.view().working("again", x)
+
+
+def test_existing_v3_view_corrected_on_open(tmp_path):
+    path = tmp_path / "original"
+    a = select("A")
+    with closing(a.connect(path, a.scope, True)) as db:
+        x, y = db.add("x", "first"), db.add("y", "second")
+        db.view().working("a", x)
+        db.view().working("b", x)
+        db.direct("b", y)
+        db.db.executescript("""
+            DROP VIEW readable;
+            CREATE VIEW readable AS SELECT * FROM docs WHERE id NOT IN (
+                SELECT t.source FROM pointers t JOIN pointers p ON p.slot=t.slot
+                WHERE t.kind='task' AND p.kind='directive');
+        """)
+        assert not db.available([x])
+    before = path.read_bytes()
+    with closing(a.connect(path, a.scope)) as db:
+        assert db.context()["a"]["text"] == "first"
+    assert path.read_bytes() == before
 
 
 def test_clean_hashed_task(tmp_path):
