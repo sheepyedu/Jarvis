@@ -221,7 +221,7 @@ struct MemoryTools {
     }
 
     private static func choices(_ values: [String]) -> Object { ["type": "string", "enum": values] }
-    private static let fields = ["all", "title", "body", "source", "fields", "state", "group"]
+    private static let fields = ["all", "title", "body", "source", "fields", "state", "group", "sector"]
     private static let stamp = ISO8601DateFormatter()
     static func iso(_ date: Date) -> String { stamp.string(from: date) }
     static func snippet(_ string: String, query: String, size: Int = 240) -> String {
@@ -411,14 +411,50 @@ struct MemoryTools {
                     "active": index.activeCount, "frozen": index.frozenCount, "dreamManaged": index.managedCount,
                 ]
             }
+            let assets = try? load("memory/assets-v1.json", as: MemoryAssetsSnapshot.self)
+            let visibleProjects = rows.filter { $0.category == .projects }
+            if let assets, !assets.projectCategories.isEmpty {
+                var catEntries = [Object]()
+                for cat in assets.projectCategories {
+                    let count = visibleProjects.filter { $0.resolvedProjectCategoryID == cat.id }.count
+                    if !includePrivate && !cat.isSystem && count == 0 { continue }
+                    var entry: Object = ["id": cat.id, "name": String(cat.name.prefix(80)), "count": count]
+                    if includePrivate && !cat.keywords.isEmpty {
+                        entry["keywords"] = Array(cat.keywords.prefix(12).map { String($0.prefix(40)) })
+                    }
+                    catEntries.append(entry)
+                    if catEntries.count >= 40 { break }
+                }
+                if !catEntries.isEmpty { result["project_categories"] = catEntries }
+            }
+            let sectorCounts = Dictionary(grouping: rows.compactMap(\.resolvedSector), by: { $0 }).mapValues(\.count)
+            if !sectorCounts.isEmpty {
+                let topSectors = sectorCounts
+                    .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+                    .prefix(40)
+                result["sectors"] = topSectors.map { sec, count -> Object in
+                    var entry: Object = ["name": String(sec.prefix(80)), "count": count]
+                    if includePrivate, let overview = assets?.customSectors[sec]?.overview, !overview.isEmpty {
+                        entry["overview"] = String(overview.prefix(200))
+                    }
+                    return entry
+                }
+            }
             return result
         }
+
+        let privateIDs: Set<String> = includePrivate
+            ? [] : Set(library.filter(\.isPrivate).map { $0.id.uuidString.lowercased() })
+        let privateTitles: Set<String> = includePrivate
+            ? [] : Set(library.filter(\.isPrivate).map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
 
         if let raw = args.values["id"] as? String {
             guard let id = UUID(uuidString: raw) else { throw Issue.invalidArguments }
             guard let row = rows.first(where: { $0.id == id }) else { throw Issue.notFound }
             if name == "memory_get" {
-                var result = Self.metadata(row)
+                var result = Self.metadata(
+                    row, detailed: true, includePrivate: includePrivate,
+                    privateIDs: privateIDs, privateTitles: privateTitles)
                 if includePrivate {
                     let visible = Set(rows.map(\.id))
                     result["links"] = row.links.filter(visible.contains).map(\.uuidString)
@@ -438,6 +474,29 @@ struct MemoryTools {
                         labels.indices.contains($0) ? labels[$0].0 + " / " + labels[$0].1 : nil
                     }
                     text += "\n" + (label ?? key) + " · " + (row.fields[key] ?? "")
+                }
+                if let profile = row.projectProfile, !profile.isEmpty {
+                    if let summary = profile.summary, !summary.isEmpty { text += "\n记忆综述 · " + summary }
+                    if let bg = profile.background, !bg.isEmpty { text += "\n项目背景 · " + bg }
+                    if let tech = profile.productTech, !tech.isEmpty { text += "\n产品技术 · " + tech }
+                    if let market = profile.marketCompetition, !market.isEmpty { text += "\n市场竞争 · " + market }
+                    if let questions = profile.keyQuestions, !questions.isEmpty {
+                        text += "\n关注问题 · " + questions.map(\.question).joined(separator: "；")
+                    }
+                }
+                let safeDerived = Self.filterDerivedFrom(
+                    row.derivedFrom, includePrivate: includePrivate,
+                    privateIDs: privateIDs, privateTitles: privateTitles)
+                if !safeDerived.isEmpty {
+                    text += "\n推导依据 · " + safeDerived.joined(separator: "；")
+                }
+                if let quotes = row.evidenceQuotes, !quotes.isEmpty {
+                    let lines = quotes.prefix(8).map { q -> String in
+                        let loc = q.location.map { " · \($0)" } ?? ""
+                        let refTag = q.ref.map { " [\($0)]" } ?? ""
+                        return "[\(Self.sourceDisplayLabel(q.source))] \(q.title)\(loc)\(refTag): \(q.quote)"
+                    }
+                    text += "\n来源与依据 · " + lines.joined(separator: "\n")
                 }
                 let part = String(text.unicodeScalars.dropFirst(args.offset).prefix(4000))
                 result["text"] = part
@@ -459,11 +518,24 @@ struct MemoryTools {
             let aliases = row.category == .people ? (row.formerNames ?? []) : []
             let titles = ([row.title] + aliases).joined(separator: " · ")
             let groupNames = row.circle == .family ? "亲人 / 家人 / Family" : "朋友 / Friends"
+            let profileText = row.projectProfile.map { profile in
+                [profile.summary, profile.background, profile.productTech, profile.marketCompetition]
+                    .compactMap { $0 }.joined(separator: " · ")
+            } ?? ""
+            let bodyHaystack = profileText.isEmpty ? row.body : (row.body + " · " + profileText)
+            let sourceHaystack = ([row.source, Self.humanSourceTitle(row)]
+                + (row.evidenceQuotes ?? []).map(\.title)).joined(separator: " · ")
+            let stateHaystack = [
+                row.stateName(false), row.stateName(true),
+                row.investmentStage?.label(false), row.investmentStage?.label(true),
+                row.resolvedEpistemicKind?.label(false), row.resolvedEpistemicKind?.label(true),
+            ].compactMap { $0 }.joined(separator: " / ")
             let fields: [(String, String)] = [
-                ("title", titles), ("body", row.body), ("source", row.source),
+                ("title", titles), ("body", bodyHaystack), ("source", sourceHaystack),
                 ("fields", row.fields.sorted { $0.key < $1.key }.map(\.value).joined(separator: " · ")),
-                ("state", row.stateName(false) + " / " + row.stateName(true)),
+                ("state", stateHaystack),
                 ("group", row.category == .people ? groupNames : ""),
+                ("sector", row.resolvedSector ?? ""),
             ]
             guard let hit = fields.first(where: { (field == "all" || $0.0 == field) && args.matches($0.1) })
             else { continue }
@@ -480,11 +552,89 @@ struct MemoryTools {
         return args.page(found)
     }
 
-    private static func metadata(_ row: MemoryRecord) -> Object {
+    private static func sourceDisplayLabel(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let provider = String(trimmed.split(separator: ":", maxSplits: 1).first ?? Substring(trimmed))
+        switch provider.lowercased() {
+        case "feishu": return "飞书"
+        case "wechat", "wechat-export": return "微信"
+        case "gmail", "imap", "eml", "mail": return "邮件"
+        case "materials": return "本地文件"
+        case "notes": return "手记"
+        case "jarvis": return "Jarvis 对话"
+        case "todos": return "待办"
+        case "calendar": return "日历"
+        case "notion": return "Notion"
+        case "github": return "GitHub"
+        case "browser": return "浏览器"
+        case "just-press-record", "audio": return "语音录音"
+        case "zoom": return "Zoom"
+        case "tencent-meeting": return "腾讯会议"
+        case "messages": return "信息"
+        case "whatsapp": return "WhatsApp"
+        case "x": return "X"
+        case "codex": return "Codex"
+        case "claude": return "Claude"
+        case "orca": return "Orca"
+        case "antigravity": return "Antigravity"
+        default: return trimmed.isEmpty ? "手动创建" : trimmed
+        }
+    }
+
+    private static func humanSourceTitle(_ row: MemoryRecord) -> String {
+        if let first = row.evidenceQuotes?.first {
+            let base = first.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = base.isEmpty ? sourceDisplayLabel(first.source) : base
+            if let loc = first.location?.trimmingCharacters(in: .whitespacesAndNewlines), !loc.isEmpty {
+                return String("\(label) · \(loc)".unicodeScalars.prefix(160))
+            }
+            return String(label.unicodeScalars.prefix(160))
+        }
+        let raw = row.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.hasPrefix("Dreaming · ") {
+            let parts = raw.components(separatedBy: " · ")
+            if let tail = parts.last {
+                var channels = [String]()
+                for token in tail.components(separatedBy: ",") {
+                    let channel = token.trimmingCharacters(in: .whitespaces).components(separatedBy: "#").first ?? ""
+                    let display = sourceDisplayLabel(channel)
+                    if !channel.isEmpty && !channels.contains(display) { channels.append(display) }
+                }
+                if !channels.isEmpty {
+                    return String(channels.prefix(4).joined(separator: " / ").unicodeScalars.prefix(160))
+                }
+            }
+            return "Dreaming"
+        }
+        return String(sourceDisplayLabel(raw).unicodeScalars.prefix(160))
+    }
+
+    private static func filterDerivedFrom(
+        _ raw: [String]?, includePrivate: Bool, privateIDs: Set<String>, privateTitles: Set<String>
+    ) -> [String] {
+        guard let raw, !raw.isEmpty else { return [] }
+        return raw.compactMap { entry -> String? in
+            let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            if !includePrivate {
+                let lower = trimmed.lowercased()
+                if privateIDs.contains(lower) || privateTitles.contains(lower) { return nil }
+                if privateIDs.contains(where: { lower.contains($0) }) { return nil }
+            }
+            return trimmed
+        }
+    }
+
+    private static func metadata(
+        _ row: MemoryRecord, detailed: Bool = false, includePrivate: Bool = true,
+        privateIDs: Set<String> = [], privateTitles: Set<String> = []
+    ) -> Object {
         var result: Object = [
             "id": row.id.uuidString, "title": String(row.title.unicodeScalars.prefix(150)),
             "category": row.category.rawValue, "state": row.stateName(true), "updated": iso(row.updated),
-            "source": String(row.source.unicodeScalars.prefix(125)), "private": row.isPrivate, "pinned": row.pinned,
+            "source": String(row.source.unicodeScalars.prefix(125)),
+            "sourceTitle": humanSourceTitle(row),
+            "private": row.isPrivate, "pinned": row.pinned,
         ]
         if let date = row.occurred { result["occurred"] = iso(date) }
         result["importance"] = row.importance
@@ -495,6 +645,75 @@ struct MemoryTools {
         if row.category == .projects {
             result["inactive"] = row.isDormantProject
             result["projectType"] = row.resolvedProjectType.rawValue
+            result["projectCategoryID"] = row.resolvedProjectCategoryID
+        }
+        if let sector = row.resolvedSector { result["sector"] = sector }
+        if let stage = row.investmentStage {
+            result["investmentStage"] = stage.rawValue
+            result["investmentStageLabel"] = stage.label(false)
+        }
+        if let epistemic = row.resolvedEpistemicKind {
+            result["epistemicKind"] = epistemic.rawValue
+        }
+        if let changes = row.changeLog, !changes.isEmpty {
+            result["changeLogCount"] = changes.count
+            if detailed {
+                result["recentChanges"] = changes.suffix(5).map { entry -> Object in
+                    var item: Object = [
+                        "at": iso(entry.at), "kind": entry.kind.rawValue,
+                        "actor": entry.actor.rawValue, "summary": String(entry.summary.prefix(180)),
+                    ]
+                    if let before = entry.before { item["before"] = String(before.prefix(120)) }
+                    if let after = entry.after { item["after"] = String(after.prefix(120)) }
+                    if let source = entry.source { item["source"] = String(source.prefix(120)) }
+                    return item
+                }
+            }
+        }
+        if let profile = row.projectProfile, !profile.isEmpty {
+            var obj = Object()
+            if let summary = profile.summary, !summary.isEmpty {
+                obj["summary"] = String(summary.prefix(detailed ? 200 : 120))
+            }
+            if detailed {
+                if let tech = profile.productTech, !tech.isEmpty { obj["productTech"] = String(tech.prefix(100)) }
+                if let bg = profile.background, !bg.isEmpty { obj["background"] = String(bg.prefix(1200)) }
+                if let market = profile.marketCompetition, !market.isEmpty {
+                    obj["marketCompetition"] = String(market.prefix(1200))
+                }
+                if let questions = profile.keyQuestions, !questions.isEmpty {
+                    obj["keyQuestions"] = questions.prefix(12).map { q -> Object in
+                        var item: Object = ["question": String(q.question.prefix(300))]
+                        if let action = q.suggestedAction, !action.isEmpty {
+                            item["suggestedAction"] = String(action.prefix(200))
+                        }
+                        if let src = q.source, !src.isEmpty { item["source"] = String(src.prefix(120)) }
+                        return item
+                    }
+                }
+            }
+            if !obj.isEmpty { result["projectProfile"] = obj }
+        }
+        if detailed {
+            let safeDerived = filterDerivedFrom(
+                row.derivedFrom, includePrivate: includePrivate,
+                privateIDs: privateIDs, privateTitles: privateTitles)
+            if !safeDerived.isEmpty {
+                result["derivedFrom"] = safeDerived.prefix(16).map { String($0.prefix(140)) }
+            }
+            if let quotes = row.evidenceQuotes, !quotes.isEmpty {
+                result["evidenceQuotes"] = quotes.prefix(12).map { q -> Object in
+                    var item: Object = [
+                        "source": q.source,
+                        "sourceTitle": sourceDisplayLabel(q.source),
+                        "title": String(q.title.prefix(160)),
+                        "quote": String(q.quote.prefix(400)),
+                    ]
+                    if let loc = q.location, !loc.isEmpty { item["location"] = String(loc.prefix(80)) }
+                    if let ref = q.ref, !ref.isEmpty { item["ref"] = ref }
+                    return item
+                }
+            }
         }
         if let date = row.frozenAt {
             result["frozen"] = true

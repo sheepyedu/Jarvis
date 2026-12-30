@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-enum MemoryCategory: String, Codable, CaseIterable, Identifiable {
+enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
     case people, projects, tasks, knowledge, life
     var id: String { rawValue }
     func name(_ english: Bool) -> String {
@@ -92,7 +92,7 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum PeopleGroup: String, Codable, CaseIterable, Identifiable {
+enum PeopleGroup: String, Codable, CaseIterable, Identifiable, Sendable {
     case friends, family
     var id: Self { self }
     func name(_ en: Bool) -> String {
@@ -153,6 +153,8 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
         guard category == .projects else { return }
         projectType = type
         projectTypeManual = true
+        projectCategoryID = type == .investment ? ProjectCategory.investmentID : ProjectCategory.unclassifiedID
+        projectCategoryManual = true
     }
     var deadline: Date? = nil
     var lastActivity: Date? = nil
@@ -164,6 +166,86 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     var reviewedByAgent:Date?
     var finishProposal: TodoCompletionProposal?
     var rejectedFinish:String?
+    var createdAt: Date? = nil
+    var projectCategoryID: String? = nil
+    var projectCategoryManual: Bool? = nil
+    var sector: String? = nil
+    var sectorManual: Bool? = nil
+    var investmentStage: InvestmentStage? = nil
+    var epistemicKind: MemoryEpistemicKind? = nil
+    var derivedFrom: [String]? = nil
+    var evidenceQuotes: [MemoryEvidenceQuote]? = nil
+    var changeLog: [MemoryChangeEntry]? = nil
+    var supersededBy: UUID? = nil
+    var exposedSources: [String]? = nil
+    var userLockedFields: [String]? = nil
+    var projectProfile: ProjectMemoryProfile? = nil
+
+    var effectiveCreatedAt: Date { createdAt ?? occurred ?? updated }
+
+    var resolvedProjectCategoryID: String {
+        if let id = projectCategoryID?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
+            return id
+        }
+        return projectType == .investment ? ProjectCategory.investmentID : ProjectCategory.unclassifiedID
+    }
+
+    var isProjectCategoryLocked: Bool {
+        projectCategoryManual == true
+            || projectTypeManual == true
+            || userLockedFields?.contains("projectCategoryID") == true
+    }
+
+    var resolvedSector: String? {
+        guard let value = sector?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return nil
+        }
+        return value
+    }
+
+    var resolvedEpistemicKind: MemoryEpistemicKind? {
+        if let epistemicKind { return epistemicKind }
+        guard category == .knowledge else { return nil }
+        switch state {
+        case 1: return .fact
+        case 3: return .preference
+        case 4: return .opinion
+        case 6: return .inference
+        default: return nil
+        }
+    }
+
+    var displayProjectSummary: String {
+        if let summary = projectProfile?.summary?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty {
+            return summary
+        }
+        return readingBody
+    }
+
+    mutating func selectProjectCategory(_ categoryID: String, manual: Bool = true) {
+        guard category == .projects else { return }
+        let trimmed = categoryID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = trimmed.isEmpty ? ProjectCategory.unclassifiedID : trimmed
+        projectCategoryID = normalized
+        if manual { projectCategoryManual = true }
+        projectType = normalized == ProjectCategory.investmentID ? .investment : .unclassified
+        if manual { projectTypeManual = true }
+    }
+
+    mutating func selectSector(_ name: String?, manual: Bool = true) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        sector = (trimmed?.isEmpty == false) ? trimmed : nil
+        if manual { sectorManual = true }
+    }
+
+    mutating func appendChange(_ entry: MemoryChangeEntry) {
+        var log = changeLog ?? []
+        log.append(entry)
+        if log.count > 100 {
+            log = Array(log.suffix(100))
+        }
+        changeLog = log
+    }
 
     var activityDate: Date {
         if dreamManaged != true { return max(updated, occurred ?? updated) }
@@ -186,10 +268,36 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     }
 
     func searchText(_ en: Bool) -> String {
-        ([title, body, source, category.name(en), stateName(en)] + (formerNames ?? []) + Array(fields.values)).joined(
-            separator: " ")
+        var parts = [title, body, source, category.name(en), stateName(en)]
+        parts += formerNames ?? []
+        parts += Array(fields.values)
+        if let sector = resolvedSector { parts.append(sector) }
+        if let stage = investmentStage {
+            parts.append(stage.label(en))
+            parts.append(stage.label(!en))
+        }
+        if let kind = resolvedEpistemicKind {
+            parts.append(kind.label(en))
+            parts.append(kind.label(!en))
+        }
+        if let profile = projectProfile {
+            for value in [profile.summary, profile.background, profile.productTech, profile.marketCompetition] {
+                if let text = value, !text.isEmpty { parts.append(text) }
+            }
+            for item in profile.keyQuestions ?? [] {
+                if !item.question.isEmpty { parts.append(item.question) }
+                if let action = item.suggestedAction, !action.isEmpty { parts.append(action) }
+            }
+        }
+        return parts.joined(separator: " ")
     }
     var previewText: String {
+        if category == .projects,
+           let summary = projectProfile?.summary?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !summary.isEmpty
+        {
+            return summary
+        }
         if !body.isEmpty { return readingBody }
         return category.prompts.indices.compactMap { fields[String($0)] }.joined(separator: " · ")
     }
@@ -211,17 +319,24 @@ final class MemoryStore: ObservableObject {
     var onActivity: (([JarvisChange]) -> Void)?
     var editingThroughAssistant = false
     @Published private(set) var memoryIndex = FrozenMemoryIndex([])
+    @Published private(set) var assets: MemoryAssetsSnapshot = MemoryAssetsSnapshot()
     var records: [MemoryRecord] { memoryIndex.active }
     var allRecords: [MemoryRecord] { memoryIndex.allRecords }
+    var projectCategories: [ProjectCategory] { ProjectCategory.normalized(assets.projectCategories) }
+    var pendingChanges: [PendingMemoryChange] { assets.pendingChanges }
+    var usageStats: MemoryUsageStats { assets.usage }
     @Published var error = false
     private var canWrite = true
+    private var canWriteAssets = true
     private let file: URL
+    private let assetsFile: URL
     init(folder: URL? = nil) {
         let dir =
             folder
             ?? FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Jarvis/memory", isDirectory: true)
         file = dir.appendingPathComponent("library-v1.json")
+        assetsFile = MemoryAssetsSnapshot.file(in: dir)
         do {
             let data = try Data(contentsOf: file)
             let loaded = try JSONDecoder().decode([MemoryRecord].self, from: data)
@@ -232,6 +347,14 @@ final class MemoryStore: ObservableObject {
         } catch {
             canWrite = false
             self.error = true
+        }
+        do {
+            assets = try MemoryAssetsSnapshot.read(from: assetsFile).normalized()
+        } catch let e as CocoaError where e.code == .fileReadNoSuchFile {
+            assets = MemoryAssetsSnapshot()
+        } catch {
+            canWriteAssets = false
+            assets = MemoryAssetsSnapshot()
         }
     }
 
@@ -325,7 +448,57 @@ final class MemoryStore: ObservableObject {
             }
         }
         item.links = memoryIndex.mergingVisibleLinks(record.links, previous: old?.links ?? [])
-        return saveCompleteRecord(item, assigning: membership)
+
+        var membershipChanged = false
+        if item.category == .tasks && membership != .unchanged {
+            let activeProjects = allRecords.filter { $0.id != item.id && $0.category == .projects && !$0.isFrozen }
+            let projectIDs = Set(activeProjects.map(\.id))
+            let previousProjects = Set(
+                activeProjects.compactMap { project -> UUID? in
+                    let forward = old?.links.contains(project.id) == true
+                    let reverse = project.links.contains(item.id)
+                    return (forward || reverse) ? project.id : nil
+                }
+            )
+            let nextProjects: Set<UUID>
+            switch membership {
+            case .unchanged:
+                nextProjects = previousProjects
+            case .independent:
+                nextProjects = []
+                item.links.removeAll(where: projectIDs.contains)
+            case .project(let targetID):
+                guard projectIDs.contains(targetID) else { return false }
+                nextProjects = [targetID]
+                item.links.removeAll(where: projectIDs.contains)
+                item.links.append(targetID)
+            }
+            membershipChanged = previousProjects != nextProjects
+        }
+
+        var pendingToEnqueue: PendingMemoryChange?
+        if !editingThroughAssistant {
+            let now = Date()
+            if old == nil && item.createdAt == nil {
+                item.createdAt = now
+            }
+            if item.category == .projects {
+                if old?.projectCategoryID != item.projectCategoryID && old?.projectType == item.projectType {
+                    item.projectType = item.resolvedProjectCategoryID == ProjectCategory.investmentID ? .investment : .unclassified
+                } else if old?.projectType != item.projectType && old?.projectCategoryID == item.projectCategoryID {
+                    item.projectCategoryID = item.projectType == .investment ? ProjectCategory.investmentID : ProjectCategory.unclassifiedID
+                }
+            }
+            pendingToEnqueue = recordUserEditTracking(
+                old: old, item: &item, now: now, membershipChanged: membershipChanged
+            )
+        }
+
+        let saved = saveCompleteRecord(item, assigning: membership)
+        if saved, !editingThroughAssistant, let pending = pendingToEnqueue {
+            enqueuePendingChange(pending)
+        }
+        return saved
     }
 
     /// The assistant passes the full row only after checking the disk state,
@@ -396,7 +569,15 @@ final class MemoryStore: ObservableObject {
             item.links.removeAll { $0 == id }
             return item
         }
-        return commit(kept)
+        guard commit(kept) else { return false }
+        let hadPending = assets.pendingChanges.contains { $0.recordID == id }
+        let hadViews = assets.usage.viewCountsByRecord[id.uuidString] != nil
+        if hadPending || hadViews {
+            assets.pendingChanges.removeAll { $0.recordID == id }
+            assets.usage.viewCountsByRecord.removeValue(forKey: id.uuidString)
+            persistAssets()
+        }
+        return true
     }
 
     // Retrieval candidates only. The host chooses what the user approves for a prompt.
@@ -430,6 +611,879 @@ final class MemoryStore: ObservableObject {
             let b = scores[$1.id, default: 0]
             return a == b ? $0.updated > $1.updated : a > b
         }.prefix(limit).map { $0 }
+    }
+
+    // MARK: - V4.0 Memory Asset Store, Categories, Pending Changes & Analytics
+
+    @discardableResult
+    private func persistAssets() -> Bool {
+        guard canWriteAssets else { return false }
+        let normalized = assets.normalized()
+        do {
+            try normalized.save(to: assetsFile)
+            assets = normalized
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func categoryDisplayName(_ id: String, english: Bool = false) -> String {
+        projectCategories.first(where: { $0.id == id })?.displayName(english)
+            ?? (id == ProjectCategory.investmentID
+                ? (english ? "Investments" : "投资项目")
+                : (english ? "Unclassified" : "未分类项目"))
+    }
+
+    private static func textSnippet(_ raw: String, limit: Int = 80) -> String? {
+        let singleLine = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard !singleLine.isEmpty else { return nil }
+        if singleLine.count <= limit { return singleLine }
+        return String(singleLine.prefix(limit)) + "…"
+    }
+
+    private func recordUserEditTracking(
+        old: MemoryRecord?, item: inout MemoryRecord, now: Date, membershipChanged: Bool = false
+    ) -> PendingMemoryChange? {
+        let trimmedTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedBody = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return nil }
+
+        guard let old else {
+            item.appendChange(
+                MemoryChangeEntry(
+                    at: now,
+                    kind: .created,
+                    actor: .user,
+                    summary: "新建\(item.category.name(false))：\(trimmedTitle)"
+                )
+            )
+            return PendingMemoryChange(
+                recordID: item.id,
+                title: trimmedTitle,
+                category: item.category,
+                actionKind: .created,
+                at: now,
+                afterSummary: Self.textSnippet(trimmedBody)
+            )
+        }
+
+        let titleChanged = old.title != trimmedTitle
+        let bodyTextChanged = old.body != trimmedBody
+        let fieldsChanged = old.fields != item.fields
+        let bodyChanged = bodyTextChanged || fieldsChanged
+        let profileChanged = old.projectProfile != item.projectProfile
+        let stateChanged = old.state != item.state
+        let stageChanged = old.investmentStage != item.investmentStage
+        let categoryChanged = old.resolvedProjectCategoryID != item.resolvedProjectCategoryID
+            || old.projectType != item.projectType
+        let sectorChanged = old.resolvedSector != item.resolvedSector
+        let linksChanged = Set(old.links) != Set(item.links) || membershipChanged
+        let deadlineChanged = old.taskDeadline != item.taskDeadline
+        let otherChanged = old.importance != item.importance
+            || old.taskDomain != item.taskDomain
+            || old.peopleGroup != item.peopleGroup
+            || old.epistemicKind != item.epistemicKind
+            || old.pinned != item.pinned
+            || old.isPrivate != item.isPrivate
+            || old.occurred != item.occurred
+            || old.source != item.source
+
+        guard titleChanged || bodyChanged || profileChanged || stateChanged || stageChanged
+            || categoryChanged || sectorChanged || linksChanged || deadlineChanged || otherChanged
+        else {
+            return nil
+        }
+
+        var locked = item.userLockedFields ?? []
+        func lock(_ field: String) {
+            if !locked.contains(field) { locked.append(field) }
+        }
+        if titleChanged { lock("title") }
+        if bodyTextChanged { lock("body") }
+        if sectorChanged {
+            lock("sector")
+            if item.sectorManual == nil { item.sectorManual = true }
+        }
+        if categoryChanged {
+            lock("projectCategoryID")
+            if item.projectCategoryManual == nil { item.projectCategoryManual = true }
+        }
+        if stageChanged { lock("investmentStage") }
+        if profileChanged { lock("projectProfile") }
+        if !locked.isEmpty { item.userLockedFields = locked }
+
+        var parts: [String] = []
+        if titleChanged { parts.append("标题") }
+        if bodyChanged || profileChanged { parts.append("内容") }
+        if stateChanged { parts.append("状态") }
+        if stageChanged { parts.append("投资阶段") }
+        if categoryChanged { parts.append("分类") }
+        if sectorChanged { parts.append("行业") }
+        if linksChanged { parts.append("关联") }
+        if deadlineChanged { parts.append("截止时间") }
+        if otherChanged && parts.isEmpty { parts.append("属性") }
+
+        let contentChanged = titleChanged || bodyChanged || profileChanged || deadlineChanged || otherChanged
+        let statusChanged = stateChanged || stageChanged
+        let classificationChanged = categoryChanged || sectorChanged
+
+        let entryKind: MemoryChangeEntry.Kind
+        let actionKind: PendingMemoryChange.ActionKind
+        var before: String?
+        var after: String?
+
+        if classificationChanged && !contentChanged && !statusChanged {
+            entryKind = .reclassified
+            actionKind = .reclassified
+            if categoryChanged {
+                before = categoryDisplayName(old.resolvedProjectCategoryID)
+                after = categoryDisplayName(item.resolvedProjectCategoryID)
+            } else {
+                before = old.resolvedSector ?? "未设置"
+                after = item.resolvedSector ?? "未设置"
+            }
+        } else if statusChanged && !contentChanged && !classificationChanged {
+            entryKind = .statusChanged
+            actionKind = .statusUpdated
+            if stageChanged {
+                before = old.investmentStage?.label(false) ?? "未设置"
+                after = item.investmentStage?.label(false) ?? "未设置"
+            } else {
+                before = old.stateName(false)
+                after = item.stateName(false)
+            }
+        } else if linksChanged && !contentChanged && !statusChanged && !classificationChanged {
+            entryKind = .linked
+            actionKind = .linked
+            before = "\(old.links.count) 条关联"
+            after = "\(item.links.count) 条关联"
+        } else {
+            entryKind = .updated
+            actionKind = .contentEdited
+            if titleChanged {
+                before = old.title
+                after = trimmedTitle
+            } else if old.body != trimmedBody {
+                before = Self.textSnippet(old.body)
+                after = Self.textSnippet(trimmedBody)
+            } else if profileChanged {
+                before = Self.textSnippet(old.projectProfile?.summary ?? "")
+                after = Self.textSnippet(item.projectProfile?.summary ?? "")
+            }
+        }
+
+        let summary = "更新" + parts.joined(separator: "、")
+        item.appendChange(
+            MemoryChangeEntry(
+                at: now,
+                kind: entryKind,
+                actor: .user,
+                summary: summary,
+                before: before,
+                after: after
+            )
+        )
+        return PendingMemoryChange(
+            recordID: item.id,
+            title: trimmedTitle,
+            category: item.category,
+            actionKind: actionKind,
+            at: now,
+            beforeSummary: before,
+            afterSummary: after
+        )
+    }
+
+    func isPendingDream(_ id: UUID) -> Bool {
+        assets.pendingChanges.contains { $0.recordID == id }
+    }
+
+    func recordView(_ id: UUID) {
+        assets.usage.detailViews += 1
+        assets.usage.viewCountsByRecord[id.uuidString, default: 0] += 1
+        persistAssets()
+    }
+
+    func recordChatAttach(_ id: UUID) {
+        _ = id
+        assets.usage.chatAttachments += 1
+        persistAssets()
+    }
+
+    func recordOrganizeCompleted(at date: Date) {
+        assets.usage.lastOrganizedAt = date
+        assets.usage.organizeCount += 1
+        persistAssets()
+    }
+
+    @discardableResult
+    func createProjectCategory(name: String, keywords: [String]) -> ProjectCategory? {
+        guard canWriteAssets else { return nil }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return nil }
+        let normalizedName = trimmedName.lowercased()
+        let existing = projectCategories
+        guard !existing.contains(where: { cat in
+            cat.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedName
+                || cat.displayName(true).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedName
+        }) else {
+            return nil
+        }
+
+        var seenKeywords = Set<String>()
+        let cleanedKeywords = keywords.compactMap { raw -> String? in
+            let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !token.isEmpty, seenKeywords.insert(token.lowercased()).inserted else { return nil }
+            return token
+        }
+
+        let created = ProjectCategory(
+            id: UUID().uuidString,
+            name: trimmedName,
+            englishName: nil,
+            keywords: cleanedKeywords,
+            isSystem: false,
+            createdAt: Date()
+        )
+        let previous = assets
+        assets.projectCategories = ProjectCategory.normalized(existing + [created])
+        guard persistAssets() else {
+            assets = previous
+            return nil
+        }
+        return created
+    }
+
+    @discardableResult
+    func deleteProjectCategory(_ id: String) -> Bool {
+        guard canWriteAssets, id != ProjectCategory.investmentID, id != ProjectCategory.unclassifiedID else {
+            return false
+        }
+        let current = projectCategories
+        guard let removed = current.first(where: { $0.id == id && !$0.isSystem }) else { return false }
+
+        let affectedIndices = allRecords.indices.filter { idx in
+            let row = allRecords[idx]
+            return row.category == .projects && row.resolvedProjectCategoryID == id
+        }
+        var pending: [PendingMemoryChange] = []
+        if !affectedIndices.isEmpty {
+            let now = Date()
+            var updated = allRecords
+            for idx in affectedIndices {
+                if updated[idx].isFrozen {
+                    updated[idx].projectCategoryID = nil
+                    updated[idx].projectType = .unclassified
+                    updated[idx].projectCategoryManual = nil
+                    updated[idx].projectTypeManual = nil
+                    if var locked = updated[idx].userLockedFields {
+                        locked.removeAll { $0 == "projectCategoryID" || $0 == "projectType" }
+                        updated[idx].userLockedFields = locked.isEmpty ? nil : locked
+                    }
+                    continue
+                }
+                updated[idx].selectProjectCategory(ProjectCategory.unclassifiedID, manual: false)
+                updated[idx].projectCategoryManual = nil
+                updated[idx].projectTypeManual = nil
+                if var locked = updated[idx].userLockedFields {
+                    locked.removeAll { $0 == "projectCategoryID" || $0 == "projectType" }
+                    updated[idx].userLockedFields = locked.isEmpty ? nil : locked
+                }
+                updated[idx].updated = now
+                if !editingThroughAssistant {
+                    updated[idx].dreamManaged = nil
+                    updated[idx].appendChange(
+                        MemoryChangeEntry(
+                            at: now,
+                            kind: .reclassified,
+                            actor: .user,
+                            summary: "删除分类「\(removed.name)」，移回未分类项目",
+                            before: removed.name,
+                            after: categoryDisplayName(ProjectCategory.unclassifiedID)
+                        )
+                    )
+                    pending.append(
+                        PendingMemoryChange(
+                            recordID: updated[idx].id,
+                            title: updated[idx].title,
+                            category: updated[idx].category,
+                            actionKind: .reclassified,
+                            at: now,
+                            beforeSummary: removed.name,
+                            afterSummary: categoryDisplayName(ProjectCategory.unclassifiedID)
+                        )
+                    )
+                }
+            }
+            guard commit(updated) else { return false }
+        }
+
+        let previous = assets
+        assets.projectCategories = ProjectCategory.normalized(current.filter { $0.id != id })
+        guard persistAssets() else {
+            assets = previous
+            return false
+        }
+        for change in pending { enqueuePendingChange(change) }
+        return true
+    }
+
+    @discardableResult
+    func assignProjects(_ ids: Set<UUID>, to categoryID: String, manual: Bool = true) -> Bool {
+        guard !ids.isEmpty, projectCategories.contains(where: { $0.id == categoryID }) else { return false }
+        let matchingIndices = allRecords.indices.filter { idx in
+            let row = allRecords[idx]
+            return !row.isFrozen && row.category == .projects && ids.contains(row.id)
+        }
+        guard !matchingIndices.isEmpty else { return false }
+
+        let targetName = categoryDisplayName(categoryID)
+        let now = Date()
+        var updated = allRecords
+        var modified = false
+        var pending: [PendingMemoryChange] = []
+
+        for idx in matchingIndices {
+            let previousID = updated[idx].resolvedProjectCategoryID
+            let alreadyLocked = updated[idx].isProjectCategoryLocked
+            if previousID == categoryID && (!manual || alreadyLocked) {
+                continue
+            }
+            let previousName = categoryDisplayName(previousID)
+            updated[idx].selectProjectCategory(categoryID, manual: manual)
+            updated[idx].updated = now
+            modified = true
+            if !editingThroughAssistant {
+                updated[idx].dreamManaged = nil
+                if manual {
+                    var locked = updated[idx].userLockedFields ?? []
+                    if !locked.contains("projectCategoryID") { locked.append("projectCategoryID") }
+                    updated[idx].userLockedFields = locked
+                }
+                updated[idx].appendChange(
+                    MemoryChangeEntry(
+                        at: now,
+                        kind: .reclassified,
+                        actor: .user,
+                        summary: "修改分类：\(previousName) → \(targetName)",
+                        before: previousName,
+                        after: targetName
+                    )
+                )
+                pending.append(
+                    PendingMemoryChange(
+                        recordID: updated[idx].id,
+                        title: updated[idx].title,
+                        category: updated[idx].category,
+                        actionKind: .reclassified,
+                        at: now,
+                        beforeSummary: previousName,
+                        afterSummary: targetName
+                    )
+                )
+            }
+        }
+
+        guard modified else { return true }
+        guard commit(updated) else { return false }
+        for change in pending { enqueuePendingChange(change) }
+        return true
+    }
+
+    @discardableResult
+    func addLink(between a: UUID, and b: UUID) -> Bool {
+        guard a != b else { return false }
+        guard let idxA = allRecords.firstIndex(where: { $0.id == a && !$0.isFrozen }),
+              let idxB = allRecords.firstIndex(where: { $0.id == b && !$0.isFrozen })
+        else { return false }
+
+        var updated = allRecords
+        let needA = !updated[idxA].links.contains(b)
+        let needB = !updated[idxB].links.contains(a)
+        guard needA || needB else { return true }
+
+        let now = Date()
+        let titleA = updated[idxA].title
+        let titleB = updated[idxB].title
+        if needA {
+            updated[idxA].links.append(b)
+            updated[idxA].updated = now
+            if !editingThroughAssistant {
+                updated[idxA].dreamManaged = nil
+                updated[idxA].appendChange(
+                    MemoryChangeEntry(
+                        at: now,
+                        kind: .linked,
+                        actor: .user,
+                        summary: "添加关联：\(titleB)",
+                        after: titleB
+                    )
+                )
+            }
+        }
+        if needB {
+            updated[idxB].links.append(a)
+            updated[idxB].updated = now
+            if !editingThroughAssistant {
+                updated[idxB].dreamManaged = nil
+                updated[idxB].appendChange(
+                    MemoryChangeEntry(
+                        at: now,
+                        kind: .linked,
+                        actor: .user,
+                        summary: "添加关联：\(titleA)",
+                        after: titleA
+                    )
+                )
+            }
+        }
+
+        guard commit(updated) else { return false }
+        if !editingThroughAssistant {
+            enqueuePendingChange(
+                PendingMemoryChange(
+                    recordID: a,
+                    title: titleA,
+                    category: updated[idxA].category,
+                    actionKind: .linked,
+                    at: now,
+                    afterSummary: "添加关联：\(titleB)"
+                )
+            )
+        }
+        return true
+    }
+
+    @discardableResult
+    func removeLink(between a: UUID, and b: UUID) -> Bool {
+        guard a != b else { return false }
+        guard let idxA = allRecords.firstIndex(where: { $0.id == a && !$0.isFrozen }),
+              let idxB = allRecords.firstIndex(where: { $0.id == b && !$0.isFrozen })
+        else { return false }
+
+        var updated = allRecords
+        let hasA = updated[idxA].links.contains(b)
+        let hasB = updated[idxB].links.contains(a)
+        guard hasA || hasB else { return false }
+
+        let now = Date()
+        let titleA = updated[idxA].title
+        let titleB = updated[idxB].title
+        if hasA {
+            updated[idxA].links.removeAll { $0 == b }
+            updated[idxA].updated = now
+            if !editingThroughAssistant {
+                updated[idxA].dreamManaged = nil
+                updated[idxA].appendChange(
+                    MemoryChangeEntry(
+                        at: now,
+                        kind: .linked,
+                        actor: .user,
+                        summary: "移除关联：\(titleB)",
+                        before: titleB
+                    )
+                )
+            }
+        }
+        if hasB {
+            updated[idxB].links.removeAll { $0 == a }
+            updated[idxB].updated = now
+            if !editingThroughAssistant {
+                updated[idxB].dreamManaged = nil
+                updated[idxB].appendChange(
+                    MemoryChangeEntry(
+                        at: now,
+                        kind: .linked,
+                        actor: .user,
+                        summary: "移除关联：\(titleA)",
+                        before: titleA
+                    )
+                )
+            }
+        }
+
+        guard commit(updated) else { return false }
+        if !editingThroughAssistant {
+            enqueuePendingChange(
+                PendingMemoryChange(
+                    recordID: a,
+                    title: titleA,
+                    category: updated[idxA].category,
+                    actionKind: .linked,
+                    at: now,
+                    beforeSummary: "移除关联：\(titleB)"
+                )
+            )
+        }
+        return true
+    }
+
+    func upsertSectorOverview(_ sector: IndustrySector) {
+        let key = sector.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var copy = sector
+        copy.name = key
+        assets.customSectors[key] = copy
+        persistAssets()
+    }
+
+    func clearPendingChanges(upTo cutoff: Date? = nil, processedRecordIDs: Set<UUID>? = nil) {
+        guard !assets.pendingChanges.isEmpty else { return }
+        let beforeCount = assets.pendingChanges.count
+        if cutoff == nil && processedRecordIDs == nil {
+            assets.pendingChanges.removeAll()
+        } else {
+            assets.pendingChanges.removeAll { item in
+                let timeMatches = cutoff.map { item.at <= $0 } ?? true
+                let recordMatches: Bool
+                if let ids = processedRecordIDs {
+                    recordMatches = item.recordID.map { ids.contains($0) } ?? false
+                } else {
+                    recordMatches = true
+                }
+                return timeMatches && recordMatches
+            }
+        }
+        if assets.pendingChanges.count != beforeCount {
+            persistAssets()
+        }
+    }
+
+    func clearPendingChanges(ids: Set<UUID>) {
+        guard !ids.isEmpty, !assets.pendingChanges.isEmpty else { return }
+        let beforeCount = assets.pendingChanges.count
+        assets.pendingChanges.removeAll { ids.contains($0.id) }
+        if assets.pendingChanges.count != beforeCount {
+            persistAssets()
+        }
+    }
+
+    func clearRepairPendingChanges(refs: Set<String>) {
+        let normalizedRefs = Set(refs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        guard !normalizedRefs.isEmpty, !assets.pendingChanges.isEmpty else { return }
+        let beforeCount = assets.pendingChanges.count
+        assets.pendingChanges.removeAll { item in
+            guard item.actionKind == .repairNeeded,
+                  let ref = item.sourceRef?.trimmingCharacters(in: .whitespacesAndNewlines)
+            else { return false }
+            return normalizedRefs.contains(ref)
+        }
+        if assets.pendingChanges.count != beforeCount {
+            persistAssets()
+        }
+    }
+
+    func enqueuePendingChange(_ change: PendingMemoryChange) {
+        if let recordID = change.recordID,
+           let idx = assets.pendingChanges.firstIndex(where: {
+               $0.recordID == recordID && $0.actionKind == change.actionKind
+           })
+        {
+            var merged = assets.pendingChanges[idx]
+            merged.title = change.title
+            merged.category = change.category ?? merged.category
+            merged.at = max(merged.at, change.at)
+            if merged.beforeSummary == nil {
+                merged.beforeSummary = change.beforeSummary
+            }
+            if let after = change.afterSummary {
+                merged.afterSummary = after
+            }
+            if let ref = change.sourceRef {
+                merged.sourceRef = ref
+            }
+            assets.pendingChanges.remove(at: idx)
+            assets.pendingChanges.insert(merged, at: 0)
+        } else if change.recordID == nil, let ref = change.sourceRef,
+                  let idx = assets.pendingChanges.firstIndex(where: {
+                      $0.recordID == nil && $0.actionKind == change.actionKind && $0.sourceRef == ref
+                  })
+        {
+            var merged = assets.pendingChanges[idx]
+            merged.title = change.title
+            merged.at = max(merged.at, change.at)
+            if merged.beforeSummary == nil { merged.beforeSummary = change.beforeSummary }
+            if let after = change.afterSummary { merged.afterSummary = after }
+            assets.pendingChanges.remove(at: idx)
+            assets.pendingChanges.insert(merged, at: 0)
+        } else {
+            assets.pendingChanges.insert(change, at: 0)
+        }
+        if assets.pendingChanges.count > 500 {
+            assets.pendingChanges = Array(assets.pendingChanges.prefix(500))
+        }
+        persistAssets()
+    }
+
+    private static func isASCIIAlphanumeric(_ ch: Character) -> Bool {
+        guard let scalar = ch.unicodeScalars.first, ch.unicodeScalars.count == 1 else { return false }
+        let v = scalar.value
+        return (48...57).contains(v) || (65...90).contains(v) || (97...122).contains(v)
+    }
+
+    private static func keywordMatches(_ rawKeyword: String, in haystack: String) -> Bool {
+        let token = rawKeyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !token.isEmpty else { return false }
+        let isShortASCII = token.utf8.allSatisfy { $0 < 0x80 } && token.count <= 3
+        guard isShortASCII else { return haystack.contains(token) }
+
+        var searchStart = haystack.startIndex
+        while searchStart < haystack.endIndex,
+              let range = haystack.range(of: token, range: searchStart..<haystack.endIndex)
+        {
+            let beforeOK: Bool
+            if range.lowerBound == haystack.startIndex {
+                beforeOK = true
+            } else {
+                beforeOK = !isASCIIAlphanumeric(haystack[haystack.index(before: range.lowerBound)])
+            }
+            let afterOK: Bool
+            if range.upperBound == haystack.endIndex {
+                afterOK = true
+            } else {
+                afterOK = !isASCIIAlphanumeric(haystack[range.upperBound])
+            }
+            if beforeOK && afterOK { return true }
+            searchStart = haystack.index(after: range.lowerBound)
+        }
+        return false
+    }
+
+    /// Deterministic PDF p.4 custom category matcher for unclassified projects without manual locks.
+    /// Returns matched categoryID only when unambiguous (exactly 1 match); nil on 0 or >=2 (conflict -> keep as-is).
+    func matchCustomProjectCategory(for record: MemoryRecord) -> String? {
+        guard record.category == .projects,
+              !record.isProjectCategoryLocked,
+              record.resolvedProjectCategoryID == ProjectCategory.unclassifiedID
+        else {
+            return nil
+        }
+
+        let customCategories = projectCategories.filter { !$0.isSystem }
+        guard !customCategories.isEmpty else { return nil }
+
+        let haystack = [
+            record.title,
+            record.resolvedSector,
+            record.body,
+            record.projectProfile?.summary,
+            record.projectProfile?.background,
+            record.projectProfile?.productTech,
+            record.projectProfile?.marketCompetition,
+        ]
+        .compactMap { $0 }
+        .joined(separator: "\n")
+        .lowercased()
+
+        let recordSector = record.resolvedSector?.lowercased()
+
+        var manualSectorsByCategory: [String: Set<String>] = [:]
+        if recordSector != nil {
+            for existing in records where existing.category == .projects
+                && existing.id != record.id
+                && existing.isProjectCategoryLocked
+            {
+                if let sector = existing.resolvedSector?.lowercased() {
+                    manualSectorsByCategory[existing.resolvedProjectCategoryID, default: []].insert(sector)
+                }
+            }
+        }
+
+        var matches: [String] = []
+        if let recordSector,
+           manualSectorsByCategory[ProjectCategory.investmentID]?.contains(recordSector) == true
+        {
+            matches.append(ProjectCategory.investmentID)
+        }
+        for category in customCategories {
+            let keywordHit = category.keywords.contains { Self.keywordMatches($0, in: haystack) }
+            let sectorHit = recordSector.map { sector in
+                manualSectorsByCategory[category.id]?.contains(sector) == true
+            } ?? false
+            if keywordHit || sectorHit {
+                matches.append(category.id)
+            }
+        }
+
+        guard matches.count == 1, matches[0] != ProjectCategory.investmentID else { return nil }
+        return matches[0]
+    }
+
+    /// Deterministic source display label for stats/recent memory cards.
+    nonisolated static func sourceDisplayName(_ rawSource: String, english: Bool) -> String {
+        let trimmed = rawSource.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return english ? "Manual" : "手动记录" }
+
+        if trimmed.hasPrefix("Dreaming · ") {
+            var resolved = Set<String>()
+            for match in trimmed.matches(of: #/([a-z0-9_:-]+)#[0-9a-f]{24}\b/#) {
+                resolved.insert(sourceDisplayName(String(match.1), english: english))
+            }
+            if resolved.count == 1, let only = resolved.first {
+                return only
+            }
+            return "Dreaming"
+        }
+        if trimmed.hasPrefix("Just Press Record · ") {
+            return english ? "Just Press Record" : "录音"
+        }
+
+        let head: String
+        if let hash = trimmed.firstIndex(of: "#") {
+            head = String(trimmed[..<hash])
+        } else {
+            head = trimmed
+        }
+        let loweredHead = head.lowercased()
+        let baseHead = loweredHead.firstIndex(of: ":").map { String(loweredHead[..<$0]) } ?? loweredHead
+        let provider = ConnectorAccount.provider(baseHead)
+
+        switch provider {
+        case "feishu", "lark", "飞书": return english ? "Feishu" : "飞书"
+        case "wechat", "wechat-export", "微信": return english ? "WeChat" : "微信"
+        case "wecom", "企业微信": return english ? "WeCom" : "企业微信"
+        case "materials", "material", "local-files", "local_files", "local", "本地文件", "资料库":
+            return english ? "Local Files" : "本地文件"
+        case "gmail": return "Gmail"
+        case "imap", "eml", "email", "mail", "邮件", "邮箱", "其他邮箱", "本地邮件":
+            return english ? "Email" : "邮件"
+        case "calendar", "日历": return english ? "Calendar" : "日历"
+        case "notion": return "Notion"
+        case "github": return "GitHub"
+        case "just-press-record", "recording", "audio", "录音", "语音录音":
+            return english ? "Just Press Record" : "录音"
+        case "jarvis-pulse", "pulse": return "Jarvis Pulse"
+        case "messages", "imessage", "信息": return english ? "Messages" : "信息"
+        case "whatsapp": return "WhatsApp"
+        case "browser", "safari", "chrome", "浏览器": return english ? "Browser" : "浏览器"
+        case "zoom": return "Zoom"
+        case "tencent-meeting", "腾讯会议": return english ? "Tencent Meeting" : "腾讯会议"
+        case "x", "twitter": return "X"
+        case "slack": return "Slack"
+        case "linear": return "Linear"
+        case "ms-teams", "teams": return "Microsoft Teams"
+        case "google-workspace": return "Google Workspace"
+        case "codex": return "Codex"
+        case "codex-remote": return english ? "Remote Codex" : "远程 Codex"
+        case "claude": return "Claude"
+        case "antigravity": return "Antigravity"
+        case "orca": return "Orca"
+        case "usage": return english ? "App Usage" : "应用使用"
+        case "jarvis", "jarvis 对话", "jarvis chat": return english ? "Jarvis Chat" : "Jarvis 对话"
+        case "todos", "done", "待办": return english ? "To-Dos" : "待办"
+        case "notes", "笔记": return english ? "Notes" : "笔记"
+        case "dreaming": return "Dreaming"
+        case "manual", "user", "手动", "手动记录", "手动补充": return english ? "Manual" : "手动记录"
+        case "sample", "演示资料": return english ? "Sample" : "演示资料"
+        default:
+            if let catalog = ConnectorInfo.catalog.first(where: { $0.id == provider }) {
+                return catalog.title(english)
+            }
+            if let sep = trimmed.range(of: " · ") {
+                let first = String(trimmed[..<sep.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !first.isEmpty { return first }
+            }
+            return trimmed
+        }
+    }
+
+    /// Deterministic 7-day new memory counts [(dayStart, label, count)].
+    func sevenDayNewCounts(endingOn now: Date, calendar: Calendar = .current) -> [(date: Date, label: String, count: Int)] {
+        let endDay = calendar.startOfDay(for: now)
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "M/d"
+
+        var countsByDay: [Date: Int] = [:]
+        for record in records {
+            let day = calendar.startOfDay(for: record.effectiveCreatedAt)
+            countsByDay[day, default: 0] += 1
+        }
+
+        return (0..<7).reversed().compactMap { offset -> (date: Date, label: String, count: Int)? in
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: endDay) else { return nil }
+            let start = calendar.startOfDay(for: day)
+            return (date: start, label: formatter.string(from: start), count: countsByDay[start, default: 0])
+        }
+    }
+
+    /// Deterministic source distribution [(sourceLabel, count)] sorted descending.
+    func sourceDistribution(english: Bool) -> [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for record in records {
+            var labels = Set<String>()
+            if let quotes = record.evidenceQuotes, !quotes.isEmpty {
+                for quote in quotes {
+                    labels.insert(Self.sourceDisplayName(quote.source, english: english))
+                }
+            } else if let trail = record.evidenceTrail, !trail.isEmpty {
+                for token in trail {
+                    if let hash = token.firstIndex(of: "#") {
+                        labels.insert(Self.sourceDisplayName(String(token[..<hash]), english: english))
+                    }
+                }
+                if labels.isEmpty {
+                    labels.insert(Self.sourceDisplayName(record.source, english: english))
+                }
+            } else {
+                labels.insert(Self.sourceDisplayName(record.source, english: english))
+            }
+            for label in labels {
+                counts[label, default: 0] += 1
+            }
+        }
+        return counts
+            .map { (name: $0.key, count: $0.value) }
+            .sorted { lhs, rhs in
+                lhs.count == rhs.count ? lhs.name < rhs.name : lhs.count > rhs.count
+            }
+    }
+
+    /// Deterministic top projects by linked memory count [(project, count)] sorted descending.
+    func linkedCountsByProject() -> [(project: MemoryRecord, count: Int)] {
+        let active = records
+        let activeIDs = Set(active.map(\.id))
+        var neighbors: [UUID: Set<UUID>] = [:]
+        for row in active {
+            for target in row.links where target != row.id && activeIDs.contains(target) {
+                neighbors[row.id, default: []].insert(target)
+                neighbors[target, default: []].insert(row.id)
+            }
+        }
+        return active
+            .filter { $0.category == .projects }
+            .map { (project: $0, count: neighbors[$0.id]?.count ?? 0) }
+            .sorted { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count > rhs.count }
+                if lhs.project.updated != rhs.project.updated { return lhs.project.updated > rhs.project.updated }
+                return lhs.project.title < rhs.project.title
+            }
+    }
+
+    /// Deterministic top viewed memories [(record, views)] sorted descending.
+    func mostViewedMemories(limit: Int = 5) -> [(record: MemoryRecord, views: Int)] {
+        guard limit > 0 else { return [] }
+        let viewCounts = assets.usage.viewCountsByRecord
+        return records
+            .compactMap { record -> (record: MemoryRecord, views: Int)? in
+                let views = viewCounts[record.id.uuidString] ?? 0
+                return views > 0 ? (record: record, views: views) : nil
+            }
+            .sorted { lhs, rhs in
+                if lhs.views != rhs.views { return lhs.views > rhs.views }
+                if lhs.record.updated != rhs.record.updated { return lhs.record.updated > rhs.record.updated }
+                return lhs.record.id.uuidString < rhs.record.id.uuidString
+            }
+            .prefix(limit)
+            .map { $0 }
     }
 }
 
@@ -527,6 +1581,24 @@ enum MemoryPreview {
             pair(
                 "街边收音时记录风向与时间，便于之后对照。", "Record the wind direction and time for each take to help compare locations."),
             2, [5])
+        rows[8].sector = pair("城市影像策展", "Urban Photography Curation")
+        rows[8].projectProfile = ProjectMemoryProfile(
+            summary: pair(
+                "春季影像展，已选定六组作品，当前推进展场动线与入口设计确认。",
+                "Spring photography exhibition with six sets selected, currently finalizing venue flow and entrance design."
+            ),
+            background: pair(
+                "联合策展人、摄影师与设备工程师筹备的春季专题影像展。",
+                "Spring photography exhibition co-organized with curators, photographers, and prototype engineers."
+            )
+        )
+        rows[12].sector = pair("社区独立出版", "Community Zine Publishing")
+        rows[12].projectProfile = ProjectMemoryProfile(
+            summary: pair(
+                "以沿江街区口述史与老照片为核心素材筹备第一期小志。",
+                "First zine issue pairing waterfront neighborhood oral histories with archival photographs."
+            )
+        )
         rows[9].importance = 2
         rows[9].taskDomain = "work"
         rows[10].importance = 2

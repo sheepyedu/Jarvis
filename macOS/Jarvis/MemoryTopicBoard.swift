@@ -43,7 +43,7 @@ struct TopicActions {
     static func draft(_ type: MemoryCategory, state: Int? = nil, linkedTo origin: MemoryRecord? = nil) -> MemoryRecord
     {
         MemoryRecord(
-            title: "", body: "", category: type, isPrivate: origin?.isPrivate == true,
+            title: "", body: "", category: type, isPrivate: type == .life || origin?.isPrivate == true,
             state: state ?? (type == .tasks ? 1 : 0), links: origin.map { [$0.id] } ?? [],
             occurred: type == .life ? Date() : nil)
     }
@@ -210,23 +210,35 @@ struct TopicChatButton: View {
     let preview: Bool
 
     var body: some View {
+        let blockedPrivate = row.isPrivate && app.effectiveHomeAccess != .full
+        let disabled = preview || blockedPrivate
         let label =
             row.category == .projects
             ? app.t("带此项目与 Jarvis 对话", "Discuss this project with Jarvis")
             : app.t("带此任务与 Jarvis 对话", "Discuss this task with Jarvis")
         Button {
+            let wasChosen = app.chosen.contains(row.id)
             app.openTopicChat(row)
+            if !preview && !wasChosen && app.chosen.contains(row.id) {
+                app.assistantLibrary?.recordChatAttach(row.id)
+            }
         } label: {
             Image(systemName: "paperplane.fill")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(hovered ? Color.white : app.accent)
+                .foregroundStyle(hovered ? Color.white : (disabled ? Color.secondary : app.accent))
                 .frame(width: 25, height: 25)
-                .background(app.accent.opacity(hovered ? 1 : 0.11), in: Circle())
+                .background((disabled ? Color.secondary : app.accent).opacity(hovered ? 1 : 0.11), in: Circle())
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(preview)
-        .onHover { hovered = $0 && !preview }
-        .help(preview ? app.t("示例资料不能发送", "Sample data cannot be sent") : label)
+        .buttonStyle(.plain).disabled(disabled)
+        .onHover { hovered = $0 && !disabled }
+        .help(
+            preview
+                ? app.t("示例资料不能发送", "Sample data cannot be sent")
+                : blockedPrivate
+                    ? app.t("私密内容需开启完全访问后才能附加到对话", "Enable Full Access to attach private items to chat")
+                    : label
+        )
         .accessibilityLabel(label + " · " + row.title)
         .accessibilityIdentifier("topic.chat." + row.id.uuidString)
     }
