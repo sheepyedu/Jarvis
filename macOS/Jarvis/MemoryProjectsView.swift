@@ -174,7 +174,7 @@ struct MemoryProjectsView: View {
                 .padding(3)
                 .background(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.045))
+                        .fill(MemoryPalette.hover)
                 )
             }
 
@@ -196,7 +196,7 @@ struct MemoryProjectsView: View {
                     .frame(height: 34)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Color(nsColor: .controlBackgroundColor))
+                            .fill(MemoryPalette.paper)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -210,30 +210,9 @@ struct MemoryProjectsView: View {
     }
 
     private func categoryPill(id: String?, title: String, count: Int, deletable: Bool) -> some View {
-        let active = selectedCategoryID == id
-        return Button {
+        MemorySegment(title: title, count: count, selected: selectedCategoryID == id) {
             selectedCategoryID = id
-        } label: {
-            HStack(spacing: 5) {
-                Text(title)
-                    .font(.system(size: 13, weight: active ? .semibold : .regular))
-                    .foregroundStyle(active ? .primary : .secondary)
-                Text("\(count)")
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .foregroundStyle(active ? .secondary : .tertiary)
-            }
-            .padding(.horizontal, 11)
-            .frame(height: 28)
-            .background {
-                if active {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(scheme == .dark ? Color.white.opacity(0.14) : Color(nsColor: .windowBackgroundColor))
-                        .shadow(color: Color.black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 2, y: 1)
-                }
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .contextMenu {
             if deletable, let categoryID = id {
                 Button(role: .destructive) {
@@ -271,7 +250,7 @@ struct MemoryProjectsView: View {
                 .frame(height: 30)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .fill(MemoryPalette.paper)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -376,9 +355,11 @@ struct MemoryProjectsView: View {
                         rows.count == 1 ? "1 project" : "\(rows.count) projects"
                     )
                 )
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(MemoryPalette.muted)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(MemoryPalette.soft, in: .rect(cornerRadius: 6))
+                    .fixedSize()
 
                 Spacer()
 
@@ -387,19 +368,19 @@ struct MemoryProjectsView: View {
                         activeSector = sector
                     } label: {
                         HStack(spacing: 4) {
-                            Text(app.t("行业综述", "Sector overview"))
+                            Text(app.t("行业综述", "Sector overview")).fixedSize()
                                 .font(.system(size: 12.5, weight: .medium))
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
-                        .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(MemoryPalette.link)
+                        .padding(.vertical, 4).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 263), spacing: 14)], spacing: 14) {
                 ForEach(rows) { row in
                     ProjectGridCard(
                         row: row,
@@ -501,7 +482,7 @@ struct MemoryProjectsView: View {
                     .foregroundStyle(.tertiary)
 
                 Text(sector)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 19, weight: .semibold)).lineLimit(2).help(sector)
                     .foregroundStyle(.primary)
 
                 Spacer()
@@ -523,8 +504,7 @@ struct MemoryProjectsView: View {
                         Label(app.t("新建项目", "New Project"), systemImage: "plus")
                             .font(.system(size: 12.5, weight: .medium))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(MemoryActionStyle()).fixedSize()
                 }
             }
 
@@ -533,9 +513,9 @@ struct MemoryProjectsView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "sparkles")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(MemoryPalette.project)
                     Text(app.t("行业综述", "Sector Overview"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                     Spacer()
                     if let updatedAt = sectorOverviewModel?.updatedAt, !overviewText.isEmpty {
                         Text(updatedAt, format: .dateTime.month().day().hour().minute())
@@ -547,8 +527,8 @@ struct MemoryProjectsView: View {
                 if overviewText.isEmpty {
                     Text(
                         app.t(
-                            "下次整理将自动汇总该行业相关资料与记忆，生成行业综述。",
-                            "The next organize run will synthesize related materials and memories into a sector overview."
+                            "暂无行业综述。可先查看下方项目和关联知识。导入资料须在资料库另行确认整理。",
+                            "No overview yet. Explore the projects and linked knowledge below. Imported files require separate approval in Materials."
                         )
                     )
                     .font(.system(size: 13.5))
@@ -556,7 +536,7 @@ struct MemoryProjectsView: View {
                     .lineSpacing(4)
                 } else {
                     Text(overviewText)
-                        .font(.system(size: 13.5))
+                        .font(.system(size: 14.5))
                         .foregroundStyle(.primary.opacity(0.88))
                         .lineSpacing(5)
                         .textSelection(.enabled)
@@ -571,21 +551,15 @@ struct MemoryProjectsView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
-                                .background(Color.primary.opacity(0.05), in: Capsule())
+                                .background(MemoryPalette.paper, in: .rect(cornerRadius: 6))
                         }
                     }
                 }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
-            )
+            .background(MemoryPalette.soft, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(MemoryPalette.line))
 
             // Section: 关注的项目
             VStack(alignment: .leading, spacing: 12) {
@@ -597,7 +571,7 @@ struct MemoryProjectsView: View {
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 263), spacing: 14)], spacing: 14) {
                         ForEach(sectorProjects) { row in
                             ProjectGridCard(
                                 row: row,
@@ -653,7 +627,7 @@ struct MemoryProjectsView: View {
                     }
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color(nsColor: .controlBackgroundColor))
+                            .fill(MemoryPalette.paper)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -723,15 +697,17 @@ private struct ProjectGridCard: View {
                 }
 
                 Image(systemName: "building.2")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(MemoryPalette.project)
+                    .frame(width: 30, height: 30).background(MemoryPalette.project.opacity(0.10), in: .rect(cornerRadius: 8))
 
                 Button(action: selectable ? onToggleSelect : onOpen) {
                     HStack(spacing: 6) {
                         Text(row.title)
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .foregroundStyle(MemoryPalette.ink)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                            .help(row.title)
 
                         if isPending {
                             Circle()
@@ -821,26 +797,21 @@ private struct ProjectGridCard: View {
         .background {
             let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
             if isSelected {
-                shape.fill(Color.accentColor.opacity(scheme == .dark ? 0.14 : 0.055))
+                shape.fill(MemoryPalette.project.opacity(0.10))
             } else {
-                shape.fill(Color(nsColor: .controlBackgroundColor))
+                shape.fill(hovered ? MemoryPalette.soft : MemoryPalette.paper)
             }
         }
         .overlay {
             let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
             shape.strokeBorder(
                 isSelected
-                    ? Color.accentColor.opacity(0.55)
-                    : Color.primary.opacity(hovered ? 0.18 : 0.09),
+                    ? MemoryPalette.project.opacity(0.72)
+                    : hovered ? MemoryPalette.project.opacity(0.42) : MemoryPalette.line,
                 lineWidth: isSelected ? 1.25 : 1
             )
             .allowsHitTesting(false)
         }
-        .shadow(
-            color: Color.black.opacity(hovered ? (scheme == .dark ? 0.25 : 0.05) : 0.015),
-            radius: hovered ? 6 : 2,
-            y: hovered ? 3 : 1
-        )
         .onHover { hovered = $0 }
     }
 

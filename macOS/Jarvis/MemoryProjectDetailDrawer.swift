@@ -53,7 +53,7 @@ struct MemoryProjectDetailDrawer: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(MemoryPalette.paper)
         .onAppear {
             if !preview {
                 store.recordView(initial.id)
@@ -73,7 +73,7 @@ struct MemoryProjectDetailDrawer: View {
     private var drawerTopBar: some View {
         HStack {
             Text(app.t("记忆详情", "Memory Details"))
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
             Spacer()
             Button {
                 if showingSectorPopover {
@@ -85,7 +85,8 @@ struct MemoryProjectDetailDrawer: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 30, height: 30)
+                    .background(MemoryPalette.soft, in: .rect(cornerRadius: 8))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -119,18 +120,18 @@ struct MemoryProjectDetailDrawer: View {
                             Text(app.t("项目", "Project"))
                                 .font(.system(size: 12, weight: .medium))
                         }
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(MemoryPalette.project)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Color.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(MemoryPalette.project.opacity(0.11), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
                         if !preview && store.isPendingDream(row.id) {
                             Text(app.t("待整理", "Pending"))
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(MemoryPalette.task)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(Color.orange.opacity(0.13), in: Capsule())
+                                .background(MemoryPalette.task.opacity(0.11), in: .rect(cornerRadius: 6))
                         }
 
                         if preview {
@@ -168,22 +169,23 @@ struct MemoryProjectDetailDrawer: View {
                     // Title block
                     VStack(alignment: .leading, spacing: 5) {
                         Text(row.title)
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 21, weight: .semibold))
+                            .lineSpacing(4).foregroundStyle(MemoryPalette.ink)
                             .textSelection(.enabled)
 
                         Text(
                             app.t("创建于 ", "Created ")
                                 + formatCreatedAt(row.effectiveCreatedAt)
                         )
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(MemoryPalette.muted)
                     }
 
                     // Structured metadata grid
                     metadataGrid(row)
-
-                    Divider().opacity(0.6)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(MemoryPalette.soft, in: .rect(cornerRadius: 11))
 
                     // Structured content sections
                     structuredSections(row)
@@ -227,7 +229,7 @@ struct MemoryProjectDetailDrawer: View {
                             Text(app.t("删除记忆", "Delete Memory"))
                                 .font(.system(size: 13, weight: .medium))
                         }
-                        .foregroundStyle(.red)
+                        .foregroundStyle(MemoryPalette.danger)
                     }
                     .buttonStyle(.plain)
                 }
@@ -251,23 +253,8 @@ struct MemoryProjectDetailDrawer: View {
                         Text(app.t("加入对话问 Jarvis", "Ask Jarvis in Chat"))
                             .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(
-                        chatDisabled
-                            ? Color.secondary
-                            : Color(nsColor: .windowBackgroundColor)
-                    )
-                    .padding(.horizontal, 14)
-                    .frame(height: 36)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(
-                                chatDisabled
-                                    ? Color.primary.opacity(0.12)
-                                    : Color.primary
-                            )
-                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MemoryActionStyle(kind: .primary))
                 .disabled(chatDisabled)
                 .help(
                     blockedPrivate
@@ -517,9 +504,9 @@ struct MemoryProjectDetailDrawer: View {
             if let summaryText {
                 sectionBlock(title: app.t("记忆综述", "Summary")) {
                     Text(summaryText)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(.primary.opacity(0.88))
-                        .lineSpacing(4.5)
+                        .font(.system(size: 14))
+                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
+                        .lineSpacing(5.5)
                         .textSelection(.enabled)
                 }
             }
@@ -538,9 +525,9 @@ struct MemoryProjectDetailDrawer: View {
                     }
                 ) {
                     Text(backgroundText)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(.primary.opacity(0.88))
-                        .lineSpacing(4.5)
+                        .font(.system(size: 14))
+                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
+                        .lineSpacing(5.5)
                         .textSelection(.enabled)
                 }
             }
@@ -548,9 +535,9 @@ struct MemoryProjectDetailDrawer: View {
             if let productTechText {
                 sectionBlock(title: app.t("产品技术", "Product & Tech")) {
                     Text(productTechText)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(.primary.opacity(0.88))
-                        .lineSpacing(4.5)
+                        .font(.system(size: 14))
+                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
+                        .lineSpacing(5.5)
                         .textSelection(.enabled)
                 }
             }
@@ -558,9 +545,9 @@ struct MemoryProjectDetailDrawer: View {
             if let marketText {
                 sectionBlock(title: app.t("市场竞争", "Market & Competition")) {
                     Text(marketText)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(.primary.opacity(0.88))
-                        .lineSpacing(4.5)
+                        .font(.system(size: 14))
+                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
+                        .lineSpacing(5.5)
                         .textSelection(.enabled)
                 }
             }
@@ -655,7 +642,7 @@ struct MemoryProjectDetailDrawer: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(.primary)
                 Spacer()
                 if let actionTitle = trailingActionTitle, let action = onTrailingAction {
@@ -742,7 +729,7 @@ struct MemoryProjectDetailDrawer: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color.primary.opacity(scheme == .dark ? 0.05 : 0.03))
+                                .fill(MemoryPalette.soft)
                         )
                     }
                 }
@@ -998,7 +985,7 @@ struct MemoryProjectDetailDrawer: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.05 : 0.03))
+                .fill(MemoryPalette.soft)
         )
     }
 
@@ -1048,7 +1035,7 @@ struct MemoryProjectDetailDrawer: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.05 : 0.03))
+                .fill(MemoryPalette.soft)
         )
     }
 
@@ -1093,7 +1080,7 @@ struct MemoryProjectDetailDrawer: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.05 : 0.03))
+                .fill(MemoryPalette.soft)
         )
     }
 
@@ -1120,7 +1107,7 @@ struct MemoryProjectDetailDrawer: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(scheme == .dark ? 0.05 : 0.03))
+                .fill(MemoryPalette.soft)
         )
     }
 

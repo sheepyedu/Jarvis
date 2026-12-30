@@ -107,6 +107,15 @@ import UniformTypeIdentifiers
         precondition(records.filter(library.filter.matches).map(\.kind) == ["meeting", "document"])
         library.filter = MaterialFilter()
         precondition(records.filter(library.filter.matches) == records)
+        library.filter.query = "  调研笔记.MD  "
+        let listed = records.filter(library.filter.matches)
+        let request = MaterialApproval(listed, history: DreamHistory(), app: app)
+        precondition(request.files.map(\.name) == [file.lastPathComponent])
+        library.filter.source = .feishu
+        precondition(records.filter(library.filter.matches).isEmpty)
+        library.filter = MaterialFilter()
+        precondition(records.filter(library.filter.matches) == records)
+        print("Checked local name search with source filters and the exact approval list.")
         print("Checked source tabs, file type combinations, hidden uploads, empty results and reset.")
         if CommandLine.arguments.count > 2 {
             let catalog = MemoryStore(folder: root)

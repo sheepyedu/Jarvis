@@ -46,12 +46,17 @@ extension View {
     struct ApprovalFixture: View {
         let request: MaterialApproval
         let confirmed: () -> Void
+        var removing = false
         @State private var showing = false
         var body: some View {
             Button("Analyze") { showing = true }.windowTarget("material-open")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .sheet(isPresented: $showing) {
-                    MaterialApprovalSheet(request: request, confirm: confirmed)
+                    if removing {
+                        MaterialRemovalSheet(record: request.files[0], confirm: confirmed)
+                    } else {
+                        MaterialApprovalSheet(request: request, confirm: confirmed)
+                    }
                 }
         }
     }
@@ -74,6 +79,19 @@ extension View {
             try await wait("approval sheet dismissal") { window.attachedSheet == nil }
             guard count == (action == "material-once" ? 1 : 0) else { throw Failure.failed("approval action count") }
         }
+        var removals = 0
+        for action in ["removal-cancel", "removal-confirm"] {
+            let request = MaterialApproval([item], history: history, app: app)
+            let fixture = ApprovalFixture(request: request, confirmed: { removals += 1 }, removing: true)
+            window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
+            try await click("material-open", in: window)
+            try await wait("removal sheet") { window.attachedSheet != nil }
+            guard let sheet = window.attachedSheet, removals == 0 else { throw Failure.failed("premature removal") }
+            try await click(action, in: sheet)
+            try await wait("removal sheet dismissal") { window.attachedSheet == nil }
+            guard removals == (action == "removal-confirm" ? 1 : 0) else { throw Failure.failed("removal action count") }
+        }
+        print("PASS real removal sheet cancels without deleting and confirms once")
         print("PASS real material approval sheet defers without sending and confirms once")
     }
 

@@ -37,11 +37,11 @@ struct MemoryDetail: View {
                         Image(systemName: "chevron.left")
                     }.buttonStyle(.glass)
                 }
-                Text(item.category.name(app.english)).foregroundStyle(.secondary)
+                MemoryChip(title: item.category.name(app.english), color: item.category.memoryTint, icon: item.category.icon)
                 if !preview && store.isPendingDream(item.id) {
-                    MemoryChip(title: app.t("待整理", "Pending"), color: .orange)
+                    MemoryChip(title: app.t("待整理", "Pending"), color: MemoryPalette.task)
                 }
-                if preview { MemoryChip(title: app.t("示例", "Sample"), color: .orange) }
+                if preview { MemoryChip(title: app.t("示例", "Sample"), color: MemoryPalette.task) }
                 Spacer()
                 if !preview {
                     Button {
@@ -64,10 +64,10 @@ struct MemoryDetail: View {
                     HStack(spacing: 12) {
                         MemoryAvatar(row: item, size: 54, tint: item.category == .people ? PeopleInk.graphite : nil)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(item.title).font(.system(size: 22, weight: .semibold)).textSelection(.enabled)
+                            Text(item.title).font(.system(size: 21, weight: .semibold)).lineSpacing(4).textSelection(.enabled)
                             HStack {
                                 if item.category == .people {
-                                    MemoryChip(title: item.stateName(app.english), color: item.category.color)
+                                    MemoryChip(title: item.stateName(app.english), color: item.category.memoryTint)
                                 } else {
                                     TopicStateMenu(row: item, preview: preview)
                                 }
@@ -186,7 +186,7 @@ struct MemoryDetail: View {
                                         }
                                         .padding(8)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+                                        .background(MemoryPalette.soft, in: RoundedRectangle(cornerRadius: 10))
                                     }
                                 }.padding(.top, 4)
                             }
@@ -217,7 +217,7 @@ struct MemoryDetail: View {
                                         }
                                         .padding(8)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+                                        .background(MemoryPalette.soft, in: RoundedRectangle(cornerRadius: 10))
                                     }
                                 }.padding(.top, 4)
                             }
@@ -280,7 +280,7 @@ struct MemoryDetail: View {
                                     }.buttonStyle(.plain).help(app.t("解除关联", "Unlink"))
                                 }
                             }.padding(.horizontal, 10).padding(.vertical, 8)
-                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 13))
+                                .background(MemoryPalette.soft, in: RoundedRectangle(cornerRadius: 13))
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
@@ -292,7 +292,7 @@ struct MemoryDetail: View {
                     } label: {
                         Label(app.t("删除", "Delete"), systemImage: "trash")
                     }
-                    .buttonStyle(.plain).foregroundStyle(.red)
+                    .buttonStyle(.plain).foregroundStyle(MemoryPalette.danger)
                     Spacer()
                     if item.category != .people {
                         Button {
@@ -330,7 +330,7 @@ struct MemoryDetail: View {
                                     "What should I follow up on about “\(current.title)”?"), memoryID: current.id)
                         } label: {
                             Label(app.t("问 Jarvis", "Ask Jarvis"), systemImage: "sparkles")
-                        }.buttonStyle(QuietPill())
+                        }.buttonStyle(MemoryActionStyle(kind: .primary)).fixedSize()
                     }
                 }
             }

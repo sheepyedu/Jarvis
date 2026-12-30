@@ -36,7 +36,7 @@ struct MemoryOverviewView: View {
                 todayOverviewCard(now: now)
 
                 if wideLayout {
-                    HStack(alignment: .top, spacing: 16) {
+                    HStack(alignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 20) {
                             if !preview {
                                 MemoryChat()
@@ -46,7 +46,7 @@ struct MemoryOverviewView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
 
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 20) {
                             MemoryStatsCard(
                                 records: records,
                                 preview: preview,
@@ -66,7 +66,7 @@ struct MemoryOverviewView: View {
                             )
                             priorityTodosCard(now: now)
                         }
-                        .frame(width: 292)
+                        .frame(minWidth: 294, idealWidth: 320, maxWidth: 354)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 18) {
@@ -124,17 +124,17 @@ struct MemoryOverviewView: View {
         let highlighted = dailyDigest?.highlightedProjects ?? []
         let pendingItems = mergedPendingItems(now: now)
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             // Header
             HStack(alignment: .center, spacing: 8) {
                 Image(systemName: "moon.stars")
                     .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .foregroundStyle(MemoryPalette.project)
                 Text(app.t("今日综述", "Today's Overview"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                 Text(formattedTodayDate(now))
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(MemoryPalette.muted)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Button {
@@ -152,9 +152,10 @@ struct MemoryOverviewView: View {
 
             // Digest Body with inline clickable project links
             Text(linkedSummaryText(summaryText, highlighted: highlighted))
-                .font(.system(size: 13.5))
-                .foregroundStyle(.primary.opacity(0.88))
-                .lineSpacing(5)
+                .font(.system(size: 14.5))
+                .foregroundStyle(MemoryPalette.ink)
+                .tint(MemoryPalette.link)
+                .lineSpacing(6)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .environment(
@@ -170,6 +171,7 @@ struct MemoryOverviewView: View {
                     }
                 )
 
+            Divider()
             // Bottom Action & Status Strip
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
@@ -197,23 +199,16 @@ struct MemoryOverviewView: View {
                     .transition(reduce ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(18)
+        .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+        .background(MemoryPalette.soft, in: shape)
+        .overlay(shape.strokeBorder(MemoryPalette.line))
         .animation(reduce ? nil : .smooth(duration: 0.2), value: showPendingDrawer)
     }
 
     private func pendingStatusPill(count: Int) -> some View {
         let hasPending = count > 0
-        let accent: Color = hasPending
-            ? Color(red: 0.86, green: 0.50, blue: 0.16)
-            : Color(red: 0.18, green: 0.62, blue: 0.44)
-        let bgOpacity = scheme == .dark ? 0.18 : 0.11
+        let accent = hasPending ? MemoryPalette.task : MemoryPalette.knowledge
 
         return Button {
             showPendingDrawer.toggle()
@@ -232,10 +227,10 @@ struct MemoryOverviewView: View {
                 Image(systemName: showPendingDrawer ? "chevron.down" : "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(scheme == .dark ? accent.mix(with: .white, by: 0.2) : accent)
+            .foregroundStyle(accent)
             .padding(.horizontal, 11)
             .frame(height: 28)
-            .background(accent.opacity(bgOpacity), in: Capsule())
+            .background(accent.opacity(0.11), in: .rect(cornerRadius: 7))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -244,8 +239,6 @@ struct MemoryOverviewView: View {
     private func organizeActionCluster(now: Date, compact: Bool) -> some View {
         let isRunning = runtime.running != nil
         let nextText = runtime.nextAutoOrganizeText(english: app.english, now: now)
-        let darkBg = scheme == .dark ? Color.white.opacity(0.92) : Color(red: 0.10, green: 0.11, blue: 0.13)
-        let darkFg = scheme == .dark ? Color(red: 0.08, green: 0.09, blue: 0.11) : Color.white
 
         return HStack(spacing: 10) {
             Text(
@@ -278,7 +271,7 @@ struct MemoryOverviewView: View {
                     if isRunning {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(darkFg)
+                            .tint(MemoryPalette.paper)
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -290,13 +283,8 @@ struct MemoryOverviewView: View {
                     )
                     .font(.system(size: 12.5, weight: .semibold))
                 }
-                .foregroundStyle(darkFg)
-                .padding(.horizontal, 13)
-                .frame(height: 30)
-                .background(darkBg.opacity(isRunning || preview ? 0.65 : 1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MemoryActionStyle(kind: .primary))
             .disabled(isRunning || preview)
             .help(
                 preview
@@ -315,8 +303,8 @@ struct MemoryOverviewView: View {
                         .font(.system(size: 14.5, weight: .semibold))
                     Text(
                         app.t(
-                            "上次整理于 \(lastText)。下次整理会一起处理以下修改。",
-                            "Last organized \(lastText). These edits will be processed in the next run."
+                            "上次整理于 \(lastText)。自动整理不会发送待重整的资料。",
+                            "Last organized \(lastText). Automatic runs skip materials awaiting recheck."
                         )
                     )
                     .font(.caption)
@@ -335,6 +323,17 @@ struct MemoryOverviewView: View {
                     .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+            }
+
+            if !preview && items.contains(where: { $0.actionKind == .repairNeeded }) {
+                Button {
+                    app.materials.filter = MaterialFilter()
+                    app.openMaterials()
+                } label: {
+                    Label(app.t("前往资料库核对重整范围", "Review rechecks in Materials"), systemImage: "folder")
+                }
+                .buttonStyle(MemoryActionStyle())
+                .accessibilityIdentifier("memory.reviewRechecks")
             }
 
             if items.isEmpty {
@@ -530,12 +529,12 @@ struct MemoryOverviewView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
                 .background(
-                    scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
+                    MemoryPalette.paper,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1)
+                        .strokeBorder(MemoryPalette.line)
                 )
             }
         }
@@ -718,19 +717,19 @@ struct MemoryOverviewView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
+                    MemoryPalette.paper,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1)
+                        .strokeBorder(MemoryPalette.line)
                 )
             }
         }
     }
 
     private func recentTimelineRow(row: MemoryRecord, linkedProjects: [MemoryRecord], isLastInGroup: Bool) -> some View {
-        let dotColor = timelineColor(for: row.category)
+        let dotColor = row.category.memoryTint
         let isPending = !preview && store.isPendingDream(row.id)
         let sourceName = MemoryStore.sourceDisplayName(row.source, english: app.english)
         let projectNames = linkedProjects.map(\.title).joined(separator: app.english ? ", " : "、")
@@ -741,7 +740,7 @@ struct MemoryOverviewView: View {
             HStack(alignment: .top, spacing: 12) {
                 // Time label
                 Text(row.effectiveCreatedAt, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-                    .font(.system(size: 12, design: .rounded))
+                    .font(.memoryNumber(12))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 38, alignment: .leading)
@@ -862,11 +861,10 @@ struct MemoryOverviewView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
+            MemoryPalette.paper,
             in: shape
         )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+        .overlay(shape.strokeBorder(MemoryPalette.line))
     }
 
     private func priorityTodoRow(_ item: PriorityTodoItem, now: Date) -> some View {
@@ -1080,9 +1078,7 @@ struct MemoryOverviewView: View {
             }
 
         var claimed: [Range<String.Index>] = []
-        let linkTint: Color = scheme == .dark
-            ? Color(red: 0.46, green: 0.70, blue: 1.0)
-            : Color(red: 0.16, green: 0.44, blue: 0.88)
+        let linkTint = MemoryPalette.link
 
         func isASCIIAlphaNum(_ ch: Character) -> Bool {
             ch.isASCII && (ch.isLetter || ch.isNumber)
@@ -1282,17 +1278,17 @@ struct MemoryOverviewView: View {
     // MARK: - Badges & Formatting Helpers
 
     private var pendingInlineTag: some View {
-        let tint = Color(red: 0.84, green: 0.48, blue: 0.16)
+        let tint = MemoryPalette.task
         return Text(app.t("待整理", "Pending"))
             .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(scheme == .dark ? tint.mix(with: .white, by: 0.22) : tint)
+            .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(tint.opacity(scheme == .dark ? 0.20 : 0.12), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 
     private func categoryTimelineBadge(_ category: MemoryCategory) -> some View {
-        let tint = timelineColor(for: category)
+        let tint = category.memoryTint
         let label = category == .tasks ? app.t("待办任务", "Tasks") : category.name(app.english)
         let icon: String = {
             switch category {
@@ -1313,19 +1309,6 @@ struct MemoryOverviewView: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 2.5)
         .background(tint.opacity(scheme == .dark ? 0.18 : 0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-    }
-
-    private func timelineColor(for category: MemoryCategory) -> Color {
-        let base: Color = {
-            switch category {
-            case .projects: return Color(red: 0.30, green: 0.48, blue: 0.80)
-            case .people: return Color(red: 0.56, green: 0.42, blue: 0.78)
-            case .tasks: return Color(red: 0.78, green: 0.48, blue: 0.16)
-            case .knowledge: return Color(red: 0.18, green: 0.54, blue: 0.44)
-            case .life: return Color(red: 0.18, green: 0.58, blue: 0.58)
-            }
-        }()
-        return scheme == .dark ? base.mix(with: .white, by: 0.24) : base
     }
 
     private func epistemicColor(_ kind: MemoryEpistemicKind) -> Color {

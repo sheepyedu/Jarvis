@@ -114,17 +114,20 @@ struct PeopleView: View {
     }
     private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
         return HStack(spacing: 10) {
-            Picker(app.t("人物分组", "People group"), selection: $group) {
+            HStack(spacing: 3) {
                 ForEach(PeopleGroup.allCases) { value in
-                    Text("\(value.name(app.english))  \(matches[value]?.count ?? 0)")
-                        .monospacedDigit().tag(value)
+                    MemorySegment(title: value.name(app.english), count: matches[value]?.count ?? 0, selected: group == value) {
+                        group = value
+                    }
                 }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .padding(3).background(MemoryPalette.hover, in: .rect(cornerRadius: 10)).fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(app.t("人物分组", "People group"))
             .accessibilityIdentifier("people.group")
             if !preview, standaloneSearch == nil {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.callout).foregroundStyle(MemoryPalette.muted).lineLimit(1)
             }
             if preview {
                 if librarySample {
@@ -141,7 +144,8 @@ struct PeopleView: View {
             Button {
                 graph.toggle()
             } label: {
-                Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 26, height: 28)
+                Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 32, height: 32)
+                    .background(MemoryPalette.soft, in: .rect(cornerRadius: 8))
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).foregroundStyle(.secondary)
                 .help(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
@@ -371,13 +375,13 @@ struct PeopleView: View {
                                 Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
                             }
                             ActivityTag(activity: person.activity(counts, sample: preview))
-                            Text(person.formattedDate(app.english)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(person.formattedDate(app.english)).font(.system(size: 12).monospacedDigit()).foregroundStyle(MemoryPalette.muted)
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
                         }.padding(13).contentShape(Rectangle())
                             .background(
                                 chosen ? Color.primary.opacity(0.055) : .clear, in: RoundedRectangle(cornerRadius: 16)
                             )
-                            .modifier(MemoryPanel(radius: 16, selected: chosen, color: Color.secondary.opacity(0.4)))
+                            .modifier(MemoryPanel(selected: chosen, color: MemoryPalette.person))
                     }.buttonStyle(.plain)
                         .modifier(PersonActions(row: person, preview: preview))
                 }
@@ -480,7 +484,7 @@ private struct PeopleProfile: View {
                 Text(app.t("查看详情", "View details")).frame(maxWidth: .infinity)
             }.buttonStyle(QuietPill()).controlSize(.large)
         }
-        .padding(18).modifier(MemoryPanel(radius: 24))
+        .padding(18).modifier(MemoryPanel(radius: 16))
     }
 }
 

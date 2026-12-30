@@ -218,7 +218,13 @@ struct DeskSurface: View {
                             .frame(width: app.collapsed ? 0 : currentWidth, alignment: .trailing)
                             .opacity(app.collapsed ? 0 : 1)
                     VStack(spacing: 0) {
-                        TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        // Memory owns its title and search. Keep title-bar controls for a
+                        // collapsed sidebar and for a pinned topic's back navigation.
+                        if app.section == .memory && !app.firstRunning && app.focusedTopic == nil && !app.collapsed {
+                            Color.clear.frame(height: 18)
+                        } else {
+                            TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        }
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
@@ -405,7 +411,7 @@ struct TopBar: View {
                 } else if app.section == .jarvis, let folderID = app.draftFolderID,
                           let folder = app.desk.chatFolders?.first(where: { $0.id == folderID }) {
                     Label(folder.name, systemImage: "folder").font(.headline).lineLimit(1)
-                } else if app.section != .jarvis {
+                } else if app.section != .jarvis && app.section != .memory {
                     Text(app.section.title(app.english)).font(.system(size: 18, weight: .semibold))
                 }
                 Spacer()
