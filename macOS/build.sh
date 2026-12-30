@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+unset PYTHONPATH PYTHONHOME
 cd "$(dirname "$0")"
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR
@@ -26,7 +27,8 @@ if [[ -n "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
   options+=(-xcconfig "$JARVIS_SIGNING_XCCONFIG" CODE_SIGN_STYLE=Manual
            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES "CODE_SIGN_ENTITLEMENTS=$signed_entitlements")
 fi
-if [[ -z "${ZSTD_LIBRARY:-}" ]]; then
+ZSTD_LIBRARY="${ZSTD_LIBRARY:-${JARVIS_ZSTD_LIBRARY:-}}"
+if [[ -z "$ZSTD_LIBRARY" ]]; then
   ZSTD_LIBRARY=/opt/homebrew/opt/zstd/lib/libzstd.a
   [[ -f "$ZSTD_LIBRARY" ]] || ZSTD_LIBRARY=/usr/local/opt/zstd/lib/libzstd.a
 fi

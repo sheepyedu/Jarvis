@@ -145,9 +145,13 @@ def build(tmp, env):
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
+    for package in ("dreaming", "dreamlite"):
+        shutil.copytree(ROOT / "memorax-dreaming/src" / package, tmp / "memorax-dreaming/src" / package,
+                        ignore=shutil.ignore_patterns("__pycache__"))
     build_env = dict(env, CONFIGURATION="Debug")
-    if "ZSTD_LIBRARY" in os.environ:
-        build_env["ZSTD_LIBRARY"] = str(Path(os.environ["ZSTD_LIBRARY"]).resolve())
+    for key in ("ZSTD_LIBRARY", "JARVIS_ZSTD_LIBRARY"):
+        if os.environ.get(key):
+            build_env[key] = str(Path(os.environ[key]).resolve())
     run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
@@ -221,6 +225,9 @@ def main():
                 ),
             ),
             ("python", "guides", lambda: run(PYTHON, TOOLS / "check-connector-guides.py", env=env)),
+            ("python", "memorax-dreaming", lambda: run(
+                PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", cwd=ROOT / "memorax-dreaming", env=env
+            )),
             ("python", "jarvis-remote", lambda: run(PYTHON, TOOLS / "check-jarvis-remote.py", env=env)),
             ("swift", "finance login", script("check-finance-login.sh")),
             ("swift", "feed", script("feed-check.sh")),

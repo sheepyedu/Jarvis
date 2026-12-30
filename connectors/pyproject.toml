@@ -1,8 +1,11 @@
 [project]
 name = "jarvis-connectors"
 version = "0.11.0"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
+    "memorax-dreaming[mcp]",
+    "pypdf>=6,<8",
+    "httpx[socks]>=0.27,<1",
     "requests>=2.32,<3",
     "keyring>=25,<27",
     "google-auth-oauthlib>=1.2,<2",
@@ -34,7 +37,7 @@ build-backend = "setuptools.build_meta"
 include = ["jarvis_connectors*"]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.10","trustme>=1.2"]
+dev = ["pytest-asyncio>=1,<2", "pytest>=8,<10", "ruff>=0.10","trustme>=1.2"]
 
 [tool.setuptools.package-data]
 "jarvis_connectors.local_agents" = ["*.md"]
@@ -57,3 +60,9 @@ dev = ["pytest>=8,<10", "ruff>=0.10","trustme>=1.2"]
 
 "jarvis_connectors.tencent_meeting" = ["*.md"]
 "jarvis_connectors.jarvis" = ["*.swift"]
+
+[tool.uv.sources]
+memorax-dreaming = { path = "../memorax-dreaming", editable = false }
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"

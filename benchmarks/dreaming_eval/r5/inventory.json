@@ -1,0 +1,54 @@
+{
+  "all_files": 2478,
+  "supported": {
+    ".pdf": {
+      "input": 158,
+      "seconds": 83.99,
+      "ok": 151,
+      "chars": 9448170,
+      "blocks": 6136,
+      "mixed_pdf": 3,
+      "missing_pages": 11,
+      "protected_or_oversized": 3,
+      "no_text": 4
+    },
+    ".xlsx": {
+      "input": 111,
+      "seconds": 15.32,
+      "ok": 105,
+      "chars": 16690691,
+      "blocks": 11914,
+      "formulas": 196989,
+      "uncached": 33,
+      "oversized": 6
+    },
+    ".docx": {
+      "input": 2,
+      "seconds": 0.01,
+      "ok": 2,
+      "chars": 786,
+      "blocks": 2
+    },
+    ".csv": {
+      "input": 3,
+      "seconds": 0.01,
+      "ok": 3,
+      "chars": 79797,
+      "blocks": 51
+    },
+    ".md": {
+      "input": 679,
+      "seconds": 1.18,
+      "ok": 679,
+      "chars": 229924147,
+      "blocks": 158444
+    },
+    ".txt": {
+      "input": 688,
+      "seconds": 1.06,
+      "ok": 688,
+      "chars": 164355769,
+      "blocks": 112265
+    }
+  }
+}

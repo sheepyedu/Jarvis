@@ -1,0 +1,1641 @@
+{
+  "provider": "ark",
+  "samples": [
+    {
+      "source": "clip_13f06208.md",
+      "article": 40,
+      "start": 54726,
+      "end": 55400,
+      "sha256": "c8e9d27b5cc98fc4d562528199c82b038ef06396e54333556762ff8750c6c393"
+    },
+    {
+      "source": "clip_83e392e9.md",
+      "article": 1,
+      "start": 926,
+      "end": 1980,
+      "sha256": "dec1a6e39bb2c4bd4b26e05b1a42863407b58db3bfa9f7a989083cefdcc56c2d"
+    },
+    {
+      "source": "clip_0ddad8c6.md",
+      "article": 171,
+      "start": 230075,
+      "end": 231230,
+      "sha256": "106f6fd2372a5366d941392d8642433368d35d492a421edfd2748fdc038a2a05"
+    },
+    {
+      "source": "clip_42980653.md",
+      "article": 179,
+      "start": 247156,
+      "end": 247986,
+      "sha256": "3578e8d6edaeee9cbead28b8d62c2b618e490eb1ce728a8cf778a6da91fdce0a"
+    }
+  ],
+  "runs": {
+    "initial": {
+      "head": 1,
+      "model": "deepseek-v4-1-flash-261214",
+      "elapsed_ms": 71419,
+      "events": [
+        {
+          "ms": 206,
+          "provider": "seed",
+          "model": "deepseek-v4-1-flash-261214"
+        },
+        {
+          "ms": 1026,
+          "status": 200
+        },
+        {
+          "ms": 1027,
+          "tokens": 3239,
+          "input": 3184,
+          "output": 55,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 1029,
+          "tool": "read_sources",
+          "ok": true,
+          "read_left": 351806
+        },
+        {
+          "ms": 1872,
+          "status": 200
+        },
+        {
+          "ms": 1872,
+          "tokens": 8455,
+          "input": 5151,
+          "output": 65,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 1874,
+          "tool": "list_sources",
+          "ok": true,
+          "read_left": 351695
+        },
+        {
+          "ms": 1874,
+          "tool": "list_wiki",
+          "ok": true,
+          "read_left": 351695
+        },
+        {
+          "ms": 2467,
+          "status": 200
+        },
+        {
+          "ms": 2467,
+          "tokens": 13816,
+          "input": 5326,
+          "output": 35,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 2468,
+          "tool": "source_coverage",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 2469,
+          "tool": "search_notes",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 12289,
+          "status": 200
+        },
+        {
+          "ms": 12290,
+          "tokens": 21296,
+          "input": 5495,
+          "output": 1985,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 12292,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 17980,
+          "status": 200
+        },
+        {
+          "ms": 17980,
+          "tokens": 30065,
+          "input": 7525,
+          "output": 1244,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 17982,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 23645,
+          "status": 200
+        },
+        {
+          "ms": 23645,
+          "tokens": 39817,
+          "input": 8814,
+          "output": 938,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 23647,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 30513,
+          "status": 200
+        },
+        {
+          "ms": 30514,
+          "tokens": 50882,
+          "input": 9797,
+          "output": 1268,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 30516,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 351508
+        },
+        {
+          "ms": 33298,
+          "status": 200
+        },
+        {
+          "ms": 33299,
+          "tokens": 62496,
+          "input": 11110,
+          "output": 504,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 33300,
+          "tool": "create_index",
+          "ok": false,
+          "read_left": 351508
+        },
+        {
+          "ms": 33849,
+          "status": 200
+        },
+        {
+          "ms": 33849,
+          "tokens": 74175,
+          "input": 11657,
+          "output": 22,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 33851,
+          "tool": "list_wiki",
+          "ok": true,
+          "read_left": 351173
+        },
+        {
+          "ms": 36110,
+          "status": 200
+        },
+        {
+          "ms": 36111,
+          "tokens": 86541,
+          "input": 11862,
+          "output": 504,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 36113,
+          "tool": "create_index",
+          "ok": true,
+          "read_left": 351173
+        },
+        {
+          "ms": 36894,
+          "status": 200
+        },
+        {
+          "ms": 36895,
+          "tokens": 99005,
+          "input": 12411,
+          "output": 53,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 36897,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 38093,
+          "status": 200
+        },
+        {
+          "ms": 38093,
+          "tokens": 117682,
+          "input": 18522,
+          "output": 155,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 38095,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 38095,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 39289,
+          "status": 200
+        },
+        {
+          "ms": 39289,
+          "tokens": 136600,
+          "input": 18763,
+          "output": 155,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 39291,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 39291,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 47306,
+          "status": 200
+        },
+        {
+          "ms": 47306,
+          "tokens": 157609,
+          "input": 19004,
+          "output": 2005,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 47308,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 51343,
+          "status": 200
+        },
+        {
+          "ms": 51343,
+          "tokens": 179584,
+          "input": 21054,
+          "output": 921,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 51345,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 56189,
+          "status": 200
+        },
+        {
+          "ms": 56190,
+          "tokens": 202856,
+          "input": 22020,
+          "output": 1252,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 56192,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 61339,
+          "status": 200
+        },
+        {
+          "ms": 61339,
+          "tokens": 227452,
+          "input": 23317,
+          "output": 1279,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 61340,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 63723,
+          "status": 200
+        },
+        {
+          "ms": 63723,
+          "tokens": 252603,
+          "input": 24641,
+          "output": 510,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 63725,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 341884
+        },
+        {
+          "ms": 64544,
+          "status": 200
+        },
+        {
+          "ms": 64545,
+          "tokens": 277868,
+          "input": 25196,
+          "output": 69,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 64546,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 339078
+        },
+        {
+          "ms": 67993,
+          "status": 200
+        },
+        {
+          "ms": 67993,
+          "tokens": 305382,
+          "input": 26988,
+          "output": 526,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 67994,
+          "tool": "save_note",
+          "ok": true,
+          "read_left": 339078
+        },
+        {
+          "ms": 71379,
+          "status": 200
+        },
+        {
+          "ms": 71379,
+          "tokens": 333443,
+          "input": 27573,
+          "output": 488,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "stop"
+        }
+      ],
+      "gain": 2883,
+      "targets": 3,
+      "edits": 5,
+      "pages": 5,
+      "notes": 1,
+      "chars": 2883,
+      "covered": 2883,
+      "wiki": [
+        {
+          "number": 1,
+          "version": 1,
+          "kind": "concept",
+          "chars": 3020,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 2,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1803,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 3,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1299,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 4,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1798,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 5,
+          "version": 1,
+          "kind": "index",
+          "chars": 654,
+          "citations": []
+        }
+      ],
+      "probes": {
+        "issue": {
+          "gold": [
+            [
+              0,
+              158,
+              163
+            ],
+            [
+              0,
+              363,
+              374
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2
+          ],
+          "handles": 6,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "wiki"
+          ]
+        },
+        "close": {
+          "gold": [
+            [
+              1,
+              283,
+              287
+            ],
+            [
+              1,
+              295,
+              301
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2
+          ],
+          "handles": 6,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "wiki"
+          ]
+        }
+      }
+    },
+    "incremental": {
+      "head": 2,
+      "model": "deepseek-v4-1-flash-261214",
+      "elapsed_ms": 47013,
+      "events": [
+        {
+          "ms": 227,
+          "provider": "seed",
+          "model": "deepseek-v4-1-flash-261214"
+        },
+        {
+          "ms": 1053,
+          "status": 200
+        },
+        {
+          "ms": 1056,
+          "tokens": 3357,
+          "input": 3290,
+          "output": 67,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 1058,
+          "tool": "read_sources",
+          "ok": true,
+          "read_left": 354065
+        },
+        {
+          "ms": 1058,
+          "tool": "list_wiki",
+          "ok": true,
+          "read_left": 353656
+        },
+        {
+          "ms": 2052,
+          "status": 200
+        },
+        {
+          "ms": 2052,
+          "tokens": 7588,
+          "input": 4151,
+          "output": 80,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 2056,
+          "tool": "list_sources",
+          "ok": true,
+          "read_left": 353508
+        },
+        {
+          "ms": 2058,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 343952
+        },
+        {
+          "ms": 2917,
+          "status": 200
+        },
+        {
+          "ms": 2917,
+          "tokens": 18182,
+          "input": 10547,
+          "output": 47,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 2921,
+          "tool": "read_sources",
+          "ok": true,
+          "read_left": 340758
+        },
+        {
+          "ms": 3962,
+          "status": 200
+        },
+        {
+          "ms": 3962,
+          "tokens": 30800,
+          "input": 12502,
+          "output": 116,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 3972,
+          "tool": "search_wiki",
+          "ok": true,
+          "read_left": 332485
+        },
+        {
+          "ms": 3975,
+          "tool": "search_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 16212,
+          "status": 200
+        },
+        {
+          "ms": 16212,
+          "tokens": 57033,
+          "input": 23376,
+          "output": 2857,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 16231,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 23316,
+          "status": 200
+        },
+        {
+          "ms": 23316,
+          "tokens": 85101,
+          "input": 26282,
+          "output": 1786,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 23331,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 29329,
+          "status": 200
+        },
+        {
+          "ms": 29329,
+          "tokens": 114579,
+          "input": 28113,
+          "output": 1365,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 29341,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 37386,
+          "status": 200
+        },
+        {
+          "ms": 37386,
+          "tokens": 145912,
+          "input": 29523,
+          "output": 1810,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 37389,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 40706,
+          "status": 200
+        },
+        {
+          "ms": 40706,
+          "tokens": 177909,
+          "input": 31378,
+          "output": 619,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 40708,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 324213
+        },
+        {
+          "ms": 41595,
+          "status": 200
+        },
+        {
+          "ms": 41596,
+          "tokens": 210004,
+          "input": 32042,
+          "output": 53,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 41597,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 312018
+        },
+        {
+          "ms": 42665,
+          "status": 200
+        },
+        {
+          "ms": 42665,
+          "tokens": 250192,
+          "input": 40094,
+          "output": 94,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 42667,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 311297
+        },
+        {
+          "ms": 46996,
+          "status": 200
+        },
+        {
+          "ms": 46997,
+          "tokens": 291461,
+          "input": 40658,
+          "output": 611,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "stop"
+        }
+      ],
+      "gain": 830,
+      "targets": 1,
+      "edits": 5,
+      "pages": 5,
+      "notes": 1,
+      "chars": 3713,
+      "covered": 3713,
+      "wiki": [
+        {
+          "number": 1,
+          "version": 2,
+          "kind": "concept",
+          "chars": 4137,
+          "citations": [
+            1,
+            0,
+            2,
+            3
+          ]
+        },
+        {
+          "number": 2,
+          "version": 2,
+          "kind": "concept",
+          "chars": 2479,
+          "citations": [
+            1,
+            0,
+            2,
+            3
+          ]
+        },
+        {
+          "number": 3,
+          "version": 2,
+          "kind": "concept",
+          "chars": 1832,
+          "citations": [
+            1,
+            0,
+            2,
+            3
+          ]
+        },
+        {
+          "number": 4,
+          "version": 2,
+          "kind": "concept",
+          "chars": 2448,
+          "citations": [
+            1,
+            0,
+            2,
+            3
+          ]
+        },
+        {
+          "number": 5,
+          "version": 2,
+          "kind": "index",
+          "chars": 768,
+          "citations": []
+        }
+      ],
+      "probes": {
+        "issue": {
+          "gold": [
+            [
+              0,
+              158,
+              163
+            ],
+            [
+              0,
+              363,
+              374
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "close": {
+          "gold": [
+            [
+              1,
+              283,
+              287
+            ],
+            [
+              1,
+              295,
+              301
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "revenue": {
+          "gold": [
+            [
+              2,
+              584,
+              591
+            ],
+            [
+              3,
+              789,
+              793
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": false,
+          "layers": [
+            "raw",
+            "note",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "plan": {
+          "gold": [
+            [
+              3,
+              227,
+              231
+            ],
+            [
+              3,
+              201,
+              205
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": false,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        }
+      }
+    },
+    "fresh": {
+      "head": 1,
+      "model": "deepseek-v4-1-flash-261214",
+      "elapsed_ms": 45045,
+      "events": [
+        {
+          "ms": 154,
+          "provider": "seed",
+          "model": "deepseek-v4-1-flash-261214"
+        },
+        {
+          "ms": 1033,
+          "status": 200
+        },
+        {
+          "ms": 1033,
+          "tokens": 3275,
+          "input": 3199,
+          "output": 76,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 1035,
+          "tool": "read_sources",
+          "ok": true,
+          "read_left": 350871
+        },
+        {
+          "ms": 2020,
+          "status": 200
+        },
+        {
+          "ms": 2021,
+          "tokens": 9078,
+          "input": 5738,
+          "output": 65,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 2022,
+          "tool": "list_wiki",
+          "ok": true,
+          "read_left": 350871
+        },
+        {
+          "ms": 2023,
+          "tool": "list_sources",
+          "ok": true,
+          "read_left": 350723
+        },
+        {
+          "ms": 2795,
+          "status": 200
+        },
+        {
+          "ms": 2795,
+          "tokens": 15041,
+          "input": 5928,
+          "output": 35,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 2796,
+          "tool": "source_coverage",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 2797,
+          "tool": "search_notes",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 10560,
+          "status": 200
+        },
+        {
+          "ms": 10560,
+          "tokens": 22559,
+          "input": 6119,
+          "output": 1399,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 10561,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 15365,
+          "status": 200
+        },
+        {
+          "ms": 15365,
+          "tokens": 31080,
+          "input": 7563,
+          "output": 958,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 15369,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 20495,
+          "status": 200
+        },
+        {
+          "ms": 20496,
+          "tokens": 40686,
+          "input": 8566,
+          "output": 1040,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 20500,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 25039,
+          "status": 200
+        },
+        {
+          "ms": 25040,
+          "tokens": 51237,
+          "input": 9651,
+          "output": 900,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 25044,
+          "tool": "create_wiki",
+          "ok": true,
+          "read_left": 350475
+        },
+        {
+          "ms": 27289,
+          "status": 200
+        },
+        {
+          "ms": 27289,
+          "tokens": 62167,
+          "input": 10596,
+          "output": 334,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 27293,
+          "tool": "create_index",
+          "ok": false,
+          "read_left": 350475
+        },
+        {
+          "ms": 27935,
+          "status": 200
+        },
+        {
+          "ms": 27936,
+          "tokens": 73162,
+          "input": 10973,
+          "output": 22,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 27939,
+          "tool": "list_wiki",
+          "ok": true,
+          "read_left": 350155
+        },
+        {
+          "ms": 29598,
+          "status": 200
+        },
+        {
+          "ms": 29598,
+          "tokens": 84656,
+          "input": 11160,
+          "output": 334,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 29602,
+          "tool": "create_index",
+          "ok": true,
+          "read_left": 350155
+        },
+        {
+          "ms": 30761,
+          "status": 200
+        },
+        {
+          "ms": 30762,
+          "tokens": 96245,
+          "input": 11539,
+          "output": 50,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 30765,
+          "tool": "read_wiki",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 36808,
+          "status": 200
+        },
+        {
+          "ms": 36809,
+          "tokens": 113568,
+          "input": 15900,
+          "output": 1423,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 36812,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 37960,
+          "status": 200
+        },
+        {
+          "ms": 37961,
+          "tokens": 131085,
+          "input": 17368,
+          "output": 149,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 37964,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 37964,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 38990,
+          "status": 200
+        },
+        {
+          "ms": 38991,
+          "tokens": 148767,
+          "input": 17603,
+          "output": 79,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 38993,
+          "tool": "update_wiki",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 41585,
+          "status": 200
+        },
+        {
+          "ms": 41586,
+          "tokens": 166839,
+          "input": 17727,
+          "output": 345,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "tool_calls"
+        },
+        {
+          "ms": 41589,
+          "tool": "save_note",
+          "ok": true,
+          "read_left": 343445
+        },
+        {
+          "ms": 45013,
+          "status": 200
+        },
+        {
+          "ms": 45014,
+          "tokens": 185512,
+          "input": 18132,
+          "output": 541,
+          "model": "deepseek-v4-1-flash-261214",
+          "finish": "stop"
+        }
+      ],
+      "gain": 3713,
+      "targets": 4,
+      "edits": 5,
+      "pages": 5,
+      "notes": 1,
+      "chars": 3713,
+      "covered": 3713,
+      "wiki": [
+        {
+          "number": 1,
+          "version": 1,
+          "kind": "concept",
+          "chars": 2007,
+          "citations": [
+            3,
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "number": 2,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1281,
+          "citations": [
+            3,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 3,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1399,
+          "citations": [
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "number": 4,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1283,
+          "citations": [
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "number": 5,
+          "version": 1,
+          "kind": "index",
+          "chars": 338,
+          "citations": []
+        }
+      ],
+      "probes": {
+        "issue": {
+          "gold": [
+            [
+              0,
+              158,
+              163
+            ],
+            [
+              0,
+              363,
+              374
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "note",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "close": {
+          "gold": [
+            [
+              1,
+              283,
+              287
+            ],
+            [
+              1,
+              295,
+              301
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "note",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "revenue": {
+          "gold": [
+            [
+              2,
+              584,
+              591
+            ],
+            [
+              3,
+              789,
+              793
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "note",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        },
+        "plan": {
+          "gold": [
+            [
+              3,
+              227,
+              231
+            ],
+            [
+              3,
+              201,
+              205
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "handles": 8,
+          "hit": true,
+          "same_page": false,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki"
+          ]
+        }
+      }
+    }
+  },
+  "rollback_ms": 0.99,
+  "rollback": {
+    "head": 1,
+    "epoch": 1,
+    "sessions_rejected": 2,
+    "restored": {
+      "pages": 5,
+      "notes": 1,
+      "chars": 2883,
+      "covered": 2883,
+      "wiki": [
+        {
+          "number": 1,
+          "version": 1,
+          "kind": "concept",
+          "chars": 3020,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 2,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1803,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 3,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1299,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 4,
+          "version": 1,
+          "kind": "concept",
+          "chars": 1798,
+          "citations": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "number": 5,
+          "version": 1,
+          "kind": "index",
+          "chars": 654,
+          "citations": []
+        }
+      ],
+      "probes": {
+        "issue": {
+          "gold": [
+            [
+              0,
+              158,
+              163
+            ],
+            [
+              0,
+              363,
+              374
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2
+          ],
+          "handles": 6,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "wiki"
+          ]
+        },
+        "close": {
+          "gold": [
+            [
+              1,
+              283,
+              287
+            ],
+            [
+              1,
+              295,
+              301
+            ]
+          ],
+          "expanded": [
+            0,
+            1,
+            2
+          ],
+          "handles": 6,
+          "hit": true,
+          "same_page": true,
+          "layers": [
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "raw",
+            "wiki",
+            "wiki"
+          ]
+        }
+      }
+    }
+  }
+}

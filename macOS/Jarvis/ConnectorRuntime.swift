@@ -85,6 +85,23 @@ struct ConnectorRuntime: Sendable {
             "TMPDIR": NSTemporaryDirectory(),
         ]
         if isatty(STDIN_FILENO) == 1 { environment["TERM"] = "xterm-256color" }
+        var research = args.dropFirst()
+        if research.first == "--root" { research = research.dropFirst(2) }
+        else if research.first?.hasPrefix("--root=") == true { research = research.dropFirst() }
+        if args.first == "dreaming", ["study","ready"].contains(research.first ?? "") {
+            let parent = ProcessInfo.processInfo.environment
+            for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"] {
+                environment[key] = parent[key]
+            }
+            if research.first == "study", research.dropFirst(2).first == "ark" {
+                environment["ARK_API_KEY"] = parent["ARK_API_KEY"]
+            } else {
+                environment["CODEX_HOME"] = parent["CODEX_HOME"]
+                if let binary = WorkBridge.resolve("codex") {
+                    environment["PATH"] = (binary as NSString).deletingLastPathComponent + ":" + (environment["PATH"] ?? "")
+                }
+            }
+        }
         umask(0o077)
         // Keep the signed launcher alive for TCC attribution. Propagate cancellation.
         let child = Process()

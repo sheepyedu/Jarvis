@@ -1,0 +1,107 @@
+[
+  {
+    "pages": [
+      {
+        "page": 1,
+        "version": 1,
+        "kind": "concept",
+        "phase": "pre",
+        "refs": 7,
+        "counts": {
+          "missing": 2,
+          "cited": 3,
+          "current": 3,
+          "other": 1
+        }
+      },
+      {
+        "page": 2,
+        "version": 1,
+        "kind": "concept",
+        "phase": "pre",
+        "refs": 4,
+        "counts": {
+          "cited": 17,
+          "current": 17,
+          "missing": 20
+        }
+      },
+      {
+        "page": 3,
+        "version": 1,
+        "kind": "concept",
+        "phase": "pre",
+        "refs": 4,
+        "counts": {
+          "cited": 61,
+          "current": 61,
+          "missing": 5
+        }
+      },
+      {
+        "page": 4,
+        "version": 1,
+        "kind": "concept",
+        "phase": "pre",
+        "refs": 17,
+        "counts": {
+          "cited": 27,
+          "current": 27,
+          "missing": 9
+        }
+      },
+      {
+        "page": 5,
+        "version": 1,
+        "kind": "concept",
+        "phase": "pre",
+        "refs": 60,
+        "counts": {
+          "cited": 2,
+          "current": 2,
+          "missing": 11
+        }
+      },
+      {
+        "page": 6,
+        "version": 1,
+        "kind": "index",
+        "phase": "pre",
+        "refs": 0,
+        "counts": {
+          "via_link": 1
+        }
+      }
+    ],
+    "counts": {
+      "small": {
+        "missing": 27,
+        "cited": 81,
+        "current": 81,
+        "other": 1
+      },
+      "pre": {
+        "missing": 47,
+        "cited": 110,
+        "current": 110,
+        "other": 1,
+        "via_link": 1
+      },
+      "all": {
+        "missing": 47,
+        "cited": 110,
+        "current": 110,
+        "other": 1,
+        "via_link": 1
+      },
+      "wide": {
+        "cited": 29,
+        "current": 29,
+        "missing": 20
+      },
+      "index": {
+        "via_link": 1
+      }
+    }
+  }
+]

@@ -1,0 +1,285 @@
+{
+  "long1": {
+    "ms": 538094,
+    "gain": 317754,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 44,
+        "errors": 1,
+        "read_chars": 354451,
+        "tokens": 4313772,
+        "peak_input": 215881,
+        "compactions": 1,
+        "post_compact_writes": 4
+      }
+    ],
+    "covered": 317754,
+    "gain_all": 317754,
+    "chars": 560354,
+    "touched": 223,
+    "blocks": 378,
+    "pages": 12,
+    "verified": 1359,
+    "landing": {
+      "count": 1046,
+      "cited": 1017,
+      "other": 11,
+      "missing": 18
+    }
+  },
+  "long2": {
+    "ms": 473024,
+    "gain": 242600,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "limit",
+        "calls": 48,
+        "errors": 0,
+        "read_chars": 354560,
+        "tokens": 3340720,
+        "peak_input": 217957,
+        "compactions": 1,
+        "post_compact_writes": 7
+      }
+    ],
+    "covered": 560354,
+    "gain_all": 242600,
+    "chars": 560354,
+    "touched": 378,
+    "blocks": 378,
+    "pages": 20,
+    "verified": 2156,
+    "landing": {
+      "count": 1637,
+      "cited": 1600,
+      "other": 16,
+      "missing": 21
+    }
+  },
+  "mixed": {
+    "ms": 256431,
+    "gain": 88901,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 29,
+        "errors": 0,
+        "read_chars": 122623,
+        "tokens": 1819156,
+        "peak_input": 91908,
+        "compactions": 0,
+        "post_compact_writes": 0
+      }
+    ],
+    "covered": 88901,
+    "pages": 10,
+    "landing": {
+      "count": 265,
+      "cited": 231,
+      "other": 20,
+      "missing": 14
+    },
+    "scores": {
+      "single_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "single_combined": {
+        "all": 9,
+        "raw": 6,
+        "wiki": 9,
+        "note": 0,
+        "paged": 9
+      },
+      "mixed_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "mixed_combined": {
+        "all": 9,
+        "raw": 7,
+        "wiki": 9,
+        "note": 0,
+        "paged": 9
+      }
+    }
+  },
+  "legacy": {
+    "ms": 224563,
+    "gain": 88901,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 29,
+        "errors": 0,
+        "read_chars": 123695,
+        "tokens": 1795617,
+        "peak_input": 92758,
+        "compactions": 0,
+        "post_compact_writes": 0
+      }
+    ],
+    "covered": 88901,
+    "pages": 11,
+    "landing": {
+      "count": 285,
+      "cited": 231,
+      "other": 20,
+      "missing": 34
+    },
+    "scores": {
+      "single_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "single_combined": {
+        "all": 9,
+        "raw": 6,
+        "wiki": 9,
+        "note": 0,
+        "paged": 9
+      },
+      "mixed_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "mixed_combined": {
+        "all": 9,
+        "raw": 7,
+        "wiki": 9,
+        "note": 0,
+        "paged": 9
+      }
+    }
+  },
+  "ark": {
+    "ms": 34167,
+    "gain": 36673,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 17,
+        "errors": 1,
+        "read_chars": 73433,
+        "tokens": 433415,
+        "peak_input": null,
+        "compactions": 0,
+        "post_compact_writes": 0
+      }
+    ],
+    "covered": 36673,
+    "pages": 6,
+    "landing": {
+      "count": 237,
+      "cited": 166,
+      "other": 38,
+      "missing": 33
+    },
+    "scores": {
+      "single_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "single_combined": {
+        "all": 10,
+        "raw": 6,
+        "wiki": 10,
+        "note": 0,
+        "paged": 10
+      },
+      "mixed_raw": {
+        "all": 7,
+        "raw": 7,
+        "wiki": 0,
+        "note": 0,
+        "paged": 7
+      },
+      "mixed_combined": {
+        "all": 10,
+        "raw": 6,
+        "wiki": 10,
+        "note": 0,
+        "paged": 10
+      }
+    }
+  },
+  "million": {
+    "1": {
+      "single_original": 0,
+      "single_alternate": 0,
+      "mixed_original": 4,
+      "mixed_alternate": 2
+    },
+    "2": {
+      "single_original": 1,
+      "single_alternate": 0,
+      "mixed_original": 4,
+      "mixed_alternate": 2
+    }
+  },
+  "formats": {
+    "input": 1641,
+    "ok": 1628,
+    "chars": 420499360,
+    "blocks": 288812
+  },
+  "zip-default": {
+    "ms": 168680,
+    "gain": 3713,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 14,
+        "errors": 0,
+        "read_chars": 12385,
+        "tokens": 180711,
+        "peak_input": 17214,
+        "compactions": 0,
+        "post_compact_writes": 0
+      }
+    ],
+    "entries": 5,
+    "verified_ui_chunks": 4
+  },
+  "zip-ark": {
+    "ms": 16368,
+    "gain": 1985,
+    "contexts": [
+      {
+        "role": "review",
+        "stop": "completed",
+        "calls": 8,
+        "errors": 0,
+        "read_chars": 2357,
+        "tokens": 39005,
+        "peak_input": null,
+        "compactions": 0,
+        "post_compact_writes": 0
+      }
+    ],
+    "entries": 3,
+    "verified_ui_chunks": 2
+  }
+}

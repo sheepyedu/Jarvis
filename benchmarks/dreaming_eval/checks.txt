@@ -1,0 +1,70 @@
+2026-12-29 · arm64 macOS · Python 3.12.16 · Xcode 27.3 · Codex CLI 0.180.0-alpha.5.1
+Filtered excerpts, no credentials or private paths. Tests ran across the implementation, including targeted reruns.
+
+Final ./check python
+415 passed in 13.86s
+65 passed, 3 skipped in 0.41s
+PASS connectors       14.2s
+PASS guides           0.5s
+PASS memorax-dreaming 0.6s
+PASS jarvis-remote    18.5s
+PASS mobile relay     0.7s
+
+Engine · DREAMING_TEST_CODEX=1 · real app-server with scripted test completions
+68 passed in 0.88s
+
+Release · distribution, isolation and CLI selftest
+PASS 21 bundled guides, 9 additional sources, both languages, standalone readers and illustrations
+PASS 3006 files, 20 native executables/libraries, credential and build-path checks
+PASS isolated runtime: 59 distributions, 83 dependency edges, 76 connector modules, 3 standalone workers and TLS
+{"ok": true, "tools": ["build_context", "list_knowledge", "read_knowledge", "search_raw", "read_evidence"]}
+
+Initial ./check build · selected results before missing voice fixture was restored
+PASS remote team      85.1s
+PASS remote media     89.8s
+PASS debug            38.7s
+FAIL voice            0.2s
+PASS watch            127.6s
+
+Initial ./check python swift · summary before targeted reruns
+Jarvis checks
+PASS connectors       13.6s
+PASS guides           0.4s
+PASS jarvis-remote    18.6s
+PASS feed             2.5s
+PASS messages         74.8s
+PASS native sources   75.8s
+PASS recovery         124.9s
+PASS dreaming 2.0     76.3s
+PASS organization     95.7s
+PASS filter server    16.3s
+FAIL remote team      88.0s
+PASS remote media     92.5s
+SKIP find             not selected
+SKIP todo             not selected
+SKIP tour             not selected
+SKIP debug            not selected
+FAIL voice            0.2s
+PASS watch            112.7s
+PASS iOS core         11.5s
+PASS mobile gateway   64.4s
+PASS mobile relay     0.6s
+
+Rerun · remote team · macOS/Tools/check-remote-work-team.py · exit 0
+
+First compile interrupted by editing ConnectorRuntime.swift. Repeated after Swift inputs stabilized.
+PASS atomic team + initial sections, rollback, concurrent replay and conflict
+PASS heterogeneous work, SSH, Orca membership, memory ceiling, names and authority
+PASS private board isolation, section bases, read/write, independent ack and optimistic conflicts
+PASS multi-board revocation, stale receipt fencing and unaffected peers
+
+Rerun · voice · bash macOS/Tools/check-voice.sh · exit 0
+
+Initial baseline lacked check-voice-gate.py. Restored only that offline test from f9cea62.
+PASS silence, DC, Nyquist, beep, impulse and broadband noise
+PASS packet-size independent interruption, one barge per turn and pause reset
+PASS local playback handoff, recognition withdrawal, muted and stale packets, ownership and device loss
+PASS native barge-in, muted/noisy input, RTP fencing, late transcripts and local rapid prompt
+PASS both paths survive hangup and navigation without input or output leakage
+PASS native tool dispatch -> hangup -> parallel Work -> callback -> follow-up, scope revocation
+PASS dark ready settings • Native Codex and Local Pulse controls isolated

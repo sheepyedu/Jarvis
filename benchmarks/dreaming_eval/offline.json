@@ -1,0 +1,345 @@
+{
+  "raw_only": {
+    "1100": {
+      "issue": {
+        "expanded": [
+          0,
+          2,
+          3
+        ],
+        "hit": true
+      },
+      "close": {
+        "expanded": [
+          0,
+          1,
+          3
+        ],
+        "hit": true
+      },
+      "revenue": {
+        "expanded": [
+          0,
+          1,
+          3
+        ],
+        "hit": false
+      },
+      "plan": {
+        "expanded": [
+          0,
+          2,
+          3
+        ],
+        "hit": true
+      }
+    },
+    "8000": {
+      "issue": {
+        "expanded": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hit": true
+      },
+      "close": {
+        "expanded": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hit": true
+      },
+      "revenue": {
+        "expanded": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hit": true
+      },
+      "plan": {
+        "expanded": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hit": true
+      }
+    }
+  },
+  "formats": {
+    "txt": {
+      "count": 688,
+      "probes": [
+        {
+          "file": "clip_0d4b0738.txt",
+          "bytes": 597541,
+          "chars": 597370,
+          "anchors": 1,
+          "chunks": 374,
+          "complete": true,
+          "ms": 1.86
+        },
+        {
+          "file": "clip_60d902e3.txt",
+          "bytes": 597784,
+          "chars": 597612,
+          "anchors": 1,
+          "chunks": 374,
+          "complete": true,
+          "ms": 1.67
+        },
+        {
+          "file": "clip_662c056c.txt",
+          "bytes": 597640,
+          "chars": 597456,
+          "anchors": 1,
+          "chunks": 374,
+          "complete": true,
+          "ms": 1.58
+        },
+        {
+          "file": "clip_6ece71f1.txt",
+          "bytes": 598024,
+          "chars": 597856,
+          "anchors": 1,
+          "chunks": 374,
+          "complete": true,
+          "ms": 1.6
+        },
+        {
+          "file": "clip_6fd790ab.txt",
+          "bytes": 597773,
+          "chars": 597546,
+          "anchors": 1,
+          "chunks": 374,
+          "complete": true,
+          "ms": 1.62
+        }
+      ]
+    },
+    "md": {
+      "count": 679,
+      "probes": [
+        {
+          "file": "clip_00ad8140.md",
+          "bytes": 724832,
+          "chars": 280880,
+          "anchors": 1,
+          "chunks": 176,
+          "complete": true,
+          "ms": 1.48
+        },
+        {
+          "file": "clip_00ca9cf5.md",
+          "bytes": 722511,
+          "chars": 281812,
+          "anchors": 1,
+          "chunks": 177,
+          "complete": true,
+          "ms": 1.43
+        },
+        {
+          "file": "clip_016f0a4a.md",
+          "bytes": 752154,
+          "chars": 288858,
+          "anchors": 1,
+          "chunks": 181,
+          "complete": true,
+          "ms": 1.62
+        },
+        {
+          "file": "clip_0260bcad.md",
+          "bytes": 724773,
+          "chars": 278932,
+          "anchors": 1,
+          "chunks": 175,
+          "complete": true,
+          "ms": 1.57
+        },
+        {
+          "file": "clip_043ad3ac.md",
+          "bytes": 728928,
+          "chars": 283188,
+          "anchors": 1,
+          "chunks": 177,
+          "complete": true,
+          "ms": 1.58
+        }
+      ]
+    },
+    "csv": {
+      "count": 3,
+      "probes": [
+        {
+          "file": "sheet_bbc9900c.csv",
+          "bytes": 26611,
+          "chars": 26599,
+          "anchors": 1,
+          "chunks": 17,
+          "complete": true,
+          "ms": 0.3
+        },
+        {
+          "file": "sheet_dfad36e0.csv",
+          "bytes": 26611,
+          "chars": 26599,
+          "anchors": 1,
+          "chunks": 17,
+          "complete": true,
+          "ms": 0.19
+        },
+        {
+          "file": "sheet_ffcbaf23.csv",
+          "bytes": 26611,
+          "chars": 26599,
+          "anchors": 1,
+          "chunks": 17,
+          "complete": true,
+          "ms": 0.2
+        }
+      ]
+    },
+    "xlsx": {
+      "count": 111,
+      "probes": [
+        {
+          "file": "sheet_014f78ec.xlsx",
+          "bytes": 273725,
+          "chars": 77808,
+          "anchors": 1109,
+          "chunks": 49,
+          "complete": true,
+          "ms": 135.27
+        },
+        {
+          "file": "sheet_0fce382b.xlsx",
+          "bytes": 76723,
+          "chars": 75113,
+          "anchors": 189,
+          "chunks": 47,
+          "complete": true,
+          "ms": 16.84
+        },
+        {
+          "file": "sheet_102525f2.xlsx",
+          "bytes": 21275,
+          "chars": 14011,
+          "anchors": 149,
+          "chunks": 9,
+          "complete": true,
+          "ms": 6.28
+        },
+        {
+          "file": "sheet_102fff69.xlsx",
+          "bytes": 22265,
+          "chars": 6274,
+          "anchors": 81,
+          "chunks": 4,
+          "complete": true,
+          "ms": 13.63
+        },
+        {
+          "file": "sheet_124ef80c.xlsx",
+          "bytes": 17568,
+          "chars": 3695,
+          "anchors": 48,
+          "chunks": 3,
+          "complete": true,
+          "ms": 4.04
+        }
+      ]
+    },
+    "docx": {
+      "count": 2,
+      "probes": [
+        {
+          "file": "doc_6ae5872d.docx",
+          "bytes": 1924,
+          "chars": 440,
+          "anchors": 7,
+          "chunks": 1,
+          "complete": true,
+          "ms": 0.32
+        },
+        {
+          "file": "doc_daeb8edf.docx",
+          "bytes": 1722,
+          "chars": 346,
+          "anchors": 6,
+          "chunks": 1,
+          "complete": true,
+          "ms": 0.21
+        }
+      ]
+    },
+    "pdf": {
+      "count": 158,
+      "probes": [
+        {
+          "file": "att_4e3f66e2.pdf",
+          "bytes": 122546,
+          "error": "ValueError",
+          "ms": 30.41
+        },
+        {
+          "file": "att_6241c855.pdf",
+          "bytes": 119016,
+          "error": "ValueError",
+          "ms": 0.49
+        },
+        {
+          "file": "att_d50144e6.pdf",
+          "bytes": 111938,
+          "error": "ValueError",
+          "ms": 0.51
+        },
+        {
+          "file": "doc_05396612.pdf",
+          "bytes": 673579,
+          "chars": 135227,
+          "anchors": 34,
+          "chunks": 85,
+          "complete": true,
+          "ms": 321.5
+        },
+        {
+          "file": "doc_064058cf.pdf",
+          "bytes": 450260,
+          "chars": 26908,
+          "anchors": 12,
+          "chunks": 17,
+          "complete": true,
+          "ms": 38.05
+        }
+      ]
+    }
+  },
+  "files": [
+    "clip_83e392e9.md",
+    "clip_42980653.md"
+  ],
+  "total_chars": 560354,
+  "whole": {
+    "docs": 2,
+    "gains": [
+      5300,
+      0
+    ],
+    "covered": 5300
+  },
+  "split": {
+    "docs": 10,
+    "gains": [
+      5300,
+      5300
+    ],
+    "covered": 10600
+  }
+}

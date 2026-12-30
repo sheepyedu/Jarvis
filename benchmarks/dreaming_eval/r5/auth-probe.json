@@ -1,0 +1,17 @@
+{
+  "keyring": {
+    "ok": false,
+    "error": "login_required",
+    "exit": 1
+  },
+  "file": {
+    "ok": false,
+    "error": "login_required",
+    "exit": 1
+  },
+  "native": {
+    "ok": true,
+    "error": null,
+    "exit": 0
+  }
+}
