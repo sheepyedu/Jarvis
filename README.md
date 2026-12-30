@@ -40,9 +40,11 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos &amp; inline background Agents** | Orders what matters today, tracks completion proposals, and delegates multi-step research or verification to background agents directly inside Home chat. |
 | **Daily &amp; weekly briefings** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
-## macOS 1.07 · Swift V4 branch
+## macOS 1.07 · Plan B preview
 
-In **Memory → Materials**, import local files or Feishu exports for offline preview. Use the file menu to approve analysis of one revision, or review the list before sending a batch. Home with Full Access can search the originals read during an approved pass. Removing a copy clears dependent memories locally. Rechecking another affected source requires a separate confirmation.
+[Download the macOS arm64 pre-release](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07-b) · [Verification and release notes](macOS/RELEASE-1.07-B.md)
+
+In **Memory → Materials**, import local files or Feishu exports for offline preview. Filter by name, source and format. Use the file menu to approve one revision, or review the listed versions before sending a batch. Home with Full Access can search the originals read during an approved pass. Removing a copy clears dependent memories locally. Rechecking another affected source requires a separate confirmation.
 
 The desktop uses Flow's model path and one Swift memory store. The earlier Python research host and its external sharing interface are retired. [Read the scope, recovery behavior and test results](docs/SWIFT_V4_MERGE.md). The older download links below describe previous releases.
 
