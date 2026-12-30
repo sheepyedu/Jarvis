@@ -21,7 +21,6 @@ import SwiftUI
         app.english = false
         app.homeAccess = .full
         app.chatInput.toolsEnabled = true
-        WorkHistory.shared.load(desktop)
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -129,9 +128,6 @@ import SwiftUI
         do {_=try LocalConnector.parse(path);fatalError()} catch LocalConnector.Problem.invalid {}
         precondition(ConnectorInfo.wechat.thirdParty)
         print("PASS origin independent of title and manifest, reload, 5 pinned packages, 3 native sources")
-        precondition(WorkSession.badgeUnread(["userUnread":1,"unread":0]) == 0)
-        precondition(WorkSession.badgeUnread(["userUnread":0,"unread":1]) == 0)
-        precondition(WorkSession.badgeUnread(["userUnread":3,"unread":1]) == 1)
         let planner=app.planner
         let now=Date()
         planner.executor={_,_ in #"{"answer":"已拟好","action":"schedule","prompt":"今日人工智能新闻","when":"2030-01-10 09:00","frequency":"daily","web":true}"#}
@@ -198,41 +194,7 @@ import SwiftUI
         all.selectAll(true,in:choices)
         try await render(ReviewSourcesSheet(items:choices,initial:all){ _ in },CGSize(width:676,height:524),"review-selected")
         print("PASS scheduled draft, confirmation, recurrence, missed days, once, reload")
-        let tabs=WorkTabs.shared
-        let ep=app.collaborationEndpoint(UUID())
-        let workers=["资料收集","撰写报告","复核引用","展览计划"].map { name in
-            let w=WorkSession(defaults:ep.defaults,execute:{_,_,_,_,_ in "ok"})
-            w.memoryApp=app
-            w.update(agent:.codex,directory:workspace)
-            w.lines=[WorkLine(mine:true,text:name)]
-            return w
-        }
-        tabs.other=workers
-        let a=workers[0],b=workers[1],c=workers[2],d=workers[3]
-        tabs.separate(b,near:a,side:.trailing)
-        tabs.separate(c,near:b,side:.trailing)
-        tabs.separate(d,near:a,side:.trailing)
-        precondition(tabs.panes.map(\.tab)==[a.tab,b.tab,c.tab])
-        func splitView(_ view:NSView)->NSSplitView? {
-            if let split=view as? NSSplitView,split.arrangedSubviews.count==3 {return split}
-            for child in view.subviews {if let found=splitView(child) {return found}}
-            return nil
-        }
-        if let split=splitView(window.contentView!) {
-            let before=split.arrangedSubviews[0].frame.width
-            split.setPosition(before+35,ofDividerAt:0)
-            split.layoutSubtreeIfNeeded()
-            precondition(abs(split.arrangedSubviews[0].frame.width-before)>10)
-            print("PASS native NSSplitView resizes with the first divider")
-        }
-        tabs.separate(a,near:c,side:.bottom)
-        precondition(tabs.split.vertical && tabs.panes.map(\.tab)==[b.tab,c.tab,a.tab])
-        tabs.removePane(a)
-        tabs.removePane(b)
-        precondition(tabs.current===c && tabs.panes.count==1)
-        let group=WorkPeerGroup(name:"展览协作")
-        a.peerGroup=group;b.peerGroup=group;c.peerGroup=group
         try await render(ExtraSourcePanel(source:ExtraSource.downloads[0]),CGSize(width:760,height:720),"source")
-        print("PASS badge, split orientation, pane size controls and survivor, grouped panel snapshots")
+        print("PASS extra source panel snapshot")
     }
 }

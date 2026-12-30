@@ -147,7 +147,7 @@ enum ReleasePublisher {
             let directories: Set<String> = [
                 "Contents", "Contents/MacOS", "Contents/_CodeSignature", "Contents/Resources",
                 "Contents/Resources/Guides", "Contents/Resources/JarvisID",
-                "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages", "Contents/Resources/Terminal",
+                "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages",
                 "Contents/Resources/en.lproj", "Contents/Resources/zh-Hans.lproj",
             ]
             var total = 0
@@ -182,12 +182,9 @@ enum ReleasePublisher {
                     original = resources.deletingLastPathComponent().deletingLastPathComponent()
                         .appendingPathComponent("connectors/jarvis_connectors/wechat_local.py")
                 } else if relative == "Contents/Resources/Jarvis.icns"
-                    || relative == "Contents/Resources/JarvisID/runtime.py"
-                    || relative == "Contents/Resources/JarvisID/worker.py"
                     || relative == "Contents/Resources/JarvisID/connector_sources.py"
                     || relative.wholeMatch(of: #/Contents\/Resources\/SourceGuides\/[a-z0-9-]+\/(?:en|zh-Hans)-human\.md/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/GuideImages\/[a-z0-9-]+\/(?:[a-z0-9-]+\.png|(?:en|zh-Hans)\.svg)/#) != nil
-                    || relative.wholeMatch(of: #/Contents\/Resources\/Terminal\/(?:index\.html|terminal\.js|xterm\.(?:css|js)|addon-(?:fit|search|unicode11|web-links)\.js|(?:xterm|fit|search|unicode11|web-links)-LICENSE\.txt)/#) != nil
                     || relative == "Contents/Resources/UpdatePublicKey.txt"
                     || relative == "Contents/Resources/Zstandard-License.txt"
                     || relative == "Contents/Resources/Orca-LICENSE.txt"

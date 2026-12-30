@@ -197,7 +197,7 @@ private final class VoicePipe: @unchecked Sendable {
     private var access: HomeAccess = .selected
     private var client: HomeChat?
     private var host: ChatHost?
-    private var team: WorkSession?
+    private var plan: AgentChain?
     private var channel: AssistantChannel?
     private var service, startup, brain, watch, filler, settle: Task<Void, Never>?
     private var guards = Set<AnyCancellable>()
@@ -232,6 +232,7 @@ private final class VoicePipe: @unchecked Sendable {
     private(set) var finishingInChat = false
     private var detachedTimeout: Task<Void, Never>?
     private var inFlightTools = Set<String>()
+    let agentCallbacks = VoiceAgentCallbacks()
 
     // Only the outgoing request receives this suffix. History keeps the user's words.
     nonisolated static func localUtterance(_ input: String, english: Bool) -> String {
@@ -251,7 +252,7 @@ private final class VoicePipe: @unchecked Sendable {
         return copy
     }
 
-    // The realtime speech relay is not a Work agent. Both voice paths should choose
+    // The realtime speech relay runs inside Home. Both voice paths should choose
     // the least expensive tool that can actually answer a question in this scope.
     nonisolated static func voicePolicy(_ access: HomeAccess) -> String {
         let common = """
@@ -267,11 +268,17 @@ private final class VoicePipe: @unchecked Sendable {
 
         Use built-in web search yourself for current news, quick research and facts. Use direct memory_search,
         memory_get, desktop_search or other supplied tools for lookups, simple edits and reminders.
+        Handle ordinary searches, summaries and simple tasks directly. Reserve agent_spawn for genuinely
+        complex, multi-step or parallel tasks. If a requested capability is missing, explain it instead of
+        spawning an agent to circumvent it. For an existing background agent use agent_status; do not respawn
+        it just because the user checks progress or stops speaking. Always pass a stable request_id.
+        After spawning acknowledge once and let Jarvis return the results to this conversation automatically.
         """
         }
     }
 
     init() {
+        agentCallbacks.onChange = { [weak self] in self?.objectWillChange.send() }
         #if !JARVIS_MEMORY_TEST && !JARVIS_VOICE_CHECKS
         // The controller is created with the Home store. Defer launches until after
         // the first render and never open the microphone or a Codex thread on standby.
@@ -299,6 +306,7 @@ private final class VoicePipe: @unchecked Sendable {
                 self?.terminating = true
                 self?.discardStandby()
                 self?.cancel()
+                self?.agentCallbacks.cancelAll()
             }.store(in: &lifetime)
         #endif
     }
@@ -528,10 +536,12 @@ private final class VoicePipe: @unchecked Sendable {
 
     private func observeScope(_ app: JarvisStore) {
         // Published values fire before didSet. Invalidate immediately, before another capture or tool.
-        app.$homeAccess.removeDuplicates().dropFirst().sink { [weak self] _ in
+        app.$homeAccess.removeDuplicates().dropFirst().sink { [weak self] next in
+            if next != .full { self?.agentCallbacks.cancelAll() }
             self?.cancel()
         }.store(in: &guards)
         app.chatInput.$toolsEnabled.dropFirst().sink { [weak self] enabled in
+            if !enabled { self?.agentCallbacks.cancelAll() }
             if !enabled && self?.access != .selected { self?.cancel() }
         }.store(in: &guards)
         settings.$inputDeviceUID.combineLatest(settings.$outputDeviceUID).dropFirst()
@@ -803,7 +813,7 @@ private final class VoicePipe: @unchecked Sendable {
                 if stream == nil && drained { phase = .listening }
             }
             // Native "speech" is only a short energy peak. It is not a request to
-            // interrupt the backing model, abort an RPC, or cancel dispatched Work.
+            // interrupt the backing model, abort an RPC, or cancel running background agents.
         case "barge":
             guard activeEngine == .codex, !muted else { return }
             hushNative(fromBridge: true)
@@ -957,8 +967,10 @@ private final class VoicePipe: @unchecked Sendable {
                 do { try channel.open() } catch { return }
                 self.channel = channel
                 let token = turn
+                let chain = AgentChain(chat: id, question: row.id, app: app)
+                plan = chain
                 service = Task { [weak self] in
-                    await channel.serve(app: app, memories: library) { [weak self] in
+                    await channel.serve(app: app, memories: library, chain: chain) { [weak self] in
                         self?.turn == token && self?.authorized == true && app.isChatPending(id)
                     }
                 }
@@ -1090,7 +1102,12 @@ private final class VoicePipe: @unchecked Sendable {
                 #endif
             } catch {
                 guard !Task.isCancelled, let self, turn == token else { return }
-                fail(app.t("本轮语音回答失败，请检查首页模型。", "The selected Home model could not answer."))
+                if plan?.hasAgents == true {
+                    liveAssistantText = app.t("已启动后台智能体，完成后会在这里回复。", "Background agent started; results will appear here.")
+                    endTurn(interrupted: false)
+                } else {
+                    fail(app.t("本轮语音回答失败，请检查首页模型。", "The selected Home model could not answer."))
+                }
             }
         }
     }
@@ -1142,7 +1159,7 @@ private final class VoicePipe: @unchecked Sendable {
         nativeCut = true
         speakingDone = true
         settle?.cancel()
-        // No turn/interrupt, tool rejection, or Work cancellation on acoustic evidence.
+        // No turn/interrupt, tool rejection, or background agent cancellation on acoustic evidence.
         maybeFinish()
     }
 
@@ -1167,7 +1184,7 @@ private final class VoicePipe: @unchecked Sendable {
                     if !nativeTaskRunning && !(done && Self.isStopCommand(utterance)) {
                         let partial = liveUserTranscript
                         if !transcriptDone && params["mediaTurnId"] == nil { interruptedPartial = liveAssistantText }
-                        endTurn(interrupted: !transcriptDone && (nativeCut || !speakingDone))
+                        endTurn(interrupted: !transcriptDone && (nativeCut || !speakingDone) && plan?.hasAgents != true)
                         nativeHeard = true
                         liveUserTranscript = partial
                     }
@@ -1185,7 +1202,7 @@ private final class VoicePipe: @unchecked Sendable {
                     }
                     if questionID != nil, stream != nil, nativeTaskRunning {
                         // Realtime already received the follow-up. Keep the original
-                        // question and its Work tickets intact until its turn settles.
+                        // question and its background agent tickets intact until its turn settles.
                         if let i = app.desk.chats.firstIndex(where: { $0.id == activeChatID }) {
                             var entry = makeVoiceEntry(user: true, text: part)
                             entry.guidance = true
@@ -1314,16 +1331,6 @@ private final class VoicePipe: @unchecked Sendable {
                 complete(ok ? "Saved in Jarvis \(job.id)" : "Not saved. Do not retry.", ok)
                 return true
             }))
-        } else if name == "jarvis_team" {
-            guard let team = client?.team, let action = args["action"] as? String else {
-                complete("Unavailable", false)
-                return
-            }
-            Task {
-                let result = await team(action, args["target"] as? String ?? "",
-                                        args["message"] as? String ?? "", args["request"] as? String ?? "")
-                complete(result, result != "expired")
-            }
         } else {
             Task {
                 let result = await Task.detached(priority: .userInitiated) { host.invoke(name, args) }.value
@@ -1350,7 +1357,7 @@ private final class VoicePipe: @unchecked Sendable {
         // corresponding RTP packet. A missing audio tail must not lock the chat.
         if !speakingDone {
             guard active, activeEngine == .codex, awaitingHandoff || transcriptDone,
-                  !stream.snapshot.text.isEmpty || !liveAssistantText.isEmpty else { return }
+                  !stream.snapshot.text.isEmpty || !liveAssistantText.isEmpty || plan?.hasAgents == true else { return }
             settle?.cancel()
             let token = turn
             settle = Task { [weak self] in
@@ -1394,7 +1401,7 @@ private final class VoicePipe: @unchecked Sendable {
         }
     }
 
-    private func endTurn(interrupted: Bool) {
+    private func endTurn(interrupted: Bool, cancelAgents: Bool = false) {
         interruptedLocalPlayback = false
         let current = stream
         stream = nil
@@ -1419,10 +1426,19 @@ private final class VoicePipe: @unchecked Sendable {
                 var row = makeVoiceEntry(user: false, text: answer, activity: activity, interrupted: interrupted)
                 row.team = reply?.team
                 row.scheduleReceipts = reply?.schedules ?? (receipts.isEmpty ? nil : receipts)
+                if let tickets = plan?.takeUnattachedReceipts(), !tickets.isEmpty { row.agentReceipts = tickets }
                 if let tools = reply?.tools, !tools.isEmpty { row.tools = tools }
                 append(row, chat: i, app: app)
             }
         }
+        if !cancelAgents, let plan, plan.hasAgents, let app = store, let client, let library {
+            // The spoken acknowledgement can precede the background agent's final result by
+            // minutes. Transfer ownership before releasing this voice turn.
+            agentCallbacks.take(plan, client: client, app: app, library: library)
+        } else {
+            plan?.abandon()
+        }
+        plan = nil
         inFlightTools.removeAll()
         activeDriver = nil
         receipts.removeAll()
@@ -1448,10 +1464,13 @@ private final class VoicePipe: @unchecked Sendable {
             let id = activeChatID
             let app = store
             let completed = session
+            let awaitingAgents = id.map { agentCallbacks.hasPending(for: $0) } ?? false
             releaseSession()
             if !interrupted, let id, let app {
-                DreamNotifications.shared.completed(.home(id), turn: completed)
-                if app.chatID == id && !app.upNext.isEmpty { app.drainHome(id) }
+                if !awaitingAgents {
+                    DreamNotifications.shared.completed(.home(id), turn: completed)
+                    if app.chatID == id && !app.upNext.isEmpty { app.drainHome(id) }
+                }
             }
             return
         }
@@ -1521,7 +1540,7 @@ private final class VoicePipe: @unchecked Sendable {
         guard active || finishingInChat else { return }
         finishingInChat = false
         endMedia()
-        endTurn(interrupted: true)
+        endTurn(interrupted: true, cancelAgents: true)
         releaseSession()
     }
 
@@ -1563,9 +1582,7 @@ private final class VoicePipe: @unchecked Sendable {
         pipe?.stop(preparing: isPreparing)
         pipe = nil
         isPreparing = false
-        team?.endHomeTurn(session)
         session = UUID()
-        team = nil
         host = nil
         client = nil
         expired.removeAll()
@@ -1584,10 +1601,10 @@ private final class VoicePipe: @unchecked Sendable {
     private func fail(_ message: String) {
         let app = store
         let wasDetached = finishingInChat
-        // Transport failures must not cancel Work that has already been accepted.
+        // Transport failures must not cancel background agents that have already been accepted.
         finishingInChat = false
         endMedia()
-        endTurn(interrupted: reply == nil)
+        endTurn(interrupted: reply == nil && plan?.hasAgents != true)
         releaseSession()
         if wasDetached { app?.flash(message); return }
         phase = .error(message)
@@ -1633,7 +1650,7 @@ private final class VoicePipe: @unchecked Sendable {
         active = true
         activeChatID = ensureChat(app)
         observeScope(app)
-        var home = HomeChat(access: access, sources: [], directory: app.home)
+        var home = HomeChat(access: access, sources: [], directory: app.chatInput.folder ?? app.projectRoot)
         #if JARVIS_MEMORY_TEST
         home.fixture = app.home.deletingLastPathComponent()
         #endif
@@ -1698,5 +1715,209 @@ private final class VoicePipe: @unchecked Sendable {
             remaining = max(0, units / 4)
         }
         return history.reversed()
+    }
+}
+
+/// The short spoken acknowledgement does not own a potentially long background
+/// agent run. Keep only the originating request and restricted callback channel.
+@MainActor final class VoiceAgentCallbacks {
+    private struct Pending {
+        let order: Int
+        let chain: AgentChain
+        let task: Task<Void, Never>
+    }
+    var onChange: (() -> Void)?
+    private var pending: [UUID: Pending] = [:]
+    private var nextOrder = 0
+
+    func owns(_ chain: AgentChain) -> Bool { pending[chain.id]?.chain === chain }
+    func owns(parent: UUID) -> Bool { pending[parent] != nil }
+    var hasPending: Bool { !pending.isEmpty }
+
+    func hasPending(for chat: UUID) -> Bool {
+        pending.values.contains { $0.chain.chat == chat }
+    }
+
+    func displayTicketIDs(for chat: UUID) -> [UUID] {
+        var seen = Set<UUID>()
+        var ids = [UUID]()
+        for job in pending.values.sorted(by: { $0.order < $1.order }) where job.chain.chat == chat {
+            for ticket in job.chain.unattachedTicketIDs where seen.insert(ticket).inserted {
+                ids.append(ticket)
+            }
+        }
+        return ids
+    }
+
+    func cancel(chat: UUID) {
+        var changed = false
+        for job in Array(pending.values) where job.chain.chat == chat {
+            pending.removeValue(forKey: job.chain.id)
+            job.chain.onUpdate = nil
+            job.task.cancel()
+            job.chain.abandon()
+            changed = true
+        }
+        if changed { onChange?() }
+    }
+
+    func cancelAll() {
+        guard !pending.isEmpty else { return }
+        for job in Array(pending.values) {
+            pending.removeValue(forKey: job.chain.id)
+            job.chain.onUpdate = nil
+            job.task.cancel()
+            job.chain.abandon()
+        }
+        onChange?()
+    }
+
+    func take(_ plan: AgentChain, client: HomeChat, app: JarvisStore, library: MemoryStore) {
+        guard !owns(plan) else { return }
+        guard client.access == .full, app.effectiveHomeAccess == .full,
+            let thread = app.desk.chats.first(where: { $0.id == plan.chat }),
+            let question = thread.entries.first(where: { $0.user && $0.id == plan.question })
+        else {
+            plan.abandon()
+            return
+        }
+        let questionText = question.text
+        var callback = client
+        callback.files = nil
+        callback.recentContext = ""
+        callback.scheduleSave = nil
+        callback.onDriver = nil
+        plan.onUpdate = { [weak self] in self?.onChange?() }
+        let job = Task { @MainActor [weak self, weak app, weak library] in
+            var completedCleanly = false
+            defer {
+                plan.onUpdate = nil
+                let removed = self?.pending.removeValue(forKey: plan.id) != nil
+                plan.abandon()
+                if removed { self?.onChange?() }
+                if completedCleanly, !Task.isCancelled, let app, !app.storageProblem {
+                    DreamNotifications.shared.completed(.home(plan.chat), turn: plan.id)
+                    if app.pending == nil, app.chatID == plan.chat, !app.upNext.isEmpty,
+                        !(self?.hasPending(for: plan.chat) ?? false)
+                    {
+                        app.drainHome(plan.chat)
+                    }
+                }
+            }
+            do {
+                while plan.hasAgents {
+                    guard let feedback = try await plan.collect() else {
+                        let leftover = plan.takeUnattachedReceipts()
+                        if !leftover.isEmpty, let app,
+                            let i = app.desk.chats.firstIndex(where: { $0.id == plan.chat }),
+                            let j = app.desk.chats[i].entries.lastIndex(where: { !$0.user })
+                        {
+                            var merged = app.desk.chats[i].entries[j].agentReceipts ?? []
+                            for ticket in leftover where !merged.contains(ticket) { merged.append(ticket) }
+                            app.desk.chats[i].entries[j].agentReceipts = merged
+                            self?.onChange?()
+                        }
+                        break
+                    }
+                    try Task.checkCancellation()
+                    var waited = 0
+                    while let app, app.isChatPending(plan.chat), plan.accepts(app), !Task.isCancelled, waited < 2400 {
+                        try await Task.sleep(for: .milliseconds(250))
+                        waited += 1
+                    }
+                    try Task.checkCancellation()
+                    guard let app, let library, plan.accepts(app),
+                        let latestThread = app.desk.chats.first(where: { $0.id == plan.chat })
+                    else { return }
+                    let latestHistory = latestThread.entries.filter { $0.id != plan.question }
+                    let reply: HomeChat.Reply
+                    if plan.denyContinuation {
+                        reply = .init(
+                            text: app.t(
+                                "后台智能体未获得授权或服务未接受请求，已停止后续执行。",
+                                "Background agent was not authorized or declined the request. Stopped further runs."
+                            ),
+                            tools: []
+                        )
+                    } else {
+                        callback.channelID = UUID()
+                        callback.agentFeedback = feedback
+                        callback.agentRound = plan.round - 1
+                        callback.agentClosed = plan.cancelled || plan.round > AgentChain.maxRounds
+                        let prompt = try callback.prompt(
+                            question: questionText, history: latestHistory,
+                            attachments: [], english: callback.languageEnglish)
+                        reply = try await Self.answer(callback, prompt, plan, app, library)
+                    }
+                    try Task.checkCancellation()
+                    var waitAppend = 0
+                    while app.isChatPending(plan.chat), plan.accepts(app), !Task.isCancelled, waitAppend < 480 {
+                        try await Task.sleep(for: .milliseconds(250))
+                        waitAppend += 1
+                    }
+                    try Task.checkCancellation()
+                    guard plan.accepts(app), let i = app.desk.chats.firstIndex(where: { $0.id == plan.chat }) else { return }
+                    let delivered = plan.takeUnattachedReceipts()
+                    var row = Entry(
+                        user: false, text: reply.text, scope: HomeAccess.full.rawValue, tools: reply.tools,
+                        provider: callback.provider.rawValue, model: callback.settings?.model,
+                        activity: reply.activity, team: reply.team
+                    )
+                    row.agentReceipts = delivered.isEmpty ? nil : delivered
+                    row.voice = true
+                    app.desk.chats[i].entries.append(row)
+                    self?.onChange?()
+                }
+                completedCleanly = !plan.cancelled
+            } catch {
+                // Never replay an agent because its summary failed.
+                guard !Task.isCancelled, let app, plan.accepts(app),
+                    let i = app.desk.chats.firstIndex(where: { $0.id == plan.chat })
+                else { return }
+                var row = Entry(
+                    user: false,
+                    text: app.t(
+                        "未能汇总后台智能体的执行结果，请查看智能体详情。",
+                        "Could not summarize the background agent results. Check the agent details."
+                    ),
+                    scope: HomeAccess.full.rawValue
+                )
+                let delivered = plan.takeAllUnattachedReceipts()
+                if !delivered.isEmpty { row.agentReceipts = delivered }
+                row.voice = true
+                app.desk.chats[i].entries.append(row)
+                self?.onChange?()
+            }
+        }
+        nextOrder += 1
+        pending[plan.id] = Pending(order: nextOrder, chain: plan, task: job)
+        onChange?()
+    }
+
+    private static func answer(
+        _ client: HomeChat, _ prompt: String, _ plan: AgentChain,
+        _ app: JarvisStore, _ library: MemoryStore
+    ) async throws -> HomeChat.Reply {
+        guard let id = client.channelID else { throw WorkIssue.authorization }
+        let channel = AssistantChannel(root: app.home.deletingLastPathComponent(), id: id)
+        try channel.open()
+        let service = Task { @MainActor in
+            await channel.serve(app: app, memories: library, chain: plan) { plan.accepts(app) }
+        }
+        defer {
+            service.cancel()
+            channel.close()
+        }
+        let stream = ChatStream()
+        do {
+            var answer = try await client.run(prompt, stream: stream) { _ in }
+            answer.activity = stream.finish()
+            return answer
+        } catch WorkIssue.noAnswer where plan.hasUnobservedAgents {
+            return .init(
+                text: app.t("已启动后续后台智能体。", "Started the follow-up background agent."),
+                tools: [HomeTool.agentSpawn.rawValue]
+            )
+        }
     }
 }

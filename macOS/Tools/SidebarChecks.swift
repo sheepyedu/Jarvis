@@ -9,7 +9,7 @@ import Foundation
     for rich in ["\u{60}\u{60}\u{60}swift\nprint(1)", "| A | B |", "# Heading", "[link](url)", "    code"] {
         precondition(!Entry(user: false, text: rich).foldableReply)
     }
-    precondition(!Entry(user: false, text: "receipt", workReceipts: [UUID()]).foldableReply)
+    precondition(!Entry(user: false, text: "receipt", agentReceipts: [UUID()]).foldableReply)
     print("PASS remember draft and completed plain reply eligibility")
 
     let suite = "local.jarvis.sidebar.check." + UUID().uuidString
@@ -91,19 +91,19 @@ import Foundation
     precondition(reopened.unsentChats.count == 1 && reopened.draft.isEmpty)
     reopened.resumeUnsentChat(reopened.unsentChats[0].id)
     precondition(reopened.draft == "draft inside folder" && reopened.draftFolderID == second)
-    func filedChats() -> [RecentConversation] {
-        reopened.sidebarConversations.page(chats: reopened.desk.chats,
-            archived: false, folders: reopened.desk.chatFolders ?? []).filed[second] ?? []
+    func filedChatIDs() -> [UUID] {
+        (reopened.sidebarConversations.page(chats: reopened.desk.chats,
+            archived: false, folders: reopened.desk.chatFolders ?? []).filed[second] ?? []).map(\.id)
     }
     let other = ChatLog(entries: [Entry(user: true, text: "newer")])
     reopened.desk.chats.append(other)
     reopened.fileChat(.home(other.id), in: second)
     reopened.togglePin(chat.id)
-    precondition(filedChats().first?.id == chat.id)
+    precondition(filedChatIDs().first == chat.id)
     reopened.archiveChat(chat.id, true)
-    precondition(filedChats().count == 1 && filedChats().first?.id == other.id)
+    precondition(filedChatIDs() == [other.id])
     reopened.archiveChat(chat.id, false)
-    precondition(filedChats().count == 2)
+    precondition(filedChatIDs().count == 2)
     reopened.deleteChatFolder(second)
     precondition(reopened.draftFolderID == nil && reopened.desk.chats.contains { $0.id == chat.id })
     precondition(reopened.desk.chatFolders?.first?.members == [.work(chat.id)])

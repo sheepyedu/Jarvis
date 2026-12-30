@@ -161,7 +161,7 @@ import SwiftUI
         return super.draggingUpdated(sender)
     }
 }
-extension WorkSession {
+extension HomeComposer {
     func pasteImage(_ data: Data) {
         guard files.count < 32, data.count < 24 * 1024 * 1024, !data.isEmpty else {
             error = JarvisLanguage.text("图片或附件数量超限", "Attachment limit")
@@ -181,14 +181,6 @@ extension WorkSession {
             attach([url])
         } catch { self.error = JarvisLanguage.text("无法读取剪贴板图片", "Clipboard image unavailable") }
     }
-    func chooseFiles(_ folder: Bool) {
-        let panel = NSOpenPanel()
-        panel.directoryURL = self.folder
-        panel.canChooseFiles = !folder
-        panel.canChooseDirectories = folder
-        panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK { intake(panel.urls) }
-    }
 }
 
 private enum ParkedEditorKey: EnvironmentKey { static let defaultValue = false }
@@ -204,9 +196,8 @@ private struct WorkEditorField: NSViewRepresentable {
     @Binding var focus: Bool
     @Binding var height: CGFloat
     @Binding var selection: NSRange
-    let work: WorkSession
+    let work: HomeComposer
     let submit: () -> Void
-    let cli: Bool
     let alternate: () -> Void
     let picker: (UInt16) -> Bool
     let focusRequest: Int
@@ -264,7 +255,7 @@ private struct WorkEditorField: NSViewRepresentable {
         v.drawsBackground = false
         v.textColor = .labelColor
         v.insertionPointColor = .labelColor
-        v.font = cli ? .monospacedSystemFont(ofSize: 14, weight: .regular) : .systemFont(ofSize: 15)
+        v.font = .systemFont(ofSize: 15)
         v.isVerticallyResizable = true
         v.isHorizontallyResizable = false
         v.autoresizingMask = [.width]
@@ -288,7 +279,7 @@ private struct WorkEditorField: NSViewRepresentable {
         v.accept = { [weak coordinator] in coordinator?.editor.work.intake($0) }
         v.bitmap = { [weak coordinator] in coordinator?.editor.work.loadImage($0) }
         v.registerForDraggedTypes(ChatTransfer.pasteTypes + [.string])
-        v.setAccessibilityLabel(work.homeEditor ? "Jarvis" : "Work")
+        v.setAccessibilityLabel("Jarvis")
         scroll.documentView = v
         return scroll
     }
@@ -338,7 +329,7 @@ private struct WorkEditorField: NSViewRepresentable {
 }
 
 struct WorkEditor: View {
-    @ObservedObject var work: WorkSession
+    @ObservedObject var work: HomeComposer
     @Binding var text: String
     @Binding var focused: Bool
     let en: Bool
@@ -351,11 +342,9 @@ struct WorkEditor: View {
     @State private var matches: [URL] = []
     @State private var category = 0
     @State private var hover: Int?
-    @State private var recalled = -1
-    @State private var heldDraft = ""
     let prompt: String?
     init(
-        work: WorkSession, text: Binding<String>, focused: Binding<Bool>, en: Bool, submit: @escaping () -> Void,
+        work: HomeComposer, text: Binding<String>, focused: Binding<Bool>, en: Bool, submit: @escaping () -> Void,
         alternate: @escaping () -> Void, prompt: String? = nil
     ) {
         self.work = work
@@ -379,7 +368,7 @@ struct WorkEditor: View {
         guard word.hasPrefix("/") || word.hasPrefix("$") else { return [] }
         let q = String(word.dropFirst())
         let local = [
-            "memory", "search", "todo", "todos", "recap", "dream", "work", "connectors", "settings", "agents", "board", "orca",
+            "memory", "search", "todo", "todos", "recap", "dream", "connectors", "settings",
         ]
         let all: [ChatCommand]
         if word.hasPrefix("$") || category == 2 {
@@ -422,7 +411,7 @@ struct WorkEditor: View {
     }
     private var visibleRows: Int {
         let height = NSApp.keyWindow?.contentView?.bounds.height ?? 680
-        let budget = work.homeEditor ? height * 0.63 - 153 : height - 315
+        let budget = height * 0.63 - 153
         let rows = Int((budget - (work.files.isEmpty ? 0 : 61)) / 48)
         return min(max(commands.count, 1), max(2, min(5, rows)))
     }
@@ -463,7 +452,6 @@ struct WorkEditor: View {
                                     }
                                     Spacer()
                                     if item.skill { Text(en ? "Skill" : "技能").font(.caption).foregroundStyle(.secondary) }
-                                    if item.icon == "terminal.fill" { Text(en ? "Terminal" : "终端").font(.caption).foregroundStyle(.secondary) }
                                     if index == choice {
                                         Image(systemName: "return").foregroundStyle(.secondary).font(.caption)
                                     }
@@ -493,15 +481,6 @@ struct WorkEditor: View {
     }
 
     private func keyboard(_ key: UInt16) -> Bool {
-        if word.isEmpty || dismissed, work.files.isEmpty, [125, 126].contains(key), text.isEmpty || recalled >= 0 {
-            let history = work.lines.reversed().filter { $0.mine && $0.peer == nil }.map(\.text)
-            guard !history.isEmpty else { return false }
-            if recalled < 0 { heldDraft = text }
-            recalled = max(-1, min(history.count - 1, recalled + (key == 126 ? 1 : -1)))
-            text = recalled < 0 ? heldDraft : history[recalled]
-            caret = NSRange(location: text.utf16.count, length: 0)
-            return true
-        }
         guard !dismissed, !word.isEmpty else { return false }
         if key == 53 {
             dismissed = true
@@ -562,7 +541,7 @@ struct WorkEditor: View {
             ZStack(alignment: .topLeading) {
                 WorkEditorField(
                     text: $text, focus: $focused, height: $height, selection: $caret, work: work, submit: submit,
-                    cli: work.cli, alternate: alternate, picker: keyboard, focusRequest: work.focusRequest,
+                    alternate: alternate, picker: keyboard, focusRequest: work.focusRequest,
                     hint: prompt ?? (en ? "Message, @ files, / commands" : "随心输入，@ 引用文件，/ 使用命令")
                 )
                 .frame(height: height)
@@ -573,7 +552,6 @@ struct WorkEditor: View {
                 menu.fixedSize(horizontal: false, vertical: true).offset(y: -CGFloat(visibleRows) * 48 - 71)
             }
         }.zIndex(2)
-        .onChange(of: text) { _, value in if value.isEmpty { recalled = -1 } }
         .task(id: (work.folder?.path ?? "") + "|" + word) {
             matches = []
             category = 0

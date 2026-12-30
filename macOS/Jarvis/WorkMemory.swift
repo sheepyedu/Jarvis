@@ -1,14 +1,13 @@
 import Foundation
-import SwiftUI
 
-/// Saved with a conversation. A grant is minted separately for each turn.
+/// Saved with a conversation or background agent. A grant is minted separately for each run.
 struct WorkMemoryScope: Codable, Hashable, Sendable {
     enum Mode: String, CaseIterable, Codable, Sendable {
         case work, combined, selected, off
         func title(_ en: Bool) -> String {
             switch self {
-            case .work: return en ? "Work" : "工作"
-            case .combined: return en ? "Work & life" : "工作与生活"
+            case .work: return en ? "Work memories" : "工作记忆"
+            case .combined: return en ? "All non-private" : "工作与生活（非私密）"
             case .selected: return en ? "Selected connectors" : "指定连接器"
             case .off: return en ? "Off" : "不使用记忆"
             }
@@ -112,15 +111,16 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         issuedSources = scope.mode == .selected ? scope.sources.intersection(allowed) : allowed
         selection = WorkSourceScope.snapshot(issuedSources, root: app.home.deletingLastPathComponent())
         let settings = selection.map { $0.key + "=" + $0.value.signature }.sorted()
-        sourceKey = WorkLaunch.digest(
-            [scope.signature, WorkLaunch.profileID(app.home), app.homeAccess.rawValue] + settings)
+        sourceKey = StableDigest.hash(
+            [scope.signature, StableDigest.profileID(app.home), app.effectiveHomeAccess.rawValue] + settings)
     }
     func search(
         _ target: String, _ query: String, _ offset: String,
         owner: UUID, turn: UUID
     ) async -> String {
         let denied = "Memory access unavailable in this grant"
-        guard let app, app.homeAccess != .selected, !app.storageProblem, owner == self.owner, turn == self.turn,
+        guard let app, app.effectiveHomeAccess != .selected, !app.storageProblem,
+            owner == self.owner, turn == self.turn,
             expiry > .now, scope.mode != .off, query.utf8.count <= 512,
             let skip = Int(offset.isEmpty ? "0" : offset), (0...100000).contains(skip)
         else { return denied }
@@ -130,7 +130,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         if scope.mode == .selected {
             let candidates = scope.sources.intersection(allowed)
             if target.isEmpty { return "Allowed sources: " + candidates.sorted().joined(separator: ", ") }
-            guard candidates.contains(target), app.homeAccess == .full, !query.isEmpty else { return denied }
+            guard candidates.contains(target), app.effectiveHomeAccess == .full, !query.isEmpty else { return denied }
             let root = app.home.deletingLastPathComponent()
             let text = await Task.detached {
                 let tool = MemoryTools(root: root, includePrivate: target == "wechat", sources: [target])
@@ -142,7 +142,8 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
                 ])
                 return Self.encode(data)
             }.value
-            guard validSelection(app), expiry > .now, app.homeAccess == .full, !app.storageProblem, !Task.isCancelled
+            guard validSelection(app), expiry > .now, app.effectiveHomeAccess == .full,
+                !app.storageProblem, !Task.isCancelled
             else { return denied }
             return text
         }
@@ -179,120 +180,173 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
     }
 }
 
-struct WorkMemoryMenu: View {
-    @ObservedObject var work: WorkSession
-    @ObservedObject private var hub = ConnectorHub.shared
-    let en: Bool
-    let compact: Bool
-    @State private var details = false
-    @State private var choices = [String: WorkSourceScope]()
-    var body: some View {
-        let scope = work.memoryScope
-        Menu {
-            ForEach(WorkMemoryScope.Mode.allCases, id: \.self) { mode in
-                if mode == .selected {
-                    Menu {
-                        let enabled = hub.items.filter(\.dreamEnabled)
-                        if enabled.isEmpty { Text(en ? "No authorized connectors" : "暂无已授权连接器") }
-                        ForEach(enabled) { source in
-                            Toggle(
-                                choices[source.id]?.menuTitle(source, en: en)
-                                    ?? (source.title(en) + " · " + source.scope(en)),
-                                isOn: Binding(
-                                    get: { scope.sources.contains(source.id) },
-                                    set: { checked in
-                                        var next = scope.sources
-                                        if checked { next.insert(source.id) } else { next.remove(source.id) }
-                                        work.changeMemory(.init(mode: next.isEmpty ? .off : .selected, sources: next))
-                                    }))
-                        }
-                        Divider()
-                        Text(en ? "Uses each connector’s configured scope" : "仅读取连接器设置中已选范围")
-                    } label: {
-                        Label(mode.title(en), systemImage: scope.mode == mode ? "checkmark" : mode.symbol)
-                    }
-                } else {
-                    Button {
-                        work.changeMemory(.init(mode: mode))
-                    } label: {
-                        Label(mode.title(en), systemImage: scope.mode == mode ? "checkmark" : mode.symbol)
-                    }
-                }
-            }
-            Divider()
-            Button { details=true } label: {
-                Label(en ? "How work memory works" : "工作记忆说明",systemImage:"info.circle")
-            }.accessibilityIdentifier("work.memory.details")
-            Text(en ? "Read only · this conversation" : "仅当前会话 · 只读")
-            Text(en ? "Changing scope clears model context" : "切换范围后不再回填原对话")
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "brain")
-                if !compact {
-                    Text(
-                        (en ? "Memory · " : "记忆 · ")
-                            + (scope.mode == .selected
-                                ? (en ? "Sources " : "来源 ") + String(scope.sources.count) : scope.mode.title(en))
-                    )
-                    .lineLimit(1)
-                }
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }.foregroundStyle(scope.mode == .off ? Color.secondary : Color.accentColor)
-        }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .task(
-            id: hub.items.filter(\.dreamEnabled).map(\.id).sorted().joined(separator: ",")
-                + String(hub.lastRefresh?.timeIntervalSince1970 ?? 0)
-        ) {
-            let sources = Set(hub.items.filter(\.dreamEnabled).map(\.id))
-            let root = work.memoryApp?.home.deletingLastPathComponent() ?? ConnectorBridge.home
-            let reads = await Task.detached(priority: .utility) { WorkSourceScope.snapshot(sources, root: root) }
-                .value
-            if !Task.isCancelled { choices = reads }
-        }
-        .disabled(work.active || work.sending || work.handling != nil || !work.inbox.isEmpty)
-        .help((en ? "Memory access · " : "记忆权限 · ") + scope.mode.title(en))
-        .accessibilityLabel((en ? "Memory access · " : "记忆权限 · ") + scope.mode.title(en))
-         .popover(isPresented:$details) { WorkMemoryHelp(scope:scope,en:en) }
-    }
-}
+/// Minimal per-turn 0o700 file channel for read-only background-agent memory queries.
+/// No HTTP listener or daemon. Only the live app enforces and answers the grant.
+struct AgentMemoryChannel: Sendable {
+    typealias Object = [String: Any]
+    let directory: URL
+    let id: UUID
 
-struct WorkMemoryHelp: View {
-    let scope: WorkMemoryScope
-    let en: Bool
-    private func explanation(_ mode: WorkMemoryScope.Mode) -> String {
-        switch mode {
-        case .work: return en ? "Only memories and to-dos marked as work. Personal, mixed and unclassified memories stay out." :
-            "只读明确标为工作的记忆和待办。生活、混合及未分类的记忆不会提供。"
-        case .combined: return en ? "Includes work, personal and mixed memories and to-dos. Private and frozen memories stay out." :
-            "可查看工作、生活和混合记忆及待办，仍排除私密与冷冻记忆。"
-        case .selected: return en ? "Search original records within the selected sources and their authorized scope. No cross-source summaries." :
-            "仅检索勾选来源授权范围内的原始记录，不提供跨来源总结。"
-        case .off: return en ? "No Jarvis memory tools. Messages and files you send remain available." :
-            "不提供 Jarvis 记忆工具。你主动发送的消息和文件仍可见。"
-        }
+    init(root: URL, id: UUID) {
+        self.id = id
+        directory = root.appendingPathComponent("desktop/agent-memory/" + id.uuidString, isDirectory: true)
     }
-    var body: some View {
-        VStack(alignment:.leading,spacing:12) {
-            Text(en ? "Memory access" : "记忆权限").font(.headline)
-            Text(en ? "Dreaming classifies memories by topic. You can change a task’s category in Memory." :
-                    "Dreaming 根据内容标记记忆归属。任务的工作或生活分类可以在记忆中调整。")
-              .font(.callout).foregroundStyle(.secondary)
-            ForEach(WorkMemoryScope.Mode.allCases,id:\.self) { choice in
-                HStack(alignment:.top,spacing:10) {
-                    Image(systemName:choice.symbol).frame(width:20).foregroundStyle(choice == scope.mode ? Color.accentColor : .secondary)
-                    VStack(alignment:.leading,spacing:3) {
-                        HStack { Text(choice.title(en)).fontWeight(.medium)
-                            if choice == scope.mode {Image(systemName:"checkmark").foregroundStyle(Color.accentColor)}
-                        }
-                        Text(explanation(choice)).font(.callout).foregroundStyle(.secondary)
-                    }
-                }
+
+    /// Unique per-turn server name so Claude/ACP permission matching binds strictly to this turn.
+    var serverName: String {
+        "jarvis_agent_memory_" + id.uuidString.replacingOccurrences(of: "-", with: "").prefix(16).lowercased()
+    }
+    var claudeTool: String { "mcp__\(serverName)__agent_memory_search" }
+
+    func acpServer(executable: String, extraArgs: [String] = []) -> Object {
+        [
+            "name": serverName,
+            "command": executable,
+            "args": ["--memory-mcp", "--agent-memory-channel=" + id.uuidString] + extraArgs,
+            "env": [],
+        ]
+    }
+
+    func acpPermission(_ packet: Object, session: String) -> String? {
+        Self.matchACPPermission(packet, session: session, server: serverName, allowedTools: ["agent_memory_search"])
+    }
+
+    /// Strict fail-closed matcher for ACP `session/request_permission` packets from Antigravity
+    /// (`call_mcp_tool`) and DSH (`mcp__<server>__<tool>` or explicit `server`/`tool` fields).
+    static func matchACPPermission(
+        _ packet: Object, session: String, server: String, allowedTools: Set<String>
+    ) -> String? {
+        guard !session.isEmpty, !server.isEmpty, !allowedTools.isEmpty,
+            packet["sessionId"] as? String == session,
+            let call = packet["toolCall"] as? Object,
+            let key = call["toolCallId"] as? String, !key.isEmpty,
+            call["status"] == nil || call["status"] as? String == "pending",
+            let options = packet["options"] as? [Object],
+            let option = options.first(where: { $0["kind"] as? String == "allow_once" }),
+            let optionID = option["optionId"] as? String, !optionID.isEmpty
+        else { return nil }
+
+        // Shape 1: Antigravity `call_mcp_tool` wrapper with ServerName/ToolName and mirrored rawInput.
+        if call["name"] as? String == "call_mcp_tool" {
+            guard let fields = call["args"] as? Object,
+                fields["ServerName"] as? String == server,
+                let toolName = fields["ToolName"] as? String, allowedTools.contains(toolName),
+                let raw = call["rawInput"] as? Object,
+                NSDictionary(dictionary: fields).isEqual(to: raw)
+            else { return nil }
+            return optionID
+        }
+
+        // Shape 2: DSH / generic ACP MCP permission payloads. Reject non-MCP mutating kinds up front.
+        let forbiddenKinds: Set<String> = ["execute", "edit", "delete", "move", "write"]
+        if let kind = (call["kind"] as? String)?.lowercased(), forbiddenKinds.contains(kind) {
+            return nil
+        }
+        let prefixed = Set(allowedTools.map { "mcp__\(server)__\($0)" })
+        let directName = (call["name"] as? String) ?? (call["tool"] as? String)
+        if let directName, prefixed.contains(directName) {
+            return optionID
+        }
+        if directName == nil, let title = call["title"] as? String, prefixed.contains(title) {
+            return optionID
+        }
+        let rawInput = call["rawInput"] as? Object
+        let serverField = (call["server"] as? String)
+            ?? (call["serverName"] as? String)
+            ?? (rawInput?["server"] as? String)
+            ?? (rawInput?["ServerName"] as? String)
+        let toolField = (call["tool"] as? String)
+            ?? (call["toolName"] as? String)
+            ?? (call["name"] as? String)
+            ?? (rawInput?["tool"] as? String)
+            ?? (rawInput?["ToolName"] as? String)
+        if serverField == server, let toolField, allowedTools.contains(toolField) {
+            return optionID
+        }
+        return nil
+    }
+
+    func open() throws {
+        try FileManager.default.createDirectory(
+            at: directory.deletingLastPathComponent(),
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700])
+    }
+
+    func close() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Called by the stdio child process, never on the application's main actor.
+    func call(target: String, query: String, offset: String) throws -> String {
+        guard !target.utf8.contains(0), target.utf8.count <= 256,
+            !query.utf8.contains(0), query.utf8.count <= 512,
+            !offset.utf8.contains(0), offset.utf8.count <= 32,
+            offset.isEmpty || (Int(offset).map { (0...100000).contains($0) } ?? false)
+        else { throw MemoryTools.Issue.invalidArguments }
+        guard FileManager.default.fileExists(atPath: directory.path) else {
+            throw MemoryTools.Issue.unavailable
+        }
+        let base = directory.appendingPathComponent(UUID().uuidString)
+        let input = base.appendingPathExtension("request")
+        let output = base.appendingPathExtension("reply")
+        defer {
+            try? FileManager.default.removeItem(at: input)
+            try? FileManager.default.removeItem(at: output)
+        }
+        let payload: Object = ["target": target, "query": query, "offset": offset]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        guard data.count <= 16384 else { throw MemoryTools.Issue.invalidArguments }
+        try data.write(to: input, options: .atomic)
+        let deadline = ContinuousClock.now + .seconds(35)
+        while ContinuousClock.now < deadline {
+            if let bytes = try? LocalConnector.read(output, max: 131072),
+                let text = String(data: bytes, encoding: .utf8)
+            {
+                return text
             }
-            Divider()
-            Text(en ? "Read only for this chat. Switching scopes stops reusing earlier context. File and terminal access are controlled separately." :
-                "仅当前会话只读。切换范围后不再回填旧上下文。文件和终端权限由访问设置单独控制。")
-                .font(.caption).foregroundStyle(.secondary)
-        }.fixedSize(horizontal:false,vertical:true).padding(18).frame(width:345,alignment:.leading)
+            guard FileManager.default.fileExists(atPath: directory.path) else {
+                throw MemoryTools.Issue.unavailable
+            }
+            Thread.sleep(forTimeInterval: 0.04)
+        }
+        throw MemoryTools.Issue.timeout
+    }
+
+    @MainActor func serve(
+        grant: WorkMemoryGrant, hooks: ModelInputHooks? = nil,
+        active: @escaping @MainActor () -> Bool
+    ) async {
+        while !Task.isCancelled && active() {
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { break }
+            for file in names where file.hasSuffix(".request") {
+                guard !Task.isCancelled, active() else { return }
+                guard UUID(uuidString: String(file.dropLast(8))) != nil else { continue }
+                let input = directory.appendingPathComponent(file)
+                let reply = input.deletingPathExtension().appendingPathExtension("reply")
+                let bytes = try? LocalConnector.read(input, max: 16384)
+                guard (try? FileManager.default.removeItem(at: input)) != nil else { continue }
+                guard let bytes,
+                    let object = try? JSONSerialization.jsonObject(with: bytes) as? Object,
+                    let target = object["target"] as? String,
+                    let query = object["query"] as? String,
+                    let offset = object["offset"] as? String
+                else { continue }
+                var text = await grant.search(target, query, offset, owner: grant.owner, turn: grant.turn)
+                if let hooks {
+                    do { text = try await hooks.apply(text, field: .toolResult) }
+                    catch { text = "Memory access blocked by policy" }
+                }
+                guard !Task.isCancelled, active() else { return }
+                let bytesOut = Data(text.utf8)
+                let payload = bytesOut.count <= 96000 ? bytesOut : Data("Narrow the query".utf8)
+                try? payload.write(to: reply, options: .atomic)
+            }
+            try? await Task.sleep(for: .milliseconds(90))
+        }
     }
 }

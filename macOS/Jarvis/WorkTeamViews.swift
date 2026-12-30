@@ -236,3 +236,396 @@ struct WorkRunPanel: View {
         }
     }
 }
+
+fileprivate extension AgentLaunch {
+    var statusIcon: String {
+        switch status {
+        case .running: "circle.dotted"
+        case .succeeded: "checkmark.circle.fill"
+        case .cancelled: "stop.circle"
+        case .failed: "exclamationmark.triangle.fill"
+        }
+    }
+    var statusTint: Color {
+        switch status {
+        case .running: .indigo
+        case .succeeded: .green
+        case .cancelled: .secondary
+        case .failed: .orange
+        }
+    }
+    func statusTitle(_ en: Bool) -> String {
+        switch status {
+        case .running: return en ? "Running" : "执行中"
+        case .succeeded: return en ? "Completed" : "已完成"
+        case .cancelled: return en ? "Stopped" : "已停止"
+        case .failed:
+            switch failure {
+            case "draft_only": return en ? "Draft only · not started" : "仅生成草稿，未执行"
+            case "needs_input": return en ? "Needs input" : "待补充信息"
+            case "authorization": return en ? "Sign in required" : "请检查登录"
+            case "content_restricted": return en ? "Request declined" : "请求未被接受"
+            case "timeout": return en ? "Timed out" : "已超时"
+            case "not_installed": return en ? "CLI missing" : "未安装 CLI"
+            case "too_large": return en ? "Size limit exceeded" : "超出大小限制"
+            case "unconfirmed_after_restart": return en ? "Interrupted by restart" : "重启前未完成"
+            case "launch_failed": return en ? "Could not start client" : "无法启动客户端"
+            case "no_answer": return en ? "No response returned" : "未返回结果"
+            case "quota": return en ? "Usage limit reached" : "已达用量上限"
+            case "connection_failed": return en ? "Connection failed" : "连接失败"
+            case "invalid_directory": return en ? "Directory unavailable" : "目录不可用"
+            case "model_unavailable": return en ? "Model unavailable" : "模型不可用"
+            case "hook_blocked": return en ? "Blocked by privacy filter" : "已被隐私过滤拦截"
+            case "provider_failed": return en ? "Provider error" : "服务执行失败"
+            default: return en ? "Failed" : "执行失败"
+            }
+        }
+    }
+    var summaryLine: String {
+        text.replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    var elapsedText: String? {
+        guard let finished else { return nil }
+        let seconds = Int(max(0, finished.timeIntervalSince(started)))
+        if seconds < 60 { return "\(seconds)s" }
+        return "\(seconds / 60)m \(seconds % 60)s"
+    }
+    var displayDirectory: String {
+        let homePath = FileManager.default.homeDirectoryForCurrentUser.path
+        let path = directory.path
+        if path == homePath { return "~" }
+        if path.hasPrefix(homePath + "/") { return "~" + path.dropFirst(homePath.count) }
+        return path
+    }
+}
+
+private struct AgentLiveSubtitle: View {
+    let id: UUID
+    @ObservedObject var live: AgentLiveStream
+
+    private var preview: String? {
+        if let note = live.journals[id]?.children.last?.note
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !note.isEmpty
+        {
+            return note
+        }
+        guard let raw = live.text[id] else { return nil }
+        for line in raw.split(whereSeparator: \.isNewline).reversed() {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return nil
+    }
+
+    var body: some View {
+        if let preview {
+            Text(verbatim: preview)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct AgentRunGroup: View {
+    let runs: [AgentLaunch]
+    let hub: AgentHub
+    let en: Bool
+    var waiting: Bool = false
+    let onInspect: (AgentLaunch) -> Void
+    @State private var folded = false
+
+    private var displayRuns: [AgentLaunch] {
+        var seen = Set<UUID>()
+        var ordered: [AgentLaunch] = []
+        ordered.reserveCapacity(runs.count)
+        for item in runs where seen.insert(item.id).inserted {
+            ordered.append(hub.launches.first(where: { $0.id == item.id }) ?? item)
+        }
+        return ordered
+    }
+    private var activeCount: Int {
+        displayRuns.filter { $0.status == .running }.count
+    }
+
+    var body: some View {
+        let items = displayRuns
+        let running = activeCount
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    folded.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.caption2)
+                        Image(systemName: "sparkles.rectangle.stack").foregroundStyle(.indigo)
+                        Text(en ? "Background agents" : "后台智能体").fontWeight(.semibold)
+                        if running > 0 {
+                            let count = "\(running)/\(items.count)"
+                            Text(en ? "\(count) running" : "\(count) 执行中")
+                                .monospacedDigit().foregroundStyle(.indigo)
+                        } else if !items.isEmpty {
+                            Text("\(items.count)").monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                }.buttonStyle(.plain)
+                Spacer()
+                if running > 0 || waiting {
+                    HStack(spacing: 6) {
+                        if waiting && running == 0 {
+                            Text(en ? "Summarizing results…" : "正在汇总结果…")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        ProgressView().controlSize(.mini)
+                    }
+                }
+            }
+            if !folded {
+                if items.isEmpty && waiting {
+                    Text(en ? "Waiting for background agents to report back…" : "正在等待后台智能体回报结果…")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(items) { run in
+                    HStack(spacing: 8) {
+                        Button {
+                            onInspect(run)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: run.statusIcon)
+                                    .foregroundStyle(run.statusTint)
+                                    .frame(width: 16)
+                                HStack(spacing: 4) {
+                                    if let agent = run.agent {
+                                        WorkBadge(agent: agent, size: 13)
+                                    }
+                                    Text(verbatim: run.agent?.title ?? run.provider)
+                                        .font(.caption.weight(.medium))
+                                }
+                                .padding(.horizontal, 7).padding(.vertical, 2)
+                                .background(.primary.opacity(0.06), in: Capsule())
+                                .fixedSize()
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: run.summaryLine)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    if run.status == .running {
+                                        AgentLiveSubtitle(id: run.id, live: hub.live)
+                                    }
+                                }
+                                if run.status == .failed || run.status == .cancelled {
+                                    Text(run.statusTitle(en))
+                                        .font(.caption)
+                                        .foregroundStyle(run.statusTint)
+                                        .fixedSize()
+                                }
+                                if run.status == .running {
+                                    Text(run.started, style: .timer)
+                                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                                } else if let elapsed = run.elapsedText {
+                                    Text(elapsed)
+                                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                                }
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(.tertiary).font(.caption)
+                            }
+                            .frame(minHeight: 26)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        if run.status == .running {
+                            Button {
+                                hub.cancel(id: run.id)
+                            } label: {
+                                Image(systemName: "stop.circle.fill")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(en ? "Stop agent" : "停止智能体")
+                            .accessibilityLabel(en ? "Stop agent" : "停止智能体")
+                        }
+                    }
+                }
+            }
+        }
+        .font(.callout)
+        .padding(13)
+        .background(.primary.opacity(0.032), in: .rect(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.primary.opacity(0.075)))
+    }
+}
+
+struct AgentRunDetailPanel: View {
+    let run: AgentLaunch
+    @ObservedObject var hub: AgentHub
+    @ObservedObject var live: AgentLiveStream
+    let en: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    init(run: AgentLaunch, hub: AgentHub, en: Bool) {
+        self.run = run
+        self._hub = ObservedObject(wrappedValue: hub)
+        self._live = ObservedObject(wrappedValue: hub.live)
+        self.en = en
+    }
+
+    private var current: AgentLaunch {
+        hub.launches.first(where: { $0.id == run.id }) ?? run
+    }
+    private var liveJournal: WorkJournal? {
+        live.journals[current.id] ?? current.journal
+    }
+    private var accessLabel: String {
+        WorkAccess(rawValue: current.level).map { $0.label(current.agent ?? .codex, english: en) } ?? current.level
+    }
+    private var memoryLabel: String {
+        guard let scope = current.memoryScope, scope.mode != .off else {
+            return en ? "Off" : "不使用记忆"
+        }
+        let base = scope.mode.title(en)
+        if scope.mode == .selected && !scope.sources.isEmpty {
+            return base + " · " + scope.sources.sorted().joined(separator: ", ")
+        }
+        return base
+    }
+
+    var body: some View {
+        let item = current
+        let journal = liveJournal
+        let liveOutput = live.text[item.id] ?? ""
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                if let agent = item.agent {
+                    WorkBadge(agent: agent, size: 22)
+                } else {
+                    Image(systemName: "sparkles.rectangle.stack").foregroundStyle(.indigo)
+                }
+                Text(en ? "Background agent" : "后台智能体").font(.title3.weight(.semibold))
+                Text(verbatim: item.agent?.title ?? item.provider)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.primary.opacity(0.06), in: Capsule())
+                Label(item.statusTitle(en), systemImage: item.statusIcon)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(item.statusTint)
+                Spacer()
+                if item.status == .running {
+                    Text(item.started, style: .timer)
+                        .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                } else if let elapsed = item.elapsedText {
+                    Text(elapsed).font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                }
+                WorkCopy(text: item.id.uuidString, title: en ? "Copy agent ID" : "复制智能体 ID")
+                if item.status == .running {
+                    Button(en ? "Stop" : "停止", role: .destructive) {
+                        hub.cancel(id: item.id)
+                    }
+                }
+                Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding(16)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    metadataCard(item, journal: journal)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(en ? "Assignment" : "任务说明")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(verbatim: item.text)
+                            .textSelection(.enabled)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.indigo.opacity(0.07), in: .rect(cornerRadius: 12))
+                    }
+                    if item.status == .failed || item.status == .cancelled {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: item.statusIcon).foregroundStyle(item.statusTint)
+                            Text(item.statusTitle(en)).fontWeight(.medium)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(11)
+                        .background(item.statusTint.opacity(0.10), in: .rect(cornerRadius: 11))
+                    }
+                    if let activity = journal?.activity, !activity.steps.isEmpty {
+                        ChatActivityView(
+                            value: activity, en: en, writing: item.status == .running, replyText: item.result)
+                    }
+                    if let journal, !journal.children.isEmpty {
+                        WorkRunGroup(journal: journal, en: en, driver: nil)
+                    }
+                    if item.status == .running {
+                        if !liveOutput.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(en ? "Live output" : "实时输出")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                StreamText(text: liveOutput, english: en).equatable()
+                                    .textSelection(.enabled)
+                            }
+                        } else {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small)
+                                Text(en ? "Working in background…" : "正在后台执行…")
+                                    .foregroundStyle(.secondary)
+                            }.padding(.top, 4)
+                        }
+                    } else if let result = item.result, !result.isEmpty {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(en ? "Result" : "执行结果")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Spacer()
+                                WorkCopy(text: result, title: en ? "Copy result" : "复制结果")
+                            }
+                            WorkReply(source: result, english: en).equatable().id(result)
+                            if item.truncated {
+                                Text(en ? "Output was truncated to the display limit." : "输出结果较长，已截断显示。")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        Text(en ? "No text output returned." : "未返回文本结果")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 4)
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(width: 720, height: 520)
+        .sheetTint(.indigo)
+    }
+
+    private func metadataCard(_ item: AgentLaunch, journal: WorkJournal?) -> some View {
+        let model = journal?.primary?.model ?? ""
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                LabeledContent(en ? "Provider" : "客户端", value: item.agent?.title ?? item.provider)
+                if !model.isEmpty {
+                    LabeledContent(en ? "Model" : "模型", value: model)
+                }
+                LabeledContent(en ? "Access" : "权限", value: accessLabel)
+            }
+            HStack(spacing: 14) {
+                LabeledContent(en ? "Memory" : "记忆范围", value: memoryLabel)
+                LabeledContent(en ? "Folder" : "目录") {
+                    Text(verbatim: item.displayDirectory)
+                        .lineLimit(1).truncationMode(.middle)
+                        .textSelection(.enabled)
+                        .help(item.directory.path)
+                }
+            }
+        }
+        .font(.caption)
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.035), in: .rect(cornerRadius: 11))
+    }
+}

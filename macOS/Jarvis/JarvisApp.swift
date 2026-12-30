@@ -7,8 +7,6 @@ import SwiftUI
         SandboxRuntime.requireIsolatedHome()
         #endif
         // A child spawned by Codex must not open a second window or start any sync work.
-        JarvisRuntimeCLI.runIfRequested()
-        WorkPeerMCP.runIfRequested()
         ConnectorRuntime.runIfRequested()
         AppUpdater.runIfRequested()
         DreamHarness.runIfRequested()
@@ -225,8 +223,8 @@ struct DeskSurface: View {
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
                             // A recent visual board may stay warm only while the user
-                            // reads a chat. Never keep it through onboarding, Work,
-                            // or switching to another section. Shortcuts keep their own layout.
+                            // reads a chat. Never keep it through onboarding or switching
+                            // to another section. Shortcuts keep their own layout.
                             let retainBoard = hasBoard && app.section == .jarvis && !app.firstRunning
                                 && app.mode == .chat && app.chatID != nil
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)

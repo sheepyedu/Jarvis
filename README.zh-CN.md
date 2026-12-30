@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Jarvis 在你忙起来之前，已经替你连好上下文、消化完信息、排好今天要做的事——点一下，直接交给多智能体做完并交付成品。
+  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Jarvis 是一款本地优先的个人 AI 助手，在你忙起来之前，已经替你连好上下文、沉淀深度个人知识、生成每日简报、排好今日待办，并可在首页对话内直接派发后台智能体完成深入研究与核验。
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
   <a href="#dreaming">Dreaming</a>　·　
-  <a href="#待办与-work">待办与 Work</a>　·　
+  <a href="#待办与后台智能体">待办与后台智能体</a>　·　
   <a href="#每日复盘与周报">复盘</a>　·　
   <a href="#如何安装-jarvis">安装指南</a>　·　
   <a href="#从源码构建">源码构建</a>
@@ -36,13 +36,13 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **先于提问的主动式助手** | 不用手动建提醒。Jarvis 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
 | **全渠道连接器** | 飞书、Gmail、Notion、GitHub、日历、WhatsApp、信息、会议、浏览器与 Codex / Claude 会话一站打通。 |
 | **AI 原生音视频理解** | 基于 **Astra 6.3** 直接听原声里的语气、停顿与灵光一闪，不止于死板文字转写，自动归档到对应项目。 |
-| **后台 Dreaming 与活记忆** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
-| **AI 规划待办 + 一键派给 Work** | 自动按轻重缓急排好今天清单；点一下纸飞机直接交给多智能体分屏协作、边做边核验、交付成品。 |
-| **每日与每周工作复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
+| **后台 Dreaming 与深度个人知识库** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
+| **AI 规划待办 + 首页后台智能体** | 自动按轻重缓急排好今日清单、基于证据提议完工，并可在首页对话内直接调用后台智能体并行检索、核验与汇总。 |
+| **每日简报与每周复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
 
 ## 1.03 新功能
 
-一台 Mac，两个随身入口。手机可通过远程中继使用聊天、待办、Work 和记忆。手表通过 iCloud 交换待办和录音。配对信息留在自己的设备上。
+一台 Mac，两个随身入口。手机可通过远程中继使用聊天、待办、复盘和记忆。手表通过 iCloud 交换待办和录音。配对信息留在自己的设备上。
 
 | 端 | 下载 | 使用说明 |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 | 想做什么 | 从这里开始 |
 | :--- | :--- |
-| **在服务器上工作** | 到「设置 → 远程服务器」添加 SSH 主机。在 Work 的聊天或终端选择主机和项目目录。远端会话不使用本机记忆，可以通过协作组和公告板交换任务进展。 |
+| **管理远程服务器（SSH）** | 到「设置 → 远程服务器」添加 SSH 主机，用于**远程 Codex 同步**与**手机端中继 SSH 一键部署**。本机登录凭据与记忆仅留在 Mac 本地。 |
 | **查找服务器上的讨论** | 单独连接[远程 Codex](macOS/Resources/Guides/codex-remote/zh-Hans-human.md)，指定远端的 `~/.codex` 或自定义目录。增量同步对话文本，附件只保留远端引用。 |
 | **接入企业微信** | 在手机上[扫码授权企业微信机器人](macOS/Resources/SourceGuides/wecom/zh-Hans-human.md)。初始只选待办，也可按权限同步日历、会议安排、文档索引和机器人会话信息。员工聊天正文不在读取范围内。 |
 | **用语音继续聊天** | 到「设置 → 语音」选择 Codex 实时语音或本地语音，再从首页开始对话。你可以在播报时打断并追问。本地方案在 Mac 上识别和合成语音，回答仍由所选模型生成。 |
@@ -74,7 +74,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 | **跨来源追进度** | 「移动端改版明天评审，谁还有东西没交？还没确认的单独标出来。」 |
 | **记忆核对** | 「这两条关于采购预算的记录有冲突吗？先告诉我哪里不同再合并。」 |
 | **周期简报** | 「每个工作日上午九点，把今天等别人回复的事按优先级发给我。」 |
-| **直接派活** | 「把本周订单明细做成 HTML 看板，再开一个智能体独立核对总单量。」 |
+| **首页后台智能体** | 「后台对照最近几封邮件和项目笔记，梳理本季度待确认的风险点并给我一份简报。」 |
 
 ## 全渠道连接器
 
@@ -107,7 +107,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 你忙着推进工作，Jarvis 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
 
-![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与 Work 多智能体交付](docs/assets/zh-architecture.png)
+![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与首页后台智能体](docs/assets/zh-architecture.png)
 
 | 阶段 | 发生了什么 |
 | :--- | :--- |
@@ -128,30 +128,16 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 <tr><td><strong>人物关系</strong> · 从某个人找回全部线索</td><td><strong>项目脉络</strong> · 谁负责、卡在哪一目了然</td></tr>
 </table>
 
-## 待办与 Work
+## 待办与后台智能体
 
-好用的 AI 不该只停在列清单。Jarvis 会先按轻重缓急排好今日待办，**点一下右侧纸飞机**，直接把任务连同上下文派给 **Work** 多智能体协作空间动手交付。
+好用的个人 AI 助手不止停留在静态清单。Jarvis 会先按轻重缓急排好今日待办，在跨来源资料出现交付证据时自动提议完工；遇到需要并行查证、比对材料或分步分析的复杂问题时，直接在首页对话内启动后台智能体并自动汇总结果。
 
-<table>
-<tr>
-<td width="50%"><a href="docs/assets/zh-tasks.png"><img src="docs/assets/zh-tasks.png" alt="深色模式待办列表，按轻重缓急排列并带一键派发按钮"></a></td>
-<td width="50%"><a href="docs/assets/zh-handoff.png"><img src="docs/assets/zh-handoff.png" alt="一键携带任务上下文直达 Jarvis 或 Work 协作空间"></a></td>
-</tr>
-<tr><td><strong>AI 自动规划待办</strong> · 按优先级排好今日顺序</td><td><strong>一键派发</strong> · 点纸飞机直切 Work 执行</td></tr>
-</table>
+[![深色模式待办列表，按轻重缓急排列](docs/assets/zh-tasks.png)](docs/assets/zh-tasks.png)
 
-### 多智能体分屏协作，边做边对账
-
-在 **Work** 里，你可以让 **Codex** 负责搭建本周订单看板，同时让 **Claude Code** 在右侧独立核对 `orders.csv`——通过协作公告板实时对账，最终交付到你手上的不是草稿，而是可以直接打开的成品。
-
-[![Work 双栏多智能体协作：Codex 搭建 1,248 单 HTML 看板，Claude Code 独立核对并同步至协作公告板](docs/assets/zh-work.png)](docs/assets/zh-work.png)
-
-- **聊天、终端与 Desktop 三种视图**：既能对话推进，也能实时看终端或衔接桌面应用。
-- **双栏 / 三栏分屏**：并排运行多个智能体与终端，拖动分隔线自由调整比例。
-- **协作组与公告板**：多个会话互发消息、实时同步进度与核验结果，避免单模型自说自话。
-- **按会话隔离记忆范围**：支持自由切换「工作」「工作与生活」「指定连接器」或「不使用记忆」，文件与终端权限独立控制。
-- **远端协作** · 可以在首页请 Jarvis 创建协作组、命名成员，并通过公告板分工。仅将允许共享的内容写入公告板。
-- **本机客户端** · Work 也可以使用已配置的 DeepSeek Harness（DSH）。
+- **AI 规划待办与定时简报**：自动排好今日轻重缓急、追踪基于真实证据的完工建议，并按设定周期生成个人简报。
+- **首页内联后台智能体**：在 Jarvis 首页对话中直接派发后台智能体并行检索或核验，实时展示进度卡片并支持随时中止。
+- **完成后自动回传汇总**：后台智能体执行完成后自动将结构化结果回传首页对话（及完全访问模式下的语音对话），为你整理成清晰结论。
+- **受控只读记忆范围**：后台智能体仅读取当轮获授权的只读记忆范围，私密与冷冻卡片始终留在你的 Mac 本地受保护。
 
 ## 每日复盘与周报
 
@@ -169,8 +155,8 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 - **记忆库与索引保存在你的 Mac 本机**，随时查阅、编辑或移除。
 - **按来源精细控制范围**，自由决定每个连接器读取哪些账号、文件夹或记录。
-- **Work 记忆默认隔离**，私密与冷冻卡片不会出现在 Work 的记忆检索工具中。
-- **权限透明可控**，文件、终端与连接器授权彼此独立，随用随开、随时断开。
+- **后台智能体记忆默认隔离**，私密与冷冻卡片不会泄露给后台智能体的记忆检索工具。
+- **权限透明可控**，首页访问级别、本机文件与连接器授权彼此独立，随用随开、随时断开。
 - **模型与过滤程序** · 任务所需内容可能发送给所选模型。配对的过滤程序能读取所选来源的待处理原文。模型输入 Hook 只处理支持路径的文本，图片、文件直读和实时音频不在覆盖范围内。
 
 ## 如何安装 Jarvis
@@ -246,7 +232,7 @@ CONFIGURATION=Release ./build.sh
 | `./check python` | 连接器、写库中断与重试、指南示例及远程协议检查。每次从源码生成临时微信样本 ZIP 并核对 Swift 索引，不依赖本地发布包。 |
 | `./check swift` | 更新包、消息操作、原生连接器、多账号隔离、任务关联、事务恢复、Dreaming 2.0 和本地过滤。 |
 | `./check gui` | 在已登录的 macOS 桌面上检查聊天查找和首次引导布局，分三个进程新建、完成并重新打开待办。 |
-| `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境，同时检查远程协作、媒体与语音。 |
+| `./check build` | 用完整 Xcode 和 zstd 在临时目录构建 Debug 版，验证签名和内嵌 Python 环境，同时检查媒体与语音。 |
 
 默认执行 `python swift`。可组合运行，如 `./check python swift gui`。用 `./check all` 运行 [PR 自动检查](.github/workflows/checks.yml)的全部四组。每项标明通过、失败或未选择，任何选中项失败都会返回非零退出码。当系统选择 Command Line Tools 时，检查会自动使用 /Applications 中的完整 Xcode。其他安装路径可通过 `DEVELOPER_DIR` 指定。
 
@@ -256,7 +242,7 @@ CONFIGURATION=Release ./build.sh
 | :--- | :--- |
 | 原生应用 | [SwiftUI 窗口](macOS/Jarvis/JarvisApp.swift) · [状态管理](macOS/Jarvis/JarvisStore.swift) |
 | Dreaming | [运行调度](macOS/Jarvis/DreamRuntime.swift) · [首次索引](macOS/Jarvis/FirstDreamIndex.swift) · [批次回执](macOS/Jarvis/FirstDreamBatches.swift) |
-| 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [Work 权限](macOS/Jarvis/WorkMemory.swift) |
+| 智能体工具 | [MCP](macOS/Jarvis/JarvisMCP.swift) · [记忆工具](macOS/Jarvis/MemoryTools.swift) · [后台智能体](macOS/Jarvis/AgentChain.swift) · [智能体记忆范围](macOS/Jarvis/WorkMemory.swift) |
 | 数据来源 | [Python 适配器](connectors/jarvis_connectors/) · [扩展来源](macOS/Resources/JarvisID/connector_sources.py) · [目录服务](macOS/Tools/Exchange/) |
 | 远端与 Hook | [远端运行服务](macOS/Resources/JarvisRemote/) · [Hook 注册](macOS/Jarvis/JarvisHooks.swift) · [隐私过滤](connectors/jarvis_connectors/filter_gate.py) |
 | 自动化检查 | [连接器测试](connectors/tests/) · [macOS 工具](macOS/Tools/) |
@@ -265,7 +251,7 @@ CONFIGURATION=Release ./build.sh
 
 ## 端到端测试
 
-[查看 E2E 沙盒使用说明](e2e-sandbox/README.md)。测试应用使用独立的应用标识、合成数据、虚拟权限和本机模拟服务。十个场景覆盖 Dreaming、聊天、全双工语音、连接器隐私、远程协作和发布包检查。正式构建不包含沙盒控制接口。
+[查看 E2E 沙盒使用说明](e2e-sandbox/README.md)。测试应用使用独立的应用标识、合成数据、虚拟权限和本机模拟服务。场景覆盖 Dreaming、聊天、全双工语音、连接器隐私和发布包检查。正式构建不包含沙盒控制接口。
 
 ## 开源许可
 

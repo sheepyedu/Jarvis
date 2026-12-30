@@ -15,8 +15,8 @@ def probe(resources):
 
     runtime = resources / "Connector"
     assert sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode
-    # ExtraSource launches these files without the connector import paths.
-    for file in ("connector_sources.py", "runtime.py", "worker.py"):
+    # ExtraSource launches this file without the connector import paths.
+    for file in ("connector_sources.py",):
         runpy.run_path(str(resources / "JarvisID" / file), run_name="audit_module")
     sys.path.insert(0, str(runtime / "modules"))
     sys.path.append(str(runtime / "dependencies"))
@@ -48,7 +48,7 @@ def probe(resources):
         if filename and os.path.isabs(filename) and module is not sys.modules["__main__"]:
             assert Path(filename).resolve().is_relative_to(resources), filename
     print("PASS isolated runtime:", len(distributions), "distributions,", edges,
-          "dependency edges,", len(names), "connector modules, 3 standalone workers and TLS")
+          "dependency edges,", len(names), "connector modules, 1 standalone worker and TLS")
 
 
 def check(app):

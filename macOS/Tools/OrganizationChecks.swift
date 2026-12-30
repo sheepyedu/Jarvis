@@ -146,8 +146,7 @@ import UserNotifications
             w.close()
         }
         try await render(MemoryView(), "tasks", 1110)
-        try await render(SharingGuide(),"sharing-guide",625,535)
-        try await render(SharedWorkspacePanel(work:WorkSession.shared),"sharing",644,876)
+        // Bulletin board / SharingGuide removed with multi-agent board retirement.
         try await render(DreamIntervalPicker().padding(20),"interval",122,440)
         try await render(TodoDesk(),"todos-unified",780,970)
         let sampleMoments = (0...5).map { DreamMoment(at:time(10+$0),title:String($0),detail:"moment-\($0)",refs:[],sources:[]) }
@@ -285,6 +284,26 @@ import UserNotifications
         let read = JarvisStore(dataFolder: home)
         read.openChat(log.id)
         try check(read.chatInput.configuration == config, "reload conversation after restart")
+        let isolatedSuite = "jarvis.org.composer." + UUID().uuidString
+        let isolatedDefaults = UserDefaults(suiteName: isolatedSuite)!
+        defer { isolatedDefaults.removePersistentDomain(forName: isolatedSuite) }
+        let standaloneComposer = HomeComposer(defaults: isolatedDefaults)
+        standaloneComposer.agent = .claude
+        let claudeOpts = WorkOptions(model: "sonnet", effort: "medium", tier: "")
+        standaloneComposer.options = claudeOpts
+        standaloneComposer.bindConfiguration(config)
+        standaloneComposer.agent = .codex
+        standaloneComposer.options = .standard(.codex)
+        standaloneComposer.pickEngine(.codex, editor: .constant(""))
+        try check(
+            standaloneComposer.configurationLocked && standaloneComposer.agent == .antigravity
+                && standaloneComposer.options == config.options,
+            "HomeComposer.bindConfiguration locks agent, options and pickEngine")
+        standaloneComposer.bindConfiguration(nil)
+        try check(
+            !standaloneComposer.configurationLocked && standaloneComposer.agent == .claude
+                && standaloneComposer.options == claudeOpts,
+            "HomeComposer.bindConfiguration(nil) unlocks back to preferred provider")
         let legacy = ChatLog(entries: [
             Entry(user: true, text: "A", provider: "codex", model: "old-model"),
             Entry(user: true, text: "B", provider: "antigravity", model: "b"),
@@ -292,18 +311,6 @@ import UserNotifications
         try check(
             legacy.boundConfiguration?.agent == .codex && legacy.boundConfiguration?.options.model == "old-model",
             "mixed legacy conversation retains original provider")
-        let worker = WorkSession(defaults: defaults, execute: { _, _, _, _, _ in "ok" })
-        worker.update(agent: .antigravity, directory: folder)
-        worker.options = model
-        try check(worker.submit("demo", english: false, attachments: []), "start synthetic Work conversation")
-        for _ in 0..<30 where worker.active { try await wait(20) }
-        worker.pickEngine(.claude, editor: .constant(""))
-        worker.options = .standard(.codex)
-        let restored = WorkSession(defaults: defaults)
-        try restored.resumeUpdate(worker.updateSnapshot())
-        try check(worker.configuration == config && restored.configuration == config, "Work lock and update restore")
-        worker.reset()
-        try check(!worker.configurationLocked, "Work reset releases lock")
         let events = [
             DreamEvidence(ref: "1", source: "browser", date: time(8), title: "", text: "", mine: true),
             DreamEvidence(ref: "2", source: "claude", date: time(10), title: "", text: "", mine: false),

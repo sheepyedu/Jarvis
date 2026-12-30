@@ -15,7 +15,6 @@ import AppKit
         throw WorkIssue.timeout
     }
     static func main() async {
-        WorkPeerMCP.runIfRequested()
         do {try await run()} catch {print("FAIL",error);exit(1)}
     }
     static func run() async throws {
@@ -45,30 +44,6 @@ import AppKit
                 try require(got==expected && rpc.presentation.text.isEmpty && !ChatFailure(expected).message(true).contains(detail),
                             "classified nested ACP failure without leaking provider output: "+String(describing:expected))
             }
-            let desktop=WorkDesktopSession()
-            desktop.configure(.dsh)
-            desktop.folder=folder
-            desktop.state = .choose
-            desktop.draft="synthetic"
-            desktop.send()
-            try require(desktop.showingDSHChoice && desktop.draft=="synthetic" && !desktop.busy,
-                        "Desktop first send waits for explicit route selection")
-            desktop.showingDSHChoice=false
-            desktop.selected="synthetic"
-            let turn=WorkDesktopSession.Turn(id:UUID(),text:"unsent synthetic test",failure:.dshCredentials,state:.unconfirmed)
-            let choice=WorkModel(id:"test/model",name:"Sample")
-            desktop.models=[choice]
-            desktop.turns[desktop.selected]=[turn]
-            desktop.drafts["new:dsh:"+desktop.host.id]="user draft"
-            try require(!desktop.recoverDSH(turn,model:choice),"DSH recovery cannot overwrite an existing draft")
-            desktop.drafts.removeAll()
-            try require(desktop.recoverDSH(turn,model:choice) && desktop.draft==turn.text &&
-                        desktop.options.model==choice.id && !desktop.busy && desktop.selected.isEmpty,
-                        "Desktop recovery stages a new draft without sending it")
-            let later=WorkDesktopSession()
-            later.configure(.dsh)
-            try require(later.options.model==choice.id && WorkOptions.load(.dsh,.standard,home:true).model.isEmpty,
-                        "Desktop preference survives new chats and does not change Home")
             let profile=home.appendingPathComponent("profiles/desktop")
             try fm.createDirectory(at:profile,withIntermediateDirectories:true)
             let patch=profile.appendingPathComponent("cordis.patch.yml")
@@ -78,11 +53,15 @@ import AppKit
             try (prefix+"!!js process.env.UNSAFE").write(to:patch,atomically:true,encoding:.utf8)
             try require(DSHRuntime.desktopHint(at:home)==nil,"ignore expressions in profile hints")
             let automatic=WorkModel(id:"",name:"ACP default",detail:"p1/a")
-            let chat=WorkSession()
-            chat.update(agent:.dsh,directory:folder)
-            chat.choose(automatic)
+            let suite="jarvis.dsh.composer."+UUID().uuidString
+            let defaults=UserDefaults(suiteName:suite)!
+            defer { defaults.removePersistentDomain(forName:suite) }
+            let chat=HomeComposer(defaults:defaults)
+            chat.agent = .dsh
+            chat.folder = folder
+            chat.choose(WorkModel(id:"p1/a",name:"A"))
             try require(chat.options.model=="p1/a" && !chat.configurationLocked,
-                        "explicitly picking ACP default pins its concrete route before first send")
+                        "picking an explicit DSH route sets options before first send")
             try require(DSHRuntime.explicitID(automatic)=="p1/a" &&
                         DSHRuntime.needsSelection([automatic,WorkModel(id:"p1/a",name:"A"),WorkModel(id:"p2/b",name:"B")]) &&
                         !DSHRuntime.needsSelection([automatic,WorkModel(id:"p1/a",name:"A")]),
@@ -141,105 +120,15 @@ import AppKit
         if all || flag=="steer" {
             let rpc=WorkRPC(agent:.dsh,options:options,access:.restricted,folder:folder,prompt:"No tools. Write 70 long lines of text about geography.")
             rpc.protectedRoot=home.appendingPathComponent("fixture")
-            let task=Task {try await WorkBridge.invoke("dsh",["acp"],at:folder,timeout:65,driver:rpc)}
-            try await wait {rpc.canGuide || rpc.remoteFinished}
+            var finished = false
+            let task=Task {
+                defer { finished = true }
+                return try await WorkBridge.invoke("dsh",["acp"],at:folder,timeout:65,driver:rpc)
+            }
+            try await wait {rpc.canGuide || finished}
             try require(rpc.guide("Change task. No tools. Reply only DSH_STEER_OK.",receipt:{_ in}),"steer submitted")
             _ = try await task.value
             try require(try rpc.result().contains("DSH_STEER_OK") && rpc.acceptedGuidance.count==1,"steer confirmed on same ACP session")
-        }
-        if all || flag=="desktop" {
-            let ch=DesktopChannel(.dsh,folder:folder)
-            ch.options=options
-            let answer=try await ch.send("No tools. Reply only DSH_DESKTOP_OK.",observer:nil,progress:nil,allowed:{true})
-            guard let record=ch.record else{throw WorkIssue.noAnswer}
-            try require(answer.contains("DSH_DESKTOP_OK"),"native desktop creation")
-            let history=try DSHHistory.lines(record)
-            try require(history.count==2 && history.last?.text.contains("DSH_DESKTOP_OK")==true,"v4 public history only")
-            var denied=false
-            do {try await DSHHistory.validateResume(record,access:.full)}
-            catch WorkIssue.dshPermission {denied=true}
-            try require(denied,"mismatched native permissions refused")
-            ch.options=WorkOptions(model:"unconfigured-test-provider/absent",effort:"",tier:"")
-            let retry=try await ch.send("No tools. Reply only DSH_RESUME_OK.",observer:nil,progress:nil,allowed:{true})
-            try require(retry.contains("DSH_RESUME_OK") && ch.record?.native==record.native,"desktop resume preserves ID")
-            let catalog=try await DesktopCatalog.list(.dsh)
-            try require(catalog.contains(where:{$0.native==record.native}),"session/list finds new desktop session")
-            let session=WorkDesktopSession()
-            session.configure(.dsh)
-            session.folder=folder
-            await session.reload()
-            session.composeNew()
-            session.models=try await DSHRuntime.pickerModels()
-            guard let item=session.models.first(where:{$0.id==model}) else{throw WorkIssue.dshModel}
-            session.chooseModel(item)
-            session.draft="No tools. Reply only DSH_UI_OK."
-            try require(session.canSend,"Desktop composer ready after provider selection")
-            session.send()
-            try await wait{!session.selected.isEmpty && !session.busy && !session.opening}
-            let turn=session.turns[session.selected]?.last
-            try require(turn?.reply?.contains("DSH_UI_OK")==true && turn?.state == .received && session.draft.isEmpty,
-                        "Desktop composer and native dispatch delivered exactly one response")
-        }
-        let root=home.appendingPathComponent("fixture")
-        let app=JarvisStore(dataFolder:root.appendingPathComponent("desktop"))
-        app.firstDream=DreamSetup(stage:.deferred)
-        app.homeAccess = .selected
-        WorkHistory.shared.load(app.home)
-        let work=WorkSession.shared
-        work.memoryApp=app
-        work.update(agent:.dsh,directory:folder)
-        work.access = .restricted
-        work.options=options
-        work.changeMemory(.init(mode:.off))
-        work.toolsEnabled=true
-        if all || flag=="chat" {
-            try require(work.submit("No tools. Reply only DSH_CHAT_OK.",english:true),"chat launch at default Workspace")
-            try await wait{!work.active}
-            try require(work.lines.last?.text.contains("DSH_CHAT_OK")==true && work.error==nil,
-                        "Work chat with the team tool returns a model response")
-        }
-        if flag=="reject" {
-            work.options = .standard(.dsh)
-            try require(work.submit("No tools. Reply only DSH_TEST_OK.",english:true),"test an intentionally invalid default account")
-            try await wait{!work.active}
-            try require(work.error==ChatFailure.dshCredentials.message(true) && work.canRecoverDSH && !work.options.model.isEmpty,
-                        "failed Work default identifies authentication and the actual provider")
-            let tabs=WorkTabs.shared
-            work.newDSHDraft(in:tabs)
-            let child=tabs.current
-            try require(child !== work && child.agent == .dsh && child.draft==work.lines.last?.text &&
-                        !child.active && child.lines.isEmpty && !child.configurationLocked && child.memoryScope==work.memoryScope,
-                        "Work recovery opens an unlocked new chat, retaining only the draft and permissions")
-            let ch=DesktopChannel(.dsh,folder:folder)
-            ch.options = .standard(.dsh)
-            var rejected=false
-            do {_=try await ch.send("No tools. Reply DSH_TEST_OK.",observer:nil,progress:nil,allowed:{true})}
-            catch WorkIssue.dshCredentials {rejected=true}
-            try require(rejected && ch.available,"Desktop propagates the same actionable authentication failure")
-        }
-        if all || flag=="goal" {
-            try require(work.startGoal("Use no tools. On the first request draft 100 numbered sentences. After the user resumes, output DSH_GOAL_OK [GOAL_DONE].",english:true),"goal launch")
-            try await wait{work.currentGoal?.status=="active" || !work.active}
-            guard let saved=work.currentGoal else{throw WorkIssue.noAnswer}
-            try require(work.startGoal("pause",english:true),"goal pause submitted")
-            try await wait{!work.active}
-            try require(work.currentGoal?.status=="paused","goal paused")
-            try require(work.startGoal("resume",english:true),"goal resume")
-            try await wait{!work.active}
-            try require(work.currentGoal?.threadId==saved.threadId && work.currentGoal?.status=="complete","same session goal completion")
-            try require(work.startGoal("clear",english:true),"goal clear request")
-            try await wait{!work.active}
-            try require(work.currentGoal==nil,"goal cleared")
-        }
-        if all || flag=="cancel" {
-            try require(work.submit("No tools. List 70 birds.",english:true),"chat accepted")
-            try await wait{work.live?.canGuide==true || !work.active}
-            let wasActive=work.active
-            work.cancel()
-            try require(wasActive && !work.active,"cancel stops running chat")
-            try require(work.submit("Reply with only DSH_RETRY_OK. Use no tools.",english:true),"resubmit")
-            try await wait{!work.active}
-            try require(work.lines.last?.text.contains("DSH_RETRY_OK")==true,"subsequent reply")
         }
     }
 }

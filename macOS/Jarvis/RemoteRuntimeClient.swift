@@ -1,13 +1,6 @@
 import Foundation
-import Network
 import Darwin
 import AppKit
-
-struct RemoteDirectory: Sendable {
-    let path: String
-    let children: [String]
-    let branch: String?
-}
 
 private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -42,7 +35,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
     private var tunnels = [String:Tunnel]()
     private var opening = [String:Task<Tunnel,Error>]()
     private var connecting = [String:Task<Master,Error>]()
-    private var bridges = [UUID:RemoteMemberBridge]()
     private static let ssh = "/usr/bin/ssh"
     private static let muxOnly = ["-F","/dev/null","-o","ProxyCommand=/usr/bin/false","-o","BatchMode=yes"]
 
@@ -66,8 +58,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
             }
         }
     }
-
-    func capabilities(_ hostID: String) -> Set<String> { store.runtimeState(hostID).capabilities }
 
     func restoreOnLaunch() {
         guard !restored else { return }
@@ -113,7 +103,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         testing.removeValue(forKey:id)?.cancel()
         doctors.removeValue(forKey:id)?.cancel()
         stopTransport(id)
-        for (address,bridge) in bridges where bridge.server == id { closePeer(address) }
         store.runtimeStates[id] = nil
         if var profile = store.profile(id), profile.contact == .live {
             profile.contact = .unverifiable
@@ -128,17 +117,11 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         return current
     }
 
-    private func sessions(_ id:String) -> [WorkSession] {
-        let tabs = WorkTabs.shared.participants
-        return (tabs + tabs.flatMap { Array($0.workers.values) }).filter { $0.remoteServerID == id }
-    }
-
     private func connected(_ id:String, tunnel:Tunnel) {
         retries.removeValue(forKey:id)?.cancel()
         idleRetries.remove(id)
         slowTimers.removeValue(forKey:id)?.cancel()
         var state = store.runtimeState(id)
-        let recovering = state.downSince != nil
         state.phase = .connected
         state.connectingSlow = false
         state.nextRetryAt = nil
@@ -149,15 +132,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         state.deferredUpgrade = tunnel.deferred
         store.setRuntimeState(id,state)
         monitor(id)
-        if recovering { resumeSessions(id) }
-    }
-
-    private func resumeSessions(_ id:String) {
-        for work in sessions(id) {
-            if work.active && work.remoteLiveness == .unverifiable { work.reconnectAttempt += 1 }
-            work.tty.wakeRecovery()
-            if work.tty.needsReconnect { work.tty.start(work) }
-        }
     }
 
     // Only the current transport can invalidate a host. Late errors from retired
@@ -209,9 +183,8 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
             store.setRuntimeState(id,state)
             return
         }
-        let idle = !sessions(id).contains { $0.active || $0.remoteOperation != nil || $0.tty.running || $0.tty.needsReconnect }
-        if idle { idleRetries.insert(id) } else { idleRetries.remove(id) }
-        let delay = SshReconnectLadder.delay(attempt:state.attempt,idle:idle)
+        idleRetries.insert(id)
+        let delay = SshReconnectLadder.delay(attempt:state.attempt,idle:true)
         state.attempt += 1
         state.nextRetryAt = Date().addingTimeInterval(delay)
         store.setRuntimeState(id,state)
@@ -264,7 +237,7 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
                     try await checkHealth(tunnel,host:host)
                     try Task.checkCancellation()
                     guard opening[id] == nil, connecting[id] == nil else { continue }
-                    if waking.remove(id) != nil { resumeSessions(id) }
+                    waking.remove(id)
                     var state = store.runtimeState(id)
                     if let since = state.lastConnectedAt, Date().timeIntervalSince(since) >= SshReconnectLadder.stableConnectionSeconds {
                         state.attempt = 0
@@ -498,10 +471,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
                   let pid = actual["pid"] as? Int, pid == row["pid"] as? Int,
                   actual["version"] as? String == row["version"] as? String else { throw RemoteFailure.untrusted("隧道对端与服务身份不匹配。") }
             tunnel.capabilities = Set(actual["capabilities"] as? [String] ?? [])
-            for bridge in Array(bridges.values) where bridge.server == host.id && bridge.work != nil &&
-                bridge.socket != master.socket && bridge.localPort > 0 && bridge.remotePort > 0 {
-                try await bind(bridge,to:tunnel,host:host)
-            }
             try Task.checkCancellation()
             var current = try allowed(host)
             current.runtimeHostID = identity; current.serverInstanceID = instance
@@ -594,20 +563,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         }
     }
 
-    func ensureReady(_ profile: RemoteServerProfile) async throws -> RemoteServerProfile {
-        let host = try allowed(profile)
-        guard host.hostKeyFingerprint != nil else {
-            throw RemoteFailure.service("请先在「设置 → 远程服务器」中点击测试连接以确认主机指纹。")
-        }
-        _ = try await open(host,deploy:host.serverInstanceID == nil,deferIfBusy:true,revalidate:true)
-        try Task.checkCancellation()
-        let current = try allowed(host)
-        if current.detectedAgents.isEmpty {
-            Task(priority:.background) { try? await self.doctor(current) }
-        }
-        return current
-    }
-
     func confirmSSH(_ profile: RemoteServerProfile, confirmed: String?) async throws {
         let actual = try await master(profile).pin
         try Task.checkCancellation()
@@ -661,10 +616,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         return host
     }
 
-    func testAndDeploy(_ profile: RemoteServerProfile, confirmed: String? = nil) async throws {
-        try await testConnection(profile,confirmed:confirmed)
-    }
-
     private func request(_ tunnel:Tunnel, _ path:String, _ query:[String:String]) throws -> URLRequest {
         var url = URLComponents()
         url.scheme = "http"; url.host = "127.0.0.1"; url.port = tunnel.port; url.path = "/v1/" + path
@@ -684,19 +635,11 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
             request.setValue("application/json",forHTTPHeaderField:"Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject:body)
         }
-        if path == "agent/install" { request.timeoutInterval = 600 }
         let (data,response): (Data,URLResponse)
         do { (data,response) = try await http.data(for:request) }
         catch { try Task.checkCancellation(); throw RemoteFailure.disconnected("远端暂时无法确认。") }
         guard let reply = response as? HTTPURLResponse, data.count <= 32_000_000 else { throw RemoteFailure.disconnected("服务响应无效。") }
         if reply.statusCode == 401 { throw RemoteFailure.untrusted("服务拒绝了配对凭据。") }
-        if path == "agent/install", reply.statusCode == 200 {
-            let lines = String(decoding:data,as:UTF8.self).split(separator:"\n").filter{$0.hasPrefix("data: ")}
-            guard let line = lines.last, let row = WorkBridge.dict(Data(line.dropFirst(6).utf8)), row["exit_code"] as? Int == 0 else {
-                throw RemoteFailure.service("远端安装未成功，请检查安装源与权限。")
-            }
-            return row
-        }
         guard let row = WorkBridge.dict(data) else { throw RemoteFailure.disconnected("服务响应无效。") }
         guard reply.statusCode == 200 else { throw RemoteFailure.service(row["error"] as? String ?? "远端请求被拒绝。") }
         return row
@@ -704,12 +647,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
     private func call(_ profile:RemoteServerProfile, _ path:String, _ body:Object? = nil, _ query:[String:String] = [:],
                       timeout:TimeInterval = 40, expectedInstance:String? = nil) async throws -> Object {
         let host = try allowed(profile)
-        if path.hasPrefix("agent/") && path != "agent/install" && !host.allowWorkChat ||
-            path.hasPrefix("pty/") && !host.allowWorkTerminal ||
-            path.hasPrefix("fs/") && !host.allowWorkChat && !host.allowWorkTerminal ||
-            body?["peer"] != nil && !host.allowCollaboration {
-            throw RemoteFailure.service("未授权此远端功能。")
-        }
         let tunnel = try await open(host)
         try Task.checkCancellation()
         if let expectedInstance, expectedInstance != tunnel.instance { throw RemoteFailure.service("服务实例已更换，已停止读取。") }
@@ -742,149 +679,6 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         host.resolvedCodexHome = row["codex_home"] as? String
         store.save(host)
     }
-    static func installPlan(_ agent:WorkAgent) -> [String] {
-        switch agent {
-        case .codex: return ["npm","install","-g","@openai/codex"]
-        case .dsh: return []
-        case .claude: return ["npm","install","-g","@anthropic-ai/claude-code"]
-        case .antigravity: return ["/bin/bash","-o","pipefail","-c","curl -fsSL https://antigravity.google/cli/install.sh | /bin/bash"]
-        }
-    }
-    func installAgent(_ profile:RemoteServerProfile,agent:WorkAgent) async throws {
-        guard agent != .dsh else {throw RemoteFailure.service("DSH 目前仅支持本机。")}
-        _ = try await call(profile,"agent/install",["agent":agent.command,"confirmed":true,"plan":Self.installPlan(agent)])
-        try await doctor(profile)
-    }
-    func listDirectory(_ profile:RemoteServerProfile,path:String) async throws -> RemoteDirectory {
-        guard RemoteServerProfile.validPath(path) else { throw RemoteFailure.service("请输入绝对路径或 ~。") }
-        let row = try await call(profile,"fs/list",["path":path])
-        guard let path = row["path"] as? String, path.hasPrefix("/"), let entries = row["entries"] as? [Object] else {
-            throw RemoteFailure.service("目录不可用。")
-        }
-        return RemoteDirectory(path:path,children:entries.filter{ $0["kind"] as? String == "directory" }.compactMap{ $0["name"] as? String },
-                               branch:row["branch"] as? String)
-    }
-    func models(_ host:RemoteServerProfile,agent:WorkAgent,cwd:String) async throws -> [WorkModel] {
-        guard agent != .dsh, host.allowWorkChat, RemoteServerProfile.validPath(cwd) else { throw WorkIssue.authorization }
-        let tunnel = try await open(host)
-        guard tunnel.capabilities.contains("agent.models.v1") else { throw WorkCatalogFailure.unsupported }
-        let row = try await call(host,"agent/models",["agent":agent.command,"cwd":cwd],
-                                 timeout:18,expectedInstance:tunnel.instance)
-        return try Self.decodeModels(row,agent:agent)
-    }
-    static func decodeModels(_ row:Object,agent:WorkAgent) throws -> [WorkModel] {
-        guard row["agent"] as? String == agent.command else { throw WorkIssue.failed }
-        switch agent {
-        case .claude:
-            return WorkModel.claudeModels(picker:row["picker"] as? Object ?? [:],
-                ids:row["ids"] as? [String] ?? [],aliases:row["aliases"] as? [String:String] ?? [:])
-        case .codex:
-            var seen=Set<String>()
-            let entries = (row["models"] as? [Object] ?? []).prefix(500).compactMap(WorkModel.codex)
-                .filter { seen.insert($0.id).inserted }
-            guard !entries.isEmpty else { throw WorkIssue.noAnswer }
-            return [WorkModel(id:"",name:"CLI")] + entries
-        case .antigravity:
-            return try WorkModel.agyModels(row["models"] as? String ?? "")
-        case .dsh: throw WorkIssue.authorization
-        }
-    }
-    func launch(_ host:RemoteServerProfile,agent:WorkAgent,cwd:String,operationID:String,peer:[String:String]?,
-                selection:WorkOptions? = nil) async throws -> Object {
-        guard agent != .dsh else {throw RemoteFailure.service("DSH 目前仅支持本机。")}
-        var body:Object = ["agent":agent.command,"cwd":cwd,"operation_id":operationID]
-        if let peer { body["peer"] = peer }
-        if agent == .claude, let selection, !selection.model.isEmpty || !selection.effort.isEmpty {
-            let tunnel = try await open(host)
-            guard tunnel.capabilities.contains("agent.models.v1") else {
-                throw RemoteFailure.service(JarvisLanguage.text("远端版本不支持选择 Claude 模型，请先更新或选择远端默认模型。",
-                    "Update the remote service or use the default Claude model."))
-            }
-            if !selection.model.isEmpty { body["model"] = selection.model }
-            if !selection.effort.isEmpty { body["effort"] = selection.effort }
-            return try await call(host,"agent/launch",body,expectedInstance:tunnel.instance)
-        }
-        return try await call(host,"agent/launch",body)
-    }
-    func send(_ host:RemoteServerProfile,session:String,message:Object) async throws {
-        let result = try await call(host,"agent/send",["session_id":session,"message":message])
-        guard result["queued"] as? Bool == true else { throw RemoteFailure.disconnected("消息回执暂时无法确认。") }
-    }
-    func events(_ host:RemoteServerProfile,session:String,afterSeq:Int) async throws -> Object {
-        try await call(host,"agent/events",nil,["session_id":session,"after_seq":String(afterSeq)])
-    }
-    func eventsPage(_ host: RemoteServerProfile, session: String, direction: String, afterSeq: Int? = nil,
-                    beforeSeq: Int? = nil, limit: Int? = nil, budgetBytes: Int? = nil) async throws -> Object {
-        var query = ["session_id":session, "direction":direction]
-        if let afterSeq { query["after_seq"] = String(afterSeq) }
-        if let beforeSeq { query["before_seq"] = String(beforeSeq) }
-        if let limit { query["limit"] = String(limit) }
-        if let budgetBytes { query["budget_bytes"] = String(budgetBytes) }
-        return try await call(host,"agent/events",nil,query)
-    }
-
-    func fullEvent(_ host: RemoteServerProfile, session: String, seq: Int) async throws -> Object {
-        try await call(host,"agent/event",nil,["session_id":session,"seq":String(seq)])
-    }
-
-    func streamAgentEvents(_ host: RemoteServerProfile, session: String, afterSeq: Int) -> AsyncThrowingStream<Object, Error> {
-        stream(host,path:"agent/events",query:["stream":"1","session_id":session,"after_seq":String(afterSeq)])
-    }
-
-    func streamPtyOutput(_ host: RemoteServerProfile, session: String, offset: Int) -> AsyncThrowingStream<Object, Error> {
-        stream(host,path:"pty/output",query:["stream":"1","session_id":session,"offset":String(offset)])
-    }
-
-    private func stream(_ profile:RemoteServerProfile, path:String, query:[String:String]) -> AsyncThrowingStream<Object, Error> {
-        AsyncThrowingStream { continuation in
-            let reader = Task { @MainActor in
-                var source: Tunnel?
-                do {
-                    let host = try self.allowed(profile)
-                    guard path == "agent/events" ? host.allowWorkChat : host.allowWorkTerminal else {
-                        throw RemoteFailure.service("未授权此远端功能。")
-                    }
-                    let tunnel = try await self.open(host)
-                    try Task.checkCancellation()
-                    source = tunnel
-                    var request = try self.request(tunnel,path,query)
-                    request.setValue("text/event-stream",forHTTPHeaderField:"Accept")
-                    let (bytes,response) = try await self.http.bytes(for:request)
-                    defer { bytes.task.cancel() }
-                    guard let reply = response as? HTTPURLResponse else { throw RemoteFailure.disconnected("服务响应无效。") }
-                    if reply.statusCode == 401 { throw RemoteFailure.untrusted("服务拒绝了配对凭据。") }
-                    guard reply.statusCode == 200, reply.mimeType == "text/event-stream" else {
-                        throw RemoteFailure.service("远端事件流不可用。")
-                    }
-                    var ended = false
-                    for try await line in bytes.lines {
-                        try Task.checkCancellation()
-                        guard line.hasPrefix("data: ") else { continue }
-                        guard self.tunnels[host.id]?.master === tunnel.master, self.tunnels[host.id]?.port == tunnel.port,
-                              try self.allowed(host).serverInstanceID == tunnel.instance else { throw CancellationError() }
-                        guard let row = WorkBridge.dict(Data(line.dropFirst(6).utf8)) else {
-                            throw RemoteFailure.service("远端事件格式无效。")
-                        }
-                        ended = row["journal_gap"] as? Bool == true ||
-                            (row["verdict"] as? String != "live" && row["has_more"] as? Bool != true)
-                        if case .terminated = continuation.yield(row) { return }
-                    }
-                    try Task.checkCancellation()
-                    if !ended { throw RemoteFailure.disconnected("远端事件流已中断。") }
-                    continuation.finish()
-                } catch {
-                    if Task.isCancelled || error is CancellationError {
-                        continuation.finish(throwing:CancellationError())
-                        return
-                    }
-                    let failure = (error as? RemoteFailure) ?? RemoteFailure.disconnected("远端事件流已中断。")
-                    if let source { self.record(profile,failure,tunnel:source) }
-                    continuation.finish(throwing:failure)
-                }
-            }
-            continuation.onTermination = { @Sendable _ in reader.cancel() }
-        }
-    }
 
     func fsStat(_ host: RemoteServerProfile, path: String) async throws -> Object {
         try await call(host,"fs/stat",["path":path],timeout:15)
@@ -895,164 +689,5 @@ private final class RemoteHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sen
         guard offset >= 0, (1...393216).contains(length) else { throw RemoteFailure.service("无效的文件读取范围。") }
         return try await call(host,"fs/read_chunk",["path":path,"offset":offset,"length":length],
                               timeout:20,expectedInstance:expectedInstance)
-    }
-
-    func fsUploadChunk(_ host: RemoteServerProfile, session: String, uploadID: String, filename: String,
-                       offset: Int64, data: Data, final: Bool) async throws -> Object {
-        guard offset >= 0, data.count <= 393216 else { throw RemoteFailure.service("无效的文件上传范围。") }
-        return try await call(host,"fs/upload_chunk",["session_id":session,"upload_id":uploadID,
-            "filename":filename,"offset":offset,"data_b64":data.base64EncodedString(),"final":final],timeout:20)
-    }
-
-    func list(_ host:RemoteServerProfile,pty:Bool = false) async throws -> [Object] {
-        try await call(host,pty ? "pty/list":"agent/list")["sessions"] as? [Object] ?? []
-    }
-    func stop(_ host:RemoteServerProfile,session:String,pty:Bool = false) async throws -> Object {
-        try await call(host,pty ? "pty/stop":"agent/stop",["session_id":session])
-    }
-    func start(_ host:RemoteServerProfile,cwd:String,operationID:String,cols:Int,rows:Int) async throws -> Object {
-        try await call(host,"pty/start",["cwd":cwd,"operation_id":operationID,"cols":cols,"rows":rows])
-    }
-    func input(_ host:RemoteServerProfile,session:String,bytes:Data) async throws {
-        let row = try await call(host,"pty/input",["session_id":session,"data":bytes.base64EncodedString()])
-        guard row["queued"] as? Bool == true else { throw RemoteFailure.disconnected("终端输入暂时无法确认。") }
-    }
-    func resize(_ host:RemoteServerProfile,session:String,cols:Int,rows:Int) async throws {
-        let row = try await call(host,"pty/resize",["session_id":session,"cols":cols,"rows":rows])
-        guard row["queued"] as? Bool == true else { throw RemoteFailure.disconnected("终端大小暂时无法确认。") }
-    }
-    func output(_ host:RemoteServerProfile,session:String,afterOffset:Int) async throws -> Object {
-        try await call(host,"pty/output",nil,["session_id":session,"offset":String(afterOffset)])
-    }
-    func fallback(_ profile:RemoteServerProfile,path:String) async throws -> [String] {
-        let host = try allowed(profile)
-        guard host.allowWorkTerminal, host.serverInstanceID == nil, host.hostKeyFingerprint != nil,
-              RemoteServerProfile.validPath(path) else { throw RemoteFailure.service("请先验证 SSH 主机。") }
-        let verified = try await master(host)
-        let relative = path == "~" ? "" : path.hasPrefix("~/") ? String(path.dropFirst(2)) : path
-        let quoted = "'" + relative.replacingOccurrences(of:"'",with:"'\\''") + "'"
-        let dir = path.hasPrefix("/") ? quoted : "\"$HOME\"/" + quoted
-        return Self.muxOnly + ["-tt","-S",verified.socket,"--",host.destination,"cd " + dir + " && exec \"$SHELL\" -i"]
-    }
-
-
-    func attachPeer(_ work: WorkSession, host: RemoteServerProfile) async throws -> [String:String]? {
-        guard work.toolsEnabled, let group = work.peerGroup?.runtimeID else { return nil }
-        guard try allowed(host).allowCollaboration, work.canCollaborate, !work.boardSyncIssue else {
-            throw RemoteFailure.service("协作权限已关闭或公告板未能同步。")
-        }
-        let tunnel = try await open(host)
-        let bridge: RemoteMemberBridge
-        if let saved = bridges[work.address], saved.group == group, saved.work === work { bridge = saved }
-        else {
-            closePeer(work.address)
-            bridge = try RemoteMemberBridge(work:work,group:group)
-            bridges[work.address] = bridge
-            try await bridge.start()
-        }
-        try await bind(bridge,to:tunnel,host:host)
-        return ["bridge_url":"http://127.0.0.1:\(bridge.remotePort)/peer", "token":bridge.token,
-                "group_id":group, "jarvis_session_id":work.node.actorID]
-    }
-
-    private func bind(_ bridge:RemoteMemberBridge, to tunnel:Tunnel, host:RemoteServerProfile) async throws {
-        if bridge.socket != tunnel.master.socket {
-            let request = "127.0.0.1:\(bridge.remotePort):127.0.0.1:\(bridge.localPort)"
-            let receipt = try await multiplex(tunnel.master,["-O","forward","-R",request],host)
-            if bridge.remotePort == 0 {
-                guard let port = Int(String(decoding:receipt,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)),
-                      (1...65535).contains(port) else { throw RemoteFailure.service("无法建立协作反向隧道。") }
-                bridge.remotePort = port
-            }
-            guard let work = bridge.work, bridges[work.address] === bridge else {
-                _ = try? await multiplex(tunnel.master,["-O","cancel","-R",Self.forward(bridge.remotePort,bridge.localPort)],host)
-                return
-            }
-            bridge.socket = tunnel.master.socket
-        }
-    }
-
-    func closePeer(_ id:UUID) {
-        guard let bridge = bridges.removeValue(forKey:id) else { return }
-        bridge.listener.cancel()
-        guard let host = store.profile(bridge.server), let master = masters[host.id], master.socket == bridge.socket else { return }
-        let request = "127.0.0.1:\(bridge.remotePort):127.0.0.1:\(bridge.localPort)"
-        Task { _ = try? await multiplex(master,["-O","cancel","-R",request],host) }
-    }
-}
-
-// An untrusted remote process receives one bearer token for one exact group
-// and member. No Home action, arbitrary runtime operation or file route exists.
-@MainActor private final class RemoteMemberBridge {
-    weak var work: WorkSession?
-    let group:String, actor:String, server:String
-    let token = UUID().uuidString + UUID().uuidString
-    let listener: NWListener
-    var socket = ""
-    var remotePort = 0
-    var localPort: Int { Int(listener.port?.rawValue ?? 0) }
-    init(work:WorkSession,group:String) throws {
-        guard let server = work.remoteServerID else { throw WorkIssue.authorization }
-        self.work = work; self.group = group; actor = work.node.actorID; self.server = server
-        let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host:"127.0.0.1",port:.any)
-        listener = try NWListener(using:params)
-    }
-    func start() async throws {
-        listener.newConnectionHandler = { [weak self] connection in
-            Task { @MainActor in
-                guard let self else { connection.cancel(); return }
-                connection.start(queue:.main)
-                self.read(connection,Data())
-                DispatchQueue.main.asyncAfter(deadline:.now()+45) { connection.cancel() }
-            }
-        }
-        listener.start(queue:.main)
-        for _ in 0..<100 {
-            if localPort > 0 { return }
-            try await Task.sleep(for:.milliseconds(20))
-        }
-        listener.cancel()
-        throw RemoteFailure.service("无法打开本机协作端口。")
-    }
-    private func read(_ connection:NWConnection,_ prior:Data) {
-        connection.receive(minimumIncompleteLength:1,maximumLength:65536) { [weak self] bytes,_,done,error in
-            Task { @MainActor in
-                guard let self, let bytes, !bytes.isEmpty, error == nil, prior.count + bytes.count <= 1_060_000 else { connection.cancel(); return }
-                let data = prior + bytes
-                guard let end = data.range(of:Data("\r\n\r\n".utf8)) else {
-                    if data.count > 8192 || done { connection.cancel() } else { self.read(connection,data) }
-                    return
-                }
-                let lines = String(decoding:data[..<end.lowerBound],as:UTF8.self).components(separatedBy:"\r\n")
-                let lengths = lines.filter { $0.lowercased().hasPrefix("content-length:") }
-                guard lines.first == "POST /peer HTTP/1.1", lengths.count == 1,
-                      lines.contains("Authorization: Bearer " + self.token),
-                      lines.filter({$0.lowercased().hasPrefix("authorization:")}).count == 1,
-                      !lines.contains(where:{ $0.lowercased().hasPrefix("origin:") || $0.lowercased().hasPrefix("transfer-encoding:") }),
-                      let size = Int(lengths[0].dropFirst(15).trimmingCharacters(in:.whitespaces)), (1...1_048_576).contains(size)
-                else { connection.cancel(); return }
-                let body = Data(data[end.upperBound...])
-                if body.count < size && !done { self.read(connection,data); return }
-                guard body.count == size, let packet = WorkBridge.dict(body), let result = await self.handle(packet) else { connection.cancel(); return }
-                let header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: \(result.count)\r\n\r\n"
-                connection.send(content:Data(header.utf8) + result,completion:.contentProcessed { _ in connection.cancel() })
-            }
-        }
-    }
-    private func handle(_ packet:JarvisNode.Object) async -> Data? {
-        guard let work, work.node.actorID == actor, work.remoteServerID == server, work.peerGroup?.runtimeID == group,
-              work.active, work.toolsEnabled, work.canCollaborate, !work.boardSyncIssue,
-              packet["group_id"] as? String == group, packet["jarvis_session_id"] as? String == actor,
-              let tool = packet["tool"] as? String, let args = packet["arguments"] as? [String:String],
-              Set(args.keys).isSubset(of:["action","target","message","request"]) else { return nil }
-        let action = tool == "jarvis_team" ? args["action"] ?? "" : tool
-        guard tool == "jarvis_team" ? ["list","send","wait","check"].contains(action) :
-                ["doc_list","doc_read","doc_update","doc_ack"].contains(tool) else { return nil }
-        let ticket = work.runID
-        let response = await work.peer(action == "check" ? "wait" : action,args["target"] ?? "",args["message"] ?? "",args["request"] ?? "")
-        guard work.active, work.runID == ticket, work.canCollaborate, work.peerGroup?.runtimeID == group else { return nil }
-        if WorkBridge.dict(Data(response.utf8)) != nil { return Data(response.utf8) }
-        return try? JSONSerialization.data(withJSONObject:["result":response])
     }
 }

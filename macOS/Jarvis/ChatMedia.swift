@@ -20,19 +20,6 @@ extension EnvironmentValues {
         set {self[ProjectRoots.self]=newValue}
     }
 }
-extension WorkHistory {
-    // Only an explicit, absolute link from a full-access Home reply may refer to
-    // an existing project. No credential, archived, or remote directories.
-    var chatProjects:[URL] {
-        var seen=Set<String>()
-        return rows.compactMap { row in
-            guard row.archived != true,row.desktop==nil,let root=row.folder,root.isFileURL,
-                  root.host?.isEmpty != false,!root.pathComponents.contains(where:{$0.hasPrefix(".") || $0=="Library"}),
-                  seen.insert(root.path).inserted else{return nil}
-            return root
-        }.sorted {$0.path.count > $1.path.count}
-    }
-}
 
 private struct MediaRoot:EnvironmentKey {static let defaultValue:URL?=nil}
 extension EnvironmentValues {
@@ -50,7 +37,7 @@ struct ChatRichParagraph:View {
     let english:Bool
     @Environment(\.chatMediaRoot) private var root
     @Environment(\.chatRemoteContext) private var remote
-    private var mediaRoot:URL? { remote.map { WorkSession.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
+    private var mediaRoot:URL? { remote.map { StableDigest.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
     @Environment(\.chatProjectRoots) private var projects
     @Environment(\.openURL) private var open
     private struct Part:Identifiable {
@@ -137,7 +124,7 @@ struct GeneratedImageRow:View {
     let en:Bool
     @Environment(\.chatMediaRoot) private var root
     @Environment(\.chatRemoteContext) private var remote
-    private var mediaRoot:URL? { remote.map { WorkSession.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
+    private var mediaRoot:URL? { remote.map { StableDigest.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
     @Environment(\.chatProjectRoots) private var projects
     static func reference(_ path:String,root:URL,projects:[URL])->(TranscriptFile,URL)? {
         let outputs=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/generated_images",isDirectory:true)

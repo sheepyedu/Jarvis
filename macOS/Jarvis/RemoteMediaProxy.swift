@@ -78,7 +78,7 @@ protocol RemoteFSBackend: Sendable {
 struct LiveRemoteFSBackend: RemoteFSBackend {
     @MainActor private func host(_ context: ChatRemoteContext) throws -> RemoteServerProfile {
         guard let host = RemoteHostStore.shared.profile(context.serverID),
-              host.sshEnabled, host.allowWorkChat, host.contact != .refused, host.contact != .retired,
+              host.sshEnabled, host.contact != .refused, host.contact != .retired,
               !context.serverInstanceID.isEmpty, host.serverInstanceID == context.serverInstanceID else {
             throw RemoteFailure.untrusted("远端服务身份或授权已改变。")
         }
