@@ -1,6 +1,6 @@
 # Feishu
 
-In Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. The chat setup below applies only to message sync.
+In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. Choose Feishu CLI to use your global lark-cli. Install it if prompted and click Check again, or follow the Browser OAuth steps below.
 
 ## What to do
 
@@ -10,7 +10,7 @@ In Materials → Import from Feishu, select a document or notes from the past se
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth (recommended), paste the App ID and App Secret.
+4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
 
 5. In Jarvis, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 
@@ -32,13 +32,13 @@ In Materials → Import from Feishu, select a document or notes from the past se
 
 ## Access and limits
 
-Syncs only the selected chats visible to your account. Browser OAuth renews automatically via refresh_token (reauthorize if revoked in Feishu); temporary tokens and existing CLI logins remain available as fallbacks.
+In Feishu CLI, select a profile and verify the account. Complete any setup and authorization in your browser. Imports request access by step and do not read chats. Granting more access updates the global profile and requests its existing permissions again. Disconnecting keeps the global login and imported files.
 
 ## Verification
 
 In Jarvis, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
 
-In Jarvis, if OAuth fails, confirm `http://127.0.0.1:56330/feishu/callback` and `offline_access` are configured in Feishu. Check release status for missing chats.
+If access is missing, enable and publish the required permissions in Feishu, then authorize again. Only Browser OAuth needs the redirect URL and offline_access setup. Review the preview and confirm the import after authorization.
 
 Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only.
 

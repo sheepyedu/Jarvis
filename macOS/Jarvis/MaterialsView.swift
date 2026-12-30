@@ -93,7 +93,8 @@ struct MaterialAuthorization: ViewModifier {
                 library.finishAuthorization(in: app)
             }) { item in
                 let session = library.pending?.session
-                ConnectorSetup(item: item, materialKind: session?.kind, materialsAuthorized: {
+                ConnectorSetup(item: item, materialKind: session?.kind, cliPurpose: session?.cliPurpose,
+                               cliAccount: session?.account ?? "", materialsAuthorized: {
                     guard let session, library.pending?.session === session else { return }
                     library.resume = session
                 }).environmentObject(app)

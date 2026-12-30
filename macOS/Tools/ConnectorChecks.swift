@@ -37,6 +37,18 @@ import SQLite3
         precondition(ConnectorBridge.binding(root,"notion",legacy:false))
         try Data("off".utf8).write(to:receipt)
         precondition(!ConnectorBridge.binding(root,"notion",legacy:true))
+        // Import-only CLI access must not start chat sync. A disconnect also
+        // disables scheduled reads when a previous range file still exists.
+        let isolated = test.appendingPathComponent("cli")
+        let slot = ConnectorAccount("account-feishu-2")!
+        let directory = slot.directory(isolated).appendingPathComponent("feishu")
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: directory.appendingPathComponent("global-cli.json"))
+        precondition(!slot.readable(isolated))
+        try Data("{}".utf8).write(to: directory.appendingPathComponent("settings.json"))
+        precondition(slot.readable(isolated))
+        try Data().write(to: directory.appendingPathComponent("cli-disconnected"))
+        precondition(!slot.readable(isolated))
         let hub = ConnectorHub(defaults: defaults, root: root)
         func finish(_ model: ConnectorHub) async throws {
             for _ in 0..<250 {

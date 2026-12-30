@@ -54,7 +54,9 @@ struct ConnectorAccount: Hashable, Sendable {
         guard !fm.fileExists(atPath: folder.appendingPathComponent("paused").path) else { return false }
         if provider == "github" || provider == "feishu" {
             guard fm.fileExists(atPath: folder.appendingPathComponent("settings.json").path) else { return false }
-            if !fm.fileExists(atPath: folder.appendingPathComponent("use-token").path) { return true }
+            if !fm.fileExists(atPath: folder.appendingPathComponent("use-token").path) {
+                return provider != "feishu" || !fm.fileExists(atPath: folder.appendingPathComponent("cli-disconnected").path)
+            }
         }
         return ConnectorBridge.binding(dir, provider, legacy: false)
     }
@@ -64,6 +66,7 @@ struct ConnectorAccount: Hashable, Sendable {
                      dir.appendingPathComponent("connectors"), dir.appendingPathComponent("connectors/connections")]
         let files = ["connectors/records.sqlite3", "connectors/connections/" + provider + ":default.ref",
                      provider + "/settings.json", provider + "/status.json", provider + "/messages.sqlite3",
+                     provider + "/global-cli.json", provider + "/cli-disconnected",
                      provider + "/events.sqlite3"].map { dir.appendingPathComponent($0) }
         return (paths + files).allSatisfy { (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true }
     }
@@ -360,6 +363,10 @@ enum ConnectorBridge {
                 if ["feishu","github"].contains(id) && exists("use-token") {
                     item.connected = item.connected && binding(root,id,legacy:providerOnly == nil)
                 }
+                if id == "feishu" && !exists("use-token") {
+                    if exists("cli-disconnected") { item.connected = false }
+                    else if !item.connected && exists("global-cli.json") { item.awaitingSelection = true }
+                }
                 guard item.connected else { return item }
                 let st = statusFile(base.appendingPathComponent(id == "browser" ? "background.json" : "status.json"))
                 item.issue = errors(st)
@@ -520,7 +527,7 @@ enum ConnectorBridge {
                     || file.fileExists(atPath: dir.appendingPathComponent(base.id + "/settings.json").path)
                     || file.fileExists(atPath: dir.appendingPathComponent("connectors/records.sqlite3").path)
                 // An interrupted range picker can be resumed with its own credentials.
-                if !item.connected && !binding(dir, base.id, legacy: false) {
+                if !item.connected && !item.awaitingSelection && !binding(dir, base.id, legacy: false) {
                     if !retained { next = slot.number }
                     continue
                 }

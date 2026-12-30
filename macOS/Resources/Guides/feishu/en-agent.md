@@ -13,7 +13,7 @@
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth (recommended), paste the App ID and App Secret.
+4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
 
 5. In Jarvis, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 
@@ -23,7 +23,7 @@
 
 ## CLI notes
 
-Use Browser OAuth in Jarvis with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.
+Under Feishu CLI, select a global lark-cli profile. Have the user verify the account and authorize in their browser. Importing materials does not require selecting chats. Disconnecting preserves the global login. Browser OAuth and temporary tokens remain available.
 
 ## Permissions
 

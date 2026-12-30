@@ -66,6 +66,21 @@ import UniformTypeIdentifiers
         try await checkPreviewSamples(root, library: reopened)
         let normal = SetupRequest(source: "feishu", operation: "feishu_oauth").wireRequest()
         precondition(normal.materialKind == nil)
+        let cli = SetupRequest(source: "account-feishu-2", operation: "feishu_cli_connect",
+                               account: "expected", purpose: "wiki", profile: "team", stamp: "current").wireRequest()
+        precondition(cli.source == "feishu" && cli.account == "expected" && cli.secret.isEmpty)
+        precondition(cli.purpose == "wiki" && cli.profile == "team" && cli.stamp == "current")
+        for (kind, target, format, expected): (String, String, String?, String) in [
+            ("document", "", nil, "documents"), ("meeting", "", nil, "meetings"),
+            ("document", "https://a.feishu.cn/docx/abc", nil, "document"),
+            ("document", "https://a.feishu.cn/docx/abc", "docx", "export"),
+            ("document", "https://a.feishu.cn/wiki/abc", nil, "wiki"),
+            ("document", "https://a.feishu.cn/wiki/abc", "docx", "wikiExport"),
+            ("meeting", "123", nil, "meeting"), ("meeting", "123", "pdf", "meetingExport"),
+            ("meeting", "123", "md", "summaryExport")
+        ] {
+            precondition(FeishuMaterialSession.purpose(kind: kind, target: target, exportFormat: format) == expected)
+        }
         let setup = ConnectorInfo.catalog.first { $0.id == "feishu" }!
         precondition(ConnectorSetup(item: setup).choices)
         precondition(!ConnectorSetup(item: setup, materialKind: "document", materialsAuthorized: {}).choices)

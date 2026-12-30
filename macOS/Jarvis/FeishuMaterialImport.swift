@@ -18,12 +18,29 @@ final class FeishuMaterialSession: ObservableObject, Identifiable {
     let id = UUID()
     let kind: String
     @Published fileprivate var instance = "feishu"
-    @Published fileprivate var account = ""
+    @Published fileprivate(set) var account = ""
     @Published fileprivate var input = ""
     @Published fileprivate var query = ""
     @Published fileprivate var target = ""
     @Published fileprivate var rows: [SetupRow]?
     @Published fileprivate var cursor = ""
+    private var exportFormat: String?
+    var cliPurpose: String {
+        Self.purpose(kind: kind, target: target, exportFormat: exportFormat)
+    }
+
+    static func purpose(kind: String, target: String, exportFormat: String?) -> String {
+        if target.isEmpty { return kind == "meeting" ? "meetings" : "documents" }
+        if kind == "meeting" {
+            if exportFormat == "md" { return "summaryExport" }
+            return exportFormat == nil ? "meeting" : "meetingExport"
+        }
+        let wiki = URL(string: target)?.path.hasPrefix("/wiki/") == true
+        if exportFormat == nil { return wiki ? "wiki" : "document" }
+        return wiki ? "wikiExport" : "export"
+    }
+
+    fileprivate func preparing(exportFormat: String?) { self.exportFormat = exportFormat }
 
     init(kind: String) { self.kind = kind }
 
@@ -177,7 +194,7 @@ struct FeishuMaterialImport: View {
             Divider()
             Group {
                 if let preview { reader(preview) }
-                else if !needsAccess || (problem == "missing_scope" && !meetings) { browser }
+                else if !needsAccess || (!meetings && problem != "account_changed") { browser }
                 else { Spacer() }
             }.disabled(busy)
             if !problem.isEmpty {
@@ -330,6 +347,7 @@ struct FeishuMaterialImport: View {
     }
 
     private func request(_ action: String, cursor: String = "", item: MaterialPreview? = nil) async throws -> MaterialReply {
+        session.preparing(exportFormat: item?.format)
         let instance = session.instance
         let request = MaterialRequest(action: action, kind: session.kind, account: session.account,
                                       query: action == "documents" ? session.query : "", cursor: cursor,

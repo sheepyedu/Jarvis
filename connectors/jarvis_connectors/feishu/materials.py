@@ -78,6 +78,7 @@ def provider_error(reason):
         "user_unauthorized",
         "not_configured",
         "install_cli_first",
+        "cli_incompatible",
         "login_required",
         "not_connected",
         "token_expired",

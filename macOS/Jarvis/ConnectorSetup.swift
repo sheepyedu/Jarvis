@@ -30,6 +30,7 @@ struct SetupRequest: Encodable, Sendable {
     var days = 7
     var chat = false
     var materialKind: String?
+    var purpose, profile, stamp: String?
 
     func wireRequest() -> Self {
         var payload = self
@@ -72,16 +73,12 @@ struct SetupRequest: Encodable, Sendable {
     }
 }
 enum ConnectorSetupDefaults {
-    // Check configuration presence only. The provider validates the actual
-    // identity on an explicit request to list supported repositories or chats.
+    // Feishu performs its own asynchronous profile and permission check.
     static func preferCLI(_ id: String, home: URL) -> Bool {
-        guard ["github","feishu"].contains(id) else {return false}
+        guard id == "github" else {return false}
         let fm = FileManager.default
         let location = home.appendingPathComponent("Library/Application Support/Jarvis/"+id)
         if fm.fileExists(atPath: location.appendingPathComponent("use-token").path) {return false}
-        if id == "feishu" {
-            return fm.isExecutableFile(atPath:location.appendingPathComponent("lark-cli").path)
-        }
         return fm.isReadableFile(atPath:home.appendingPathComponent(".config/gh/hosts.yml").path)
             && ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"].contains(where:fm.isExecutableFile(atPath:))
     }
@@ -92,11 +89,19 @@ struct ConnectorSetup: View {
     @Environment(\.dismiss) var dismiss
     let item: ConnectorInfo
     var materialKind: String? = nil
+    var cliPurpose: String? = nil
+    var cliAccount = ""
     var materialsAuthorized: (() -> Void)? = nil
     private var usesToken: Bool {
         FileManager.default.fileExists(atPath: ConnectorBridge.home.appendingPathComponent(ConnectorAccount.folder(item.id)+"/use-token").path)
     }
     var id: String { item.provider }
+    private var feishuCLI: Bool { id == "feishu" && mode == 2 }
+    private var legacyCLI: Bool {
+        let folder = ConnectorBridge.home.appendingPathComponent(ConnectorAccount.folder(item.id))
+        return !FileManager.default.fileExists(atPath: folder.appendingPathComponent("cli-disconnected").path)
+            && FileManager.default.isExecutableFile(atPath: ConnectorBridge.home.appendingPathComponent("feishu/lark-cli").path)
+    }
     var social: Bool { ["feishu", "github"].contains(id) }
     var cloud: Bool { ["notion", "gmail", "imap", "zoom"].contains(id) }
     var choices: Bool { materialsAuthorized == nil && (social || ["messages", "browser", "whatsapp", "calendar", "jarvis", "x"].contains(id)) }
@@ -352,7 +357,7 @@ struct ConnectorSetup: View {
     @ViewBuilder var authFields: some View {
         if social || id == "notion" {
             if id == "feishu" {
-                if let materialKind {
+                if mode != 2, let materialKind {
                     Text(t("连接后将返回资料导入，无需选择或同步聊天。请在飞书开放平台开通以下用户身份权限并发布应用。",
                            "Enable and publish these user permissions in Feishu. You’ll return to the import without selecting or syncing chats."))
                         .fixedSize(horizontal: false, vertical: true)
@@ -364,11 +369,11 @@ struct ConnectorSetup: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Picker("", selection: $mode) {
-                    Text(t("浏览器授权（推荐）", "Browser OAuth")).tag(0)
+                    Text(t("飞书 CLI", "Feishu CLI")).tag(2)
+                    Text(t("浏览器授权", "Browser OAuth")).tag(0)
                     if materialKind == nil || (!usesToken && !item.connected) {
                         Text(t("临时令牌", "Temp token")).tag(1)
                     }
-                    Text(t("已有 CLI", "Existing CLI")).tag(2)
                 }.labelsHidden().pickerStyle(.segmented)
             } else if id == "github" {
                 Picker("", selection: $mode) {
@@ -427,27 +432,30 @@ struct ConnectorSetup: View {
                         : id == "notion" ? "https://app.notion.com/developers/connections" : "https://open.feishu.cn/app"
                     Link(t("前往服务商", "Open provider"), destination: URL(string: link)!)
                 }
+            } else if feishuCLI {
+                FeishuCLISetup(instance: item.id, purpose: cliPurpose ?? "chat", expectedAccount: cliAccount,
+                               usesToken: usesToken, legacy: legacyCLI, connected: {
+                    if let materialsAuthorized {
+                        materialsAuthorized()
+                        dismiss()
+                    } else {
+                        result = nil
+                        perform("inventory")
+                    }
+                }, resetSelection: {
+                    result = nil
+                    selected = []
+                    feedback = ""
+                })
             } else {
                 if let slot = ConnectorAccount(item.id) {
-                    let config = id == "feishu" ? "--profile jarvis-" + slot.id
-                        : "GH_CONFIG_DIR=\"$HOME/Library/Application Support/Jarvis/\(slot.relative)/github/gh\""
                     Text(t("请使用已单独登录的 CLI 配置。也可以切换到上方的授权方式。", "Use a separately signed-in CLI profile, or choose another sign-in method above."))
-                    Text(verbatim: config).font(.caption.monospaced()).textSelection(.enabled)
+                    Text(verbatim: "GH_CONFIG_DIR=\"$HOME/Library/Application Support/Jarvis/\(slot.relative)/github/gh\"")
+                        .font(.caption.monospaced()).textSelection(.enabled)
                 } else {
-                    Text(t("使用本机已登录的 gh 或飞书 jarvis 配置。切换前确认当前账号。",
-                           "Use signed-in gh or Feishu’s jarvis profile. Confirm the active identity."))
+                    Text(t("使用本机已登录的 gh。切换前确认当前账号。", "Confirm the signed-in gh account before switching."))
                 }
-                if let materialsAuthorized {
-                    if usesToken {
-                        Text(t("请在浏览器补充授权。若要更换登录方式，请从飞书连接器设置切换。",
-                               "Extend browser access or change the sign-in method in Feishu connector settings."))
-                    } else {
-                        Button(t("使用本机账号继续导入", "Continue with this Mac’s account")) {
-                            materialsAuthorized()
-                            dismiss()
-                        }
-                    }
-                } else if usesToken {
+                if usesToken {
                     Button(t("切换到 CLI", "Use CLI")) { ask("cli") }
                 } else {
                     Button(t("用本机账号读取范围", "Load from this Mac")) { perform("inventory") }
@@ -587,7 +595,7 @@ struct ConnectorSetup: View {
                     Text(t("设置仅保存在这台 Mac", "Settings stay on this Mac")).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if choices {
+                if choices && !feishuCLI {
                     Button(result == nil ? t("读取范围", "Load choices") : t("重新读取", "Reload")) { perform("inventory") }
                         .disabled(busy)
                 }
@@ -596,7 +604,7 @@ struct ConnectorSetup: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     authFields
-                    if choices {
+                    if choices && (!feishuCLI || result != nil) {
                         if social { Divider() }
                         if result == nil {
                             Text(
@@ -647,6 +655,9 @@ struct ConnectorSetup: View {
             }.disabled(busy)
         }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(.teal).controlSize(.regular).textFieldStyle(.roundedBorder)
             .interactiveDismissDisabled(busy)
+            .onChange(of: mode) { _, _ in
+                if id == "feishu" { result = nil; selected = []; feedback = "" }
+            }
             .onAppear {
                 guard !attemptedDefaults else { return }
                 attemptedDefaults = true
@@ -655,8 +666,10 @@ struct ConnectorSetup: View {
                     feedback = t("已保存授权。请读取范围，勾选项目后保存并同步。",
                                  "Access saved. Load choices, select items, then save and sync.")
                 }
-                if social && ConnectorSetupDefaults.preferCLI(item.id, home: FileManager.default.homeDirectoryForCurrentUser) {
-                    mode = id == "feishu" ? 2 : 1
+                if id == "feishu" && !usesToken {
+                    mode = 2
+                } else if id == "github" && ConnectorSetupDefaults.preferCLI(item.id, home: FileManager.default.homeDirectoryForCurrentUser) {
+                    mode = 1
                 }
                 #if !JARVIS_MEMORY_TEST && !JARVIS_PREVIEW && !JARVIS_ASSISTANT_FIXTURE
                 // Only local category names. No new account, network, calendar,
