@@ -143,7 +143,7 @@ struct PeopleView: View {
             } label: {
                 Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 26, height: 28)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }.buttonStyle(.plain).foregroundStyle(MemoryStyle.purple).modifier(MemoryHover())
                 .help(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
                 .accessibilityLabel(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
             if !librarySample {
@@ -377,7 +377,7 @@ struct PeopleView: View {
                             .background(
                                 chosen ? Color.primary.opacity(0.055) : .clear, in: RoundedRectangle(cornerRadius: 16)
                             )
-                            .modifier(MemoryPanel(radius: 16, selected: chosen, color: Color.secondary.opacity(0.4)))
+                            .modifier(MemoryPanel(selected: chosen, color: MemoryStyle.purple))
                     }.buttonStyle(.plain)
                         .modifier(PersonActions(row: person, preview: preview))
                 }
@@ -480,7 +480,7 @@ private struct PeopleProfile: View {
                 Text(app.t("查看详情", "View details")).frame(maxWidth: .infinity)
             }.buttonStyle(QuietPill()).controlSize(.large)
         }
-        .padding(18).modifier(MemoryPanel(radius: 24))
+        .padding(18).modifier(MemoryPanel())
     }
 }
 

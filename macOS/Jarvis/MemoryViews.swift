@@ -1,12 +1,98 @@
+import Combine
 import SwiftUI
+
+/// Local to Memory. Use system fonts so figures line up without shipping a web font.
+enum MemoryStyle {
+    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(value >> 16) / 255,
+                           green: CGFloat(value >> 8 & 255) / 255,
+                           blue: CGFloat(value & 255) / 255, alpha: 1)
+        })
+    }
+
+    static let paper = pair(0xffffff, 0x242428)
+    static let soft = pair(0xf7f7f9, 0x2e2e34)
+    static let hover = pair(0xf3f3f6, 0x36363e)
+    static let ink = pair(0x202024, 0xf2f2f5)
+    static let muted = pair(0x62626b, 0xbabac4)
+    static let line = pair(0xe3e3e7, 0x494950)
+    static let blue = pair(0x395d92, 0xa7c6fc)
+    static let purple = pair(0x74579d, 0xd1b5f7)
+    static let amber = pair(0x97501c, 0xffbf81)
+    static let green = pair(0x256f5e, 0x87dac0)
+    static let chart = pair(0x7486c9, 0x9babeb)
+
+    static func tint(_ category: MemoryCategory) -> Color {
+        switch category {
+        case .projects: blue
+        case .people: purple
+        case .tasks: amber
+        case .knowledge: green
+        case .life: .teal
+        }
+    }
+
+    static func number(_ size: CGFloat = 12) -> Font {
+        .system(size: size, weight: .regular, design: .monospaced)
+    }
+}
+
+struct MemoryAction: ButtonStyle {
+    var primary = false
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .foregroundStyle(primary ? MemoryStyle.paper : MemoryStyle.ink)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 33)
+            .background(primary ? MemoryStyle.ink : MemoryStyle.paper, in: .rect(cornerRadius: 8))
+            .overlay {
+                if !primary {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(MemoryStyle.line)
+                }
+            }
+            .contentShape(Rectangle())
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill((primary ? MemoryStyle.paper : MemoryStyle.ink).opacity(enabled && hovered ? 0.09 : 0))
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovered = $0 }
+            .animation(reduce ? nil : .easeOut(duration: 0.12), value: hovered)
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+            .animation(reduce ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// The hover surface never intercepts clicks on embedded menus or disclosure controls.
+struct MemoryHover: ViewModifier {
+    var radius: CGFloat = 8
+    @State private var inside = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View {
+        content.background(MemoryStyle.hover.opacity(inside ? 1 : 0), in: .rect(cornerRadius: radius))
+            .contentShape(Rectangle())
+            .onHover { inside = $0 }
+            .animation(reduce ? nil : .easeOut(duration: 0.12), value: inside)
+    }
+}
 
 struct MemorySearch: View {
     @Binding var text: String
     var hint: String
+    @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(hint, text: $text).textFieldStyle(.plain)
+            TextField(hint, text: $text).textFieldStyle(.plain).focused($focused)
+                .accessibilityLabel(hint)
                 .onExitCommand { text = "" }
             if !text.isEmpty {
                 Button {
@@ -18,25 +104,30 @@ struct MemorySearch: View {
                 .accessibilityLabel(JarvisLanguage.text("清除搜索", "Clear search"))
             }
         }
-        .padding(.horizontal, 12).frame(height: 32)
-        .background(.quaternary.opacity(0.55), in: Capsule())
-        .overlay(Capsule().stroke(.primary.opacity(0.045)))
+        .font(.system(size: 13))
+        .padding(.horizontal, 10).frame(height: 34)
+        .background(MemoryStyle.paper, in: .rect(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(focused ? MemoryStyle.blue : MemoryStyle.line, lineWidth: focused ? 1.5 : 1)
+                .allowsHitTesting(false)
+        }
     }
 }
 
 struct MemoryPanel: ViewModifier {
-    @Environment(\.colorScheme) var scheme
-    var radius: CGFloat = 20
+    @Environment(\.colorSchemeContrast) private var contrast
+    var radius: CGFloat = 14
     var selected = false
-    var color = Color.clear
+    var color = MemoryStyle.blue
+    var fill = MemoryStyle.paper
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let line = contrast == .increased ? MemoryStyle.muted : MemoryStyle.line
         content
-            .background(.regularMaterial, in: shape)
-            .background(Color.white.opacity(scheme == .dark ? 0.03 : 0.65), in: shape)
-            .background(color.opacity(selected ? 0.3 : 0), in: shape)
-            .overlay(shape.stroke(selected ? color.opacity(0.5) : Color.primary.opacity(0.065), lineWidth: 1))
-            .shadow(color: Color.black.opacity(selected ? 0.055 : 0.023), radius: 6, x: 0, y: 3)
+            .background(color.opacity(selected ? 0.08 : 0), in: shape)
+            .background(fill, in: shape)
+            .overlay(shape.strokeBorder(selected ? color.opacity(0.65) : line).allowsHitTesting(false))
     }
 }
 
@@ -83,7 +174,7 @@ struct MemoryChip: View {
             Text(title).lineLimit(1)
         }
         .font(.system(size: 11.5, weight: .medium)).foregroundStyle(color)
-        .padding(.horizontal, 9).padding(.vertical, 4).background(color.opacity(0.105), in: Capsule())
+        .padding(.horizontal, 8).padding(.vertical, 4).background(color.opacity(0.105), in: .rect(cornerRadius: 6))
     }
 }
 
@@ -238,6 +329,8 @@ private struct MemoryPage: View {
     }
     @Binding private var preview: Bool
     @State private var search = ""
+    @State private var fileSearch = ""
+    @State private var materialCount = 0
     private var term: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var category: MemoryCategory? {
         get { fixedCategory ?? topic ?? app.memoryCategory }
@@ -366,7 +459,7 @@ private struct MemoryPage: View {
                         .id(project.id)
                         .frame(width: clampedWidth)
                         .frame(maxHeight: .infinity)
-                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(MemoryStyle.paper)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -392,6 +485,7 @@ private struct MemoryPage: View {
         }
         .onChange(of: app.showingMaterials) { _, showing in
             if showing && selectedProject != nil { selectedProject = nil }
+            if !showing { fileSearch = "" }
         }
         .animation(reduce ? nil : .smooth(duration: 0.24), value: selectedProject?.id)
         .task(id: app.searchMemoryID) {
@@ -420,14 +514,16 @@ private struct MemoryPage: View {
         let matches = stateFilter.map { state in results.filter { $0.topicFilterState == state } } ?? results
         let hasLife = showLifeTab || category == .life || pool.contains { $0.category == .life }
 
-        return VStack(spacing: 12) {
+        return VStack(spacing: 15) {
             if topic == nil {
-                topHeaderBar(materials: materials, hasLife: hasLife)
-                subTabBar(materials: materials, hasLife: hasLife)
+                VStack(spacing: 9) {
+                    topHeaderBar(materials: materials, hasLife: hasLife)
+                    subTabBar(materials: materials, hasLife: hasLife)
+                }
             }
 
             if materials {
-                MaterialsView(library: app.materials)
+                MaterialsView(library: app.materials, query: $fileSearch)
             } else if category == .people {
                 PeopleView(
                     librarySample: preview,
@@ -477,6 +573,7 @@ private struct MemoryPage: View {
                 topicBoardScroll(pool: pool, results: results, matches: matches)
             }
         }
+        .onReceive(app.materials.$records.map(\.count).removeDuplicates()) { materialCount = $0 }
         .animation(reduce ? nil : .smooth(duration: 0.22), value: category)
         .animation(reduce ? nil : .smooth(duration: 0.22), value: overviewSubpage)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
@@ -540,14 +637,10 @@ private struct MemoryPage: View {
 
     private func topHeaderBar(materials: Bool, hasLife: Bool) -> some View {
         let frozenCount = preview ? 0 : store.allRecords.filter { $0.isFrozen && $0.source != "[revoked]" }.count
-        let materialCount = app.materials.records.count
         let headerThreshold: CGFloat = app.english ? 760 : 700
-        let darkBg = scheme == .dark ? Color.white.opacity(0.92) : Color(red: 0.10, green: 0.11, blue: 0.13)
-        let darkFg = scheme == .dark ? Color(red: 0.08, green: 0.09, blue: 0.11) : Color.white
-
         return HStack(spacing: compactHeader ? 6 : 9) {
             Text(app.t("记忆", "Memory"))
-                .font(.title2.bold())
+                .font(.system(size: 20, weight: .semibold))
                 .lineLimit(1)
 
             if preview {
@@ -564,7 +657,8 @@ private struct MemoryPage: View {
 
             Spacer(minLength: 4)
 
-            MemorySearch(text: $search, hint: searchHint)
+            MemorySearch(text: materials ? $fileSearch : $search,
+                         hint: materials ? app.t("搜索资料名称或格式", "Search files or formats") : searchHint)
                 .frame(minWidth: 115, idealWidth: compactHeader ? 160 : 210, maxWidth: 240)
 
             // Archive Library (`归档库`)
@@ -581,8 +675,7 @@ private struct MemoryPage: View {
                         }
                         if frozenCount > 0 {
                             Text("\(frozenCount)")
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
+                                .font(MemoryStyle.number(11))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(Color.primary.opacity(0.09), in: Capsule())
@@ -590,12 +683,8 @@ private struct MemoryPage: View {
                     }
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, compactHeader ? 8 : 10)
-                    .frame(height: 30)
-                    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                    )
+                    .frame(height: 33)
+                    .modifier(MemoryHover())
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -604,117 +693,51 @@ private struct MemoryPage: View {
                 .accessibilityLabel(app.t("归档库", "Archive"))
             }
 
-            // Materials (`资料`)
-            if !preview {
-                Button {
-                    if materials {
-                        reset()
-                    } else {
-                        overviewSubpage = nil
-                        app.openMaterials()
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: materials ? "folder.fill" : "folder")
-                            .font(.system(size: 12.5, weight: .medium))
-                        if !compactHeader {
-                            Text(app.t("资料", "Materials"))
-                                .font(.system(size: 12.5, weight: .medium))
-                        }
-                        if materialCount > 0 {
-                            Text("\(materialCount)")
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(
-                                    (materials ? app.accent : Color.primary).opacity(materials ? 0.18 : 0.09),
-                                    in: Capsule()
-                                )
+            if !materials {
+                Menu {
+                    if let board, board != .projects {
+                        if board != .life || compactTopic {
+                            Picker(app.t("排序", "Sort"), selection: ranked ? $rankedOrder : $standardOrder) {
+                                if ranked { Text(app.t("重要优先", "By importance")).tag(TopicOrder.priority) }
+                                Text(app.t("最近更新", "Recently updated")).tag(TopicOrder.recent)
+                                Text(app.t("按名称", "By title")).tag(TopicOrder.title)
+                            }
+                            Divider()
                         }
                     }
-                    .foregroundStyle(materials ? app.accent : .secondary)
-                    .padding(.horizontal, compactHeader ? 8 : 10)
-                    .frame(height: 30)
-                    .background(
-                        (materials ? app.accent.opacity(0.12) : Color.primary.opacity(0.035)),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(
-                                materials ? app.accent.opacity(0.42) : Color.primary.opacity(0.08),
-                                lineWidth: 1
-                            )
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .fixedSize()
-                .help(app.t("资料库", "Materials"))
-                .accessibilityIdentifier("memory.materials")
-                .accessibilityLabel(app.t("资料", "Materials"))
-                .accessibilityValue(String(materialCount))
-                .accessibilityAddTraits(materials ? .isSelected : [])
-            }
-
-            // Filter & Options Menu
-            Menu {
-                if let board, board != .projects {
-                    if board != .life || compactTopic {
-                        Picker(app.t("排序", "Sort"), selection: ranked ? $rankedOrder : $standardOrder) {
-                            if ranked { Text(app.t("重要优先", "By importance")).tag(TopicOrder.priority) }
-                            Text(app.t("最近更新", "Recently updated")).tag(TopicOrder.recent)
-                            Text(app.t("按名称", "By title")).tag(TopicOrder.title)
-                        }
+                    Toggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
+                    Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
+                    if hasLife || store.records.contains(where: { $0.category == .life }) {
                         Divider()
+                        Toggle(app.t("显示生活记忆", "Show Life tab"), isOn: $showLifeTab)
                     }
-                }
-                Toggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
-                Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
-                if hasLife || store.records.contains(where: { $0.category == .life }) {
-                    Divider()
-                    Toggle(app.t("显示生活记忆", "Show Life tab"), isOn: $showLifeTab)
-                }
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(showPrivate ? app.accent : .secondary)
-                    .frame(width: 30, height: 30)
-                    .background(
-                        showPrivate ? app.accent.opacity(0.12) : Color.primary.opacity(0.035),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                    )
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help(app.t("筛选与选项", "Filter and options"))
-            .accessibilityLabel(app.t("筛选与选项", "Filter and options"))
-
-            // Primary Dark `+ 新建记忆` Button
-            if !preview {
-                Button {
-                    newMemory()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11.5, weight: .bold))
-                        Text(compactHeader ? app.t("新建", "New") : app.t("新建记忆", "New Memory"))
-                            .font(.system(size: 12.5, weight: .semibold))
-                    }
-                    .foregroundStyle(darkFg)
-                    .padding(.horizontal, compactHeader ? 10 : 12)
-                    .frame(height: 30)
-                    .background(darkBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(showPrivate ? app.accent : .secondary)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            showPrivate ? app.accent.opacity(0.12) : Color.primary.opacity(0.035),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                        )
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
+                .help(app.t("筛选与选项", "Filter and options"))
+                .accessibilityLabel(app.t("筛选与选项", "Filter and options"))
+
+                if !preview {
+                    Button { newMemory() } label: {
+                        Label(compactHeader ? app.t("新建", "New") : app.t("新建记忆", "New Memory"), systemImage: "plus")
+                    }
+                    .buttonStyle(MemoryAction(primary: true))
+                    .fixedSize()
+                }
             }
         }
         .padding(.horizontal, 2)
@@ -728,7 +751,7 @@ private struct MemoryPage: View {
 
         return VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
+                HStack(spacing: compactHeader ? 8 : 16) {
                     subTabButton(
                         title: app.t("总览", "Overview"),
                         icon: "square.grid.2x2",
@@ -765,6 +788,14 @@ private struct MemoryPage: View {
                             }
                         }
                     }
+                    if !preview {
+                        subTabButton(title: app.t("资料", "Materials"), icon: "folder.badge.gearshape",
+                                     active: materials, accessibilityID: "memory.materials",
+                                     count: materialCount) {
+                            overviewSubpage = nil
+                            if materials { reset() } else { app.openMaterials() }
+                        }
+                    }
                 }
                 .padding(.horizontal, 2)
             }
@@ -780,20 +811,28 @@ private struct MemoryPage: View {
         icon: String,
         active: Bool,
         accessibilityID: String?,
+        count: Int? = nil,
         action: @escaping () -> Void
     ) -> some View {
         let button = Button(action: action) {
-            VStack(spacing: 7) {
-                HStack(spacing: 5) {
-                    Image(systemName: icon)
-                        .font(.system(size: 12.5, weight: active ? .semibold : .regular))
+            VStack(spacing: 9) {
+                HStack(spacing: 6) {
+                    if !compactHeader {
+                        Image(systemName: icon)
+                            .font(.system(size: 13, weight: active ? .semibold : .regular))
+                    }
                     Text(title)
                         .font(.system(size: 13.5, weight: active ? .semibold : .regular))
                         .lineLimit(1)
+                    if let count, count > 0 {
+                        Text(String(count)).font(MemoryStyle.number(11))
+                    }
                 }
-                .foregroundStyle(active ? Color.primary : Color.secondary)
-                .padding(.horizontal, 10)
-                .padding(.top, 4)
+                .foregroundStyle(active ? MemoryStyle.ink : MemoryStyle.muted)
+                .padding(.horizontal, 5)
+                .padding(.top, 7)
+                .padding(.bottom, 2)
+                .modifier(MemoryHover())
 
                 Rectangle()
                     .fill(active ? Color.primary : Color.clear)
@@ -804,6 +843,7 @@ private struct MemoryPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityValue(count.map { String($0) } ?? "")
         .accessibilityAddTraits(active ? .isSelected : [])
 
         return Group {
@@ -1554,19 +1594,19 @@ private struct TopicFilters: View {
                     } label: {
                         HStack(spacing: 6) {
                             Text(title(state)).font(.system(size: 13, weight: current ? .semibold : .regular))
-                            Text(String(count(state))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(String(count(state))).font(MemoryStyle.number(11.5)).foregroundStyle(MemoryStyle.muted)
                         }
                         .padding(.horizontal, 11).frame(height: 29)
                         .foregroundStyle(current ? Color.primary : Color.secondary)
-                        .background(type.illustrationTint.opacity(current ? 0.16 : 0), in: Capsule())
-                        .contentShape(Capsule())
+                        .background(MemoryStyle.paper.opacity(current ? 1 : 0), in: .rect(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(MemoryStyle.line.opacity(current ? 1 : 0)))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(current ? .isSelected : [])
                 }
             }
-            .padding(3).background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.06))).fixedSize()
+            .padding(3).background(MemoryStyle.soft, in: .rect(cornerRadius: 9)).fixedSize()
             Menu {
                 ForEach(choices, id: \.self) { state in
                     Button {
@@ -1580,7 +1620,7 @@ private struct TopicFilters: View {
                 Text(title(selection) + "  " + String(count(selection)))
             }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
                 .padding(.horizontal, 11).frame(height: 30)
-                .background(type.illustrationTint.opacity(0.13), in: Capsule())
+                .background(MemoryStyle.soft, in: .rect(cornerRadius: 8))
         }
     }
 }
@@ -1588,7 +1628,6 @@ private struct TopicFilters: View {
 struct MemoryTile: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.accessibilityReduceMotion) var reduce
-    @Environment(\.colorScheme) private var scheme
     let item: MemoryRecord
     let grid: Bool
     let links: Int
@@ -1599,8 +1638,7 @@ struct MemoryTile: View {
     private var accent: Color {
         if item.category == .projects { return item.topicInk }
         guard focused else { return item.category.color }
-        let tint = item.category.illustrationTint
-        return scheme == .dark ? tint.mix(with: .white, by: 0.24) : tint.mix(with: .black, by: 0.29)
+        return MemoryStyle.tint(item.category)
     }
     private var stateLabel: some View {
         MemoryChip(

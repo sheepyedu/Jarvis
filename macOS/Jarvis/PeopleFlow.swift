@@ -104,7 +104,7 @@ struct PeopleFlowBackdrop: View {
                         let t = Double(line) / 12 - 1
                         var layer = ctx
                         let silk = 0.68 + 0.32 * cos(8.4 * t + time * 0.49)
-                        layer.opacity = (dark ? 0.34 : 0.30) * silk
+                        layer.opacity = (dark ? 0.21 : 0.15) * silk
                         let path = ribbon.path(strand: t)
                         layer.stroke(path, with: shade, lineWidth: line.isMultiple(of: 8) ? 0.93 : 0.61)
                     }
@@ -210,6 +210,14 @@ private struct PeopleWash: View, Equatable {
             let paper =
                 dark ? Color(red: 0.099, green: 0.100, blue: 0.117) : Color(red: 0.988, green: 0.987, blue: 0.997)
             ctx.fill(stage, with: .color(paper))
+            // Render the stationary grid once, outside the animated ribbon pass.
+            var dots = Path()
+            for x in stride(from: CGFloat(9), to: w, by: 18) {
+                for y in stride(from: CGFloat(9), to: h, by: 18) {
+                    dots.addEllipse(in: CGRect(x: x, y: y, width: 1.4, height: 1.4))
+                }
+            }
+            ctx.fill(dots, with: .color(PeopleInk.haze.opacity(dark ? 0.22 : 0.52)))
             let sky = PeopleInk.sky
             let violet = PeopleInk.iris
             let wash: [(CGPoint, Color, CGFloat)] = [
@@ -218,7 +226,7 @@ private struct PeopleWash: View, Equatable {
                 (CGPoint(x: w * 0.5, y: h * 0.5), PeopleInk.haze, min(w, h) * 0.21),
             ]
             for (point, color, radius) in wash {
-                let light = Gradient(colors: [color.opacity(dark ? 0.12 : 0.19), color.opacity(0)])
+                let light = Gradient(colors: [color.opacity(dark ? 0.08 : 0.11), color.opacity(0)])
                 ctx.fill(stage, with: .radialGradient(light, center: point, startRadius: 0, endRadius: radius))
             }
         }

@@ -50,7 +50,19 @@ import SwiftUI
         let expected = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: area.appendingPathComponent("canonical.json")))
         let initial = try await attach(formats, library.records.filter { expected[$0.name] != nil })
         try check(try sent().isEmpty && initial.sources.count == expected.count)
-        let read = try await study(formats, initial)
+        var turns: [ReadingHost.Progress] = []
+        let read: ReadingHost.Book = try await host.run(.init(command: "study", project: formats,
+            epoch: initial.epoch, confirmed: initial.sources)) { turns.append($0) }
+        let prompts = try sent().split(separator: "\n").map {
+            try JSONDecoder().decode(String.self, from: Data($0.utf8))
+        }
+        try check(turns.map(\.calls) == [1, 2, 3] && turns.map(\.role) == ["plan", "write", "write"])
+        try check(turns.last?.charged == read.charged && prompts.count == turns.count)
+        var measured = 0
+        for (turn, prompt) in zip(turns, prompts) {
+            measured += prompt.unicodeScalars.count
+            try check(turn.charged == measured)
+        }
         try check(read.calls == 3 && read.notes.count == expected.count && read.charged <= 355_000)
         for note in read.notes {
             let excerpt: ReadingHost.Excerpts = try await host.run(.init(command: "inspect", project: formats,

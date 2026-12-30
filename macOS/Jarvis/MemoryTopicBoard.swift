@@ -65,7 +65,7 @@ extension MemoryRecord {
         case (.projects, 3), (.tasks, 4): .green
         case (.projects, 4), (.tasks, 5): .secondary
         case (.tasks, 2): .blue
-        default: category.illustrationTint
+        default: MemoryStyle.tint(category)
         }
     }
 
@@ -111,7 +111,7 @@ struct TopicStateMenu: View {
         }
         .font(.system(size: 11.5, weight: .medium))
         .padding(.horizontal, 9).frame(height: 23)
-        .background(row.topicInk.opacity(0.12), in: Capsule())
+        .background(row.topicInk.opacity(0.12), in: .rect(cornerRadius: 6))
         .fixedSize()
     }
 
@@ -251,7 +251,7 @@ struct TopicSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(MemoryPanel(radius: 17, selected: hovered, color: color.opacity(0.56)))
+            .modifier(MemoryPanel(radius: 14, selected: hovered, color: color.opacity(0.56)))
             .onHover { hovered = $0 }
             .animation(reduced ? nil : .easeOut(duration: 0.14), value: hovered)
     }
@@ -567,14 +567,15 @@ struct TaskBoard: View {
     private var revealing: Bool {
         expanded || (highlighted != nil && sections.lanes[2].contains { $0.id == highlighted })
     }
-    private var colors: [Color] { [.orange, .blue, .green] }
+    @State private var stacked = false
+    private var colors: [Color] { [MemoryStyle.amber, MemoryStyle.blue, MemoryStyle.green] }
     private func heading(_ lane: Int) -> some View {
         let titles = [app.t("待开始", "Backlog"), app.t("推进中", "In progress"), app.t("已结束", "Closed")]
         let items = sections.lanes[lane]
         return HStack(spacing: 7) {
             Circle().fill(colors[lane]).frame(width: 8, height: 8)
             Text(titles[lane]).font(.headline)
-            Text(String(items.count)).foregroundStyle(.secondary).monospacedDigit()
+            Text(String(items.count)).foregroundStyle(MemoryStyle.muted).font(MemoryStyle.number())
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
                 Button {
@@ -643,7 +644,8 @@ struct TaskBoard: View {
                     if sections.extra>0 {more}
                 }
             } else {
-                HStack(alignment:.top,spacing:12) {
+                let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
                     ForEach(lanes,id:\.self) { lane in
                         LazyVStack(alignment:.leading,spacing:9) {
                             heading(lane)
@@ -653,17 +655,20 @@ struct TaskBoard: View {
                             }
                             ForEach(sections.lanes[lane].prefix(heights[lane])) { row in card(row) }
                             if lane==2 && sections.extra>0 {more}
-                        }.padding(.horizontal,9).frame(maxWidth:.infinity,alignment:.top)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .background(stacked ? MemoryStyle.soft : Color.clear, in: .rect(cornerRadius: 14))
                     }
                 }
             }
         }
-        .padding(.vertical, 9)
+        .onGeometryChange(for: Bool.self) { $0.size.width < CGFloat(lanes.count) * 229 } action: { stacked = $0 }
         .background {
-            if !compact {
+            if !compact && !stacked {
                 HStack(spacing: 12) {
-                    ForEach(lanes, id: \.self) { lane in
-                        RoundedRectangle(cornerRadius: 18).fill(colors[lane].opacity(0.05))
+                    ForEach(lanes, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 14).fill(MemoryStyle.soft)
                     }
                 }
             }
@@ -704,7 +709,7 @@ private struct TaskCard: View {
                     actions.open(row)
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(task?.plan?.action ?? row.title).font(.system(size: 14, weight: .semibold)).lineLimit(3)
+                        Text(task?.plan?.action ?? row.title).font(.system(size: 14.5, weight: .medium)).lineLimit(3)
                             .strikethrough(closed).foregroundStyle(closed ? .secondary : .primary)
                         if !closed && !row.body.isEmpty {
                             Text(verbatim: String(row.readingBody.prefix(220))).font(.callout).foregroundStyle(
@@ -733,8 +738,7 @@ private struct TaskCard: View {
                 TopicChatButton(row: row, preview: actions.preview)
             }
         }.padding(13)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07)).allowsHitTesting(false))
+            .modifier(TopicSurface(color: MemoryStyle.blue))
     }
 
     private func attribute(_ text: String, _ icon: String) -> some View {

@@ -107,6 +107,13 @@ import UniformTypeIdentifiers
         precondition(records.filter(library.filter.matches).map(\.kind) == ["meeting", "document"])
         library.filter = MaterialFilter()
         precondition(records.filter(library.filter.matches) == records)
+        let names = records.filter { library.filter.matches($0, term: "产品评审") }
+        precondition(names.count == 1 && names[0].kind == "meeting")
+        precondition(library.filter.matches(doc, term: "DOCX"))
+        precondition(!library.filter.matches(doc, term: "not-in-this-library"))
+        let localSearch = MaterialFilter(source: .local)
+        precondition(!localSearch.matches(doc, term: "报告"))
+        precondition(!MaterialFilter(type: .markdown).matches(doc, term: "报告"))
         print("Checked source tabs, file type combinations, hidden uploads, empty results and reset.")
         if CommandLine.arguments.count > 2 {
             let catalog = MemoryStore(folder: root)

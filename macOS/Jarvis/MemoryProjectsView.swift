@@ -16,6 +16,7 @@ struct MemoryProjectsView: View {
     let onOpenRecord: (MemoryRecord) -> Void
     let onNewProject: (_ categoryID: String?, _ sector: String?) -> Void
 
+    @State private var columnCount = 2
     @State private var selectedCategoryID: String? = nil
     @State private var activeSector: String? = nil
     @State private var selectedIDs: Set<UUID> = []
@@ -69,6 +70,9 @@ struct MemoryProjectsView: View {
                 mainProjectsContent
             }
         }
+        .onGeometryChange(for: Int.self) { proxy in
+            max(1, Int((proxy.size.width + 14) / 277))
+        } action: { columnCount = $0 }
         .onChange(of: selectedCategoryID) { _, next in
             if next != ProjectCategory.unclassifiedID {
                 selectedIDs.removeAll()
@@ -219,21 +223,22 @@ struct MemoryProjectsView: View {
                     .font(.system(size: 13, weight: active ? .semibold : .regular))
                     .foregroundStyle(active ? .primary : .secondary)
                 Text("\(count)")
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .foregroundStyle(active ? .secondary : .tertiary)
+                    .font(MemoryStyle.number(11.5))
+                    .foregroundStyle(MemoryStyle.muted)
             }
             .padding(.horizontal, 11)
             .frame(height: 28)
             .background {
                 if active {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(scheme == .dark ? Color.white.opacity(0.14) : Color(nsColor: .windowBackgroundColor))
+                        .fill(scheme == .dark ? MemoryStyle.hover : MemoryStyle.paper)
                         .shadow(color: Color.black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 2, y: 1)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
         .contextMenu {
             if deletable, let categoryID = id {
                 Button(role: .destructive) {
@@ -345,6 +350,12 @@ struct MemoryProjectsView: View {
         )
     }
 
+    // Match the number of live columns to each sector. Sparse groups
+    // should use the available room instead of reserving empty tracks.
+    private func columns(for count: Int) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: min(count, columnCount))
+    }
+
     private func sectorSection(sector: String, rows: [MemoryRecord], index: TopicIndex) -> some View {
         let isNamed = !sector.isEmpty
         return VStack(alignment: .leading, spacing: 12) {
@@ -399,7 +410,7 @@ struct MemoryProjectsView: View {
                 }
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: columns(for: rows.count), spacing: 14) {
                 ForEach(rows) { row in
                     ProjectGridCard(
                         row: row,
@@ -597,7 +608,7 @@ struct MemoryProjectsView: View {
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: columns(for: sectorProjects.count), spacing: 14) {
                         ForEach(sectorProjects) { row in
                             ProjectGridCard(
                                 row: row,
@@ -692,6 +703,7 @@ private struct ProjectGridCard: View {
     let onEdit: () -> Void
 
     @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     private var openTodoCount: Int {
         links.filter { $0.category == .tasks && $0.state < 4 }.count
@@ -723,8 +735,10 @@ private struct ProjectGridCard: View {
                 }
 
                 Image(systemName: "building.2")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14))
+                    .foregroundStyle(MemoryStyle.blue)
+                    .frame(width: 29, height: 29)
+                    .background(MemoryStyle.blue.opacity(0.10), in: .rect(cornerRadius: 8))
 
                 Button(action: selectable ? onToggleSelect : onOpen) {
                     HStack(spacing: 6) {
@@ -765,10 +779,10 @@ private struct ProjectGridCard: View {
                         ? app.t("暂无项目综述", "No project summary yet")
                         : summaryText
                 )
-                .font(.system(size: 13))
-                .foregroundStyle(summaryText.isEmpty ? .tertiary : .secondary)
-                .lineSpacing(3.5)
-                .lineLimit(3, reservesSpace: true)
+                .font(.system(size: 13.5))
+                .foregroundStyle(MemoryStyle.muted)
+                .lineSpacing(4)
+                .lineLimit(3, reservesSpace: false)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -817,31 +831,10 @@ private struct ProjectGridCard: View {
                 TopicChatButton(row: row, preview: preview)
             }
         }
-        .padding(16)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-            if isSelected {
-                shape.fill(Color.accentColor.opacity(scheme == .dark ? 0.14 : 0.055))
-            } else {
-                shape.fill(Color(nsColor: .controlBackgroundColor))
-            }
-        }
-        .overlay {
-            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-            shape.strokeBorder(
-                isSelected
-                    ? Color.accentColor.opacity(0.55)
-                    : Color.primary.opacity(hovered ? 0.18 : 0.09),
-                lineWidth: isSelected ? 1.25 : 1
-            )
-            .allowsHitTesting(false)
-        }
-        .shadow(
-            color: Color.black.opacity(hovered ? (scheme == .dark ? 0.25 : 0.05) : 0.015),
-            radius: hovered ? 6 : 2,
-            y: hovered ? 3 : 1
-        )
+        .padding(15)
+        .modifier(MemoryPanel(selected: isSelected, fill: hovered ? MemoryStyle.soft : MemoryStyle.paper))
         .onHover { hovered = $0 }
+        .animation(reduce ? nil : .easeOut(duration: 0.12), value: hovered)
     }
 
     private var categoryBadge: some View {

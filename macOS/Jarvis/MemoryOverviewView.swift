@@ -24,6 +24,7 @@ struct MemoryOverviewView: View {
     var onOpenWeeklyHistory: (() -> Void)? = nil
 
     @State private var wideLayout = true
+    @State private var sideWidth: CGFloat = 304
     @State private var showPendingDrawer = false
     @State private var expandedPendingIDs: Set<UUID> = []
     @State private var showOrganizeSettings = false
@@ -36,7 +37,7 @@ struct MemoryOverviewView: View {
                 todayOverviewCard(now: now)
 
                 if wideLayout {
-                    HStack(alignment: .top, spacing: 16) {
+                    HStack(alignment: .top, spacing: 23) {
                         VStack(alignment: .leading, spacing: 20) {
                             if !preview {
                                 MemoryChat()
@@ -66,7 +67,7 @@ struct MemoryOverviewView: View {
                             )
                             priorityTodosCard(now: now)
                         }
-                        .frame(width: 292)
+                        .frame(width: sideWidth)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 18) {
@@ -98,7 +99,10 @@ struct MemoryOverviewView: View {
             }
             .padding(.bottom, 12)
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { wideLayout = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width in
+            wideLayout = width >= 764
+            sideWidth = min(380, max(294, (width - 23) * 0.36))
+        }
         .onChange(of: runtime.running) { oldValue, newValue in
             if oldValue != nil, newValue == nil, manualOrganizeTriggered {
                 manualOrganizeTriggered = false
@@ -116,7 +120,6 @@ struct MemoryOverviewView: View {
     // MARK: - 1. Today Overview Card (`今日综述`)
 
     private func todayOverviewCard(now: Date) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let todayStamp = DreamHistory.stamp(now)
         let dailyDigest = runtime.history.dailyDigests?[todayStamp]
         let daySummary = DreamDaySummary(history: runtime.history, day: now)
@@ -129,11 +132,11 @@ struct MemoryOverviewView: View {
             HStack(alignment: .center, spacing: 8) {
                 Image(systemName: "moon.stars")
                     .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .foregroundStyle(MemoryStyle.purple)
                 Text(app.t("今日综述", "Today's Overview"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                 Text(formattedTodayDate(now))
-                    .font(.system(size: 13))
+                    .font(.system(size: 12)).monospacedDigit()
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -148,13 +151,14 @@ struct MemoryOverviewView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .modifier(MemoryHover())
             }
 
             // Digest Body with inline clickable project links
             Text(linkedSummaryText(summaryText, highlighted: highlighted))
-                .font(.system(size: 13.5))
-                .foregroundStyle(.primary.opacity(0.88))
-                .lineSpacing(5)
+                .font(.system(size: 14.5))
+                .foregroundStyle(MemoryStyle.ink)
+                .lineSpacing(6)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .environment(
@@ -170,6 +174,7 @@ struct MemoryOverviewView: View {
                     }
                 )
 
+            Divider()
             // Bottom Action & Status Strip
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
@@ -199,20 +204,13 @@ struct MemoryOverviewView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+        .modifier(MemoryPanel(fill: MemoryStyle.soft))
         .animation(reduce ? nil : .smooth(duration: 0.2), value: showPendingDrawer)
     }
 
     private func pendingStatusPill(count: Int) -> some View {
         let hasPending = count > 0
-        let accent: Color = hasPending
-            ? Color(red: 0.86, green: 0.50, blue: 0.16)
-            : Color(red: 0.18, green: 0.62, blue: 0.44)
+        let accent = hasPending ? MemoryStyle.amber : MemoryStyle.green
         let bgOpacity = scheme == .dark ? 0.18 : 0.11
 
         return Button {
@@ -232,11 +230,11 @@ struct MemoryOverviewView: View {
                 Image(systemName: showPendingDrawer ? "chevron.down" : "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(scheme == .dark ? accent.mix(with: .white, by: 0.2) : accent)
+            .foregroundStyle(accent)
             .padding(.horizontal, 11)
             .frame(height: 28)
-            .background(accent.opacity(bgOpacity), in: Capsule())
-            .contentShape(Capsule())
+            .background(accent.opacity(bgOpacity), in: .rect(cornerRadius: 7))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -244,8 +242,6 @@ struct MemoryOverviewView: View {
     private func organizeActionCluster(now: Date, compact: Bool) -> some View {
         let isRunning = runtime.running != nil
         let nextText = runtime.nextAutoOrganizeText(english: app.english, now: now)
-        let darkBg = scheme == .dark ? Color.white.opacity(0.92) : Color(red: 0.10, green: 0.11, blue: 0.13)
-        let darkFg = scheme == .dark ? Color(red: 0.08, green: 0.09, blue: 0.11) : Color.white
 
         return HStack(spacing: 10) {
             Text(
@@ -278,7 +274,7 @@ struct MemoryOverviewView: View {
                     if isRunning {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(darkFg)
+                            .tint(MemoryStyle.paper)
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -290,13 +286,8 @@ struct MemoryOverviewView: View {
                     )
                     .font(.system(size: 12.5, weight: .semibold))
                 }
-                .foregroundStyle(darkFg)
-                .padding(.horizontal, 13)
-                .frame(height: 30)
-                .background(darkBg.opacity(isRunning || preview ? 0.65 : 1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MemoryAction(primary: true))
             .disabled(isRunning || preview)
             .help(
                 preview
@@ -529,14 +520,7 @@ struct MemoryOverviewView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
-                .background(
-                    scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1)
-                )
+                .modifier(MemoryPanel())
             }
         }
     }
@@ -717,14 +701,7 @@ struct MemoryOverviewView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1)
-                )
+                .modifier(MemoryPanel())
             }
         }
     }
@@ -741,10 +718,10 @@ struct MemoryOverviewView: View {
             HStack(alignment: .top, spacing: 12) {
                 // Time label
                 Text(row.effectiveCreatedAt, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-                    .font(.system(size: 12, design: .rounded))
+                    .font(MemoryStyle.number())
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .frame(width: 38, alignment: .leading)
+                    .frame(width: 43, alignment: .leading)
                     .padding(.top, 2)
 
                 // Vertical timeline dot + connector
@@ -812,12 +789,12 @@ struct MemoryOverviewView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .modifier(MemoryHover())
     }
 
     // MARK: - 4. Priority To-dos Card (`重点待办`)
 
     private func priorityTodosCard(now: Date) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let items = topPriorityTodos()
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -861,12 +838,7 @@ struct MemoryOverviewView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+        .modifier(MemoryPanel())
     }
 
     private func priorityTodoRow(_ item: PriorityTodoItem, now: Date) -> some View {
@@ -1282,7 +1254,7 @@ struct MemoryOverviewView: View {
     // MARK: - Badges & Formatting Helpers
 
     private var pendingInlineTag: some View {
-        let tint = Color(red: 0.84, green: 0.48, blue: 0.16)
+        let tint = MemoryStyle.amber
         return Text(app.t("待整理", "Pending"))
             .font(.system(size: 10.5, weight: .medium))
             .foregroundStyle(scheme == .dark ? tint.mix(with: .white, by: 0.22) : tint)
@@ -1316,28 +1288,16 @@ struct MemoryOverviewView: View {
     }
 
     private func timelineColor(for category: MemoryCategory) -> Color {
-        let base: Color = {
-            switch category {
-            case .projects: return Color(red: 0.30, green: 0.48, blue: 0.80)
-            case .people: return Color(red: 0.56, green: 0.42, blue: 0.78)
-            case .tasks: return Color(red: 0.78, green: 0.48, blue: 0.16)
-            case .knowledge: return Color(red: 0.18, green: 0.54, blue: 0.44)
-            case .life: return Color(red: 0.18, green: 0.58, blue: 0.58)
-            }
-        }()
-        return scheme == .dark ? base.mix(with: .white, by: 0.24) : base
+        MemoryStyle.tint(category)
     }
 
     private func epistemicColor(_ kind: MemoryEpistemicKind) -> Color {
-        let base: Color = {
-            switch kind {
-            case .fact: return Color(red: 0.22, green: 0.48, blue: 0.84)
-            case .inference: return Color(red: 0.82, green: 0.52, blue: 0.14)
-            case .preference: return Color(red: 0.56, green: 0.38, blue: 0.78)
-            case .opinion: return Color(red: 0.14, green: 0.58, blue: 0.56)
-            }
-        }()
-        return scheme == .dark ? base.mix(with: .white, by: 0.22) : base
+        switch kind {
+        case .fact: MemoryStyle.blue
+        case .inference: MemoryStyle.amber
+        case .preference: MemoryStyle.purple
+        case .opinion: MemoryStyle.green
+        }
     }
 
     private func groupedByDay(_ rows: [MemoryRecord]) -> [(day: Date, rows: [MemoryRecord])] {

@@ -116,7 +116,6 @@ struct ProjectChildren: View {
 
 struct TaskAreaBoards: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     let rows: [MemoryRecord]
     let library: [MemoryRecord]
     let actions: TopicActions
@@ -134,7 +133,7 @@ struct TaskAreaBoards: View {
             }
             ForEach(TopicArea.allCases, id: \.self) { area in
                 if let list = groups[area] {
-                    let color: Color = area == .life ? .pink : area == .work ? .indigo : .secondary
+                    let color: Color = area == .life ? .pink : area == .work ? MemoryStyle.blue : MemoryStyle.muted
                     let scoped = TopicActions(
                         preview: actions.preview, open: actions.open,
                         add: { row in
@@ -150,7 +149,7 @@ struct TaskAreaBoards: View {
                         HStack(spacing: 8) {
                             Image(systemName: area.icon).foregroundStyle(color)
                             Text(area.label(app.english)).font(.system(size: 16, weight: .semibold))
-                            Text("\(list.count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(list.count)").font(MemoryStyle.number()).foregroundStyle(MemoryStyle.muted)
                             Spacer()
                             if !actions.preview {
                                 Button {
@@ -166,15 +165,7 @@ struct TaskAreaBoards: View {
                             sections: TaskSections(list, focused: filtered || searching), index: index,
                             actions: scoped, filtered: filtered, compact: compact, area: area,
                             highlighted: highlighted)
-                    }.padding(11)
-                        .background(
-                            color.opacity(area == .life ? (scheme == .dark ? 0.105 : 0.065) : 0.025),
-                            in: .rect(cornerRadius: 21)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 21).strokeBorder(
-                                color.opacity(area == .life ? 0.13 : 0.07)
-                            ).allowsHitTesting(false))
+                    }.padding(.vertical, 4)
                 }
             }
         }

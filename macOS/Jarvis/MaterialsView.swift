@@ -194,13 +194,17 @@ struct MaterialFilter: Hashable {
     var source = Source.all
     var type: MaterialFileType?
 
-    func matches(_ record: MaterialRecord) -> Bool {
+    func matches(_ record: MaterialRecord) -> Bool { matches(record, term: "") }
+
+    func matches(_ record: MaterialRecord, term: String) -> Bool {
         switch source {
         case .all: break
         case .feishu: guard record.kind == "document" || record.kind == "meeting" else { return false }
         case .local: guard record.kind == "local" else { return false }
         }
-        return type == nil || type == record.fileType
+        guard type == nil || type == record.fileType else { return false }
+        return term.isEmpty || record.name.localizedCaseInsensitiveContains(term)
+            || record.fileURL.pathExtension.localizedCaseInsensitiveContains(term)
     }
 }
 
@@ -222,9 +226,12 @@ private struct MaterialToolbar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            tab(.all, en ? "All" : "全部")
-            tab(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane")
-            tab(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up")
+            HStack(spacing: 3) {
+                tab(.all, en ? "All" : "全部")
+                tab(.feishu, en ? "Feishu" : "飞书导入", icon: "paperplane")
+                tab(.local, en ? "Local" : "本地上传", icon: "square.and.arrow.up")
+            }
+            .padding(3).background(MemoryStyle.soft, in: .rect(cornerRadius: 9))
             Spacer(minLength: 8)
             Menu {
                 Picker(en ? "File type" : "文件类型", selection: $filter.type) {
@@ -261,7 +268,7 @@ private struct MaterialToolbar: View {
             HStack(spacing: 6) {
                 if let icon { Image(systemName: icon) }
                 Text(name)
-            }.fontWeight(.medium).padding(.horizontal, 10).frame(height: 32)
+            }.font(.system(size: 13, weight: selected ? .medium : .regular)).padding(.horizontal, 10).frame(height: 28)
         }.buttonStyle(MaterialOptionStyle(selected: selected))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("materials.source.\(source)")
@@ -280,9 +287,10 @@ private struct MaterialOptionStyle: ButtonStyle {
     let selected: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.13 : selected ? 0.075 : 0),
-                        in: .rect(cornerRadius: 9))
+            .foregroundStyle(selected ? MemoryStyle.ink : MemoryStyle.muted)
+            .background(selected ? MemoryStyle.paper : Color.clear, in: .rect(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(MemoryStyle.line.opacity(selected ? 1 : 0)))
+            .opacity(configuration.isPressed ? 0.65 : 1)
             .contentShape(Rectangle())
     }
 }
@@ -312,13 +320,12 @@ private struct MaterialCard: View {
                 Spacer(minLength: 0)
                 Text(record.fileURL.pathExtension.uppercased()).fontWeight(.medium)
             }.foregroundStyle(.secondary).lineLimit(1)
-            Text(processing.label(en)).font(.caption).foregroundStyle(.secondary)
+            Text(processing.label(en)).font(.system(size: 12)).foregroundStyle(processing.tint)
             Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
                 .foregroundStyle(.secondary)
         }
         .font(.callout).padding(12)
-        .background(Color.primary.opacity(hovered ? 0.055 : 0.018), in: .rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.105)) }
+        .modifier(MemoryPanel(selected: hovered, color: MemoryStyle.blue))
         .contentShape(Rectangle()).onHover { hovered = $0 }
         .task(id: record.fileURL) {
             thumbnail = nil
@@ -340,6 +347,7 @@ extension MaterialRecord {
 
 enum MaterialProcessing {
     case preview, available, attached
+    var tint: Color { self == .attached ? MemoryStyle.green : MemoryStyle.muted }
     func label(_ en: Bool) -> String {
         switch self {
         case .preview: en ? "Preview only" : "仅预览"
@@ -366,6 +374,7 @@ struct MaterialsView: View {
 
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject var library: MaterialLibrary
+    @Binding var query: String
     @State private var importing: FeishuMaterialSession?
     @State private var preview: MaterialRecord?
     @State private var errorsVisible = false
@@ -373,16 +382,21 @@ struct MaterialsView: View {
     private var en: Bool { app.english }
 
     var body: some View {
-        let rows = library.records.filter(library.filter.matches)
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = library.records.filter { library.filter.matches($0, term: term) }
         VStack(spacing: 14) {
             HStack(spacing: 12) {
                 if let progress = library.progress {
                     ProgressView().controlSize(.small)
                     Text(verbatim: progress).lineLimit(1).truncationMode(.middle)
-                } else if library.filter != MaterialFilter() {
-                    Text(en ? "Showing \(rows.count) of \(library.records.count)" : "显示 \(rows.count) / \(library.records.count) 份")
-                        .foregroundStyle(.secondary).monospacedDigit()
-                    Button(app.t("清除条件", "Clear filters")) { library.filter = MaterialFilter() }.buttonStyle(.link)
+                } else if library.filter != MaterialFilter() || !term.isEmpty {
+                    Text("\(rows.count) / \(library.records.count)")
+                        .font(MemoryStyle.number()).foregroundStyle(MemoryStyle.muted)
+                    Button { clearFilters() } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 22, height: 28)
+                    }.buttonStyle(.plain).foregroundStyle(MemoryStyle.muted)
+                        .help(app.t("清除条件", "Clear filters"))
+                        .accessibilityLabel(app.t("清除条件", "Clear filters"))
                 } else {
                     Text(en ? "\(library.records.count) local copies" : "本机共 \(library.records.count) 份")
                         .foregroundStyle(.secondary).monospacedDigit()
@@ -390,25 +404,25 @@ struct MaterialsView: View {
                 Spacer()
                 Button { reading = true } label: {
                     Label(app.t("资料精读", "Deep reading"), systemImage: "book.pages")
-                }.accessibilityIdentifier("materials.read")
+                }.buttonStyle(MemoryAction()).fixedSize().accessibilityIdentifier("materials.read")
                 Menu {
                     Button(app.t("飞书文档", "Feishu documents")) { start("document") }
                     Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
                 } label: {
                     HStack(spacing: 6) {
                         ConnectorLogo(id: "feishu", size: 18)
-                        Text(app.t("飞书导入", "Import from Feishu"))
+                        Text(app.t("飞书导入", "Import from Feishu")).lineLimit(1)
                         Image(systemName:"chevron.down").font(.caption)
                     }
                 }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .accessibilityIdentifier("materials.feishu")
                 Button(action: chooseFiles) {
                     Label(app.t("本地上传", "Upload files"), systemImage: "square.and.arrow.up")
-                }.buttonStyle(ConnectorPrimary()).accessibilityIdentifier("materials.upload")
+                }.buttonStyle(MemoryAction(primary: true)).fixedSize().accessibilityIdentifier("materials.upload")
             }.disabled(library.progress != nil)
             MaterialToolbar(filter: $library.filter, grid: $grid, en: en)
             if !library.notice.isEmpty || !library.failures.isEmpty {
-                let hidden = library.records.filter { library.lastImport.contains($0.id) && !library.filter.matches($0) }
+                let hidden = library.records.filter { library.lastImport.contains($0.id) && !library.filter.matches($0, term: term) }
                 HStack {
                     Text(library.notice).foregroundStyle(.secondary)
                     if !library.notice.isEmpty && !hidden.isEmpty {
@@ -433,7 +447,7 @@ struct MaterialsView: View {
                     Button { library.notice = ""; library.failures = [] } label: {
                         Image(systemName: "xmark").accessibilityLabel(app.t("关闭", "Close"))
                     }.buttonStyle(.plain)
-                }.font(.callout)
+                }.font(.callout).padding(10).background(MemoryStyle.soft, in: .rect(cornerRadius: 9))
             }
             if library.cleanupPending {
                 HStack {
@@ -443,7 +457,7 @@ struct MaterialsView: View {
                 }
             } else if library.projects.contains(where: { $0.repairs > 0 }) {
                 Text(app.t("有精读项目待重整。仅在资料精读中确认后才会发送。", "Repair pending. Confirm in Deep reading to send."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(MemoryStyle.amber)
             }
             if library.records.isEmpty {
                 VStack(spacing: 12) {
@@ -457,7 +471,7 @@ struct MaterialsView: View {
                 ContentUnavailableView {
                     Label(app.t("没有符合条件的资料", "No matching materials"), systemImage: "line.3.horizontal.decrease.circle")
                 } actions: {
-                    Button(app.t("清除筛选", "Clear filters")) { library.filter = MaterialFilter() }
+                    Button(app.t("清除筛选", "Clear filters")) { clearFilters() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -471,22 +485,28 @@ struct MaterialsView: View {
                         }
                     } else {
                         LazyVStack(spacing: 0) {
-                            columns(nil).font(.callout).foregroundStyle(.secondary).padding(.bottom, 10)
+                            columns(nil).font(.system(size: 12, weight: .medium)).foregroundStyle(MemoryStyle.muted)
+                                .padding(.vertical, 9).padding(.trailing, 32).padding(.horizontal, 10)
+                                .background(MemoryStyle.soft, in: .rect(cornerRadius: 8))
                             ForEach(rows) { record in
-                                Divider()
-                                HStack {
+                                HStack(spacing: 8) {
                                     Button { preview = record } label: {
-                                        columns(record).frame(height: 58).contentShape(Rectangle())
+                                        columns(record).frame(minHeight: 62).contentShape(Rectangle())
                                     }.help(record.name).contextMenu { removeButton(record) }
-                                    removeButton(record).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                                    removeButton(record).labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 24)
+                                        .help(app.t("撤下资料…", "Remove material…"))
                                         .accessibilityIdentifier("materials.remove")
                                 }
+                                .padding(.horizontal, 10)
+                                .modifier(MemoryHover())
+                                Divider().opacity(0.55)
                             }
                         }.padding(.horizontal, 4)
                     }
                 }
                 .buttonStyle(.plain).disabled(library.progress != nil)
                 .id(library.filter)
+                .id(term)
             }
         }
         .task {
@@ -533,6 +553,11 @@ struct MaterialsView: View {
         }
     }
 
+    private func clearFilters() {
+        query = ""
+        library.filter = MaterialFilter()
+    }
+
     private func start(_ kind: String) {
         library.notice = ""
         library.failures = []
@@ -548,8 +573,9 @@ struct MaterialsView: View {
                         .font(.system(size: 17)).frame(width: 32, height: 36)
                         .foregroundStyle(style.color).background(style.color.opacity(0.09), in: .rect(cornerRadius: 8))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: record.name).fontWeight(.medium).truncationMode(.middle)
-                        Text(status(record).label(en)).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: record.name).font(.system(size: 14, weight: .medium)).truncationMode(.middle)
+                        let state = status(record)
+                        Text(state.label(en)).font(.system(size: 12)).foregroundStyle(state.tint)
                     }
                 } else { Text(app.t("名称", "Name")) }
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -557,14 +583,14 @@ struct MaterialsView: View {
                 if let record {
                     Text(record.sourceLabel(en))
                 } else { Text(app.t("来源", "Source")) }
-            }.frame(width: 100, alignment: .leading)
+            }.frame(width: 96, alignment: .leading)
             Text(record?.fileURL.pathExtension.uppercased() ?? app.t("格式", "Format"))
-                .frame(width: 80, alignment: .leading)
+                .font(MemoryStyle.number()).frame(width: 56, alignment: .leading)
             Group {
                 if let record {
                     Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
                 } else { Text(app.t("导入时间", "Imported")) }
-            }.frame(width: 160, alignment: .leading)
+            }.font(.system(size: 12)).monospacedDigit().frame(width: 142, alignment: .leading)
             Image(systemName: "chevron.right").foregroundStyle(.tertiary).opacity(record == nil ? 0 : 1)
         }.lineLimit(1)
     }

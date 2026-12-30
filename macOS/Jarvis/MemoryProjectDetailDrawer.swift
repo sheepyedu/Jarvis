@@ -53,7 +53,7 @@ struct MemoryProjectDetailDrawer: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(MemoryStyle.paper)
         .onAppear {
             if !preview {
                 store.recordView(initial.id)
@@ -89,6 +89,7 @@ struct MemoryProjectDetailDrawer: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .modifier(MemoryHover())
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel(app.t("关闭详情", "Close details"))
         }
@@ -113,24 +114,9 @@ struct MemoryProjectDetailDrawer: View {
                 VStack(alignment: .leading, spacing: 18) {
                     // Header tags + edit button
                     HStack(spacing: 8) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "folder")
-                                .font(.system(size: 11.5, weight: .medium))
-                            Text(app.t("项目", "Project"))
-                                .font(.system(size: 12, weight: .medium))
-                        }
-                        .foregroundStyle(.blue)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(Color.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-
+                        MemoryChip(title: app.t("项目", "Project"), color: MemoryStyle.blue, icon: "folder")
                         if !preview && store.isPendingDream(row.id) {
-                            Text(app.t("待整理", "Pending"))
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.orange)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.orange.opacity(0.13), in: Capsule())
+                            MemoryChip(title: app.t("待整理", "Pending"), color: MemoryStyle.amber)
                         }
 
                         if preview {
@@ -143,32 +129,16 @@ struct MemoryProjectDetailDrawer: View {
                             Button {
                                 editingRecord = row
                             } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 12))
-                                    Text(app.t("编辑", "Edit"))
-                                        .font(.system(size: 12.5, weight: .medium))
-                                }
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 10)
-                                .frame(height: 28)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color(nsColor: .controlBackgroundColor))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                                )
+                                Label(app.t("编辑", "Edit"), systemImage: "pencil")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MemoryAction())
                         }
                     }
 
                     // Title block
                     VStack(alignment: .leading, spacing: 5) {
                         Text(row.title)
-                            .font(.system(size: 22, weight: .bold))
+                            .font(.system(size: 21, weight: .semibold))
                             .foregroundStyle(.primary)
                             .textSelection(.enabled)
 
@@ -176,8 +146,8 @@ struct MemoryProjectDetailDrawer: View {
                             app.t("创建于 ", "Created ")
                                 + formatCreatedAt(row.effectiveCreatedAt)
                         )
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12)).monospacedDigit()
+                        .foregroundStyle(MemoryStyle.muted)
                     }
 
                     // Structured metadata grid

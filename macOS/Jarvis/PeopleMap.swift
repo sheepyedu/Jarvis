@@ -22,7 +22,7 @@ struct ActivityTag: View {
             .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
             .lineLimit(1).minimumScaleFactor(0.83).fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.primary.opacity(0.055), in: Capsule())
+            .background(MemoryStyle.purple.opacity(0.10), in: .rect(cornerRadius: 6))
             .help(activity.basis(app.english))
     }
 }
@@ -298,8 +298,8 @@ struct PeopleMap: View {
             )
             .overlay(alignment: .bottomLeading) { legend.padding(12) }
             .overlay(alignment: .bottomTrailing) { controls.padding(12) }
-            .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.primary.opacity(0.065)))
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(MemoryStyle.line).allowsHitTesting(false))
         }
         .onChange(of: visible.map(\.id)) { _, ids in
             feedback.pointer = nil

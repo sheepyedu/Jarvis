@@ -13,7 +13,6 @@ struct MemoryStatsCard: View {
     let onSelectCategory: (MemoryCategory) -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let sevenDays = MemoryStatsMetrics.sevenDayCounts(records: records, store: store, preview: preview, now: now)
         let sevenDayTotal = sevenDays.reduce(0) { $0 + $1.count }
 
@@ -65,12 +64,7 @@ struct MemoryStatsCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+        .modifier(MemoryPanel())
     }
 }
 
@@ -248,7 +242,7 @@ struct MemoryFullStatsView: View {
                                 HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                 Text("\(item.count) · \(pct)%")
-                                    .font(.system(size: 11.5, design: .rounded))
+                                    .font(MemoryStyle.number(11.5))
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                                     .frame(width: 62, alignment: .trailing)
@@ -306,7 +300,7 @@ struct MemoryFullStatsView: View {
                                     HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                     Text("\(item.count)")
-                                        .font(.system(size: 12, design: .rounded))
+                                        .font(MemoryStyle.number())
                                         .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                         .frame(width: 28, alignment: .trailing)
@@ -377,7 +371,7 @@ struct MemoryFullStatsView: View {
                                         HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                         Text("\(item.views)")
-                                            .font(.system(size: 12, design: .rounded))
+                                            .font(MemoryStyle.number())
                                             .monospacedDigit()
                                             .foregroundStyle(.secondary)
                                             .frame(width: 28, alignment: .trailing)
@@ -402,7 +396,7 @@ struct MemoryFullStatsView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Text("\(value)")
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .font(MemoryStyle.number(22))
                 .monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -416,16 +410,10 @@ struct MemoryFullStatsView: View {
     }
 
     private func statsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return content()
             .padding(18)
             .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
-            .background(
-                scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-                in: shape
-            )
-            .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
-            .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
+            .modifier(MemoryPanel())
     }
 }
 
@@ -476,23 +464,13 @@ private struct CategoryStatTile: View {
         }
     }
 
-    private var tint: Color {
-        switch category {
-        case .projects: return Color(red: 0.34, green: 0.48, blue: 0.78)
-        case .people: return Color(red: 0.56, green: 0.42, blue: 0.78)
-        case .tasks: return Color(red: 0.78, green: 0.50, blue: 0.22)
-        case .knowledge: return Color(red: 0.20, green: 0.56, blue: 0.46)
-        case .life: return Color(red: 0.20, green: 0.58, blue: 0.58)
-        }
-    }
-
     private var label: String {
         if category == .tasks { return english ? "Tasks" : "待办任务" }
         return category.name(english)
     }
 
     var body: some View {
-        let displayTint = scheme == .dark ? tint.mix(with: .white, by: 0.22) : tint
+        let displayTint = MemoryStyle.tint(category)
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: iconName)
@@ -510,7 +488,7 @@ private struct CategoryStatTile: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Text("\(count)")
-                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .font(MemoryStyle.number(21))
                         .monospacedDigit()
                         .foregroundStyle(.primary)
                 }
@@ -536,11 +514,9 @@ private struct SevenDayBarChart: View {
 
     var body: some View {
         let maxCount = max(1, points.map(\.count).max() ?? 1)
-        let todayColor = scheme == .dark
-            ? Color(red: 0.50, green: 0.56, blue: 0.88)
-            : Color(red: 0.44, green: 0.49, blue: 0.78)
+        let todayColor = MemoryStyle.chart
         let pastColor = todayColor.opacity(scheme == .dark ? 0.42 : 0.38)
-        let maxBarHeight: CGFloat = 58
+        let maxBarHeight: CGFloat = 68
 
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(Array(points.enumerated()), id: \.offset) { index, point in
@@ -550,7 +526,7 @@ private struct SevenDayBarChart: View {
                     : max(12, CGFloat(point.count) / CGFloat(maxCount) * maxBarHeight)
                 VStack(spacing: 5) {
                     Text("\(point.count)")
-                        .font(.system(size: 10.5, weight: isToday ? .semibold : .regular, design: .rounded))
+                        .font(MemoryStyle.number(11)).lineLimit(1).minimumScaleFactor(0.7)
                         .monospacedDigit()
                         .foregroundStyle(isToday ? .primary : .secondary)
 
@@ -560,15 +536,17 @@ private struct SevenDayBarChart: View {
                         .frame(height: height)
 
                     Text(isToday ? (english ? "Today" : "今天") : point.label)
-                        .font(.system(size: 10, weight: isToday ? .medium : .regular, design: .rounded))
+                        .font(.system(size: 11, weight: isToday ? .medium : .regular)).monospacedDigit()
                         .foregroundStyle(isToday ? .primary : .secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity)
+                .help("\(point.date.formatted(date: .abbreviated, time: .omitted)) · \(point.count)")
+                .accessibilityElement(children: .combine)
             }
         }
-        .frame(height: 98, alignment: .bottom)
+        .frame(height: 110, alignment: .bottom)
     }
 }
 
