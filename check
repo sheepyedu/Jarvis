@@ -145,8 +145,9 @@ def build(tmp, env):
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
-    shutil.copytree(ROOT / "memorax-dreaming/src/dreaming", tmp / "memorax-dreaming/src/dreaming",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+    for package in ("dreaming", "dreamlite"):
+        shutil.copytree(ROOT / "memorax-dreaming/src" / package, tmp / "memorax-dreaming/src" / package,
+                        ignore=shutil.ignore_patterns("__pycache__"))
     build_env = dict(env, CONFIGURATION="Debug")
     if "JARVIS_ZSTD_LIBRARY" in os.environ:
         build_env["JARVIS_ZSTD_LIBRARY"] = os.environ["JARVIS_ZSTD_LIBRARY"]

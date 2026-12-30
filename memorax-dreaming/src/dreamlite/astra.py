@@ -137,8 +137,10 @@ class Astra:
 
     def __init__(self, events):
         self.events, self.account = events, None
+        self.bind_owner = None
         self.meter = self.guard = self.hot = None
         self.read_effort = "low"
+        self.write_effort = "medium"
 
     @asynccontextmanager
     async def warm(self):
@@ -154,7 +156,7 @@ class Astra:
         effort = (
             self.read_effort
             if role == "read"
-            else "medium"
+            else self.write_effort
             if role in ("plan", "write", "follow")
             else "high"
         )
@@ -349,6 +351,8 @@ async def operation(
             and not any(x.get("enabled", True) for x in cfg["mcp_servers"].values())
         )
         account = await owner(3)
+        if client.bind_owner:
+            client.bind_owner(account)
         if client.account is None:
             client.account = account
         require(client.account == account)

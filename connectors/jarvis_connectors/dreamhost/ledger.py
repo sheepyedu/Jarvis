@@ -63,6 +63,79 @@ def unshare(db):
     db.execute("DELETE FROM sharing")
 
 
+def _rollback(db, seq, key):
+    """Retain only independent DreamLite batches beyond the safe legacy prefix.
+
+    A citation is not a dependency list. Every passage exposed to the isolated
+    writing call taints its entire batch. Planning and reconciliation outputs
+    are discarded. No provider call is authorized by a removal.
+    """
+    manifest, metrics = db.execute(
+        "SELECT manifest,metrics FROM releases ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    latest = json.loads(metrics)
+    records = latest.get("lite", {})
+    survivors = {}
+    pending = set(latest.get("repair", []))
+    for uid, record in records.items():
+        if key in record["deps"]:
+            pending.update(record["deps"])
+        else:
+            survivors[uid] = record
+    # Preserve page and document numbers. Do not reissue pages from the prefix.
+    retained = []
+    coverage = Coverage()
+    if survivors:
+        for edits, ranges in db.execute(
+            "SELECT edits,ranges FROM releases WHERE id>=? ORDER BY id", (seq,)
+        ):
+            for doc, intervals in json.loads(ranges).items():
+                if doc.partition(".")[0] != key:
+                    for a, b in intervals:
+                        coverage.add(doc, a, b - a)
+            for edit in _EDITS.validate_json(edits):
+                if (
+                    str(edit.page.wiki_id) in survivors
+                    and edit.expected == 0
+                    and not edit.withdrawn
+                ):
+                    retained.append(edit)
+    db.execute("DELETE FROM releases WHERE id>=?", (seq,))
+    if pending - {key}:
+        db.execute("CREATE TABLE IF NOT EXISTS repair_queue(source TEXT PRIMARY KEY)")
+        db.executemany(
+            "INSERT OR IGNORE INTO repair_queue VALUES(?)",
+            [(k,) for k in pending - {key}],
+        )
+    if not retained:
+        return
+    prefix = db.execute(
+        "SELECT metrics FROM releases ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    live = json.loads(prefix[0]).get("lite", {}) if prefix else {}
+    for edit in retained:
+        uid = str(edit.page.wiki_id)
+        live[uid] = survivors[uid]
+    frozen = json.loads(manifest)
+    del frozen[key]
+    refs = list(dict.fromkeys(r.key for edit in retained for r in edit.page.citations))
+    # Coverage belongs to the surviving documents, not to every source that
+    # happened to be in the old manifest.
+    documents = {doc for edit in retained for doc, _ in edit.page.documents}
+    ranges = {doc: spans for doc, spans in coverage.spans.items() if doc in documents}
+    recovery = {"engine": latest["engine"], "status": "recovered", "lite": live}
+    db.execute(
+        "INSERT INTO releases VALUES(NULL,?,?, '[]',?,?,?)",
+        (
+            json.dumps(frozen),
+            _EDITS.dump_json(tuple(retained)),
+            json.dumps(refs),
+            json.dumps(ranges),
+            json.dumps(recovery),
+        ),
+    )
+
+
 SCHEMA = """
 CREATE TABLE project(id TEXT PRIMARY KEY, name TEXT, generation INTEGER, epoch INTEGER, head INTEGER, grant_epoch INTEGER DEFAULT 0);
 CREATE TABLE sources(id TEXT PRIMARY KEY, origin TEXT UNIQUE, revision INTEGER, material BLOB);
@@ -237,10 +310,12 @@ class Project:
         unshare(db)
         if _table(db, "projection"):
             db.execute("DELETE FROM projection")
-        # The agent could see the whole manifest, including uncited titles.
+        # Legacy writers had access to the whole manifest, including uncited titles.
+        if _table(db, "repair_queue"):
+            db.execute("DELETE FROM repair_queue WHERE source=?", (key,))
         for seq, manifest in db.execute("SELECT id,manifest FROM releases ORDER BY id"):
             if key in json.loads(manifest):
-                db.execute("DELETE FROM releases WHERE id>=?", (seq,))
+                _rollback(db, seq, key)
                 break
         db.execute("""UPDATE project SET generation=generation+1, epoch=epoch+1, grant_epoch=grant_epoch+1,
                       head=coalesce((SELECT max(id) FROM releases),0)""")
@@ -431,6 +506,11 @@ class Project:
             releases = db.execute(
                 "SELECT * FROM releases WHERE id<=? ORDER BY id", (version.head,)
             ).fetchall()
+            pending = (
+                [r[0] for r in db.execute("SELECT source FROM repair_queue")]
+                if not external and _table(db, "repair_queue")
+                else []
+            )
         if (releases[-1][0] if releases else 0) != version.head:
             raise StorageConflictError("Invalid release head")
         published = json.loads(releases[-1][1]) if releases else {}
@@ -483,6 +563,11 @@ class Project:
                 for a, b in intervals:
                     snapshot.coverage.add(doc, a, b - a)
             snapshot.metrics = json.loads(metrics)
+        if pending:
+            snapshot.metrics["repair"] = sorted(
+                (set(pending) | set(snapshot.metrics.get("repair", [])))
+                & manifest.keys()
+            )
         self.check(version, pinned=pinned)
         return snapshot
 
@@ -500,6 +585,8 @@ class Project:
         )
         v = snapshot.version
         with self.connection(write=True) as db:
+            if "lite" in metrics and _table(db, "repair_queue"):
+                db.execute("DELETE FROM repair_queue")
             seq = db.execute(
                 "INSERT INTO releases VALUES (NULL,?,?,?,?,?,?)", row
             ).lastrowid

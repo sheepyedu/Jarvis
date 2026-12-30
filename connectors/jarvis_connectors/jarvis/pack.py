@@ -1,6 +1,7 @@
 """Build a relocatable Apple Silicon macOS app from the locked virtual environment."""
 
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,7 @@ RUNTIME = [
     "urllib3",
     "soupsieve",
     # Locked research engine (wheel, including prompt resources) and MCP transport.
-    "memorax-dreaming", "mcp", "pypdf", "httpx", "httpx-sse", "socksio",
+    "memorax-dreaming", "numpy", "mcp", "pypdf", "httpx", "httpx-sse", "socksio",
     "aiohappyeyeballs", "aiohttp", "aiosignal", "annotated-types", "anyio", "attrs",
     "click", "frozenlist", "h11", "httpcore", "jsonschema", "jsonschema-specifications",
     "multidict", "propcache", "pydantic", "pydantic-core", "pydantic-settings",
@@ -82,6 +83,12 @@ def copy_runtime(resources):
         data = data.replace(str(Path(sys.base_prefix).resolve()), token).replace(
             sys.base_prefix, token
         )
+        # Some standalone CPython builds retain the upstream build tree in
+        # compiler flags and coverage paths. Relocate that prefix as well.
+        data = re.sub(
+            r"/private/var/folders/[^/\s]+/[^/\s]+/T/[^/\s]+/Python-3\.12\.\d+",
+            token, data,
+        )
         if str(Path.home()) in data:
             raise ValueError("unmapped_build_path")
         path.write_text(
@@ -97,6 +104,7 @@ def copy_runtime(resources):
                 or file.is_absolute()
                 or file.name in {"direct_url.json", "RECORD"}
                 or "__pycache__" in file.parts
+                or (name == "numpy" and ("tests" in file.parts or file.suffix == ".a"))
             ):
                 continue
             src = Path(dist.locate_file(file))
@@ -104,17 +112,27 @@ def copy_runtime(resources):
                 path = dest / file
                 path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, path)
+                if file.as_posix() == "numpy/__config__.py":
+                    # show_config reports the bundled interpreter, never the
+                    # absolute Python path of the machine that built the wheel.
+                    path.write_text(re.sub(
+                        r'("path": )r"/private/var/folders/[^"\n]+/bin/python"',
+                        r'\1__import__("sys").executable', path.read_text(),
+                    ))
     # A local non-editable wheel can be cached across source edits. Fail closed.
-    engine = HERE.parents[2] / "memorax-dreaming/src/dreaming"
-    for source in engine.rglob("*"):
-        if source.suffix in (".py", ".md"):
-            installed = dest / "dreaming" / source.relative_to(engine)
-            if not installed.is_file() or installed.read_bytes() != source.read_bytes():
-                raise RuntimeError("Refresh engine with uv sync --reinstall-package memorax-dreaming")
+    for package in ("dreaming", "dreamlite"):
+        engine = HERE.parents[2] / "memorax-dreaming/src" / package
+        if not (engine / "__init__.py").is_file():
+            raise RuntimeError("Missing research engine sources")
+        for source in engine.rglob("*"):
+            if source.suffix in (".py", ".md"):
+                installed = dest / package / source.relative_to(engine)
+                if not installed.is_file() or installed.read_bytes() != source.read_bytes():
+                    raise RuntimeError("Refresh engine with uv sync --reinstall-package memorax-dreaming")
     for file in resources.rglob("*"):
         # Some upstream macOS wheels include cibuildwheel paths in Mach-O
         # debug symbols. Remove those symbols before signing, retain the audit.
-        if file.suffix == ".so" and b"/private/var/folders/" in file.read_bytes():
+        if file.suffix in {".so", ".dylib"} and b"/private/var/folders/" in file.read_bytes():
             subprocess.run(["/usr/bin/strip", "-S", file], check=True, capture_output=True)
         if (
             file.suffix in {".so", ".dylib"}

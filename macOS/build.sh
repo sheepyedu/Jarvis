@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+unset PYTHONPATH PYTHONHOME
 cd "$(dirname "$0")"
 DEVELOPER_DIR="$(bash Tools/developer-dir.sh)"
 export DEVELOPER_DIR

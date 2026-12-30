@@ -69,10 +69,15 @@ class Context(dict):
 class Store:
     def __init__(self, path, scope, create=False):
         require(len(scope) == 2 and all(type(x) is str and x for x in scope))
-        if create:
+        if path is None:
+            # Host-managed publications stage in RAM. No second on-disk corpus.
+            require(create)
+        elif create:
             path.touch(mode=0o600, exist_ok=False)
         db = self.db = sqlite3.connect(
-            path.resolve().as_uri() + "?mode=rw", uri=True, timeout=30
+            ":memory:" if path is None else path.resolve().as_uri() + "?mode=rw",
+            uri=True,
+            timeout=30,
         )
         db.row_factory = sqlite3.Row
         try:

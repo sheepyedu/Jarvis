@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.04"><strong>Download 1.04 ↗</strong></a>　·　
-  <a href="#new-in-104">New in 1.04</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.06"><strong>Download 1.06 ↗</strong></a>　·　
+  <a href="#new-in-106">New in 1.06</a>　·　
   <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
   <a href="#native-audio--video">Native Audio</a>　·　
@@ -40,15 +40,15 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos → One-click Work** | Orders what matters today; tap the paper plane to hand tasks to multi-agent split views that build, audit, and deliver finished results. |
 | **Daily &amp; weekly review** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
-## New in 1.04
+## New in 1.06
 
-Open **Memory → Project research** on Mac to import documents, build a research Wiki with your Codex login, check numbered evidence and opt into read-only MCP access. [Research guide](docs/PROJECT_RESEARCH.md) · [Benchmarks](benchmarks/dreaming_eval/r5/README.md). Companion downloads remain at 1.03.
+Open **Memory → Project research** on Mac to review 11 file formats with DreamLite, inspect supporting evidence and opt into read-only MCP sharing. Use your Codex sign-in or choose Ark directly with optional thinking. The Ark route works without Codex CLI. [Research guide](docs/PROJECT_RESEARCH.md) · [Benchmarks](benchmarks/bitter_race/ROUND_03_REPORT.md). Companion downloads remain at 1.03.
 
 Use chat, tasks, Work and memory on iPhone through your own relay. Jarvis Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.
 
 | Platform | Download | Guide |
 | --- | --- | --- |
-| Mac | [Apple Silicon app](https://github.com/sheepyedu/Jarvis/releases/tag/v1.04) | [Install and pair](macOS/RELEASE-1.04.md) |
+| Mac | [Apple Silicon app](https://github.com/sheepyedu/Jarvis/releases/tag/v1.06) | [Install and pair](macOS/RELEASE-1.06.md) |
 | iPhone | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Launch and sync](ios/RELEASE-1.03.md) |
 | Apple Watch | [Simulator and source](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Tasks and recordings](watchOS/RELEASE-1.03.md) |
 | Relay | [Self-hosted relay](https://github.com/sheepyedu/Jarvis/releases/tag/v1.03) | [Deploy and configure push](relay/RELEASE-1.03.md) |
@@ -179,15 +179,15 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 ### 1. Download and move to Applications
 
-Download [**Jarvis-1.04-73-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.04/Jarvis-1.04-73-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
+Download [**Jarvis-1.06-75-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.06/Jarvis-1.06-75-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
 
-**1.04 (build 73)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
+**1.06 (build 75)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
 
 ```sh
-shasum -a 256 Jarvis-1.04-73-macOS-arm64.zip
+shasum -a 256 Jarvis-1.06-75-macOS-arm64.zip
 ```
 
-`5b0f51588f4ac70cc600315d696ea3de0c68fab53a79ea1ab5eae6469c58fa68`
+`b86e58302f21be08c077516f78edbba6ed63a005be9316b25ae1fb55670c8048`
 
 ### 2. First launch (unnotarized macOS app)
 
@@ -271,4 +271,4 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.04">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.06">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>

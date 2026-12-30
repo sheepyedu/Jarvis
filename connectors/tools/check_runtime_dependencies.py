@@ -1,17 +1,17 @@
 """Smoke-test a locally built release without the checkout, site-packages or CLI tools."""
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 
 def probe(resources):
     import importlib
-    import importlib.metadata as metadata
     import pkgutil
     import runpy
     import ssl
+    from importlib import metadata
 
     runtime = resources / "Connector"
     assert sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode
@@ -20,15 +20,25 @@ def probe(resources):
         runpy.run_path(str(resources / "JarvisID" / file), run_name="audit_module")
     sys.path.insert(0, str(runtime / "modules"))
     sys.path.append(str(runtime / "dependencies"))
-    from packaging.requirements import Requirement
-    from packaging.utils import canonicalize_name
-    import jarvis_connectors
+    import sqlite3
+
     import certifi
     import dreaming
-    import sqlite3
+    import dreamlite
+    import jarvis_connectors
+    import numpy
+    import soupsieve
+    from bs4 import BeautifulSoup
+    from dreamlite.catalog import shifts
     from mcp.server.fastmcp import FastMCP
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
 
     assert FastMCP and len(list(Path(dreaming.__file__).parent.rglob("*.md"))) == 4
+    assert numpy.arange(4).sum() == 6 and isinstance(shifts("data" * 150), list)
+    assert soupsieve.select_one("b", BeautifulSoup("<b>ok</b>", "html.parser")).text == "ok"
+    assert dreamlite.select("B+").backend.enabled and not dreamlite.select("B-").backend.enabled
+    assert dreamlite.select("A").backend.account is None
     with sqlite3.connect(":memory:") as test:
         test.execute("CREATE VIRTUAL TABLE docs USING fts5(body)")
 

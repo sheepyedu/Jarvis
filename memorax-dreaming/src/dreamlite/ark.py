@@ -20,6 +20,7 @@ class Ark:
     def __init__(self, events, enabled, hybrid=False):
         self.events, self.enabled = events, enabled
         self.hybrid = hybrid
+        self.plan_effort = "low"
         self.meter = None
         self.guard = None
         require(
@@ -45,7 +46,9 @@ class Ark:
                     "max_tokens": budget,
                 }
                 if enabled:
-                    request["reasoning_effort"] = "low" if role == "plan" else "high"
+                    request["reasoning_effort"] = (
+                        self.plan_effort if role == "plan" else "high"
+                    )
                 if count < limit and schemas:
                     request["tools"] = [
                         {"type": "function", "function": s} for s in schemas

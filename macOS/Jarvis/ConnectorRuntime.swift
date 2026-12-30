@@ -88,16 +88,18 @@ struct ConnectorRuntime: Sendable {
         var research = args.dropFirst()
         if research.first == "--root" { research = research.dropFirst(2) }
         else if research.first?.hasPrefix("--root=") == true { research = research.dropFirst() }
-        if args.first == "dreaming", ["study","selftest","ready"].contains(research.first ?? "") {
-            if let binary = WorkBridge.resolve("codex") {
-                environment["PATH"] = (binary as NSString).deletingLastPathComponent + ":" + (environment["PATH"] ?? "")
-            }
+        if args.first == "dreaming", ["study","ready"].contains(research.first ?? "") {
             let parent = ProcessInfo.processInfo.environment
-            for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "CODEX_HOME"] {
+            for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"] {
                 environment[key] = parent[key]
             }
             if research.first == "study", research.dropFirst(2).first == "ark" {
                 environment["ARK_API_KEY"] = parent["ARK_API_KEY"]
+            } else {
+                environment["CODEX_HOME"] = parent["CODEX_HOME"]
+                if let binary = WorkBridge.resolve("codex") {
+                    environment["PATH"] = (binary as NSString).deletingLastPathComponent + ":" + (environment["PATH"] ?? "")
+                }
             }
         }
         umask(0o077)

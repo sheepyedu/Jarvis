@@ -7,10 +7,10 @@ import plistlib
 import re
 import secrets
 import stat
-import unicodedata
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -38,16 +38,27 @@ TOKENS = re.compile(
 
 
 
-BUILTINS = set(("antigravity browser calendar claude codex eml feishu github gmail "
-                "imap jarvis jarvis-pulse just-press-record messages notion orca tencent-meeting "
-                "usage whatsapp x zoom").split())
-EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
-              "linear ms-teams slack wechat-export wecom").split())
+BUILTINS = {
+    "antigravity", "browser", "calendar", "claude", "codex",
+    "eml", "feishu", "github", "gmail", "imap",
+    "jarvis", "jarvis-pulse", "just-press-record", "messages", "notion",
+    "orca", "tencent-meeting", "usage", "whatsapp", "x",
+    "zoom",
+}
+EXTRAS = {
+    "apple-notes", "apple-reminders", "apple-weather", "google-workspace", "linear",
+    "ms-teams", "slack", "wechat-export", "wecom",
+}
 
 
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
     required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    required.update("Connector/dependencies/" + name + "/__init__.py"
+                    for name in ("dreamlite", "dreaming", "numpy", "bs4", "soupsieve", "httpx"))
+    required.update("Connector/dependencies/dreamlite/" + name + ".py"
+                    for name in ("writer", "catalog", "engine", "store", "astra", "ark"))
+    required.add("Connector/modules/jarvis_connectors/dreamhost/lite.py")
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
                      "Connector/modules/jarvis_connectors/x/legacy_origin.txt",
                      "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",

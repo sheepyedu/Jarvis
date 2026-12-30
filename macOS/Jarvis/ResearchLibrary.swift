@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private enum ResearchCommand {
-    struct Receipt: Decodable { var id: String? }
+    struct Receipt: Decodable { var id, status: String? }
     struct Account: Decodable { let label, pin: String }
     struct Problem: Error, Decodable {
         let error: String
@@ -55,6 +55,8 @@ private enum ResearchCommand {
         let head, epoch, generation, calls, gain, seconds: Int
         let model: String?
         let provider, effort: String?
+        let engine, status: String?
+        let repair_sources: Int?
         let sharing: String
         let shared_head: Int
         let sources: [Source]
@@ -135,7 +137,7 @@ struct ResearchLibrary: View {
     @State private var provider = "codex"
     @State private var limited = false
     @State private var conflicts = false
-    @State private var expanded = false
+    @State private var thinking = true
     @State private var focus: Set<String> = []
     @State private var key = ""
     @State private var link = ""
@@ -145,7 +147,6 @@ struct ResearchLibrary: View {
     @State private var busy = false
     @ObservedObject private var job = ResearchJob.shared
     private var studying: Bool { job.running }
-    @State private var medium = false
     @State private var login: ResearchCommand.Account?
     @State private var readiness = ""
     @State private var share: String?
@@ -192,9 +193,7 @@ struct ResearchLibrary: View {
                 accessControls(library)
                 HStack {
                     Toggle(app.t("核对更正与口径冲突", "Review corrections and scope"), isOn: $conflicts)
-                    if provider == "codex" {
-                        Toggle(app.t("扩大至 35.5 万字符（可能压缩）", "355k characters (may compact)"), isOn: $expanded)
-                    }
+                    Text("DreamLite · 355k").foregroundStyle(.secondary)
                     Spacer()
                     if focus.isEmpty {
                         Text(app.t("自动选择重点", "Automatic focus"))
@@ -208,16 +207,12 @@ struct ResearchLibrary: View {
                         Text("Ark · DeepSeek Flash").tag("ark")
                     }.labelsHidden().frame(width: 196)
                     if provider == "ark" {
-                        SecureField("ARK_API_KEY", text: $key).frame(width: 120)
+                        SecureField("ARK_API_KEY", text: $key).frame(width: 128)
+                        Toggle(app.t("思考 · 高", "Thinking · High"), isOn: $thinking)
                     } else {
-                        Picker("", selection: $medium) {
-                            Text("High").tag(false)
-                            Text("Medium").tag(true)
-                        }.labelsHidden().frame(width: 105)
+                        Text(app.t("自动推理强度", "Adaptive effort")).font(.caption)
                     }
-                    if library.sources.flatMap(\.documents).count <= 430 {
-                        Toggle(app.t("限 20 次工具", "20-tool limit"), isOn: $limited)
-                    }
+                    Toggle(app.t("限 20 次请求", "20 requests"), isOn: $limited)
                     Spacer()
                     Text(readiness).font(.caption).lineLimit(2)
                     Button(studying ? app.t("研究中…", "Researching…") : app.t("开始研究", "Research")) {
@@ -260,7 +255,7 @@ struct ResearchLibrary: View {
         }
         .onChange(of: project) { _, _ in focus.removeAll(); if !busy { reload() } }
         .alert(app.t("确认发送项目资料", "Send project materials?"), isPresented: $confirm) {
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
+            Button(app.t("取消", "Cancel"), role: .cancel) { key = "" }
             Button(app.t("发送并研究", "Send and research")) { study() }
         } message: {
             Text((login.map { "ChatGPT / Codex · \($0.label)" } ?? "Ark API · DeepSeek") + "\n" +
@@ -273,7 +268,10 @@ struct ResearchLibrary: View {
                 reload(["revoke", project, source.id, String(source.revision)])
             }
             Button(app.t("取消", "Cancel"), role: .cancel) {}
-        } message: { Text($0.title) }
+        } message: { source in
+            Text(source.title + "\n" + app.t("关闭共享并清除受影响的研究。独立记忆会在本地恢复，需重新提炼的资料将在下次确认研究后发送。",
+                "Sharing stops and affected research is removed. Independent memories are restored locally. Reprocessing waits for your next confirmation."))
+        }
     }
 
     private func accessNotice(_ mode: String) -> String {
@@ -309,7 +307,7 @@ struct ResearchLibrary: View {
     private func materials(_ data: ResearchCommand.Library) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(app.t("资料与工具读取范围", "Materials and tool coverage")).font(.headline)
+                Text(app.t("资料与阅读范围", "Materials and coverage")).font(.headline)
                 Spacer()
                 Button(app.t("导入", "Import")) { chooseFiles() }.disabled(studying)
             }
@@ -367,10 +365,18 @@ struct ResearchLibrary: View {
     private func publications(_ data: ResearchCommand.Library) -> some View {
         VStack(alignment: .leading) {
             Text(app.t("研究版本", "Publication") + " #\(data.head) · " + (data.model ?? "—")).font(.headline)
-            if data.provider == "openai" { Text("OpenAI · " + (data.effort ?? "high")).font(.caption) }
+            if let engine = data.engine {
+                Text([engine, data.provider, data.effort].compactMap { $0 }.joined(separator: " · ")).font(.caption)
+            } else if data.provider == "openai" { Text("OpenAI · " + (data.effort ?? "high")).font(.caption) }
+            if data.status == "partial" {
+                Text(app.t("部分发布，仍有批次未完成", "Partial publication. Some batches did not finish.")).foregroundStyle(.orange)
+            }
+            if let count = data.repair_sources, count > 0 {
+                Text(app.t("下次研究优先重整 \(count) 份资料", "Next study will prioritize \(count) sources for recovery.")).foregroundStyle(.orange)
+            }
             if data.head > 0 {
-                Text(app.t("本轮 \(data.seconds) 秒 · \(data.calls) 次工具调用 · 目标新增覆盖 \(data.gain) 字符",
-                           "\(data.seconds)s · \(data.calls) tool calls · \(data.gain) new target characters"))
+                Text(app.t("本轮 \(data.seconds) 秒 · \(data.calls) 次调用 · 新增覆盖 \(data.gain) 字符",
+                           "\(data.seconds)s · \(data.calls) calls · \(data.gain) new characters"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if data.entries.isEmpty {
@@ -417,7 +423,7 @@ struct ResearchLibrary: View {
     private func chooseFiles(replacing target:String? = nil) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = target == nil
-        panel.allowedContentTypes = ["txt", "md", "csv", "pdf", "xlsx", "docx"].compactMap { UTType(filenameExtension: $0) }
+        panel.allowedContentTypes = ["txt", "md", "csv", "pdf", "xlsx", "docx", "html", "eml", "json", "jsonl", "png"].compactMap { UTType(filenameExtension: $0) }
         if panel.runModal() == .OK { reload(["import", project] + panel.urls.map(\.path) + (target.map { ["--target",$0] } ?? [])) }
     }
 
@@ -488,28 +494,30 @@ struct ResearchLibrary: View {
         job.running = true
         job.finished = ""
         job.status = app.t("正在启动", "Starting")
-        let cap = limited && data.sources.flatMap(\.documents).count <= 430
         var args = ["study",data.id,provider,"--expected",String(data.generation),String(data.head),"--progress"]
-        if cap { args += ["--calls","20"] }
+        if limited { args += ["--calls","20"] }
         if conflicts { args.append("--conflicts") }
-        if expanded && provider == "codex" { args.append("--expanded") }
+        if provider == "ark" && !thinking { args.append("--no-thinking") }
         if !focus.isEmpty { args += ["--focus"] + focus.sorted() }
-        if let login { args += ["--account", login.pin,"--effort",medium ? "medium" : "high"] }
+        if let login { args += ["--account", login.pin] }
         let secret = key
         key = ""
         let label = String(data.id.prefix(6))
         job.operation = Task {
             do {
-                let _: ResearchCommand.Receipt = try await ResearchCommand.run(args,key:secret) { event in
+                let receipt: ResearchCommand.Receipt = try await ResearchCommand.run(args,key:secret) { event in
                     job.update(event)
                 }
-                job.finished = label + app.t(" · 研究已发布到本地", " · Local study complete")
+                job.finished = label + (receipt.status == "partial" ? app.t(" · 仅部分发布", " · Partial publication") : app.t(" · 研究已发布到本地", " · Local study complete"))
             } catch {
                 let code = (error as? ResearchCommand.Problem)?.error ?? "runtime"
                 let detail = [
                     "unsafe_config":app.t("Codex 配置包含不兼容的端点、遥测或外部工具","Check Codex endpoints, telemetry and external tools"),
                     "quota":app.t("额度耗尽或请求限流","Quota or rate limit"),
                     "login_required":app.t("请重新登录","Sign in again"),
+                    "ark_key":app.t("请输入有效的方舟密钥","Provide a valid Ark key"),
+                    "install_codex":app.t("请先安装 Codex 并登录","Install and sign in to Codex"),
+                    "no_memory":app.t("没有生成有依据的新记忆，原版本未变","No grounded memories were produced. Your previous publication is unchanged."),
                     "account_changed":app.t("账号已变更，请重新确认","Confirm changed account"),
                     "model_access":app.t("当前账号无此模型权限","Check model access"),
                     "project_changed":app.t("项目授权或版本已变更","Project version or permission changed"),

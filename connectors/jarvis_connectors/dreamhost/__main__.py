@@ -14,19 +14,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from dreaming import ModelSettings, StorageConflictError
+from dreaming import StorageConflictError
 from dreaming.agent.runtime import ResearchError, open_thread
 
 from .anchors import locate
 from .ledger import Project, ReplacementRequired
-from .service import DEFAULT_PROVIDER, MODELS, Reader, server, settings, study
+from .lite import ENGINE, study
+from .service import DEFAULT_PROVIDER, MODELS, Reader, server, settings
 
 ROOT = Path.home() / "Library/Application Support/Jarvis/Research"
 
 
 async def show(project):
     version = project.version()
-    token = f"show-v2:{version.generation}:{version.grant_epoch}:{version.share_epoch}:{version.head}"
+    token = f"show-v3:{version.generation}:{version.grant_epoch}:{version.share_epoch}:{version.head}"
     cached = project.cached("show", token)
     if cached:
         data = json.loads(cached)
@@ -136,15 +137,22 @@ async def show(project):
         "grant_epoch": s.version.grant_epoch,
         "sharing": sharing,
         "shared_head": shared_head,
-        "provider": next(
+        "engine": s.metrics.get("engine"),
+        "status": s.metrics.get("status"),
+        "repair_sources": len(s.metrics.get("repair", [])),
+        "provider": s.metrics.get("provider")
+        or next(
             (e["provider"] for e in s.metrics.get("events", []) if "provider" in e),
             None,
         ),
-        "effort": next(
+        "effort": s.metrics.get("effort")
+        or next(
             (e["effort"] for e in s.metrics.get("events", []) if "effort" in e), None
         ),
         "model": s.metrics.get("model"),
-        "calls": sum("tool" in event for event in s.metrics.get("events", [])),
+        "calls": s.metrics.get(
+            "calls", sum("tool" in event for event in s.metrics.get("events", []))
+        ),
         "gain": s.metrics.get("gain", 0),
         "seconds": round(s.metrics.get("elapsed_ms", 0) / 1000),
         "sources": sources,
@@ -158,57 +166,41 @@ async def show(project):
 
 
 async def selftest():
-    # Exercise the actual app-server RPC, strict bridge, vault, store and read side offline.
-    def configure(provider, observe):
-        steps = iter(
-            [
-                ("read_sources", {"doc_ids": [1]}),
-                ("create_wiki", {"title": "Test", "body": "Probe [1]", "sources": [1]}),
-            ]
-        )
-
-        async def complete(body):
-            step = next(steps, None)
-            message = {"content": "DONE"}
-            if step:
-                name, args = step
-                message = {
-                    "tool_calls": [
-                        {
-                            "id": "call_" + name,
-                            "function": {"name": name, "arguments": json.dumps(args)},
-                        }
-                    ]
-                }
-            return {
-                "model": body["model"],
-                "choices": [
+    # Deterministic probe of the real writer, ledger, projection and read side.
+    # A local Codex account and an Ark key are neither required nor used.
+    async def probe(role, instructions, data):
+        passage = data["passages"][0]
+        return json.dumps(
+            {
+                "notes": [
                     {
-                        "message": message,
-                        "finish_reason": "tool_calls" if step else "stop",
+                        "title": "Test",
+                        "text": passage["text"],
+                        "sources": [passage["id"]],
                     }
-                ],
-                "usage": {
-                    "prompt_tokens": 1,
-                    "completion_tokens": 1,
-                    "total_tokens": 2,
-                },
+                ]
             }
-
-        return ModelSettings(model="fixture", completion=complete, observe=observe)
+        )
 
     with TemporaryDirectory() as d:
         p = Project.create(Path(d), "Self test")
         source = Path(d) / "sample.txt"
         source.write_text("Probe", encoding="utf8")
         p.ingest([source])
-        await study(p, "fixture", configure=configure)
+        await study(p, "ark", fixture=probe)
+        if (await show(p))["entries"][0]["body"] != "Probe":
+            raise RuntimeError("Publication mismatch")
         with closing(await Reader.open(p)) as r:
             result = await r.call("search_raw", query="Probe")
             handle = result["items"][0]["evidence"][0]
             if (await r.call("read_evidence", handle=handle))["text"] != "Probe":
                 raise RuntimeError("Evidence mismatch")
-            return {"ok": True, "tools": [t.name for t in await server(r).list_tools()]}
+            return {
+                "ok": True,
+                "engine": ENGINE,
+                "offline": True,
+                "tools": [t.name for t in await server(r).list_tools()],
+            }
 
 
 async def readiness():
@@ -229,7 +221,9 @@ async def readiness():
 
 
 async def execute(args):
-    if args.action in ("ready", "selftest", "study") and not shutil.which("codex"):
+    if (
+        args.action == "ready" or (args.action == "study" and args.provider == "codex")
+    ) and not shutil.which("codex"):
         raise ResearchError("install_codex")
     if args.action == "ready":
         return await readiness()
@@ -269,6 +263,8 @@ async def execute(args):
             )
         }
     if args.action == "study":
+        if args.provider != "ark" and args.no_thinking:
+            raise ValueError("Ark option only")
         if args.provider == "ark" and not os.getenv("ARK_API_KEY"):
             raise ResearchError("ark_key")
 
@@ -287,7 +283,7 @@ async def execute(args):
             effort=args.effort,
             progress=progress,
             account=args.account,
-            expanded=args.expanded,
+            thinking=not args.no_thinking,
             conflicts=args.conflicts,
         )
     if args.action == "revoke":
@@ -363,20 +359,23 @@ def main(argv=None):
                 choices=MODELS,
                 nargs="?",
                 default=DEFAULT_PROVIDER,
-                help="Default: local Codex login, gpt-6.3-astra / high. Ark is opt-in.",
+                help="Default: local Codex login, gpt-6.3-astra. Ark is opt-in.",
             )
             p.add_argument("--focus", nargs="+", help="Exact segment IDs from show")
             p.add_argument(
                 "--expanded",
                 action="store_true",
-                help="Allow 355k characters, with increased risk of compaction",
+                help="Compatibility flag; DreamLite always uses a 355k request budget",
             )
             p.add_argument(
                 "--conflicts",
                 action="store_true",
                 help="Review corrections and reporting scope",
             )
-            p.add_argument("--effort", choices=("high", "medium"), default="high")
+            p.add_argument("--effort", choices=("high", "medium"), default="medium")
+            p.add_argument(
+                "--no-thinking", action="store_true", help="Ark only. Disable thinking."
+            )
             p.add_argument("--account")
             p.add_argument("--progress", action="store_true")
             p.add_argument(
@@ -386,7 +385,7 @@ def main(argv=None):
                 "--calls",
                 type=int,
                 default=48,
-                help="Single-context tool call limit (1–48)",
+                help="Research request limit (1–48)",
             )
         if action == "revoke":
             p.add_argument("source")
@@ -432,7 +431,10 @@ def main(argv=None):
             "Sheet dimensions too large",
         ):
             code = "too_large"
-        if args.action == "import" and str(exc) == "Encrypted or oversized PDF":
+        if args.action == "import" and (
+            str(exc) in ("Encrypted or oversized PDF", "Oversized PDF")
+            or code in ("FileNotDecryptedError", "WrongPasswordError")
+        ):
             code = "protected_or_oversized_pdf"
         print(
             json.dumps({"error": code}),
