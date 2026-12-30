@@ -58,33 +58,61 @@ enum MaterialSegments {
 
     static func hasIdentifier(_ query: String) -> Bool { !identifiers(query).isEmpty }
 
+    /// Treat an ID as a filter. Its frequency and the numeric tokens it
+    /// generates must not drown out the rest of the user's question.
+    private static func byIdentifier(_ ids: [String], query: String, db: OpaquePointer,
+                                     eligible: Set<String>?, count: Int) throws -> [Hit] {
+        let expression = ids.joined(separator: " OR ")
+        let context = Set(DreamV4Index.ftsTerms(query)).subtracting(ids.flatMap(DreamV4Index.ftsTerms))
+        let sql = "SELECT ref,lo,hi,title,tokens,rowid FROM material_segments WHERE material_segments MATCH ?"
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { throw MemoryTools.Issue.unavailable }
+        sqlite3_bind_text(stmt, 1, expression, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        struct Match {
+            let hit: Hit
+            let score: (Int, Int, Int64)
+        }
+        var best = [String: Match]()
+        while true {
+            try Task.checkCancellation()
+            let code = sqlite3_step(stmt)
+            if code == SQLITE_DONE { break }
+            guard code == SQLITE_ROW, let raw = sqlite3_column_text(stmt, 0),
+                  let title = sqlite3_column_text(stmt, 3), let tokens = sqlite3_column_text(stmt, 4)
+            else { throw MemoryTools.Issue.unavailable }
+            let ref = String(cString: raw)
+            guard eligible?.contains(ref) != false else { continue }
+            // Prefer distinct query terms, then a context with more distinct
+            // words over a short or repetitive mention. Keep source order on ties.
+            let text = String(cString: title) + " " + String(cString: tokens)
+            let words = Set(text.split(separator: " ").map(String.init))
+            let score = (context.intersection(words).count, words.count, -sqlite3_column_int64(stmt, 5))
+            if let prior = best[ref], prior.score >= score { continue }
+            let hit = Hit(ref: ref, start: Int(sqlite3_column_int64(stmt, 1)), end: Int(sqlite3_column_int64(stmt, 2)))
+            best[ref] = Match(hit: hit, score: score)
+        }
+        return best.values.sorted { $0.score > $1.score }.prefix(count).map(\.hit)
+    }
+
     static func rank(_ queries: [String], db: OpaquePointer, eligible: Set<String>? = nil,
                      count: Int) throws -> [Hit] {
         guard count > 0 else { return [] }
         var result = [Hit]()
         var seen = Set<String>()
+        if queries.count == 1, let query = queries.first {
+            let ids = identifiers(query)
+            if !ids.isEmpty { return try byIdentifier(ids, query: query, db: db, eligible: eligible, count: count) }
+        }
         let strict = queries.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
         let relaxed = queries.map(DreamV4Index.ftsQueryRelaxed).filter { !$0.isEmpty }
-        // Mixed letter/digit identifiers (invoice, case or batch numbers)
-        // outrank boilerplate in any language. If a single question names
-        // such an identifier, never silently substitute a different one.
-        let identifiers = queries.flatMap { Self.identifiers($0) }
         let quoted = queries.flatMap { query in
             query.matches(of: #/[“「『"]([^”」』"\n]{3,120})[”」』"]/#).compactMap { match -> String? in
                 let terms = DreamV4Index.ftsTerms(String(match.1))
                 return terms.isEmpty ? nil : "\"" + terms.joined(separator: " ") + "\""
             }
         }
-        let stages: [[String]]
-        if queries.count == 1, !identifiers.isEmpty {
-            let required = identifiers.joined(separator: " OR ")
-            // Restrict by ID, then let nearby terms break ties between a
-            // passing mention and a matching description of the same ID.
-            let scoring = (identifiers + relaxed).joined(separator: " OR ")
-            stages = [["(\(required)) AND (\(scoring))"]]
-        } else {
-            stages = [quoted, strict, relaxed]
-        }
+        let stages = [quoted, strict, relaxed]
         for parts in stages where !parts.isEmpty {
             let expr = parts.map { "(\($0))" }.joined(separator: " OR ")
             let sql = """

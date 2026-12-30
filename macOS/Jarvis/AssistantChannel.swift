@@ -420,6 +420,8 @@ extension AssistantChannel {
         Read memory_get or desktop_search(kind=todos) immediately before edits, pass revision as expectedRevision,
         preserve unrelated details and cite evidence. On conflict re-read and reconcile. Never write store files yourself.
         Use evidence_search with a day for the timeline, or with a Dreaming source#ref to check the current excerpt.
+        When sources share an identifier, compare the passages for dates, revisions and withdrawals before answering.
+        Search rank alone does not establish which version applies. Cite any unresolved conflict.
         Search local folders with file_search. Use review_generate for a daily review and review_status to verify the outcome.
         Use dream_status or dream_first for initial organization.
         Handle ordinary questions, quick lookups, summaries, and small edits directly using your available tools.
