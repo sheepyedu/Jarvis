@@ -382,12 +382,103 @@ struct DreamCompletion {
             }
         }
     }
+    /// Field-level diagnostic validator invoked during live MCP submission before `validate`.
+    /// Surfaces exact key/index errors as `DreamInspector.Rejection` instead of opaque `invalid_receipt`.
+    static func explainValidation(_ args: Object, kind: Kind, corpus: [DreamRow]) throws {
+        typealias Reject = DreamInspector.Rejection
+        let keyName = kind == .report ? "body" : "summary"
+        guard let text = args[keyName] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw Reject("\(keyName): provide a non-empty \(keyName) (1–5000 chars).")
+        }
+        guard text.count <= 5000 else {
+            throw Reject("\(keyName): exceeds 5000 chars (got \(text.count)). Shorten concisely.")
+        }
+        if kind == .report {
+            let extra = Set(args.keys).subtracting(["body"]).sorted()
+            if !extra.isEmpty { throw Reject("body: unsupported extra keys \(extra.joined(separator: ", ")).") }
+            return
+        }
+        let allowedTop: Set<String> = [
+            "summary", "moments", "edits", "patches", "relations", "message", "merges", "deletions", "todoPlan",
+            "identityReview", "dailyDigest", "sectorOverviews", "weeklyDigest",
+        ]
+        let extraTop = Set(args.keys).subtracting(allowedTop).sorted()
+        if !extraTop.isEmpty {
+            throw Reject("dream_complete: unsupported top-level key(s): \(extraTop.joined(separator: ", ")).")
+        }
+        if let rawDaily = args["dailyDigest"], !(rawDaily is NSNull) {
+            guard let daily = rawDaily as? Object else { throw Reject("dailyDigest: must be an object or null.") }
+            let extraDaily = Set(daily.keys).subtracting(["summary", "highlightedProjects", "keyEvents"]).sorted()
+            if !extraDaily.isEmpty {
+                throw Reject("dailyDigest: unsupported key(s) \(extraDaily.joined(separator: ", ")). Allowed: summary, highlightedProjects, keyEvents.")
+            }
+            guard let s = daily["summary"] as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw Reject("dailyDigest.summary: required non-empty string (<= \(DreamV4Guards.maxDailyDigestChars) chars).")
+            }
+            if s.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxDailyDigestChars {
+                throw Reject("dailyDigest.summary: exceeds \(DreamV4Guards.maxDailyDigestChars) chars (got \(s.trimmingCharacters(in: .whitespacesAndNewlines).count)).")
+            }
+            if let hp = daily["highlightedProjects"], !(hp is [String]) {
+                throw Reject("dailyDigest.highlightedProjects: must be an array of project title strings.")
+            }
+            if let rawEvents = daily["keyEvents"] {
+                guard let keyEvents = rawEvents as? [Object] else {
+                    throw Reject("dailyDigest.keyEvents: must be an array of objects.")
+                }
+                for (i, ev) in keyEvents.enumerated() {
+                    let extraEv = Set(ev.keys).subtracting(["title", "detail", "projectTitle", "epistemicKind", "evidence"]).sorted()
+                    if !extraEv.isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)]: unsupported key(s) \(extraEv.joined(separator: ", ")). Allowed: title, detail, projectTitle, epistemicKind, evidence.")
+                    }
+                    if (ev["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)].title: required non-empty string.")
+                    }
+                    if (ev["detail"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)].detail: required non-empty string.")
+                    }
+                    if let ek = ev["epistemicKind"], !(ek is String && MemoryEpistemicKind.parse(ek as! String) != nil) {
+                        throw Reject("dailyDigest.keyEvents[\(i)].epistemicKind: must be fact, inference, preference, or opinion.")
+                    }
+                }
+            }
+        }
+        if let rawSectors = args["sectorOverviews"] {
+            guard let overviews = rawSectors as? [Object] else {
+                throw Reject("sectorOverviews: must be an array of {sector, overview, evidence?}.")
+            }
+            for (i, item) in overviews.enumerated() {
+                let extraSec = Set(item.keys).subtracting(["sector", "overview", "evidence"]).sorted()
+                if !extraSec.isEmpty {
+                    throw Reject("sectorOverviews[\(i)]: unsupported key(s) \(extraSec.joined(separator: ", ")). Allowed: sector, overview, evidence.")
+                }
+                guard let sec = item["sector"] as? String, !sec.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw Reject("sectorOverviews[\(i)].sector: required non-empty sub-sector string.")
+                }
+                if DreamV4Guards.isBroadUmbrellaSector(sec) {
+                    throw Reject("sectorOverviews[\(i)].sector: '\(sec)' is too broad; use a fine-grained sub-sector.")
+                }
+                guard let ov = item["overview"] as? String, !ov.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw Reject("sectorOverviews[\(i)].overview: required non-empty string (<= \(DreamV4Guards.maxSectorOverviewChars) chars).")
+                }
+                if ov.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxSectorOverviewChars {
+                    throw Reject("sectorOverviews[\(i)].overview: exceeds \(DreamV4Guards.maxSectorOverviewChars) chars (got \(ov.trimmingCharacters(in: .whitespacesAndNewlines).count)).")
+                }
+            }
+        }
+        if let links = args["relations"] {
+            guard let pairs = links as? [[String]], pairs.allSatisfy({ $0.count == 2 }) else {
+                throw Reject("relations: must be an array of 2-element string pairs [[titleA, titleB], ...].")
+            }
+        }
+    }
+
     static func submit(_ parameters: Object, to folder: URL, contract: Contract, corpus: [DreamRow]) throws -> Object
     {
         guard let args = parameters["arguments"] as? Object else { throw Problem.invalid_receipt }
         if contract.kind == .organize {
             try JarvisMCP.explainInvalidFields(args, stage:contract.stage, corpus:corpus)
         }
+        try explainValidation(args, kind: contract.kind, corpus: corpus)
         try validate(args, kind: contract.kind, corpus: corpus)
         let encoded = try JSONSerialization.data(
             withJSONObject: args, options: [.sortedKeys, .withoutEscapingSlashes])

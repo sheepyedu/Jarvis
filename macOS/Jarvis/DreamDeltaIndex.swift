@@ -85,6 +85,9 @@ struct DreamDeltaIndex: Sendable {
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
 
+        let classification = DreamV4Index.classifySources(rows)
+        var previewsByRef = [String: String]()
+        previewsByRef.reserveCapacity(rows.count)
         var handle: OpaquePointer?
         guard sqlite3_open_v2(try physicalPath(url), &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nil)
             == SQLITE_OK, let db = handle else {
@@ -116,12 +119,13 @@ struct DreamDeltaIndex: Sendable {
                 CREATE TABLE event(n INTEGER PRIMARY KEY,ref TEXT UNIQUE NOT NULL,ts REAL NOT NULL,
                     day TEXT NOT NULL,source TEXT NOT NULL,topic INTEGER NOT NULL,kind TEXT NOT NULL,
                     is_delta INTEGER NOT NULL,change_kind TEXT NOT NULL,is_late INTEGER NOT NULL,
-                    discovered_ts REAL,mine INTEGER,label TEXT,body TEXT,preview TEXT);
+                    discovered_ts REAL,mine INTEGER,label TEXT,body TEXT,preview TEXT,
+                    bucket TEXT NOT NULL,dup_group TEXT NOT NULL,dup_count INTEGER NOT NULL);
                 CREATE VIRTUAL TABLE event_fts USING fts5(ref UNINDEXED, title, tokens);
                 CREATE TABLE deleted_delta(ref TEXT PRIMARY KEY,source TEXT NOT NULL,day TEXT NOT NULL,
                     discovered_ts REAL NOT NULL);
                 """)
-            let stmt = try prepare("INSERT INTO event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+            let stmt = try prepare("INSERT INTO event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             defer { sqlite3_finalize(stmt) }
             let ftsStmt = try prepare("INSERT INTO event_fts VALUES(?,?,?)")
             defer { sqlite3_finalize(ftsStmt) }
@@ -143,6 +147,10 @@ struct DreamDeltaIndex: Sendable {
                 sources.insert(row.source)
                 offsets[row.ref] = i
                 let preview = DreamV4Index.smartPreview(text: row.text, source: row.source, title: row.title)
+                previewsByRef[row.ref] = preview
+                let bucket = classification.bucketByRef[row.ref] ?? "compact"
+                let dupGroup = classification.dupGroupByRef[row.ref] ?? ""
+                let dupCount = classification.dupCountByRef[row.ref] ?? 1
                 sqlite3_reset(stmt)
                 sqlite3_bind_int64(stmt, 1, Int64(i + 1))
                 try bind(stmt, 2, row.ref)
@@ -161,6 +169,9 @@ struct DreamDeltaIndex: Sendable {
                 try bind(stmt, 13, row.title)
                 try bind(stmt, 14, row.text)
                 try bind(stmt, 15, preview)
+                try bind(stmt, 16, bucket)
+                try bind(stmt, 17, dupGroup)
+                sqlite3_bind_int64(stmt, 18, Int64(dupCount))
                 guard sqlite3_step(stmt) == SQLITE_DONE else { throw unavailable }
 
                 let headText = row.text.count > DreamV4Index.indexTextCap
@@ -189,6 +200,7 @@ struct DreamDeltaIndex: Sendable {
                 CREATE INDEX by_source ON event(source,n);
                 CREATE INDEX by_delta ON event(is_delta,n);
                 CREATE INDEX by_late ON event(is_late,n);
+                CREATE INDEX by_bucket ON event(bucket,n);
                 COMMIT;
                 """)
         }
@@ -206,13 +218,69 @@ struct DreamDeltaIndex: Sendable {
         }
         let top = byTopic.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
             .prefix(12).map { "g\($0.key)=\($0.value)" }
+        let adaptiveSection: String = {
+            let deltaLiveRows = rows.enumerated().filter { deltaRefs.contains($0.element.ref) }
+            if !deltaLiveRows.isEmpty && deltaLiveRows.count <= 60 {
+                var listing = ["全部变更资料清单（共 \(deltaLiveRows.count) 条，建议按 6 篇/批并行调用 evidence_get(ids=[...]) 通读）："]
+                var batchIDs = [String](), batches = [[String]]()
+                for (idx, row) in deltaLiveRows {
+                    let eid = "e\(idx + 1)"
+                    batchIDs.append(eid)
+                    if batchIDs.count == 6 { batches.append(batchIDs); batchIDs = [] }
+                    let dDay = formatter.string(from: row.date)
+                    let prev = String((previewsByRef[row.ref] ?? "").prefix(76))
+                    let dc = classification.dupCountByRef[row.ref] ?? 1
+                    let dupNote = dc >= 2 ? " [dup×\(dc)]" : ""
+                    listing.append("\(eid) | \(row.ref) | \(dDay) | \(row.source) | \(row.text.count)c\(dupNote) | \(String(row.title.prefix(64))) | \(prev)")
+                }
+                if !batchIDs.isEmpty { batches.append(batchIDs) }
+                let batchText = batches.enumerated().map { "批\($0.offset + 1): [\($0.element.joined(separator: ","))]" }.joined(separator: " ; ")
+                listing.append("建议并行阅读批次：\(batchText)")
+                return "\n" + listing.joined(separator: "\n")
+            } else if deltaLiveRows.count > 60 {
+                let bc = classification.bucketCounts
+                var lines = [
+                    "大库分桶（用 source_catalog(bucket=...) 分页浏览）：structured=\(bc["structured", default: 0])，compact=\(bc["compact", default: 0])，large(>12K)=\(bc["large", default: 0])，dup_reps=\(bc["dup_reps", default: 0])（已折叠重复副本 \(bc["dup_copy", default: 0]) 条）。"
+                ]
+                if !classification.dupRepRefs.isEmpty {
+                    let repLines = classification.dupRepRefs.prefix(6).compactMap { ref -> String? in
+                        guard let idx = offsets[ref] else { return nil }
+                        let row = rows[idx]
+                        let dc = classification.dupCountByRef[ref] ?? 2
+                        let prev = String((previewsByRef[ref] ?? "").prefix(64))
+                        return "e\(idx + 1)(\(ref), ×\(dc)副本) \(String(row.title.prefix(48))): \(prev)"
+                    }
+                    if !repLines.isEmpty {
+                        lines.append("高频重复簇代表（copies 不增加可信度，警惕重复通稿）：\n" + repLines.joined(separator: "\n"))
+                    }
+                }
+                let structRows = deltaLiveRows.reversed().filter { classification.bucketByRef[$0.element.ref] == "structured" }.prefix(10)
+                if !structRows.isEmpty {
+                    let sLines = structRows.map { idx, row in
+                        let prev = String((previewsByRef[row.ref] ?? "").prefix(72))
+                        return "e\(idx + 1)(\(row.ref), \(row.source), \(row.text.count)c) \(String(row.title.prefix(48))): \(prev)"
+                    }
+                    lines.append("最新结构化表格/台账/日志样本（优先核查）：\n" + sLines.joined(separator: "\n"))
+                }
+                let compactRows = deltaLiveRows.reversed().filter { classification.bucketByRef[$0.element.ref] == "compact" }.prefix(8)
+                if !compactRows.isEmpty {
+                    let cLines = compactRows.map { idx, row in
+                        let prev = String((previewsByRef[row.ref] ?? "").prefix(72))
+                        return "e\(idx + 1)(\(row.ref), \(row.source), \(row.text.count)c) \(String(row.title.prefix(48))): \(prev)"
+                    }
+                    lines.append("最新精简纪要/邮件/笔记样本：\n" + cLines.joined(separator: "\n"))
+                }
+                return "\n" + lines.joined(separator: "\n")
+            }
+            return ""
+        }()
         let overview = """
             索引 \(rows.count) 条可读事件，截止 \(end.formatted(.iso8601)) 前，时区 \(calendar.timeZone.identifier)。
             变化 \(deltaRefs.count) 条，new=\(kinds[.new, default: 0])，updated=\(kinds[.updated, default: 0])，deleted=\(kinds[.deleted, default: 0])，is_late=\(late)。删除仅计数，无正文。
             按发生日 \(try DreamHarness.json(byDay))
             按来源 \(try DreamHarness.json(bySource))
             变化最多的会话 \(top.joined(separator: "、"))
-            \(DreamCoverageBuilder.formatForPrompt(coverage))
+            \(DreamCoverageBuilder.formatForPrompt(coverage))\(adaptiveSection)
             """
         complete = true
         return Self(file: url, digest: digest, rows: rows, deltas: entries, overview: overview,
@@ -235,7 +303,7 @@ struct DreamDeltaIndex: Sendable {
 enum DreamDeltaReader {
     typealias Object = [String: Any]
     static let toolNames = [
-        "timeline_overview", "timeline_search", "timeline_context", "evidence_get", "anomaly_scan", "linked_sources",
+        "timeline_overview", "timeline_search", "timeline_context", "evidence_get", "anomaly_scan", "linked_sources", "source_catalog",
     ]
 
     static func tools() -> [Object] {
@@ -293,11 +361,18 @@ enum DreamDeltaReader {
             "exclude_ids": list,
             "limit": ["type": "integer", "minimum": 1, "maximum": 8] as Object,
         ]
+        let catalog: Object = [
+            "bucket": options(["all", "compact", "structured", "large", "dup_reps"]),
+            "source": text,
+            "scope": options(["delta", "all"]),
+            "offset": page,
+            "limit": ["type": "integer", "minimum": 1, "maximum": 48] as Object,
+        ]
         return [
             tool("timeline_overview",
                  "Group live changes (default) or all events by local day, source, conversation or direct thread (people). Dates are inclusive YYYY-MM-DD. Labels do not verify identity.", overview),
             tool("timeline_search",
-                 "Search live changes by default using FTS5 (exact numeric/percent/CJK) + substring + >64K tail scan. Use scope=all to include context. Dates are inclusive local YYYY-MM-DD. Use queries for synonyms, topics for group IDs, sample=true for evenly spaced matches, next_offset for more.", search),
+                 "Search live changes by default using FTS5 BM25 (exact numeric/percent/CJK) + substring + >64K tail scan. Collapses near-duplicate copies and returns compact matched-line snippets (with match_line) for keyword searches; follow up with evidence_get(id, start_line=match_line) for full context. Use scope=all to include context.", search),
             tool("timeline_context",
                  "Read chronological neighbors of an event ID or ref. Defaults to the same topic, radius 4. Use scope=all across sources.", context, ["id"]),
             tool("evidence_get",
@@ -306,10 +381,12 @@ enum DreamDeltaReader {
                  "Scan long (>12K) documents for interior language-agnostic anomalies (surprisal, script-switch, density, rare-term burst). Open hits via evidence_get(id, start_line=...).", anomaly),
             tool("linked_sources",
                  "Find unread events with highest distinctive-term IDF affinity to queries or memory_ids. Returns exact match_line and match_offset.", linked),
+            tool("source_catalog",
+                 "Page through compact source metadata and smart previews by bucket (all, compact, structured, large, dup_reps). Collapses near-duplicate copies. Open chosen IDs with evidence_get before citing.", catalog),
         ]
     }
 
-    private static let columns = "n,ref,ts,day,source,topic,kind,is_delta,change_kind,is_late,label,body,mine,preview"
+    private static let columns = "n,ref,ts,day,source,topic,kind,is_delta,change_kind,is_late,label,body,mine,preview,bucket,dup_group,dup_count"
     private static let invalid = MemoryTools.Issue.invalidArguments
 
     private static func string(_ s: OpaquePointer, _ i: Int32) -> String {
@@ -579,6 +656,54 @@ enum DreamDeltaReader {
             return ["items": items]
         }
 
+        func sourceCatalog() throws -> Object {
+            let allowed: Set<String> = ["bucket", "source", "scope", "offset", "limit"]
+            guard Set(args.keys).isSubset(of: allowed) else { throw invalid }
+            let bucket = (args["bucket"] as? String) ?? "all"
+            guard ["all", "compact", "structured", "large", "dup_reps"].contains(bucket) else { throw invalid }
+            guard let scope = (args["scope"] ?? "delta") as? String, ["delta", "all"].contains(scope) else { throw invalid }
+            let offset = try integer("offset", 0, 0...Int(Int32.max))
+            let limit = min(48, try integer("limit", 24, 1...48))
+            var conds = [String](), vals = [String]()
+            if scope == "delta" { conds.append("is_delta=1") }
+            if bucket == "all" {
+                conds.append("bucket!='dup_copy'")
+            } else {
+                conds.append("bucket=?")
+                vals.append(bucket)
+            }
+            if let src = args["source"] as? String {
+                guard valid(src) else { throw invalid }
+                conds.append("source=?")
+                vals.append(src)
+            }
+            let whereClause = conds.isEmpty ? "" : " WHERE " + conds.joined(separator: " AND ")
+            let orderSql = bucket == "dup_reps" ? "dup_count DESC, n DESC" : "n DESC"
+            let sql = """
+                SELECT n,ref,day,source,label,length(body),preview,bucket,dup_count
+                FROM event\(whereClause) ORDER BY \(orderSql) LIMIT ? OFFSET ?
+                """
+            var rowsOut = [Object]()
+            try run(sql, vals + [String(limit + 1), String(offset)]) { s in
+                var item: Object = [
+                    "id": "e\(number(s, 0))",
+                    "ref": string(s, 1),
+                    "day": string(s, 2),
+                    "source": string(s, 3),
+                    "title": string(s, 4),
+                    "total_chars": number(s, 5),
+                    "preview": string(s, 6),
+                    "bucket": string(s, 7),
+                ]
+                let dc = number(s, 8)
+                if dc >= 2 { item["dup_count"] = dc }
+                rowsOut.append(item)
+            }
+            var reply: Object = ["items": Array(rowsOut.prefix(limit)), "bucket": bucket]
+            if rowsOut.count > limit { reply["next_offset"] = offset + limit }
+            return reply
+        }
+
         func linkedSources() throws -> Object {
             let allowed: Set<String> = ["queries", "memory_ids", "exclude_ids", "limit"]
             guard Set(args.keys).isSubset(of: allowed) else { throw invalid }
@@ -775,6 +900,140 @@ enum DreamDeltaReader {
                     }
                 }
                 return ["items": items, "matches": matches.count, "sampled": true]
+            } else if !activeQueries.isEmpty && order == nil && position == 0 && args["id"] == nil {
+                // Relevance-ranked, duplicate-collapsed, compact matched-line search!
+                var bm25ByRef = [String: Double]()
+                let ftsParts = activeQueries.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
+                if !ftsParts.isEmpty {
+                    let ftsExpr = ftsParts.map { "(\($0))" }.joined(separator: " OR ")
+                    try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? ORDER BY bm25(event_fts) LIMIT 160", [ftsExpr]) { s in
+                        let r = string(s, 0)
+                        let sc = max(0.01, -sqlite3_column_double(s, 1)) + 4.0 // strict AND tier bonus
+                        bm25ByRef[r] = max(bm25ByRef[r] ?? 0, sc)
+                    }
+                }
+                // Supplement with relaxed OR BM25 for multi-word natural-language queries when strict hits are sparse
+                if bm25ByRef.count < max(limit * 3, 24) {
+                    let relaxedParts = activeQueries.map(DreamV4Index.ftsQueryRelaxed).filter { !$0.isEmpty }
+                    if !relaxedParts.isEmpty {
+                        let relaxedExpr = relaxedParts.map { "(\($0))" }.joined(separator: " OR ")
+                        try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? ORDER BY bm25(event_fts) LIMIT 120", [relaxedExpr]) { s in
+                            let r = string(s, 0)
+                            let sc = max(0.01, -sqlite3_column_double(s, 1))
+                            bm25ByRef[r] = max(bm25ByRef[r] ?? 0, sc)
+                        }
+                    }
+                }
+                let candLimit = min(200, max((offset + limit) * 6, 96))
+                struct Candidate {
+                    let n: Int
+                    let dupGroup: String
+                    let dupCount: Int
+                    let score: Double
+                    let row: Object
+                }
+                var candidates = [Candidate]()
+                var matchedIDs = Set<Int>()
+
+                func buildCompactHit(_ s: OpaquePointer, tailHit: (line: Int, offset: Int, score: Double, snippet: String)? = nil) -> Candidate {
+                    let n = number(s, 0)
+                    let ref = string(s, 1)
+                    let title = string(s, 10)
+                    let body = string(s, 11)
+                    let dupGroup = string(s, 15)
+                    let dupCount = number(s, 16)
+                    let bm25 = bm25ByRef[ref] ?? 0.0
+                    let snipMax = body.count <= 1600 ? max(400, body.count) : 1200
+                    let matched: DreamV4Index.MatchedSnippet
+                    if let tailHit {
+                        let startLn = max(1, tailHit.line - 3)
+                        let sl = DreamV4Index.readWindow(text: body, offset: 0, startLine: startLn, maxChars: 1200, includeTableHints: true)
+                        matched = DreamV4Index.MatchedSnippet(slice: sl, matchLine: tailHit.line, matchOffset: tailHit.offset, matchScore: tailHit.score + 4.0)
+                    } else {
+                        matched = DreamV4Index.matchedSnippet(text: body, queries: activeQueries, maxChars: snipMax)
+                    }
+                    let titleLower = title.lowercased()
+                    var titleBoost = 0.0
+                    for q in activeQueries where titleLower.contains(q.lowercased()) { titleBoost += 5.0 }
+                    let totalScore = matched.matchScore + titleBoost + min(8.0, bm25)
+
+                    let sl = matched.slice
+                    var obj: Object = [
+                        "id": "e\(n)", "ref": ref,
+                        "date": Date(timeIntervalSince1970: sqlite3_column_double(s, 2)).formatted(.iso8601),
+                        "day": string(s, 3), "source": string(s, 4), "topic": "g\(number(s, 5))", "kind": string(s, 6),
+                        "is_delta": number(s, 7) == 1, "change_kind": string(s, 8), "is_late": number(s, 9) == 1,
+                        "title": title, "text": sl.text,
+                        "start_line": sl.startLine, "end_line": sl.endLine,
+                        "covered_start": sl.startOffset, "covered_end": sl.endOffset,
+                        "total_chars": sl.totalChars,
+                        "match_line": matched.matchLine, "match_offset": matched.matchOffset,
+                        "preview": string(s, 13),
+                    ]
+                    if let next = sl.nextOffset { obj["next_text_offset"] = next }
+                    if !sl.tableHints.isEmpty { obj["table_hints"] = sl.tableHints }
+                    if dupCount >= 2 { obj["dup_badge"] = "[\(dupCount) near-dup copies]" }
+                    if let tailHit { obj["tail_snippet"] = tailHit.snippet }
+                    if sqlite3_column_type(s, 12) != SQLITE_NULL { obj["mine"] = number(s, 12) == 1 }
+                    return Candidate(n: n, dupGroup: dupGroup, dupCount: dupCount, score: totalScore, row: obj)
+                }
+
+                // 1. Pull top BM25-ranked refs first (so relevant hits in 2,476-doc vaults are NEVER cut off by chronological LIMIT!)
+                if !bm25ByRef.isEmpty {
+                    let topRefs = bm25ByRef.sorted { $0.value > $1.value }.prefix(candLimit).map(\.key)
+                    let encodedRefs = try DreamHarness.json(topRefs)
+                    var refTerms = baseTerms
+                    refTerms.append("ref IN (SELECT value FROM json_each(?))")
+                    let refFilter = " WHERE " + refTerms.joined(separator: " AND ")
+                    try run("SELECT \(columns) FROM event\(refFilter)", baseValues + [encodedRefs]) { s in
+                        let n = number(s, 0)
+                        if matchedIDs.insert(n).inserted {
+                            let body = string(s, 11)
+                            let th = body.count > DreamV4Index.indexTextCap
+                                ? DreamV4Index.scanTail(text: body, queries: activeQueries, limit: 1).first : nil
+                            candidates.append(buildCompactHit(s, tailHit: th))
+                        }
+                    }
+                }
+                // 2. Supplement with direct substring hits (catches exact symbols/substrings missed by FTS)
+                if candidates.count < candLimit {
+                    let remLimit = candLimit - candidates.count
+                    try run("SELECT \(columns) FROM event\(filter) ORDER BY n DESC LIMIT ?", values + [String(remLimit)]) { s in
+                        let n = number(s, 0)
+                        if matchedIDs.insert(n).inserted {
+                            let body = string(s, 11)
+                            let th = body.count > DreamV4Index.indexTextCap
+                                ? DreamV4Index.scanTail(text: body, queries: activeQueries, limit: 1).first : nil
+                            candidates.append(buildCompactHit(s, tailHit: th))
+                        }
+                    }
+                }
+                // 3. Always include >64K tail-only hits!
+                var tailConds = baseTerms
+                tailConds.append("length(body) > \(DreamV4Index.indexTextCap)")
+                let tailFilter = " WHERE " + tailConds.joined(separator: " AND ")
+                try run("SELECT \(columns) FROM event\(tailFilter) ORDER BY n DESC LIMIT 128", baseValues) { s in
+                    let n = number(s, 0)
+                    guard !matchedIDs.contains(n) else { return }
+                    let body = string(s, 11)
+                    if let hit = DreamV4Index.scanTail(text: body, queries: activeQueries, limit: 1).first {
+                        matchedIDs.insert(n)
+                        candidates.append(buildCompactHit(s, tailHit: hit))
+                    }
+                }
+                // 4. Sort by relevance score descending and collapse duplicate clusters
+                candidates.sort { lhs, rhs in
+                    if lhs.score != rhs.score { return lhs.score > rhs.score }
+                    return lhs.n > rhs.n
+                }
+                var seenDup = Set<String>()
+                var deduped = [Object]()
+                for c in candidates {
+                    if !c.dupGroup.isEmpty && !seenDup.insert(c.dupGroup).inserted { continue }
+                    deduped.append(c.row)
+                }
+                let sliced = Array(deduped.dropFirst(min(offset, deduped.count)))
+                items = Array(sliced.prefix(limit + 1))
             } else {
                 let sort = order == "newest" ? "DESC" : "ASC"
                 var matchedIDs = Set<Int>()
@@ -838,6 +1097,7 @@ enum DreamDeltaReader {
             case "timeline_search": return try reader.timeline(summary: false)
             case "anomaly_scan": return try reader.anomalyScan()
             case "linked_sources": return try reader.linkedSources()
+            case "source_catalog": return try reader.sourceCatalog()
             default: throw invalid
             }
         }

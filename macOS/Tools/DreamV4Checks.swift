@@ -32,7 +32,8 @@ import SQLite3
             try gateCUserSovereigntyPendingAndMatching(root)
             try gateDBackwardCompatLinksAndAnalytics(root)
             try gateEDeepDiscoveryRevocationAndPerformance(root)
-            print("PASS Dreaming V4.0 & Investor Memory Asset Verification Suite (Gates A–E)")
+            try gateFSearchRankingBucketsAndDiagnostics(root)
+            print("PASS Dreaming V4.0 & Investor Memory Asset Verification Suite (Gates A–F)")
         } catch {
             print("FAIL Dreaming V4.0:", error)
             exit(1)
@@ -1186,5 +1187,105 @@ import SQLite3
                    && !minimalMd.contains("跟进事项"),
                    "Gate E: WeeklyMemoryDigest.markdown omits empty follow-ups section")
         print("PASS Gate E: 2x2 anomaly_scan, >64K scanTail, FTS numbers/years, linked_sources, smartPreview, tableHints, revocation & weekly markdown")
+    }
+
+    // MARK: - Gate F (PR #50): Relevance-Ranked Compact Search, Source Buckets & Field-Level Diagnostics
+
+    static func gateFSearchRankingBucketsAndDiagnostics(_ root: URL) throws {
+        // 1. Near-duplicate collapsing + source_catalog bucketing + BM25 compact matchedSnippet
+        var rows = [DreamEvidence]()
+        var deltas = [DreamDeltaIndex.DeltaItem]()
+        // 5 near-duplicate press releases (oldest timestamps!)
+        let prBody = String(repeating: "公司对外宣传口径：高速增长、两周交付、零事故、毛利极高。", count: 8)
+        for i in 1...5 {
+            let ev = DreamEvidence(
+                ref: "pr_\(i)", source: "web", date: now.addingTimeInterval(Double(-10000 + i * 10)),
+                title: "重复通稿_\(i).md", text: prBody, mine: nil
+            )
+            rows.append(ev)
+            deltas.append(.init(ref: ev.ref, source: ev.source, occurred: ev.date, discovered: now,
+                                changeKind: .new, isLate: false, signature: DreamStamp.signature(ev), revision: nil))
+        }
+        // 1 deep-buried audited ledger (newest timestamp, >4K chars, target metric near line 85)
+        var ledgerLines = ["## Sheet: audited_v2", "项目 | 毛利率 | 交付周期"]
+        for i in 1...90 {
+            if i == 85 {
+                ledgerLines.append("星原光电 | -14.3% | 4个月（财务核验真实底稿）")
+            } else {
+                ledgerLines.append("常规记录_\(i) | 42.0% | 1个月")
+            }
+        }
+        let ledgerEv = DreamEvidence(
+            ref: "ledger_1", source: "sheets", date: now.addingTimeInterval(-60),
+            title: "财务核验台账.xlsx", text: ledgerLines.joined(separator: "\n"), mine: nil
+        )
+        rows.append(ledgerEv)
+        deltas.append(.init(ref: ledgerEv.ref, source: ledgerEv.source, occurred: ledgerEv.date, discovered: now,
+                            changeKind: .new, isLate: false, signature: DreamStamp.signature(ledgerEv), revision: nil))
+
+        let idx = try DreamDeltaIndex.build(rows: rows, deltas: deltas, end: now, coverage: [])
+        defer { idx.cleanUp() }
+
+        // Overview should include adaptive listing & batch suggestions for <= 60 docs
+        try expect(idx.overview.contains("全部变更资料清单") && idx.overview.contains("建议并行阅读批次"),
+                   "Gate F: overview emits adaptive listing and batch suggestions for <=60 docs")
+
+        // source_catalog(bucket="dup_reps") returns 1 rep with dup_count=5; bucket="structured" returns ledger_1
+        let dupCatalog = try DreamDeltaReader.query(file: idx.file, method: "source_catalog", args: ["bucket": "dup_reps"])
+        let dupItems = dupCatalog["items"] as? [Object] ?? []
+        try expect(dupItems.count == 1 && (dupItems[0]["dup_count"] as? Int) == 5,
+                   "Gate F: source_catalog(dup_reps) collapses 5 near-duplicate copies into 1 rep")
+        let structCatalog = try DreamDeltaReader.query(file: idx.file, method: "source_catalog", args: ["bucket": "structured"])
+        let structRefs = (structCatalog["items"] as? [Object] ?? []).compactMap { $0["ref"] as? String }
+        try expect(structRefs == ["ledger_1"], "Gate F: source_catalog(structured) identifies spreadsheet ledger")
+
+        // timeline_search ranks ledger_1 with compact matchedSnippet centered on line 87 (NOT truncated head!)
+        let searchRes = try DreamDeltaReader.query(
+            file: idx.file, method: "timeline_search", args: ["queries": ["星原光电 财务核验 真实底稿"], "limit": 5]
+        )
+        let hits = searchRes["items"] as? [Object] ?? []
+        guard let topHit = hits.first else { throw Failure(check: "Gate F: timeline_search returned no hits") }
+        try expect(topHit["ref"] as? String == "ledger_1", "Gate F: relaxed multi-word BM25 ranks audited ledger first")
+        let hitText = topHit["text"] as? String ?? ""
+        try expect(hitText.contains("-14.3%") && hitText.count <= 1400,
+                   "Gate F: timeline_search returns compact matched-line snippet containing deep-buried -14.3% (len=\(hitText.count))")
+        try expect((topHit["match_line"] as? Int ?? 0) >= 80,
+                   "Gate F: timeline_search reports exact deep match_line (got \(topHit["match_line"] ?? 0))")
+
+        // 2. Field-level diagnostic messages on DreamActions and DreamCompletion.explainValidation
+        var actions = DreamActions()
+        var contract = DreamCompletion.Contract(key: "gate-f", attempt: 1, kind: .organize, stage: .daily)
+        contract.deltaMode = true
+        let corpus = [DreamRow(id: "e1", collection: "event", label: "Doc", body: "body", ref: "ledger_1")]
+        do {
+            _ = try actions.call("memory_create", args: [
+                "category": "projects", "title": "星原光电", "body": "事实内容",
+                "importance": 2, "evidence": ["e1"],
+            ], contract: contract, corpus: corpus)
+            throw Failure(check: "Gate F: importance on projects must reject")
+        } catch let rej as DreamInspector.Rejection {
+            try expect(rej.message.contains("importance") && rej.message.contains("tasks or knowledge"),
+                       "Gate F: DreamActions pinpoints exact failing field 'importance' (got: \(rej.message))")
+        }
+        // Empty string inside fields is cleanly stripped instead of blocking creation
+        let staged = try actions.call("memory_create", args: [
+            "category": "projects", "title": "星原光电", "body": "事实内容",
+            "fields": ["0": "核验财务", "1": ""], "evidence": ["e1"],
+        ], contract: contract, corpus: corpus)
+        try expect(staged["status"] as? String == "staged",
+                   "Gate F: empty placeholder values inside fields are safely stripped on memory_create")
+
+        do {
+            try DreamCompletion.explainValidation([
+                "summary": "ok",
+                "edits": [] as [Object],
+                "dailyDigest": ["summary": "ok", "badExtraKey": true] as Object,
+            ], kind: .organize, corpus: corpus)
+            throw Failure(check: "Gate F: explainValidation must reject unknown dailyDigest key")
+        } catch let rej as DreamInspector.Rejection {
+            try expect(rej.message.contains("dailyDigest") && rej.message.contains("badExtraKey"),
+                       "Gate F: explainValidation names exact offending key (got: \(rej.message))")
+        }
+        print("PASS Gate F: BM25 compact matched-line search, source_catalog buckets, near-dup collapsing & exact field diagnostics")
     }
 }
