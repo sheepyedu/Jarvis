@@ -146,11 +146,13 @@ def build(tmp, env):
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
     build_env = dict(env, CONFIGURATION="Debug")
-    if "ZSTD_LIBRARY" in os.environ:
-        build_env["ZSTD_LIBRARY"] = str(Path(os.environ["ZSTD_LIBRARY"]).resolve())
+    zstd = os.getenv("ZSTD_LIBRARY") or os.getenv("JARVIS_ZSTD_LIBRARY")
+    if zstd:
+        build_env["ZSTD_LIBRARY"] = str(Path(zstd).resolve())
     run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
+    run(PYTHON, TOOLS / "check-dream-mcp.py", app / "Contents/MacOS/Jarvis", env=env)
 
 
 def mobile_relay(tmp, env):
@@ -231,7 +233,13 @@ def main():
             ("swift", "dreaming v4", script("check-dream-v4.sh")),
             ("swift", "organization", script("check-organization.sh", tmp / "organization")),
             ("swift", "filter server", script("check-filter-server.sh")),
-            ("swift", "agent dispatch", script("check-agent-dispatch.sh")),
+            ("swift", "material store", script("check-material-store.sh")),
+            ("swift", "material UI", script("check-material-integration.sh")),
+            ("swift", "memory chat", script("check-memory-chat.sh")),
+            # The private runner calls this gate "remote team". Flow retired Work
+            # and its remote team tools. Check their rejection and the replacement.
+            (integration, "remote team", script("check-agent-dispatch.sh")),
+            ("python", "voice gate", lambda: run(PYTHON, TOOLS / "check-voice-gate.py", env=env)),
             (integration, "remote media", lambda: run(PYTHON, TOOLS / "check-remote-media-pagination.py", env=env)),
             ("gui", "finance window", script("check-finance-window.sh", tmp / "finance-window")),
             ("gui", "find", script("check-transcript-find.sh")),

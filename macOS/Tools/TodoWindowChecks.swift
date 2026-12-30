@@ -122,13 +122,14 @@ extension View {
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
         let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         guard content.bounds.contains(content.convert(point, from: nil)) else { throw Failure.failed(id) }
-        // Local queue only. No global pointer, keyboard, clipboard or accessibility access.
+        // The inactive application queue can discard synthetic events while
+        // locked. Dispatch both halves locally to the real window for hit testing.
         for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard let event = NSEvent.mouseEvent(
                 with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
             ), event.window === window else { throw Failure.failed(id) }
-            NSApp.postEvent(event, atStart: false)
+            window.sendEvent(event)
         }
     }
 
