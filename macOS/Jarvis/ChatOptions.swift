@@ -134,7 +134,7 @@ struct WorkModelMenu: View {
             selectedTier.map { $0.id == "priority" || $0.id == "fast" || $0.name.lowercased() == "fast" } ?? false
         return HStack(spacing: 4) {
             modelButton
-            if work.agent == .codex && !work.configurationLocked {
+            if !work.homeEditor && work.agent == .codex && !work.configurationLocked {
                 let tiers = work.currentModel?.tiers ?? []
                 let title = selectedTier?.name ?? (pick.tier.isEmpty ? (en ? "Standard" : "标准") : pick.tier)
                 let icon = Image(systemName: fast ? "bolt.fill" : "gauge.with.dots.needle.50percent")

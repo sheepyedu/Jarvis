@@ -112,7 +112,7 @@ extension WorkBridge {
     var visible: [WorkSession] {
         let first = WorkSession.shared
         return selected == nil || other.isEmpty || !first.lines.isEmpty || first.unsettled ||
-            first.memoryApp?.workDraft.isEmpty == false || !first.desktop.turns.isEmpty || !first.links.isEmpty ? all : other
+            first.memoryApp?.workDraft.isEmpty == false || !first.files.isEmpty || !first.desktop.turns.isEmpty || !first.links.isEmpty ? all : other
     }
     var current: WorkSession { other.first { $0.tab == selected } ?? .shared }
     var busy: Bool {

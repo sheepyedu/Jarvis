@@ -16,7 +16,7 @@ struct PreferencePane: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 SheetHeading(app.t("设置", "Settings"),
-                             ["gearshape", "waveform", "server.rack", "iphone", "arrow.down.circle"][page],
+                             ["gearshape", "waveform", "server.rack", "iphone"][page],
                              tone: app.accent)
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }
@@ -27,7 +27,6 @@ struct PreferencePane: View {
                 Text(app.t("语音", "Voice")).tag(1)
                 Text(app.t("远程服务器", "Remote Servers")).tag(2)
                 Text(app.t("手机端", "Mobile")).tag(3)
-                Text(app.t("软件更新", "Software Update")).tag(4)
             }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: .infinity)
             if page == 1 {
                 VoiceSettingsView()
@@ -37,10 +36,7 @@ struct PreferencePane: View {
                 MobileSettingsView()
             } else {
                 ScrollView {
-                    Group {
-                        if page == 4 { UpdateControls(inSettings: true) }
-                        else { general }
-                    }.padding(3).frame(maxWidth: .infinity, alignment: .leading)
+                    general.padding(3).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -62,37 +58,8 @@ struct PreferencePane: View {
 
     private var general: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let finance {
-                VStack(alignment: .leading, spacing: 10) {
-                    if let email = finance.email {
-                        Text(app.t("MemoraX 账号", "MemoraX account")).font(.headline)
-                        Text(verbatim: email).foregroundStyle(.secondary).textSelection(.enabled)
-                            .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
-                        Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
-                            .buttonStyle(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
-                            .alert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
-                                Button(app.t("取消", "Cancel"), role: .cancel) {}
-                                Button(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
-                            } message: {
-                                Text(FinanceAccount.logoutNotice(app.english))
-                            }
-                    } else {
-                        Label(app.t("游客模式", "Guest mode"), systemImage: "person.crop.circle").font(.headline)
-                        Text(app.t("游客与登录账号共用本机数据。", "Guests and signed-in accounts share data on this Mac."))
-                            .foregroundStyle(.secondary)
-                        HStack {
-                            if let signIn = finance.signIn {
-                                Button(app.t("登录 MemoraX", "Sign in to MemoraX")) { signIn() }
-                                    .buttonStyle(.borderedProminent).accessibilityIdentifier("finance.signIn")
-                            }
-                            Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
-                                .buttonStyle(.bordered).accessibilityIdentifier("finance.exitGuest")
-                        }
-                    }
-                }.sheetInset()
-            }
             SettingsPermissionRow()
-            IdentityCard()
+            UpdateControls(inSettings: true)
             VStack(alignment: .leading, spacing: 12) {
                 Text(app.t("外观", "Appearance")).font(.headline)
                 HStack(spacing: 15) {
@@ -165,6 +132,36 @@ struct PreferencePane: View {
                     }.labelsHidden().pickerStyle(.segmented).frame(width: app.english ? 262 : 212)
                 }
             }.sheetInset()
+            IdentityCard()
+            if let finance {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let email = finance.email {
+                        Text(app.t("MemoraX 账号", "MemoraX account")).font(.headline)
+                        Text(verbatim: email).foregroundStyle(.secondary).textSelection(.enabled)
+                            .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
+                        Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
+                            .buttonStyle(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
+                            .alert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
+                                Button(app.t("取消", "Cancel"), role: .cancel) {}
+                                Button(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
+                            } message: {
+                                Text(FinanceAccount.logoutNotice(app.english))
+                            }
+                    } else {
+                        Label(app.t("游客模式", "Guest mode"), systemImage: "person.crop.circle").font(.headline)
+                        Text(app.t("游客与登录账号共用本机数据。", "Guests and signed-in accounts share data on this Mac."))
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            if let signIn = finance.signIn {
+                                Button(app.t("登录 MemoraX", "Sign in to MemoraX")) { signIn() }
+                                    .buttonStyle(.borderedProminent).accessibilityIdentifier("finance.signIn")
+                            }
+                            Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
+                                .buttonStyle(.bordered).accessibilityIdentifier("finance.exitGuest")
+                        }
+                    }
+                }.sheetInset()
+            }
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -185,15 +182,7 @@ struct PreferencePane: View {
             }.sheetInset()
             WatchSyncSettingsCard()
             HStack {
-                Button {
-                    page = 4
-                } label: {
-                    HStack(spacing: 5) {
-                        Text("Jarvis  ·  " + UpdateControls.version)
-                        Image(systemName: "chevron.right").imageScale(.small)
-                    }.font(.caption).foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain).help(app.t("软件更新", "Software Update"))
+                Text("Jarvis  ·  " + UpdateControls.version).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(app.t("本机数据文件夹", "Local data folder"), systemImage: "folder") {
                     NSWorkspace.shared.open(ConnectorBridge.home)
@@ -206,7 +195,6 @@ struct PreferencePane: View {
 private struct IdentityCard: View {
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject private var profile = GitHubIdentity.shared
-    private var hasName: Bool { !app.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var display: String {
         app.userName.isEmpty ? app.t("个人空间", "Personal space") : app.userName
     }
@@ -265,29 +253,6 @@ private struct IdentityCard: View {
             if let note {
                 Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 8) {
-                Text(app.t("自定义称呼", "Display name")).foregroundStyle(.secondary).font(.callout)
-                Spacer()
-                TextField(profile.login ?? app.t("使用系统名称", "System name"), text: $app.name)
-                    .textFieldStyle(.plain)
-                    .accessibilityLabel(app.t("自定义称呼", "Display name"))
-                    .padding(.horizontal, 10).padding(.trailing, hasName ? 20 : 0)
-                    .frame(width: 218, height: 28)
-                    .background(.background.opacity(0.62), in: RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.075)))
-                    .overlay(alignment: .trailing) {
-                        if hasName {
-                            Button {
-                                app.name = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                            }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).padding(.trailing, 8)
-                            .accessibilityLabel(app.t("恢复自动称呼", "Restore automatic name"))
-                            .help(app.t("恢复自动称呼", "Restore automatic name"))
-                        }
-                    }
-            }
         }.padding(14)
             .background(
                 LinearGradient(
@@ -304,8 +269,14 @@ struct QuickSearch: View {
     @Environment(\.dismiss) var dismiss
     @FocusState var focus: Bool
     @State var query = ""
+    private var matches: [MemoryRecord] {
+        let visible = memory.records.filter { !$0.isPrivate && !$0.isFrozen }
+        if query.isEmpty { return Array(visible.sorted { $0.updated > $1.updated }.prefix(5)) }
+        return visible.filter { match($0.searchText(app.english)) }
+    }
     func match(_ s: String) -> Bool { query.isEmpty || s.localizedCaseInsensitiveContains(query) }
     var body: some View {
+        let matches = self.matches
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -320,9 +291,12 @@ struct QuickSearch: View {
             }.sheetInset(10)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(SectionID.allCases) { s in
-                        if match(s.title(true) + s.title(false)) {
-                            result(s.icon, s.title(app.english), app.t("页面", "Page")) { app.navigate(.page(s)) }
+                    if query.isEmpty {
+                        Text(app.t("功能入口", "Shortcuts")).font(.headline).padding(.leading, 10)
+                    }
+                    ForEach(SidebarLink.core) { link in
+                        if match(link.name(true) + link.name(false) + (link == .page(.jarvis) ? "Jarvis" : "")) {
+                            result(link.symbol, link.name(app.english), app.t("页面", "Page")) { app.navigate(link) }
                         }
                     }
                     ForEach(MemoryCategory.allCases) { type in
@@ -340,22 +314,31 @@ struct QuickSearch: View {
                             app.searchDestination = .sidebar
                         }
                     }
-                    ForEach(
-                        (app.recentChats + (query.isEmpty ? [] : app.archivedChats)).filter { chat in
-                            query.isEmpty || match(chat.title) || chat.entries.contains { match($0.text) }
+                    if query.isEmpty {
+                        Divider()
+                        Text(app.t("最近记忆", "Recent memories")).font(.headline).padding(.leading, 10)
+                        if matches.isEmpty { Text(app.t("暂无记忆", "No recent memories")).foregroundStyle(.secondary).padding(10) }
+                    } else {
+                        ForEach((app.recentChats + app.archivedChats).filter { chat in
+                            match(chat.title) || chat.entries.contains { match($0.text) }
+                        }) { chat in
+                            result(chat.archived ? "archivebox" : chat.pinned ? "pin.fill" : "bubble.left", chat.title,
+                                   chat.archived ? app.t("已归档", "Archived") : app.t("聊天", "Chat")) { app.openChat(chat.id) }
                         }
-                    ) { chat in
-                        result(
-                            chat.archived ? "archivebox" : chat.pinned ? "pin.fill" : "bubble.left", chat.title,
-                            chat.archived ? app.t("已归档", "Archived") : app.t("聊天", "Chat")
-                        ) { app.openChat(chat.id) }
-                    }
-                    ForEach(app.desk.todos.filter { match($0.text) }) { item in
-                        result("checkmark.circle", item.text, app.t("待办", "To-do")) {
-                            app.searchDestination = .todo(item.id)
+                        ForEach(WorkHistory.shared.rows.filter { match($0.displayTitle) }) { work in
+                            result("terminal", work.displayTitle, work.archived == true ? app.t("已归档", "Archived") : "Work") {
+                                WorkHistory.shared.openFromUI(work.id, in: app) { ok in
+                                    if !ok { app.flash(app.t("无法打开工作会话", "Unable to open Work chat")) }
+                                }
+                            }
+                        }
+                        ForEach(app.desk.todos.filter { match($0.text) }) { item in
+                            result("checkmark.circle", item.text, app.t("待办", "To-do")) {
+                                app.searchDestination = .todo(item.id)
+                            }
                         }
                     }
-                    ForEach(memory.records.filter { !$0.isPrivate && !$0.isFrozen && match($0.searchText(app.english)) }) { r in
+                    ForEach(matches) { r in
                         result(r.category.icon, r.title, r.category.name(app.english)) { app.searchDestination = .memory(r.id) }
                     }
                     if !query.isEmpty {

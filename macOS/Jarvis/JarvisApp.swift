@@ -124,7 +124,7 @@ private struct DesktopUI: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(app.t("新对话", "New chat")) { command { if !app.firstRunning {app.openChat()} } }.keyboardShortcut("n")
+                Button(app.t("新对话", "New chat")) { command { if !app.firstRunning {app.startNewChat()} } }.keyboardShortcut("n")
                 Button(app.t("添加待办", "New to-do")) { command { if !app.firstRunning {app.tasks()} } }.keyboardShortcut(
                     "t", modifiers: [.command, .shift])
             }
@@ -140,12 +140,19 @@ private struct DesktopUI: App {
                     command { app.composing = true }
                 }.keyboardShortcut("l", modifiers: .command)
                     .disabled(session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
-                Button(app.t("搜索", "Search")) { command { if !app.firstRunning {app.showSearch = true} } }.keyboardShortcut("k")
+                Button(app.t("搜索", "Search")) { command { if !app.firstRunning {app.showSearch = true} } }.keyboardShortcut("f")
+                Button(app.t("在对话中查找", "Find in conversation")) {
+                    command {
+                        let target = app.section == .work ? TranscriptFind.Scope.work(WorkTabs.shared.current.address) : .home(app.chatID)
+                        NotificationCenter.default.post(name: TranscriptFind.request, object: target)
+                    }
+                }.keyboardShortcut("f", modifiers: [.command, .shift])
+                    .disabled(app.firstRunning || !(app.section == .work || (app.section == .jarvis && app.mode == .chat && app.chatID != nil)))
                 Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { app.collapsed.toggle() } }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
                 Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { app.editSidebar = true } }
                 Divider()
-                ForEach(Array(app.sidebar.visible.enumerated()), id: \.offset) { i, s in
+                ForEach(Array(app.sidebar.visible.prefix(9).enumerated()), id: \.offset) { i, s in
                     Button(s.name(app.english)) { command { if !app.firstRunning {app.navigate(s)} } }.keyboardShortcut(
                         KeyEquivalent(Character(String(i + 1))))
                 }
@@ -381,14 +388,12 @@ struct ToolGlyph: View {
 }
 
 struct TopBar: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var settingsHint: String {
         let label = app.t("外观与设置", "Appearance & settings")
         guard let status = permissions.snapshot, permissions.needsReview else { return label }
         return label + " · " + status.summary(app.english)
     }
     @EnvironmentObject var app: JarvisStore
-    @Namespace var current
     @ObservedObject private var permissions = SystemPermissionStatus.shared
     @Environment(\.colorScheme) private var scheme
     var body: some View {
@@ -408,6 +413,13 @@ struct TopBar: View {
                         MemoryMotif(type: type).frame(width: 28, height: 28).accessibilityHidden(true)
                         Text(type.name(app.english)).font(.system(size: 18, weight: .semibold))
                     }
+                } else if app.section == .jarvis && app.mode == .dream {
+                    ToolGlyph("chevron.left", app.t("返回记忆总览", "Back to memory overview")) {
+                        app.navigate(.page(.memory))
+                    }
+                    Text(app.t("记忆 · 整理", "Memory · Dreaming")).font(.headline)
+                } else if app.section == .jarvis && app.mode != .chat {
+                    Text(app.mode.name(app.english)).font(.system(size: 18, weight: .semibold))
                 } else if app.section != .jarvis {
                     Text(app.section.title(app.english)).font(.system(size: 18, weight: .semibold))
                 }
@@ -418,59 +430,12 @@ struct TopBar: View {
                             #if JARVIS_TODO_WINDOW_TEST
                             .windowTarget("add")
                             #endif
-                    } else {
-                        Button {
-                            app.openChat()
-                        } label: {
-                            Label(app.t("新对话", "New chat"), systemImage: "square.and.pencil")
-                                .font(.system(size: 13, weight: .medium)).fixedSize()
-                        }.buttonStyle(QuietPill(compact: true))
-                            .accessibilityIdentifier("home.newChat")
-                            .help(app.t("新对话  ⌘N", "New chat  ⌘N"))
                     }
                 }
-                ToolGlyph("gearshape", settingsHint) { app.showSettings = true }
-                    .overlay(alignment: .topTrailing) { SettingsPermissionBadge() }
-            }
-            if app.section == .jarvis {
-                HStack(spacing: 2) {
-                    ForEach(DeskMode.allCases) { mode in
-                        Button {
-                            app.mode = mode
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: mode.icon)
-                                Text(mode.name(app.english))
-                            }
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(mode == app.mode ? .primary : .secondary)
-                            .padding(.horizontal, app.english ? 10 : 13).frame(height: 30)
-                            .background {
-                                if mode == app.mode {
-                                    Capsule().fill(
-                                        scheme == .dark ? Color.white.opacity(0.13) : Color.white.opacity(0.95)
-                                    )
-                                    .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
-                                    .matchedGeometryEffect(id: "mode", in: current)
-                                }
-                            }.contentShape(Capsule())
-                        }.buttonStyle(.plain)
-                        .accessibilityLabel(mode.name(app.english))
-                        .accessibilityAddTraits(mode == app.mode ? .isSelected : [])
-                        .accessibilityRemoveTraits(mode == app.mode ? [] : .isSelected)
-                        .tourTarget(.todos, when:mode == .tasks)
-                    }
-                }.padding(3)
-                    .background {
-                        if app.mode == .chat && app.activeChat == nil {
-                            Capsule().fill(.regularMaterial)
-                                .overlay(Capsule().fill(.primary.opacity(0.022)))
-                        } else {
-                            Capsule().fill(.primary.opacity(scheme == .dark ? 0.05 : 0.045))
-                        }
-                    }
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.045)))
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.23, extraBounce: 0.025), value: app.mode)
+                if app.collapsed {
+                    ToolGlyph("gearshape", settingsHint) { app.showSettings = true }
+                        .overlay(alignment: .topTrailing) { SettingsPermissionBadge() }
+                }
             }
         }.padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

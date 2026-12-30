@@ -1226,31 +1226,8 @@ struct WorkView: View {
     @EnvironmentObject private var app: JarvisStore
     @StateObject private var tabs = WorkTabs.shared
     @StateObject private var home = WorkSession.shared
-    @State private var closing: WorkSession?
     var body: some View {
         VStack(spacing: 11) {
-            if !tabs.other.isEmpty || !home.lines.isEmpty || !app.workDraft.isEmpty || !home.desktop.turns.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        if tabs.panes.count>1 {
-                            Button { tabs.split = WorkSplit() } label: {
-                                Label(app.t("退出分屏","Exit split"),systemImage:"rectangle.on.rectangle")
-                            }.buttonStyle(QuietPill(compact:true))
-                        }
-                        ForEach(tabs.visible, id: \.tab) { tab in
-                            WorkTabLabel(tab: tab, tabs: tabs, close: { closing = tab })
-                                .modifier(PaneHandle(tabs:tabs,work:tab,header:false))
-                                .help(app.t("拖到另一标签或会话边缘分屏，最多三栏。","Drop onto a tab or pane edge to split up to three ways."))
-                                .contextMenu {
-                                    if tab !== tabs.current && tab.surface != .desktop && tabs.current.surface != .desktop {
-                                        Button(app.t("左右分屏","Split side by side")) { tabs.separate(tab,near:tabs.current,side:.trailing) }
-                                        Button(app.t("上下分屏","Split vertically")) { tabs.separate(tab,near:tabs.current,side:.bottom) }
-                                    }
-                                }
-                        }
-                    }
-                }.fixedSize(horizontal: false, vertical: true)
-            }
             WorkPaneDeck(tabs:tabs)
                 .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { tabs.paneDrag.deck=$0 }
         }
@@ -1261,43 +1238,88 @@ struct WorkView: View {
         }
         .onDisappear { tabs.paneDrag.reset() }
         .onAppear {home.memoryApp=app; WorkHistory.shared.load(app.home)}
+    }
+}
+
+// A session with only a draft has no persisted history to return to.
+struct OpenWorkSessions: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var tabs = WorkTabs.shared
+    @ObservedObject private var home = WorkSession.shared
+    let rename: (WorkRecent) -> Void
+    var body: some View {
+        if tabs.panes.count > 1 {
+            Button(app.t("退出分屏", "Exit split")) { tabs.split = WorkSplit() }.buttonStyle(.link)
+        }
+        if !tabs.other.isEmpty || !home.lines.isEmpty || !app.workDraft.isEmpty || !home.files.isEmpty || !home.desktop.turns.isEmpty {
+            ForEach(tabs.visible, id: \.tab) { tab in
+                WorkTabLabel(tab: tab, tabs: tabs, rename: rename)
+            }
+        }
+    }
+}
+
+private struct WorkTabLabel: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var history = WorkHistory.shared
+    @ObservedObject var tab: WorkSession
+    @ObservedObject var tabs: WorkTabs
+    let rename: (WorkRecent) -> Void
+    @State private var closing = false
+    var body: some View {
+        sessionLabel
+            .contextMenu {
+                if let item = history.rows.first(where: { $0.id == tab.address }) {
+                    Button(app.t("重命名", "Rename")) { rename(item) }
+                    if item.archived == true {
+                        Button(app.t("移回最近对话", "Unarchive")) { history.archive(item.id, false, in: app) }
+                    }
+                }
+                if tab !== tabs.current && tab.surface != .desktop && tabs.current.surface != .desktop {
+                    Button(app.t("左右分屏", "Split side by side")) {
+                        tabs.separate(tab, near: tabs.current, side: .trailing)
+                        app.section = .work
+                    }
+                    Button(app.t("上下分屏", "Split vertically")) {
+                        tabs.separate(tab, near: tabs.current, side: .bottom)
+                        app.section = .work
+                    }
+                }
+            }
             .alert(
                 app.t("关闭此会话？", "Close this session?"),
-                isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } }), presenting: closing
-            ) { tab in
+                isPresented: $closing
+            ) {
                 Button(app.t("关闭", "Close"), role: .destructive) { tabs.close(tab) }
                 Button(app.t("取消", "Cancel"), role: .cancel) {}
-            } message: { _ in
+            } message: {
                 Text(app.t("关闭后可从最近对话重新打开已发送的消息。草稿和未发送的附件会清除。", "You can reopen sent messages from Recent chats. Unsent drafts and attachments will be cleared."))
             }
     }
-}
-private struct WorkTabLabel: View {
-    @ObservedObject private var history=WorkHistory.shared
-    @ObservedObject var tab: WorkSession
-    @ObservedObject var tabs: WorkTabs
-    let close: () -> Void
-    var body: some View {
+    private var sessionLabel: some View {
         HStack(spacing: 6) {
             Button {
+                WorkHistory.shared.cancelOpen()
                 tabs.selected = tab === WorkSession.shared ? nil : tab.tab
+                app.section = .work
             } label: {
                 HStack(spacing: 6) {
                     WorkBadge(agent: tab.agent, size: 16)
                     Text(verbatim:history.rows.first{$0.id==tab.address}?.customTitle ?? tab.tabTitle).font(.callout).lineLimit(1).frame(maxWidth: 160)
+                    Spacer(minLength: 0)
                     ReplyDot(work:tab.address)
                     if tab.active { ProgressView().controlSize(.mini) }
                     if !tab.inbox.isEmpty { Text("\(tab.inbox.count)").foregroundStyle(.indigo) }
                 }
             }.buttonStyle(.plain)
-            Button(action: close) {
+            Button { closing = true } label: {
                 Image(systemName: "xmark").font(.caption2).frame(width:17,height:19).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(tab.busyClosing)
              .accessibilityIdentifier("work.tab.close")
              .accessibilityLabel(JarvisLanguage.text("关闭对话","Close conversation"))
         }.padding(.horizontal, 10).frame(height: 31)
             .background(
-                tabs.current === tab ? Color.indigo.opacity(0.12) : .primary.opacity(0.04),
+                app.section == .work && tabs.current === tab ? Color.indigo.opacity(0.12) : .primary.opacity(0.04),
                 in: .rect(cornerRadius: 10))
     }
 }

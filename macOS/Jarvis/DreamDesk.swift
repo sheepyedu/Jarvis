@@ -70,6 +70,8 @@ struct DreamDesk: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .onAppear {
+            if app.dreamMessageID == nil { page = app.dreamStartPage }
+            app.dreamStartPage = 0
             runtime.load(app)
             showcase = DreamShowcase.load(app.home)
             day = app.dreamDay ?? Calendar.current.startOfDay(for: Date())

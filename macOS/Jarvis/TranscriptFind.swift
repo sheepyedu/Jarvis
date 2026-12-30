@@ -3,6 +3,7 @@ import SwiftUI
 // Port of Orca's native-chat/viewport/find query, kept-match and tab-switch behavior.
 // Search text and selection live only in this process. Never persist excerpts or transcripts.
 struct TranscriptFind {
+    static let request = Notification.Name("Jarvis.FindInConversation")
     enum Scope: Hashable { case home(UUID?), work(UUID) }
     enum Row: Hashable, Sendable { case message(UUID), live }
     struct Source: Equatable, Sendable {
@@ -137,7 +138,7 @@ private struct TranscriptFindKeys: NSViewRepresentable {
             if case .work(let address)=scope,WorkTabs.shared.current.address != address {return false}
             let flags = event.modifierFlags.intersection([.command,.control,.option,.shift])
             let key = event.charactersIgnoringModifiers?.lowercased()
-            if flags == .command && key == "f" { show(); return true }
+            if flags == [.shift, .command] && key == "f" { show(); return true }
             guard open else { return false }
             if flags.isEmpty && event.keyCode == 53 { close(); return true }
             if key == "g" && (flags == .command || flags == [.command,.shift]) {
@@ -173,6 +174,9 @@ struct TranscriptFindPanel: ViewModifier {
             }
             .overlay(alignment:.topTrailing) {
                 if saved.open { bar.padding(8) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: TranscriptFind.request)) { note in
+                if (note.object as? TranscriptFind.Scope) == scope { show() }
             }
             .onAppear { saved = TranscriptFind.Memory.load(scope) }
             .onDisappear { TranscriptFind.Memory.save(saved, for:scope) }

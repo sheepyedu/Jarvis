@@ -83,7 +83,7 @@ struct Conversation: View {
                 return app.t("想让 Jarvis 如何处理这项任务？", "How should Jarvis help with this task?")
             }
         }
-        return app.t("问问 Jarvis，@ 引用文件，/ 使用命令", "Ask Jarvis, @ files, / commands")
+        return app.t("问问 Jarvis", "Ask Jarvis")
     }
     var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
     private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
@@ -421,8 +421,7 @@ struct Conversation: View {
         }
     }
     var actions: some View {
-        let appCount = lights.count
-        return HStack(spacing: 9) {
+        HStack(spacing: 9) {
             if routing {
                 Label(app.t("交给 Work", "Send to Work"), systemImage: "terminal")
                     .font(.callout).foregroundStyle(app.accent)
@@ -433,14 +432,6 @@ struct Conversation: View {
                         input.chooseFiles(false)
                     }
                     Button(app.t("添加文件夹…", "Add folder…"), systemImage: "folder") { input.chooseFiles(true) }
-                    Button(app.t("命令与工具", "Commands and tools"), systemImage: "command") {
-                        if app.draft.isEmpty {
-                            app.draft = "/"
-                            input.requestFocus()
-                        } else {
-                            input.panel = .help
-                        }
-                    }
                     Divider()
                     Button(app.t("选择记忆", "Attach memories"), systemImage: "square.stack.3d.up") {
                         picker = ContextRoute(updates: false)
@@ -455,29 +446,6 @@ struct Conversation: View {
                         .background(.primary.opacity(0.05), in: Circle())
                 }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
                     app.t("更多操作", "More actions"))
-                Button {
-                    picker = ContextRoute(updates: appCount > 0 && app.chosen.isEmpty && app.draft.isEmpty)
-                } label: {
-                    HStack(spacing: 5) {
-                        GatheringBook(animate: isLanding && app.composing && appCount > 0)
-                            .onGeometryChange(for: CGPoint.self) { proxy in
-                                let r = proxy.frame(in: .named("conversationCanvas"))
-                                return CGPoint(x: r.midX, y: r.midY)
-                            } action: { point in
-                                if isLanding && app.composing && !routing { stream.bookCenter = point }
-                            }
-                        Text(
-                            app.chosen.isEmpty
-                                ? app.t("记忆", "Memory")
-                                : app.t("已选 \(app.chosen.count) 条", "\(app.chosen.count) selected")
-                        )
-                        .font(.system(size: 13, weight: .medium))
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(app.chosen.isEmpty ? Color.primary.opacity(0.77) : app.accent)
-                    .help(app.t("选择记忆或查看最近同步的摘要", "Attach memories or see recent sync summaries"))
-            }
-            if !routing && scope == .full {
-                HomeTeamButtons(chat:app.chatID ?? input.address,show:showTeam)
             }
             Spacer(minLength: 1)
             if !routing {
@@ -931,10 +899,6 @@ struct ChatEntryView: View {
                     NSPasteboard.general.setString(item.text, forType: .string)
                     app.flash(app.t("已复制", "Copied"))
                 }
-                if let quote {
-                    ToolGlyph("arrowshape.turn.up.left", app.t("引用到草稿","Quote in draft")) { quote(item.text) }
-                }
-                ToolGlyph("arrow.triangle.branch",app.t("从这里创建分支","Fork from here")) {app.branchChat(at:item.id)}
                 ToolGlyph("bookmark", app.t("保存为记忆", "Save to memory")) {
                     if memory.add(title: String(item.text.prefix(46)), body: item.text) {
                         app.flash(app.t("已存入知识记忆", "Saved to Knowledge"))

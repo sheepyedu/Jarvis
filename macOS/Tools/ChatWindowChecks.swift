@@ -302,10 +302,12 @@ import SwiftUI
             record.panel = nil
             try await wait(400)
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
-                try await click("chat.speed")
-                try check(record.options.tier == "priority", name + " quick speed on")
-                try await click("chat.speed")
-                try check(record.options.tier.isEmpty, name + " quick speed off")
+                if !home {
+                    try await click("chat.speed")
+                    try check(record.options.tier == "priority", name + " quick speed on")
+                    try await click("chat.speed")
+                    try check(record.options.tier.isEmpty, name + " quick speed off")
+                }
                 try await click("chat.models")
                 try check(w.attachedSheet != nil && record.panel == .models, name + " click model button")
                 record.panel = nil

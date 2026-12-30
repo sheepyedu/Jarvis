@@ -296,6 +296,7 @@ struct PersonalDesk: Codable {
     @Published var dreamMessageID: String?
     var dreamFeaturedTodo: UUID?
     var dreamDay: Date?
+    var dreamStartPage = 0
     var reviewDay: Date?
     @Published var weeklyPopup: ReportWeek?
     @Published var reportArchive = false
@@ -732,6 +733,35 @@ struct PersonalDesk: Codable {
         }
     }
     private var parkedDraft: PendingInput?
+    struct UnsentChat: Identifiable {
+        let id = UUID()
+        let input: PendingInput
+    }
+    @Published private(set) var unsentChats = [UnsentChat]()
+
+    func resumeUnsentChat(_ id: UUID) {
+        guard !firstRunning, chatInput.pendingTransfers == 0,
+              let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
+        let saved = unsentChats.remove(at: i)
+        startNewChat()
+        draft = saved.input.text
+        chosen = saved.input.memories
+        chatInput.files = saved.input.files
+        if !chatInput.configurationLocked { chatInput.agent = saved.input.provider }
+    }
+
+    func startNewChat() {
+        guard !firstRunning, chatInput.pendingTransfers == 0 else { return }
+        if chatID == nil && (!draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty) {
+            let input = PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
+            unsentChats.insert(UnsentChat(input: input), at: 0)
+            chatInput.files = []
+        }
+        openChat(restoring: false)
+        composing = true
+        chatInput.requestFocus()
+    }
+
     func parkLandingDraft() {
         guard chatID == nil, !draft.isEmpty || !chatInput.files.isEmpty || !chosen.isEmpty else {return}
         parkedDraft = PendingInput(text:draft,files:chatInput.files,memories:chosen,provider:chatInput.agent)

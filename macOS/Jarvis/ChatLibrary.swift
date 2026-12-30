@@ -110,9 +110,9 @@ extension JarvisStore {
 struct ChatLibraryView: View {
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject private var workHistory=WorkHistory.shared
+    @ObservedObject private var tabs = WorkTabs.shared
     @ObservedObject private var dispatches = WorkSession.shared
     @State private var editingGroup: WorkPeerGroup?
-    @State private var archived = false
     @State private var expanded = false
     @State private var editing: RecentConversation?
     @State private var name = ""
@@ -129,7 +129,7 @@ struct ChatLibraryView: View {
     @ViewBuilder private func actions(_ chat: ChatLog) -> some View {
         if !chat.archived {
             Button(
-                chat.pinned ? t("取消固定", "Unpin") : t("固定对话", "Pin chat"),
+                chat.pinned ? t("取消置顶", "Unpin") : t("置顶对话", "Pin chat"),
                 systemImage: chat.pinned ? "pin.slash" : "pin"
             ) {
                 app.togglePin(chat.id)
@@ -138,15 +138,8 @@ struct ChatLibraryView: View {
         Button(t("重命名", "Rename"), systemImage: "pencil") {
             startRename(.home(chat))
         }
-        Button(
-            chat.archived ? t("移回最近对话", "Unarchive") : t("归档对话", "Archive chat"),
-            systemImage: chat.archived ? "tray.and.arrow.up" : "archivebox"
-        ) {
-            app.archiveChat(chat.id, !chat.archived)
-            if archived && !app.desk.chats.contains(where: \.archived) && !workHistory.rows.contains(where: { $0.archived == true }) { archived = false }
-        }.disabled(app.pending == chat.id)
         Divider()
-        Button(t("删除对话", "Delete chat"), systemImage: "trash", role: .destructive) { delete = chat.id }
+        Button(t("删除", "Delete"), systemImage: "trash", role: .destructive) { delete = chat.id }
     }
 
     private func row(_ chat: ChatLog) -> some View {
@@ -187,32 +180,29 @@ struct ChatLibraryView: View {
         }
     }
     var body: some View {
-        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: archived)
-        let list = page.branches
+        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: false)
+        let live = Set(tabs.visible.map(\.address))
+        let list = page.branches.compactMap { branch -> RecentConversation.Branch? in
+            let items = branch.items.filter { entry in
+                if case .work(let row) = entry { return !live.contains(row.id) }
+                return true
+            }
+            return items.isEmpty ? nil : .init(group: branch.group, items: items)
+        }
         let limit = page.limit
-        let archiveCount = page.archivedCount
         VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(archived ? t("已归档", "Archived") : t("最近对话", "Recent chats")).font(
-                    .system(size: 12, weight: .medium)
-                ).foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    archived.toggle()
-                    expanded = false
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: archived ? "chevron.left" : "archivebox")
-                        Text(archived ? t("返回", "Back") : t("归档", "Archive"))
-                        if !archived && archiveCount>0 {
-                            Text(String(archiveCount)).monospacedDigit()
-                        }
-                    }.font(.caption)
-                }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityIdentifier("chat.archive")
-            }.padding(.horizontal, 13)
+            Text(t("最近对话", "Recent chats")).font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary).padding(.horizontal, 13)
+            ForEach(app.unsentChats) { draft in
+                Button { app.resumeUnsentChat(draft.id) } label: {
+                    Label(draft.input.text.isEmpty ? t("未发送草稿", "Unsent draft") : draft.input.text,
+                          systemImage: "pencil.line").font(.callout).lineLimit(1)
+                }.buttonStyle(.plain).padding(.horizontal, 12)
+            }
+            OpenWorkSessions { startRename(.work($0)) }
             LazyVStack(spacing: 3) {
-                if list.isEmpty {
-                    Text(archived ? t("暂无归档对话", "No archived chats") : t("还没有对话", "No chats yet")).font(.callout)
+                if page.branches.isEmpty && app.unsentChats.isEmpty && app.workDraft.isEmpty && tabs.other.isEmpty {
+                    Text(t("还没有对话", "No chats yet")).font(.callout)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
                 }

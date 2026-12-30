@@ -4,6 +4,7 @@ struct Rail: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.colorScheme) var scheme
     @Namespace private var selection
+    @ObservedObject private var updater = AppUpdater.shared
     @ObservedObject private var permissions = SystemPermissionStatus.shared
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var hover: SidebarLink?
@@ -12,24 +13,13 @@ struct Rail: View {
     var body: some View {
         VStack(spacing: 0) {
             // Reserve the left side of the native title bar for the window controls.
-            HStack(spacing: 0) {
-                Spacer(minLength: 100)
-                UpdateButton()
-            }
-            .frame(height: 43)
-            .padding(.trailing, 7)
+            Color.clear.frame(height: 43)
             HStack(spacing: 8) {
-                Button {
-                    app.openChat()
-                } label: {
-                    HStack(spacing: 8) {
-                        Prism().frame(width: 32, height: 32)
-                        Text("Jarvis").font(.system(size: 20, weight: .semibold, design: .rounded))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("rail.newChat")
-                    .help(app.t("回到首页并新建对话", "Home and new chat"))
-                    .accessibilityLabel(app.t("回到首页并新建对话", "Home and new chat"))
+                HStack(spacing: 8) {
+                    Prism().frame(width: 32, height: 32)
+                    Text("Jarvis").font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
                 Spacer(minLength: 0)
                 Button {
                     app.editSidebar = true
@@ -52,7 +42,7 @@ struct Rail: View {
                     Image(systemName: "magnifyingglass")
                     Text(app.t("搜索", "Search"))
                     Spacer()
-                    Text("⌘ K").font(.system(size: 11, weight: .medium, design: .rounded)).padding(.horizontal, 4)
+                    Text("⌘ F").font(.system(size: 11, weight: .medium, design: .rounded)).padding(.horizontal, 4)
                         .padding(.vertical, 2)
                         .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5))
                 }.foregroundStyle(.secondary).padding(.horizontal, 12).frame(height: 33)
@@ -92,6 +82,8 @@ struct Rail: View {
                             .buttonStyle(.plain)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(page.name(app.english)))
+                            .accessibilityIdentifier(page == .page(.jarvis) ? "rail.newChat" : "rail." + page.id)
+                            .tourTarget(.todos, when: page == .todos)
                             .accessibilityAddTraits(isActive ? .isSelected : [])
                             .accessibilityRemoveTraits(isActive ? [] : .isSelected)
                             .onHover { hover = $0 ? page : nil }
@@ -130,6 +122,10 @@ struct Rail: View {
                         }
                     }
                     Spacer()
+                    if [.waiting, .available, .failed].contains(updater.state) {
+                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(app.accent)
+                            .help(app.t("查看软件更新", "Review software update"))
+                    }
                     Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(.secondary)
                         .overlay(alignment: .topTrailing) { SettingsPermissionBadge().offset(x: 6, y: -5) }
                 }.padding(.horizontal, 10).frame(height: 50).contentShape(Rectangle())

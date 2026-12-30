@@ -474,11 +474,6 @@ struct RecentWorkRow:View {
         .accessibilityIdentifier((item.fromJarvis == true ? "recent.dispatch." : "recent.work.")+item.id.uuidString)
         .contextMenu {
             Button(app.t("重命名","Rename"),systemImage:"pencil",action:rename)
-            Button(item.archived==true ? app.t("移回最近对话","Unarchive"):app.t("归档对话","Archive chat")){
-                if !WorkHistory.shared.archive(item.id, item.archived != true, in: app) {
-                    app.flash(app.t("请先结束运行、处理草稿与队列、暂停定时并断开协作。", "Finish active work, clear drafts and queues, pause schedules and disconnect peers first."))
-                }
-            }
         }
     }
 }

@@ -218,6 +218,41 @@ struct MemoryView: View {
     }
 }
 
+private struct MemoryDreamSummary: View {
+    @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var runtime = DreamRuntime.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let today = DreamDaySummary(history: runtime.history, day: context.date)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label(app.t("今日脉络", "Today at a glance"), systemImage: "moon.stars").font(.headline)
+                    Spacer()
+                    if runtime.running != nil { ProgressView().controlSize(.small) }
+                    Button(app.t("整理", "Dreaming")) { open(0) }.buttonStyle(QuietPill(compact: true))
+                }
+                Text(verbatim: today.digest ?? today.review ?? app.t("今天还没有整理记录。", "No summary yet today."))
+                    .lineLimit(4).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 15) {
+                    Button(app.t("\(today.events) 条记录 · \(today.sources.count) 个来源",
+                                 "\(today.events) events · \(today.sources.count) sources")) { open(1) }
+                    Spacer()
+                    Button(app.t("待回应", "Inbox")) { open(2) }
+                    Button(app.t("运行记录", "Run history")) { open(3) }
+                }.buttonStyle(.link).font(.callout)
+            }.padding(16).modifier(MemoryPanel(radius: 16))
+        }
+    }
+
+    private func open(_ page: Int) {
+        app.dreamDay = Calendar.current.startOfDay(for: Date())
+        app.dreamStartPage = page
+        app.mode = .dream
+        app.section = .jarvis
+    }
+}
+
 private struct MemoryPage: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
@@ -375,6 +410,7 @@ private struct MemoryPage: View {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 if category == nil && !preview {
+                                    MemoryDreamSummary()
                                     MemoryChat().padding(.horizontal, 4)
                                 }
                                 if matches.isEmpty && term.isEmpty && !showPrivate && !preview && stateFilter == nil

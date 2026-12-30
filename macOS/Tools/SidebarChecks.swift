@@ -5,7 +5,7 @@ import Foundation
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(["work", "jarvis"], forKey: "jarvis.sidebar.items.v1")
-    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis)])
+    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis), .todos, .review])
     defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
     let migrated = SidebarLayout.load(defaults)
     precondition(migrated.visible == [.page(.work), .page(.memory), .page(.jarvis), .topic(.life)])
@@ -18,10 +18,22 @@ import Foundation
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
     precondition(
-        main.sidebar == original && original.visible.count == 4 && !original.visible.contains(.topic(.people)))
+        main.sidebar == original && original.visible == [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors), .page(.work)] && !original.visible.contains(.topic(.people)))
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
         SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
+    main.navigate(.todos)
+    precondition(main.section == .jarvis && main.mode == .tasks && main.sidebarSelection == .todos)
+    main.navigate(.review)
+    precondition(main.mode == .review && main.sidebarSelection == .review)
+    main.navigate(.page(.jarvis))
+    precondition(main.mode == .chat && main.chatID == nil && main.composing)
+    main.draft = "not yet sent"
+    main.startNewChat()
+    precondition(main.draft.isEmpty && main.unsentChats.count == 1)
+    main.resumeUnsentChat(main.unsentChats[0].id)
+    precondition(main.draft == "not yet sent" && main.unsentChats.isEmpty)
+    main.draft = ""
     main.navigate(.topic(.people))
     precondition(
         main.section == .memory && main.memoryCategory == .people && main.sidebarSelection == .page(.memory)
@@ -42,7 +54,7 @@ import Foundation
         main.filterLibrary(type)
         precondition(!main.showingMaterials && main.memoryCategory == type)
     }
-    precondition(main.sidebar.visible.count == 9)
+    precondition(main.sidebar.visible.count == 11)
     for type in MemoryCategory.allCases {
         main.navigate(.topic(type))
         precondition(main.focusedTopic == type)
