@@ -1023,7 +1023,7 @@ struct MemoryOverviewView: View {
                     actionKind: .repairNeeded,
                     at: stableRepairTime,
                     beforeSummary: nil,
-                    afterSummary: app.t("相关来源已变更，下次整理将重新校验关联记忆。", "Linked source changed; next organize will verify affected memories."),
+                    afterSummary: app.t("请在资料库确认发送后重整。", "Confirm a new pass in Materials to recheck this source."),
                     sourceRef: ref
                 )
             )

@@ -192,6 +192,18 @@ extension MemoryTools {
         pattern: #"(?:https?://|www\.|file:|mailto:)\S+|[\w+.-]+@[\w.-]+\.\w+|\b[a-z0-9_-]{32,}\b"#,
         options: [.caseInsensitive])
 
+    /// Preserve row/column structure. Hide the entire affected line, but
+    /// retain its line number and every unrelated line in the same document.
+    static func materialLine(_ text: String) -> String {
+        let scan = text.precomposedStringWithCompatibilityMapping.unicodeScalars
+            .filter { $0.properties.generalCategory != .format }
+        let value = String(scan)
+        if sensitive.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil {
+            return "[redacted]"
+        }
+        return identifier.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…")
+    }
+
     static func excerpt(_ text: String) -> String {
         let cleaned = text.precomposedStringWithCompatibilityMapping.unicodeScalars
             .filter { $0.properties.generalCategory != .format }

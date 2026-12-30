@@ -120,6 +120,14 @@ import SwiftUI
             expanded = false
         } catch { issue = .invalid }
     }
+    func invalidateForRevocation() {
+        cancel()
+        previous = nil
+        history = [:]
+        edits = [:]
+        issue = nil
+    }
+
     func cancel() {
         guard let active = question else { return }
         job?.cancel()

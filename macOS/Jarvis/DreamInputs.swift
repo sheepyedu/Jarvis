@@ -438,6 +438,7 @@ struct DreamInputs {
             let entries: [Entry]?
             let id: UUID?
             let customTitle: String?
+            let materialRefs: Set<String>?
         }
         struct Todo: Decodable {
             struct Insight: Decodable {}
@@ -498,13 +499,15 @@ struct DreamInputs {
 
     private mutating func desktop(_ url: URL) throws {
         let desk = try JSONDecoder().decode(Desk.self, from: LocalConnector.read(url, max: 64 * 1024 * 1024))
-        for chat in desk.chats ?? [] {
+        // Home replies that used an imported original must not re-enter
+        // ordinary Dreaming as anonymous chat events.
+        for chat in desk.chats ?? [] where chat.materialRefs?.isEmpty != false {
             conversation(chat.entries ?? [], label: "首页", thread: chat.id?.uuidString)
         }
         let changes = (desk.activity ?? []).filter { start <= $0.at && $0.at < end }
         if !changes.isEmpty {
             var names = [String: [UUID: String]]()
-            for row in desk.chats ?? [] {
+            for row in desk.chats ?? [] where row.materialRefs?.isEmpty != false {
                 if let id = row.id {
                     names["chat", default: [:]][id] =
                         row.customTitle

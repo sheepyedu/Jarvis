@@ -40,6 +40,12 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos &amp; inline background Agents** | Orders what matters today, tracks completion proposals, and delegates multi-step research or verification to background agents directly inside Home chat. |
 | **Daily &amp; weekly briefings** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
+## macOS 1.07 · Swift V4 branch
+
+In **Memory → Materials**, import local files or Feishu exports for offline preview. Use the file menu to approve analysis of one revision, or review the list before sending a batch. Home with Full Access can search the originals read during an approved pass. Removing a copy clears dependent memories locally. Rechecking another affected source requires a separate confirmation.
+
+The desktop uses Flow's model path and one Swift memory store. The earlier Python research host and its external sharing interface are retired. [Read the scope, recovery behavior and test results](docs/SWIFT_V4_MERGE.md). The older download links below describe previous releases.
+
 ## New in 1.03
 
 Use chat, tasks, briefings and memory on iPhone through your own relay. Jarvis Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.

@@ -146,6 +146,27 @@ import Foundation
         } else {
             print("SKIP filesystem does not support setting the immutable flag")
         }
+        let marker = root.appendingPathComponent(".import-v1.json")
+        for committed in [false, true] {
+            let losing = UUID()
+            let live = race[0].record.fileURL.deletingLastPathComponent().lastPathComponent
+            let temp = root.appendingPathComponent(losing.uuidString)
+            try fm.createDirectory(at: temp, withIntermediateDirectories: false)
+            try bytes.write(to: temp.appendingPathComponent("new.pdf"))
+            let intent = ["folder": committed ? live : losing.uuidString, "oldFolder": committed ? losing.uuidString : live,
+                          "name": "new.pdf", "oldName": "new.pdf"]
+            try JSONEncoder().encode(intent).write(to: marker)
+            check(try await other.list() == records)
+            check(!fm.fileExists(atPath: marker.path) && !fm.fileExists(atPath: temp.path))
+            check(try Data(contentsOf: race[0].record.fileURL) == bytes)
+        }
+        print("PASS interrupted import replay on both sides of the index rename")
+        let intact = try Data(contentsOf: index)
+        try fm.removeItem(at: index)
+        await mustFail { _ = try await store.upload(fresh) }
+        check(!fm.fileExists(atPath: index.path))
+        try intact.write(to: index)
+        check(try await store.verify([race[0].record]))
         try Data("malformed".utf8).write(to: index)
         await mustFail { _ = try await store.upload(fresh) }
         check(try String(contentsOf: index, encoding: .utf8) == "malformed")

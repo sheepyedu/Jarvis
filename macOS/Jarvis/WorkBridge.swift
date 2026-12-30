@@ -239,6 +239,9 @@ private final class WorkChild: @unchecked Sendable {
                 "__CF_USER_TEXT_ENCODING",
             ].contains($0.key)
         }
+        #if JARVIS_ASSISTANT_FIXTURE
+        clean["CFFIXED_USER_HOME"] = env["CFFIXED_USER_HOME"]
+        #endif
         #if JARVIS_SANDBOX
         // Nested CLI invocations must resolve the same world as the GUI.
         // In particular --dream-mcp fails closed without these variables.

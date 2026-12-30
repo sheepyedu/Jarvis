@@ -383,7 +383,12 @@ struct MemoryTools {
     }
 
     private func memory(_ name: String, _ args: Arguments) throws -> Object {
-        let library = try load("memory/library-v1.json", as: [MemoryRecord].self) ?? []
+        let home = root.appendingPathComponent("desktop")
+        guard !DreamTransaction.hasPending(home: home) else { throw Issue.unavailable }
+        let history = try DreamHistory.read(home)
+        let blocked = history.blockedRefs
+        let all = try load("memory/library-v1.json", as: [MemoryRecord].self) ?? []
+        let library = blocked.isEmpty ? all : all.filter { $0.sourceReferences.isDisjoint(with: blocked) }
         guard Set(library.map(\.id)).count == library.count else { throw Issue.unavailable }
         let includeFrozen = includePrivate && args.values["includeFrozen"] as? Bool == true
         var rows = library.filter { (includePrivate || !$0.isPrivate) && (includeFrozen || !$0.isFrozen) }

@@ -43,8 +43,8 @@ struct AssistantChannel: Sendable {
         return AssistantEdits.definitions + [
             tool(
                 "evidence_search",
-                "Find dated source excerpts across enabled sources, transcripts, desk entries and local imports. Provide a local day and optional query, or a Dreaming source#ref to resolve the initial evidence.",
-                ["day": day, "query": text, "ref": text, "offset": offset], read: true),
+                "Find dated source excerpts across enabled sources, transcripts, desk entries and local imports. Provide day, or ref for a known source. Query alone searches approved imports literally. For a natural-language question set ranked=true to rank matching passages. Use ref and text_offset=next_text_offset to continue a document, offset=next_offset for result pages.",
+                ["day": day, "query": text, "ref": text, "offset": offset, "text_offset": offset, "ranked": ["type": "boolean"]], read: true),
             tool(
                 "file_search",
                 "Find files and folders in an absolute local directory or ~/. Search names, or set content=true for UTF-8 text snippets. No shell patterns. Narrow the directory if truncated.",
@@ -186,7 +186,10 @@ struct AssistantChannel: Sendable {
         let data = try JSONSerialization.data(withJSONObject: ["name": name, "args": args])
         guard data.count <= 524288 else { throw MemoryTools.Issue.invalidArguments }
         try data.write(to: input, options: .atomic)
-        let deadline = ContinuousClock.now + .seconds(35)
+        // A cold full-library ranking may have to parse many approved
+        // copies. Keep the short timeout for all unrelated operations.
+        let timeout = name == "evidence_search" && args["ranked"] as? Bool == true ? 180 : 35
+        let deadline = ContinuousClock.now + .seconds(timeout)
         while ContinuousClock.now < deadline {
             if let bytes = try? Data(contentsOf: output),
                 let reply = try? JSONSerialization.jsonObject(with: bytes) as? Object
@@ -204,6 +207,7 @@ struct AssistantChannel: Sendable {
         memoryOnly: Bool = false, cleanup: Bool = true,
         active: @escaping @MainActor () -> Bool
     ) async {
+        var readWindows = [String: [String]]()
         while !Task.isCancelled && active() {
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { break }
             for file in names where file.hasSuffix(".request") {
@@ -221,6 +225,21 @@ struct AssistantChannel: Sendable {
                     guard app.homeAccess == .full, !memoryOnly || Self.memoryMutations.contains(name)
                     else { throw MemoryTools.Issue.unavailable }
                     try Self.validate(name, args)
+                    // A model-supplied quote cannot grant access to another
+                    // file, borrow a previous turn's citation or invent text.
+                    if let quotes = args["evidenceQuotes"] as? [Object] {
+                        let history = try DreamHistory.read(app.home)
+                        for quote in quotes {
+                            let key = (quote["ref"] as? String).flatMap(DreamHistory.bare)
+                            guard (quote["source"] as? String) == MaterialDream.source
+                                    || key.flatMap({ history.materialLengths?[$0] }) != nil
+                                    || key.flatMap({ history.revokedRefs?.contains($0) }) == true else { continue }
+                            guard let key, !history.blocksRead(key), let text = quote["quote"] as? String,
+                                  !text.isEmpty, readWindows[key]?.contains(where: {
+                                      $0.range(of: text, options: .literal) != nil
+                                  }) == true else { throw MemoryTools.Issue.invalidArguments }
+                        }
+                    }
                     if memoryOnly {
                         result = try AssistantEdits.apply(name: name, args: args, app: app, memories: memories, cleanup: cleanup)
                     } else if let chain, chain.round > 1, name != "agent_spawn" && name != "agent_status" {
@@ -232,7 +251,21 @@ struct AssistantChannel: Sendable {
                             result = ["status": "blocked", "error": "request_inactive"]
                         }
                     } else if name == "evidence_search" {
-                        result = try await DreamingEngine.evidence(args, app: app)
+                        let page = try await DreamingEngine.evidence(args, app: app)
+                        guard active(), !Task.isCancelled else { return }
+                        let refs = (page["items"] as? [Object] ?? []).compactMap { item -> String? in
+                            guard item["source"] as? String == MaterialDream.source else { return nil }
+                            guard let ref = item["ref"] as? String, let text = item["text"] as? String else { return nil }
+                            readWindows[ref, default: []].append(text)
+                            return ref
+                        }
+                        if !refs.isEmpty, let owner = app.pending,
+                           let i = app.desk.chats.firstIndex(where: { $0.id == owner }) {
+                            let prior = app.desk.chats[i].materialRefs ?? []
+                            app.desk.chats[i].materialRefs = prior.union(refs)
+                            guard !app.storageProblem else { throw MemoryTools.Issue.unavailable }
+                        }
+                        result = page
                     } else if name == "file_search" {
                         result = try await Task.detached(priority: .utility) { try AssistantFiles.search(args) }.value
                     } else {

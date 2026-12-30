@@ -156,7 +156,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
             else { return }
             rows.append(["category": kind, "title": String(title.prefix(200)), "text": String(body.prefix(2800))])
         }
-        for record in store.records where scope.permits(record, enabled: allowed) {
+        for record in store.modelRecords where scope.permits(record, enabled: allowed) {
             add(
                 record.category.rawValue, record.title,
                 record.readingBody + "\n"

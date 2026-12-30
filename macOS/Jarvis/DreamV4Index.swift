@@ -679,7 +679,7 @@ enum DreamV4Index {
 
     /// 3. Spreadsheet & markdown table column_map hints for a given text window.
     static func renderTableHints(fullText: String, startOffset: Int, endOffset: Int, maxChars: Int = 480) -> [String] {
-        guard !fullText.isEmpty, maxChars > 0 else { return [] }
+        guard !fullText.isEmpty, maxChars > 0, fullText.contains("\t") || fullText.contains(",") || fullText.contains("|") || fullText.contains("=") else { return [] }
         let chars = Array(fullText)
         let total = chars.count
         let s = min(max(0, startOffset), total)
@@ -1368,11 +1368,10 @@ enum DreamV4Index {
 
         let matchLine = lineNumber(forOffset: bestPos, lineStarts: starts)
         // Start a couple of lines before the matched line so headers/context stay visible
-        let contextStartLine = max(1, matchLine - 3)
+        let contextStart = max(starts[max(0, matchLine - 4)], bestPos - maxChars / 4)
         let slice = readWindow(
             text: text,
-            offset: 0,
-            startLine: contextStartLine,
+            offset: contextStart,
             maxChars: max(400, maxChars),
             includeTableHints: true
         )
@@ -1424,6 +1423,9 @@ enum DreamV4Index {
         var rowByRef = [String: DreamEvidence]()
         for row in rows {
             rowByRef[row.ref] = row
+            // An imported revision is an independently citable source. A
+            // sampled fingerprint cannot distinguish two changed table cells.
+            if row.source == MaterialDream.source { continue }
             let trimmed = row.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard trimmed.count >= 120 else { continue }
             let chars = Array(trimmed)
@@ -1888,7 +1890,7 @@ enum DreamV4Guards {
     static let maxProjectSummaryChars = 200
     static let maxProductTechChars = 100
 
-    private static let reCitation = try! NSRegularExpression(pattern: #"\[([^\[\]\n]+):(L[^\]\n]*)\]"#)
+    private static let reCitation = try! NSRegularExpression(pattern: #"\[([^\[\]\n]+):(L[0-9][^\]\n]*)\]"#)
     private static let reLineRange = try! NSRegularExpression(pattern: #"^L(\d+)(?:[-–]L?(\d+))?$"#)
 
     private static let broadUmbrellaSet: Set<String> = [
@@ -2065,7 +2067,7 @@ enum DreamV4Guards {
                     starts = DreamV4Index.lineOffsets(in: docText)
                     startsCache[ref] = starts
                 }
-                let lineCount = max(1, starts.count - 1)
+                let lineCount = starts.count - 1
                 for (first, last) in spans {
                     if first < 1 || last > lineCount {
                         let safeOff = starts[min(max(0, first - 1), starts.count - 1)]
@@ -2097,190 +2099,128 @@ enum DreamV4Guards {
 
 /// Physical revocation & suspension coordinator (V4.0 Gate E).
 @MainActor enum DreamRevocation {
-    /// Physically removes revoked source references from records & history, scrubs derived records'
-    /// exposed content/citations, pushes surviving co-exposed refs into history.repairQueue,
-    /// bumps mutationVersion, and purges normalization caches.
-    private static func bareRef(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let hash = trimmed.lastIndex(of: "#") {
-            let tail = String(trimmed[trimmed.index(after: hash)...])
-            if !tail.isEmpty { return tail }
-        }
-        return trimmed
+    struct Result {
+        let scrubbedRecords: Int
+        let enqueuedRepairs: [String]
+        let purgeReports: Bool
     }
 
-    static func revokeSource(
-        ref: String,
-        app: JarvisStore,
-        library: MemoryStore,
-        history: inout DreamHistory,
-        cache: DreamNormalizationCache? = nil
-    ) throws -> (scrubbedRecords: Int, enqueuedRepairs: [String]) {
-        let cleanRef = ref.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanRef.isEmpty else { throw MemoryTools.Issue.invalidArguments }
-        let cleanBare = bareRef(cleanRef)
+    static func revokeSource(ref: String, app: JarvisStore, library: MemoryStore,
+                             history: inout DreamHistory, cache: DreamNormalizationCache? = nil) throws -> Result {
+        guard let bare = DreamHistory.bare(ref) else { throw MemoryTools.Issue.invalidArguments }
+        let result = try DreamTransaction.revoke(app: app, library: library, refs: [bare])
+        history = try DreamHistory.read(app.home)
+        cache?.purge(key: ref)
+        cache?.purge(key: bare)
+        return result
+    }
 
-        // Pre-check store & transaction health before mutating any state.
-        guard !DreamTransaction.hasPending(home: app.home) else { throw DreamTransaction.Failure.pending }
-        guard !library.error, library.matchesSavedLibrary() else { throw AssistantEdits.Failure.stale }
-
-        var nextHistory = history
-        var revokedAfter = nextHistory.heldRefs ?? []
-        revokedAfter.insert(cleanRef)
-        if cleanBare != cleanRef { revokedAfter.insert(cleanBare) }
-        let revokedBareSet = Set(revokedAfter.map(bareRef))
-
-        func isRevokedOrSame(_ candidate: String) -> Bool {
-            let t = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !t.isEmpty else { return false }
-            let b = bareRef(t)
-            return t == cleanRef || t == cleanBare || b == cleanBare
-                || revokedAfter.contains(t) || revokedBareSet.contains(b)
+    // Called only against transaction shadows. Remove whole affected records:
+    // titles, manual aliases, frozen fields and audit logs can all quote a source.
+    static func scrub(_ refs: Set<String>, app: JarvisStore, library: MemoryStore) throws -> Result {
+        guard !refs.isEmpty, refs.allSatisfy({ DreamHistory.bare($0) == $0 }) else {
+            throw MemoryTools.Issue.invalidArguments
         }
-
-        func isSuspendedRef(_ candidate: String) -> Bool {
-            let b = bareRef(candidate)
-            return nextHistory.isSuspended(candidate) || nextHistory.isSuspended(b)
-        }
-
-        var collateral = Set<String>()
-        var collateralBareSeen = Set<String>()
-        var scrubbedRecords = 0
-        var updatedRows = library.allRecords
-        let now = Date()
-
-        for i in updatedRows.indices {
-            let row = updatedRows[i]
-            let evIDs = row.evidenceIDs
-            let exposed = row.exposedSources ?? []
-            let quoteRefs = (row.evidenceQuotes ?? []).compactMap(\.ref)
-            let trailRefs = row.evidenceTrail ?? []
-            let allRefs = Set(evIDs).union(exposed).union(quoteRefs).union(trailRefs)
-            let matched = allRefs.contains(where: { r in
-                let b = bareRef(r)
-                return r == cleanRef || r == cleanBare || b == cleanBare
-            }) || row.source.contains(cleanRef) || (!cleanBare.isEmpty && row.source.contains(cleanBare))
-            guard matched else { continue }
-
-            for other in allRefs {
-                let t = other.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !t.isEmpty, !isRevokedOrSame(t), !isSuspendedRef(t) else { continue }
-                let b = bareRef(t)
-                if collateralBareSeen.insert(b).inserted {
-                    collateral.insert(t)
+        var history = try DreamHistory.read(app.home)
+        var removed = Set<UUID>(), collateral = Set<String>()
+        let tombstones = (history.revokedRefs ?? []).union(refs)
+        let snapshots = history.entries.flatMap { $0.graphBackup?.original ?? [] }
+        let records = library.allRecords + snapshots
+        var desk = app.desk
+        var todos = Set(desk.todos.filter { !refs.isDisjoint(with: $0.dreamRefs) }.map(\.id))
+        var changed = true
+        while changed {
+            changed = false
+            for row in records {
+                let sources = row.sourceReferences
+                let parents = (row.derivedFrom ?? []).compactMap(UUID.init(uuidString:))
+                guard !sources.isDisjoint(with: refs) || !removed.isDisjoint(with: parents)
+                        || row.privateReminder.map({ todos.contains($0.id) }) == true else { continue }
+                if removed.insert(row.id).inserted { changed = true }
+                collateral.formUnion(sources)
+            }
+            for pair in desk.taskPairs ?? [] {
+                if removed.contains(pair.task), !pair.fromTodo, todos.insert(pair.todo).inserted { changed = true }
+                if todos.contains(pair.todo), pair.createdTask == true, removed.insert(pair.task).inserted { changed = true }
+            }
+            for entry in history.entries {
+                for (old, new) in entry.mergedInto ?? [:] {
+                    if let id = UUID(uuidString: old), removed.contains(id), let survivor = UUID(uuidString: new),
+                       removed.insert(survivor).inserted { changed = true }
                 }
             }
-
-            var scrubbed = row
-            scrubbed.body = ""
-            scrubbed.fields = [:]
-            scrubbed.evidenceQuotes = nil
-            scrubbed.evidenceTrail = nil
-            scrubbed.exposedSources = nil
-            scrubbed.derivedFrom = nil
-            scrubbed.projectProfile = nil
-            scrubbed.originNotes = nil
-            if let existingLog = scrubbed.changeLog, !existingLog.isEmpty {
-                scrubbed.changeLog = existingLog.map { entry in
-                    MemoryChangeEntry(
-                        id: entry.id,
-                        at: entry.at,
-                        kind: entry.kind,
-                        actor: entry.actor,
-                        summary: "[redacted]",
-                        before: nil,
-                        after: nil,
-                        source: nil
-                    )
-                }
+        }
+        for item in desk.todos where todos.contains(item.id) { collateral.formUnion(item.dreamRefs) }
+        for row in records where removed.contains(row.id) { collateral.formUnion(row.sourceReferences) }
+        let surviving = library.allRecords.compactMap { record -> MemoryRecord? in
+            guard !removed.contains(record.id) else { return nil }
+            var row = record
+            row.links.removeAll(where: removed.contains)
+            if let id = row.supersededBy, removed.contains(id) { row.supersededBy = nil }
+            if let id = row.reminderArchivedInto, removed.contains(id) { row.reminderArchivedInto = nil }
+            return row
+        }
+        let impactedChats = Set(desk.chats.filter { !refs.isDisjoint(with: $0.materialRefs ?? []) }.map(\.id))
+        desk.chats.removeAll { impactedChats.contains($0.id) }
+        desk.agentRuns?.removeAll { impactedChats.contains($0.chat) }
+        desk.todos.removeAll { todos.contains($0.id) }
+        desk.tracking?.results.removeAll { item in
+            item.evidence.contains { refs.contains(String($0.id.prefix(24))) || refs.contains(String($0.id.suffix(24))) }
+        }
+        desk.taskPairs?.removeAll { todos.contains($0.todo) || removed.contains($0.task) }
+        desk.activity?.removeAll { removed.contains($0.target) || todos.contains($0.target) || impactedChats.contains($0.target) }
+        let eventRefs = history.entries.flatMap { $0.moments.flatMap(\.refs) }
+        let messageRefs = history.messages.flatMap(\.refs)
+        let sectorRefs = library.assets.customSectors.values.flatMap(\.evidenceRefs)
+        let dayRefs = (history.dailyDigests ?? [:]).values.flatMap { $0.keyEvents.flatMap(\.refs) }
+        let cited = (eventRefs + messageRefs + sectorRefs + dayRefs).compactMap(DreamHistory.bare)
+        let affected = !removed.isEmpty || !todos.isEmpty || !impactedChats.isEmpty || !refs.isDisjoint(with: cited)
+            || refs.contains { history.seen[$0] != nil || history.materialLengths?[$0] != nil }
+        if affected {
+            // Older summaries lack complete dependency lists. Keep scheduling
+            // checkpoints but invalidate generated aggregates and undo copies.
+            history.entries = history.entries.map { old in
+                var clean = DreamEntry(stage: old.stage, start: old.start, end: old.end, replay: old.replay)
+                clean.id = old.id
+                clean.saved = old.saved
+                clean.finalPage = old.finalPage
+                return clean
             }
-            scrubbed.source = "[revoked]"
-            scrubbed.frozenAt = scrubbed.frozenAt ?? now
-            scrubbed.appendChange(MemoryChangeEntry(
-                at: now,
-                kind: .updated,
-                actor: .dreaming,
-                summary: "Source revoked; derived content physically scrubbed"
-            ))
-            updatedRows[i] = scrubbed
-            scrubbedRecords += 1
+            history.firstBatches = nil
+            history.messages = []
+            history.feedback = [:]
+            history.attention = nil
+            history.dailyDigests = nil
+            history.weeklyDigests = nil
+            history.sectorOverviews = nil
+            history.verifiedCards = nil
+            history.reviewCoverage = nil
+            history.dailyRevisions = [:]
         }
-
-        nextHistory.heldRefs = revokedAfter
-        nextHistory.seen.removeValue(forKey: cleanRef)
-        nextHistory.coveredSpans?.removeValue(forKey: cleanRef)
-        nextHistory.suspendedRefs?.remove(cleanRef)
-        if cleanBare != cleanRef {
-            nextHistory.seen.removeValue(forKey: cleanBare)
-            nextHistory.coveredSpans?.removeValue(forKey: cleanBare)
-            nextHistory.suspendedRefs?.remove(cleanBare)
+        history.revokedRefs = tombstones
+        history.clearRepair(tombstones)
+        for ref in refs {
+            history.seen[ref] = nil
+            history.coveredSpans?[ref] = nil
+            history.materialLengths?[ref] = nil
+            history.heldRefs?.remove(ref)
+            history.suspendedRefs?.remove(ref)
         }
-        nextHistory.clearRepair(Set([cleanRef, cleanBare]))
-
-        // Scrub revoked ref from dailyDigests & sectorOverviews.
-        if var digests = nextHistory.dailyDigests {
-            for (day, existingDigest) in digests {
-                var digest = existingDigest
-                var changed = false
-                digest.keyEvents = digest.keyEvents.compactMap { ev in
-                    if ev.refs.contains(where: isRevokedOrSame) {
-                        changed = true
-                        return nil
-                    }
-                    return ev
-                }
-                if changed { digests[day] = digest }
-            }
-            nextHistory.dailyDigests = digests
+        // Repair only surviving material versions. Never infer permission from
+        // a stored exposure or a prior successful pass.
+        let repair = collateral.subtracting(tombstones).filter {
+            history.seen[$0]?.source == MaterialDream.source || history.materialLengths?[$0] != nil
+        }.sorted()
+        for ref in repair { history.coveredSpans?[ref] = nil }
+        history.enqueueRepair(repair)
+        _ = history.bumpMutationVersion()
+        guard surviving == library.allRecords || library.commitConsolidation(surviving) else {
+            throw DreamTransaction.Failure.storage
         }
-        if var sectors = nextHistory.sectorOverviews {
-            for (name, existingSector) in sectors {
-                var sec = existingSector
-                let filtered = sec.evidenceRefs.filter { !isRevokedOrSame($0) }
-                if filtered.count != sec.evidenceRefs.count {
-                    sec.evidenceRefs = filtered
-                    sectors[name] = sec
-                }
-            }
-            nextHistory.sectorOverviews = sectors
-        }
-
-        let enqueuedRepairs = collateral.sorted()
-        if !enqueuedRepairs.isEmpty {
-            nextHistory.enqueueRepair(enqueuedRepairs)
-        }
-        _ = nextHistory.bumpMutationVersion()
-
-        // Persist history FIRST so revocation tombstones & repair queue are durable before UI pending items.
-        try nextHistory.save(app.home)
-
-        if scrubbedRecords > 0 {
-            let priorEditFlag = library.editingThroughAssistant
-            library.editingThroughAssistant = true
-            defer { library.editingThroughAssistant = priorEditFlag }
-            guard library.commitConsolidation(updatedRows) else {
-                try? history.save(app.home)
-                throw AssistantEdits.Failure.storage
-            }
-        }
-
-        history = nextHistory
-        if !enqueuedRepairs.isEmpty {
-            for repairRef in enqueuedRepairs {
-                library.enqueuePendingChange(PendingMemoryChange(
-                    recordID: nil,
-                    title: "撤权连带待复核",
-                    category: nil,
-                    actionKind: .repairNeeded,
-                    at: now,
-                    sourceRef: repairRef
-                ))
-            }
-        }
-
-        cache?.purge(key: cleanRef)
-        if cleanBare != cleanRef { cache?.purge(key: cleanBare) }
-        return (scrubbedRecords: scrubbedRecords, enqueuedRepairs: enqueuedRepairs)
+        try library.revokeAssets(ids: removed, refs: refs, purgeReports: affected)
+        app.desk = desk
+        try history.save(app.home)
+        return Result(scrubbedRecords: removed.count, enqueuedRepairs: repair, purgeReports: affected)
     }
 
     /// Reversibly hides or restores a source ref and bumps mutationVersion.

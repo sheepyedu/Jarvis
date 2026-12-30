@@ -1060,7 +1060,7 @@ private final class VoicePipe: @unchecked Sendable {
         let history = app.activeChat?.entries ?? []
         beginTurn(app)
         guard var home = client, let stream else { return }
-        if access == .full { home.recentContext = AssistantChannel.context(library?.records ?? []) }
+        if access == .full { home.recentContext = AssistantChannel.context(library?.modelRecords ?? []) }
         let token = turn
         filler = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(600))

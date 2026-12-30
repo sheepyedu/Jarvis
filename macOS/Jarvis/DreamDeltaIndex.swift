@@ -26,6 +26,8 @@ struct DreamDeltaIndex: Sendable {
     let offsets: [String: Int]
     let deltaRefs: Set<String>
     let sourceCount: Int
+    let materialHome: URL?
+    let marker: URL?
 
     // Resolve the macOS temporary directory alias, never the final component.
     fileprivate static func physicalPath(_ file: URL) throws -> String {
@@ -39,20 +41,25 @@ struct DreamDeltaIndex: Sendable {
         return String(cString: dir) + "/" + filename
     }
 
+    static func directory(_ id: UUID) -> URL {
+        #if JARVIS_SANDBOX
+        let base = SandboxRuntime.scratchDirectory
+        #else
+        let base = DreamHarness.scratch
+        #endif
+        return base.appendingPathComponent("Jarvis-DeltaIndex-" + id.uuidString)
+    }
+
     static func build(rows input: [DreamEvidence], deltas: [DeltaItem], end: Date,
-                      coverage: [SourceCoverageSnapshot]) throws -> Self {
+                      coverage: [SourceCoverageSnapshot], materialHome: URL? = nil) throws -> Self {
         try Task.checkCancellation()
         let fm = FileManager.default
-        #if JARVIS_SANDBOX
-        let dir = SandboxRuntime.scratchDirectory
-            .appendingPathComponent("Jarvis-DeltaIndex-" + UUID().uuidString)
-        #else
-        let dir = fm.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent("Jarvis-DeltaIndex-" + UUID().uuidString)
-        #endif
+        let id = UUID()
+        let dir = directory(id)
+        let marker = try MaterialScratch.remember(id, kind: .index, home: materialHome)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         var complete = false
-        defer { if !complete { try? fm.removeItem(at: dir) } }
+        defer { if !complete { MaterialScratch.remove(dir, marker: marker) } }
         let url = dir.appendingPathComponent(filename)
         let unavailable = MemoryTools.Issue.unavailable
         guard fm.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
@@ -125,6 +132,7 @@ struct DreamDeltaIndex: Sendable {
                 CREATE TABLE deleted_delta(ref TEXT PRIMARY KEY,source TEXT NOT NULL,day TEXT NOT NULL,
                     discovered_ts REAL NOT NULL);
                 """)
+            try MaterialSegments.create(db)
             let stmt = try prepare("INSERT INTO event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             defer { sqlite3_finalize(stmt) }
             let ftsStmt = try prepare("INSERT INTO event_fts VALUES(?,?,?)")
@@ -140,7 +148,7 @@ struct DreamDeltaIndex: Sendable {
                 guard item == nil || item?.source == row.source else { throw unavailable }
                 let change = item?.changeKind ?? .context
                 let kind = row.directKey != nil ? "direct" : row.sessionRef != nil ? "session" : "label"
-                let key = row.source + "\0" + kind + "\0" + (row.directKey ?? row.sessionRef ?? row.title)
+                let key = row.source == MaterialDream.source ? row.ref : row.source + "\0" + kind + "\0" + (row.directKey ?? row.sessionRef ?? row.title)
                 let topic = groups[key] ?? (groups.count + 1)
                 groups[key] = topic
                 if change != .context { byTopic[topic, default: 0] += 1 }
@@ -174,6 +182,7 @@ struct DreamDeltaIndex: Sendable {
                 sqlite3_bind_int64(stmt, 18, Int64(dupCount))
                 guard sqlite3_step(stmt) == SQLITE_DONE else { throw unavailable }
 
+                if row.source == MaterialDream.source { try MaterialSegments.add(row, to: db) }
                 let headText = row.text.count > DreamV4Index.indexTextCap
                     ? String(row.text.prefix(DreamV4Index.indexTextCap)) : row.text
                 let ftsTokens = DreamV4Index.tokenizeFTS(row.title + "\n" + headText)
@@ -284,7 +293,7 @@ struct DreamDeltaIndex: Sendable {
             """
         complete = true
         return Self(file: url, digest: digest, rows: rows, deltas: entries, overview: overview,
-                    offsets: offsets, deltaRefs: deltaRefs, sourceCount: sources.count)
+                    offsets: offsets, deltaRefs: deltaRefs, sourceCount: sources.count, materialHome: materialHome, marker: marker)
     }
 
     func row(_ key: String) -> DreamEvidence? {
@@ -295,7 +304,7 @@ struct DreamDeltaIndex: Sendable {
         return rows[n - 1]
     }
 
-    func cleanUp() { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    func cleanUp() { MaterialScratch.remove(file.deletingLastPathComponent(), marker: marker) }
 }
 
 
@@ -426,15 +435,7 @@ enum DreamDeltaReader {
         let body = string(s, 11)
         guard offset <= body.count else { throw invalid }
         let source = string(s, 4)
-        // Material excerpts already contain a bounded head and tail plus an omission marker.
-        let pageSize: Int
-        if let maxChars {
-            pageSize = maxChars
-        } else if source == MaterialDream.source {
-            pageSize = max(1, body.count)
-        } else {
-            pageSize = DreamV4Index.defaultEvidenceWindowChars
-        }
+        let pageSize = maxChars ?? DreamV4Index.defaultEvidenceWindowChars
         let slice = DreamV4Index.readWindow(
             text: body,
             offset: offset,
@@ -535,8 +536,8 @@ enum DreamDeltaReader {
             } else if !context && args["ids"] != nil {
                 (ids, next) = try JarvisMCP.evidencePage(args)
             } else { throw invalid }
-            let position = try integer("text_offset", 0, 0...1_000_000)
-            let startLine = try optionalInteger("start_line", 1...1_000_000)
+            let position = try integer("text_offset", 0, 0...Int(Int32.max))
+            let startLine = try optionalInteger("start_line", 1...Int(Int32.max))
             guard startLine == nil || (position == 0 && args["ids"] == nil) else { throw invalid }
             let maxChars = try optionalInteger("max_chars", 400...DreamV4Index.maxEvidenceWindowChars)
             let numbered = try flag("numbered") ?? false
@@ -545,26 +546,24 @@ enum DreamDeltaReader {
             else { throw invalid }
             var items = [Object](), missing = [String]()
             // Apply max-min fair budget allocation for multi-ID batches exceeding 32K chars
-            // (never shrinking single-ID reads or MaterialDream.source excerpts).
+            // Imported originals participate in the same budget as every other event.
             var fairCaps = [String: Int]()
             if !context && args["ids"] != nil && ids.count > 1 {
-                var nonMatIDs = [String]()
-                var nonMatDesired = [Int]()
+                var pageIDs = [String]()
+                var requested = [Int]()
                 for id in ids where valid(id) {
                     let (condition, value) = reference(id)
-                    try run("SELECT source, body FROM event WHERE \(condition)", [value]) { s in
-                        let src = string(s, 0)
-                        guard src != MaterialDream.source else { return }
-                        let bodyLen = string(s, 1).count
+                    try run("SELECT body FROM event WHERE \(condition)", [value]) { s in
+                        let bodyLen = string(s, 0).count
                         let desired = min(bodyLen, maxChars ?? DreamV4Index.defaultEvidenceWindowChars)
-                        nonMatIDs.append(id)
-                        nonMatDesired.append(desired)
+                        pageIDs.append(id)
+                        requested.append(desired)
                     }
                 }
                 let batchCap = 32_000
-                if nonMatDesired.reduce(0, +) > batchCap {
-                    let allocated = DreamV4Index.fairBudgetAllocate(lengths: nonMatDesired, totalCap: batchCap)
-                    for (id, cap) in zip(nonMatIDs, allocated) {
+                if requested.reduce(0, +) > batchCap {
+                    let allocated = DreamV4Index.fairBudgetAllocate(lengths: requested, totalCap: batchCap)
+                    for (id, cap) in zip(pageIDs, allocated) {
                         fairCaps[id] = max(400, cap)
                     }
                 }
@@ -572,7 +571,7 @@ enum DreamDeltaReader {
             for id in ids {
                 guard valid(id) else { throw invalid }
                 let (condition, value) = reference(id)
-                let itemMaxChars = fairCaps[id] ?? maxChars
+                let itemMaxChars = context ? min(maxChars ?? DreamV4Index.defaultEvidenceWindowChars, 32_000 / (2 * radius + 1)) : fairCaps[id] ?? maxChars
                 var anchor: Object?
                 var n = 0, group = 0
                 try run("SELECT \(columns) FROM event WHERE \(condition)", [value]) { s in
@@ -585,12 +584,12 @@ enum DreamDeltaReader {
                 let filter = scope == "topic" ? "topic=? AND " : ""
                 let params = (scope == "topic" ? [String(group)] : []) + [String(n), String(radius)]
                 try run("SELECT \(columns) FROM event WHERE \(filter)n<? ORDER BY n DESC LIMIT ?", params) {
-                    items.append(try event($0, maxChars: maxChars, numbered: numbered))
+                    items.append(try event($0, maxChars: itemMaxChars, numbered: numbered))
                 }
                 items.reverse()
                 items.append(anchor)
                 try run("SELECT \(columns) FROM event WHERE \(filter)n>? ORDER BY n LIMIT ?", params) {
-                    items.append(try event($0, maxChars: maxChars, numbered: numbered))
+                    items.append(try event($0, maxChars: itemMaxChars, numbered: numbered))
                 }
             }
             var reply: Object = ["items": items, "unavailable": missing]
@@ -744,7 +743,7 @@ enum DreamDeltaReader {
         func timeline(summary: Bool) throws -> Object {
             let offset = try integer("offset", 0, 0...Int(Int32.max))
             let limit = min(48, try integer("limit", 12, 1...Int.max))
-            let position = try integer("text_offset", 0, 0...1_000_000)
+            let position = try integer("text_offset", 0, 0...Int(Int32.max))
             let sample = try flag("sample") ?? false
             guard position == 0 || (args["id"] != nil && offset == 0),
                 !sample || (position == 0 && offset == 0),
@@ -901,12 +900,38 @@ enum DreamDeltaReader {
                 }
                 return ["items": items, "matches": matches.count, "sampled": true]
             } else if !activeQueries.isEmpty && order == nil && position == 0 && args["id"] == nil {
+                // For an approved materials pass, rank complete text in
+                // overlapping passages. Never cut a candidate list by date.
+                var imported = false
+                try run("SELECT 1 FROM event WHERE source=? LIMIT 1", [MaterialDream.source]) { _ in imported = true }
+                if imported {
+                    var eligible = Set<String>()
+                    let whereClause = baseTerms.isEmpty ? "" : " WHERE " + baseTerms.joined(separator: " AND ")
+                    try run("SELECT ref FROM event" + whereClause, baseValues) { eligible.insert(string($0, 0)) }
+                    let ranked = try MaterialSegments.rank(activeQueries, db: db, eligible: eligible, count: offset + limit + 1)
+                    // Without indexed terms (e.g. punctuation or a lone
+                    // ideograph) retain literal substring lookup below.
+                    if !ranked.isEmpty || activeQueries.contains(where: MaterialSegments.hasIdentifier) {
+                        for match in ranked.dropFirst(offset).prefix(limit) {
+                            try run("SELECT \(columns) FROM event WHERE ref=?", [match.ref]) { s in
+                                var item = try event(s, offset: match.windowStart, maxChars: MaterialSegments.Hit.windowSize)
+                                item["match_offset"] = match.start
+                                item["match_line"] = item["start_line"]
+                                items.append(item)
+                            }
+                        }
+                        var reply: Object = ["items": items]
+                        if ranked.count > offset + limit { reply["next_offset"] = offset + limit }
+                        return reply
+                    }
+                }
                 // Relevance-ranked, duplicate-collapsed, compact matched-line search!
                 var bm25ByRef = [String: Double]()
+                let scoped = baseTerms.isEmpty ? "" : " AND ref IN (SELECT ref FROM event WHERE " + baseTerms.joined(separator: " AND ") + ")"
                 let ftsParts = activeQueries.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
                 if !ftsParts.isEmpty {
                     let ftsExpr = ftsParts.map { "(\($0))" }.joined(separator: " OR ")
-                    try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? ORDER BY bm25(event_fts) LIMIT 160", [ftsExpr]) { s in
+                    try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? \(scoped) ORDER BY bm25(event_fts) LIMIT 160", [ftsExpr] + baseValues) { s in
                         let r = string(s, 0)
                         let sc = max(0.01, -sqlite3_column_double(s, 1)) + 4.0 // strict AND tier bonus
                         bm25ByRef[r] = max(bm25ByRef[r] ?? 0, sc)
@@ -917,7 +942,7 @@ enum DreamDeltaReader {
                     let relaxedParts = activeQueries.map(DreamV4Index.ftsQueryRelaxed).filter { !$0.isEmpty }
                     if !relaxedParts.isEmpty {
                         let relaxedExpr = relaxedParts.map { "(\($0))" }.joined(separator: " OR ")
-                        try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? ORDER BY bm25(event_fts) LIMIT 120", [relaxedExpr]) { s in
+                        try? run("SELECT ref, bm25(event_fts) FROM event_fts WHERE event_fts MATCH ? \(scoped) ORDER BY bm25(event_fts) LIMIT 120", [relaxedExpr] + baseValues) { s in
                             let r = string(s, 0)
                             let sc = max(0.01, -sqlite3_column_double(s, 1))
                             bm25ByRef[r] = max(bm25ByRef[r] ?? 0, sc)
@@ -946,8 +971,7 @@ enum DreamDeltaReader {
                     let snipMax = body.count <= 1600 ? max(400, body.count) : 1200
                     let matched: DreamV4Index.MatchedSnippet
                     if let tailHit {
-                        let startLn = max(1, tailHit.line - 3)
-                        let sl = DreamV4Index.readWindow(text: body, offset: 0, startLine: startLn, maxChars: 1200, includeTableHints: true)
+                        let sl = DreamV4Index.readWindow(text: body, offset: max(0, tailHit.offset - 300), maxChars: 1200, includeTableHints: true)
                         matched = DreamV4Index.MatchedSnippet(slice: sl, matchLine: tailHit.line, matchOffset: tailHit.offset, matchScore: tailHit.score + 4.0)
                     } else {
                         matched = DreamV4Index.matchedSnippet(text: body, queries: activeQueries, maxChars: snipMax)

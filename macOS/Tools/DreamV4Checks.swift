@@ -1109,6 +1109,7 @@ import SQLite3
         revHistory.recordCoverage(ref: revokedRef, spans: [[0, 1200]])
         revHistory.mutationVersion = 1
 
+        try revHistory.save(revApp.home)
         let normCache = DreamNormalizationCache()
         _ = normCache.normalized("confidential secret payload", forKey: revokedRef)
         _ = normCache.linkTerms("confidential secret payload", forKey: revokedRef)
@@ -1132,13 +1133,9 @@ import SQLite3
         try expect((revHistory.mutationVersion ?? 0) > 1, "Gate E: mutationVersion bumped on revocation")
 
         // Verify derived record was physically scrubbed (body, originNotes, quotes, trails) while unrelated stayed intact
-        guard let scrubbedDerived = revMemory.allRecords.first(where: { $0.id == derived.id }),
+        guard !revMemory.allRecords.contains(where: { $0.id == derived.id }),
               let intactUnrelated = revMemory.allRecords.first(where: { $0.id == unrelated.id })
-        else {
-            throw Failure(check: "Gate E: expected records after revocation")
-        }
-        try expect(scrubbedDerived.body.isEmpty && (scrubbedDerived.originNotes?.isEmpty ?? true),
-                   "Gate E: revoked derived record body and originNotes physically scrubbed")
+        else { throw Failure(check: "Gate E: remove whole derived records, including titles") }
         try expect(intactUnrelated.body == "保留完好的独立记录内容" && intactUnrelated.evidenceTrail == [unrelatedRef],
                    "Gate E: unrelated record left completely intact")
         for rec in revMemory.allRecords {

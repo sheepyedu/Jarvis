@@ -242,7 +242,7 @@ extension DreamingEngine {
                 material.append(date + " " + String(report.body.prefix(4500)))
             } else {
                 let next = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-                let blockedRefs = (history.heldRefs ?? []).union(history.suspendedRefs ?? [])
+                let blockedRefs = history.blockedRefs
                 let slices = history.entries.filter {
                     $0.end > day && $0.end <= min(next, end) && $0.start >= week.monday && $0.replay == replay
                         && [.daily,.increment,.late,.review].contains($0.stage)
@@ -320,7 +320,7 @@ extension DreamingEngine {
         // Persist structured weekly digest into DreamHistory (non-fatal if history save is busy).
         let liveRecords: [MemoryRecord] = {
             if let records { return records }
-            if let storeRecords = app.assistantLibrary?.records { return storeRecords }
+            if let storeRecords = app.assistantLibrary?.modelRecords { return storeRecords }
             let file = app.home.deletingLastPathComponent().appendingPathComponent("memory/library-v1.json")
             guard let data = try? Data(contentsOf: file),
                   let loaded = try? JSONDecoder().decode([MemoryRecord].self, from: data)

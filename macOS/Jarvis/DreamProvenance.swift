@@ -1,6 +1,16 @@
 import Foundation
 
 extension MemoryRecord {
+    var sourceReferences: Set<String> {
+        var refs = Set(evidenceIDs)
+        refs.formUnion((exposedSources ?? []).compactMap(DreamHistory.bare))
+        refs.formUnion((evidenceQuotes ?? []).compactMap(\.ref).compactMap(DreamHistory.bare))
+        refs.formUnion((derivedFrom ?? []).compactMap(DreamHistory.bare))
+        refs.formUnion(privateReminder?.dreamRefs ?? [])
+        refs.formUnion(source.matches(of: #/\b[0-9a-f]{24}\b/#).map { String($0.0) })
+        return refs
+    }
+
     /// Individual, stable source locators. Keep the short primary label readable even
     /// after hundreds of updates. Never trim a locator halfway through an identifier.
     mutating func retainCitations(from previous: MemoryRecord? = nil, recovery: [MemoryRecord] = []) {

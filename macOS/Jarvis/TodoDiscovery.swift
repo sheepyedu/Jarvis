@@ -303,7 +303,7 @@ extension JarvisStore {
                 } : []
             let tasks =
                 policy.sources.contains("tasks")
-                ? memory.records.filter { $0.category == .tasks && !$0.isPrivate } : []
+                ? memory.modelRecords.filter { $0.category == .tasks && !$0.isPrivate } : []
             let finished =
                 policy.sources.contains("done")
                 ? app.desk.todos.compactMap { todo -> TodoFact? in
@@ -358,7 +358,7 @@ extension JarvisStore {
                         guard chats.allSatisfy({ ids.contains($0.id) }) else { return false }
                     }
                     if needed.contains("tasks") {
-                        let shared = memory.records.filter { $0.category == .tasks && !$0.isPrivate }
+                        let shared = memory.modelRecords.filter { $0.category == .tasks && !$0.isPrivate }
                         guard tasks == shared else { return false }
                     }
                     let enabled = Set(ConnectorHub.shared.items.filter { $0.enabled && !$0.issue }.map(\.id))

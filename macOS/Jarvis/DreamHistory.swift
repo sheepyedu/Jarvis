@@ -189,6 +189,25 @@ struct DreamHistory: Codable {
     var coveredSpans: [String: [[Int]]]? = nil
     /// Surviving co-exposed source refs queued for collateral repair after source revocation (V4.0 repair_queue).
     var repairQueue: [String]? = nil
+    // Only opaque version-bound references survive revocation. A provider
+    // refusal (heldRefs) is neither a tombstone nor permission to retry.
+    var revokedRefs: Set<String>? = nil
+    var materialLengths: [String: Int]? = nil
+
+    static func bare(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.wholeMatch(of: #/(?:[a-z0-9-]+#)?[0-9a-f]{24}/#) != nil else { return nil }
+        return String(value.suffix(24))
+    }
+
+    var blockedRefs: Set<String> {
+        (heldRefs ?? []).union(suspendedRefs ?? []).union(revokedRefs ?? []).union(repairQueue ?? [])
+    }
+
+    func blocksRead(_ ref: String) -> Bool {
+        revokedRefs?.contains(ref) == true || heldRefs?.contains(ref) == true ||
+            isSuspended(ref) || repairQueue?.contains(ref) == true
+    }
     /// Temporarily suspended source refs (reversible hide, V4.0 suspend_source).
     var suspendedRefs: Set<String>? = nil
     /// Daily digests ("今日综述") keyed by local "yyyy-MM-dd".
@@ -209,7 +228,7 @@ struct DreamHistory: Codable {
         case nextDaily, pendingDays, pendingRecordings, pendingWeeks, heldRefs
         case feedback, lastError, retry, pendingCount, indexedCount
         case coveredSpans, repairQueue, suspendedRefs, dailyDigests, weeklyDigests
-        case sectorOverviews, mutationVersion
+        case sectorOverviews, mutationVersion, revokedRefs, materialLengths
     }
 
     static func mergeIntervals(_ spans: [[Int]]) -> [[Int]] {
@@ -285,7 +304,7 @@ struct DreamHistory: Codable {
         var existing = Set(queue)
         var changed = false
         for raw in refs {
-            let ref = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let ref = Self.bare(raw) ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !ref.isEmpty, existing.insert(ref).inserted else { continue }
             queue.append(ref)
             changed = true
@@ -296,7 +315,7 @@ struct DreamHistory: Codable {
     }
 
     mutating func clearRepair(_ refs: Set<String>) {
-        let normalized = Set(refs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        let normalized = Set(refs.map { Self.bare($0) ?? $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
         guard !normalized.isEmpty, var queue = repairQueue else { return }
         queue.removeAll { normalized.contains($0) }
         repairQueue = queue
@@ -362,6 +381,10 @@ struct DreamHistory: Codable {
     }
     func save(_ home: URL) throws {
         guard !DreamTransaction.hasPending(home: home) else { throw DreamTransaction.Failure.pending }
+        // A suspended task must never overwrite a newer local revocation.
+        let saved = try Self.read(home)
+        guard (saved.mutationVersion ?? 0) <= (mutationVersion ?? 0),
+              (saved.revokedRefs ?? []).isSubset(of: revokedRefs ?? []) else { throw DreamTransaction.Failure.conflict }
         let url = Self.file(home)
         let dir = url.deletingLastPathComponent()
         let fm = FileManager.default
@@ -439,7 +462,9 @@ extension DreamHistory {
         pendingCount = try c.decodeIfPresent(Int.self, forKey: .pendingCount)
         indexedCount = try c.decodeIfPresent(Int.self, forKey: .indexedCount)
         coveredSpans = try c.decodeIfPresent([String: [[Int]]].self, forKey: .coveredSpans)
-        repairQueue = try c.decodeIfPresent([String].self, forKey: .repairQueue)
+        repairQueue = try c.decodeIfPresent([String].self, forKey: .repairQueue)?.map { Self.bare($0) ?? $0 }
+        revokedRefs = try c.decodeIfPresent(Set<String>.self, forKey: .revokedRefs)
+        materialLengths = try c.decodeIfPresent([String: Int].self, forKey: .materialLengths)
         suspendedRefs = try c.decodeIfPresent(Set<String>.self, forKey: .suspendedRefs)
         dailyDigests = try c.decodeIfPresent([String: DailyMemoryDigest].self, forKey: .dailyDigests)
         weeklyDigests = try c.decodeIfPresent([String: WeeklyMemoryDigest].self, forKey: .weeklyDigests)

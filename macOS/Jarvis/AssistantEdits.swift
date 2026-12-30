@@ -382,7 +382,8 @@ enum AssistantEdits {
             }
         }
         if name.hasPrefix("memory_") {
-            return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording)
+            let refs: Set<String> = dreaming ? [] : app.desk.chats.first { $0.id == app.pending }?.materialRefs ?? []
+            return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording, refs)
         }
         return try editTodo(create, id, args, app, dreaming, dreaming ? eventTime : nil)
     }
@@ -611,7 +612,7 @@ enum AssistantEdits {
     }
 
     private static func editMemory(
-        _ create: Bool, _ id: UUID?, _ args: Object, _ store: MemoryStore, _ dreaming: Bool, _ at: Date?, _ recording: Bool
+        _ create: Bool, _ id: UUID?, _ args: Object, _ store: MemoryStore, _ dreaming: Bool, _ at: Date?, _ recording: Bool, _ materials: Set<String>
     ) throws -> Object {
         guard !store.error else { throw Failure.storage }
         guard store.matchesSavedLibrary() else { throw Failure.stale }
@@ -629,6 +630,9 @@ enum AssistantEdits {
             }
         }
         var item = try memoryDraft(old, id, args, dreaming: dreaming)
+        if !materials.isEmpty {
+            item.exposedSources = materials.union(item.exposedSources ?? []).sorted()
+        }
         if dreaming, let at, args["source"] != nil {
             item.lastActivity = max(old?.activityDate ?? .distantPast, at)
         }
@@ -756,6 +760,14 @@ enum AssistantEdits {
             if dreaming && old.dreamManaged != true { throw Failure.protected }
         }
         var item = try todoDraft(old, id, args, eventTime: eventTime)
+        if !dreaming, let refs = app.desk.chats.first(where: { $0.id == app.pending })?.materialRefs {
+            var proofs = item.proofs ?? []
+            for ref in refs where !proofs.contains(where: { $0.id == ref }) {
+                proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: Date(),
+                                        summary: "materials#" + ref, excerpt: "", mine: nil))
+            }
+            item.proofs = proofs
+        }
         if let old, old.finished == nil, item.finished != nil {
             item.finished = nil
             let source = (args["source"] as? String) ?? ""

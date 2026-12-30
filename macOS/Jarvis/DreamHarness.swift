@@ -69,12 +69,21 @@ enum DreamHarness {
     static func json<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try data(value), as: UTF8.self)
     }
-    private static func folder(_ id: UUID) -> URL {
+    // Foundation can ignore an explicitly isolated TMPDIR on macOS. Use
+    // the same absolute base in the desktop and its stdio child.
+    static var scratch: URL {
+        if let path = ProcessInfo.processInfo.environment["TMPDIR"], path.hasPrefix("/") {
+            return URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+        }
+        return FileManager.default.temporaryDirectory
+    }
+
+    static func folder(_ id: UUID) -> URL {
         #if JARVIS_SANDBOX
         SandboxRuntime.scratchDirectory.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
         #else
-        FileManager.default.temporaryDirectory.appendingPathComponent(
+        scratch.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
         #endif
     }
@@ -239,7 +248,6 @@ enum DreamHarness {
             priorCoverage: contract?.priorCoverage ?? [:],
             existingSectors: contract?.existingSectors ?? [])
         var waveCovered: [String: [[Int]]] = contract?.priorCoverage ?? [:]
-        let repairSet = Set(contract?.repairQueue ?? [])
         let stagedURL = path.appendingPathComponent(stagedName)
         if delta, let contract {
             exposed = [:]
@@ -437,7 +445,6 @@ enum DreamHarness {
                                    effectiveArgs["ids"] == nil,
                                    let targetID = effectiveArgs["id"] as? String,
                                    let meta = DreamDeltaReader.lookupMeta(file: file, id: targetID),
-                                   !repairSet.contains(meta.ref),
                                    let prior = waveCovered[meta.ref], !prior.isEmpty,
                                    let gap = DreamHistory.firstUncoveredOffset(spans: prior, totalLength: meta.totalChars),
                                    gap > 0 {
@@ -731,8 +738,10 @@ enum DreamHarness {
         let id = UUID()
         let fm = FileManager.default
         let dir = folder(id)
+        try Task.checkCancellation()
+        let marker = try MaterialScratch.remember(id, kind: .harness, home: deltaIndex?.materialHome)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: dir) }
+        defer { MaterialScratch.remove(dir, marker: marker) }
         var progress: DeltaProgress?
         defer {
             if let progress, let carryFile, let snapshot = progress.read() {
@@ -804,6 +813,7 @@ enum DreamHarness {
             if let activity=discovery?.activity {await activity.begin(dir.appendingPathComponent("audit.json"),attempt:contract?.attempt ?? 1,prior:carry?.audit)}
             // Delta deadlines are advisory. Explicit cancellation still stops the child.
             let timeout: Double? = delta ? nil : (discovery == nil ? 780 : 2400)
+            try Task.checkCancellation()
             payload = try await withTaskCancellationHandler(operation:{try await WorkBridge.invoke("codex", args, at: dir, input: prompt + "\n",
                 timeout:timeout,assistantProvider:true,compactToolLog:delta || discovery != nil)},onCancel:{watcher?.cancel()})
         } catch WorkIssue.contentRestricted { throw WorkIssue.contentRestricted } catch WorkIssue.authorization {

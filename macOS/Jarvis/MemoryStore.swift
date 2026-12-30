@@ -321,6 +321,15 @@ final class MemoryStore: ObservableObject {
     @Published private(set) var memoryIndex = FrozenMemoryIndex([])
     @Published private(set) var assets: MemoryAssetsSnapshot = MemoryAssetsSnapshot()
     var records: [MemoryRecord] { memoryIndex.active }
+
+    /// Keep visible, independently supported material cards out of all
+    /// automatic context while a collateral recheck is awaiting consent.
+    var modelRecords: [MemoryRecord] {
+        let home = file.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("desktop")
+        guard !DreamTransaction.hasPending(home: home), let history = try? DreamHistory.read(home) else { return [] }
+        let blocked = history.blockedRefs
+        return blocked.isEmpty ? records : records.filter { $0.sourceReferences.isDisjoint(with: blocked) }
+    }
     var allRecords: [MemoryRecord] { memoryIndex.allRecords }
     var projectCategories: [ProjectCategory] { ProjectCategory.normalized(assets.projectCategories) }
     var pendingChanges: [PendingMemoryChange] { assets.pendingChanges }
@@ -380,6 +389,19 @@ final class MemoryStore: ObservableObject {
         memoryIndex = FrozenMemoryIndex(entries)
     }
 
+    func adoptAssets(_ value: MemoryAssetsSnapshot) { assets = value }
+
+    func revokeAssets(ids: Set<UUID>, refs: Set<String>, purgeReports: Bool) throws {
+        guard canWriteAssets else { throw DreamTransaction.Failure.damaged }
+        assets.pendingChanges.removeAll { change in
+            change.actionKind == .repairNeeded || change.recordID.map(ids.contains) == true ||
+                change.sourceRef.map { refs.contains(String($0.suffix(24))) } == true
+        }
+        for id in ids { assets.usage.viewCountsByRecord[id.uuidString] = nil }
+        if purgeReports { assets.customSectors = [:] }
+        guard persistAssets() else { throw DreamTransaction.Failure.storage }
+    }
+
     func commitConsolidation(_ rows: [MemoryRecord]) -> Bool {
         let ids = Set(rows.map(\.id))
         guard rows.allSatisfy({ !$0.links.contains($0.id) && Set($0.links).isSubset(of: ids) }) else { return false }
@@ -396,6 +418,12 @@ final class MemoryStore: ObservableObject {
             return false
         }
         do {
+            // A still-open editor or an old graph undo may hold a complete
+            // pre-revocation record even after the live library was exchanged.
+            if let revoked = try DreamHistory.read(desktop).revokedRefs, !revoked.isEmpty,
+               entries.contains(where: { !$0.sourceReferences.isDisjoint(with: revoked) }) {
+                return false
+            }
             let dir = file.deletingLastPathComponent()
             let fm = FileManager.default
             try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

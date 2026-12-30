@@ -509,6 +509,55 @@ elif "read-only" in args:
     if "REJECTED_BY_PROVIDER" in prompt:
         emit("turn.failed", error={"message": "This content was flagged for possible cybersecurity risk."})
         sys.exit(1)
+    from pathlib import Path
+    import re
+    observe = Path(__file__).with_name("observe-materials")
+    if observe.exists():
+        with observe.open("a", encoding="utf-8") as stream:
+            print(prompt, file=stream)
+    if "V4_WIRE_" in prompt:
+        # The writer sees no question bank, file path, offsets or answers.
+        # Only expose data that arrives on the production MCP wire.
+        log = Path(__file__).with_name("material-wire.log")
+        def capture(text):
+            with log.open("a", encoding="utf-8") as f:
+                print(text, file=f)
+        capture(prompt)
+        ids = re.findall(r"^(e\d+) \| [0-9a-f]{24} \| .*? \| materials \|", prompt, re.M)
+        assert ids
+        proc = subprocess.Popen([setting("command","jarvis_dream")] + setting("args","jarvis_dream"),
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        def read(name, **kwargs):
+            packet = dict(id=1, jsonrpc="2.0", method="tools/call", params=dict(name=name, arguments=kwargs))
+            print(json.dumps(packet), file=proc.stdin, flush=True)
+            result = json.loads(proc.stdout.readline())["result"]
+            value = result["content"][0]["text"]
+            capture(value)
+            assert not result["isError"], value[:200]
+            return json.loads(value)
+        existing = read("memory_lookup", limit=24).get("items", []) if '["m1",' in prompt else []
+        edits = []
+        for key in ids:
+            page = read("evidence_get", id=key)["items"][0]
+            text = page["text"]
+            while "next_text_offset" in page and "V4_WIRE_PARTIAL" not in prompt:
+                page = read("evidence_get", id=key, text_offset=page["next_text_offset"])["items"][0]
+                text += page["text"]
+            for line in text.splitlines():
+                if line.startswith("FINAL ") and line.split(" ", 2)[1] not in str(existing):
+                    edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
+                        category="knowledge", title=line.split(" ", 2)[1], body=line[6:],
+                        epistemicKind="fact", evidenceQuotes=[dict(ref=key, source="materials",
+                            title=page["title"], quote=line)])))
+            if "V4_WIRE_FIRST_ONLY" in prompt:
+                break
+        done = read("dream_complete", summary="verified imports", edits=edits)
+        assert done["received"]
+        proc.stdin.close()
+        assert proc.wait(timeout=5) == 0
+        emit("item.completed", item=dict(type="mcp_tool_call",tool="dream_complete",status="completed"))
+        reply("verified")
+        sys.exit(0)
     if "JARVIS_FIRST_INDEX_V1" in prompt:
         assert "FIRST_OLD_SOURCE" not in prompt and "FIRST_NEW_SOURCE" not in prompt
         import re

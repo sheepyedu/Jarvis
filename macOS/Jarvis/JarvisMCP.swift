@@ -204,7 +204,7 @@ enum JarvisMCP {
         for key in ["offset", "limit", "text_offset"] {
             guard let raw = a[key] else { continue }
             guard let n = raw as? Int, CFGetTypeID(raw as CFTypeRef) != CFBooleanGetTypeID(),
-                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...1_000_000).contains(n))
+                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...Int(Int32.max)).contains(n))
             else { throw DreamInspector.Rejection("\(key): for a single id omit offset and use next_text_offset as text_offset.") }
             if key != "text_offset" { a[key] = nil }
         }

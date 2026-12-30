@@ -26,6 +26,7 @@ enum DreamPromptBudget {
     let todos: [String: JournalTodo]
     let initialSummaryIDs: Set<String>?
     let capturedPendingIDs: Set<UUID>
+    let materialScope: Set<String>
     var answer: ((String) async throws -> String)?
     var allowed: () -> Bool
     var guidance = ""
@@ -38,12 +39,13 @@ enum DreamPromptBudget {
     init(
         _ app: JarvisStore, _ library: MemoryStore, stage: DreamStage, start: Date, end requestedEnd: Date,
         replay: Bool, rows input: [DreamEvidence], history: DreamHistory, firstWindow: Bool = false, indexed:Bool=false,excluding:Set<UUID>=[],
-        answer: ((String) async throws -> String)? = nil, deltaIndex: DreamDeltaIndex? = nil,
+        materialScope: Set<String> = [], answer: ((String) async throws -> String)? = nil, deltaIndex: DreamDeltaIndex? = nil,
         allowed: @escaping () -> Bool
     ) {
         self.app = app
         self.library = library
         self.stage = stage
+        self.materialScope = materialScope
         self.deltaIndex = deltaIndex
         self.start = start
         // A 21:30 pass may be recovered at 22:00. Rebuild the original window before
@@ -83,9 +85,15 @@ enum DreamPromptBudget {
         let prior = Set(
             history.entries.filter { $0.stage == .initial && $0.start == start && $0.end == end }.flatMap(\.inserted))
         initialSummaryIDs = (firstWindow || stage == .initial) ? prior : nil
-        let available = library.allRecords.filter {
-            !excluding.contains($0.id) && (!initialOnly || prior.contains($0.id.uuidString))
-                && (!replay || $0.activityDate < end)
+        let blocked = history.blockedRefs
+        let available = library.allRecords.filter { record in
+            let sources = record.sourceReferences
+            let imported = sources.filter { history.materialLengths?[$0] != nil || history.seen[$0]?.source == MaterialDream.source }
+            if !materialScope.isEmpty {
+                guard !imported.isEmpty, imported.isSubset(of: materialScope) else { return false }
+            } else if !imported.isEmpty || !sources.isDisjoint(with: blocked) { return false }
+            return !excluding.contains(record.id) && (!initialOnly || prior.contains(record.id.uuidString))
+                && (!replay || record.activityDate < end)
         }
         // Keep existing in-window identifiers stable while making older facts searchable.
         let active = (firstWindow || stage == .initial) ?
@@ -95,11 +103,11 @@ enum DreamPromptBudget {
             TaskSync.visible(active,app.desk,at:end,finished:finished).filter { $0.privateTaskID != nil }
         }
         let items = (app.desk.todos + privateItems).filter {
-            !history.excludesTodo($0.id) && (!replay || $0.created < end) && (!initialOnly || $0.created >= start)
+            materialScope.isEmpty && !history.excludesTodo($0.id) && blocked.isDisjoint(with: $0.dreamRefs) && (!replay || $0.created < end) && (!initialOnly || $0.created >= start)
         }
         self.todos = Dictionary(uniqueKeysWithValues: items.enumerated().map { (indexed ? FirstBatchReceipt.todo($0.element.id):"t\($0.offset+1)", $0.element) })
         self.capturedPendingIDs = Set(
-            library.pendingChanges.filter { $0.actionKind != .repairNeeded }.map(\.id)
+            library.pendingChanges.filter { materialScope.isEmpty && $0.actionKind != .repairNeeded }.map(\.id)
         )
     }
     struct Draft {
@@ -483,12 +491,20 @@ enum DreamPromptBudget {
             var items = ["edits", "moments", "patches"].flatMap { response[$0] as? [Object] ?? [] }
             if let message = response["message"] as? Object { items.append(message) }
             for item in items {
-                for id in item["evidence"] as? [String] ?? [] {
+                let arguments = item["arguments"] as? Object ?? item
+                let quotes = arguments["evidenceQuotes"] as? [Object] ?? []
+                let raw = item["evidence"] as? [String] ?? []
+                let quoteIDs = quotes.compactMap { $0["ref"] as? String }
+                for id in raw + quoteIDs {
                     guard let row = index.row(id), answer != nil || fetched.contains(row.ref) else {
                         throw DreamCompletion.Problem.invalid_receipt
                     }
                     cited[id] = row
                     cited[row.ref] = row
+                }
+                if !materialScope.isEmpty, answer == nil {
+                    try verifyMaterialCitations(arguments, evidence: raw, index: index,
+                                                ranges: trace.audit?.exposedRanges ?? [:])
                 }
             }
             // Resolve optional evidence refs attached to V4 synthesis payloads (non-fatal if omitted).
@@ -519,15 +535,16 @@ enum DreamPromptBudget {
         try Task.checkCancellation()
         guard allowed(), app.homeAccess == .full else { throw MemoryTools.Issue.unavailable }
         if let answer { return try decode(try await answer(prompt + catalog), DreamTrace()) }
+        let coverage = history.coveredSpans?.filter { index.offsets[$0.key] != nil }
         let fineSectors = knownFineSectors()
-        let customCats = library.projectCategories.filter { !$0.isSystem }
+        let customCats = library.projectCategories.filter { materialScope.isEmpty && !$0.isSystem }
         return try await ticket.perform(
             prompt + catalog, corpus: inventory, bindings: versions.sorted(), through: end,
             deepReview: stage.consolidates || stage == .audit, stage: stage, discovery: nil,
             deltaMode: true, softDeadlineSeconds: history.softDeadlineSeconds, deltaRefs: readableDeltaRefs,
             verifiedCardVersions: verifiedCardVersions, deltaIndex: index,
-            priorCoverage: history.coveredSpans?.isEmpty == false ? history.coveredSpans : nil,
-            repairQueue: history.repairQueue?.isEmpty == false ? history.repairQueue : nil,
+            priorCoverage: coverage?.isEmpty == false ? coverage : nil,
+            repairQueue: materialScope.isEmpty ? nil : history.repairQueue?.filter(materialScope.contains),
             existingSectors: fineSectors.isEmpty ? nil : fineSectors,
             customCategories: customCats.isEmpty ? nil : library.projectCategories,
             allowed: { allowed() && app.homeAccess == .full }, validate: decode)
@@ -690,12 +707,10 @@ extension DreamPass {
     {
         var newlyCommitted = false
         var committedSectors = [IndustrySector]()
-        var processedRefs = Set(draft.entry.trace.audit?.readEvents ?? [])
-        processedRefs.formUnion(draft.entry.trace.audit?.batchExposedRefs ?? [])
-        if let ranges = draft.entry.trace.audit?.exposedRanges {
-            processedRefs.formUnion(ranges.keys)
-        }
-        processedRefs.formUnion(draft.index.values.map(\.ref))
+        guard allowed() else { throw MemoryTools.Issue.unavailable }
+        let ranges = draft.entry.trace.audit?.exposedRanges ?? [:]
+        let processedRefs = Set(ranges.keys).union(answer == nil ? [] : draft.index.values.map(\.ref))
+        var completedRepairs = Set<String>()
         let liveLibrary = self.library
         let expectedMutationVersion = history.mutationVersion ?? 0
         var mutationConflict = false
@@ -738,6 +753,24 @@ extension DreamPass {
                         }
                     }
                 }
+                if !materialScope.isEmpty {
+                    // A material preview can inform a task even when that task
+                    // cites another source. Persist exposure independently.
+                    let prior = Dictionary(uniqueKeysWithValues: app.desk.todos.map { ($0.id, $0) })
+                    var view = desk.desk
+                    for i in view.todos.indices where view.todos[i] != prior[view.todos[i].id] {
+                        var proofs = view.todos[i].proofs ?? []
+                        for ref in materialScope.sorted() where !proofs.contains(where: { $0.id == ref }) {
+                            proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: end,
+                                                    summary: "materials#" + ref, excerpt: "", mine: nil))
+                        }
+                        view.todos[i].proofs = proofs
+                    }
+                    if view.todos != desk.desk.todos { desk.desk = view }
+                    current.heldRefs?.subtract(materialScope)
+                    if current.materialLengths == nil { current.materialLengths = [:] }
+                    for row in page { current.materialLengths?[row.ref] = row.text.count }
+                }
                 if receipt.held != nil { current.hold(rows) }
                 let suppressed = page.filter(current.held)
                 let withheld = suppressed.count
@@ -755,7 +788,12 @@ extension DreamPass {
                               let offset = deltaIndex.offsets[item.ref] else { return nil }
                         return deltaIndex.rows[offset]
                     }
-                    current.log(receipt, rows: delivered + suppressed)
+                    // Listing a title or surfacing another document never
+                    // counts as reading this one. Keep unread files pending.
+                    let read = (delivered + suppressed).filter {
+                        $0.source != MaterialDream.source || (receipt.held == nil && processedRefs.contains($0.ref))
+                    }
+                    current.log(receipt, rows: read)
                 } else if let initialStamps,stage == .initial,discovery != nil {
                     current.log(receipt,rows:[])
                     if current.seen.isEmpty {current.seen=initialStamps}
@@ -779,8 +817,19 @@ extension DreamPass {
                         current.recordCoverage(ref: ref, spans: spans)
                     }
                 }
-                if !processedRefs.isEmpty {
-                    current.clearRepair(processedRefs)
+                if !materialScope.isEmpty, receipt.held == nil {
+                    for row in page where materialScope.contains(row.ref) && processedRefs.contains(row.ref) {
+                        if answer != nil && ranges[row.ref] == nil {
+                            // Inline test fixtures receive the complete short source.
+                            current.recordCoverage(ref: row.ref, spans: [[0, row.text.count]])
+                        }
+                        if ranges[row.ref]?.isEmpty == false,
+                           DreamHistory.firstUncoveredOffset(spans: current.coveredIntervals(for: row.ref),
+                                                            totalLength: row.text.count) == nil {
+                            completedRepairs.insert(row.ref)
+                        }
+                    }
+                    current.clearRepair(completedRepairs)
                 }
                 if stage == .initial {current.initialStart=min(current.initialStart ?? start,start)}
                 if (stage == .increment || (stage == .daily && deltaIndex != nil)) && finalWindow {
@@ -812,8 +861,8 @@ extension DreamPass {
                 if !capturedPendingIDs.isEmpty {
                     library.clearPendingChanges(ids: capturedPendingIDs)
                 }
-                if !processedRefs.isEmpty {
-                    library.clearRepairPendingChanges(refs: processedRefs)
+                if !completedRepairs.isEmpty {
+                    library.clearRepairPendingChanges(refs: completedRepairs)
                 }
                 library.recordOrganizeCompleted(at: Date())
             }
@@ -1148,6 +1197,9 @@ extension DreamPass {
             entry.messageID = note.id
         }
         let runExposedRefs: [String] = {
+            // The overview and discovery tools can surface previews for any
+            // selected file. Track those dependencies separately from citations.
+            if !materialScope.isEmpty { return materialScope.sorted() }
             if let batch = draft.entry.trace.audit?.batchExposedRefs, !batch.isEmpty { return batch }
             if let read = draft.entry.trace.audit?.readEvents, !read.isEmpty { return read }
             return Array(Set(draft.index.values.map(\.ref))).sorted()
@@ -1289,7 +1341,7 @@ extension DreamPass {
 private extension DreamPass {
     func buildOpeningNotes(for index: DreamDeltaIndex) -> String {
         var sections = [String]()
-        if let repair = history.repairQueue, !repair.isEmpty {
+        if !materialScope.isEmpty, let repair = history.repairQueue?.filter(materialScope.contains), !repair.isEmpty {
             let items = repair.prefix(16).map { ref -> String in
                 if let offset = index.offsets[ref] { return "e\(offset + 1)(\(ref))" }
                 return ref
@@ -1309,8 +1361,9 @@ private extension DreamPass {
                 sections.append("已覆盖区间（前序已读片段，无需重复拉取）：" + coveredLines.joined(separator: " "))
             }
         }
+        if !materialScope.isEmpty { return "\n" + sections.joined(separator: "\n") }
         let pending = library.pendingChanges.filter {
-            $0.actionKind == .repairNeeded || capturedPendingIDs.contains($0.id)
+            capturedPendingIDs.contains($0.id)
         }
         if !pending.isEmpty {
             let lines = pending.prefix(20).map { change -> String in
@@ -1330,7 +1383,7 @@ private extension DreamPass {
         }
         let categories = library.projectCategories
         let customCategories = categories.filter { !$0.isSystem }
-        let manualProjects = library.records.filter {
+        let manualProjects = records.values.filter {
             $0.category == .projects && $0.isProjectCategoryLocked
                 && $0.resolvedProjectCategoryID != ProjectCategory.unclassifiedID
         }
@@ -1363,6 +1416,7 @@ private extension DreamPass {
     }
 
     func knownFineSectors() -> [String] {
+        if !materialScope.isEmpty { return [] }
         var sectorSet = Set<String>()
         for name in history.sectorOverviews?.keys ?? [:].keys {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1372,7 +1426,7 @@ private extension DreamPass {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty && !DreamV4Guards.isBroadUmbrellaSector(trimmed) { sectorSet.insert(trimmed) }
         }
-        for row in library.allRecords {
+        for row in records.values {
             if let sec = row.resolvedSector, !DreamV4Guards.isBroadUmbrellaSector(sec) { sectorSet.insert(sec) }
         }
         return sectorSet.sorted()
@@ -1419,12 +1473,13 @@ private extension DreamPass {
                 guard let quoteText = (q["quote"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !quoteText.isEmpty else { continue }
                 let rawRef = (q["ref"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let matched = rawRef.flatMap { index[$0] } ?? fallbackEvidence.first
+                let matched = rawRef == nil ? fallbackEvidence.first : rawRef.flatMap { index[$0] }
+                guard matched != nil else { continue }
                 let resolvedRef = matched?.ref ?? (rawRef?.isEmpty == false ? rawRef : nil)
                 let rawSource = (q["source"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let source = (rawSource?.isEmpty == false ? rawSource! : nil) ?? matched?.source ?? "Dreaming"
+                let source = matched?.source == MaterialDream.source ? MaterialDream.source : ((rawSource?.isEmpty == false ? rawSource! : nil) ?? matched?.source ?? "Dreaming")
                 let rawTitle = (q["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let title = (rawTitle?.isEmpty == false ? rawTitle! : nil) ?? matched?.title ?? source
+                let title = source == MaterialDream.source ? (matched?.title ?? source) : ((rawTitle?.isEmpty == false ? rawTitle! : nil) ?? matched?.title ?? source)
                 var entry: Object = [
                     "source": String(source.prefix(80)),
                     "title": String(title.prefix(160)),

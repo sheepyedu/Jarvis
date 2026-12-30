@@ -17,6 +17,7 @@ import SQLite3
     static func main() async {
         DreamHarness.runIfRequested()
         do {
+            if CommandLine.arguments.dropFirst().first == "--frozen" { try FrozenReadback.run(); return }
             let fm = FileManager.default
             let root = fm.temporaryDirectory.appendingPathComponent("Dream2Checks-" + UUID().uuidString)
             try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -29,6 +30,9 @@ import SQLite3
             try deltaTools()
             try await materialFormats(root)
             try await materialDelivery(root)
+            try await materialLifecycle(root)
+            try await materialBoundaries(root)
+            try await materialChallenges(root)
             try coverage()
             try inspection()
             try await edits(root)
@@ -271,14 +275,18 @@ import SQLite3
         let head = String(repeating: "甲", count: 800)
         let tail = String(repeating: "乙", count: 799) + "🚀"
         try expect(MaterialDream.excerpt(head + tail) == head + tail, "1600 Unicode characters")
-        let expected = head + " [中间省略] " + tail + " [节选]"
-        try expect(MaterialDream.excerpt(head + "中" + tail) == expected, "1601 characters omit only middle")
+        let expected = head + "中间内容" + tail
+        try expect(MaterialDream.excerpt(head + "中" + tail) == head + "中" + tail, "1601 characters retain middle")
         for ext in ["txt", "md", "markdown", "csv", "tsv", "json"] {
             let url = root.appendingPathComponent("report." + ext)
             try Data((head + "中间内容" + tail).utf8).write(to: url)
             _ = try await store.upload(url)
             try FileManager.default.removeItem(at: url)
         }
+        let html = "<html><body><p>Only visible</p><script>HiddenActive()</script><p>正文</p></body></html>"
+        let extracted = try MaterialDocument.read(Data(html.utf8), ext: "html")
+        try expect(extracted.contains("Only visible") && extracted.contains("正文") && !extracted.contains("HiddenActive"),
+                   "HTML text without embedded script")
         let doc = NSAttributedString(string: "Project Orion")
         let docx = try doc.data(from: NSRange(location: 0, length: doc.length),
                                 documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
@@ -303,10 +311,10 @@ import SQLite3
             try await save(data as Data, "pdf", blank ? "Blank" : "Minutes")
         }
         let rows = try await MaterialDream.pending(in: store, before: .distantFuture, history: DreamHistory())
-        try expect(rows.count == 8 && rows.filter { $0.text == expected }.count == 5,
+        try expect(rows.count == 9 && rows.filter { $0.text == expected }.count == 6,
                    "only eligible formats with text enter Dreaming: \(rows.map(\.title))")
-        try expect(rows.contains { $0.text == "Project Orion" } && rows.contains { $0.text == "Approved" }
-            && rows.contains { $0.text == "Meeting notes" }, "Feishu DOCX, Markdown and PDF")
+        try expect(rows.contains { $0.text.contains("Project Orion") } && rows.contains { $0.text == "Approved" }
+            && rows.contains { $0.text.contains("[Page 1]\nMeeting notes") }, "Feishu DOCX, Markdown and PDF")
         let row = rows.first { $0.title == "report.txt" }!
         let index = try DreamDeltaIndex.build(rows: [row], deltas: [
             .init(ref: row.ref, source: row.source, occurred: row.date, discovered: row.date,
@@ -331,8 +339,10 @@ import SQLite3
             return try await store.upload(url).record
         }
         let original = try await upload("Proposal")
-        let ref = DreamInputs.reference("materials", original.id.uuidString)
         let current = try await upload("Orion ships in May")
+        let ref = MaterialDream.reference(current)
+        app.account = WorkAccount(signedIn: true)
+        try expect(MaterialDream.reference(original) != ref, "different references for different revisions")
         let day = Calendar.current.startOfDay(for: current.updatedAt.addingTimeInterval(10 * 86400))
         var clock = day.addingTimeInterval(10 * 3600)
         var history = DreamHistory()
@@ -356,34 +366,37 @@ import SQLite3
                 return #"{"summary":"No new card","edits":[]}"#
             })
         let runtime = DreamRuntime(engine: engine)
-        // A temporarily missing copy remains eligible even after the cursor advances.
+        func study(_ record: MaterialRecord) async throws {
+            let approval = MaterialApproval([record], history: try DreamHistory.read(app.home), app: app)
+            try await runtime.study(approval, app: app, library: library)
+        }
+        // Scheduled, ordinary manual and restarted passes are never study consent.
+        try await runtime.advance(to: clock, app: app, library: library)
+        try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "no automatic material upload")
         let moved = base.appendingPathComponent("moved")
         try FileManager.default.moveItem(at: current.fileURL, to: moved)
-        try await runtime.advance(to: clock, app: app, library: library)
-        try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "unreadable copy not committed")
+        do { try await study(current); throw Failure(check: "missing copy accepted") }
+        catch MaterialDocument.Problem.noText {}
         try expect(MaterialProcessing.status(current, runtime: runtime) == .unreadable, "unreadable version")
         try FileManager.default.moveItem(at: moved, to: current.fileURL)
-        // Default scheduled windows end at even hours. Simulate a failed window, then retry at 14:00.
         clock = day.addingTimeInterval(12 * 3600)
         do {
-            try await runtime.advance(to: clock, app: app, library: library)
+            try await study(current)
             throw Failure(check: "expected the model failure to propagate")
         } catch let failure as Failure where failure.check == "mock model unavailable" {}
         try expect(MaterialProcessing.status(current, runtime: runtime) == .failed && runtime.history.seen[ref] == nil,
                    "model failure is visible without consuming the document")
         simulateFailure = false
         clock = day.addingTimeInterval(14 * 3600)
-        try await runtime.advance(to: clock, app: app, library: library)
+        try await study(current)
         let saved = try DreamHistory.read(app.home)
         try expect(MaterialProcessing.status(current, runtime: runtime) == .done && runtime.failedMaterials[ref] == nil,
                    "processed version clears transient failure")
         let cards = MemoryStore(folder: memory).records
-        try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt && saved.lastScanEndPending == 0,
-                   "missed material delivered once after long offline interval")
+        try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt, "confirmed after long offline period")
         try expect(cards.count == 1 && cards.first?.body == "Orion ships in May" && cards.first?.source.contains(ref) == true,
                    "persisted card and citation")
         let cited = try await TimelineEvent.evidence(ref, history: saved, app: app)
-        // Recreate a crash after installation and before the manifest end sync.
         let interrupted = try DreamManifest.sync(home: app.home, at: clock, rows: [cited], seen: [:])
         try expect(interrupted.pending == 1, "interrupted manifest")
         try expect(cited.text == "Orion ships in May", "local citation shows current copy")
@@ -392,23 +405,23 @@ import SQLite3
         try await DreamRuntime(engine: engine).advance(to: clock, app: app, library: library)
         try expect(calls == 1 && (try DreamManifest.totals(home: app.home)).pending == 0,
                    "repair stale counter without repeating a committed upload")
-        _ = try await upload("Under review")
+        let updated = try await upload("Under review")
         replaceInFlight = true
         clock = day.addingTimeInterval(18 * 3600)
         do {
-            try await runtime.advance(to: clock, app: app, library: library)
+            try await study(updated)
             throw Failure(check: "stale draft committed")
         } catch is CancellationError {}
         try expect(try DreamHistory.read(app.home).seen[ref]?.at == current.updatedAt, "stale draft discarded")
+        let stale = try await DreamingEngine.evidence(["ref": ref], app: app)
+        try expect((stale["items"] as? [Object])?.isEmpty == true, "no stale alias to replacement revision")
         replaceInFlight = false
         clock = day.addingTimeInterval(22 * 3600)
         try await runtime.advance(to: clock, app: app, library: library)
         let final = try DreamHistory.read(app.home)
-        try expect(calls == 3 && final.seen[ref]?.revision == 1 && final.has(.daily, day: day),
-                   "evening coalesces replacement and records zero-card result")
         let pending = try await MaterialDream.pending(in: store, before: clock, history: final)
-        try expect(pending.isEmpty && library.records.count == 1, "nothing pending after no-op")
-        print("PASS material-only scheduled memory, replacement during pass, offline retry, dedup and evening merge")
+        try expect(calls == 2 && pending.count == 1 && library.records.count == 1, "evening cannot re-use approval")
+        print("PASS explicit material study, revision isolation, offline retry, dedup and evening no-send")
     }
 
     static func deltaTools() throws {

@@ -225,7 +225,7 @@ struct DreamInspector {
         for (ref, spans) in priorCoverage where !spans.isEmpty {
             let merged = DreamHistory.mergeIntervals(spans)
             if !merged.isEmpty {
-                exposedRanges[ref] = merged
+                // A previous wave guides pagination but cannot prove a read in this one.
                 if let first = merged.first, first[0] == 0 {
                     offsets[ref] = max(offsets[ref] ?? 0, first[1])
                 }

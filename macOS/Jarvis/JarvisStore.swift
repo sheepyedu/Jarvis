@@ -102,6 +102,7 @@ struct Entry: Codable, Identifiable {
 struct ChatLog: Codable, Identifiable {
     var id = UUID()
     var entries: [Entry] = []
+    var materialRefs: Set<String>? = nil
     var configuration: ConversationConfiguration?
     var customTitle: String?
     var pinnedAt: Date?
@@ -629,7 +630,8 @@ struct PersonalDesk: Codable {
         self.sidebarDefaults = defaults
         homeAccess = defaults?.string(forKey: HomeAccess.key).flatMap(HomeAccess.init(rawValue:)) ?? .full
         sidebar = SidebarLayout.load(defaults)
-        materials = MaterialLibrary(root: (dataFolder ?? ConnectorBridge.home).appendingPathComponent("Materials", isDirectory: true))
+        let materialRoot = dataFolder.map { $0.lastPathComponent == "desktop" ? $0.deletingLastPathComponent() : $0 }
+        materials = MaterialLibrary(root: (materialRoot ?? ConnectorBridge.home).appendingPathComponent("Materials", isDirectory: true))
         home =
             dataFolder
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
@@ -1068,7 +1070,7 @@ struct PersonalDesk: Codable {
         #endif
         client.channelID = channel?.id
         if access == .full {
-            client.recentContext = AssistantChannel.context(liveLibrary?.records ?? records)
+            client.recentContext = AssistantChannel.context(liveLibrary?.modelRecords ?? records)
             if let history = try? DreamHistory.read(home) {
                 let messages = history.messages.filter { $0.resolved == nil && !$0.replay }.suffix(5).map {
                     [$0.title, $0.text]
