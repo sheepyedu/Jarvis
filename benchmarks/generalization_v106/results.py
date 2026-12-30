@@ -1,6 +1,7 @@
 """Recompute the public, text-free ledger. No model calls, no output strings from answers."""
 
 import argparse
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from contextlib import closing
@@ -22,6 +23,7 @@ from exam import (
 )
 from publish import scope
 from rules import (
+    REF,
     atoms,
     covers,
     deterministic,
@@ -90,6 +92,32 @@ def stamp_review(dest):
     return dict(decision, retries=len(data["errors"]), usage=numbers, digest=sha(dest))
 
 
+def audit_window(result, task):
+    """Replay the frozen packet envelope. These flags never alter the judges."""
+    ids = set(REF.findall(result["answer"]))
+    cited = [e for e in result["shown"] if e["id"] in ids]
+    retained = []
+    displayed = []
+    for e in cited[:12]:
+        direct = e["id"].startswith("D")
+        for n, a, b in e["spans"][: 1 if direct else 2]:
+            parts = [[n, a, b]] if b - a <= 1900 else [[n, a, a + 940], [n, b - 940, b]]
+            retained.extend(parts)
+            if direct:
+                displayed.extend(parts)
+    return {
+        "packet_cited": [int(covers(retained, g)) for g in task["evidence"]],
+        "packet_direct": [int(covers(displayed, g)) for g in task["evidence"]],
+        "abbreviated": len(cited) > 12
+        or any(
+            len(item["text"]) > 1900
+            or len(item["spans"]) > 2
+            or any(b - a > 1900 for n, a, b in item["spans"])
+            for item in cited
+        ),
+    }
+
+
 def inspect_answer(job, w, mode, i, t, db, partial=False):
     file, a, b = paths(job, w, mode, i)
     if not file.exists():
@@ -111,6 +139,23 @@ def inspect_answer(job, w, mode, i, t, db, partial=False):
             ).fetchone()[0]
             assert source == e["text"]
     data = deterministic(t, result)
+    data.update(audit_window(result, t))
+    # Post-hoc visibility audit only. Do not change any locked metric.
+    data["scope_language"] = bool(
+        re.search(r"可见|所见|所给|现有|所提供|已提供|当前|给定", result["answer"])
+    )
+    data["missing_echo"] = bool(t.get("missing") and t["missing"] in result["answer"])
+    batch = re.search(r"RX\d{6}", t["question"])
+    if batch:
+        data["batch_key_shown"] = any(
+            batch[0] in e["text"] or batch[0] in e.get("title", "") for e in shown
+        )
+    data["denial_language"] = bool(
+        re.search(
+            r"不足|无法|未(披露|列明|提供|载|见|找到|显示|包含|给出|能|提及)|不(能|足|含|确定|可|详)|缺(乏|失|少)|没有|无从",
+            result["answer"],
+        )
+    )
     data["text_visible"] = atoms("\n".join(e["text"] for e in shown), t)
     data["initial_visible"] = atoms(
         "\n".join(e["text"] for e in shown if e["id"].startswith("M")), t
@@ -325,6 +370,15 @@ def writer(job, w, data, bank, entries):
             roles=dict(Counter(e["tool"] for e in data["events"] if "tool" in e)),
         )
     checks = hit_metrics(bank, entries, intervals)
+    touched = {n for n, _, _ in intervals}
+    targets = {n for task in bank for n, _, _ in task["evidence"]}
+    metrics.update(files=len(touched), target_files=len(touched & targets))
+    for task, row in zip(bank, checks, strict=True):
+        row["source_touched"] = [int(n in touched) for n, _, _ in task["evidence"]]
+        row["overlap"] = [
+            int(any(n == k and a < end and start < b for k, start, end in intervals))
+            for n, a, b in task["evidence"]
+        ]
     if job[2] == "native":
         for row, extra in zip(
             checks, native_extra(job, data, bank, entries), strict=True

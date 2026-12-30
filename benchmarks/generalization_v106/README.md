@@ -41,6 +41,8 @@ export PYTHONPATH="$G:$PYTHONPATH"
 # 等待上述命令全部结束
 "$P" "$G/results.py"
 "$P" "$G/audit.py"
+"$P" "$G/drill.py"
+"$P" "$G/tables.py" > "$G/TABLES.md"
 ```
 
 - 写入端只接触材料和设置。宿主使用正式 `lite.study`，包验收走真实签名启动器与独立 stdio 客户端，原生组用 `Track.write`。脚本没有向写入模型传入问题、目标范围、重点提示或答案。
