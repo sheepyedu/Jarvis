@@ -61,10 +61,14 @@ struct SandboxPermissionToggle: View {
     @ObservedObject private var runtime = SandboxRuntime.shared
 
     var body: some View {
-        Toggle(title, isOn: Binding(get: { runtime.permissions[key] == true },
+        let granted = runtime.permissions[key] == true
+        Toggle(title, isOn: Binding(get: { granted },
             set: { value in Task { await runtime.setPermissions([key: value]) } }))
             .labelsHidden().toggleStyle(.switch).fixedSize().accessibilityLabel(title)
             .accessibilityIdentifier("sandbox.sheet.permission." + key)
+            // A headless window cannot drive NSSwitch's presentation animation
+            // while the screen is locked. Render a fresh control at its final value.
+            .id(SandboxRuntime.headless && granted)
     }
 }
 
