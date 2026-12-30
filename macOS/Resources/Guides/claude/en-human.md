@@ -22,7 +22,7 @@ Find Claude conversations by project and time, such as the files discussed durin
 
 1. On your Mac, use the Mac account that saved the conversations. Connect any external drive containing the project and grant access to the relevant folder if prompted.
 
-2. In Jarvis, to run a task, select Claude Code separately in Work and check the account and project permissions.
+2. In Jarvis, check the last sync time on the Claude Code card.
 
 ## Access and limits
 

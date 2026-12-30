@@ -143,11 +143,11 @@ private struct DesktopUI: App {
                 Button(app.t("搜索", "Search")) { command { if !app.firstRunning {app.showSearch = true} } }.keyboardShortcut("f")
                 Button(app.t("在对话中查找", "Find in conversation")) {
                     command {
-                        let target = app.section == .work ? TranscriptFind.Scope.work(WorkTabs.shared.current.address) : .home(app.chatID)
+                        let target = TranscriptFind.Scope.home(app.chatID)
                         NotificationCenter.default.post(name: TranscriptFind.request, object: target)
                     }
                 }.keyboardShortcut("f", modifiers: [.command, .shift])
-                    .disabled(app.firstRunning || !(app.section == .work || (app.section == .jarvis && app.mode == .chat && app.chatID != nil)))
+                    .disabled(app.firstRunning || app.section != .jarvis || app.mode != .chat || app.chatID == nil)
                 Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { app.collapsed.toggle() } }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
                 Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { app.editSidebar = true } }
@@ -259,7 +259,6 @@ struct DeskSurface: View {
                                     ConnectorsView().tint(app.accent)
                                         .modifier(MaterialAuthorization(library: app.materials))
                                 }
-                            case .work: WorkView()
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -330,21 +329,6 @@ struct RootDesk: View {
         }
         .sheet(isPresented: $app.showSearch, onDismiss: { app.finishSearch() }) { QuickSearch() }
         .sheet(item: $app.editTodo) { item in TodoEditor(item: item) }
-        .confirmationDialog(
-            app.t("Work 已有草稿", "Work has an existing draft"),
-            isPresented: Binding(get: { app.workApproval != nil }, set: { if !$0 { app.workApproval = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(app.t("追加到草稿", "Append to draft")) {
-                app.workDraft += "\n" + (app.workApproval ?? "")
-                app.section = .work
-            }
-            Button(app.t("替换草稿", "Replace draft"), role: .destructive) {
-                app.workDraft = app.workApproval ?? ""
-                app.section = .work
-            }
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-        }
         #if !JARVIS_SANDBOX
         .task { await GitHubIdentity.shared.bootstrap() }
         #endif

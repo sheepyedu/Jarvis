@@ -20,7 +20,7 @@ Find earlier project discussions from Codex history saved on this Mac. Sync reco
 
 1. In Codex, check that the conversation opens on this Mac. If you worked remotely, check whether a local copy of the history exists.
 
-2. In Jarvis, use this card for history. To send a task, choose the client, working folder and execution permissions separately in Work.
+2. In Jarvis, use this card to control which Codex history is read.
 
 ## Access and limits
 

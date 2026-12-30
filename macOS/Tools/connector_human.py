@@ -328,7 +328,7 @@ PAGES = {
         ],
         [
             at(" Codex 里", "In Codex", "确认这台 Mac 能继续打开目标会话。若只在远程机器上用过 Codex，请先核对本机是否有对应历史。|check that the conversation opens on this Mac. If you worked remotely, check whether a local copy of the history exists."),
-            app("这张卡片管理历史读取。要向智能体发送新任务，请在 Work 中另选客户端、工作目录和执行权限。|use this card for history. To send a task, choose the client, working folder and execution permissions separately in Work."),
+            app("这张卡片管理 Codex 历史记录的读取范围。|use this card to control which Codex history is read."),
         ],
         "同步范围以当前用户在本机可读的记录为准，可能包括归档对话和子会话。|Available local history can include archived conversations and subagent sessions for this Mac user.",
         "在 Jarvis 里，缺少新对话时，等 Codex 完成回复后再点「立即同步」，核对原会话的日期和项目名。|In Jarvis, click Sync now once Codex has finished replying. Check the project and date against the original conversation.",
@@ -344,7 +344,7 @@ PAGES = {
         ],
         [
             at(" Mac 上", "On your Mac", "使用保存这些会话的系统账号。若项目在外置磁盘上，先接回磁盘，按系统提示允许访问对应文件夹。|use the Mac account that saved the conversations. Connect any external drive containing the project and grant access to the relevant folder if prompted."),
-            app("需要继续执行任务时，在 Work 单独选择 Claude Code，并核对账号和项目权限。|to run a task, select Claude Code separately in Work and check the account and project permissions."),
+            app("在 Claude Code 卡片中核对本机记录的同步时间。|check the last sync time on the Claude Code card."),
         ],
         "同步会登记对话位置和更新时间。只在云端保存的对话可能只有标题或摘要，终端里的项目对话以本机保存的记录为准。|Sync records conversation locations and update times. Cloud-only conversations may have just a title or summary. Terminal project history depends on locally saved records.",
         "在 Claude 里，若只找到标题，打开原来的项目核对本地会话是否存在，等记录保存后再回 Jarvis 同步。|In Claude, reopen the original project if only a title appears. Check that the session is stored locally and sync again in Jarvis after saving.",
@@ -362,7 +362,7 @@ PAGES = {
             at(" Antigravity 里", "In Antigravity", "核对原工作区能否打开目标对话。远程设备上的会话需要先有本机可读取的记录。|check that the original workspace opens the conversation. A session from another device needs a locally readable record."),
             at(" Mac 的访问提示中", "In the macOS prompt", "若资料放在外接磁盘，先接上原磁盘，确认请求的应用和目录后允许访问。|for data stored on an external drive, connect that drive and check the app and folder before granting access."),
         ],
-        "同步记录本机对话的位置和更新时间。若想向 Antigravity 发消息，请在 Work 的 Desktop 中选择目标会话。|Sync records local conversation locations and update times. To send a message, choose the target conversation in Work → Desktop.",
+        "同步记录本机对话的位置和更新时间。|Sync records local conversation locations and update times.",
         "在 Antigravity 里，切回原工作区，等会话出现在本机历史中。回 Jarvis 点「立即同步」，核对时间。|In Antigravity, switch back to the original workspace and wait for the conversation to appear in local history. Click Sync now in Jarvis and check the time.",
     ),
     "codex-remote": page(
@@ -375,19 +375,19 @@ PAGES = {
         ],
         [
             at("远程服务器上", "On the remote server", "确保当前 SSH 账号具备无交互登录权限和所选 Codex 目录的只读权限，并已安装 Python 3 与 SQLite。|ensure your SSH account supports noninteractive sign-in, can read the selected Codex directory, and has Python 3 and SQLite installed."),
-            app("远程历史同步不会上传 Mac 上的登录凭据、密钥或本机记忆；如需在服务器上执行任务，请在 Work 左下角单独切换目标主机。|remote history sync never uploads Mac credentials, keys or local memory. To run tasks on the server, switch the host separately in Work."),
+            app("远程历史同步不会上传 Mac 上的登录凭据、密钥或本机记忆。|remote history sync never uploads Mac credentials, keys or local memory."),
         ],
         "只增量拉取用户与助手的可见纯文本对话并保存远端文件地址引用，不自动下载大文件、图片或模型凭据。服务器离线时保留上次同步成功的本机缓存。|Syncs visible user and assistant text incrementally and stores remote file references without downloading large files, images or credentials automatically. Local cache remains readable when the server is offline.",
         "在 Jarvis 里，服务器离线或更改目录后会保留上次成功记录并提示复核。确认网络、SSH 别名和远端路径后再点「立即同步」。|In Jarvis, previous synced records stay intact if the server goes offline or the path changes. Verify network, SSH alias and remote path, then click Sync now.",
     ),
     "orca": page(
-        "把 Orca 的本地会话加入工作记录，也可以在 Work 中选择 Orca 聊天继续对话。远程会话需要先在 Orca 里配对对应设备。|Use Orca’s local session history in reviews or continue an Orca chat in Work. Remote conversations require a paired device in Orca.",
+        "把 Orca 的本地会话加入工作记录，用于复盘。|Use Orca’s local session history in reviews.",
         [
             at(" Mac 的 Orca 里", "In Orca on your Mac", "首次使用时，打开一个你有权使用的本地项目，按提示创建工作区。选好智能体，在它的登录页完成授权。|open a local project you have permission to use and follow the prompts to set up a workspace. Choose an agent and complete its sign-in."),
             at(" Orca 的工作区里", "In the Orca workspace", "打开一条已有聊天，或先完成一次简短问答。确认能在会话列表里看到它。|open an existing chat or complete a short exchange. Check that it appears in the conversation list."),
             app("打开「连接器 → Orca」，开启右上角的「连接 Orca」。这项选择只在当前 Mac 生效。|open Connectors → Orca and turn on Connect Orca at the top right. The setting applies to this Mac."),
             SYNC,
-            app("要接着聊天时，进入「Work → Desktop → Orca」，先选设备，再核对工作区和会话名称。发送后消息会进入所选的原会话。|to continue a chat, open Work → Desktop → Orca. Choose the device and verify the workspace and conversation. Sending posts your message to that original conversation."),
+            app("同步完成后，核对 Orca 卡片上的最近同步时间。|check the last sync time on the Orca card."),
         ],
         [
             at(" Orca 里", "In Orca", "需要另一台设备时，先用 Orca 自己的配对功能连接可信设备，并确认它在线、目标工作区可用。只用本机时可直接继续。|for remote work, pair the trusted device in Orca and check that it is online and the workspace is available. For local work, use this Mac."),

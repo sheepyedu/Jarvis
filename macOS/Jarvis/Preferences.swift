@@ -168,13 +168,7 @@ struct PreferencePane: View {
                         WorkBadge(agent: .codex, size: 18)
                         Text("Codex").font(.headline)
                     }
-                    Text(
-                        ConnectorAI.enabled
-                            ? "Responses API"
-                            : app.account?.signedIn == true
-                                ? app.t("已复用本机登录", "Using local sign-in")
-                                : app.t("使用自己的订阅", "Use your own subscription")
-                    ).foregroundStyle(.secondary)
+                    Text(app.codexSetupStatus).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(.bordered)
@@ -230,6 +224,8 @@ private struct IdentityCard: View {
                 if profile.enabled {
                     if profile.status == .loading {
                         ProgressView().controlSize(.small).frame(width: 30, height: 30)
+                    } else if profile.status == .unavailable || profile.status == .partial || profile.status == .stale {
+                        Button(app.t("重试", "Retry")) { Task { await profile.refresh() } }
                     } else {
                         ToolGlyph("arrow.clockwise", app.t("刷新本机 GitHub 资料", "Refresh GitHub profile")) {
                             Task { await profile.refresh() }
@@ -237,14 +233,14 @@ private struct IdentityCard: View {
                     }
                 }
                 Toggle(
-                    app.t("使用 GitHub 资料", "Use GitHub profile"),
+                    app.t("使用 GitHub 头像和用户名", "Use GitHub avatar and username"),
                     isOn: Binding(
                         get: { profile.enabled },
                         set: { value in
                             if value { Task { await profile.refresh() } } else { profile.disconnect() }
                         })
                 )
-                .toggleStyle(.switch).controlSize(.small).labelsHidden()
+                .toggleStyle(.switch).controlSize(.small).fixedSize()
                 .help(
                     app.t(
                         "关闭后移除本机资料，保留 GitHub 登录和连接器",
@@ -324,13 +320,6 @@ struct QuickSearch: View {
                         }) { chat in
                             result(chat.archived ? "archivebox" : chat.pinned ? "pin.fill" : "bubble.left", chat.title,
                                    chat.archived ? app.t("已归档", "Archived") : app.t("聊天", "Chat")) { app.openChat(chat.id) }
-                        }
-                        ForEach(WorkHistory.shared.rows.filter { match($0.displayTitle) }) { work in
-                            result("terminal", work.displayTitle, work.archived == true ? app.t("已归档", "Archived") : "Work") {
-                                WorkHistory.shared.openFromUI(work.id, in: app) { ok in
-                                    if !ok { app.flash(app.t("无法打开工作会话", "Unable to open Work chat")) }
-                                }
-                            }
                         }
                         ForEach(app.desk.todos.filter { match($0.text) }) { item in
                             result("checkmark.circle", item.text, app.t("待办", "To-do")) {

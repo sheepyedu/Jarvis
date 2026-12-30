@@ -81,6 +81,9 @@ struct DailyReview: View {
         }
         .padding(.top, 10).frame(maxWidth: 895, maxHeight: .infinity, alignment: .top)
         .sheet(isPresented: $app.reportArchive) { WeeklyHistory() }
+        .sheet(isPresented: $app.showReviewSources) {
+            ReviewSourcesSheet(items: hub.items, initial: selection) { selected = $0.stored }
+        }
         .task(id: query) {
             let request = query
             let root = app.home.deletingLastPathComponent()

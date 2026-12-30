@@ -109,8 +109,8 @@ extension MobileAppStore {
             let id = UUID().uuidString
             let key = SymmetricKey(size: .bits256)
             let original = MobileNotificationPayload(
-                kind: .workDone, title: t("Work 任务已完成", "Work complete"),
-                body: t("回归测试全部通过。", "All regression tests passed."), route: "work")
+                kind: .chatReply, title: t("收到新回复", "New reply"),
+                body: t("本周总结已准备好。", "Your weekly summary is ready."), route: "chat")
             let blob = try EncryptedPushCodec.encrypt(payload: original, pushKey: key, deviceID: id)
             let plain = try EncryptedPushCodec.decrypt(enc: blob, pushKey: key, deviceID: id)
             guard plain == original else { throw MobileProtocolError.invalidFrame }

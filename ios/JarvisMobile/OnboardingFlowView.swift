@@ -78,7 +78,7 @@ struct OnboardingFlowView: View {
             Text(
                 app.demo
                     ? app.t("预览使用本机示例，不会向 Mac 发送任务。", "Sample data stays on this phone. No tasks are sent.")
-                    : app.t("聊天、待办和工作进展将加密同步。", "Chats, to-dos and Work sync over an encrypted connection.")
+                    : app.t("聊天、待办和记忆将加密同步。", "Chats, to-dos and memories sync over an encrypted connection.")
             )
             .foregroundStyle(.secondary).multilineTextAlignment(.center)
             if !app.demo {

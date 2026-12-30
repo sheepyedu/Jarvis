@@ -72,7 +72,7 @@ import SwiftUI
             precondition(!chat.busy && chat.entries(.full).isEmpty)
             chat.send(app: app, memory: store)
             precondition(chat.busy)
-            precondition((try? UpdateHandoff.capture(app, work: .shared, ticket: UUID(), build: 90)) == nil)
+            precondition((try? UpdateHandoff.capture(app, ticket: UUID(), build: 90)) == nil)
             app.draft = "HOME_SENTINEL"
             try await wait()
             guard chat.issue == nil else { fatalError("default turn failed \(String(describing:chat.issue))") }

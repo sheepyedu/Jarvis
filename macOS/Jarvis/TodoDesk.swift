@@ -115,7 +115,7 @@ private struct TodoWorkspace: View {
                 Text(app.t("未完成", "Open") + "  \(active.count)").tag(0)
                 Text(app.t("今天与逾期", "Today & overdue") + "  \(today.count)").tag(1)
                 Text(app.t("已完成", "Done") + "  \(finished.count)").tag(2)
-                Text(app.t("定时任务","Scheduled")+"  \(planner.jobs.count)").tag(3)
+                Text(app.t("定时任务","Scheduled")+"  \(planner.jobs.filter { $0.work == nil }.count)").tag(3)
             }.labelsHidden().pickerStyle(.segmented).controlSize(.large).tourTarget(.scheduled).fixedSize(horizontal:true,vertical:false)
             Spacer()
             if filter != 3 && !items.isEmpty {

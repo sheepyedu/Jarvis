@@ -1,6 +1,17 @@
 import Foundation
 
 @MainActor func checkSidebar(at test: URL) throws {
+    let draft = MemoryRecord.remember("  收款安排\n下周五确认  ")
+    precondition(draft.title == "收款安排" && draft.body == "收款安排\n下周五确认")
+    precondition(draft.category == .knowledge && draft.pinned && !draft.isPrivate)
+    precondition(MemoryRecord.remember("  ").title.isEmpty)
+    precondition(Entry(user: false, text: "普通回复\n第二段").foldableReply)
+    for rich in ["\u{60}\u{60}\u{60}swift\nprint(1)", "| A | B |", "# Heading", "[link](url)", "    code"] {
+        precondition(!Entry(user: false, text: rich).foldableReply)
+    }
+    precondition(!Entry(user: false, text: "receipt", workReceipts: [UUID()]).foldableReply)
+    print("PASS remember draft and completed plain reply eligibility")
+
     let suite = "local.jarvis.sidebar.check." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
@@ -14,22 +25,19 @@ import Foundation
     defaults.removeObject(forKey: SidebarLayout.key)
     // A v3 user can have reordered shortcuts and explicitly hidden both Todos and Review.
     defaults.set(["memory.life", "work", "connectors", "jarvis"], forKey: "jarvis.sidebar.items.v3")
-    var custom = SidebarLayout.load(defaults)
+    let custom = SidebarLayout.load(defaults)
     precondition(custom.visible == [.topic(.life), .page(.connectors), .page(.jarvis)])
     precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory.life", "connectors", "jarvis"])
     precondition(SidebarLayout.load(defaults) == custom)
-    custom.toggle(.page(.work))
-    defaults.set(custom.visible.map(\.id), forKey: SidebarLayout.key)
-    precondition(SidebarLayout.load(defaults) == custom)
-    print("PASS v1–v3 Work migration, custom order, hidden shortcuts and explicit re-pinning")
+    print("PASS v1–v3 migration, custom order and hidden shortcuts")
 
     defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
     let migrated = SidebarLayout.load(defaults)
-    precondition(migrated.visible == [.page(.work), .page(.memory), .page(.jarvis), .topic(.life)])
-    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["work", "memory", "jarvis", "memory.life"])
+    precondition(migrated.visible == [.page(.memory), .page(.jarvis), .topic(.life)])
+    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory", "jarvis", "memory.life"])
     precondition(SidebarLayout.load(defaults) == migrated)
     defaults.set(["materials", "work", "jarvis", "memory"], forKey: SidebarLayout.key)
-    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis), .page(.memory)])
+    precondition(SidebarLayout.load(defaults).visible == [.page(.jarvis), .page(.memory)])
     precondition(!SidebarLink.all.contains { $0.id == "materials" })
     defaults.removePersistentDomain(forName: suite)
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
@@ -38,23 +46,13 @@ import Foundation
     precondition(main.sidebar == original && SidebarLayout.load(nil) == original)
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
-        SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
+        SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis)])
 
-    let work = SidebarLink.page(.work)
-    precondition(original.hidden.contains(work) && SidebarLink.core.contains(work))
-    main.navigate(work)
-    precondition(main.section == .work && main.sidebar == original)
-    main.workDraft = "pending work"
-    var pinned = original
-    pinned.toggle(work)
-    main.applySidebar(pinned)
-    // Explicitly adding Work produces the same order as the former default.
-    precondition(pinned.visible == original.visible + [work] && !pinned.hidden.contains(work))
-    precondition(SidebarLayout.load(defaults) == pinned)
-    main.applySidebar(SidebarLayout())
-    precondition(SidebarLayout.load(defaults) == original)
-    precondition(main.section == .work && main.workDraft == "pending work")
-    print("PASS default sidebar, optional Work shortcut, persistence and reset with an active draft")
+    precondition(SectionID(rawValue: "work") == nil)
+    precondition(!SidebarLink.all.contains { $0.id == "work" })
+    precondition(main.section == .jarvis && main.sidebar == original)
+    precondition(!ReplyDestination(kind: .work, id: UUID()).reveal(in: main))
+    print("PASS retired Work route, editor, legacy preferences and notifications")
 
     main.navigate(.todos)
     precondition(main.section == .jarvis && main.mode == .tasks && main.sidebarSelection == .todos)
@@ -93,9 +91,8 @@ import Foundation
     precondition(reopened.unsentChats.count == 1 && reopened.draft.isEmpty)
     reopened.resumeUnsentChat(reopened.unsentChats[0].id)
     precondition(reopened.draft == "draft inside folder" && reopened.draftFolderID == second)
-    let history = WorkHistory()
     func filedChats() -> [RecentConversation] {
-        reopened.sidebarConversations.page(chats: reopened.desk.chats, history: history,
+        reopened.sidebarConversations.page(chats: reopened.desk.chats,
             archived: false, folders: reopened.desk.chatFolders ?? []).filed[second] ?? []
     }
     let other = ChatLog(entries: [Entry(user: true, text: "newer")])

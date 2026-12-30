@@ -151,7 +151,7 @@ struct AgentUsageRow: View {
         case 10080: window = app.t("周", "Week")
         case 300: window = app.t("5 小时", "5 hours")
         case 1440: window = app.t("每天", "Daily")
-        default: window = limit.minutes == 0 ? limit.id : "\(limit.minutes) min"
+        default: window = limit.minutes == 0 ? limit.id + app.t(" · 周期未提供", " · Period unavailable") : "\(limit.minutes) min"
         }
         if agent == .antigravity && limit.group?.isEmpty != false && window != limit.id {
             return limit.id + " · " + window

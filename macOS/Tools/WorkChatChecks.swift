@@ -78,7 +78,7 @@ import AVFoundation
         app.account=WorkAccount(signedIn:true)
         let chat=ChatLog(entries:[Entry(user:true,text:"选择格式")])
         app.desk.chats=[chat]
-        app.section = .work
+        app.section = .memory
         WorkHistory.shared.load(app.home)
         let destination=ReplyDestination.home(chat.id)
         let rpc=WorkRPC(folder:folder,prompt:"ASYNC_CASE_22")
@@ -98,7 +98,6 @@ import AVFoundation
         precondition(actual=="中文答复🍀" && inbox.queue.isEmpty)
         print("PASS #22 async choice, one response, origin restored, byte-fragmented UTF8 + delta-only result")
 
-        let tabs=WorkTabs.shared
         let work=WorkSession.shared
         work.memoryApp=app
         work.update(agent:.codex,directory:folder)
@@ -118,45 +117,6 @@ import AVFoundation
         precondition(work.startGoal("clear",english:false))
         try await wait{!work.active}
         precondition(work.currentGoal==nil)
-        var count=0
-        let timer=WorkSession(execute:{ text,agent,path,_,_ in
-            count+=1
-            precondition(text.contains("测试定时任务") && agent == .codex && path==folder)
-            return "已触发"
-        })
-        timer.memoryApp=app
-        timer.update(agent:.codex,directory:folder)
-        timer.access = .restricted
-        tabs.other=[timer]
-        let target=WorkTimerTarget(timer)!
-        let now=Date()
-        var job=WorkTimerTarget.draft("5m 测试定时任务",for:target,now:now)
-        precondition(job.date==now.addingTimeInterval(300))
-        job.frequency = .hourly
-        job.date=now.addingTimeInterval(-12*3600)
-        precondition(app.planner.save(job))
-        timer.active=true
-        app.planner.tickWork(app,now:now)
-        precondition(count==0 && app.planner.jobs.first?.lastRun==nil)
-        timer.active=false
-        app.planner.tickWork(app,now:now)
-        app.planner.tickWork(app,now:now)
-        try await wait{!timer.active}
-        let restarted=TodoPlanner(home:app.home)
-        precondition(restarted.jobs[0].result=="已触发" && restarted.jobs[0].date>now && count==1)
-        timer.access = .workspace
-        restarted.tickWork(app,now:now.addingTimeInterval(3660))
-        precondition(restarted.jobs[0].failed && count==1)
-        print("PASS schedule busy defer, overnight coalescing, duplicate tick, persistence, permission change")
-        var once=WorkTimerTarget.draft("SCHEDULED_PROBE",for:WorkTimerTarget(work)!)
-        once.date=now.addingTimeInterval(-1)
-        precondition(app.planner.save(once))
-        app.planner.tickWork(app,now:now)
-        try await wait{!work.active}
-        let finished=app.planner.jobs.first{$0.id==once.id}
-        precondition(finished?.result=="SCHEDULED_OK" && finished?.enabled==false && work.lines.last?.text=="SCHEDULED_OK")
-        print("PASS Work timer → real submit → mock CLI → final turn item only → original session")
-        precondition(app.planner.commit(app.planner.jobs.filter{$0.id != once.id}))
         let isolated=folder.appendingPathComponent("HomeRunFixture")
         try fm.createDirectory(at:isolated,withIntermediateDirectories:true)
         var homeClient=HomeChat(access:.full,sources:[],directory:isolated)
@@ -340,136 +300,5 @@ import AVFoundation
         liveView.cacheDisplay(in:liveView.bounds,to:drawing)
         try drawing.representation(using:.png,properties:[:])!.write(to:output.appendingPathComponent("live-files.png"))
         mediaWindow.contentView=nil
-        let a=work,b=timer,c=WorkSession()
-        c.memoryApp=app
-        c.update(agent:.codex,directory:folder)
-        tabs.other.append(c)
-        tabs.selected=nil
-        for (i,row) in [a,b,c].enumerated() {
-            row.lines=[WorkLine(mine:true,text:["整理本周进展","核对数据来源","审阅报告"][i])]
-            row.journals=[:]
-            var activity=ChatActivity()
-            activity.steps=[.init(id:"one",kind:.update,text:"已核对本周的记录，正在整理结果。",state:.done),
-                            .init(id:"two",kind:.tool,text:"Read",state:.done),
-                            .init(id:"three",kind:.tool,text:"Read",state:.done),
-                            .init(id:"four",kind:.update,text:"已完成核对。",state:.done)]
-            activity.finish(.done)
-            var journal=WorkJournal("Codex")
-            journal.activity=activity
-            row.journals[row.lines[0].id]=journal
-            row.lines.append(WorkLine(mine:false,text:"### 工作进展\n\n所有项目均已确认，详细记录已保存。"))
-            precondition(ChatActivityView.segments(activity.steps).count==3)
-        }
-        let size=CGSize(width:1260,height:780)
-        let window=NSWindow(contentRect:.zero,styleMask:.borderless,backing:.buffered,defer:false)
-        window.isReleasedWhenClosed=false
-        window.appearance=NSAppearance(named:.darkAqua)
-        let host=NSHostingView(rootView:WorkView().padding(12).frame(width:size.width,height:size.height)
-            .background(Color(nsColor:.windowBackgroundColor))
-            .environmentObject(app).environmentObject(library)
-            .environment(\.colorScheme,.dark).environment(\.controlActiveState,.active))
-        window.setContentSize(size);window.contentView=host
-        func settle(_ name:String?=nil) async throws {
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for:.milliseconds(370))
-            host.layoutSubtreeIfNeeded()
-            if let name,let image=host.bitmapImageRepForCachingDisplay(in:host.bounds) {
-                host.cacheDisplay(in:host.bounds,to:image)
-                try image.representation(using:.png,properties:[:])!.write(to:output.appendingPathComponent(name+".png"))
-            }
-        }
-        let drag=tabs.paneDrag
-        try await settle()
-        // Send synthetic mouse events directly to this private NSWindow only.
-        // Do not activate it or post global input to the user's desktop.
-        if CommandLine.arguments.contains("--drag") {
-            // AppKit drops mouse events for unordered windows. Keep this
-            // private window invisible, non-key and behind other windows.
-            window.alphaValue=0
-            window.orderBack(nil)
-            try await settle()
-            guard let tab=drag.labels[a.tab] else{preconditionFailure("tab bounds")}
-            let dest=CGPoint(x:drag.deck.minX+40,y:drag.deck.midY)
-            let start=CGPoint(x:tab.midX,y:tab.midY)
-            func mouse(_ type:NSEvent.EventType,_ p:CGPoint) {
-                let point=host.convert(CGPoint(x:p.x,y:p.y),to:nil)
-                let event=NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
-                window.sendEvent(event)
-            }
-            func perform(_ start:CGPoint,_ dest:CGPoint) async throws {
-            mouse(.leftMouseDown,start)
-            for n in 1...8 {
-                try await Task.sleep(for:.milliseconds(20))
-                mouse(.leftMouseDragged,CGPoint(x:start.x+(dest.x-start.x)*CGFloat(n)/8,y:start.y+(dest.y-start.y)*CGFloat(n)/8))
-            }
-            mouse(.leftMouseUp,dest)
-            try await settle()
-            }
-            try await perform(start,dest)
-            precondition(tabs.panes.count==2 && tabs.panes[0]===a)
-            print("PASS window mouse down/drag/up created split")
-            let third=drag.labels[c.tab]!
-            let right=CGPoint(x:drag.deck.maxX-35,y:drag.deck.midY)
-            try await perform(CGPoint(x:third.midX,y:third.midY),right)
-            precondition(tabs.panes.map(\.tab)==[a.tab,b.tab,c.tab])
-            let title=drag.frames[a.tab]!
-            let source=CGPoint(x:title.minX+38,y:title.minY+16)
-            try await perform(source,right)
-            precondition(tabs.panes.map(\.tab)==[c.tab,b.tab,a.tab])
-            print("PASS native third-tab drag and pane title swap")
-            window.orderOut(nil)
-            window.alphaValue=1
-            tabs.split=WorkSplit()
-            tabs.selected=nil
-            try await settle()
-        }
-        // The previous swap activates C before A. Pin B as the reference
-        // for this independent set of drop/cancel and resizing checks.
-        drag.previous=b.tab
-        let area=drag.deck
-        precondition(area.width>1100)
-        let left=CGPoint(x:area.minX+45,y:area.midY),right=CGPoint(x:area.maxX-45,y:area.midY)
-        drag.move(a,at:left,tabs:tabs,header:false,commit:false)
-        precondition(tabs.panes.count==1 && drag.proposal?.layout.ids==[a.tab,b.tab])
-        try await settle("drop")
-        drag.move(a,at:.init(x:-30,y:-30),tabs:tabs,header:false,commit:true)
-        precondition(tabs.panes.count==1 && drag.pointer==nil)
-        drag.move(a,at:left,tabs:tabs,header:false,commit:true)
-        try await settle("two")
-        precondition(tabs.panes.count==2)
-        drag.move(c,at:right,tabs:tabs,header:false,commit:true)
-        try await settle("three")
-        precondition(tabs.panes.map(\.tab)==[a.tab,b.tab,c.tab])
-        func split(_ view:NSView)->NSSplitView? {
-            if let s=view as? NSSplitView,s.arrangedSubviews.count==3 {return s}
-            return view.subviews.lazy.compactMap{split($0)}.first
-        }
-        let splitView=split(host)!
-        let width=splitView.arrangedSubviews[0].frame.width
-        precondition(splitView.arrangedSubviews.allSatisfy{abs($0.frame.width-width)<8})
-        splitView.setPosition(width+52,ofDividerAt:0)
-        try await settle()
-        precondition(abs(splitView.arrangedSubviews[0].frame.width-width)>20)
-        drag.move(a,at:right,tabs:tabs,header:true,commit:true)
-        try await settle("swapped")
-        precondition(tabs.panes.map(\.tab)==[c.tab,b.tab,a.tab])
-        tabs.split=WorkSplit()
-        tabs.selected=nil
-        try await settle()
-        drag.move(b,at:CGPoint(x:area.midX,y:area.minY+20),tabs:tabs,header:false,commit:true)
-        try await settle("stack")
-        precondition(tabs.panes.count==2 && tabs.split.vertical)
-        print("PASS current-tab drag, cancellation, two/three panes, native divider, header swap and vertical layout")
-        tabs.split=WorkSplit()
-        tabs.selected=nil
-        work.memoryApp=app
-        work.lines=[WorkLine(mine:true,text:"复核工作目录中的报告")]
-        work.journals=[:]
-        precondition(work.startGoal("GOAL_PAUSE",english:false))
-        try await wait{work.currentGoal?.status=="active" || !work.active}
-        try await settle("goal")
-        precondition(work.startGoal("pause",english:false))
-        try await wait{!work.active}
-        window.contentView=nil
     }
 }

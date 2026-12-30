@@ -27,10 +27,6 @@ struct WorkPeerMessage: View {
             HStack(spacing: 7) {
                 Button {
                     if let chat = sender?.homeThread { app.openChat(chat) }
-                    else if let sender {
-                        tabs.selected = sender === WorkSession.shared ? nil : sender.tab
-                        app.section = .work
-                    }
                 } label: {
                     HStack(spacing: 7) {
                         WorkBadge(agent: stamp.provider, size: 17)
@@ -272,7 +268,6 @@ struct WorkTeamPanel: View {
                 ForEach(WorkAgent.allCases) { provider in
                     Button(provider.title) {
                         let child = tabs.add(from: work)
-                        if work.homeThread != nil { app.section = .work }
                         if child.surface == .desktop { child.surface = .chat }
                         if child.agent != provider { child.update(agent: provider, directory: work.folder) }
                         child.changeMemory(work.memoryScope)

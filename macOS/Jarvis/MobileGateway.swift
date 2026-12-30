@@ -364,7 +364,6 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
     private var monitor: Task<Void, Never>?
     private weak var app: JarvisStore?
     private weak var memories: MemoryStore?
-    private weak var work: WorkSession?
     private let loopback: Bool
     private let backend: MobileTestBackend?
     private var nextAttempt = Date.distantPast
@@ -403,14 +402,13 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
         }
     }
 
-    func bind(app: JarvisStore, memories: MemoryStore, work: WorkSession? = nil) {
+    func bind(app: JarvisStore, memories: MemoryStore) {
         self.app = app
         self.memories = memories
-        self.work = work ?? .shared
         restart()
     }
-    func start(app: JarvisStore, memories: MemoryStore, work: WorkSession? = nil) {
-        bind(app: app, memories: memories, work: work)
+    func start(app: JarvisStore, memories: MemoryStore) {
+        bind(app: app, memories: memories)
     }
     func notifyMobile(kind: String, title: String, body: String, route: String) {
         push.notifyMobile(kind: kind, title: title, body: body, route: route)
@@ -418,8 +416,8 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
     func restart() {
         stop()
         guard store.enabled else { return }
-        if let app, let memories, let work {
-            sync.bind(app: app, memories: memories, work: work)
+        if let app, let memories {
+            sync.bind(app: app, memories: memories)
             voice.bind(app)
         } else if backend == nil { return }
         startLAN()

@@ -401,7 +401,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         client.mobile?("dream_reminder", request.content, "memory")
     }
     func completed(_ destination:ReplyDestination, turn:UUID) {
-        guard let app, ReplyInbox.shared.complete(destination,turn) else{return}
+        guard destination.kind == .home, let app, ReplyInbox.shared.complete(destination,turn) else{return}
         let foreground = NSApp?.isActive == true && NSApp?.isHidden != true &&
             NSApp?.windows.contains { $0.canBecomeMain && $0.isVisible && !$0.isMiniaturized } == true
         guard !foreground, !optedOut else{return}
@@ -412,9 +412,7 @@ final class DreamNotifications: NSObject, ObservableObject {
             note.title=app.t("Jarvis · 回复已就绪","Jarvis · Reply ready")
             note.body=app.t("点击返回会话，查看完整回复。","Open the conversation to read the reply.")
             let request = UNNotificationRequest(identifier:"reply."+turn.uuidString,content:note,trigger:nil)
-            guard (try? await client.send(request)) != nil, !optedOut,
-                  [.work, .cli].contains(destination.kind), ReplyInbox.shared.latest(destination) == turn else { return }
-            client.mobile?("work_done", request.content, "work/" + destination.id.uuidString)
+            try? await client.send(request)
         }
     }
     func question(_ id:UUID) async {
@@ -422,18 +420,14 @@ final class DreamNotifications: NSObject, ObservableObject {
         await refresh()
         guard access == .allowed,!optedOut,AgentQuestions.shared.queue.contains(where:{$0.id==id}) else{return}
         let note=UNMutableNotificationContent()
-        guard let agent=AgentQuestions.shared.queue.first(where:{$0.id==id})?.provider else{return}
+        guard let agent = AgentQuestions.shared.queue.first(where: { $0.id == id && $0.destination.kind == .home })?.provider else { return }
         note.title="Jarvis · " + agent.title + app.t(" 等待回答"," needs input")
         note.body=app.t("点击查看问题并回复。","Open Jarvis to review the question and reply.")
         do {
             try await client.send(UNNotificationRequest(identifier:"input."+id.uuidString,content:note,trigger:nil))
-            guard let pending = AgentQuestions.shared.queue.first(where: { $0.id == id }) else {
+            guard AgentQuestions.shared.queue.contains(where: { $0.id == id }) else {
                 dismissQuestion(id)
                 return
-            }
-            if !optedOut, !pending.sending, [.work, .cli].contains(pending.destination.kind),
-               pending.questions.contains(where: { !$0.secret && !$0.externalOnly }) {
-                client.mobile?("work_question", note, "work/" + pending.destination.id.uuidString)
             }
         } catch {failed=true}
     }

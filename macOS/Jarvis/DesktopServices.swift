@@ -47,7 +47,6 @@ import Combine
         #if !JARVIS_SANDBOX
         RemoteRuntimeClient.shared.restoreOnLaunch()
         SharedDirectory.shared.resume()
-        WorkRecovery.shared.start(app)
         DreamClock.shared.bind(app: app, memories: memories)
         JarvisWatchSync.shared.bind(app: app, memories: memories)
         MobileGateway.shared.bind(app: app, memories: memories)
@@ -56,13 +55,7 @@ import Combine
         #endif
         session.restore()
         jobs.append(Task {
-            WorkHistory.shared.load(app.home)
             #if !JARVIS_SANDBOX
-            WorkHistory.shared.importDispatches(WorkSession.shared.launches, in: app)
-            for chat in app.desk.chats where chat.peerGroup != nil && !chat.archived {
-                _ = app.collaborationEndpoint(chat.id)
-            }
-            WorkDiscovery.shared.start()
             #endif
             let hub = ConnectorHub.shared
             hub.refresh()
@@ -107,7 +100,6 @@ import Combine
         app.showSearch = false
         app.editSidebar = false
         app.editTodo = nil
-        app.workApproval = nil
         app.firstPanel = nil
         app.firstReady = false
         app.weeklyPopup = nil
@@ -139,12 +131,6 @@ import Combine
             while !Task.isCancelled {
                 await app.planner.tick(app)
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
-            }
-        })
-        jobs.append(Task {
-            while !Task.isCancelled {
-                app.planner.tickWork(app)
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
             }
         })
     }

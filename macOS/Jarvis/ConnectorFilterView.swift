@@ -153,9 +153,6 @@ private struct HookTestView: View {
             row([.dreamBeforePass, .dreamAfterCommit], "moon.stars", "Dreaming",
                 app.t("观察整理开始前和新批次提交成功的事件。", "Observe pass preparation and successful new batch commits."))
             Divider()
-            row([.workBeforeDispatch, .workAfterResult], "laptopcomputer", "Work",
-                app.t("观察任务派发前和执行结束的事件。", "Observe task dispatch and completion."))
-            Divider()
             row([.connectorBeforeStore, .connectorAfterSync], "link", app.t("连接器同步", "Connector sync"),
                 app.t("统计原生来源入库前和同步完成的事件。隐私过滤单独设置。", "Count native source events before storage and after sync. Privacy filtering is managed separately."))
         }

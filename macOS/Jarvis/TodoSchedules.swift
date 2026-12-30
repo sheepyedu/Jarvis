@@ -101,7 +101,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
         } catch {issue=true;return false}
     }
     func save(_ job:TodoSchedule)->Bool {
-        guard jobs.first(where:{$0.id==job.id})?.running != true else{return false}
+        guard job.work == nil, jobs.first(where:{$0.id==job.id})?.running != true else{return false}
         var job = job
         if job.todos { job.web = false }
         return commit(([job]+jobs.filter{$0.id != job.id}).sorted{$0.date<$1.date})
@@ -258,15 +258,10 @@ struct ScheduleEditor: View {
     @ObservedObject var planner: TodoPlanner
     @ObservedObject private var notices = DreamNotifications.shared
     @State var job: TodoSchedule
-    var source: WorkSession? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var failure: String?
     @FocusState private var editing: Bool
-    private var targetChanged: Bool { source != nil && job.work != source.flatMap { WorkTimerTarget($0) } }
     private var validation: String? {
-        if targetChanged {
-            return app.t("会话或权限已改变，请重新设置。", "Session or permissions changed. Reopen the schedule.")
-        }
         if job.enabled && job.date <= Date() {
             return app.t("请选择未来的执行时间。", "Choose a future run time.")
         }
@@ -286,7 +281,7 @@ struct ScheduleEditor: View {
             failure = app.t("未保存，请检查任务状态和磁盘权限。", "Couldn’t save. Check the task and storage permissions.")
             return
         }
-        if let source { WorkHistory.shared.remember(source) } else { planner.showScheduled = true }
+        planner.showScheduled = true
         dismiss()
     }
     var body: some View {
@@ -352,34 +347,22 @@ struct ScheduleEditor: View {
     }
 
     @ViewBuilder private var scopeInfo: some View {
-        if let target = job.work {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Work · " + target.agent.title + " · " + target.folder.lastPathComponent, systemImage: "terminal")
-                    .font(.headline).lineLimit(1).truncationMode(.middle).help(target.folder.path)
-                Text((WorkAccess(rawValue: target.access)?.label(target.agent, english: app.english) ?? target.access)
-                     + " · " + target.scope.mode.title(app.english)).foregroundStyle(.secondary)
-                Text(app.t("按所选权限执行，可能修改文件。更改权限后需重新设置。",
-                           "May edit files with this session’s permissions. Reconfigure after permission changes."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }.sheetInset()
-        } else {
-            VStack(spacing: 10) {
-                Toggle(isOn: $job.todos) {
-                    HStack {
-                        Label(app.t("附上未完成待办（不含私密任务）", "Include open non-private tasks"), systemImage: "checklist")
-                        Spacer()
-                    }
-                }.onChange(of: job.todos) { _, on in if on { job.web = false } }
-                Divider()
-                Toggle(isOn: $job.web) {
-                    HStack {
-                        Label(app.t("允许搜索公开网页", "Allow public web search"), systemImage: "globe")
-                        Spacer()
-                    }
-                }.disabled(job.todos)
-                    .help(app.t("附上待办时关闭网页搜索。", "Web search is disabled when including to-dos."))
-            }.toggleStyle(.switch).sheetInset()
-        }
+        VStack(spacing: 10) {
+            Toggle(isOn: $job.todos) {
+                HStack {
+                    Label(app.t("附上未完成待办（不含私密任务）", "Include open non-private tasks"), systemImage: "checklist")
+                    Spacer()
+                }
+            }.onChange(of: job.todos) { _, on in if on { job.web = false } }
+            Divider()
+            Toggle(isOn: $job.web) {
+                HStack {
+                    Label(app.t("允许搜索公开网页", "Allow public web search"), systemImage: "globe")
+                    Spacer()
+                }
+            }.disabled(job.todos)
+                .help(app.t("附上待办时关闭网页搜索。", "Web search is disabled when including to-dos."))
+        }.toggleStyle(.switch).sheetInset()
     }
 }
 struct ScheduleRows:View {
@@ -395,7 +378,7 @@ struct ScheduleRows:View {
             }
             ScrollView {
                 LazyVStack(spacing:8) {
-                    ForEach(planner.jobs) { job in
+                    ForEach(planner.jobs.filter { $0.work == nil }) { job in
                         VStack(alignment:.leading,spacing:8){
                             HStack {
                                 Image(systemName:"clock.arrow.circlepath").foregroundStyle(app.accent)
@@ -407,7 +390,6 @@ struct ScheduleRows:View {
                                     Button {removing=job} label:{Image(systemName:"trash")}
                                 }
                             }
-                            if let target=job.work {Label("Work · "+target.agent.title+" · "+target.folder.lastPathComponent,systemImage:"terminal").font(.caption).foregroundStyle(.secondary)}
                             Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).font(.caption).foregroundStyle(.secondary)
                             if let date=job.lastRun,!job.running {
                                 Button {
@@ -421,7 +403,7 @@ struct ScheduleRows:View {
                             }
                         }.padding(14).background(.quaternary.opacity(0.45),in:.rect(cornerRadius:14)).id(job.id)
                     }
-                    if planner.jobs.isEmpty {
+                    if !planner.jobs.contains(where: { $0.work == nil }) {
                         ContentUnavailableView(app.t("还没有定时任务","No scheduled tasks"),systemImage:"clock",description:Text(app.t("选择上方建议或直接新建任务。","Choose a suggestion or create a schedule.")))
                     }
                 }

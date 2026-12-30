@@ -51,7 +51,6 @@ enum WorkLoginScope {
     static let shared = WorkDiscovery()
     @Published private(set) var accounts: [WorkAgent: WorkAccount] = [:]
     @Published private(set) var checking = false
-    @Published private(set) var orca = false
     @Published var claudeLimits:[WorkLimit] = []
     @Published var consumption:ClaudeConsumption.Report?
     static var countUsage:Bool { WorkMemoryGrant.enabled.contains("claude") || UserDefaults.standard.bool(forKey:"jarvis.claude.usageOnly") }
@@ -60,15 +59,6 @@ enum WorkLoginScope {
         let minutes = id.contains("seven_day") ? 10080 : id.contains("five_hour") ? 300 : 0
         claudeLimits.removeAll { $0.id == id || ($0.reset ?? .distantFuture) < Date() }
         claudeLimits.append(WorkLimit(id:id,remaining:remaining,minutes:minutes,reset:reset))
-    }
-    private var started = false
-    func start() {
-        #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST && !JARVIS_ASSISTANT_FIXTURE
-            guard !started else { return }
-            started = true
-            // Discovery is filesystem-only. Do not start every provider's keychain client.
-            orca = OrcaConsent.allowed && WorkBridge.resolve("orca") != nil
-        #endif
     }
     func refresh() async {
         guard !checking else { return }
@@ -83,7 +73,6 @@ enum WorkLoginScope {
             if !Task.isCancelled,Self.countUsage { consumption=total }
         }
         lastRefresh = Date()
-        orca = OrcaConsent.allowed && WorkBridge.resolve("orca") != nil
         await withTaskGroup(of: (WorkAgent, WorkAccount).self) { group in
             for agent in WorkAgent.allCases {
                 group.addTask { (agent, await WorkBridge.account(agent)) }
@@ -100,9 +89,9 @@ enum WorkLoginScope {
             defaults.set(try? JSONEncoder().encode(choice), forKey: key)
         }
     }
-    func status(_ agent: WorkAgent, en: Bool) -> String {
+    func status(_ agent: WorkAgent, account: WorkAccount?, en: Bool) -> String {
         guard WorkBridge.resolve(agent.command) != nil else { return en ? "Not installed" : "未安装" }
-        guard let account = accounts[agent] else {
+        guard let account else {
             return checking ? (en ? "Checking…" : "正在检测…") : (en ? "Check login" : "检查登录")
         }
         if agent == .dsh, let plan=account.plan { return (en ? "DSH profile · " : "本地配置 · ") + plan }
@@ -119,26 +108,33 @@ struct WorkDiscoveryRows: View {
     @EnvironmentObject var app: JarvisStore
     @ObservedObject var discovery = WorkDiscovery.shared
     @State private var login: WorkAgent?
+    private func refresh() async {
+        await discovery.refresh()
+        if !ConnectorAI.enabled, let account = discovery.accounts[.codex] { app.account = account }
+    }
+
     var body: some View {
         VStack(spacing: 9) {
             HStack {
-                Text(app.t("本机智能体 · 剩余额度", "Local agents · Remaining quota")).fontWeight(.semibold)
+                Text(app.t("本机客户端", "Local clients")).fontWeight(.semibold)
                 if let date = discovery.lastRefresh { Text(date,style:.time).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 if discovery.checking { ProgressView().controlSize(.small) }
                 Button {
-                    Task { await discovery.refresh() }
+                    Task { await refresh() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }.buttonStyle(.borderless).disabled(discovery.checking)
             }
             ForEach(WorkAgent.allCases) { agent in
-                let ready = discovery.accounts[agent]?.signedIn == true && WorkBridge.resolve(agent.command) != nil
+                let fallback = agent == .codex && !ConnectorAI.enabled ? app.account : nil
+                let account = discovery.accounts[agent] ?? fallback
+                let ready = account?.signedIn == true && WorkBridge.resolve(agent.command) != nil
                 HStack {
                     WorkBadge(agent: agent, size: 17)
                     Text(agent.title)
                     Spacer()
-                    let status = discovery.status(agent, en: app.english)
+                    let status = discovery.status(agent, account: account, en: app.english)
                     Button {
                         login = agent
                     } label: {
@@ -146,23 +142,27 @@ struct WorkDiscoveryRows: View {
                             .foregroundStyle(ready ? Color.green : Color.secondary)
                     }.buttonStyle(.plain)
                 }.help(WorkBridge.resolve(agent.command) ?? agent.command)
-                if let account = discovery.accounts[agent] {
-                    AgentUsageRow(agent:agent,account:account)
-                }
                 Divider()
             }
-            HStack {
-                Text("Orca")
-                Spacer()
-                Text(!OrcaConsent.allowed ? app.t("未连接", "Disconnected") : discovery.orca ? app.t("已找到", "Detected") : app.t("未找到", "Missing")).foregroundStyle(.secondary)
+            DisclosureGroup(app.t("用量与额度 · 本机客户端", "Usage and limits · Local clients")) {
+                ForEach(WorkAgent.allCases) { agent in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(agent.title).fontWeight(.medium)
+                        if let account = discovery.accounts[agent] {
+                            AgentUsageRow(agent: agent, account: account)
+                        } else {
+                            Text(app.t("未提供", "Unavailable")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-        }.onAppear { discovery.start() }
+        }
             .task {
                 #if !JARVIS_MEMORY_TEST && !JARVIS_PREVIEW && !JARVIS_ASSISTANT_FIXTURE
-                if Date().timeIntervalSince(discovery.lastRefresh ?? .distantPast) > 60 { await discovery.refresh() }
+                if Date().timeIntervalSince(discovery.lastRefresh ?? .distantPast) > 60 { await refresh() }
                 #endif
             }
-            .sheet(item: $login, onDismiss:{ Task { await discovery.refresh() } }) {
+            .sheet(item: $login, onDismiss:{ Task { await refresh() } }) {
                 WorkLoginView(agent: $0).environmentObject(app)
             }
     }

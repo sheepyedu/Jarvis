@@ -50,6 +50,12 @@ struct TopicActions {
 }
 
 extension MemoryRecord {
+    static func remember(_ draft: String) -> Self {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = text.prefix(while: { !$0.isNewline }).prefix(46)
+        return MemoryRecord(title: String(title), body: text, category: .knowledge, pinned: true)
+    }
+
     var topicInk: Color {
         switch (category, topicFilterState) {
         case (.projects, 0): .indigo

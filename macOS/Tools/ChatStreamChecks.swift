@@ -88,10 +88,6 @@ import SwiftUI
         app.account = WorkAccount(signedIn: true)
         app.homeAccess = .selected
         app.chatInput.folder = folder
-        let work = WorkSession.shared
-        work.update(agent: .codex, directory: folder)
-        work.access = .restricted
-        work.account = app.account
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 832, height: 660), styleMask: [.borderless], backing: .buffered,
             defer: false)
@@ -103,8 +99,6 @@ import SwiftUI
                         Conversation().padding(.horizontal, 28).padding(.top, 66).padding(.bottom, 20)
                     } else if name == "memory" {
                         MemoryChat().padding(22)
-                    } else {
-                        WorkView().padding(20)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .windowBackgroundColor))
                     .environmentObject(app).environmentObject(memory).environment(\.colorScheme, .dark).environment(
@@ -246,23 +240,14 @@ import SwiftUI
         client.channelID = UUID()
         let server = try ChatHost(client)
         try check(server.tools?.sources == ["gmail"], "known sources only")
-        client.workFeedback = "receipts"
-        let callback = try ChatHost(client)
-        try check(
-            callback.isolated && !callback.invoke("memory_catalog", [:]).1 && !callback.invoke("todo_create", [:]).1,
-            "callback tool boundary")
-        client.workClosed = true
-        let closed = try ChatHost(client)
-        try check(!closed.invoke("work_send", [:]).1, "closed callback cannot dispatch")
+        try check(!server.invoke("work_send", [:]).1, "Home cannot dispatch Work")
         try check(memory.add(title: "本周进度", body: "SYNTHETIC_MEMORY"), "isolated memory fixture")
-        for name in ["home", "work", "memory"] {
+        for name in ["home", "memory"] {
             app.openChat()
             if name == "home" {
                 app.homeAccess = .memory
                 app.draft = "帮我汇总一下本周的更新"
                 app.send(records: [])
-            } else if name == "work" {
-                try check(work.submit("帮我汇总一下本周的更新", english: false, attachments: []), "start Work")
             } else {
                 app.homeAccess = .memory
                 app.memoryChat.edit("帮我汇总一下本周的更新", access: .memory)
@@ -271,14 +256,13 @@ import SwiftUI
             show(name)
             func text() -> String {
                 if name == "memory" { return app.memoryChat.liveChat?.text ?? "" }
-                return name == "home" ? app.liveChat?.text ?? "" : work.liveText
+                return app.liveChat?.text ?? ""
             }
             func activity() -> ChatActivity? {
                 if name == "memory" {
                     return app.memoryChat.liveChat?.activity ?? app.memoryChat.entries(.memory).last?.activity
                 }
-                return name == "home"
-                    ? app.liveChat?.activity ?? app.activeChat?.entries.last?.activity : work.latest?.activity
+                return app.liveChat?.activity ?? app.activeChat?.entries.last?.activity
             }
             var sizes = Set<Int>()
             for _ in 0..<150 {
@@ -297,7 +281,7 @@ import SwiftUI
             try await wait(890)
             try check(activity()?.ended == nil && text().contains("验证中"), name + " still streaming at screenshot")
             try capture(window, out.appendingPathComponent(name + "-live.png"))
-            for _ in 0..<290 where app.pending != nil || work.active || app.memoryChat.busy { try await wait(25) }
+            for _ in 0..<290 where app.pending != nil || app.memoryChat.busy { try await wait(25) }
             let saved = activity()
             try check(
                 saved?.id == flow.id && saved?.phase == .done && saved?.completedTools == ["memory_search"],

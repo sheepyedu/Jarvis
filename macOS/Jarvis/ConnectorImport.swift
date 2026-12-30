@@ -78,6 +78,9 @@ struct ConnectorImport: View {
                 )
             )
             .foregroundStyle(.secondary).font(.callout).multilineTextAlignment(.center)
+            Text(app.t("微信请导入专用连接器包。导入后默认关闭，启用「用于 Jarvis」后再选择本机归档。",
+                       "Import the dedicated WeChat package. It stays off until you enable Use in Jarvis and choose a local archive."))
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack(spacing: 12) {
                 Button(app.t("选择文件", "Choose file"), action: choose).buttonStyle(ConnectorPrimary())
                 Button(app.t("保存模板", "Save template"), action: template).buttonStyle(QuietPill(compact: true))

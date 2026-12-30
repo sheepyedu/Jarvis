@@ -40,8 +40,10 @@ import UserNotifications
             let notices = DreamNotifications(client: client, defaults: defaults)
             let app = JarvisStore(dataFolder: root.appendingPathComponent(suite))
             notices.attach(app: app)
-            for kind: ReplyDestination.Kind in [.cli, .work] {
-                let route = ReplyDestination(kind: kind, id: UUID())
+            for kind: ReplyDestination.Kind in [.home] {
+                let chat = ChatLog(entries: [Entry(user: true, text: "QUESTION")])
+                app.desk.chats = [chat]
+                let route = ReplyDestination(kind: kind, id: chat.id)
                 let driver = WorkRPC(folder: root, prompt: "INTERACTIVE_WIRE_CHECK")
                 driver.inputDestination = route
                 let task = Task {
@@ -101,7 +103,7 @@ import UserNotifications
             precondition(snapshots == ["First chunk", "Second chunk"])
             precondition(DiskProbe.check() == .unknown)
             print(
-                "PASS: questions in chat and terminal via stdio, numeric/string IDs, stale/duplicate/resolved requests, return routing, privacy, Orca partials"
+                "PASS: questions in chat via stdio, numeric/string IDs, stale/duplicate/resolved requests, return routing, privacy, Orca partials"
             )
         #endif
     }

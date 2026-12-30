@@ -26,7 +26,7 @@ Find Antigravity work sessions by project and date. If only a summary was saved 
 
 ## Access and limits
 
-Sync records local conversation locations and update times. To send a message, choose the target conversation in Work → Desktop.
+Sync records local conversation locations and update times.
 
 ## Verification
 

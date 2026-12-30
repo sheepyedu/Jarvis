@@ -562,41 +562,17 @@ struct VoiceOptionLabels: PreferenceKey {
         voice.stop()
         app.openChat()
         print("PASS both paths survive hangup and navigation without input or output leakage")
-        let work = WorkSession.shared
-        work.update(agent: .codex, directory: area)
         app.homeAccess = .full
-        for flow in ["FLOW_TEST", "FLOW_TEST_CANCEL_REVOKE"] {
-            app.openChat()
-            try voice.openFixture(app: app, memory: memory, engine: .codex)
-            let id = app.chatID!
-            transcript(flow)
-            start(flow)
-            let cancel = flow.hasSuffix("REVOKE")
-            let jobs: [WorkBridge.Dict] = cancel ? [["task":"WORKER_SLOW"]] : [
-                ["task":"WORKER_CODEX", "request_id":"a", "follow_up_agents":["antigravity"]],
-                ["task":"WORKER_CLAUDE", "agent":"claude", "request_id":"b"]]
-            for (n, args) in jobs.enumerated() {
-                let p: WorkBridge.Dict = ["tool":"work_send", "callId":"work-\(n)", "turnId":flow, "arguments":args]
-                voice.receiveFixture(["type":"rpc", "id":n, "method":"item/tool/call", "params":p])
-                try await wait("dispatched voice Work job") { work.launches.filter { $0.chat == id }.count == n+1 }
-            }
-            finish(flow, "FIRST_DISPATCH")
-            voice.stop(app: app)
-            try await wait("acknowledgement transfers Work ownership") { voice.workCallbacks.hasPending }
-            app.openChat()
-            if cancel { app.homeAccess = .memory }
-            try await wait("voice callback") { !voice.workCallbacks.hasPending && work.workers.isEmpty }
-            let results = work.launches.filter { $0.chat == id }
-            let last = app.desk.chats.first { $0.id == id }!.entries.last
-            if cancel {
-                try require(results.last?.status == .cancelled, "revoking permissions cancels dispatch")
-            } else {
-                try require(results.count == 3 && results.allSatisfy { $0.status == .succeeded } &&
-                            last?.text == "CHAIN_DONE" && last?.interrupted == nil,
-                            "parallel voice Work returns to originating thread and continues")
-            }
-        }
-        print("PASS native tool dispatch -> hangup -> parallel Work -> callback -> follow-up, scope revocation")
+        try voice.openFixture(app: app, memory: memory, engine: .codex)
+        transcript("RETIRED_TOOL")
+        start("retired")
+        let params: WorkBridge.Dict = ["tool": "work_send", "callId": "old", "turnId": "retired",
+                                       "arguments": ["task": "must never run"]]
+        voice.receiveFixture(["type": "rpc", "id": 1, "method": "item/tool/call", "params": params])
+        try await Task.sleep(for: .milliseconds(100))
+        try require(WorkSession.shared.launches.isEmpty && WorkSession.shared.workers.isEmpty, "voice rejects retired tools")
+        voice.stop()
+        print("PASS voice cannot dispatch Work")
     }
 
     // Exercise a mounted SwiftUI tree in a non-ordered window, including changes after first appearance.

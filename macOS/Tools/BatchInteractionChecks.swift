@@ -213,7 +213,6 @@ import SwiftUI
         tabs.separate(c,near:b,side:.trailing)
         tabs.separate(d,near:a,side:.trailing)
         precondition(tabs.panes.map(\.tab)==[a.tab,b.tab,c.tab])
-        try await render(WorkPaneDeck(tabs:tabs),CGSize(width:1260,height:600),"split")
         func splitView(_ view:NSView)->NSSplitView? {
             if let split=view as? NSSplitView,split.arrangedSubviews.count==3 {return split}
             for child in view.subviews {if let found=splitView(child) {return found}}
@@ -228,13 +227,11 @@ import SwiftUI
         }
         tabs.separate(a,near:c,side:.bottom)
         precondition(tabs.split.vertical && tabs.panes.map(\.tab)==[b.tab,c.tab,a.tab])
-        try await render(WorkPaneDeck(tabs:tabs),CGSize(width:874,height:940),"vertical")
         tabs.removePane(a)
         tabs.removePane(b)
         precondition(tabs.current===c && tabs.panes.count==1)
         let group=WorkPeerGroup(name:"展览协作")
         a.peerGroup=group;b.peerGroup=group;c.peerGroup=group
-        try await render(WorkTeamPanel(work:d,draft:.constant("")),CGSize(width:680,height:680),"team")
         try await render(ExtraSourcePanel(source:ExtraSource.downloads[0]),CGSize(width:760,height:720),"source")
         print("PASS badge, split orientation, pane size controls and survivor, grouped panel snapshots")
     }

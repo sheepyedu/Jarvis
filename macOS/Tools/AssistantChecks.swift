@@ -19,6 +19,13 @@ import Foundation
         try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
         #if JARVIS_ASSISTANT_FIXTURE
+        if CommandLine.arguments.contains("--home-routing") {
+            try await DispatchChecks.run(root: root)
+            try await ChannelChecks.run(root: root)
+            try await NotificationChecks.run(root: root)
+            try await QuestionChecks.run(root: root)
+            return
+        }
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
         if CommandLine.arguments.count == 1 || CommandLine.arguments.contains("--recovery-only") || CommandLine.arguments.contains("--hooks-only") {
@@ -52,18 +59,6 @@ import Foundation
             return
         }
         #endif
-        if CommandLine.arguments.contains("--codex-guide-existing-test") {
-            try await ChannelChecks.guided(.codex, seeded:true)
-            return
-        }
-        if let provider = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-guide") }) {
-            try await ChannelChecks.guided(provider)
-            return
-        }
-        if let selected = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-single-window") }) {
-            try await ChannelChecks.singleWindow(root:root,provider:selected)
-            return
-        }
         let base = root.appendingPathComponent("manifest/desktop")
         let time = Date()
         let row = DreamEvidence(ref: "sample", source: "notes", date: time, title: "title", text: "body", mine: true)
@@ -321,7 +316,7 @@ import Foundation
             let args = try client.arguments()
             let prompt = try client.prompt(question: "hello", history: [], attachments: [], english: false)
             precondition(prompt.contains("PAGE_ONE") == (scope == .full))
-            precondition(prompt.contains("work_send") == (scope == .full))
+            precondition(!prompt.contains("work_send"))
             precondition(args.joined().contains("--assistant-channel") == (scope == .full))
             precondition(JarvisModel.options.allSatisfy(args.contains))
         }

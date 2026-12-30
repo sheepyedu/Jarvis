@@ -948,6 +948,10 @@ struct ConnectorPanel: View {
                 Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
                     .font(.callout).foregroundStyle(.orange)
             }
+        } else if id == "wechat" && item.wechatPackage == nil {
+            Text(app.t("请在「连接器」中点「导入」，选择微信专用连接器包。导入后默认关闭。",
+                       "Choose Import in Connectors and select the WeChat package. It stays off by default."))
+                .font(.callout).foregroundStyle(.secondary)
         } else if id == "wechat" && !item.selected {
             Text(
                 app.t(

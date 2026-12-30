@@ -53,12 +53,12 @@ def verify(out, *, legacy_four=False, legacy_five=False, people_only=False):
     raw_taps = re.findall(r'\bTap "([^"]+)" Button',log)
     # XCTest can report the accessibility label before SwiftUI attaches the
     # identifier to a native tab. Preserve the original log strings as well.
-    tab_names = {"记忆":"tab.memory","Memory":"tab.memory","Work":"tab.work","设置":"tab.settings",
+    tab_names = {"记忆":"tab.memory","Memory":"tab.memory","设置":"tab.settings",
                  "Settings":"tab.settings","Jarvis":"tab.jarvis"}
     taps = [tab_names.get(x,x) for x in raw_taps]
     if dark:
-        cycle = ["tab.memory", "tab.work", "tab.settings", "tab.jarvis"] * 4
-        assert any(taps[i:i+16] == cycle for i in range(len(taps)-15))
+        cycle = ["tab.memory", "tab.settings", "tab.jarvis"] * 4
+        assert any(taps[i:i+len(cycle)] == cycle for i in range(len(taps)-len(cycle)+1))
     if not people_only:
         assert taps.count("tab.memory") == (10 if dark else 6) and taps.count("home.newChat") == 2
         assert taps.count("memory.category.projects") == 4 and taps.count("tab.jarvis") == (6 if dark else 2)

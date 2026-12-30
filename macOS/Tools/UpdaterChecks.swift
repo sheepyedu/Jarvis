@@ -141,49 +141,28 @@ import Foundation
             [1, 2, 3, 4, 5].map { AppUpdater.retryDelay($0) } == [300, 900, 3600, 14400, 14400], "bounded retries")
         try expect(AppUpdater.interval == 14400, "timer interval")
         print(
-            "PASS: signed ZIP, key/build rejection, traversal, tampering, atomic exchange, startup token, failure rollback, Work and draft protection."
+            "PASS: signed ZIP, key/build rejection, traversal, tampering, atomic exchange, startup token, failure rollback, navigation and draft protection."
         )
     }
 
     @MainActor static func handoff(_ root: URL) throws {
         let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
-        let suite = "local.jarvis.updater.fixture." + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let work = WorkSession(defaults: defaults)
-        app.section = .work
         app.mode = .dream
         app.chatID = UUID()
-        work.lines = [WorkLine(mine: true, text: "Prior fixture")]
-        work.update(agent: .claude, directory: root)
-        work.output = ["Finished fixture"]
-        work.lines = [WorkLine(mine: false, text: "Secondary fixture")]
         let ticket = UUID()
-        func capture() throws -> URL { try UpdateHandoff.capture(app, work: work, ticket: ticket, build: 21) }
+        func capture() throws -> URL { try UpdateHandoff.capture(app, ticket: ticket, build: 21) }
         app.draft = "not sent"
         try reject { _ = try capture() }
         app.draft = ""
-        app.workDraft = "not sent"
-        try reject { _ = try capture() }
-        app.workDraft = ""
         app.pending = UUID()
         try reject { _ = try capture() }
         app.pending = nil
-        work.active = true
-        try reject { _ = try capture() }
-        work.active = false
         let file = try capture()
         try expect(
             try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600, "snapshot permissions")
         let fresh = JarvisStore(dataFolder: app.home)
-        let restored = WorkSession(defaults: defaults)
-        try expect(try UpdateHandoff.restore(fresh, work: restored, ticket: ticket) == 21, "snapshot build")
-        try expect(fresh.mode == .dream && fresh.section == .work && fresh.chatID == app.chatID, "navigation")
-        try expect(
-            restored.lines.first?.text == "Secondary fixture" && restored.output == work.output, "active Work context"
-        )
-        restored.update(agent: .codex, directory: nil)
-        try expect(restored.lines.first?.text == "Prior fixture", "other Work context")
-        try reject { _ = try UpdateHandoff.restore(fresh, work: restored, ticket: UUID()) }
+        try expect(try UpdateHandoff.restore(fresh, ticket: ticket) == 21, "snapshot build")
+        try expect(fresh.mode == .dream && fresh.section == .jarvis && fresh.chatID == app.chatID, "navigation")
+        try reject { _ = try UpdateHandoff.restore(fresh, ticket: UUID()) }
     }
 }

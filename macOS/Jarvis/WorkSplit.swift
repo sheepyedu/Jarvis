@@ -49,37 +49,3 @@ extension WorkTabs {
         selected = tab === WorkSession.shared ? nil:tab.tab
     }
 }
-
-struct WorkPaneDeck: View {
-    @ObservedObject var tabs: WorkTabs
-    var body: some View {
-        let panes = tabs.panes
-        Group {
-            if panes.count == 1 { pane(tabs.current,false) }
-            else if tabs.split.vertical {
-                VSplitView {
-                    ForEach(panes,id:\.tab) { work in pane(work,true).frame(minHeight:185) }
-                }
-            } else {
-                HSplitView {
-                    ForEach(panes,id:\.tab) { work in pane(work,true).frame(minWidth:250) }
-                }
-            }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity)
-    }
-    private func pane(_ work:WorkSession,_ split:Bool)->some View {
-        WorkStage(work:work,split:split)
-            .padding(split ? 6:0).clipped()
-            .background {
-                if split && tabs.panes.first === work {
-                    BalancePanes(count:tabs.panes.count,vertical:tabs.split.vertical)
-                }
-            }
-            .overlay { if split { RoundedRectangle(cornerRadius:12).stroke(tabs.current === work ? Color.indigo.opacity(0.58):.secondary.opacity(0.16)).allowsHitTesting(false) } }
-            .simultaneousGesture(TapGesture().onEnded { if split { tabs.selected = work === WorkSession.shared ? nil:work.tab } })
-            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: {
-                tabs.paneDrag.frames[work.tab]=$0
-            }.id(work.tab)
-    }
-}
-

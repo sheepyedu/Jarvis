@@ -154,10 +154,7 @@ extension JarvisStore {
         var filed = [UUID: [RecentConversation]]()
     }
 
-    private weak var history: WorkHistory?
-    private var rowsRevision: UInt64 = 0
     private var regular: Page?
-    private var liveWork = Set<UUID>()
     private var chatFolders = [ChatFolder]()
     private var archive: Page?
 
@@ -166,22 +163,16 @@ extension JarvisStore {
         archive = nil
     }
 
-    func page(chats: [ChatLog], history: WorkHistory, archived: Bool,
-              folders: [ChatFolder] = [], live: Set<UUID> = []) -> Page {
-        if !archived && (liveWork != live || chatFolders != folders) {
+    func page(chats: [ChatLog], archived: Bool,
+              folders: [ChatFolder] = []) -> Page {
+        if !archived && chatFolders != folders {
             regular = nil
-            liveWork = live
             chatFolders = folders
         }
-        if self.history !== history || rowsRevision != history.rowsRevision {
-            invalidate()
-            self.history = history
-            rowsRevision = history.rowsRevision
-        }
         if let hit = archived ? archive : regular { return hit }
-        // merged already sorts home and Work together, including pin order.
+        // Keep legacy Work records on disk, outside the Home conversation index.
         let matching = chats.filter { $0.archived == archived }
-        let merged = RecentConversation.merged(matching, history.rows, archived: archived)
+        let merged = RecentConversation.merged(matching, [], archived: archived)
         // Split the already sorted rows before grouping, keeping pins first inside folders too.
         var owners = [ChatFolder.Member: UUID]()
         for folder in folders where !archived {
@@ -193,12 +184,11 @@ extension JarvisStore {
                 filed[folder, default: []].append(entry)
                 return false
             }
-            if !archived, case .work(let work) = entry { return !live.contains(work.id) }
             return true
         }
-        let branches = RecentConversation.branches(remaining)
+        let branches = remaining.map { RecentConversation.Branch(group: nil, items: [$0]) }
         let pinned = archived ? 0 : branches.count { $0.items.first?.pin != nil }
-        let total = chats.count + history.rows.count
+        let total = chats.count
         let page = Page(branches: branches, limit: max(12, pinned),
                         archivedCount: archived ? merged.count : total - merged.count, filed: filed)
         if archived { archive = page } else { regular = page }
@@ -208,10 +198,6 @@ extension JarvisStore {
 
 struct ChatLibraryView: View {
     @EnvironmentObject private var app: JarvisStore
-    @ObservedObject private var workHistory=WorkHistory.shared
-    @ObservedObject private var tabs = WorkTabs.shared
-    @ObservedObject private var dispatches = WorkSession.shared
-    @State private var editingGroup: WorkPeerGroup?
     @State private var expanded = false
     @State private var openFolders = Set<UUID>()
     @State private var folderName = ""
@@ -278,10 +264,7 @@ struct ChatLibraryView: View {
     @ViewBuilder private func entryRow(_ entry: RecentConversation) -> some View {
         switch entry {
         case .home(let chat): row(chat)
-        case .work(let work):
-            RecentWorkRow(item: work, dispatch: work.fromJarvis == true
-                ? dispatches.launches.first { $0.id == work.id && $0.profile == WorkLaunch.profileID(app.home) } : nil,
-                rename: { startRename(entry) })
+        case .work: EmptyView()
         }
     }
     private func nameFolder(_ folder: ChatFolder? = nil) {
@@ -349,8 +332,7 @@ struct ChatLibraryView: View {
     }
 
     var body: some View {
-        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: false,
-                                                 folders: app.desk.chatFolders ?? [], live: Set(tabs.visible.map(\.address)))
+        let page = app.sidebarConversations.page(chats: app.desk.chats, archived: false, folders: app.desk.chatFolders ?? [])
         let list = page.branches
         let limit = page.limit
         VStack(alignment: .leading, spacing: 9) {
@@ -363,24 +345,14 @@ struct ChatLibraryView: View {
                           systemImage: "pencil.line").font(.callout).lineLimit(1)
                 }.buttonStyle(.plain).padding(.horizontal, 12)
             }
-            OpenWorkSessions { startRename(.work($0)) }
             LazyVStack(spacing: 3) {
-                if page.branches.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty && app.workDraft.isEmpty && tabs.other.isEmpty {
+                if page.branches.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty {
                     Text(t("还没有对话", "No chats yet")).font(.callout)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
                 }
                 ForEach(list.prefix(expanded ? list.count : limit)) { branch in
-                    if let group = branch.group {
-                        SidebarGroup(group:group,count:branch.items.count,rename:{
-                            name = group.name
-                            editingGroup = group
-                        }) {
-                            ForEach(branch.items) { entry in entryRow(entry) }
-                        }
-                    } else if let entry = branch.items.first {
-                        entryRow(entry)
-                    }
+                    ForEach(branch.items) { entry in entryRow(entry) }
                 }
                 if list.count > limit {
                     Button(expanded ? t("收起", "Show less") : t("查看全部 \(list.count) 条", "Show all \(list.count)")) {
@@ -389,16 +361,6 @@ struct ChatLibraryView: View {
                     .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary).padding(.top, 7)
                 }
             }
-        }
-        .alert(t("命名协作组","Name group"),isPresented:Binding(get:{editingGroup != nil},set:{if !$0 {editingGroup=nil}}),
-               presenting:editingGroup) { group in
-            TextField(t("协作组名称","Group name"),text:$name)
-            Button(t("取消","Cancel"),role:.cancel) {}
-            Button(t("保存","Save")) {
-                var value = group
-                value.name = String(name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(56))
-                workHistory.rename(value,in:app)
-            }.keyboardShortcut(.defaultAction)
         }
         .alert(
             t("重命名对话", "Rename chat"),
@@ -409,46 +371,6 @@ struct ChatLibraryView: View {
             Button(t("保存", "Save")) { app.renameRecent(entry,to:name) }.keyboardShortcut(.defaultAction)
         } message: { _ in
             Text(t("留空恢复自动标题，最多 100 个字符。", "Clear to restore the automatic title. Up to 100 characters."))
-        }
-    }
-}
-
-private struct SidebarGroup<Rows: View>: View {
-    @EnvironmentObject private var app: JarvisStore
-    let group: WorkPeerGroup
-    let count: Int
-    let rename: () -> Void
-    @ViewBuilder let rows: () -> Rows
-    @AppStorage private var folded: Bool
-
-    init(group: WorkPeerGroup, count: Int, rename: @escaping () -> Void, @ViewBuilder rows: @escaping () -> Rows) {
-        self.group = group
-        self.count = count
-        self.rename = rename
-        self.rows = rows
-        _folded = AppStorage(wrappedValue:false,"jarvis.sidebar.folded." + group.id.uuidString)
-    }
-    var body: some View {
-        VStack(alignment:.leading,spacing:2) {
-            HStack(spacing:5) {
-                Button { folded.toggle() } label: {
-                    HStack(spacing:6) {
-                        Image(systemName:folded ? "chevron.right" : "chevron.down")
-                            .font(.caption2).frame(width:10)
-                        Image(systemName:"person.2.fill").foregroundStyle(app.accent)
-                        Text(verbatim:group.title(app.english)).fontWeight(.medium).lineLimit(1)
-                        Spacer(minLength:0)
-                        Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    }.frame(height:32).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("recent.team."+group.id.uuidString)
-                Button(action:rename) { Image(systemName:"pencil").frame(width:22,height:26) }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help(app.t("重命名","Rename"))
-            }.padding(.horizontal,9)
-            if !folded {
-                VStack(spacing:1) { rows() }.padding(.leading,7)
-                    .overlay(alignment:.leading) { Rectangle().fill(.quaternary).frame(width:1) }
-                    .padding(.leading,14)
-            }
         }
     }
 }

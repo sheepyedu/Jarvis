@@ -1,6 +1,6 @@
 # Orca
 
-Use Orca’s local session history in reviews or continue an Orca chat in Work. Remote conversations require a paired device in Orca.
+Use Orca’s local session history in reviews.
 
 ## What to do
 
@@ -14,7 +14,7 @@ Use Orca’s local session history in reviews or continue an Orca chat in Work. 
 
 4. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
 
-5. In Jarvis, to continue a chat, open Work → Desktop → Orca. Choose the device and verify the workspace and conversation. Sending posts your message to that original conversation.
+5. In Jarvis, check the last sync time on the Orca card.
 
 ## Permissions
 

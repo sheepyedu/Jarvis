@@ -374,14 +374,6 @@ struct MobileSettingsView: View {
     }
     private func deviceControls(_ device: MobilePairedDevice) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Picker(app.t("Work 最高权限", "Maximum Work access"), selection: Binding(
-                get: { device.maxAccess },
-                set: { value in save { try store.policy(deviceID: device.id, maxAccess: value, allowPrivateMemory: device.allowPrivateMemory) } })
-            ) {
-                Text(app.t("只读", "Read only")).tag(MobileAccess.restricted)
-                Text(app.t("工作区写入", "Workspace write")).tag(MobileAccess.workspace)
-                Text(app.t("完全访问", "Full access")).tag(MobileAccess.full)
-            }.pickerStyle(.segmented)
             // Older paired clients can still have a grant. Only offer to revoke it.
             if device.allowPrivateMemory {
                 Button(app.t("撤销旧版私密记忆权限", "Revoke legacy private memory access"), systemImage: "lock") {

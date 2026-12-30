@@ -18,7 +18,6 @@ import SwiftUI
         let chat = ChatLog(entries: [Entry(user: true, text: "Help me audit the exhibition checklist")])
         app.desk.chats = [chat]
         app.workDraft = "Unsent draft"
-        let workflow = UUID()
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 854, height: 555), styleMask: [.borderless], backing: .buffered,
             defer: false)
@@ -44,53 +43,6 @@ import SwiftUI
             window.effectiveAppearance.performAsCurrentDrawingAppearance { view.cacheDisplay(in: frame, to: image) }
             try image.representation(using: .png, properties: [:])!.write(
                 to: out.appendingPathComponent(name + ".png"))
-        }
-        for english in [false, true] {
-            app.english = english
-            let code = english ? "en" : "zh"
-            work.launches = []
-            let sample =
-                english
-                ? [
-                    "Check the exhibition checklist against the gallery layout", "Review the draft for readability",
-                    "Combine open items and identify next steps", "Double-check the exhibition signage",
-                ] : ["核对展览清单与现场动线", "复核海报文案和表格可读性", "整理尚待确认的事项，给出下一步建议", "再次核对展厅标牌"]
-            for (i, agent) in WorkAgent.allCases.enumerated() {
-                let phase: WorkLaunch.Status = i == 0 ? .succeeded : (i == 1 ? .failed : .running)
-                let item = WorkLaunch(
-                    id: UUID(), parent: workflow, chat: chat.id, profile: WorkLaunch.profileID(app.home),
-                    question: chat.entries[0].id,
-                    round: i == 2 ? 2 : 1, request: nil, signature: "mock", provider: agent.rawValue,
-                    directory: URL(fileURLWithPath: "/Demo/Exhibition/Mock"), level: "restricted", text: sample.indices.contains(i) ? sample[i] : agent.title,
-                    status: phase, failure: i == 1 ? "timeout" : nil)
-                work.launches.append(item)
-            }
-            try await render(
-                WorkView().padding(10).frame(width: 734, height: 584), size: NSSize(width: 734, height: 584),
-                name: code + "-summary", english: english)
-            let child = WorkSession(defaults: work.defaults)
-            child.restoreReceipt(work.launches.last!, app: app)
-            child.active = true
-            WorkTabs.shared.other.append(child)
-            WorkTabs.shared.selected = child.tab
-            try await render(
-                WorkView().padding(10), size: NSSize(width: 854, height: 555), name: code + "-running",
-                english: english)
-            var entry = work.launches.last!
-            entry.status = .succeeded
-            entry.result =
-                english
-                ? "## Open items\n\n- **Lighting** — verify glare at noon.\n- **Labels** — confirm final print size."
-                : "## 待确认的事项\n\n- **灯光**　中午复核玻璃处的反光。\n- **说明牌**　确认最终印刷尺寸。"
-            entry.finished = Date()
-            work.launches[work.launches.count - 1] = entry
-            child.active = false
-            child.lines.append(WorkLine(mine: false, text: entry.result!))
-            try await render(
-                WorkView().padding(10), size: NSSize(width: 854, height: 555), name: code + "-completed",
-                english: english)
-            WorkTabs.shared.close(child)
-            precondition(app.workDraft == "Unsent draft" && work.lines.isEmpty && work.workers.isEmpty)
         }
         app.english = false
         work.launches = []
@@ -502,13 +454,6 @@ import SwiftUI
         let url = repo.appendingPathComponent("Gallery.swift")
         try "// sample".write(to: url, atomically: true, encoding: .utf8)
         work.attach([url, pic])
-        for en in [false, true] {
-            app.english = en
-            let width: CGFloat = en ? 698 : 902
-            try await render(
-                WorkView().padding(14).frame(width: width, height: 698), size: .init(width: width, height: 698),
-                name: en ? "work-dark" : "work", english: en)
-        }
         precondition(JarvisLanguage.usesEnglish(nil, preferred: ["en-GB"]))
         precondition(JarvisLanguage.usesEnglish("en", preferred: ["zh-Hans"]))
         precondition(!JarvisLanguage.usesEnglish(nil, preferred: ["zh-Hans-CN"]))
@@ -529,13 +474,6 @@ import SwiftUI
         liveTab.surface = .desktop
         liveTab.desktop.agent = nil
         let originalDraft = app.workDraft
-        for en in [false,true] {
-            app.english = en
-            let width: CGFloat = en ? 698 : 902
-            try await render(
-                WorkView().padding(14).frame(width:width,height:650),size:.init(width:width,height:650),
-                name: en ? "desktop-en" : "desktop-zh",english:en)
-        }
         await liveTab.desktop.reload()
         let mode = liveTab.desktop
         precondition(mode.targets.count == 3 && mode.target == nil && !mode.canSend)
@@ -694,76 +632,9 @@ import SwiftUI
         try await responder.node.download(doc: testDoc, file: published["section"] as! String, to: copy)
         let verifyBytes = try Data(contentsOf: copy)
         precondition(verifyBytes == originalData)
-        let attached = area.appendingPathComponent("brief.txt")
-        try Data("only-this-file-marker".utf8).write(to: attached)
-        let fileID = try await origin.publish(attached, doc: testDoc)["section"] as! String
-        let pair = NativeDestinations.Paired(node: origin, run: run, recipient: member)
-        NativeDestinations.shared.bind(origin, run: run, recipient: member, title: "QA", provider: .codex)
-        let fresh = ChatLog(entries: [Entry(user: true, text: "Test", scope: HomeAccess.full.rawValue)])
-        let other = ChatLog(entries: [Entry(user: true, text: "Unrelated", scope: HomeAccess.full.rawValue)])
-        app.homeAccess = .full
-        app.desk.chats = [fresh, other]
-        app.pending = fresh.id
-        let chain = WorkChain(chat: fresh.id, question: fresh.entries[0].id, app: app, session: host)
-        let invocation = try chain.invoke(
-            "work_send",
-            arguments: [
-                "target_id": pair.alias, "task": "file-task", "memory_scope": "combined", "request_id": "qa",
-                "attachment_ids": [fileID],
-            ], app: app)
-        guard let runKey = invocation["id"] as? String else { fatalError("failed to start \(invocation)") }
-        var delivered: JarvisNode.Object?
-        for _ in 0..<40 {
-            let search = try await responder.node.call("worker.next", ["from": origin.actorID])
-            if let row = (search["items"] as? [JarvisNode.Object])?.first {
-                delivered = row
-                break
-            }
-            try await Task.sleep(for: .milliseconds(150))
-        }
-        guard let row = delivered else { fatalError("No incoming work") }
-        var forged = row
-        forged["text"] = "wrong task"
-        do {
-            try await responder.receiveDispatch(forged)
-            preconditionFailure("modified task executed")
-        } catch JarvisNode.Failure.service(let reason) { precondition(reason == "dispatch_mismatch") }
-        try await responder.receiveDispatch(row)
-        let reports = try await chain.collect()
-        precondition(
-            reports?.contains("verified file and task") == true
-                && chain.deliveredTickets.map(\.uuidString) == [runKey])
-        let proof = try await origin.call("worker.show", ["run": run, "dispatch": row["dispatch"]!])
-        precondition(proof["effective_scope"] as? String == "work")
-        app.pending = nil
-        let unconfirmed = WorkHandoff.saved(app.home)
-        precondition(unconfirmed.count == 1)
-        let reloadedApp = JarvisStore(dataFolder: app.home)
-        reloadedApp.chatID = other.id
-        reloadedApp.homeAccess = .selected
-        await WorkRecovery.shared.poll(reloadedApp, session: host)
-        precondition(reloadedApp.desk.chats[0].entries.count == 1)
-        reloadedApp.homeAccess = .full
-        await WorkRecovery.shared.poll(reloadedApp, session: host)
-        precondition(reloadedApp.desk.chats[0].entries.last?.text.contains("verified file and task") == true)
-        try unconfirmed[0].store(app.home)
-        let again = JarvisStore(dataFolder: app.home)
-        again.homeAccess = .full
-        await WorkRecovery.shared.poll(again, session: host)
-        precondition(
-            again.desk.chats[0].entries.count == 2 && again.desk.chats[1].entries.count == 1
-                && WorkHandoff.saved(app.home).isEmpty)
-        print(
-            "PASS paired Home dispatch, grant ceiling, tampered envelope rejection, actual attachment via prompt and single callback to original chat after reload"
-        )
         try await render(
             SharedWorkspacePanel(work: host), size: .init(width: 820, height: 605), name: "workspace-live",
             english: false)
-        precondition(unconfirmed[0].authorized(autoPrefs))
-        NativeDestinations.shared.forget(pair.alias)
-        NativeDestinations.shared.bind(origin, run: run, recipient: member, title: "Reconnected", provider: .codex)
-        precondition(!unconfirmed[0].authorized(autoPrefs))
-        print("PASS reconnecting an identical target cannot revive an old callback grant")
         let exchange = SharedDirectory.shared
         try await exchange.share(origin, doc: testDoc, in: area, reveal: false)
         try await exchange.share(origin, doc: testDoc, in: area, reveal: false)
@@ -773,13 +644,13 @@ import SwiftUI
         for (n, channel) in channels.enumerated() {
             let markdown = try String(
                 contentsOf: channel.folder.appendingPathComponent("Workspace.md"), encoding: .utf8)
-            precondition(!markdown.contains("Checklist.txt") && !markdown.contains("brief.txt"))
+            precondition(!markdown.contains("Checklist.txt"))
             let outbox = channel.folder.appendingPathComponent("Updates")
             let file = outbox.appendingPathComponent(readyName)
             let body = Data("isolated-exchange-\(n)".utf8)
             try body.write(to: file, options: .atomic)
             try fm.createSymbolicLink(
-                at: outbox.appendingPathComponent(UUID().uuidString + ".ready"), withDestinationURL: attached)
+                at: outbox.appendingPathComponent(UUID().uuidString + ".ready"), withDestinationURL: source)
             await exchange.refresh(channel)
             precondition(fm.fileExists(atPath: file.appendingPathExtension("received").path))
             try body.write(to: file, options: .atomic)
@@ -804,19 +675,9 @@ import SwiftUI
             TopBar().padding(10).frame(width: 890, height: 74), size: .init(width: 890, height: 74), name: "home-bar",
             english: false)
         work.removeFiles()
-        work.active = true
-        app.workDraft = "请再检查一下移动端的导航。"
-        precondition(work.enqueue("请统一海报与预约页中的日期。", english: false))
-        try await render(
-            WorkView().padding(10).frame(width: 710, height: 600), size: .init(width: 710, height: 600),
-            name: "queue", english: false)
-        work.active = false
-        if let first = work.followUps.first { work.discardCard(first) }
         try await render(
             WorkRunPanel(journal: journal, initial: "worker-0", en: false, driver: nil),
             size: .init(width: 786, height: 530), name: "team", english: false)
-        print(
-            "PASS: 6 synthetic Work task views, two languages and appearances, narrow editor, active and finished task, draft preserved."
-        )
+        print("PASS shared provider, journal and conversation component checks")
     }
 }

@@ -39,7 +39,6 @@ struct RemoteCodexConnectorCard: View {
                     exampleRow(t("自定义目录示例", "Custom profile"), "/data/dev/codex-profile")
                     exampleRow(t("会话日志位置", "Session logs"), "~/.codex/sessions/2026/12/26/rollout-*.jsonl")
                     exampleRow(t("归档会话目录", "Archived sessions"), "~/.codex/archived_sessions/")
-                    exampleRow(t("Work 项目目录（独立）", "Work project dir (separate)"), "/srv/projects/demo")
                 }
                 .padding(.top, 6)
             } label: {

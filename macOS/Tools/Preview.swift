@@ -203,9 +203,6 @@ import SwiftUI
         state.mode = .tasks
         state.persist(JournalTodo(text: "Check visual layouts", due: Date(), priority: true))
         try await render("tasks", 1020, 670)
-        state.handoff("Review this plan")
-        precondition(state.workDraft == "Review this plan" && state.section == .work)
-        try await render("work-small", 1020, 670)
         state.section = .connectors
         try await render("connections-small", 1020, 670)
         precondition(JarvisStore(dataFolder: test).desk.todos.count == 1)
@@ -213,6 +210,6 @@ import SwiftUI
         try checkDesk(state, catalog)
         try checkSignalInputs(at: test)
         try checkAurora(out)
-        print("Preview, data, scope and handoff checks passed")
+        print("Preview, data, scope checks passed")
     }
 }

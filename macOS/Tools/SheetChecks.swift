@@ -17,7 +17,7 @@ import SwiftUI
         let other = ChatLog(entries: [Entry(user: true, text: "B")])
         state.desk.chats = [chat, other]
         func page(_ archived: Bool = false) -> SidebarConversationIndex.Page {
-            state.sidebarConversations.page(chats: state.desk.chats, history: history, archived: archived)
+            state.sidebarConversations.page(chats: state.desk.chats, archived: archived)
         }
         precondition(page().branches.count == 2 && page(true).branches.isEmpty)
         state.togglePin(other.id)
@@ -27,19 +27,11 @@ import SwiftUI
         precondition(first.title == "New")
         state.archiveChat(other.id, true)
         precondition(page().archivedCount == 1 && page(true).branches.count == 1)
-        history.renameSession(session.id, to: "Work 2", in: state)
-        guard case let .work(row)? = page().branches.first?.items.first(where: { $0.id == session.id }) else { preconditionFailure() }
-        precondition(row.displayTitle == "Work 2")
-        var updated = peer
-        updated.name = "Renamed group"
-        history.rename(updated, in: state)
-        precondition(page().branches.first?.group?.name == updated.name)
-        precondition(history.archive(session.id, true, in: state))
-        precondition(page().archivedCount == 2 && page(true).branches.count == 2)
+        precondition(!page().branches.flatMap(\.items).contains { $0.id == session.id })
         state.desk.chats.removeAll()
-        precondition(page().branches.isEmpty && page(true).branches.count == 1)
+        precondition(page().branches.isEmpty && page(true).branches.isEmpty)
         history.flush()
-        print("PASS sidebar invalidation: group, pin, rename, archive, Work title, group change, Work archive, deletion")
+        print("PASS home sidebar: exclude Work history, pin, rename, archive, deletion")
 
         var value = state.desk
         value.chats = (0..<2000).map { n in
@@ -50,15 +42,14 @@ import SwiftUI
         }
         state.adoptDreamDesk(value)
         func baseline() -> [RecentConversation] {
-            let all = state.recentChats.map(RecentConversation.home) +
-                history.rows.filter { $0.archived != true }.map(RecentConversation.work)
+            let all = state.recentChats.map(RecentConversation.home)
             return all.sorted { left, right in
                 if left.pin != right.pin { return (left.pin ?? .distantPast) > (right.pin ?? .distantPast) }
                 return left.at == right.at ? left.id.uuidString < right.id.uuidString : left.at > right.at
             }
         }
         let expected = RecentConversation.branches(baseline())
-        precondition(page().branches.map(\.id) == expected.map(\.id) && page().archivedCount == 401)
+        precondition(page().branches.map(\.id) == expected.map(\.id) && page().archivedCount == 400)
         precondition(page().limit == max(12, expected.filter { $0.items.first?.pin != nil }.count))
         let iterations = 20
         func sample(_ work: () -> Int) -> Double {
@@ -88,53 +79,10 @@ import SwiftUI
     }
 
     static func routeChecks(_ home: URL) async throws {
-        let state = JarvisStore(dataFolder: home)
-        let root = home.appendingPathComponent("work-history-v1")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        var rows: [WorkRecent] = []
-        for name in ["first", "second", "corrupt"] {
-            let session = WorkSession(defaults: .standard)
-            session.lines = [WorkLine(mine: true, text: name)]
-            let data = try JSONEncoder().encode(session.updateSnapshot(includeTabs: false))
-            let url = root.appendingPathComponent(session.address.uuidString + ".json")
-            try (name == "corrupt" ? Data([0]) : data).write(to: url)
-            rows.append(WorkRecent(id: session.address, title: name, agent: session.agent, cli: false,
-                                   time: .now, groupIndexed: true))
-        }
-        try JSONEncoder().encode(rows).write(to: root.appendingPathComponent("index.json"))
-        let history = WorkHistory.shared
-        history.load(home)
-        let tabs = WorkTabs.shared
-        let before = tabs.other.count
-        var replies: [String] = []
-        func wait() async throws {
-            for _ in 0..<200 where history.opening != nil { try await Task.sleep(for: .milliseconds(10)) }
-            precondition(history.opening == nil)
-        }
-        let stale = history.openFromUI(rows[0].id, in: state) { _ in replies.append("stale") }
-        let latest = history.openFromUI(rows[1].id, in: state) { ok in replies.append(ok ? "second" : "failed") }
-        precondition(stale != nil && latest != nil && stale != latest)
-        history.cancelOpen(stale)
-        try await wait()
-        precondition(replies == ["second"] && tabs.current.address == rows[1].id && tabs.other.count == before + 1)
-        precondition(tabs.current.lines.first?.text == "second")
-        history.openFromUI(rows[0].id, in: state) { _ in replies.append("stale") }
-        state.openChat()
-        history.openFromUI(rows[2].id, in: state) { ok in replies.append(ok ? "wrong" : "corrupt") }
-        try await wait()
-        precondition(replies == ["second", "corrupt"] && state.section == .jarvis && tabs.other.count == before + 1)
-        history.openFromUI(rows[0].id, in: state) { _ in replies.append("stale") }
-        state.showSettings = true
-        try await wait()
-        precondition(replies.count == 2 && state.section == .jarvis && tabs.other.count == before + 1)
-        state.showSettings = false
-        tabs.other.removeLast()
-        tabs.selected = nil
-        print("PASS Work history: latest click wins, old cancel ignored, Home, corrupt JSON, competing settings")
-
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let inbox = ReplyInbox()
         inbox.restore(home)
-        let target = rows[0].id
+        let target = UUID()
         let first = UUID(), latestTurn = UUID()
         precondition(inbox.complete(.home(target), first) && inbox.complete(.home(target), latestTurn))
         precondition(inbox.complete(.desktop(target, "window"), UUID()))
@@ -364,7 +312,13 @@ import SwiftUI
                 try await render("remote", RemoteProfileEditor(host: .init(id: UUID().uuidString)))
                 try await render("settings", PreferencePane())
                 try await render("sidebar", SidebarEditor(layout: state.sidebar))
-                try await render("work", WorkTeamPanel(work: state.chatInput, draft: .constant("")))
+                try await render("remember", MemoryEditor(initial: .remember(text), fixedTopic: false) { _ in })
+                state.homeAccess = .memory
+                state.memoryChat.edit(text, access: .memory)
+                try await render("remember-input", MemoryChat().frame(width: 650, height: 300))
+                let reply = Entry(user: false, text: Array(repeating: text, count: 10).joined(separator: "\n"))
+                try await render("folded", ChatEntryView(item: reply).padding().frame(width: 540, height: 300))
+                try await render("agent-setup", ConnectorAIView())
                 try await render("sources", ReviewSourcesSheet(items: ConnectorInfo.catalog, initial: .init(ReviewActivitySelection.standard)) { _ in })
                 try await render("wecom", ExtraSourcePanel(source: ExtraSource.native.first { $0.id == "wecom" }!))
                 try await render("archive", AutoArchiveSheet())

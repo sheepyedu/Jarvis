@@ -184,7 +184,6 @@ import AppKit
         let app=JarvisStore(dataFolder:root.appendingPathComponent("desktop"))
         app.firstDream=DreamSetup(stage:.deferred)
         app.homeAccess = .selected
-        app.section = .work
         WorkHistory.shared.load(app.home)
         let work=WorkSession.shared
         work.memoryApp=app
@@ -217,19 +216,6 @@ import AppKit
             do {_=try await ch.send("No tools. Reply DSH_TEST_OK.",observer:nil,progress:nil,allowed:{true})}
             catch WorkIssue.dshCredentials {rejected=true}
             try require(rejected && ch.available,"Desktop propagates the same actionable authentication failure")
-        }
-        if all || flag=="timer" {
-            guard let target=WorkTimerTarget(work) else{throw WorkIssue.failed}
-            let now=Date()
-            var job=WorkTimerTarget.draft("No tools. Output only DSH_TIMER_OK.",for:target,now:now)
-            job.date=now.addingTimeInterval(-1)
-            try require(app.planner.save(job),"schedule persisted")
-            app.planner.tickWork(app,now:now)
-            app.planner.tickWork(app,now:now)
-            try await wait{!work.active}
-            let result=app.planner.jobs.first{$0.id==job.id}
-            if let e=work.error {print("Work failure",e.prefix(100))}
-            try require(result?.result?.contains("DSH_TIMER_OK")==true && result?.enabled==false && work.lines.count==2,"one delivery despite duplicate tick")
         }
         if all || flag=="goal" {
             try require(work.startGoal("Use no tools. On the first request draft 100 numbered sentences. After the user resumes, output DSH_GOAL_OK [GOAL_DONE].",english:true),"goal launch")

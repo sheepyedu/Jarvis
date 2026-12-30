@@ -199,7 +199,7 @@ import Foundation
                 // No await between the final idle check, durable snapshot and termination.
                 state = .installing
                 let snapshot = try UpdateHandoff.capture(
-                    app, work: .shared, ticket: install.ticket, build: offer.build)
+                    app, ticket: install.ticket, build: offer.build)
                 defer { try? FileManager.default.removeItem(at: snapshot) }
                 try input.fileHandleForWriting.write(contentsOf: Data((install.ticket.uuidString + "\n").utf8))
                 NSApp.terminate(nil)
@@ -243,8 +243,8 @@ import Foundation
     }
 
     static func hasDraft(_ app: JarvisStore) -> Bool {
-        !app.draft.isEmpty || !app.followUps.isEmpty || app.chatInput.unsettled || !app.inputDrafts.isEmpty || !app.workDraft.isEmpty
-            || app.editTodo != nil || app.workApproval != nil
+        !app.draft.isEmpty || !app.followUps.isEmpty || app.chatInput.unsettled || !app.inputDrafts.isEmpty
+            || app.editTodo != nil
             || app.loadedMemoryChat?.hasDraft == true
     }
 
@@ -265,11 +265,11 @@ import Foundation
         {
             return app.t("请关闭设置和对话框，空闲后会自动安装。", "Close settings and dialogs. Installation will resume automatically.")
         }
-        if app.pending != nil || app.voice.active || app.voice.finishingInChat || app.voice.workCallbacks.hasPending
-            || app.loadedMemoryChat?.busy == true || WorkTabs.shared.busy
+        if app.pending != nil || app.voice.active || app.voice.finishingInChat
+            || app.loadedMemoryChat?.busy == true
             || DreamRuntime.shared.running != nil
             || DreamingEngine.shared.job != nil || !BriefingStore.shared.running.isEmpty
-            || app.planner.composing || app.planner.jobs.contains(where: \.running)
+            || app.planner.composing || app.planner.jobs.contains(where: { $0.work == nil && $0.running })
             || !SourceRefresh.shared.active.isEmpty || ConnectorHub.shared.refreshing
             || ConnectorHub.shared.busyID != nil || DreamSync.shared.active || RecordingSync.shared.busy
             || AdditionalRefresh.shared.active
@@ -285,7 +285,7 @@ import Foundation
             Bundle.main.bundleURL.path == UpdateInstall.target.path,
             !app.storageProblem, app.assistantLibrary?.error == false
         else { throw UpdateInstall.Failure.invalid }
-        let build = try UpdateHandoff.restore(app, work: .shared, ticket: ticket)
+        let build = try UpdateHandoff.restore(app, ticket: ticket)
         let actual = try ReleaseFeed.identity(UpdateInstall.target).build
         UserDefaults.standard.set(actual == build ? 0 : build, forKey: Self.blocked)
         let marker = UpdateInstall.acknowledgement(under: UpdateInstall.applications, ticket: ticket, pid: getpid())
@@ -302,22 +302,21 @@ struct UpdateHandoff: Codable {
     let mode: String
     let chat: UUID?
     let chosen: [UUID]
-    let work: WorkSession.UpdateSnapshot
     var dreamDay: Date? = nil
 
     static func url(_ home: URL, _ ticket: UUID) -> URL {
         home.appendingPathComponent("update-" + ticket.uuidString + ".json")
     }
 
-    @MainActor static func capture(_ app: JarvisStore, work: WorkSession, ticket: UUID, build: Int) throws -> URL {
+    @MainActor static func capture(_ app: JarvisStore, ticket: UUID, build: Int) throws -> URL {
         guard !AppUpdater.hasDraft(app), !app.storageProblem, app.pending == nil, !app.voice.active,
-              !app.voice.finishingInChat, !app.voice.workCallbacks.hasPending, app.loadedMemoryChat?.busy != true
+              !app.voice.finishingInChat, app.loadedMemoryChat?.busy != true
         else {
             throw UpdateInstall.Failure.busy
         }
         let state = UpdateHandoff(
             ticket: ticket, build: build, section: app.section.rawValue,
-            mode: app.mode.rawValue, chat: app.chatID, chosen: app.chosen, work: try work.updateSnapshot(),
+            mode: app.mode.rawValue, chat: app.chatID, chosen: app.chosen,
             dreamDay: app.dreamDay)
         let bytes = try JSONEncoder().encode(state)
         guard bytes.count <= 128 * 1024 * 1024 else { throw UpdateInstall.Failure.busy }
@@ -328,13 +327,12 @@ struct UpdateHandoff: Codable {
         return file
     }
 
-    @MainActor static func restore(_ app: JarvisStore, work: WorkSession, ticket: UUID) throws -> Int {
+    @MainActor static func restore(_ app: JarvisStore, ticket: UUID) throws -> Int {
         let bytes = try ReleaseFeed.read(url(app.home, ticket), limit: 128 * 1024 * 1024)
         let state = try JSONDecoder().decode(Self.self, from: bytes)
         guard state.ticket == ticket, let mode = DeskMode(rawValue: state.mode),
-            let section = SectionID(rawValue: state.section)
+            let section = SectionID(rawValue: state.section == "work" ? "jarvis" : state.section)
         else { throw UpdateInstall.Failure.invalid }
-        try work.resumeUpdate(state.work)
         app.section = section
         app.mode = mode
         app.dreamDay = state.dreamDay ?? app.dreamDay

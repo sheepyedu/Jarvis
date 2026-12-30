@@ -38,7 +38,7 @@ import SQLite3
             try await notifications(root)
             try manifest(root)
             try await tickets(root)
-            try flowHandoff(root)
+            try flowRouting(root)
             try projectClassification(root)
             print("PASS Dreaming 2.0 offline regression suite")
         } catch {
@@ -80,7 +80,7 @@ import SQLite3
         print("PASS project filters, legacy records, structured types and manual precedence")
     }
 
-    static func flowHandoff(_ root: URL) throws {
+    static func flowRouting(_ root: URL) throws {
         let app = JarvisStore(dataFolder: root.appendingPathComponent("flow/desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("flow/memory"))
         app.assistantLibrary = memory
@@ -97,19 +97,16 @@ import SQLite3
         app.searchDestination = .memory(person.id)
         app.finishSearch()
         try expect(app.section == .jarvis && app.searchMemoryID == nil, "private memory not opened")
-        let work = WorkSession.shared
-        work.folder = root
-        app.workDraft = "other"
-        try expect(!app.submitToWork() && app.workApproval == "draft" && work.lines.isEmpty, "protect Work draft")
-        app.workDraft = ""
-        app.workApproval = nil
-        try expect(app.submitToWork() && app.section == .work && work.lines.count == 1, "direct Work submission")
-        try expect(app.draft.isEmpty && !app.submitToWork() && work.lines.count == 1, "consume once")
-        app.draft = "second"
-        try expect(app.submitToWork() && work.followUps.count == 1, "queue once while busy")
-        work.followUps = []
-        work.cancel()
-        print("PASS search routing, privacy, Work submission and queue")
+        for agent in WorkAgent.allCases {
+            let ids = Set(ChatCommand.palette(home: true, agent: agent).map(\.id))
+            try expect(ids.isDisjoint(with: ["work", "agents", "board"]), "no Work command")
+        }
+        let names = AssistantChannel.definitions.compactMap { $0["name"] as? String }
+        try expect(!names.contains { $0.hasPrefix("work_") } && names.contains("dream_status"), "no Work tools")
+        app.draft = "/work keep private"
+        app.send(records: [])
+        try expect(app.pending == nil && app.draft == "/work keep private" && app.chatInput.error != nil, "retired command stays local")
+        print("PASS search routing, privacy and retired Work commands and tools")
     }
 
     static func deadlines(_ root: URL) throws {

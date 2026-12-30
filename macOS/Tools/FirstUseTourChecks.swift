@@ -133,7 +133,7 @@ private struct MovingTourTargets: View {
         let app=JarvisStore(dataFolder:desktop,sidebarDefaults:setup)
         app.prepareFirstDream()
         precondition(app.section == .connectors && app.firstPanel == nil)
-        precondition(TourSpace.work.steps[2] == .team && TourSpace.work.steps[3] == .board)
+        precondition(TourSpace(rawValue: "work") == nil)
         precondition(TourSpace.connectors.steps.count == 7 && TourSpace.connectors.steps.last == .connected)
         let segments = ConnectorGroup.allCases
         let picker = CGRect(x: 20, y: 5, width: 100 * segments.count, height: 28)
@@ -229,7 +229,7 @@ private struct MovingTourTargets: View {
             app.firstPanel = nil
             try await captureExtra(JarvisActivityHistory(),CGSize(width:650,height:515),"activity")
             for space in TourSpace.allCases {
-                app.section = space == .connectors ? .connectors : (space == .work ? .work : (space == .memory ? .memory:.jarvis))
+                app.section = space == .connectors ? .connectors : (space == .memory ? .memory : .jarvis)
                 app.mode = .chat
                 if space == .connectors {
                     app.firstPanel = .permissions

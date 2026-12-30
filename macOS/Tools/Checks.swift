@@ -11,8 +11,6 @@ import SwiftUI
     app.persist(item)
     let after = JarvisStore(dataFolder: app.home)
     precondition(after.desk.todos.count == 1 && after.desk.todos[0].finished != nil)
-    app.handoff("Replacement")
-    precondition(app.workApproval == "Replacement" && app.workDraft == "Review this plan")
     precondition(library.add(title: "Project Orion", body: "Orion status", category: .projects))
     precondition(library.add(title: "Orion private", body: "Hidden", category: .life))
     let matches = library.matching("Orion")

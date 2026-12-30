@@ -151,7 +151,7 @@ struct WorkLoginView: View {
                 WorkBadge(agent: agent, size: 46)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(agent.title).font(.title2.bold())
-                    Text(app.t("本机 CLI · 订阅与用量", "Local CLI · Plan & usage")).font(.callout).foregroundStyle(
+                    Text(app.t("本机 CLI · 订阅用量，不含现金余额", "Local CLI · Plan usage, excluding cash balance")).font(.callout).foregroundStyle(
                         .secondary)
                 }
                 Spacer()
@@ -243,6 +243,7 @@ struct WorkLoginView: View {
                         didOpen = true
                     } catch { message = true }
                 }.buttonStyle(.glassProminent).tint(app.accent)
+                    .disabled(WorkBridge.resolve(agent.command) == nil)
             }
         }.padding(26).frame(width: 420).sheetTint(.indigo)
             .task { await refresh() }
@@ -263,7 +264,9 @@ struct WorkLoginView: View {
         case 10080: return prefix + app.t("每周剩余", "Weekly remaining")
         case 1440: return prefix + app.t("每日剩余", "Daily remaining")
         case 300: return prefix + app.t("5 小时剩余", "5-hour remaining")
-        default: return item.id
+        case let minutes where minutes > 0:
+            return prefix + app.t("\(minutes) 分钟剩余", "\(minutes)-minute remaining")
+        default: return item.id + app.t(" · 周期未提供", " · Period unavailable")
         }
     }
     private func refresh() async {

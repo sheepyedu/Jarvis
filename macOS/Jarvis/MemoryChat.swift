@@ -238,6 +238,7 @@ private struct MemoryChatPanel: View {
     let enlarged: Bool
     @State private var large = false
     @State private var clear = false
+    @State private var remembered: MemoryRecord?
     @State private var confirmingEdit = false
     @State private var pendingEdit = ""
     @FocusState private var focus: Bool
@@ -404,6 +405,20 @@ private struct MemoryChatPanel: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary).frame(height: 30)
                     }
                     .buttonStyle(.plain).help(t("清空输入", "Clear input"))
+                }
+                Button {
+                    remembered = .remember(instruction)
+                } label: {
+                    Label(t("记住", "Remember"), systemImage: "pin")
+                }
+                .buttonStyle(QuietPill(compact: true))
+                .disabled(instruction.isEmpty || MemoryChatSession.isSuggestion(instruction))
+                .help(t("将输入内容保存为置顶记忆，确认后生效", "Review and pin this text as a memory"))
+                .accessibilityIdentifier("memory.remember")
+                .sheet(item: $remembered) { item in
+                    MemoryEditor(initial: item) { _ in
+                        app.flash(t("记忆已保存", "Memory saved"))
+                    }
                 }
                 Button {
                     submit()

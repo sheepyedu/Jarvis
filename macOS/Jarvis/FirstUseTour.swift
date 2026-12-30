@@ -2,13 +2,12 @@ import SwiftUI
 
 /// Each surface resumes independently until completed or explicitly skipped.
 enum TourSpace: String, CaseIterable {
-    case connectors, jarvis, memory, work
+    case connectors, jarvis, memory
     var steps: [TourStep] {
         switch self {
         case .connectors: [.available, .codex, .connect, .manual, .interval, .refresh, .connected]
         case .jarvis: [.chat, .todos, .addTodo, .scheduled, .request, .archive, .daily, .weekly, .dream, .settings]
         case .memory: [.memoryChat, .memoryEdit]
-        case .work: [.workChat, .scope, .team, .board, .terminal, .desktop]
         }
     }
     func name(_ en: Bool) -> String {
@@ -16,7 +15,6 @@ enum TourSpace: String, CaseIterable {
         case .connectors: en ? "Connectors" : "连接器"
         case .jarvis: "Jarvis"
         case .memory: en ? "Memory" : "记忆"
-        case .work: "Work"
         }
     }
 }
@@ -24,7 +22,7 @@ enum TourSpace: String, CaseIterable {
 enum TourStep: String, CaseIterable {
     case available, codex, connect, manual, interval, refresh, connected
     case chat, todos, addTodo, scheduled, request, archive, daily, weekly, dream, settings
-    case memoryChat, memoryEdit, workChat, scope, team, board, terminal, desktop
+    case memoryChat, memoryEdit
 
     var space: TourSpace { TourSpace.allCases.first { $0.steps.contains(self) }! }
     var panel: Bool { space == .connectors && self != .available && self != .codex }
@@ -39,7 +37,6 @@ enum TourStep: String, CaseIterable {
     }
     var fallback: TourStep? {
         switch self {
-        case .scope, .board, .team, .terminal, .desktop: .workChat
         case .memoryEdit: .memoryChat
         case .connect, .refresh: .manual
         default: nil
@@ -58,9 +55,6 @@ enum TourStep: String, CaseIterable {
         case .scheduled: (index,count) = (3,4)
         case .manual: (index,count) = (0,2)
         case .interval: (index,count) = (1,2)
-        case .workChat: (index,count) = (0,3)
-        case .terminal: (index,count) = (1,3)
-        case .desktop: (index,count) = (2,3)
         default: return bounds
         }
         let width=bounds.width / CGFloat(count)
@@ -126,24 +120,6 @@ enum TourStep: String, CaseIterable {
         case .memoryEdit:
             ("square.and.pencil", en ? "Refine your memories" : "让记忆更准确",
              en ? "Describe a correction or ask for a merge. Include a person or project so Jarvis can check the right records." : "说清人物或项目，再补充更正内容。例如「把展览项目的交付日期改到周五」。也可以让 Jarvis 帮你整理重复记录。")
-        case .workChat:
-            ("bubble.left", en ? "Work in chat" : "在 Work 里对话",
-             en ? "Choose Chat to send requests, attach files or follow progress. Each tab keeps its own conversation." : "选择「聊天」，在输入框发送任务、引用文件或查看执行过程。每个标签页保留自己的会话。")
-        case .scope:
-            ("brain", en ? "Choose a memory scope" : "选择记忆范围",
-             en ? "Use the memory menu under the chat input to choose work memories, selected sources or no memory. Private cards stay hidden." : "在聊天输入框下方点「记忆」，选择工作记忆、指定来源或不使用记忆。私密卡不会向 Work 开放。")
-        case .board:
-            ("rectangle.and.paperclip", en ? "Share a bulletin board" : "用公告板同步进展",
-             en ? "Click the board below the chat box to share assignments. Agents in the group can post progress, decisions and blockers so others know what to do next." : "点输入框下方的公告板，写下分工。组内多个智能体可以在这里同步进展、记录结论和待解决的问题，其他成员查看后就能接着做。")
-        case .team:
-            ("person.2", en ? "Link multiple agents" : "让多个智能体协作",
-             en ? "Open Multi-agent below the input and link trusted sessions. Members can exchange messages and coordinate their work." : "在聊天输入框下方打开「多智能体」，选择信任的会话加入协作组。成员可以互发消息、查看进展。")
-        case .terminal:
-            ("terminal", en ? "Use the terminal" : "切换到终端",
-             en ? "Choose Terminal to use the command line and inspect output in the current workspace." : "选「终端」，可以在当前工作目录使用命令行，查看输出。需要继续对话时切回「聊天」。")
-        case .desktop:
-            ("macwindow", en ? "Connect a desktop client" : "连接 Desktop",
-             en ? "Choose Desktop to select a supported client and session. Some apps require a permission prompt or switching to their window." : "选 Desktop，再选择支持的客户端和会话。受第三方软件限制，连接时可能弹出授权窗口，或切换到对应软件。")
         }
     }
 }
@@ -298,8 +274,6 @@ struct TourPlacement {
         let extra: CGFloat
         switch step {
         case .request, .archive: extra = 45
-        case .scope, .board: extra = 78
-        case .team: extra = 104
         case .available: extra = size.width < 880 ? 40 : 0
         case .memoryChat: extra = 50
         default: extra = 0
@@ -525,7 +499,6 @@ extension JarvisStore {
         switch section {
         case .jarvis: .jarvis
         case .memory: !showingMaterials && memoryCategory == nil && memoryShortcut == nil ? .memory : nil
-        case .work: .work
         case .connectors: nil // The connector list and its sheet have separate coordinate spaces.
         }
     }

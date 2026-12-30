@@ -46,20 +46,7 @@ struct Conversation: View {
     private func inspectUpdates(_ id: String?) {
         picker = ContextRoute(updates: true, source: id)
     }
-    @State private var routing = false
     @State private var schedule:TodoSchedule?
-    @State private var teamSheet: HomeTeamSheet?
-    private func showTeam(_ board: Bool) {
-        guard scope == .full else {
-            app.flash(app.t("协作需要完全访问权限。","Collaboration requires full access."))
-            return
-        }
-        let endpoint = app.collaborationEndpoint(app.chatID ?? input.address)
-        let work = WorkSession.shared
-        if work.memoryApp == nil { work.memoryApp = app }
-        if work.folder == nil { work.folder = app.projectRoot }
-        teamSheet = HomeTeamSheet(work:endpoint,board:board)
-    }
     @State private var nearPrompt = false
     @State private var showScope = false
     @Environment(\.controlActiveState) private var activity
@@ -71,7 +58,6 @@ struct Conversation: View {
         app.chatAttachments(in: memory.records)
     }
     private var composerPrompt: String {
-        if routing { return app.t("描述任务，发送后交给 Work 执行…", "Describe a task to run in Work…") }
         if busy && app.chatID == app.pending {
             return app.t("回车排队，纯文本可在支持时引导当前轮…","Return to queue. Steer with text when available…")
         }
@@ -99,7 +85,7 @@ struct Conversation: View {
     var ready: Bool {
         input.pendingTransfers == 0
             && (!app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty)
-            && (routing || !busy || app.canQueue)
+            && (!busy || app.canQueue)
     }
     var body: some View {
         Group {
@@ -132,14 +118,6 @@ struct Conversation: View {
             }
         }
         .sheet(item:$schedule) {job in ScheduleEditor(planner:app.planner,job:job)}
-        .sheet(item: $teamSheet) { sheet in
-            if sheet.board { SharedWorkspacePanel(work:sheet.work) }
-            else { WorkTeamPanel(work:sheet.work,draft:$app.draft) }
-        }
-        .task(id: app.chatID) {
-            guard let chat = app.chatID, scope == .full else { return }
-            _ = app.collaborationEndpoint(chat)
-        }
         .chatDrop(input)
         .chatDialogs(input, editor: $app.draft)
         .onChange(of: input.files) { _, files in if !files.isEmpty && isLanding { app.composing = true } }
@@ -150,7 +128,6 @@ struct Conversation: View {
                 if app.composing || !isLanding { focus = true }
             }
         ) { route in ContextPicker(source: route.source, updates: route.updates) }
-        .onChange(of: app.chatID) { _, _ in routing = false }
         .onChange(of: app.draft) { previous, newValue in
             if previous.isEmpty && !newValue.isEmpty {
                 if isLanding { app.composing = true }
@@ -369,14 +346,6 @@ struct Conversation: View {
         HStack(spacing: 10) {
             quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
             quick("sun.horizon", app.t("回顾今天", "Review today")) { app.mode = .review }
-            quick("arrow.up.forward.square", app.t("交给 Work", "Hand off to Work")) {
-                if ready {
-                    handoff()
-                } else {
-                    routing = true
-                    focus = true
-                }
-            }
         }
     }
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -389,7 +358,7 @@ struct Conversation: View {
     }
 
     @ViewBuilder var tokens: some View {
-        if !app.chosen.isEmpty && !routing {
+        if !app.chosen.isEmpty {
             let available = attached
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
@@ -422,56 +391,44 @@ struct Conversation: View {
     }
     var actions: some View {
         HStack(spacing: 9) {
-            if routing {
-                Label(app.t("交给 Work", "Send to Work"), systemImage: "terminal")
-                    .font(.callout).foregroundStyle(app.accent)
-                ToolGlyph("xmark.circle", app.t("回到问答", "Back to chat")) { routing = false }
-            } else {
-                Menu {
-                    Button(app.t("添加文件或图片…", "Add files or images…"), systemImage: "paperclip") {
-                        input.chooseFiles(false)
-                    }
-                    Button(app.t("添加文件夹…", "Add folder…"), systemImage: "folder") { input.chooseFiles(true) }
-                    Divider()
-                    Button(app.t("选择记忆", "Attach memories"), systemImage: "square.stack.3d.up") {
-                        picker = ContextRoute(updates: false)
-                    }
-                    Button(app.t("转为待办", "Create a to-do"), systemImage: "checkmark.circle") { app.tasks(app.draft) }
-                    Button(app.t("转交 Work", "Hand off to Work"), systemImage: "terminal") {
-                        routing = true
-                        focus = true
-                    }
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
-                        .background(.primary.opacity(0.05), in: Circle())
-                }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
-                    app.t("更多操作", "More actions"))
-            }
+            Menu {
+                Button(app.t("添加文件或图片…", "Add files or images…"), systemImage: "paperclip") {
+                    input.chooseFiles(false)
+                }
+                Button(app.t("添加文件夹…", "Add folder…"), systemImage: "folder") { input.chooseFiles(true) }
+                Divider()
+                Button(app.t("选择记忆", "Attach memories"), systemImage: "square.stack.3d.up") {
+                    picker = ContextRoute(updates: false)
+                }
+                Button(app.t("转为待办", "Create a to-do"), systemImage: "checkmark.circle") { app.tasks(app.draft) }
+            } label: {
+                Image(systemName: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
+                    .background(.primary.opacity(0.05), in: Circle())
+            }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
+                app.t("更多操作", "More actions"))
             Spacer(minLength: 1)
-            if !routing {
-                Button {
-                    showScope = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: scope.symbol)
-                        Text(scope.title(app.english))
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                    }
-                    .font(.system(size: 12.5, weight: .medium))
-                    .padding(.horizontal, 6).frame(height: 30).contentShape(Rectangle())
+            Button {
+                showScope = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: scope.symbol)
+                    Text(scope.title(app.english))
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-                .accessibilityLabel(app.t("首页问答权限", "Chat access"))
-                .accessibilityValue(scope.title(app.english))
-                .help(scope.detail(app.english))
-                .disabled(busy)
-                .popover(isPresented: $showScope, arrowEdge: .bottom) {
-                    HomeAccessPicker()
-                }
-                WorkModelMenu(work: input, en: app.english, compact: true)
-                    .disabled(busyHere)
+                .font(.system(size: 12.5, weight: .medium))
+                .padding(.horizontal, 6).frame(height: 30).contentShape(Rectangle())
             }
-            if busy && !routing && app.pending == app.chatID {
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .accessibilityLabel(app.t("首页问答权限", "Chat access"))
+            .accessibilityValue(scope.title(app.english))
+            .help(scope.detail(app.english))
+            .disabled(busy)
+            .popover(isPresented: $showScope, arrowEdge: .bottom) {
+                HomeAccessPicker()
+            }
+            WorkModelMenu(work: input, en: app.english, compact: true)
+                .disabled(busyHere)
+            if busy && app.pending == app.chatID {
                 if ready {
                     Button { submit() } label: {
                         Label(app.t("排队","Queue"),systemImage:"text.append")
@@ -485,7 +442,7 @@ struct Conversation: View {
                 }
                 .buttonStyle(.plain).help(app.t("停止", "Stop"))
             } else {
-                VoiceComposerActionButton(ready: ready, routing: routing, busy: busyHere || input.pendingTransfers > 0,
+                VoiceComposerActionButton(ready: ready, routing: false, busy: busyHere || input.pendingTransfers > 0,
                                           active: app.voice.active, hasDraft: hasDraft, onSend: submit, onToggleVoice: toggleVoice)
             }
         }
@@ -504,7 +461,7 @@ struct Conversation: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !routing && !app.upNext.isEmpty { HomeQueue() }
+            if !app.upNext.isEmpty { HomeQueue() }
             tokens
             if let error = input.error {
                 HStack {
@@ -546,11 +503,8 @@ struct Conversation: View {
             .padding(.horizontal, 6).padding(.top, 6)
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
     }
-    private func handoff() {
-        if app.submitToWork() { routing = false }
-    }
     func submit() {
-        if !routing, busy, app.pending == app.chatID,
+        if busy, app.pending == app.chatID,
             app.draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "/stop"
         {
             app.draft = ""
@@ -558,10 +512,7 @@ struct Conversation: View {
             return
         }
         guard ready else { return }
-        if routing {
-            handoff()
-            return
-        }
+        guard !app.rejectRetiredCommand() else { return }
         // A typed turn takes over the same log. Voice has no text queue to drain.
         if voiceVisible { app.voice.stop() }
         if busy { app.enqueueHome(); return }
@@ -572,7 +523,7 @@ struct Conversation: View {
             switch name {
             case "timer", "schedule":
                 if name=="schedule",input.agent == .antigravity {app.draft=raw;break}
-                var job=WorkTimerTarget.draft(rest,for:nil)
+                var job=TodoSchedule.draft(rest)
                 job.homeChat=app.chatID
                 schedule=job
                 return
@@ -619,18 +570,6 @@ struct Conversation: View {
                 return
             case "review":
                 app.mode = .review
-                return
-            case "agents", "board":
-                showTeam(name == "board")
-                return
-            case "work":
-                app.draft = rest
-                if rest.isEmpty && input.files.isEmpty {
-                    routing = true
-                    input.requestFocus()
-                } else {
-                    handoff()
-                }
                 return
             case "stop":
                 app.cancel()
@@ -709,7 +648,6 @@ private struct HomeTranscript: View {
                         }).findRow(.message(item.id))
                             .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
-                    HomeIncomingMessages(chat:chat)
                     if !transcript.isEmpty {
                         VoiceLiveUserBubble(text: transcript)
                     }
@@ -722,12 +660,6 @@ private struct HomeTranscript: View {
                             }
                         } else if voiceHere, !app.voice.liveAssistantText.isEmpty {
                             StreamText(text: app.voice.liveAssistantText, english: app.english).equatable().findRow(.live)
-                        } else if waiting, let since = app.waitingForWork {
-                            HStack {
-                                ProgressView().controlSize(.small)
-                                Text(app.t("已派发，正在等待 Work 返回结果…","Dispatched. Waiting for Work to return results…"))
-                                Text(since,style:.timer).monospacedDigit()
-                            }.foregroundStyle(.secondary)
                         } else if waiting {
                             HStack {
                                 Prism(moving: true, engaged: true).frame(width: 28, height: 28)
@@ -784,7 +716,7 @@ private struct FoldableMessage: View {
     @State private var clipped = false
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 5) {
+        VStack(alignment: item.user ? .trailing : .leading, spacing: 5) {
             TranscriptUserText(text: item.text)
                 .lineLimit(expanded || match == .message(item.id) ? nil : 5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -808,6 +740,15 @@ private struct FoldableMessage: View {
             }.hidden().accessibilityHidden(true)
         }
         .font(.system(size: 15))
+    }
+}
+
+extension Entry {
+    // Live responses use a separate renderer. Preserve rich text and historical task cards.
+    var foldableReply: Bool {
+        guard !user, peer == nil, team == nil, goal == nil, failure == nil,
+              workReceipts?.isEmpty != false, scheduleReceipts?.isEmpty != false else { return false }
+        return text.range(of: #"(?m)^\s*(?:[#>]|[-+*]\s|\d+[.)]\s|---)|^\t|^ {4}|[\x60*|_~\[\]<>]|://|www\."#, options: .regularExpression) == nil
     }
 }
 
@@ -847,9 +788,13 @@ struct ChatEntryView: View {
                 if let team = item.team {
                     WorkRunGroup(journal:team,en:app.english,driver:nil)
                 }
-                WorkReply(source: item.text, english: app.english).equatable().id(item.id)
-                    .environment(\.transcriptQuote,quote)
-                    .environment(\.chatMediaRoot,app.transcriptFolder)
+                if item.foldableReply {
+                    FoldableMessage(item: item, english: app.english).id(item.id)
+                } else {
+                    WorkReply(source: item.text, english: app.english).equatable().id(item.id)
+                        .environment(\.transcriptQuote,quote)
+                        .environment(\.chatMediaRoot,app.transcriptFolder)
+                }
                 if let folder=app.transcriptFolder, item.text.contains("](") || item.text.contains("`") || item.text.contains("/") {
                     TranscriptFiles(source:item.text,root:folder,english:app.english)
                 }
@@ -907,7 +852,6 @@ struct ChatEntryView: View {
                     }
                 }
                 ToolGlyph("checkmark.circle", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
-                ToolGlyph("arrow.up.forward.square", app.t("交给 Work", "Hand off to Work")) { app.handoff(item.text) }
             }
         }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
     }
@@ -1049,8 +993,8 @@ private struct HomeAccessPicker: View {
             Divider().padding(.vertical, 3)
             Text(
                 app.t(
-                    "检索结果会发给你选择的服务。设置将保留，Work 和后台追踪权限独立。",
-                    "Retrieved text goes to the selected provider. This choice persists separately from Work and tracking."
+                    "检索结果会发给你选择的服务。此设置不影响后台追踪权限。",
+                    "Retrieved text goes to the selected provider. This setting is independent of background tracking."
                 )
             )
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

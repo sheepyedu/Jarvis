@@ -8,8 +8,6 @@ onboarding-pair|onboarding:1|局域网备用连接/远程中继|Local network fa
 onboarding-ready|onboarding:2|演示已就绪/随用随学/跳过指引|Demo ready/Show tips as I go/Skip tips
 tour-home|tour:0|聊聊/推荐问题/下一步|Chat with Jarvis/below the message field
 tour-voice|tour:1|随时开口/手掌/输入框为空|Start talking/tap the hand/chat is idle
-tour-work|tour:5|把工作交给/智能体/遇到提问|Start Work/Choose an agent/approvals here
-tour-gate|tour:8|优先处理/需要回复/先看上下文|Review requests first/Filter by/Before granting
 tour-memory|tour:6|管理五类/输入关键词/返回总览|Manage memory/Browse by category/return to the overview
 tour-todo|tour:2|记下一件事/小旗/回车|Add a to-do/Flag a priority/press Return
 tour-review|tour:3|回看一天/切换日期/周报|Review your day/Pick a date/and reports
@@ -23,9 +21,6 @@ home-voice-high-latency|panel:voice|高延迟/网络较慢/等待电脑回复|Sl
 home-todos|desk:tasks|未完成/今天与逾期/采纳完成/发布清单|Due & overdue/Mark done/mobile release/possible completion
 home-review|desk:review|活动分布/今日复盘/本周回顾|Activity/Daily report/Weekly report
 home-dream|desk:dream|最近一次整理/立即触发整理/请你确认|Latest digest/Start Dreaming/For your review
-work-list|tab:work|弱网下的/发起/运行中/待确认|Verify sync recovery/New Work/Needs input
-work-detail|panel:work|允许写入/回归测试/弱网下的/补充引导|Verify sync recovery/regression tests/Your decision
-work-launch|panel:launch|权限与记忆/启动演示任务/希望智能体|Access & memory/Start demo task/New Work
 memory-overview|tab:memory|搜索记忆/人物/最近更新|Search memory/People/Recently updated
 memory-people|panel:people|人物关系/交互设计/朋友|People map/Product designer/Friends
 memory-search|tab:memory|Jarvis Mobile/语音体验|Jarvis Mobile/Test voice
@@ -43,8 +38,8 @@ def plan():
                             ('XL','zh','light'),('S','en','dark')]:
         for i,line in enumerate(cases.splitlines()):
             route,state,zh,en=line.split('|')
-            if size!='L' and route not in ('home-todos','tour-home','tour-gate','home-review','onboarding-ready',
-                  'work-launch','settings','sync-conflict','memory-overview','outbox-held','tour-library','work-detail'):
+            if size!='L' and route not in ('home-todos','tour-home','tour-memory','home-review','onboarding-ready',
+                  'tour-settings','settings','sync-conflict','memory-overview','outbox-held','tour-library','tour-review'):
                 continue
             k,v=state.split(':')
             expected={k:v, 'demo':'true', 'route':route, 'locale':lang, 'scheme':style, 'size':size}
@@ -59,7 +54,7 @@ panel-confirm|invitation:true|确认并连接/身份指纹/中继令牌|Trust an
 editor-memory|tab:memory|编辑记忆/保存记忆/补充信息|Edit memory/Save memory/Details
 editor-new-memory|tab:memory|新建记忆/内容/标题|New memory/Title/Notes
 editor-todo|desk:tasks|编辑待办/设置截止时间|Edit to-do/Due date
-alert-push|push:true|任务已完成/回归测试全部|Work complete/regression tests passed"""
+alert-push|push:true|收到新回复/本周总结|New reply/weekly summary"""
     for lang in ("zh","en"):
         for line in extra.splitlines():
             route,state,zh,en=line.split("|")

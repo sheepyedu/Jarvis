@@ -20,24 +20,7 @@ struct ReplyDestination: Codable, Hashable {
                 app.openChat(id)
             }
         } else {
-            WorkHistory.shared.load(app.home)
-            let tabs = WorkTabs.shared
-            if kind == .desktop, let row=WorkHistory.shared.rows.first(where:{$0.desktop?.receipt==self}) {
-                return WorkHistory.shared.open(row.id,in:app) != nil
-            }
-            guard let work = tabs.all.first(where: { $0.address == id }) ?? (kind == .desktop ? nil : WorkHistory.shared.open(id,in:app)) else { return false }
-            if kind == .desktop {
-                let session = work.desktop
-                guard let found = session.turns.keys.first(where: { Self.desktop(id, $0) == self }),
-                    session.selected == found || session.targets.contains(where: { $0.id == found && $0.available })
-                else { return false }
-                session.selected = found
-                work.surface = .desktop
-            } else {
-                work.surface = kind == .cli ? .cli : .chat
-            }
-            tabs.selected = work === WorkSession.shared ? nil : work.tab
-            app.section = .work
+            return false
         }
         app.showSearch = false
         app.showSettings = false

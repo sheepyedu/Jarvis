@@ -165,7 +165,6 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(nativeTab("jarvis", "Jarvis").isSelected)
         let stops = [
             ("memory", "记忆", "memory.category.projects"),
-            ("work", "Work", "work.new"),
             ("settings", "设置", "settings.connection"),
             ("jarvis", "Jarvis", "home.newChat")
         ]

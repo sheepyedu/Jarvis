@@ -80,10 +80,6 @@ struct SyncConflictSheet: View {
 private extension OutboxMutation {
     func presentation(_ en: Bool) -> (title: String, icon: String) {
         switch op {
-        case "work.launch": (en ? "Launch Work" : "发起 Work 任务", "terminal")
-        case "work.steer": (en ? "Guide Work" : "补充 Work 引导", "arrow.turn.up.right")
-        case "work.stop": (en ? "Stop Work" : "停止 Work 任务", "stop.circle")
-        case "work.answer_gate": (en ? "Reply to Work" : "回复 Work 请求", "hand.raised")
         case "chat.send": (en ? "Send Chat" : "发送对话", "bubble.left")
         case "chat.steer": (en ? "Add guidance" : "补充对话引导", "text.bubble")
         case "chat.stop": (en ? "Stop reply" : "停止回复", "stop.circle")
@@ -155,12 +151,6 @@ struct HeldActionSheet: View {
                         if !item.isPrivate {
                             if let text = item.body["prompt"]?.string ?? item.body["text"]?.string {
                                 Text(text)
-                            } else if let choice = item.body["choice"]?.string {
-                                Text(GateChoice(choice).label(choice, english: app.english))
-                            }
-                            if let cwd = item.body["cwd"]?.string {
-                                Label(cwd, systemImage: "folder").font(.footnote.monospaced()).foregroundStyle(
-                                    .secondary)
                             }
                         }
                         ActionRow {

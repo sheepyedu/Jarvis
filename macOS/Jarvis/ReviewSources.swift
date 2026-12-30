@@ -4,15 +4,13 @@ import SwiftUI
 /// the scopes granted to the Home agent or to automatic Dreaming.
 struct ReviewSourcesButton: View {
     @EnvironmentObject private var app: JarvisStore
-    @ObservedObject private var hub = ConnectorHub.shared
-    @AppStorage(ReviewActivitySelection.key) private var stored = ReviewActivitySelection.standard
-    @State private var editing = false
     var inReview = false
 
     var body: some View {
         let title = inReview ? app.t("选择来源", "Sources") : app.t("复盘来源", "Review sources")
         Button {
-            editing = true
+            if !inReview { app.navigate(.review) }
+            app.showReviewSources = true
         } label: {
             ViewThatFits(in: .horizontal) {
                 Label(title, systemImage: inReview ? "slider.horizontal.3" : "chart.bar.xaxis")
@@ -24,11 +22,6 @@ struct ReviewSourcesButton: View {
         .buttonStyle(QuietPill(compact: true))
         .accessibilityIdentifier("review.sources")
         .help(app.t("选择复盘活动分布中的来源", "Choose which sources appear in Activity by hour"))
-        .sheet(isPresented: $editing) {
-            ReviewSourcesSheet(items: hub.items, initial: ReviewActivitySelection(stored)) { choice in
-                stored = choice.stored
-            }
-        }
     }
 }
 
@@ -58,7 +51,7 @@ struct ReviewSourcesSheet: View {
                 Spacer()
                 let count = ordered.filter { selection.sources.contains($0.id) }.count
                 let active = selection.readable(in: items).count
-                Text(app.t("已选 \(count) 项 · 已启用 \(active) 项", "\(count) selected · \(active) active"))
+                Text(app.t("已选 \(count) 项 · 可计入 \(active) 项", "\(count) selected · \(active) eligible"))
                     .monospacedDigit().font(.callout).foregroundStyle(.secondary)
             }
             Text(

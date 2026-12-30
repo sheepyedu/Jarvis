@@ -395,21 +395,9 @@ struct DreamDesk: View {
                         app.openChat(id)
                     }
                 }
-                if let id = test.workChatID {
-                    Button(t("工作派发", "Work dispatch")) {
-                        showArchive = false
-                        app.openChat(id)
-                    }
-                }
             }.buttonStyle(.borderless)
             HStack {
                 DreamArchiveButtons(test: test)
-            }
-            if let reply = test.workReply {
-                DisclosureGroup(t("Work 返回的结果", "Work response")) {
-                    Text(reply).font(.callout).lineSpacing(3).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 7)
-                }
             }
             if let sample = test.proactiveExample {
                 DisclosureGroup(t("主动提问测试 · 虚构逾期待办", "Proactive question · synthetic overdue task")) {

@@ -2,14 +2,13 @@ import Combine
 import SwiftUI
 
 enum SectionID: String, CaseIterable, Identifiable {
-    case jarvis, memory, connectors, work
+    case jarvis, memory, connectors
     var id: Self { self }
     var icon: String {
         switch self {
         case .jarvis: "sparkles"
         case .memory: "square.stack.3d.up"
         case .connectors: "square.grid.2x2"
-        case .work: "terminal"
         }
     }
     func title(_ en: Bool) -> String {
@@ -17,7 +16,6 @@ enum SectionID: String, CaseIterable, Identifiable {
         case .jarvis: "Jarvis"
         case .memory: en ? "Memory" : "记忆"
         case .connectors: en ? "Connectors" : "连接器"
-        case .work: "Work"
         }
     }
 }
@@ -299,6 +297,7 @@ struct PersonalDesk: Codable {
     var dreamDay: Date?
     var dreamStartPage = 0
     var reviewDay: Date?
+    @Published var showReviewSources = false
     @Published var weeklyPopup: ReportWeek?
     @Published var reportArchive = false
     @Published var reportSelection: ReportWeek?
@@ -422,7 +421,6 @@ struct PersonalDesk: Codable {
             if homeAccess != oldValue { loadedMemoryChat?.cancel() }
             if !homeAccess.includesHistory(from: oldValue.rawValue) {
                 voice.cancel()
-                voice.workCallbacks.cancelAll()
                 if pending != nil { cancel() }
             }
         }
@@ -434,7 +432,6 @@ struct PersonalDesk: Codable {
     @Published var failed: UUID?
     @Published var notify: String?
     @Published var editTodo: JournalTodo?
-    @Published var workApproval: String?
     @Published private var localAccount: WorkAccount?
     var account: WorkAccount? {
         get {
@@ -474,7 +471,6 @@ struct PersonalDesk: Codable {
         return session
     }
     private var sendTask: Task<Void, Never>?
-    private var workChain: WorkChain?
     private var activeHomeTurn: UUID?
     private(set) weak var guideDriver: WorkRPC?
     @Published private(set) var liveGoal:WorkGoal?
@@ -494,7 +490,6 @@ struct PersonalDesk: Codable {
     }
     @Published private(set) var followUps: [FollowUp] = []
     private var pausedChats = Set<UUID>()
-    @Published private(set) var waitingForWork: Date?
     var upNext: [FollowUp] { followUps.filter { $0.chat == chatID } }
     private func sameContext(_ card: FollowUp) -> Bool {
         chatID == card.chat && effectiveHomeAccess == card.access && chatInput.agent == card.provider
@@ -654,7 +649,6 @@ struct PersonalDesk: Codable {
                 desk = try JSONDecoder().decode(PersonalDesk.self, from: Data(contentsOf: file))
             }
             canWrite = true
-            if dataFolder == nil { WorkSession.shared.restoreDispatches(from:self) }
         } catch { storageProblem = true }
     }
     private func save() {
@@ -689,53 +683,6 @@ struct PersonalDesk: Codable {
         let current = await WorkBridge.account(.codex)
         account = current
         WorkDiscovery.shared.adopt(current, .codex)
-    }
-    @discardableResult
-    func submitToWork() -> Bool {
-        let work = WorkSession.shared
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard chatInput.pendingTransfers == 0, !text.isEmpty || !chatInput.files.isEmpty else { return false }
-        if !workDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && workDraft != draft {
-            if chatInput.files.isEmpty { workApproval = draft }
-            else { chatInput.error = t("请先处理 Work 已有草稿。", "Resolve the Work draft first.") }
-            return false
-        }
-        guard work.pendingTransfers == 0, work.files.isEmpty, chatInput.files.count <= 32,
-              work.remoteServerID == nil, work.surface == .chat, work.job == nil, work.peerTurn == nil,
-              work.lines.first?.origin?.target == nil, !work.sending, work.inbox.isEmpty, !work.desktop.locked,
-              effectiveHomeAccess == .full || work.access == .restricted,
-              ChatCommand.parts(text) == nil else {
-            chatInput.error = t("请在 Work 确认目标、权限或命令，原输入已保留。", "Check the destination, access or command in Work. Input retained.")
-            return false
-        }
-        if work.agent == .dsh, !work.configurationLocked, work.options.model.isEmpty,
-           DSHRuntime.needsSelection(work.availableModels) {
-            chatInput.error = t("请先在 Work 选择模型。", "Choose a model in Work first.")
-            return false
-        }
-        work.memoryApp = self
-        if work.folder == nil { work.folder = projectRoot }
-        chatInput.transfer(to: work)
-        guard work.sendPrompt(text, english: english) else {
-            work.transfer(to: chatInput)
-            chatInput.error = work.error ?? t("Work 暂时无法发送。", "Work cannot send right now.")
-            return false
-        }
-        draft = ""
-        workDraft = ""
-        chatInput.error = nil
-        WorkTabs.shared.selected = nil
-        section = .work
-        return true
-    }
-
-    func handoff(_ text: String) {
-        if !workDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && workDraft != text {
-            workApproval = text
-        } else {
-            workDraft = text
-            section = .work
-        }
     }
     private var parkedDraftID: UUID?
     @Published var draftFolderID: UUID?
@@ -806,7 +753,6 @@ struct PersonalDesk: Codable {
         composing=true
     }
     func openChat(_ id: UUID? = nil, restoring:Bool = true) {
-        WorkHistory.shared.cancelOpen()
         saveUnsentChat()
         draftFolderID = nil
         if id == nil || id != voice.activeChatID { voice.stop() }
@@ -993,7 +939,6 @@ struct PersonalDesk: Codable {
     }
     func removeChat(_ id: UUID) {
         if voice.activeChatID == id { voice.cancel() }
-        voice.workCallbacks.cancel(chat: id)
         if id == pending { cancel() }
         for item in followUps where item.chat == id { dequeueHome(item) }
         if let endpoint = WorkTabs.shared.homeTeams[id], endpoint.memoryApp === self {
@@ -1001,7 +946,6 @@ struct PersonalDesk: Codable {
             if endpoint.active && endpoint.homeTurn == nil { endpoint.cancel() }
             WorkTabs.shared.homeTeams[id] = nil
         }
-        WorkSession.shared.forgetChat(id, home: home)
         if chatID == id { openChat() }
         if let old = inputDrafts.removeValue(forKey: id) {
             for url in old.files where chatInput.temporaryFiles.remove(url) != nil {
@@ -1018,7 +962,6 @@ struct PersonalDesk: Codable {
     func cancel() {
         voice.cancel()
         if let pending,followUps.contains(where: { $0.chat == pending }) { pausedChats.insert(pending) }
-        waitingForWork = nil
         if let goal=guideDriver?.snapshot.goal,let pending,
            let index=desk.chats.firstIndex(where:{$0.id==pending}),
            let row=desk.chats[index].entries.lastIndex(where:{$0.user}) {
@@ -1033,15 +976,22 @@ struct PersonalDesk: Codable {
         liveChat = nil
         liveGoal = nil
         liveTeam = nil
-        workChain?.abandon()
-        workChain = nil
         activeHomeTurn = nil
         sendTask = nil
         currentRequest = nil
         runningTool = nil
         pending = nil
     }
+    // Do not forward retired local commands (including their arguments) to a provider.
+    func rejectRetiredCommand() -> Bool {
+        guard let (command, _) = ChatCommand.parts(draft.trimmingCharacters(in: .whitespacesAndNewlines)),
+              ["work", "agents", "board", "orca", "terminal", "desktop"].contains(command.lowercased()) else { return false }
+        chatInput.error = t("此命令已移除，输入内容已保留。", "This command was removed. Your draft was kept.")
+        return true
+    }
+
     func send(records: [MemoryRecord],singleAction:Bool = false) {
+        guard !rejectRetiredCommand() else { return }
         let raw = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = raw.isEmpty && !chatInput.files.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
         guard pending == nil, !text.isEmpty, chatInput.pendingTransfers == 0 else { return }
@@ -1151,10 +1101,6 @@ struct PersonalDesk: Codable {
         failed = nil
         draft = ""
         chosen = []
-        let plan = channel == nil ? nil : WorkChain(chat: id, question: question.id, app: self, session: .shared)
-        workChain = plan
-        let language = english
-        // One pair per user's request, including all returning Work rounds.
         let hooks = JarvisHookRegistry.shared
         let finishTest = hooks.testID(for: .chatFinished)
         if hooks.hasHandlers(.chatStarted) {
@@ -1170,14 +1116,11 @@ struct PersonalDesk: Codable {
                         metadata: ["id": request.uuidString, "status": status]))
                 }
                 for url in temp { try? FileManager.default.removeItem(at: url) }
-                plan?.abandon()
                 if currentRequest == request {
-                    workChain = nil
                     currentRequest = nil
                     runningTool = nil
                     pending = nil
                     sendTask = nil
-                    waitingForWork = nil
                     if success && !Task.isCancelled && !storageProblem {
                         DreamNotifications.shared.completed(.home(id),turn:request)
                     }
@@ -1188,84 +1131,36 @@ struct PersonalDesk: Codable {
                     }
                 }
             }
-            var next = client
-            var input = prompt
-            var tools = [String]()
             do {
-                while true {
-                    try Task.checkCancellation()
-                    let answer = try await homeTurn(next, input, library: liveLibrary, plan: plan, request: request, questionID:question.id)
-                    try Task.checkCancellation()
-                    guard currentRequest == request,
-                        let index = desk.chats.firstIndex(where: { $0.id == id })
-                    else { return }
-                    for tool in answer.tools where !tools.contains(tool) { tools.append(tool) }
-                    let receiptsSeen=plan?.deliveredTickets ?? []
-                    desk.chats[index].entries.append(
-                        Entry(
-                            user: false, text: answer.text, scope: access.rawValue, tools: tools,
-                            provider: agent.rawValue, model: selection.model, activity: answer.activity,
-                            workReceipts:receiptsSeen.isEmpty ? nil : receiptsSeen, team:answer.team,goal:answer.goal,scheduleReceipts:answer.schedules))
-                    if !storageProblem {for ticket in receiptsSeen {WorkHandoff.remove(ticket,home)}}
-                    guard let plan, plan.hasWork else { success = true; return }
-                    runningTool = .workStatus
-                    waitingForWork = Date()
-                    guard let receipts = try await plan.collect() else { success = !plan.cancelled; return }
-                    if currentRequest == request { waitingForWork = nil }
-                    try Task.checkCancellation()
-                    guard currentRequest == request, plan.accepts(self),
-                        let originIndex = desk.chats.firstIndex(where: { $0.id == id })
-                    else { throw WorkIssue.authorization }
-                    let thread = desk.chats[originIndex]
-                    if plan.denyContinuation {
-                        let note = t(
-                            "Work 未获得授权或提供方未接受请求。已停止后续派发，请在 Work 查看详情。",
-                            "Work requires authorization or the provider declined the request. Further dispatches stopped. See Work for details."
-                        )
-                        desk.chats[originIndex].entries.append(
-                            Entry(user: false, text: note, scope: access.rawValue, tools: tools))
-                        return
-                    }
-                    next.channelID = UUID()
-                    next.files = nil
-                    next.workFeedback = receipts
-                    next.workRound = plan.round - 1
-                    next.workClosed = plan.cancelled || plan.round > WorkChain.rounds
-                    next.recentContext = ""
-                    input = try next.prompt(
-                        question: text, history: thread.entries.filter { $0.id != question.id },
-                        attachments: attached, english: language)
-                    runningTool = nil
-                }
+                try Task.checkCancellation()
+                let answer = try await homeTurn(client, prompt, library: liveLibrary, request: request, questionID: question.id)
+                try Task.checkCancellation()
+                guard currentRequest == request,
+                    let index = desk.chats.firstIndex(where: { $0.id == id })
+                else { return }
+                desk.chats[index].entries.append(
+                    Entry(
+                        user: false, text: answer.text, scope: access.rawValue, tools: answer.tools,
+                        provider: agent.rawValue, model: selection.model, activity: answer.activity,
+                        team: answer.team, goal: answer.goal, scheduleReceipts: answer.schedules))
+                success = true
             } catch {
                 guard !Task.isCancelled, currentRequest == request else { return }
-                if let plan, !plan.policyValid {
-                    if let i = desk.chats.firstIndex(where: { $0.id == id }) {
-                        desk.chats[i].entries.append(
-                            Entry(
-                                user: false,
-                                text: t(
-                                    "Work 权限已变化，后续派发已停止。", "Work permissions changed. Further dispatches stopped."),
-                                scope: access.rawValue, tools: tools))
-                    }
-                } else {
-                    if let i = desk.chats.firstIndex(where: { $0.id == id }),
-                       let j = desk.chats[i].entries.lastIndex(where: { $0.id == question.id }) {
-                        desk.chats[i].entries[j].failure = ChatFailure(error)
-                    }
-                    failed = id
+                if let i = desk.chats.firstIndex(where: { $0.id == id }),
+                   let j = desk.chats[i].entries.lastIndex(where: { $0.id == question.id }) {
+                    desk.chats[i].entries[j].failure = ChatFailure(error)
                 }
+                failed = id
             }
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: String, library: MemoryStore?, plan: WorkChain?, request: UUID, questionID:UUID
+        _ client: HomeChat, _ prompt: String, library: MemoryStore?, request: UUID, questionID: UUID
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
         activeHomeTurn = turn
         var client = client
-        var endpoint: WorkSession?
-        if client.workFeedback == nil, client.access == .full, !client.memoryOnly, let chat = pending {
+        if client.access == .full, !client.memoryOnly, let chat = pending {
             client.scheduleSave={ [weak self] draft in
                 guard let self,self.currentRequest==request,self.activeHomeTurn==turn,
                       self.effectiveHomeAccess == .full,self.pending==chat,!self.storageProblem else{return false}
@@ -1273,30 +1168,15 @@ struct PersonalDesk: Codable {
                 job.homeChat=chat
                 return self.planner.save(job)
             }
-            let team = collaborationEndpoint(chat)
-            if team.beginHomeTurn(turn) {
-                endpoint = team
-                client.collaboration = { [weak self, weak team] action, target, text, ticket in
-                    guard let self, let team, self.currentRequest == request, self.activeHomeTurn == turn,
-                        team.homeTurn == turn, self.effectiveHomeAccess == .full, self.pending == chat
-                    else { return "expired" }
-                    return await team.peer(action,target,text,ticket)
-                }
-            }
         }
-        defer { endpoint?.endHomeTurn(turn) }
-        if client.workFeedback == nil {
-            let destination = pending.map { ReplyDestination.home($0) }
-            client.onDriver = { [weak self] driver in
-                driver.host?.observesHomeTools = true
-                driver.inputDestination = destination
-                Task { @MainActor in
-                    guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
-                    self.guideDriver = driver
-                }
+        let destination = pending.map { ReplyDestination.home($0) }
+        client.onDriver = { [weak self] driver in
+            driver.host?.observesHomeTools = true
+            driver.inputDestination = destination
+            Task { @MainActor in
+                guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
+                self.guideDriver = driver
             }
-        } else {
-            client.onDriver = { $0.host?.observesHomeTools = true }
         }
         let stream = ChatStream()
         liveChat = stream.snapshot
@@ -1324,7 +1204,7 @@ struct PersonalDesk: Codable {
         try channel?.open()
         let server = Task { @MainActor [weak self] in
             if let self, let channel, let library {
-                await channel.serve(app: self, memories: library, work: plan) {
+                await channel.serve(app: self, memories: library) {
                     self.currentRequest == request && self.activeHomeTurn == turn
                 }
             }
@@ -1349,12 +1229,6 @@ struct PersonalDesk: Codable {
             }
             reply.activity = stream.finish()
             return reply
-        } catch WorkIssue.noAnswer where plan?.hasWork == true {
-            // A successful tool call can be the terminal CLI event. Keep the original task alive.
-            return HomeChat.Reply(
-                text: t("已交给 Work，正在等待结果。", "Sent to Work. Waiting for results."),
-                tools: [HomeTool.workSend.rawValue], activity: stream.finish()
-            )
         } catch {
             if currentRequest == request, let pending,
                let i = desk.chats.firstIndex(where: { $0.id == pending }),

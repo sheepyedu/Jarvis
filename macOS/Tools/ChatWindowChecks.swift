@@ -121,10 +121,6 @@ import SwiftUI
         app.composing = true
         app.mode = .chat
         app.homeAccess = .selected
-        let work = WorkSession.shared
-        work.update(agent: .codex, directory: out)
-        work.access = .restricted
-        work.account = app.account
         app.chatInput.folder = out
         let w = NSWindow(
             contentRect: .init(x: 0, y: 0, width: 870, height: 680), styleMask: [.titled, .closable, .resizable],
@@ -137,14 +133,10 @@ import SwiftUI
             if NSApp.isActive { active?.activate() }
         }
         w.center()
-        func show(_ home: Bool) {
+        func show() {
             let v = NSHostingView(
                 rootView: Group {
-                    if home {
-                        Conversation().padding(.horizontal, 28).padding(.top, 66).padding(.bottom, 20)
-                    } else {
-                        WorkView().padding(20)
-                    }
+                    Conversation().padding(.horizontal, 28).padding(.top, 66).padding(.bottom, 20)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .windowBackgroundColor))
                     .environmentObject(app).environmentObject(memory).environment(\.colorScheme, .dark).environment(
                         \.locale, app.locale))
@@ -211,23 +203,21 @@ import SwiftUI
             try await wait(275)
             guard child.terminationStatus == 0 else { throw Check.failed(id) }
         }
-        for home in [false, true] {
-            let name = home ? "home" : "work"
-            let record = home ? app.chatInput : work
-            func value() -> String { home ? app.draft : app.workDraft }
-            if home { app.composing = false }
-            show(home)
+        do {
+            let name = "home"
+            let record = app.chatInput
+            func value() -> String { app.draft }
+            app.composing = false
+            show()
             try await wait(580)
-            if home {
-                board.clearContents()
-                board.setData(try Data(contentsOf: png), forType: .png)
-                own = board.changeCount
-                event(w, 9, "v", flags: .command)
-                try await wait(950)
-                try check(record.files.count == 1 && app.composing, name + " folded image Cmd+V")
-                record.removeFiles()
-                try await wait(280)
-            }
+            board.clearContents()
+            board.setData(try Data(contentsOf: png), forType: .png)
+            own = board.changeCount
+            event(w, 9, "v", flags: .command)
+            try await wait(950)
+            try check(record.files.count == 1 && app.composing, name + " folded image Cmd+V")
+            record.removeFiles()
+            try await wait(280)
             guard let view = editor(w.contentView) else { throw Check.failed(name + " missing text view") }
             print(name, "frame", view.frame, "first", w.firstResponder === view, "key", w.isKeyWindow)
             try check(view.frame.width > 120 && view.frame.height > 34, name + " editor covers composer")
@@ -302,12 +292,6 @@ import SwiftUI
             record.panel = nil
             try await wait(400)
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
-                if !home {
-                    try await click("chat.speed")
-                    try check(record.options.tier == "priority", name + " quick speed on")
-                    try await click("chat.speed")
-                    try check(record.options.tier.isEmpty, name + " quick speed off")
-                }
                 try await click("chat.models")
                 try check(w.attachedSheet != nil && record.panel == .models, name + " click model button")
                 record.panel = nil
@@ -327,14 +311,11 @@ import SwiftUI
             event(w, 36, "\r")
             try await wait(650)
             try check(
-                value().isEmpty
-                    && (home
-                        ? app.activeChat?.entries.first?.text == "WORKER_CODEX"
-                        : work.lines.first?.text == "WORKER_CODEX"),
+                value().isEmpty && app.activeChat?.entries.first?.text == "WORKER_CODEX",
                 name + " Return")
-            for _ in 0..<200 where app.pending != nil || work.active { try await wait(20) }
+            for _ in 0..<200 where app.pending != nil { try await wait(20) }
             try check(
-                home ? app.activeChat?.entries.last?.text == "HOME_FIXTURE" : work.lines.last?.text == "CODEX_RESULT",
+                app.activeChat?.entries.last?.text == "HOME_FIXTURE",
                 name + " answer")
         }
     }

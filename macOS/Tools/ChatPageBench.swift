@@ -63,12 +63,6 @@ import SwiftUI
         } else {
             app.desk.chats=[sample,long]
         }
-        let work=WorkSession.shared
-        // Keep external catalog discovery and PTY startup out of the UI benchmark.
-        work.desktop.opening=true
-        work.desktop.agent=nil
-        work.folder=home
-        work.lines=sample.entries.map { WorkLine(mine:$0.user,text:$0.text) }
         app.openChat(nil)
         let size=CGSize(width:1260,height:798)
         let window=NSWindow(contentRect:.zero,styleMask:.borderless,backing:.buffered,defer:false)
@@ -99,7 +93,7 @@ import SwiftUI
                 CATransaction.flush()
                 maxStall=max(maxStall,(CACurrentMediaTime()-last)*1000-8)
             }
-            if key.hasPrefix("chat-") || key=="work" {
+            if key.hasPrefix("chat-") {
                 func inspect(_ v:NSView) {
                     if let s=v as? NSScrollView,s.bounds.width>490,s.bounds.height>240,let doc=s.documentView {
                         let gap=doc.isFlipped ? doc.bounds.height-s.documentVisibleRect.maxY : s.documentVisibleRect.minY
@@ -141,9 +135,6 @@ import SwiftUI
                 try await measure(cycle,"memory-"+category.rawValue){ app.navigate(.topic(category)) }
             }
             try await measure(cycle,"connectors"){ app.section = .connectors }
-            try await measure(cycle,"work"){ app.section = .work; work.surface = .chat }
-            try await measure(cycle,"terminal"){ work.surface = .cli }
-            try await measure(cycle,"desktop"){ work.surface = .desktop }
             try await measure(cycle,"chat-\(long.entries.count)"){ app.openChat(long.id) }
         }
         window.contentView=nil

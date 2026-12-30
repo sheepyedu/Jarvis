@@ -100,7 +100,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
                 .font(.system(size: 14)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             #if DEBUG && JARVIS_FINANCE_WORK_TEST
-            Text(app.t("联调版使用 Work 授权，退出应用后需重新登录。", "This test build uses Work authorization. Sign in again after quitting Jarvis."))
+            Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             #endif

@@ -281,32 +281,26 @@ private struct MobileCheckFailure: Error { let reason: String }
 
     private static func mutations(_ phone: MobileCheckClient, _ backend: MobileTestBackend,
                                   _ gateway: MobileGateway, _ root: URL) async throws {
-        let create = UUID().uuidString, launch = UUID().uuidString
-        let task: MobileJSON = ["agent": "codex", "access": "readOnly", "cwd": "/tmp", "memory_scope": "off", "prompt": "Test work"]
-        var ids = Set<String>(), jobs = Set<String>(), retries = 0
+        let create = UUID().uuidString
+        var ids = Set<String>(), retries = 0
         for _ in 0..<5 {
             let todo = try await phone.request("todo.create", ["text": "One"], opID: create)
-            let work = try await phone.request("work.launch", task, opID: launch)
             if let id = todo.mobileString("todo_id") { ids.insert(id) }
-            if let id = work.mobileString("session_id") { jobs.insert(id) }
-            if todo.mobileBool("deduped") == true && work.mobileBool("deduped") == true { retries += 1 }
+            if todo.mobileBool("deduped") == true { retries += 1 }
         }
         try check(backend.desk.todos.count == 1 && ids.count == 1, "five todo creates produce one todo")
-        try check(backend.work.count == 1 && jobs.count == 1 && retries == 4, "five launches produce one Work session and four original receipts")
-        guard let id = ids.first, let job = jobs.first, let device = gateway.store.device(phone.id) else { throw MobileError.not_found }
+        try check(retries == 4, "duplicate creates return original receipts")
+        guard let id = ids.first, let device = gateway.store.device(phone.id) else { throw MobileError.not_found }
         let restarted = MobileSyncCoordinator(root: root, backend: backend)
         let result = try await restarted.handle(["op": "todo.create", "op_id": create, "body": ["text": "One"]], device: device, sid: "second")
         try check(result.mobileBool("deduped") == true && result.mobileString("todo_id") == id && backend.desk.todos.count == 1, "receipt replay survives coordinator restart")
-        let stale = try await restarted.handle(["op": "work.launch", "ts": Int64(Date().addingTimeInterval(-400).timeIntervalSince1970 * 1000),
-            "op_id": UUID().uuidString, "body": task], device: device, sid: "second")
-        try check(stale.mobileBool("needs_confirm") == true && backend.work.count == 1, "stale offline work held for confirmation")
-        var escalated = task
-        escalated["access"] = "fullAccess"
-        let rejection = try await phone.request("work.launch", escalated, opID: UUID().uuidString)
-        try check(rejection.mobileString("error") == "invalid_access" && backend.work.count == 1, "permission escalation denied")
-        escalated["access"] = "bogus"
-        let unknown = try await phone.request("work.launch", escalated, opID: UUID().uuidString)
-        try check(unknown.mobileString("error") == "invalid_access", "unknown permissions fail closed")
+        for op in ["work.launch", "work.stream", "work.stop", "work.steer", "work.answer_gate"] {
+            do {
+                _ = try await restarted.handle(["op": op, "op_id": UUID().uuidString, "body": MobileJSON()],
+                                               device: device, sid: "second")
+                try check(false, "retired RPC accepted: \(op)")
+            } catch MobileError.unsupported {}
+        }
         let due = Date(timeIntervalSince1970: 1_900_000_000)
         backend.desk.todos[0].due = due
         let merged = try await phone.request("todo.update", ["todo_id": id, "patch": ["text": "Phone"]], opID: UUID().uuidString, base: 1)
@@ -327,17 +321,6 @@ private struct MobileCheckFailure: Error { let reason: String }
         let events = page["events"] as? [MobileJSON] ?? []
         try check(!events.isEmpty && events.enumerated().allSatisfy { $0.element.mobileInt("seq") == Int64($0.offset + 1) },
                   "ordered contiguous delta page")
-        let stream = try await phone.request("work.stream", ["session_id": job, "direction": "hydrate", "limit": 1])
-        try check((stream["lines"] as? [MobileJSON])?.first?.mobileString("text") == "Test work", "Work hydration")
-        _ = try await phone.request("work.steer", ["session_id": job, "text": "Guidance"], opID: UUID().uuidString)
-        let after = try await phone.request("work.stream", ["session_id": job, "direction": "after", "seq": 1])
-        let older = try await phone.request("work.stream", ["session_id": job, "direction": "older", "seq": 2])
-        try check((after["lines"] as? [MobileJSON])?.first?.mobileInt("seq") == 2 &&
-            (older["lines"] as? [MobileJSON])?.first?.mobileInt("seq") == 1, "Work exclusive older and after boundaries")
-        backend.work[job]?["gates"] = [["id": "gate"]]
-        let gate = try await phone.request("work.answer_gate", ["session_id": job, "gate_id": "gate", "choice": "allow"], opID: UUID().uuidString)
-        _ = try await phone.request("work.stop", ["session_id": job])
-        try check(gate.mobileBool("accepted") == true && backend.work[job]?.mobileBool("live") == false, "answer gate and stop work")
         let chatID = UUID().uuidString
         let question = try await phone.request("chat.send", ["new_chat": true, "text": "Question"], opID: chatID)
         _ = try await phone.request("chat.send", ["new_chat": true, "text": "Question"], opID: chatID)
@@ -528,16 +511,8 @@ private struct MobileCheckFailure: Error { let reason: String }
         let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         app.assistantLibrary = memory
-        var executed = 0, actual: WorkAccess?
-        let defaults = UserDefaults(suiteName: "local.jarvis.check." + UUID().uuidString)!
-        let work = WorkSession(defaults: defaults) { _, _, _, access, _ in
-            executed += 1
-            actual = access
-            return "Completed in isolated executor"
-        }
-        work.memoryApp = app
         let sync = MobileSyncCoordinator(root: root)
-        sync.bind(app: app, memories: memory, work: work)
+        sync.bind(app: app, memories: memory)
         defer { sync.detach() }
         let device = MobilePairedDevice(id: UUID().uuidString, name: "iPhone", clientIK: Data(), clientPK: Data(),
             pushKey: Data(), pairedAt: Date(), lastSeenAt: Date(), maxAccess: .workspace)
@@ -591,36 +566,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         let history = try await rpc("chat.get", ["chat_id": chat.id.uuidString, "limit": 1])
         try check((history["entries"] as? [MobileJSON])?.first?["tools"] as? [String] == tools, "native paginated chat includes ordered tool names")
 
-        let started = Date(timeIntervalSince1970: 1_800_000_000)
-        let steered = started.addingTimeInterval(35)
-        let beforeWork = sync.syncCursor
-        work.lines = [WorkLine(sentAt: started.addingTimeInterval(-900), mine: true, text: "Older task"),
-                      WorkLine(sentAt: started.addingTimeInterval(-800), mine: false, text: "Older reply"),
-                      WorkLine(sentAt: started, mine: true, text: "Current task"),
-                      WorkLine(sentAt: steered, mine: true, text: "Guidance")]
-        work.active = true
-        let workSnapshot = try await rpc("sync.snapshot", [:])
-        let summary = (workSnapshot["work_sessions"] as? [MobileJSON])?.first { $0.mobileString("id") == work.address.uuidString }
-        try check(summary?.mobileString("started_at") == started.formatted(.iso8601) &&
-            summary?.mobileString("updated") == steered.formatted(.iso8601), "Work start tracks the current turn independently of steering")
-        let workChanges = try await rpc("sync.delta", ["since_seq": beforeWork])
-        let session = (workChanges["events"] as? [MobileJSON])?.first { $0.mobileString("op") == "work.update" }?["body"] as? MobileJSON
-        try check(session?.mobileString("started_at") == started.formatted(.iso8601) &&
-            session?.mobileString("updated") == steered.formatted(.iso8601), "Work deltas carry distinct start and update timestamps")
-        work.active = false
-        let operation = UUID().uuidString
-        let task: MobileJSON = ["prompt": "Verify isolated Work", "agent": "codex", "cwd": root.path,
-                                "access": "workspaceWrite", "memory_scope": "off"]
-        var id = ""
-        for _ in 0..<5 {
-            let receipt = try await rpc("work.launch", task, opID: operation)
-            id = receipt.mobileString("session_id") ?? ""
-        }
-        guard let child = WorkTabs.shared.other.first(where: { $0.address.uuidString == id }) else { throw MobileError.not_found }
-        defer { WorkTabs.shared.other.removeAll { $0 === child } }
-        try await wait { !child.active }
-        try check(executed == 1 && actual == .workspace && child.lines.last?.text == "Completed in isolated executor" &&
-            defaults.string(forKey: "jarvis.work.access.codex") == nil, "native WorkSession executes once at the authorized level, Mac defaults untouched")
+        try check((snapshot["work_sessions"] as? [MobileJSON])?.isEmpty == true, "Work sessions stay off the phone")
         _ = try await rpc("todo.delete", ["todo_id": local.id.uuidString], base: 3)
         try check(app.desk.todos.isEmpty && !app.storageProblem, "live native deletion persisted")
     }

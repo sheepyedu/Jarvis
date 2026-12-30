@@ -79,92 +79,6 @@ enum ChannelChecks {
         }
     }
 
-    /// Explicit opt-in only. Requires local Accessibility. Uses the existing idle
-    /// conversation window and sends a synthetic marker without any memory or files.
-    static func guided(_ provider:WorkAgent, seeded:Bool = false) async throws {
-        let tab = WorkDesktopSession()
-        tab.agent = provider
-        await tab.reload()
-        if seeded {
-            // Require a dedicated, pre-seeded transcript. Never dispatch by title alone.
-            guard provider == .codex, tab.targets.count == 1, let option = tab.targets.first,
-                  let route = option.desktop, let conversation = route.anchor?.conversation,
-                  DesktopRoute.walk(conversation,limit:3400).contains(where: {
-                      DesktopRoute.string($0,"AXRole") == "AXStaticText" &&
-                      DesktopRoute.string($0,"AXValue") == "QA_LOCAL_7318"
-                  }) else { throw WorkIssue.authorization }
-            tab.selected = option.id
-        } else {
-            await tab.create()
-        }
-        guard let target = tab.target,seeded || target.desktop?.firstTurn != nil else {throw WorkIssue.authorization}
-        print(seeded ? "PASS matched QA transcript" : "PASS created native",provider.rawValue); fflush(stdout)
-        defer {tab.cancel()}
-        tab.draft = "Jarvis QA. No tools or files. Write 24 sentences of ten words each in English on separate lines. Accept a follow-up immediately if one arrives."
-        tab.send()
-        for _ in 0..<80 where !tab.accepted && tab.busy { try await Task.sleep(for:.milliseconds(150)) }
-        guard tab.accepted, tab.canGuide else {throw WorkIssue.noAnswer}
-        tab.draft = "No tools. Reply only with JARVIS_QUEUE_OK and the required marker."
-        tab.send()
-        guard tab.enqueued.count == 1 else {throw WorkIssue.failed}
-        try await Task.sleep(for:.seconds(2))
-        guard tab.canGuide else {throw WorkIssue.noAnswer}
-        tab.draft = "No tools. Change the previous request. Finish immediately. Reply only with JARVIS_GUIDE_OK and the new required marker."
-        tab.send(now:true)
-        for _ in 0..<180 where tab.busy || tab.guiding != nil {
-            try await Task.sleep(for:.milliseconds(600))
-            if tab.issue { print("Issue, pending cards",tab.cards.count); fflush(stdout); throw WorkIssue.noAnswer }
-        }
-        let turns = tab.turns[target.id] ?? []
-        print("returned",turns.count,"guides",turns.first?.guidance.count ?? 0,"native queue",turns.first?.nativeQueue ?? false,"callbacks",turns.compactMap(\.reply).map{$0.count})
-        fflush(stdout)
-        guard turns.count == 2,turns[0].reply?.contains("JARVIS_GUIDE_OK") == true,
-              turns[1].reply?.contains("JARVIS_QUEUE_OK") == true,tab.cards.isEmpty,
-              turns[0].guidance.count == 1 else {throw WorkIssue.noAnswer}
-        print("PASS native guide result, queued turn sequentially returned and first-turn binding kept")
-    }
-    static func singleWindow(root: URL, provider:WorkAgent = .codex) async throws {
-        let suite = "jarvis.desktop.synthetic." + UUID().uuidString
-        let prefs = UserDefaults(suiteName:suite)!
-        defer { prefs.removePersistentDomain(forName:suite) }
-        let app = JarvisStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
-        app.homeAccess = .full
-        let origin = ChatLog(entries:[Entry(user:true,text:"Synthetic Codex desktop window test")])
-        app.desk.chats = [origin]
-        app.chatID = origin.id
-        app.pending = origin.id
-        let store = MemoryStore(folder:root.appendingPathComponent("memory"))
-        let session = WorkSession(defaults:prefs)
-        let work = WorkChain(chat:origin.id,question:origin.entries[0].id,app:app,session:session)
-        let channel = AssistantChannel(root:root,id:UUID())
-        try channel.open()
-        let server = Task { await channel.serve(app:app,memories:store,work:work) { true } }
-        defer { server.cancel(); channel.close() }
-        let client = try Client(root:root,channel:channel.id,full:true)
-        defer { client.stop() }
-        let names = try await client.tools()
-        guard names.contains("work_desktop_new") else { throw WorkIssue.authorization }
-        let info = try await client.call("work_targets",[:])
-        guard (info["native"] as? Object)?["accessibility"] as? Bool == true else { throw WorkIssue.authorization }
-        let new = try await client.call("work_desktop_new",["provider":provider.rawValue])
-        print("creation",new["status"] ?? "-",new["error"] ?? "-")
-        fflush(stdout)
-        let retry = try await client.call("work_desktop_new",["provider":provider.rawValue])
-        guard let id = (new["target"] as? [String:String])?["id"],retry["replayed"] as? Bool == true,
-              (retry["target"] as? [String:String])?["id"] == id else { throw WorkIssue.failed }
-        let args: Object = ["target_id":id,"task":"Jarvis synthetic desktop integration. No tools. Reply J54_NATIVE_OK followed by the requested marker on its own line.","request_id":"j53-new"]
-        let sent = try await client.call("work_send",args)
-        let again = try await client.call("work_send",args)
-        guard sent["memory_scope"] as? String == "off",again["replayed"] as? Bool == true,
-              let receipt = try await work.collect(),receipt.contains("J54_NATIVE_OK"),session.launches.count == 1,
-              session.launches.first?.result?.contains("J54_NATIVE_OK") == true else { throw WorkIssue.noAnswer }
-        let disk = JarvisStore(dataFolder:root.appendingPathComponent("desktop"),sidebarDefaults:prefs)
-        let restored = WorkSession(defaults:prefs)
-        restored.restoreDispatches(from:disk)
-        restored.restoreDispatches(from:disk)
-        guard restored.launches.count == 1, restored.launches.first?.status == .succeeded else {throw WorkIssue.failed}
-        print("PASS full Home stdio MCP -> native \(provider.rawValue) conversation in one window -> send -> matched result in original WorkChain; replay, memory off")
-    }
     static func run(root: URL) async throws {
         let fm = FileManager.default
         let suite = "jarvis.channel.check." + UUID().uuidString
@@ -193,10 +107,9 @@ enum ChannelChecks {
         defer { client.stop() }
         let tools = try await client.tools()
         precondition(tools.isSuperset(of: privileged) && tools.contains("memory_search"))
-        precondition(privileged.isSuperset(of: ["memory_create", "todo_update", "file_search", "work_send", "dream_first"]))
+        precondition(privileged.isSuperset(of: ["memory_create", "todo_update", "file_search", "dream_first"]))
+        precondition(!tools.contains { $0.hasPrefix("work_") })
 
-        let unbound = try await client.call("work_send", ["task":"No work without a bound origin"],error:"request_inactive")
-        precondition(unbound["status"] as? String=="blocked")
         // Nested fields, booleans and long bodies must bypass the read-only argument parser.
         let body = String(repeating: "样例内容", count: 100)
         let record = try await client.call("memory_create", [

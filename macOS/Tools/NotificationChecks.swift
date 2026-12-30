@@ -143,7 +143,7 @@ enum NotificationChecks {
         }
         let restored = make()
         precondition(restored.showsDetails)
-        app.section = .work
+        app.section = .memory
         app.offerDream = true
         var revealed = false
         restored.open(token:first.identifier)

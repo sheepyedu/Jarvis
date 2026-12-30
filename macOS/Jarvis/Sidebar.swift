@@ -7,8 +7,7 @@ enum SidebarLink: Hashable, Identifiable {
     case todos, review
 
     static let defaultVisible: [Self] = [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)]
-    // Work remains searchable and can be pinned or restored from a saved layout.
-    static let core = defaultVisible + [.page(.work)]
+    static let core = defaultVisible
     static let all = core + MemoryCategory.allCases.map(Self.topic)
     var id: String {
         switch self {
@@ -52,10 +51,6 @@ struct SidebarLayout: Equatable {
         guard let ids = current ?? v3 ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v2")
             ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
         var layout = Self(ids: ids)
-        // Only migrate old layouts. Work pinned after the upgrade must survive relaunch.
-        if current == nil {
-            layout.visible.removeAll { $0 == .page(.work) }
-        }
         if current == nil && v3 == nil {
             let anchor = layout.visible.firstIndex(of: .page(.memory)) ?? layout.visible.firstIndex(of: .page(.jarvis)) ?? 0
             layout.visible.insert(contentsOf: [SidebarLink.todos, .review].filter { !layout.visible.contains($0) }, at: anchor + 1)
@@ -80,7 +75,7 @@ struct SidebarLayout: Equatable {
         visible = items.contains(.page(.jarvis)) ? items : SidebarLink.defaultVisible
     }
     mutating func toggle(_ link: SidebarLink) {
-        guard link != .page(.jarvis) else { return }
+        guard link != .page(.jarvis), SidebarLink.all.contains(link) else { return }
         if let index = visible.firstIndex(of: link) {
             visible.remove(at: index)
         } else if case .topic = link, let index = visible.lastIndex(where: { $0 == .page(.memory) || $0.tint != nil })
@@ -122,6 +117,7 @@ extension JarvisStore {
         if memoryCategory != type || showingMaterials { memoryCategory = type }
     }
     func navigate(_ link: SidebarLink) {
+        guard SidebarLink.all.contains(link) else { return }
         switch link {
         case .todos, .review:
             mode = link == .todos ? .tasks : .review

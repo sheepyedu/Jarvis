@@ -10,7 +10,7 @@ Each test launches the application with local demo data. Chinese and English run
 - **People** checks that the map is absent from the overview, opens People, taps the map, checks all five friend nodes, selects a node, switches to the searchable list and back, verifies the two family members, dismisses the sheet and returns to all memories. A separate English test opens the frequency explanation.
 - **Home** starts with an existing demo conversation, verifies the transcript, taps the button identified by `home.newChat` and checks the localized landing title, local demo note, absence of the old message, and active Jarvis tab.
 
-- **Repeated dark navigation** runs four consecutive rounds from Home to Memory, Work, Settings and Home. Every tap must leave the app in the foreground, select the expected native tab and expose the correct page-specific control. The last dark Home screen is attached.
+- **Repeated dark navigation** runs four consecutive rounds from Home to Memory, Settings and Home. Every tap must leave the app in the foreground, select the expected native tab and expose the correct page-specific control. The last dark Home screen is attached.
 
 Each timestamped directory in `results/` contains the Xcode log, input hashes, device shutdown receipt, original `.xcresult`, test summaries and exported attachments. Test-authored PNG attachments have `zh-` or `en-` prefixes in the manifest. The app receives no live pairing, authentication or network arguments. A failed build is recorded separately from test assertion failures.
 

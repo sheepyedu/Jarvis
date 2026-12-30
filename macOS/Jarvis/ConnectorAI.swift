@@ -110,10 +110,21 @@ struct ConnectorAI: Codable, Sendable {
     }
 }
 
+extension JarvisStore {
+    var codexSetupStatus: String {
+        guard WorkBridge.resolve("codex") != nil else {
+            return t("缺少 Codex CLI · 可继续查看本地资料", "Codex CLI missing · Local materials available")
+        }
+        if ConnectorAI.enabled { return t("已配置 Responses API", "Responses API configured") }
+        if account?.inheritedAPI == true { return t("检测到 API Key · 待验证", "API key detected · Untested") }
+        if account?.signedIn == true { return t("已登录 · 可开始对话", "Signed in · Ready to chat") }
+        return t("请登录 Codex 或配置 API", "Sign in to Codex or configure the API")
+    }
+}
+
 struct ConnectorAIView: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.dismiss) var dismiss
-    @AppStorage(WorkAgent.dispatchPreference) private var dispatch = WorkAgent.codex.rawValue
     @State var url = "https://api.openai.com/v1"
     @State var model = "gpt-6.3-astra"
     @State var key = ""
@@ -191,26 +202,15 @@ struct ConnectorAIView: View {
                 WorkBadge(agent:.codex,size:19)
                 Text("Codex").fontWeight(.medium)
             }
-            Picker(t("默认工作智能体","Default Work agent"), selection:$dispatch) {
-                ForEach(WorkAgent.allCases) { provider in
-                    Text(provider.title).tag(provider.rawValue)
-                }
-            }.pickerStyle(.segmented)
-            Text(t("仅影响 Jarvis 未指定执行端的 CLI 派发。已有会话和 Dreaming 保持原设置。","Applies to new CLI tasks from Jarvis when no agent is specified. Existing chats and Dreaming keep their settings."))
-                .font(.caption).foregroundStyle(.secondary)
             Divider()
             WorkDiscoveryRows()
             Divider()
             Text(t("首页与 Dreaming","Home & Dreaming")).font(.headline)
-            Text(
-                ConnectorAI.enabled
-                    ? t("当前使用已保存的 API 配置", "Using a saved API profile")
-                    : t("当前使用 Codex 本机登录", "Using local Codex login")
-            ).foregroundStyle(.secondary)
+            Text(app.codexSetupStatus).foregroundStyle(.secondary)
             Text(
                 t(
-                    "两种方式均需 Codex CLI。Work 继续使用各客户端自己的登录。",
-                    "Both modes require Codex CLI. Work keeps its own sign-ins.")
+                    "两种方式均需 Codex CLI。模型调用和接入测试可能产生费用，请向服务商确认试用期限、额度及计费规则。",
+                    "Both modes require Codex CLI. Model calls and tests may incur charges. Check trial terms, quota and pricing with your provider.")
             ).font(.callout).foregroundStyle(.secondary)
             Divider()
             if WorkBridge.resolve("codex") == nil || !fallbackCLI.isEmpty {

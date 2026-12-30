@@ -9,7 +9,7 @@ enum DemoDesk {
         let tasks: [MobileTodo] = [
             .init(
                 text: t("确认移动端的发布清单", "Check the mobile release list"), due: ago(-50), priority: true,
-                taskDomain: "Work", rev: 6, fieldRevs: ["text": 6]),
+                taskDomain: "Project", rev: 6, fieldRevs: ["text": 6]),
             .init(
                 text: t("把研究简报发给林澈", "Send the brief to Lin"), due: ago(80), taskDomain: "Mail",
                 proposedCompletion: .init(reason: t("邮件已发出，附件包含最终版简报。", "Your sent mail includes the final brief."))),
@@ -83,39 +83,6 @@ enum DemoDesk {
                 category: .life),
             .init(title: t("周末摄影", "Weekend photography"), category: .life),
         ]
-        let work: [MobileWorkSession] = [
-            .init(
-                agent: .codex, title: t("验证弱网下的同步恢复", "Verify sync recovery"), cwd: "~/Projects/Jarvis",
-                access: .workspaceWrite, hostName: "Mac Studio", status: "waiting", live: true,
-                gates: [
-                    .init(
-                        question: t("允许写入新的回归测试并重新运行？", "Write and run the new regression tests?"),
-                        choices: ["approve", "deny"])
-                ],
-                lines: [
-                    .init(
-                        seq: 1, text: t("检查切换网络后的重复提交。", "Check duplicate submissions after handover."), mine: true,
-                        sentAt: ago(12)),
-                    .init(seq: 2, text: "✓ SyncProjection   18/18\n✓ OfflineQueue     12/12", sentAt: ago(8)),
-                    .init(
-                        seq: 3,
-                        text: t(
-                            "已复现两端同时编辑时间的情形，准备增加回归用例。", "Reproduced concurrent date edits. A regression case is ready."),
-                        sentAt: ago(3)),
-                ],
-                startedAt: ago(12), updated: ago(3), liveText: t("等待确认后继续运行回归测试。", "Waiting to run regression tests.")),
-            .init(
-                agent: .antigravity, title: t("优化首页极光动效", "Refine aurora motion"), cwd: "~/Studio", access: .readOnly,
-                hostName: "Studio • 02", isRemote: true, status: "running", live: true, startedAt: ago(9), updated: ago(2),
-                liveText: t("正在比对浅色与深色画面…", "Comparing light and dark frames…")),
-            .init(
-                agent: .claude, title: t("整理访谈中的产品反馈", "Summarize product interviews"), cwd: "~/Research",
-                status: "running", live: true, startedAt: ago(4), updated: ago(1),
-                liveText: t("已归纳 8 条建议，正在合并相似项。", "Grouping eight suggestions.")),
-            .init(
-                agent: .dsh, title: t("生成本周实验摘要", "Write the weekly lab digest"), cwd: "~/Research", status: "done",
-                updated: ago(45), liveText: t("已生成本周摘要，包含三项后续计划。", "Report ready with three follow-ups.")),
-        ]
         let digest = MobileDreamDigest(
             summary: t(
                 "把访谈笔记和今天的设计评审归到了同一项目，补全了林澈的分工。",
@@ -135,7 +102,7 @@ enum DemoDesk {
             ])
         let review = MobileDailyReview(
             hourlyActivity: [
-                ["id": "work", "hours": [0, 0, 0, 0, 0, 0, 1, 3, 5, 9, 13, 10, 4, 6, 11, 17, 13, 7, 5, 9, 6, 3, 1, 0]]
+                ["id": "jarvis", "hours": [0, 0, 0, 0, 0, 0, 1, 3, 5, 9, 13, 10, 4, 6, 11, 17, 13, 7, 5, 9, 6, 3, 1, 0]]
             ],
             completedTodos: tasks.filter(\.isFinished),
             dailySummary: t(
@@ -145,8 +112,8 @@ enum DemoDesk {
                 "本周推进了三个项目。下一步是与设计团队一起验收语音体验。", "Three projects moved forward. Next, review voice with the design team."
             ))
         return .init(
-            syncCursor: 42, chats: chats, todos: tasks, memories: memories, workSessions: work, dreamDigest: digest,
-            dailyReview: review, maxMobileAccess: .workspaceWrite)
+            syncCursor: 42, chats: chats, todos: tasks, memories: memories, workSessions: [], dreamDigest: digest,
+            dailyReview: review, maxMobileAccess: .readOnly)
     }
 
     static func transport(_ snapshot: SyncSnapshot) -> LoopbackTransport {

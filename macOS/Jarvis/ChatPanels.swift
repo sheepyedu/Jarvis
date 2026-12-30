@@ -78,8 +78,6 @@ private struct ChatToolSheet: View {
     let panel: ChatPanel
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.dismiss) var dismiss
-    @State private var openingTicket: UUID?
-    @ObservedObject private var history = WorkHistory.shared
     @State private var changes = ""
     @State private var query = ""
     func t(_ cn: String, _ us: String) -> String { app.t(cn, us) }
@@ -118,41 +116,28 @@ private struct ChatToolSheet: View {
                             if let used = work.latest?.tokens { Text("\(used.formatted()) tokens") }
                         }
                     case .mcp:
-                        Toggle(
-                            work.homeEditor
-                                ? t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools")
-                                : t("允许会话协作工具", "Enable collaboration tools"), isOn: $work.toolsEnabled
+                        Toggle(t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools"),
+                               isOn: $work.toolsEnabled
                         )
-                        .toggleStyle(.switch).disabled(work.active || (work.homeEditor && app.pending != nil))
-                        if work.homeEditor {
-                            Text((work.toolsEnabled ? app.homeAccess : .selected).title(app.english)).font(.headline)
-                            if work.toolsEnabled && app.homeAccess != .selected {
-                                let tools: [HomeTool] =
-                                    [.catalog, .search, .get, .links, .desk, .database]
-                                    + (app.homeAccess == .full
-                                        ? [
-                                            .memoryCreate, .memoryEdit, .memoryMerge, .memoryDelete, .todoCreate,
-                                            .todoEdit, .reviewGenerate, .reviewStatus, .dreamFirst, .dreamStatus,
-                                            .workSend, .workStatus, .fileSearch, .evidenceSearch,
-                                        ] : [])
-                                ForEach(tools, id: \.rawValue) { item in
-                                    LabeledContent(item.label(app.english), value: item.rawValue).font(.callout)
-                                }
-                            } else {
-                                Text(
-                                    t(
-                                        "仅使用本轮问题、近期对话和手动选择的附件。",
-                                        "Only recent messages and your attachments are included."))
+                        .toggleStyle(.switch).disabled(work.active || app.pending != nil)
+                        Text((work.toolsEnabled ? app.homeAccess : .selected).title(app.english)).font(.headline)
+                        if work.toolsEnabled && app.homeAccess != .selected {
+                            let tools: [HomeTool] =
+                                [.catalog, .search, .get, .links, .desk, .database]
+                                + (app.homeAccess == .full
+                                    ? [
+                                        .memoryCreate, .memoryEdit, .memoryMerge, .memoryDelete, .todoCreate,
+                                        .todoEdit, .reviewGenerate, .reviewStatus, .dreamFirst, .dreamStatus,
+                                        .fileSearch, .evidenceSearch,
+                                    ] : [])
+                            ForEach(tools, id: \.rawValue) { item in
+                                LabeledContent(item.label(app.english), value: item.rawValue).font(.callout)
                             }
                         } else {
-                            Text("jarvis_team · list / read / send / wait").font(.caption.monospaced())
-                            Text("doc_list · doc_read · doc_update · doc_ack").font(.caption.monospaced())
-                            Text(work.sharing ? t("组内会话可以查看公告板上的协作记录。","Group members can open shared boards.") : t("打开公告板或连接会话后即可共享。","Open a board or link chats to start sharing.")).font(
-                                .system(.callout, design: .monospaced))
                             Text(
                                 t(
-                                    "使用 /agents 互联会话。此开关只控制 Jarvis 的协作工具，不修改外部客户端设置。",
-                                    "Link sessions with /agents. This setting only controls Jarvis collaboration."))
+                                    "仅使用本轮问题、近期对话和手动选择的附件。",
+                                    "Only recent messages and your attachments are included."))
                         }
                     case .diff:
                         HStack {
@@ -163,61 +148,18 @@ private struct ChatToolSheet: View {
                         PagedCode(source:changes,language:"diff",english:app.english,textSize:12,wrapped:true)
                     case .resume:
                         TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
-                        if work.homeEditor {
-                            ForEach(
-                                app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
-                            ) { chat in
-                                Button {
-                                    app.openChat(chat.id)
-                                    dismiss()
-                                } label: {
-                                    Label(
-                                        chat.title,
-                                        systemImage: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
-                                    ).lineLimit(2)
-                                }.buttonStyle(.plain)
-                            }
-                        } else {
-                            let active = Set(WorkTabs.shared.all.map(\.address))
-                            ForEach(
-                                WorkTabs.shared.visible.filter {
-                                    query.isEmpty || $0.tabTitle.localizedStandardContains(query)
-                                }, id: \.tab
-                            ) { entry in
-                                Button {
-                                    WorkTabs.shared.selected = entry === WorkSession.shared ? nil : entry.tab
-                                    dismiss()
-                                } label: {
-                                    Label(
-                                        entry.agent.title + " · " + entry.tabTitle,
-                                        systemImage: entry === work ? "checkmark.circle" : "bubble.left"
-                                    ).lineLimit(1)
-                                }.buttonStyle(.plain)
-                            }
-                            let recent = WorkHistory.shared.rows.filter {
-                                !active.contains($0.id) && $0.archived != true &&
-                                (query.isEmpty || $0.title.localizedStandardContains(query))
-                            }
-                            if !recent.isEmpty {
-                                Divider()
-                                Text(t("最近对话", "Recent chats")).font(.headline)
-                                ForEach(recent) { item in
-                                    Button {
-                                        openingTicket = history.openFromUI(item.id, in: app) { ok in
-                                            if ok { dismiss() }
-                                            else { app.flash(t("无法打开此会话，请重试。", "Couldn’t open this chat. Try again.")) }
-                                        }
-                                    } label: {
-                                        HStack {
-                                            if history.opening == item.id {
-                                                ProgressView().controlSize(.mini)
-                                            } else { WorkBadge(agent:item.agent, size:16) }
-                                            Text(item.agent.title).foregroundStyle(.secondary)
-                                            Text(item.title).lineLimit(1)
-                                        }
-                                    }.buttonStyle(.plain)
-                                }
-                            }
+                        ForEach(
+                            app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
+                        ) { chat in
+                            Button {
+                                app.openChat(chat.id)
+                                dismiss()
+                            } label: {
+                                Label(
+                                    chat.title,
+                                    systemImage: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
+                                ).lineLimit(2)
+                            }.buttonStyle(.plain)
                         }
                     case .skills, .help:
                         if panel == .help {
@@ -251,7 +193,6 @@ private struct ChatToolSheet: View {
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
-            .onDisappear { if let openingTicket { history.cancelOpen(openingTicket) } }
             .task {
             guard panel == .diff, let folder = work.folder else { return }
             guard work.remoteServerID == nil else {

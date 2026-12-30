@@ -16,7 +16,7 @@ Incrementally sync plain-text Codex conversations from remote SSH servers while 
 
 1. On the remote server, ensure your SSH account supports noninteractive sign-in, can read the selected Codex directory, and has Python 3 and SQLite installed.
 
-2. In Jarvis, remote history sync never uploads Mac credentials, keys or local memory. To run tasks on the server, switch the host separately in Work.
+2. In Jarvis, remote history sync never uploads Mac credentials, keys or local memory.
 
 ## Access and limits
 

@@ -14,7 +14,7 @@ struct ChatHost: Sendable {
     let en:Bool
     let goalMode:Bool
     init(_ client: HomeChat) throws {
-        isolated = client.access != .full || client.memoryOnly || client.workFeedback != nil
+        isolated = client.access != .full || client.memoryOnly
         teamEnabled = client.team != nil
         en=client.languageEnglish
         goalMode = !isolated && (client.goalScope != nil || client.goalRequest != nil)
@@ -39,8 +39,6 @@ struct ChatHost: Sendable {
             root: root, includePrivate: flags.contains("--include-private"), sources: Set(sources))
         if server.includePrivate, let id = client.channelID { server.channel = AssistantChannel(root: root, id: id) }
         server.memoryOnly = client.memoryOnly
-        server.callbackOnly = client.workFeedback != nil
-        server.statusOnly = client.workClosed
         if server.callbackOnly && server.channel == nil { throw WorkIssue.authorization }
         tools = server
     }

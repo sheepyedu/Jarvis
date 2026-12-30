@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared by the Home and Work editors. Application actions are never passed to a provider as raw slash text.
+/// Application actions are never passed to a provider as raw slash text.
 struct ChatCommand: Identifiable, Hashable {
     let id: String
     let zh: String
@@ -96,37 +96,11 @@ struct ChatCommand: Identifiable, Hashable {
             .init("login", "登录或检查账号", "Open the account panel", "person.crop.circle"),
             .init("help", "查看快捷键和命令说明", "Keyboard shortcuts and commands", "questionmark.circle"),
             .init("clear", "切换到空白会话，保留原记录", "Open an empty chat and keep the original", "eraser"),
+            .init("review", "打开每日复盘", "Open the daily review", "sun.horizon"),
         ]
-        if !home {
-            rows += [
-                .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
-                .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
-                .init("orca", "连接本机或已配对机器的 Orca 会话", "Open local or paired Orca sessions", "server.rack"),
-                .init("terminal", "打开 Jarvis 交互终端", "Open the interactive CLI", "terminal"),
-                .init("raw", "切换对话和 CLI 记录", "Toggle the CLI log", "text.justify"),
-                .init("diff", "查看工作区中已跟踪文件的差异", "View tracked workspace changes", "plus.forwardslash.minus"),
-                .init("review", "审查当前工作区的修改", "Review changes in the workspace", "checkmark.seal"),
-                .init("init", "准备项目说明草稿", "Draft project instructions", "doc.badge.plus"),
-            ]
-            rows.append(.init("goal", "设置目标，支持暂停、继续和清除", "Set a goal, pause, resume or clear it", "target", "目标"))
-            if agent != .antigravity {
-                rows.append(.init("schedule","在此会话定时运行任务","Schedule a task in this session","calendar","任务"))
-            }
-            rows.append(.init("timer","设置 Work 定时任务","Schedule a Work task","clock"))
-            rows += terminalCommands(agent)
-        } else {
-            rows += [
-                .init("work", "带着草稿和附件进入 Work", "Move this draft to Work", "terminal"),
-                .init("review", "打开每日复盘", "Open the daily review", "sun.horizon"),
-                .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
-                .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
-            ]
-        }
-        if home {
-            if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
-            rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
-            if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
-        }
+        if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
+        rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
+        if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
         if agent == .antigravity {
             rows += [
                 .init("schedule","交给反重力的定时任务命令","Use Antigravity’s native scheduler","calendar","任务"),
@@ -168,7 +142,8 @@ struct ChatCommand: Identifiable, Hashable {
             case .antigravity: paths = [".agents/skills", ".gemini/skills", ".gemini/antigravity/skills"]
             }
             var rows = [Self]()
-            var used = Set(palette(home: false, agent: agent).map(\.id) + palette(home: true, agent: agent).map(\.id))
+            var used = Set(palette(home: true, agent: agent).map(\.id))
+            used.formUnion(["work", "agents", "board", "orca", "terminal", "desktop"])
             for root in [folder, WorkBridge.home].compactMap({ $0 }) {
                 for path in paths {
                     let url = agent == .dsh && root == WorkBridge.home
