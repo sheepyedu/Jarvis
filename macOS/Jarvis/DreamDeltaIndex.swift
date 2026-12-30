@@ -108,6 +108,7 @@ struct DreamDeltaIndex: Sendable {
                 else { throw unavailable }
             }
             try exec("""
+                PRAGMA secure_delete=ON;
                 PRAGMA temp_store=MEMORY;
                 PRAGMA journal_mode=OFF;
                 PRAGMA synchronous=OFF;
@@ -115,12 +116,15 @@ struct DreamDeltaIndex: Sendable {
                 CREATE TABLE event(n INTEGER PRIMARY KEY,ref TEXT UNIQUE NOT NULL,ts REAL NOT NULL,
                     day TEXT NOT NULL,source TEXT NOT NULL,topic INTEGER NOT NULL,kind TEXT NOT NULL,
                     is_delta INTEGER NOT NULL,change_kind TEXT NOT NULL,is_late INTEGER NOT NULL,
-                    discovered_ts REAL,mine INTEGER,label TEXT,body TEXT);
+                    discovered_ts REAL,mine INTEGER,label TEXT,body TEXT,preview TEXT);
+                CREATE VIRTUAL TABLE event_fts USING fts5(ref UNINDEXED, title, tokens);
                 CREATE TABLE deleted_delta(ref TEXT PRIMARY KEY,source TEXT NOT NULL,day TEXT NOT NULL,
                     discovered_ts REAL NOT NULL);
                 """)
-            let stmt = try prepare("INSERT INTO event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+            let stmt = try prepare("INSERT INTO event VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             defer { sqlite3_finalize(stmt) }
+            let ftsStmt = try prepare("INSERT INTO event_fts VALUES(?,?,?)")
+            defer { sqlite3_finalize(ftsStmt) }
             var until = Date.distantPast, day = ""
             for (i, row) in rows.enumerated() {
                 try Task.checkCancellation()
@@ -138,6 +142,7 @@ struct DreamDeltaIndex: Sendable {
                 if change != .context { byTopic[topic, default: 0] += 1 }
                 sources.insert(row.source)
                 offsets[row.ref] = i
+                let preview = DreamV4Index.smartPreview(text: row.text, source: row.source, title: row.title)
                 sqlite3_reset(stmt)
                 sqlite3_bind_int64(stmt, 1, Int64(i + 1))
                 try bind(stmt, 2, row.ref)
@@ -155,7 +160,17 @@ struct DreamDeltaIndex: Sendable {
                 else { sqlite3_bind_null(stmt, 12) }
                 try bind(stmt, 13, row.title)
                 try bind(stmt, 14, row.text)
+                try bind(stmt, 15, preview)
                 guard sqlite3_step(stmt) == SQLITE_DONE else { throw unavailable }
+
+                let headText = row.text.count > DreamV4Index.indexTextCap
+                    ? String(row.text.prefix(DreamV4Index.indexTextCap)) : row.text
+                let ftsTokens = DreamV4Index.tokenizeFTS(row.title + "\n" + headText)
+                sqlite3_reset(ftsStmt)
+                try bind(ftsStmt, 1, row.ref)
+                try bind(ftsStmt, 2, row.title)
+                try bind(ftsStmt, 3, ftsTokens)
+                guard sqlite3_step(ftsStmt) == SQLITE_DONE else { throw unavailable }
             }
             let removed = try prepare("INSERT INTO deleted_delta VALUES(?,?,?,?)")
             defer { sqlite3_finalize(removed) }
@@ -219,11 +234,15 @@ struct DreamDeltaIndex: Sendable {
 /// Fixed read-only SQL templates. Only validated selectors determine SQL shape.
 enum DreamDeltaReader {
     typealias Object = [String: Any]
-    static let toolNames = ["timeline_overview", "timeline_search", "timeline_context", "evidence_get"]
+    static let toolNames = [
+        "timeline_overview", "timeline_search", "timeline_context", "evidence_get", "anomaly_scan", "linked_sources",
+    ]
 
     static func tools() -> [Object] {
         let text: Object = ["type": "string", "minLength": 1, "maxLength": 160]
+        let longText: Object = ["type": "string", "minLength": 1, "maxLength": 2000]
         let list: Object = ["type": "array", "items": text, "minItems": 1]
+        let longList: Object = ["type": "array", "items": longText, "minItems": 1]
         let page: Object = ["type": "integer", "minimum": 0]
         let limit: Object = ["type": "integer", "minimum": 1]
         let boolean: Object = ["type": "boolean"]
@@ -258,19 +277,39 @@ enum DreamDeltaReader {
         get["offset"] = page
         get["limit"] = limit
         get["text_offset"] = page
+        get["start_line"] = ["type": "integer", "minimum": 1] as Object
+        get["max_chars"] = ["type": "integer", "minimum": 400, "maximum": DreamV4Index.maxEvidenceWindowChars] as Object
+        get["numbered"] = boolean
+        let anomaly: Object = [
+            "id": text,
+            "ids": list,
+            "scope": options(["delta", "all"]),
+            "max_windows": ["type": "integer", "minimum": 1, "maximum": 8] as Object,
+            "limit": ["type": "integer", "minimum": 1, "maximum": 12] as Object,
+        ]
+        let linked: Object = [
+            "queries": longList,
+            "memory_ids": list,
+            "exclude_ids": list,
+            "limit": ["type": "integer", "minimum": 1, "maximum": 8] as Object,
+        ]
         return [
             tool("timeline_overview",
                  "Group live changes (default) or all events by local day, source, conversation or direct thread (people). Dates are inclusive YYYY-MM-DD. Labels do not verify identity.", overview),
             tool("timeline_search",
-                 "Search live changes by default. Use scope=all to include context. Dates are inclusive local YYYY-MM-DD. Use queries for synonyms, topics for group IDs, sample=true for evenly spaced matches, next_offset for more.", search),
+                 "Search live changes by default using FTS5 (exact numeric/percent/CJK) + substring + >64K tail scan. Use scope=all to include context. Dates are inclusive local YYYY-MM-DD. Use queries for synonyms, topics for group IDs, sample=true for evenly spaced matches, next_offset for more.", search),
             tool("timeline_context",
                  "Read chronological neighbors of an event ID or ref. Defaults to the same topic, radius 4. Use scope=all across sources.", context, ["id"]),
             tool("evidence_get",
-                 "Read one id or a list of ids in order. Continue a single event with next_text_offset as text_offset. For a single id, radius or scope includes neighbors.", get),
+                 "Read one id or a list of ids in order. Supports text_offset, 1-based start_line, max_chars (400..12000), and numbered=true. Returns start_line, end_line, covered_start, covered_end, total_chars, and optional table_hints. For a single id, radius or scope includes neighbors.", get),
+            tool("anomaly_scan",
+                 "Scan long (>12K) documents for interior language-agnostic anomalies (surprisal, script-switch, density, rare-term burst). Open hits via evidence_get(id, start_line=...).", anomaly),
+            tool("linked_sources",
+                 "Find unread events with highest distinctive-term IDF affinity to queries or memory_ids. Returns exact match_line and match_offset.", linked),
         ]
     }
 
-    private static let columns = "n,ref,ts,day,source,topic,kind,is_delta,change_kind,is_late,label,body,mine"
+    private static let columns = "n,ref,ts,day,source,topic,kind,is_delta,change_kind,is_late,label,body,mine,preview"
     private static let invalid = MemoryTools.Issue.invalidArguments
 
     private static func string(_ s: OpaquePointer, _ i: Int32) -> String {
@@ -284,6 +323,10 @@ enum DreamDeltaReader {
         (1...160).contains(value.count) && !value.utf8.contains(0)
     }
 
+    private static func validLong(_ value: String) -> Bool {
+        (1...2000).contains(value.count) && !value.utf8.contains(0)
+    }
+
     private static func reference(_ id: String) -> (String, String) {
         if id.first == "e", let n = Int(id.dropFirst()), n > 0, id == "e\(n)" { return ("n=?", String(n)) }
         return ("ref=?", id)
@@ -294,21 +337,69 @@ enum DreamDeltaReader {
         return n
     }
 
-    private static func event(_ s: OpaquePointer, offset: Int = 0) throws -> Object {
+    private static func event(
+        _ s: OpaquePointer,
+        offset: Int = 0,
+        startLine: Int? = nil,
+        maxChars: Int? = nil,
+        numbered: Bool = false,
+        includePreview: Bool = false,
+        includeTableHints: Bool = true
+    ) throws -> Object {
         let body = string(s, 11)
         guard offset <= body.count else { throw invalid }
+        let source = string(s, 4)
         // Material excerpts already contain a bounded head and tail plus an omission marker.
-        let pageSize = string(s, 4) == MaterialDream.source ? body.count : 1500
+        let pageSize: Int
+        if let maxChars {
+            pageSize = maxChars
+        } else if source == MaterialDream.source {
+            pageSize = max(1, body.count)
+        } else {
+            pageSize = DreamV4Index.defaultEvidenceWindowChars
+        }
+        let slice = DreamV4Index.readWindow(
+            text: body,
+            offset: offset,
+            startLine: startLine,
+            maxChars: pageSize,
+            includeTableHints: includeTableHints
+        )
         var result: Object = [
             "id": "e\(number(s, 0))", "ref": string(s, 1),
             "date": Date(timeIntervalSince1970: sqlite3_column_double(s, 2)).formatted(.iso8601),
-            "day": string(s, 3), "source": string(s, 4), "topic": "g\(number(s, 5))", "kind": string(s, 6),
+            "day": string(s, 3), "source": source, "topic": "g\(number(s, 5))", "kind": string(s, 6),
             "is_delta": number(s, 7) == 1, "change_kind": string(s, 8), "is_late": number(s, 9) == 1,
-            "title": string(s, 10), "text": String(body.dropFirst(offset).prefix(pageSize)),
+            "title": string(s, 10), "text": slice.text,
+            "start_line": slice.startLine, "end_line": slice.endLine,
+            "covered_start": slice.startOffset, "covered_end": slice.endOffset,
+            "total_chars": slice.totalChars,
         ]
-        if body.count > offset + pageSize { result["next_text_offset"] = offset + pageSize }
+        if let next = slice.nextOffset { result["next_text_offset"] = next }
+        if !slice.tableHints.isEmpty { result["table_hints"] = slice.tableHints }
+        if numbered { result["numbered_text"] = slice.numberedText }
+        if includePreview { result["preview"] = string(s, 13) }
         if sqlite3_column_type(s, 12) != SQLITE_NULL { result["mine"] = number(s, 12) == 1 }
         return result
+    }
+
+    static func lookupMeta(file: URL, id: String) -> (ref: String, totalChars: Int)? {
+        guard valid(id), !file.hasDirectoryPath,
+              (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
+        else { return nil }
+        return try? MemoryTools.withReadOnlyDatabase(path: DreamDeltaIndex.physicalPath(file)) { db in
+            let (condition, value) = reference(id)
+            var ptr: OpaquePointer?
+            defer { sqlite3_finalize(ptr) }
+            guard sqlite3_prepare_v2(db, "SELECT ref, body FROM event WHERE \(condition)", -1, &ptr, nil) == SQLITE_OK,
+                  let s = ptr, sqlite3_stmt_readonly(s) == 1
+            else { return nil }
+            let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+            guard sqlite3_bind_text(s, 1, value, -1, copy) == SQLITE_OK, sqlite3_step(s) == SQLITE_ROW else {
+                return nil
+            }
+            return (ref: string(s, 0), totalChars: string(s, 1).count)
+        }
     }
 
     private struct Reader {
@@ -342,6 +433,13 @@ enum DreamDeltaReader {
             return n
         }
 
+        func optionalInteger(_ key: String, _ range: ClosedRange<Int>) throws -> Int? {
+            guard let raw = args[key] else { return nil }
+            guard let n = raw as? Int, CFGetTypeID(raw as CFTypeRef) != CFBooleanGetTypeID(), range.contains(n)
+            else { throw invalid }
+            return n
+        }
+
         func flag(_ key: String) throws -> Bool? {
             guard let raw = args[key] else { return nil }
             guard let value = raw as? Bool, CFGetTypeID(raw as CFTypeRef) == CFBooleanGetTypeID() else { throw invalid }
@@ -349,8 +447,9 @@ enum DreamDeltaReader {
         }
 
         func evidence(context: Bool) throws -> Object {
-            let fields: Set<String> = context ? ["id", "scope", "radius", "text_offset"]
-                : ["id", "ids", "text_offset", "offset", "limit"]
+            let fields: Set<String> = context
+                ? ["id", "scope", "radius", "text_offset", "start_line", "max_chars", "numbered"]
+                : ["id", "ids", "text_offset", "offset", "limit", "start_line", "max_chars", "numbered"]
             guard Set(args.keys).isSubset(of: fields) else { throw invalid }
             let ids: [String]
             var next: Int?
@@ -360,17 +459,47 @@ enum DreamDeltaReader {
                 (ids, next) = try JarvisMCP.evidencePage(args)
             } else { throw invalid }
             let position = try integer("text_offset", 0, 0...1_000_000)
+            let startLine = try optionalInteger("start_line", 1...1_000_000)
+            guard startLine == nil || (position == 0 && args["ids"] == nil) else { throw invalid }
+            let maxChars = try optionalInteger("max_chars", 400...DreamV4Index.maxEvidenceWindowChars)
+            let numbered = try flag("numbered") ?? false
             let radius = try integer("radius", 4, 1...12)
             guard let scope = (args["scope"] ?? "topic") as? String, ["topic", "all"].contains(scope)
             else { throw invalid }
             var items = [Object](), missing = [String]()
+            // Apply max-min fair budget allocation for multi-ID batches exceeding 32K chars
+            // (never shrinking single-ID reads or MaterialDream.source excerpts).
+            var fairCaps = [String: Int]()
+            if !context && args["ids"] != nil && ids.count > 1 {
+                var nonMatIDs = [String]()
+                var nonMatDesired = [Int]()
+                for id in ids where valid(id) {
+                    let (condition, value) = reference(id)
+                    try run("SELECT source, body FROM event WHERE \(condition)", [value]) { s in
+                        let src = string(s, 0)
+                        guard src != MaterialDream.source else { return }
+                        let bodyLen = string(s, 1).count
+                        let desired = min(bodyLen, maxChars ?? DreamV4Index.defaultEvidenceWindowChars)
+                        nonMatIDs.append(id)
+                        nonMatDesired.append(desired)
+                    }
+                }
+                let batchCap = 32_000
+                if nonMatDesired.reduce(0, +) > batchCap {
+                    let allocated = DreamV4Index.fairBudgetAllocate(lengths: nonMatDesired, totalCap: batchCap)
+                    for (id, cap) in zip(nonMatIDs, allocated) {
+                        fairCaps[id] = max(400, cap)
+                    }
+                }
+            }
             for id in ids {
                 guard valid(id) else { throw invalid }
                 let (condition, value) = reference(id)
+                let itemMaxChars = fairCaps[id] ?? maxChars
                 var anchor: Object?
                 var n = 0, group = 0
                 try run("SELECT \(columns) FROM event WHERE \(condition)", [value]) { s in
-                    anchor = try event(s, offset: position)
+                    anchor = try event(s, offset: position, startLine: startLine, maxChars: itemMaxChars, numbered: numbered)
                     n = number(s, 0)
                     group = number(s, 5)
                 }
@@ -379,17 +508,112 @@ enum DreamDeltaReader {
                 let filter = scope == "topic" ? "topic=? AND " : ""
                 let params = (scope == "topic" ? [String(group)] : []) + [String(n), String(radius)]
                 try run("SELECT \(columns) FROM event WHERE \(filter)n<? ORDER BY n DESC LIMIT ?", params) {
-                    items.append(try event($0))
+                    items.append(try event($0, maxChars: maxChars, numbered: numbered))
                 }
                 items.reverse()
                 items.append(anchor)
                 try run("SELECT \(columns) FROM event WHERE \(filter)n>? ORDER BY n LIMIT ?", params) {
-                    items.append(try event($0))
+                    items.append(try event($0, maxChars: maxChars, numbered: numbered))
                 }
             }
             var reply: Object = ["items": items, "unavailable": missing]
             reply["next_offset"] = next
             return reply
+        }
+
+        func anomalyScan() throws -> Object {
+            let allowed: Set<String> = ["id", "ids", "scope", "max_windows", "limit"]
+            guard Set(args.keys).isSubset(of: allowed) else { throw invalid }
+            guard !(args["id"] != nil && args["ids"] != nil) else { throw invalid }
+            let maxWindows = try integer("max_windows", 4, 1...8)
+            let limit = try integer("limit", 8, 1...12)
+            guard let scope = (args["scope"] ?? "all") as? String, ["delta", "all"].contains(scope)
+            else { throw invalid }
+
+            var candidates = [(n: Int, ref: String, title: String, body: String)]()
+            if let single = args["id"] as? String {
+                guard valid(single) else { throw invalid }
+                let (condition, value) = reference(single)
+                try run("SELECT n,ref,label,body FROM event WHERE \(condition)", [value]) { s in
+                    candidates.append((number(s, 0), string(s, 1), string(s, 2), string(s, 3)))
+                }
+            } else if let rawIDs = args["ids"] {
+                guard let idList = rawIDs as? [String], !idList.isEmpty, idList.count <= 48, idList.allSatisfy(valid)
+                else { throw invalid }
+                for id in idList {
+                    let (condition, value) = reference(id)
+                    try run("SELECT n,ref,label,body FROM event WHERE \(condition)", [value]) { s in
+                        candidates.append((number(s, 0), string(s, 1), string(s, 2), string(s, 3)))
+                    }
+                }
+            } else {
+                let scopeFilter = scope == "delta" ? "is_delta=1 AND " : ""
+                let sql = """
+                    SELECT n,ref,label,body FROM event
+                    WHERE \(scopeFilter)length(body) > \(DreamV4Index.anomalyMinChars)
+                    ORDER BY length(body) DESC, n ASC LIMIT 24
+                    """
+                try run(sql, []) { s in
+                    candidates.append((number(s, 0), string(s, 1), string(s, 2), string(s, 3)))
+                }
+            }
+
+            var windows = [DreamV4Index.AnomalyWindow]()
+            for c in candidates {
+                windows.append(contentsOf: DreamV4Index.detectAnomalies(
+                    text: c.body, docID: "e\(c.n)", ref: c.ref, title: c.title, maxWindows: maxWindows
+                ))
+            }
+            windows.sort { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                if lhs.docID != rhs.docID { return lhs.docID < rhs.docID }
+                return lhs.offset < rhs.offset
+            }
+            let items: [Object] = windows.prefix(limit).map { w in
+                [
+                    "id": w.docID, "ref": w.ref, "title": w.title, "score": w.score,
+                    "offset": w.offset, "start_line": w.startLine, "end_line": w.endLine,
+                    "snippet": w.snippet, "signals": w.signals,
+                ]
+            }
+            return ["items": items]
+        }
+
+        func linkedSources() throws -> Object {
+            let allowed: Set<String> = ["queries", "memory_ids", "exclude_ids", "limit"]
+            guard Set(args.keys).isSubset(of: allowed) else { throw invalid }
+            let limit = try integer("limit", 5, 1...8)
+            var queries = [String]()
+            if let rawQ = args["queries"] {
+                guard let qList = rawQ as? [String], !qList.isEmpty, qList.count <= 32, qList.allSatisfy(validLong)
+                else { throw invalid }
+                queries = qList
+            }
+            if let rawM = args["memory_ids"] {
+                guard let mList = rawM as? [String], !mList.isEmpty, mList.count <= 32, mList.allSatisfy(valid)
+                else { throw invalid }
+            }
+            guard !queries.isEmpty || args["memory_ids"] != nil else { throw invalid }
+            var excludeSet = Set<String>()
+            if let rawEx = args["exclude_ids"] {
+                guard let exList = rawEx as? [String], exList.count <= 512, exList.allSatisfy(valid) else { throw invalid }
+                excludeSet = Set(exList)
+            }
+            guard !queries.isEmpty else { return ["items": [Object]()] }
+
+            var docs = [(id: String, ref: String, title: String, text: String)]()
+            try run("SELECT n,ref,label,body FROM event ORDER BY n ASC", []) { s in
+                docs.append((id: "e\(number(s, 0))", ref: string(s, 1), title: string(s, 2), text: string(s, 3)))
+            }
+            let hits = DreamV4Index.linkedSources(memoryTexts: queries, docs: docs, excludeRefs: excludeSet, limit: limit)
+            let items: [Object] = hits.map { h in
+                [
+                    "id": h.docID, "ref": h.ref, "title": h.title,
+                    "match_line": h.matchLine, "match_offset": h.matchOffset,
+                    "score": h.score, "preview": h.preview,
+                ]
+            }
+            return ["items": items]
         }
 
         func timeline(summary: Bool) throws -> Object {
@@ -402,10 +626,17 @@ enum DreamDeltaReader {
                 let scope = (args["scope"] ?? "delta") as? String, ["delta", "all"].contains(scope)
             else { throw invalid }
             var terms = [String](), values = [String]()
-            if scope == "delta" { terms.append("is_delta=1") }
+            var baseTerms = [String](), baseValues = [String]()
+            var activeQueries = [String]()
+            if scope == "delta" {
+                terms.append("is_delta=1")
+                baseTerms.append("is_delta=1")
+            }
             if let late = try flag("is_late") {
                 terms.append("is_late=?")
                 values.append(late ? "1" : "0")
+                baseTerms.append("is_late=?")
+                baseValues.append(late ? "1" : "0")
             }
             let common: Set<String> = ["source", "day", "from", "to", "direction", "order", "is_late",
                                        "scope", "offset", "limit"]
@@ -418,14 +649,30 @@ enum DreamDeltaReader {
                 case "topics", "queries":
                     guard let list = args[key] as? [String], !list.isEmpty, list.allSatisfy(valid) else { throw invalid }
                     if key == "topics" {
+                        let encoded = try DreamHarness.json(list.map(topic))
                         terms.append("topic IN (SELECT value FROM json_each(?))")
-                        values.append(try DreamHarness.json(list.map(topic)))
+                        values.append(encoded)
+                        baseTerms.append("topic IN (SELECT value FROM json_each(?))")
+                        baseValues.append(encoded)
                     } else {
-                        terms.append("""
-                            EXISTS (SELECT 1 FROM json_each(?) AS word
-                            WHERE instr(lower(label),lower(word.value))>0 OR instr(lower(body),lower(word.value))>0)
-                            """)
-                        values.append(try DreamHarness.json(list))
+                        activeQueries.append(contentsOf: list)
+                        let ftsParts = list.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
+                        let encoded = try DreamHarness.json(list)
+                        if !ftsParts.isEmpty {
+                            let ftsExpr = ftsParts.map { "(\($0))" }.joined(separator: " OR ")
+                            terms.append("""
+                                (EXISTS (SELECT 1 FROM json_each(?) AS word
+                                WHERE instr(lower(label),lower(word.value))>0 OR instr(lower(body),lower(word.value))>0)
+                                OR ref IN (SELECT ref FROM event_fts WHERE event_fts MATCH ?))
+                                """)
+                            values += [encoded, ftsExpr]
+                        } else {
+                            terms.append("""
+                                EXISTS (SELECT 1 FROM json_each(?) AS word
+                                WHERE instr(lower(label),lower(word.value))>0 OR instr(lower(body),lower(word.value))>0)
+                                """)
+                            values.append(encoded)
+                        }
                     }
                     continue
                 default: break
@@ -434,28 +681,39 @@ enum DreamDeltaReader {
                 switch key {
                 case "day", "from", "to":
                     guard value.wholeMatch(of: #/[0-9]{4}-[0-9]{2}-[0-9]{2}/#) != nil else { throw invalid }
-                    terms.append(key == "from" ? "day>=?" : key == "to" ? "day<=?" : "day=?")
-                    values.append(value)
+                    let clause = key == "from" ? "day>=?" : key == "to" ? "day<=?" : "day=?"
+                    terms.append(clause); values.append(value)
+                    baseTerms.append(clause); baseValues.append(value)
                 case "source":
-                    terms.append("source=?")
-                    values.append(value)
+                    terms.append("source=?"); values.append(value)
+                    baseTerms.append("source=?"); baseValues.append(value)
                 case "id":
                     let (condition, parameter) = reference(value)
-                    terms.append(condition)
-                    values.append(parameter)
+                    terms.append(condition); values.append(parameter)
+                    baseTerms.append(condition); baseValues.append(parameter)
                 case "topic":
-                    terms.append("topic=?")
-                    values.append(String(try topic(value)))
+                    let t = String(try topic(value))
+                    terms.append("topic=?"); values.append(t)
+                    baseTerms.append("topic=?"); baseValues.append(t)
                 case "query":
-                    terms.append("(instr(lower(label),lower(?))>0 OR instr(lower(body),lower(?))>0)")
-                    values += [value, value]
+                    activeQueries.append(value)
+                    let ftsExpr = DreamV4Index.ftsQuery(value)
+                    if !ftsExpr.isEmpty {
+                        terms.append("(instr(lower(label),lower(?))>0 OR instr(lower(body),lower(?))>0 OR ref IN (SELECT ref FROM event_fts WHERE event_fts MATCH ?))")
+                        values += [value, value, ftsExpr]
+                    } else {
+                        terms.append("(instr(lower(label),lower(?))>0 OR instr(lower(body),lower(?))>0)")
+                        values += [value, value]
+                    }
                 case "change_kind":
                     guard ["new", "updated", "context"].contains(value) else { throw invalid }
-                    terms.append("change_kind=?")
-                    values.append(value)
+                    terms.append("change_kind=?"); values.append(value)
+                    baseTerms.append("change_kind=?"); baseValues.append(value)
                 case "direction":
                     guard ["mine", "other"].contains(value) else { throw invalid }
-                    terms.append(value == "mine" ? "mine=1" : "mine=0")
+                    let clause = value == "mine" ? "mine=1" : "mine=0"
+                    terms.append(clause)
+                    baseTerms.append(clause)
                 case "order":
                     guard ["newest", "oldest"].contains(value) || (summary && value == "volume") else { throw invalid }
                 case "group_by": break
@@ -463,7 +721,10 @@ enum DreamDeltaReader {
                 }
             }
             let mode = args["group_by"] as? String ?? "day"
-            if mode == "people" { terms.append("kind='direct'") }
+            if mode == "people" {
+                terms.append("kind='direct'")
+                baseTerms.append("kind='direct'")
+            }
             let filter = terms.isEmpty ? "" : " WHERE " + terms.joined(separator: " AND ")
             let order = args["order"] as? String
             let page = values + [String(limit + 1), String(offset)]
@@ -509,13 +770,48 @@ enum DreamDeltaReader {
                 let size = min(limit, matches.count)
                 for i in 0..<size {
                     let n = matches[i * (matches.count - 1) / max(1, size - 1)]
-                    try run("SELECT \(columns) FROM event WHERE n=?", [String(n)]) { items.append(try event($0)) }
+                    try run("SELECT \(columns) FROM event WHERE n=?", [String(n)]) {
+                        items.append(try event($0, includePreview: true))
+                    }
                 }
                 return ["items": items, "matches": matches.count, "sampled": true]
             } else {
                 let sort = order == "newest" ? "DESC" : "ASC"
-                try run("SELECT \(columns) FROM event\(filter) ORDER BY n \(sort) LIMIT ? OFFSET ?", page) {
-                    items.append(try event($0, offset: position))
+                var matchedIDs = Set<Int>()
+                try run("SELECT \(columns) FROM event\(filter) ORDER BY n \(sort) LIMIT ? OFFSET ?", page) { s in
+                    let n = number(s, 0)
+                    matchedIDs.insert(n)
+                    var rowObj = try event(s, offset: position, includePreview: true)
+                    if !activeQueries.isEmpty {
+                        let body = string(s, 11)
+                        if body.count > DreamV4Index.indexTextCap,
+                           let hit = DreamV4Index.scanTail(text: body, queries: activeQueries, limit: 1).first {
+                            rowObj["match_line"] = hit.line
+                            rowObj["match_offset"] = hit.offset
+                            rowObj["tail_snippet"] = hit.snippet
+                        }
+                    }
+                    items.append(rowObj)
+                }
+                // Tail scan for >64K docs whose match only occurs past indexTextCap (e.g. NFKC/signed decimals in tail).
+                // Only append when items.count < limit so tail hits are never dropped off prefix(limit) with a broken next_offset.
+                if !activeQueries.isEmpty && offset == 0 && items.count < limit {
+                    var tailConds = baseTerms
+                    tailConds.append("length(body) > \(DreamV4Index.indexTextCap)")
+                    let tailFilter = " WHERE " + tailConds.joined(separator: " AND ")
+                    try run("SELECT \(columns) FROM event\(tailFilter) ORDER BY n \(sort) LIMIT 128", baseValues) { s in
+                        let n = number(s, 0)
+                        guard !matchedIDs.contains(n), items.count < limit else { return }
+                        let body = string(s, 11)
+                        if let hit = DreamV4Index.scanTail(text: body, queries: activeQueries, limit: 1).first {
+                            var rowObj = try event(s, offset: position, includePreview: true)
+                            rowObj["match_line"] = hit.line
+                            rowObj["match_offset"] = hit.offset
+                            rowObj["tail_snippet"] = hit.snippet
+                            matchedIDs.insert(n)
+                            items.append(rowObj)
+                        }
+                    }
                 }
             }
             var reply: Object = ["items": Array(items.prefix(limit))]
@@ -540,6 +836,8 @@ enum DreamDeltaReader {
                 return try reader.evidence(context: args["radius"] != nil || args["scope"] != nil)
             case "timeline_overview": return try reader.timeline(summary: true)
             case "timeline_search": return try reader.timeline(summary: false)
+            case "anomaly_scan": return try reader.anomalyScan()
+            case "linked_sources": return try reader.linkedSources()
             default: throw invalid
             }
         }

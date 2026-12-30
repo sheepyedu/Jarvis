@@ -44,6 +44,134 @@ struct ReportWeek: Identifiable, Equatable {
             return Self(sunday: day)
         }
     }
+
+    static func makeWeeklyDigest(week: ReportWeek, page: BriefingPage, records: [MemoryRecord]) -> WeeklyMemoryDigest {
+        let cal = Calendar.current
+        let nextMonday = cal.date(byAdding: .day, value: 1, to: week.sunday) ?? week.sunday.addingTimeInterval(86400)
+        let newCount = records.filter {
+            !$0.isFrozen && $0.effectiveCreatedAt >= week.monday && $0.effectiveCreatedAt < nextMonday
+        }.count
+        let (summary, followUps) = parseBriefingBody(page.body)
+        return WeeklyMemoryDigest(
+            weekStart: DreamHistory.stamp(week.monday),
+            weekEnd: DreamHistory.stamp(week.sunday),
+            generatedAt: page.generated,
+            summary: DreamV4Guards.clamp(summary, maxChars: DreamV4Guards.maxWeeklyDigestChars),
+            followUps: followUps,
+            newMemoryCount: newCount
+        )
+    }
+
+    private static func parseBriefingBody(_ body: String) -> (summary: String, followUps: [String]) {
+        func cleanMarkdown(_ raw: String) -> String {
+            var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            while s.hasPrefix("#") { s.removeFirst() }
+            s = s.trimmingCharacters(in: .whitespaces)
+            s = s.replacingOccurrences(of: "**", with: "")
+                .replacingOccurrences(of: "__", with: "")
+                .replacingOccurrences(of: "`", with: "")
+            return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        func stripBullet(_ raw: String) -> String? {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            for prefix in ["- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "• ", "· "] {
+                if trimmed.hasPrefix(prefix) {
+                    let rest = cleanMarkdown(String(trimmed.dropFirst(prefix.count)))
+                    return rest.isEmpty ? nil : rest
+                }
+            }
+            if let match = trimmed.firstMatch(of: #/^[0-9]+[\.\)）、]\s+(.+)$/#) {
+                let rest = cleanMarkdown(String(match.1))
+                return rest.isEmpty ? nil : rest
+            }
+            return nil
+        }
+
+        let lines = body.components(separatedBy: .newlines)
+        var paragraphLines = [String]()
+        var inParagraph = false
+        var paragraphDone = false
+        var fallbackLines = [String]()
+        var inFollowUpSection = false
+        var targetedBullets = [String]()
+        var seenTargeted = Set<String>()
+        var allBullets = [String]()
+        var seenAllBullets = Set<String>()
+        let followKeywords = [
+            "跟进", "下周", "待办", "优先", "行动", "风险", "后续", "计划",
+            "follow", "next", "action", "priorit", "todo", "upcoming", "open",
+        ]
+
+        for rawLine in lines {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                if inParagraph { paragraphDone = true }
+                continue
+            }
+            if trimmed.hasPrefix("#") {
+                let heading = cleanMarkdown(trimmed).lowercased()
+                inFollowUpSection = followKeywords.contains { heading.contains($0) }
+                if inParagraph { paragraphDone = true }
+                continue
+            }
+            if let bullet = stripBullet(trimmed) {
+                if inParagraph { paragraphDone = true }
+                if seenAllBullets.insert(bullet).inserted && allBullets.count < 16 {
+                    allBullets.append(bullet)
+                }
+                if inFollowUpSection && seenTargeted.insert(bullet).inserted {
+                    targetedBullets.append(bullet)
+                }
+                if fallbackLines.count < 6 { fallbackLines.append(bullet) }
+                continue
+            }
+            let cleaned = cleanMarkdown(trimmed)
+            guard !cleaned.isEmpty else { continue }
+            if !paragraphDone {
+                inParagraph = true
+                paragraphLines.append(cleaned)
+            }
+            if fallbackLines.count < 6 { fallbackLines.append(cleaned) }
+        }
+
+        let summary = !paragraphLines.isEmpty
+            ? paragraphLines.joined(separator: " ")
+            : fallbackLines.prefix(3).joined(separator: " ")
+        let chosenBullets = targetedBullets.isEmpty ? allBullets : targetedBullets
+        let followUps = chosenBullets.prefix(8).map { String($0.prefix(200)) }
+        return (summary, followUps)
+    }
+
+    static func weeklyDigests(home: URL, history: DreamHistory, records: [MemoryRecord]) -> [WeeklyMemoryDigest] {
+        var byWeekStart = [String: WeeklyMemoryDigest]()
+        let decoder = JSONDecoder()
+        for week in Self.history(home: home) {
+            let key = BriefingKey(.weekly, day: week.sunday, home: home)
+            guard let data = try? Data(contentsOf: key.url),
+                  let page = try? decoder.decode(BriefingPage.self, from: data),
+                  !page.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { continue }
+            let digest = makeWeeklyDigest(week: week, page: page, records: records)
+            byWeekStart[digest.weekStart] = digest
+        }
+        for stored in history.weeklyDigests?.values ?? [:].values {
+            var item = stored
+            item.summary = DreamV4Guards.clamp(item.summary, maxChars: DreamV4Guards.maxWeeklyDigestChars)
+            if let fromBriefing = byWeekStart[item.weekStart] {
+                if item.followUps.isEmpty && !fromBriefing.followUps.isEmpty {
+                    item.followUps = fromBriefing.followUps
+                }
+                if item.newMemoryCount == 0 && fromBriefing.newMemoryCount > 0 {
+                    item.newMemoryCount = fromBriefing.newMemoryCount
+                }
+            }
+            byWeekStart[item.weekStart] = item
+        }
+        return byWeekStart.values.sorted {
+            if $0.weekStart != $1.weekStart { return $0.weekStart > $1.weekStart }
+            return $0.weekEnd > $1.weekEnd
+        }
+    }
 }
 
 extension JarvisStore {
@@ -72,9 +200,15 @@ extension JarvisStore {
 }
 
 extension DreamingEngine {
+    /// Builds or loads WeeklyMemoryDigest entries merging DreamHistory.weeklyDigests and BriefingStore weekly reports.
+    static func weeklyDigests(home: URL, history: DreamHistory, records: [MemoryRecord]) -> [WeeklyMemoryDigest] {
+        ReportWeek.weeklyDigests(home: home, history: history, records: records)
+    }
+
     /// Separate from weekly memory consolidation, which still runs after the day closes.
     func makeWeek(
         _ week: ReportWeek, app: JarvisStore, history: DreamHistory, through now: Date,
+        records: [MemoryRecord]? = nil,
         injected: ((String) async throws -> String)? = nil
     ) async throws {
         guard (!replay && answer == nil) || injected != nil else { return }
@@ -108,21 +242,34 @@ extension DreamingEngine {
                 material.append(date + " " + String(report.body.prefix(4500)))
             } else {
                 let next = Calendar.current.date(byAdding: .day, value: 1, to: day)!
+                let blockedRefs = (history.heldRefs ?? []).union(history.suspendedRefs ?? [])
                 let slices = history.entries.filter {
                     $0.end > day && $0.end <= min(next, end) && $0.start >= week.monday && $0.replay == replay
                         && [.daily,.increment,.late,.review].contains($0.stage)
                         && $0.finalPage != false && $0.held == nil && $0.synthesisDeclined != true
                         && !$0.summary.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                 }
-                if let savedAt = slices.map(\.saved).max() {
+                var dayParts = slices.map(\.summary)
+                var dayLatest = slices.map(\.saved).max()
+                if let dailyDigest = history.dailyDigests?[date] {
+                    let trimmed = dailyDigest.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let digestRefs = Set(dailyDigest.keyEvents.flatMap(\.refs))
+                    if !trimmed.isEmpty && digestRefs.isDisjoint(with: blockedRefs) {
+                        if !dayParts.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed }) {
+                            dayParts.append(trimmed)
+                        }
+                        dayLatest = max(dayLatest ?? .distantPast, dailyDigest.generatedAt)
+                    }
+                }
+                if let savedAt = dayLatest, !dayParts.isEmpty {
                     hasEvidence = true
-                    latestChange = max(latestChange,savedAt)
+                    latestChange = max(latestChange, savedAt)
                 }
                 material.append(
                     date + " "
-                        + (slices.isEmpty
+                        + (dayParts.isEmpty
                             ? "[No daily evidence]"
-                            : String(slices.map(\.summary).joined(separator: "\n").prefix(4500))))
+                            : String(dayParts.joined(separator: "\n").prefix(4500))))
             }
         }
         // A rolling clock or an unrelated edit to today's tasks must not regenerate
@@ -134,7 +281,9 @@ extension DreamingEngine {
             return
         }
         let open = app.desk.todos.filter {
-            $0.created < end && ($0.finished ?? .distantFuture) >= end && !history.excludesTodo($0.id)
+            $0.created < end && ($0.finished ?? .distantFuture) >= end
+                && !history.excludesTodo($0.id)
+                && !history.isSuspended(DreamInputs.reference("todos", $0.id.uuidString))
         }
         material += open.sorted(by: TaskOrder.before).prefix(32).map {
             "Open · " + String($0.text.prefix(180)) + " " + ($0.due?.formatted(.iso8601) ?? "")
@@ -167,6 +316,21 @@ extension DreamingEngine {
         guard allowed(), let result = book.pages[key], result.id != saved?.id,
             result.weeklyInput == fingerprint else {
             throw DreamRuntime.RuntimeError.failed(book.issues[key]?.dreamReason ?? "weekly_failed")
+        }
+        // Persist structured weekly digest into DreamHistory (non-fatal if history save is busy).
+        let liveRecords: [MemoryRecord] = {
+            if let records { return records }
+            if let storeRecords = app.assistantLibrary?.records { return storeRecords }
+            let file = app.home.deletingLastPathComponent().appendingPathComponent("memory/library-v1.json")
+            guard let data = try? Data(contentsOf: file),
+                  let loaded = try? JSONDecoder().decode([MemoryRecord].self, from: data)
+            else { return [] }
+            return loaded.filter { !$0.isFrozen }
+        }()
+        let weeklyDigest = ReportWeek.makeWeeklyDigest(week: week, page: result, records: liveRecords)
+        if var latestHistory = try? DreamHistory.read(app.home) {
+            latestHistory.upsertWeeklyDigest(weeklyDigest)
+            try? latestHistory.save(app.home)
         }
         if !replay { app.offerReport(week, at: now) }
     }

@@ -383,7 +383,8 @@ enum JarvisModel {
         let priorSeen=state.seen, logged=history, limit=pageBytes
         let planned=try await Task.detached(priority:.utility) {
             let rows=inputs.rows.filter {
-                (logged.seen[$0.ref] != nil ? logged.isNew($0) : !priorSeen.contains($0.ref))
+                !logged.isSuspended($0.ref)
+                    && (logged.seen[$0.ref] != nil ? logged.isNew($0) : !priorSeen.contains($0.ref))
                     && $0.date >= start && $0.date < end
             }
             return try Self.pages(rows,limit:limit)
@@ -450,7 +451,7 @@ enum JarvisModel {
                     核对谁承诺了什么、谁已收到、什么在等待前置条件。优先更正旧状态和分级。
                     摘要列当前最重要的方向、下一步、需核实和无需再催的事项。避免新增已记录的时间线节点。
                     """
-                audit.lookupOnly = inputs.rows.filter { !history.isNew($0) && !history.held($0) }
+                audit.lookupOnly = inputs.rows.filter { !history.isNew($0) && !history.held($0) && !history.isSuspended($0.ref) }
                 var final = try await audit.prepare()
                 try stillEnabled()
                 final.entry.auditKey = auditKey
@@ -566,7 +567,7 @@ enum JarvisModel {
             committed=history
         } else {
             let worker=Task.detached(priority:.utility) {
-                let eligible=inputs.rows.filter{ !history.held($0) }
+                let eligible=inputs.rows.filter{ !history.held($0) && !history.isSuspended($0.ref) }
                 return try FirstDreamIndex.build(eligible,boundary:boundary,end:end)
             }
             let timeline=try await withTaskCancellationHandler(operation:{try await worker.value},onCancel:{worker.cancel()})
@@ -757,6 +758,7 @@ enum JarvisModel {
         let old = previous?.coverage
         var input = batch ?? DreamInputBatch()
         if batch == nil { input.unavailable = Array(sources.union(["jarvis", "notes", "todos"])).sorted() }
+        input.rows.removeAll { history.isSuspended($0.ref) }
         let held = input.rows.filter(history.held).count
         input.rows.removeAll(where: history.held)
         let snapshots = DreamCoverageBuilder.summarize(
@@ -801,14 +803,16 @@ enum JarvisModel {
             remaining -= bytes
             return true
         }
+        let blockedRefs = (history.heldRefs ?? []).union(history.suspendedRefs ?? [])
         var momentRefs = Set<String>(), momentSources = Set<String>()
+        var includedSummaries = Set<String>()
         let receipts = history.entries.reversed().filter {
             $0.end > day && $0.start < end && ($0.end <= end || $0.stage == .increment)
                 && $0.stage != .initial && $0.stage != .review && $0.synthesisDeclined != true
         }
         for receipt in receipts {
             for moment in receipt.moments where interval.contains(moment.at)
-                && Set(moment.refs).isDisjoint(with: history.heldRefs ?? []) {
+                && Set(moment.refs).isDisjoint(with: blockedRefs) {
                 let line = "\(moment.at.formatted(.iso8601)) \(moment.title) \(moment.detail)"
                 _ = changed(line)
                 if append(line) {
@@ -817,20 +821,35 @@ enum JarvisModel {
                 }
             }
             if receipt.end <= end, !receipt.summary.isEmpty && receipt.held == nil {
+                includedSummaries.insert(receipt.summary.trimmingCharacters(in: .whitespacesAndNewlines))
                 _ = append("\(receipt.stage.rawValue) \(receipt.summary)")
+            }
+        }
+        if let dailyDigest = history.dailyDigests?[stamp] {
+            let trimmed = dailyDigest.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+            let digestRefs = Set(dailyDigest.keyEvents.flatMap(\.refs))
+            if !trimmed.isEmpty && !includedSummaries.contains(trimmed) && digestRefs.isDisjoint(with: blockedRefs) {
+                let line = "digest \(trimmed)"
+                _ = changed(line)
+                _ = append(line)
             }
         }
         if !momentRefs.isEmpty {
             coverage.sections.append(.init(heading: "moments", sources: momentSources.sorted(),
                                            refs: momentRefs.sorted(), verifiedAt: end))
         }
-        for row in library.records where (interval.contains(row.occurred ?? row.updated) || interval.contains(row.updated))
-            && Set(row.evidenceIDs).isDisjoint(with: history.heldRefs ?? []) {
+        for row in library.records where interval.contains(row.occurred ?? row.updated) || interval.contains(row.updated) {
+            let rowRefs = Set(row.evidenceIDs)
+                .union(row.exposedSources ?? [])
+                .union((row.evidenceQuotes ?? []).compactMap(\.ref))
+            guard rowRefs.isDisjoint(with: blockedRefs) else { continue }
             let line = "\(row.category.rawValue) \(row.title) \(row.body.prefix(1400))"
             _ = changed(line)
             _ = append(line)
         }
-        for t in app.desk.todos where !history.excludesTodo(t.id) && t.created < end
+        for t in app.desk.todos where !history.excludesTodo(t.id)
+            && !history.isSuspended(DreamInputs.reference("todos", t.id.uuidString))
+            && t.created < end
             && [t.created, t.finished, t.due].compactMap({ $0 }).contains(where: interval.contains) {
             let line = "Todo \(t.text) created \(t.created.formatted(.iso8601)) finished \(t.finished.flatMap{$0<end ? $0.formatted(.iso8601):nil} ?? "-") due \(t.due?.formatted(.iso8601) ?? "-")"
             _ = changed(line)
@@ -1038,7 +1057,7 @@ extension DreamingEngine {
         var result = [Object]()
         let history = try DreamHistory.read(app.home)
         for row in batch.rows
-        where (localDisplay || !history.held(row)) && (ref == nil || row.ref == ref)
+        where (localDisplay || (!history.held(row) && !history.isSuspended(row.ref))) && (ref == nil || row.ref == ref)
             && (query.isEmpty || row.title.localizedCaseInsensitiveContains(query)
                 || row.text.localizedCaseInsensitiveContains(query))
         {

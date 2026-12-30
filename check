@@ -228,6 +228,7 @@ def main():
             ("swift", "native sources", script("check-connectors.sh", "--swift-only")),
             ("swift", "recovery", script("check-assistant.sh", "--recovery-only")),
             ("swift", "dreaming 2.0", script("check-dream2.sh")),
+            ("swift", "dreaming v4", script("check-dream-v4.sh")),
             ("swift", "organization", script("check-organization.sh", tmp / "organization")),
             ("swift", "filter server", script("check-filter-server.sh")),
             ("swift", "agent dispatch", script("check-agent-dispatch.sh")),
