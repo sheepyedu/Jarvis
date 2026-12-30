@@ -230,7 +230,7 @@ def main():
             ("swift", "dreaming 2.0", script("check-dream2.sh")),
             ("swift", "organization", script("check-organization.sh", tmp / "organization")),
             ("swift", "filter server", script("check-filter-server.sh")),
-            (integration, "remote team", lambda: run(PYTHON, TOOLS / "check-remote-work-team.py", env=env)),
+            ("swift", "agent dispatch", script("check-agent-dispatch.sh")),
             (integration, "remote media", lambda: run(PYTHON, TOOLS / "check-remote-media-pagination.py", env=env)),
             ("gui", "finance window", script("check-finance-window.sh", tmp / "finance-window")),
             ("gui", "find", script("check-transcript-find.sh")),

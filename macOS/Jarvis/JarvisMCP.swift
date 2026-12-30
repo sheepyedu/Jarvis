@@ -5,7 +5,7 @@ import Foundation
 /// by the host, never by a model argument. Dreaming uses snapshot IDs and evidence.
 enum JarvisMCP {
     typealias Object = [String: Any]
-    // Home, Work and Dreaming build *authorized* definitions before serializing.
+    // Home, background agents, and Dreaming build *authorized* definitions before serializing.
     // Never combine capabilities from unrelated endpoints.
     enum Transport { case mcp, dynamic }
     static func publish(_ tools: [Object], as transport: Transport = .mcp) -> [Object] {

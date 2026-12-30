@@ -53,12 +53,10 @@ import SwiftUI
     let suite = "local.jarvis.access.check." + UUID().uuidString
     let scratch = UserDefaults(suiteName: suite)!
     defer { scratch.removePersistentDomain(forName: suite) }
-    let work = WorkSession(defaults: scratch)
+    let composer = HomeComposer(defaults: scratch)
     for agent in WorkAgent.allCases {
-        work.update(agent: agent, directory: nil)
-        if agent == .dsh { precondition(work.access == .restricted); work.access = .full }
-        precondition(work.access == .full)
-        let args = WorkBridge.arguments(agent, access: work.access)
+        composer.agent = agent
+        let args = WorkBridge.arguments(agent, access: .full)
         let safe = WorkBridge.arguments(agent, access: .restricted)
         let assistant = WorkBridge.arguments(agent, access: .full, assistant: true)
         let marker: String
@@ -81,18 +79,22 @@ import SwiftUI
         }
         precondition(args.contains(marker) && !safe.contains(marker) && !assistant.contains(marker))
         precondition(
-            agent.loginArguments.allSatisfy { $0 != marker } && work.access.flags(for: agent).contains(marker))
-        work.active = true
-        work.access = .restricted
-        precondition(work.access == .full)
-        work.active = false
-        work.access = .restricted
-        precondition(work.access == .restricted)
+            agent.loginArguments.allSatisfy { $0 != marker } && WorkAccess.full.flags(for: agent).contains(marker))
     }
-    let reloaded = WorkSession(defaults: scratch)
-    for agent in WorkAgent.allCases {
-        reloaded.update(agent: agent, directory: nil)
-        precondition(reloaded.access == .restricted)
-    }
-    print("Work access and isolation passed for all providers")
+    composer.agent = .claude
+    let savedOptions = WorkOptions(model: "sonnet", effort: "medium", tier: "")
+    composer.options = savedOptions
+    precondition(scratch.string(forKey: "jarvis.home.agent.v1") == WorkAgent.claude.rawValue)
+    let reloaded = HomeComposer(defaults: scratch)
+    precondition(reloaded.agent == .claude && reloaded.options == savedOptions)
+    let locked = ConversationConfiguration(.antigravity, WorkOptions(model: "gemini-4-neon-high", effort: "high", tier: ""))
+    reloaded.bindConfiguration(locked)
+    precondition(reloaded.configurationLocked && reloaded.agent == .antigravity && reloaded.options == locked.options)
+    reloaded.agent = .codex
+    reloaded.options = .standard(.codex)
+    reloaded.pickEngine(.codex, editor: .constant(""))
+    precondition(reloaded.agent == .antigravity && reloaded.options == locked.options)
+    reloaded.bindConfiguration(nil)
+    precondition(!reloaded.configurationLocked && reloaded.agent == .claude && reloaded.options == savedOptions)
+    print("Provider access, isolation and HomeComposer persistence + lock checks passed for all providers")
 }

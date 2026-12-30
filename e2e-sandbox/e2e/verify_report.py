@@ -77,7 +77,7 @@ def verify(folder, *, full=False, repeat=None):
             and set(captures) == set(manifest) == set(dims),
             "Capture manifest mismatch",
         )
-        if sid in {"01", "02", "03", "04", "05", "07", "08"}:
+        if sid in {"01", "02", "03", "04", "07", "08"}:
             require(captures, "Missing journey screenshots")
         if sid == "06":
             require(

@@ -1,4 +1,4 @@
-"""Isolated deployment, upgrade, session and peer integration checks. No external SSH or models."""
+"""Isolated deployment, upgrade and daemon integration checks. No external SSH or models."""
 
 import base64
 import concurrent.futures
@@ -22,7 +22,6 @@ HERE = Path(__file__).resolve().parents[1] / "Resources/JarvisRemote"
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import deploy
-import peer_mcp
 
 
 def wait_for(fn, timeout=7):
@@ -33,80 +32,6 @@ def wait_for(fn, timeout=7):
             return result
         time.sleep(0.05)
     raise AssertionError("timeout waiting for " + repr(fn))
-
-
-def check_peer():
-    received = []
-
-    class Bridge(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            received.append((self.headers["Authorization"], body))
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b'{"receipt":"done"}')
-
-    with http.server.HTTPServer(("127.0.0.1", 0), Bridge) as bridge:
-        threading.Thread(target=bridge.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{bridge.server_port}/v1/team"
-        env = dict(zip(peer_mcp.ENV_KEYS, [url, "local-peer-token", "g1", "member1"]))
-        requests = [{"method": "initialize"}, {"method": "tools/list"}]
-        for name, args in [
-            ("jarvis_team", {"action": "list"}),
-            ("doc_read", {"target": "doc"}),
-            ("jarvis_team", {"action": "memory_search"}),
-            ("memory_search", {}),
-            ("doc_list", {"group_id": "g2"}),
-            ("doc_list", {"path": "/etc/passwd"}),
-            ("jarvis_team", {"action": "runtime"}),
-            ("doc_read", {"target": "doc", "jarvis_session_id": "other"}),
-        ]:
-            requests.append(
-                {"method": "tools/call", "params": {"name": name, "arguments": args}}
-            )
-        data = "".join(
-            json.dumps(dict(r, id=i, jsonrpc="2.0")) + "\n"
-            for i, r in enumerate(requests)
-        )
-        output = subprocess.check_output(
-            [sys.executable, "-I", "-B", str(HERE / "peer_mcp.py")],
-            env=env,
-            input=data.encode(),
-        )
-        replies = [json.loads(line) for line in output.splitlines()]
-        assert {t["name"] for t in replies[1]["result"]["tools"]} == {
-            "jarvis_team",
-            "doc_list",
-            "doc_read",
-            "doc_update",
-            "doc_ack",
-        }
-        assert (
-            len(received) == 2
-            and len(replies) == len(requests)
-            and all("error" in r for r in replies[4:])
-        )
-        assert all(
-            token == "Bearer local-peer-token"
-            and b["group_id"] == "g1"
-            and b["jarvis_session_id"] == "member1"
-            for token, b in received
-        )
-        for bad in (
-            "https://example.org",
-            "http://127.0.0.1@localhost:1234/",
-            "http://127.0.0.1:1/?path=evil",
-        ):
-            try:
-                peer_mcp.scope(dict(env, JARVIS_PEER_BRIDGE_URL=bad))
-            except ValueError:
-                continue
-            raise AssertionError("unsafe bridge accepted")
-        bridge.shutdown()
-    print("PASS peer stdio MCP, exact five tools, loopback bearer and scope isolation")
 
 
 def check_legacy_status():
@@ -882,53 +807,6 @@ for line in sys.stdin:
         assert (state / "daemon.json").read_bytes() == descriptor
         assert pending["pid"] == pin["pid"] == call("identity")["pid"]
 
-        group = {
-            "bridge_url": "http://127.0.0.1:3210/v1/team",
-            "token": "test-scoped-token",
-            "group_id": "g",
-            "jarvis_session_id": "s",
-        }
-        peer = launch(
-            "agent", {"operation_id": "group", "agent": "codex", "peer": group}
-        )
-        ev = wait_for(
-            lambda: call("agent/events?session_id=" + peer["session_id"])["events"]
-        )[0]["event"]
-        assert ev["peer"] and ev["scoped"]
-        assert "test-scoped-token" not in json.dumps(call("agent/list"))
-        stop("agent", peer["session_id"])
-        check_history(state, call, peer["session_id"])
-        for provider in ("claude", "agy"):
-            other = launch(
-                "agent",
-                {"operation_id": "group-" + provider, "agent": provider, "peer": group},
-            )
-            other_id = other["session_id"]
-            endpoint = "agent/events?session_id=" + other_id
-            ev = wait_for(lambda endpoint=endpoint: call(endpoint)["events"])[0][
-                "event"
-            ]
-            assert ev["scoped"]
-            if provider == "claude":
-                assert ev["peer"]
-            else:
-                call(
-                    "agent/send",
-                    {
-                        "session_id": other_id,
-                        "message": {
-                            "method": "session/new",
-                            "params": {"cwd": str(tmp)},
-                        },
-                    },
-                )
-                echo = wait_for(
-                    lambda endpoint=endpoint: call(endpoint + "&after_seq=1")["events"]
-                )[0]["event"]["echo"]
-                assert [m["name"] for m in echo["params"]["mcpServers"]] == [
-                    "jarvis_peer"
-                ]
-            stop("agent", other_id)
         stop("agent", aid)
         wait_for(lambda: not folder.exists())
         assert call("status")["live_sessions"] == 1
@@ -936,8 +814,9 @@ for line in sys.stdin:
             "PASS multi-chunk binary upload, strict offsets, file/session quotas and exit cleanup"
         )
         assert call("agent/launch", payload)["verdict"] == "exited"
+        check_history(state, call, aid)
         stop("pty", sid)
-        print("PASS group-only injection and definitive owner-reported process exits")
+        print("PASS definitive owner-reported process exits")
         assert call("status")["live_sessions"] == 0
         old = pin
         pin = deploy.deploy(local_test_root=root, version="1.02.2", defer_if_busy=True)
@@ -987,7 +866,6 @@ for line in sys.stdin:
 def main():
     with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}):
         exercise(Path(folder).resolve())
-    check_peer()
     check_legacy_status()
 
 

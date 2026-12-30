@@ -14,7 +14,7 @@
 
 ## 独立远端服务
 
-从仓库根目录运行 `python3 macOS/Resources/JarvisRemote/deploy.py --host my-lab`。首次核验 SSH 目标，后续指定 `--pinned-host-id`。部署器从源码目录或应用资源中的 Connector 取出同一份读取器，连同三个运行时脚本校验并安装。部署回执含私密 Bearer 令牌，只交给调用端保管，不要写入日志。使用 `--local-test-root` 时指定专用空目录，服务仍会在命令结束后继续运行。
+从仓库根目录运行 `python3 macOS/Resources/JarvisRemote/deploy.py --host my-lab`。首次核验 SSH 目标，后续指定 `--pinned-host-id`。部署器从源码目录或应用资源中的 Connector 取出同一份读取器，连同运行时脚本校验并安装。部署回执含私密 Bearer 令牌，只交给调用端保管，不要写入日志。使用 `--local-test-root` 时指定专用空目录，服务仍会在命令结束后继续运行。
 
 守护进程只接受带 Bearer 的回环请求。通过已验证的 SSH 主连接转发端口后，先比较 `GET /v1/identity` 返回的主机和实例 ID、版本、PID。每次重新连接都需核验。部署失败时旧实例继续工作。会话由独立进程托管，成功升级也能通过原会话 ID 找回。未知归属返回 `unverifiable`，仅已确认退出时才有 `exit_code`。
 
@@ -29,8 +29,8 @@
 | `GET /v1/{agent,pty}/list`、`POST /v1/{agent,pty}/stop` | 列表含存活判定。停止请求入队，实际退出由托管进程确认 |
 | `POST /v1/codex/scan`、`POST /v1/codex/messages` | 传 `codex_home`，正文另传 `thread_id`，可选 `after` 和明确授权的 `app_server=true` |
 
-聊天仅在传入 `peer` 时注入协作工具。该对象只含 `bridge_url`、`token`、`group_id` 和 `jarvis_session_id`。反向隧道端点须为数值回环地址。桥接方须逐次校验令牌、组成员资格及撤销状态。工具仅开放组消息、回执和公告板。智能体和终端仍以远端系统用户的权限运行，请使用独立可信账号。
+远端服务以远端系统用户的权限运行，请使用独立可信账号。
 
 ## 离线验收
 
-从仓库根目录执行 `(cd connectors && .venv/bin/python -m pytest -q tests/test_codex_remote.py)` 和 `python3 macOS/Tools/check-jarvis-remote.py`。测试使用临时目录、真实 PTY、模拟智能体、模拟安装命令和本地回环桥接，不接触真实服务器、模型或用户历史。
+从仓库根目录执行 `(cd connectors && .venv/bin/python -m pytest -q tests/test_codex_remote.py)` 和 `python3 macOS/Tools/check-jarvis-remote.py`。测试使用临时目录、真实 PTY、模拟智能体与模拟安装命令，不接触真实服务器、模型或用户历史。

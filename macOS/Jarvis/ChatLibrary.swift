@@ -1,20 +1,11 @@
 import SwiftUI
 
-// Folders describe local navigation only. Never change a collaboration group or workspace.
+// Folders describe local navigation only. Keep `.work` for lossless decoding of legacy `desk-v1.json`.
 struct ChatFolder: Codable, Identifiable, Equatable {
     enum Member: Codable, Hashable { case home(UUID), work(UUID) }
     var id = UUID()
     var name: String
     var members: Set<Member> = []
-}
-
-extension RecentConversation {
-    var member: ChatFolder.Member {
-        switch self {
-        case .home(let chat): .home(chat.id)
-        case .work(let item): .work(item.id)
-        }
-    }
 }
 
 extension PersonalDesk {
@@ -85,8 +76,16 @@ extension ChatLog {
 extension JarvisStore {
     var recentChats: [ChatLog] {
         let visible = desk.chats.filter { !$0.archived }
-        return visible.filter(\.pinned).sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
-            + visible.filter { !$0.pinned }
+        let pinned = visible.filter(\.pinned).sorted {
+            if $0.pinnedAt != $1.pinnedAt { return ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
+            if $0.lastActive != $1.lastActive { return $0.lastActive > $1.lastActive }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+        let regular = visible.filter { !$0.pinned }.sorted {
+            if $0.lastActive != $1.lastActive { return $0.lastActive > $1.lastActive }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+        return pinned + regular
     }
     var archivedChats: [ChatLog] {
         desk.chats.filter(\.archived).sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
@@ -117,25 +116,16 @@ extension JarvisStore {
             chat.archivedAt = nil
         }
     }
-    func renameRecent(_ entry:RecentConversation,to label:String) {
-        let clean=String(label.components(separatedBy:.newlines).joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines).prefix(100))
-        switch entry {
-        case .home(let chat):renameChat(chat.id,to:clean)
-        case .work(let item):WorkHistory.shared.renameSession(item.id,to:clean,in:self)
-        }
-    }
     func renameChat(_ id: UUID, to name: String) {
         let value = name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(
             in: .whitespacesAndNewlines)
         changeChat(id) { $0.customTitle = value.isEmpty ? nil : String(value.prefix(100)) }
     }
     func archiveChat(_ id: UUID, _ value: Bool) {
-        guard !value || pending != id else { return }
+        guard !value || (!isChatPending(id) && voice.activeChatID != id
+            && agentHub.activeRuns(for: id).isEmpty && !voice.agentCallbacks.hasPending(for: id))
+        else { return }
         if value && chatID == id { openChat() }
-        if value, let endpoint = WorkTabs.shared.homeTeams[id], endpoint.memoryApp === self {
-            endpoint.disconnect()
-            WorkTabs.shared.homeTeams[id] = nil
-        }
         changeChat(id) { chat in
             chat.archivedAt = value ? Date() : nil
             if value { chat.pinnedAt = nil }
@@ -144,14 +134,14 @@ extension JarvisStore {
 }
 
 /// Only the current profile owns this projection. Streaming tokens, hover, and
-/// focus publish app updates without changing either conversation collection.
-/// Keep both modes lazy and invalidate both together, including group edits.
+/// focus publish app updates without changing the conversation list.
+/// Keep both modes lazy and invalidate both together.
 @MainActor final class SidebarConversationIndex {
     struct Page {
-        let branches: [RecentConversation.Branch]
+        let chats: [ChatLog]
         let limit: Int
         let archivedCount: Int
-        var filed = [UUID: [RecentConversation]]()
+        var filed = [UUID: [ChatLog]]()
     }
 
     private var regular: Page?
@@ -170,27 +160,42 @@ extension JarvisStore {
             chatFolders = folders
         }
         if let hit = archived ? archive : regular { return hit }
-        // Keep legacy Work records on disk, outside the Home conversation index.
         let matching = chats.filter { $0.archived == archived }
-        let merged = RecentConversation.merged(matching, [], archived: archived)
-        // Split the already sorted rows before grouping, keeping pins first inside folders too.
-        var owners = [ChatFolder.Member: UUID]()
-        for folder in folders where !archived {
-            for member in folder.members { owners[member] = folder.id }
+        // Sort compact precomputed keys so ChatLog payloads are not copied per comparison.
+        struct SortKey {
+            let index: Int
+            let date: Date
+            let pin: Date?
+            let id: UUID
         }
-        var filed = [UUID: [RecentConversation]]()
-        let remaining = merged.filter { entry in
-            if let folder = owners[entry.member] {
-                filed[folder, default: []].append(entry)
+        var keys = matching.enumerated().map { index, chat in
+            SortKey(index: index, date: chat.archivedAt ?? chat.lastActive,
+                    pin: archived ? nil : chat.pinnedAt, id: chat.id)
+        }
+        keys.sort { left, right in
+            if left.pin != right.pin { return (left.pin ?? .distantPast) > (right.pin ?? .distantPast) }
+            if left.date != right.date { return left.date > right.date }
+            return left.id.uuidString < right.id.uuidString
+        }
+        let sorted = keys.map { matching[$0.index] }
+        // Split the already sorted rows so pins stay first inside folders too.
+        var owners = [UUID: UUID]()
+        for folder in folders where !archived {
+            for member in folder.members {
+                if case .home(let id) = member { owners[id] = folder.id }
+            }
+        }
+        var filed = [UUID: [ChatLog]]()
+        let remaining = sorted.filter { chat in
+            if let folder = owners[chat.id] {
+                filed[folder, default: []].append(chat)
                 return false
             }
             return true
         }
-        let branches = remaining.map { RecentConversation.Branch(group: nil, items: [$0]) }
-        let pinned = archived ? 0 : branches.count { $0.items.first?.pin != nil }
-        let total = chats.count
-        let page = Page(branches: branches, limit: max(12, pinned),
-                        archivedCount: archived ? merged.count : total - merged.count, filed: filed)
+        let pinned = archived ? 0 : remaining.count { $0.pinned }
+        let page = Page(chats: remaining, limit: max(12, pinned),
+                        archivedCount: archived ? sorted.count : chats.count - sorted.count, filed: filed)
         if archived { archive = page } else { regular = page }
         return page
     }
@@ -204,17 +209,14 @@ struct ChatLibraryView: View {
     @State private var editingFolder: UUID?
     @State private var namingFolder = false
     @State private var deletingFolder: ChatFolder?
-    @State private var editing: RecentConversation?
+    @State private var editing: ChatLog?
     @State private var name = ""
     @Binding var delete: UUID?
     @State private var hovered: UUID?
     private func t(_ cn: String, _ en: String) -> String { app.t(cn, en) }
-    private func startRename(_ entry:RecentConversation) {
-        switch entry {
-        case .home(let chat):name=chat.title
-        case .work(let work):name=work.displayTitle
-        }
-        editing=entry
+    private func startRename(_ chat: ChatLog) {
+        name = chat.title
+        editing = chat
     }
     @ViewBuilder private func actions(_ chat: ChatLog) -> some View {
         if !chat.archived {
@@ -226,7 +228,7 @@ struct ChatLibraryView: View {
             }
         }
         Button(t("重命名", "Rename"), systemImage: "pencil") {
-            startRename(.home(chat))
+            startRename(chat)
         }
         ChatFolderMenu(member: .home(chat.id))
         Divider()
@@ -246,7 +248,7 @@ struct ChatLibraryView: View {
                     Spacer(minLength: 0)
                     ReplyDot(home:chat.id)
                 }.font(.callout).padding(.leading, 11).frame(height: 32).contentShape(Rectangle())
-            }.buttonStyle(RecentChatStyle(rename:{startRename(.home(chat))},renameLabel:t("重命名","Rename")))
+            }.buttonStyle(RecentChatStyle(rename:{startRename(chat)},renameLabel:t("重命名","Rename")))
              .help(chat.title).accessibilityIdentifier("recent.home."+chat.id.uuidString)
             Menu {
                 actions(chat)
@@ -261,19 +263,13 @@ struct ChatLibraryView: View {
             .onHover { if $0 { hovered = chat.id } else if hovered == chat.id { hovered = nil } }
     }
 
-    @ViewBuilder private func entryRow(_ entry: RecentConversation) -> some View {
-        switch entry {
-        case .home(let chat): row(chat)
-        case .work: EmptyView()
-        }
-    }
     private func nameFolder(_ folder: ChatFolder? = nil) {
         editingFolder = folder?.id
         folderName = folder?.name ?? ""
         namingFolder = true
     }
 
-    private func folders(_ entries: [UUID: [RecentConversation]]) -> some View {
+    private func folders(_ entries: [UUID: [ChatLog]]) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Text(t("文件夹", "Folders")).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
@@ -309,7 +305,7 @@ struct ChatLibraryView: View {
                     if children.isEmpty {
                         Text(t("暂无对话", "No chats")).font(.caption).foregroundStyle(.tertiary)
                     }
-                    ForEach(children, id: \.member) { entry in entryRow(entry).padding(.leading, 10) }
+                    ForEach(children) { chat in row(chat).padding(.leading, 10) }
                 }
             }
         }
@@ -333,7 +329,7 @@ struct ChatLibraryView: View {
 
     var body: some View {
         let page = app.sidebarConversations.page(chats: app.desk.chats, archived: false, folders: app.desk.chatFolders ?? [])
-        let list = page.branches
+        let list = page.chats
         let limit = page.limit
         VStack(alignment: .leading, spacing: 9) {
             folders(page.filed).padding(.bottom, 5)
@@ -346,13 +342,13 @@ struct ChatLibraryView: View {
                 }.buttonStyle(.plain).padding(.horizontal, 12)
             }
             LazyVStack(spacing: 3) {
-                if page.branches.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty {
+                if list.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty {
                     Text(t("还没有对话", "No chats yet")).font(.callout)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
                 }
-                ForEach(list.prefix(expanded ? list.count : limit)) { branch in
-                    ForEach(branch.items) { entry in entryRow(entry) }
+                ForEach(list.prefix(expanded ? list.count : limit)) { chat in
+                    row(chat)
                 }
                 if list.count > limit {
                     Button(expanded ? t("收起", "Show less") : t("查看全部 \(list.count) 条", "Show all \(list.count)")) {
@@ -365,10 +361,10 @@ struct ChatLibraryView: View {
         .alert(
             t("重命名对话", "Rename chat"),
             isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), presenting: editing
-        ) { entry in
+        ) { chat in
             TextField(t("对话标题", "Chat title"), text: $name)
             Button(t("取消", "Cancel"), role: .cancel) {}
-            Button(t("保存", "Save")) { app.renameRecent(entry,to:name) }.keyboardShortcut(.defaultAction)
+            Button(t("保存", "Save")) { app.renameChat(chat.id, to: name) }.keyboardShortcut(.defaultAction)
         } message: { _ in
             Text(t("留空恢复自动标题，最多 100 个字符。", "Clear to restore the automatic title. Up to 100 characters."))
         }

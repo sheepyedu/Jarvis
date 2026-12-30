@@ -107,8 +107,9 @@ enum ChannelChecks {
         defer { client.stop() }
         let tools = try await client.tools()
         precondition(tools.isSuperset(of: privileged) && tools.contains("memory_search"))
-        precondition(privileged.isSuperset(of: ["memory_create", "todo_update", "file_search", "dream_first"]))
+        precondition(privileged.isSuperset(of: ["memory_create", "todo_update", "file_search", "dream_first", "agent_spawn", "agent_status"]))
         precondition(!tools.contains { $0.hasPrefix("work_") })
+        try await client.call("work_send", ["task": "retired"], error: "invalid_arguments")
 
         // Nested fields, booleans and long bodies must bypass the read-only argument parser.
         let body = String(repeating: "样例内容", count: 100)

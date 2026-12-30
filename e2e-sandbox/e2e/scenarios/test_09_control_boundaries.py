@@ -18,8 +18,9 @@ def run(ctx):
     for route, values in [
         ("permissions", {"calendar": 1, "disk": False}),
         ("permissions", {"bogus": True}),
-        ("navigate", {"section": "work", "mode": "nowhere"}),
-        ("navigate", {"section": "work", "showSettings": "false"}),
+        ("navigate", {"section": "work"}),
+        ("navigate", {"section": "jarvis", "mode": "nowhere"}),
+        ("navigate", {"section": "jarvis", "showSettings": "false"}),
         ("clock", {"advanceSec": 1, "reset": True}),
         ("clock", {"advanceSec": True}),
         ("clock", {"iso": "not-a-date"}),

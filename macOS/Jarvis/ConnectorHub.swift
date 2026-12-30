@@ -727,12 +727,6 @@ final class ConnectorHub: ObservableObject {
         rule.enabled=selected
         if !selected {rule.manualAt=nil}
         guard setTiming(id,rule) else {return}
-        if id == "orca" && !selected {
-            NativeDestinations.shared.forgetOrca()
-            for work in WorkTabs.shared.all {
-                for target in work.links.keys.filter(\.external) { work.unlink(target) }
-            }
-        }
         if selected { disabled.remove(id) } else { disabled.insert(id) }
         defaults.set(disabled.sorted(), forKey: preference)
         items[i].selected = selected

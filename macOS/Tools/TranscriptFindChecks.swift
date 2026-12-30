@@ -1,12 +1,5 @@
 import SwiftUI
 
-// The isolated find target only needs the selected tab's identity.
-@MainActor final class WorkTabs {
-    struct Tab { let address = UUID() }
-    static let shared = WorkTabs()
-    var current = Tab()
-}
-
 private struct Fixture: View {
     let scope: TranscriptFind.Scope
     let items: [TranscriptFind.Source]
@@ -46,8 +39,7 @@ private struct Fixture: View {
         precondition(TranscriptFind.Search(query:" jarvis ",sources:sample).matches().count == 2)
         precondition(TranscriptFind.Search(query:"一个",sources:sample).matches().count == 2)
         print("PASS literal spacing, blank query, non-ASCII, duplicate and live matches, wrap, selected occurrence retained")
-        let active = WorkTabs.shared.current
-        let scope = TranscriptFind.Scope.work(active.address)
+        let scope = TranscriptFind.Scope.home(UUID())
         let other = TranscriptFind.Scope.home(UUID())
         TranscriptFind.Memory.save(.init(open:false,query:"核对"),for:scope)
         precondition(TranscriptFind.Memory.load(other).query.isEmpty)
@@ -77,11 +69,8 @@ private struct Fixture: View {
                                        characters:text,charactersIgnoringModifiers:text,isARepeat:false,keyCode:code)!
             precondition(keys.handle?(event) == handled)
         }
-        WorkTabs.shared.current = .init()
-        key("f", .command, 3, handled: false)
-        WorkTabs.shared.current = active
         let bottom=scroll.documentVisibleRect.minY
-        key("f",.command,3)
+        key("f",[.shift,.command],3)
         try await settle()
         let first=scroll.documentVisibleRect.minY
         if let name = CommandLine.arguments.dropFirst().first,let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds) {
@@ -104,8 +93,8 @@ private struct Fixture: View {
         fflush(stdout)
         precondition(bottom > second && second > first && abs(first-previous) < 8)
         precondition(!window.isVisible)
-        print("PASS hidden hosted transcript, initial pin, Command-F, next, previous, parked reader during stream and Escape")
-        key("f",.command,3)
+        print("PASS hidden hosted transcript, initial pin, Shift-Command-F, next, previous, parked reader during stream and Escape")
+        key("f",[.shift,.command],3)
         try await settle()
         key("g",.command,5)
         try await settle()

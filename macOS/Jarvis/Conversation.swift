@@ -51,7 +51,7 @@ struct Conversation: View {
     @State private var showScope = false
     @Environment(\.controlActiveState) private var activity
     @State private var focus = false
-    var input: WorkSession { app.chatInput }
+    var input: HomeComposer { app.chatInput }
     var scope: HomeAccess { app.effectiveHomeAccess }
     private var isLanding: Bool { !app.hasConversationContent || app.firstRunning }
     var attached: [MemoryRecord] {
@@ -540,8 +540,13 @@ struct Conversation: View {
                     input.requestFocus()
                     return
                 }
+                var copied = app.activeChat?.entries ?? []
+                for i in copied.indices {
+                    copied[i].id = UUID()
+                    copied[i].agentReceipts = nil
+                }
                 let fork = ChatLog(
-                    entries: app.activeChat?.entries ?? [], configuration: app.activeChat?.boundConfiguration)
+                    entries: copied, configuration: app.activeChat?.boundConfiguration)
                 if !fork.entries.isEmpty {
                     app.desk.chats.insert(fork, at: 0)
                     app.chatID = fork.id
@@ -610,6 +615,21 @@ private struct HomeReceiptTail: View {
     }
 }
 
+private struct HomeActiveAgentSection: View {
+    @EnvironmentObject private var app: JarvisStore
+    let chat: UUID
+    @ObservedObject var hub: AgentHub
+    let onInspect: (AgentLaunch) -> Void
+
+    var body: some View {
+        let runs = app.activeDisplayAgentRuns(for: chat)
+        let waiting = app.isWaitingForAgentSynthesis(chat: chat)
+        if !runs.isEmpty || waiting {
+            AgentRunGroup(runs: runs, hub: hub, en: app.english, waiting: waiting, onInspect: onInspect)
+        }
+    }
+}
+
 private struct HomeTranscript: View {
     @EnvironmentObject private var app: JarvisStore
     let chat: UUID?
@@ -617,9 +637,10 @@ private struct HomeTranscript: View {
     @State private var window = TranscriptWindow()
     @State private var paging=false
     @State private var visibleHeight: CGFloat = 640
+    @State private var inspectingAgent: AgentLaunch?
     var body: some View {
         let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
-        let projects=WorkHistory.shared.chatProjects
+        let projects = [app.transcriptFolder].compactMap { $0 }
         let waiting = app.pending != nil && app.pending == chat && app.chatID == chat &&
             app.section == .jarvis && app.mode == .chat && !app.firstRunning && !voiceHere
         let showLive = waiting || voiceHere
@@ -639,14 +660,14 @@ private struct HomeTranscript: View {
                         }
                     }
                     ForEach(entries[offset...]) { item in
-                        ChatEntryView(item: item,quote:{ text in
-                            guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
-                            let author = item.user ? app.t("我","You") : "Jarvis"
-                            app.draft = TranscriptQuote.draft(app.draft,replyingTo:text,by:author,english:app.english)
+                        ChatEntryView(item: item, quote: { text in
+                            guard app.chatID == chat, app.activeChat?.entries.contains(where: { $0.id == item.id }) == true else { return }
+                            let author = item.user ? app.t("我", "You") : "Jarvis"
+                            app.draft = TranscriptQuote.draft(app.draft, replyingTo: text, by: author, english: app.english)
                             app.composing = true
                             app.chatInput.requestFocus()
-                        }).findRow(.message(item.id))
-                            .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
+                        }, inspectAgent: { inspectingAgent = $0 }).findRow(.message(item.id))
+                            .environment(\.chatProjectRoots, item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
                     if !transcript.isEmpty {
                         VoiceLiveUserBubble(text: transcript)
@@ -669,6 +690,9 @@ private struct HomeTranscript: View {
                                 .foregroundStyle(.secondary)
                             }
                         }
+                    }
+                    if let chat {
+                        HomeActiveAgentSection(chat: chat, hub: app.agentHub) { inspectingAgent = $0 }
                     }
                     HomeReceiptTail(chat:chat).id("end")
                 }.padding(14).environment(\.chatMediaRoot,app.transcriptFolder)
@@ -705,6 +729,9 @@ private struct HomeTranscript: View {
                         return rows
                     }))
         }.id(chat)
+        .sheet(item: $inspectingAgent) { run in
+            AgentRunDetailPanel(run: run, hub: app.agentHub, en: app.english)
+        }
     }
 }
 
@@ -746,8 +773,8 @@ private struct FoldableMessage: View {
 extension Entry {
     // Live responses use a separate renderer. Preserve rich text and historical task cards.
     var foldableReply: Bool {
-        guard !user, peer == nil, team == nil, goal == nil, failure == nil,
-              workReceipts?.isEmpty != false, scheduleReceipts?.isEmpty != false else { return false }
+        guard !user, team == nil, goal == nil, failure == nil,
+              agentReceipts?.isEmpty != false, scheduleReceipts?.isEmpty != false else { return false }
         return text.range(of: #"(?m)^\s*(?:[#>]|[-+*]\s|\d+[.)]\s|---)|^\t|^ {4}|[\x60*|_~\[\]<>]|://|www\."#, options: .regularExpression) == nil
     }
 }
@@ -755,14 +782,12 @@ extension Entry {
 struct ChatEntryView: View {
     let item: Entry
     var quote: ((String) -> Void)? = nil
+    var inspectAgent: ((AgentLaunch) -> Void)? = nil
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
     var body: some View {
         VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
-            if let peer = item.peer {
-                Label(peer.provider.title + " · " + peer.title,systemImage:"person.2")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            } else if !item.user {
+            if !item.user {
                 HStack {
                     Prism().frame(width: 25, height: 25)
                     Text("Jarvis").font(.headline)
@@ -787,6 +812,14 @@ struct ChatEntryView: View {
                 if let value = item.activity { ChatActivityView(value: value, en: app.english, replyText:item.text).id(value.id) }
                 if let team = item.team {
                     WorkRunGroup(journal:team,en:app.english,driver:nil)
+                }
+                if let ids = item.agentReceipts, !ids.isEmpty {
+                    let runs = app.agentHub.runs(ids: ids)
+                    if !runs.isEmpty {
+                        AgentRunGroup(runs: runs, hub: app.agentHub, en: app.english, waiting: false) { run in
+                            inspectAgent?(run)
+                        }
+                    }
                 }
                 if item.foldableReply {
                     FoldableMessage(item: item, english: app.english).id(item.id)

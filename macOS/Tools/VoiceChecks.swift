@@ -563,6 +563,10 @@ struct VoiceOptionLabels: PreferenceKey {
         app.openChat()
         print("PASS both paths survive hangup and navigation without input or output leakage")
         app.homeAccess = .full
+        try require(HomeVoiceController.voicePolicy(.full).contains("agent_spawn") &&
+                    HomeVoiceController.voicePolicy(.full).contains("agent_status") &&
+                    !HomeVoiceController.voicePolicy(.full).contains("work_send"),
+                    "voice full-access policy guides agent_spawn and agent_status without retired work_send")
         try voice.openFixture(app: app, memory: memory, engine: .codex)
         transcript("RETIRED_TOOL")
         start("retired")
@@ -570,9 +574,82 @@ struct VoiceOptionLabels: PreferenceKey {
                                        "arguments": ["task": "must never run"]]
         voice.receiveFixture(["type": "rpc", "id": 1, "method": "item/tool/call", "params": params])
         try await Task.sleep(for: .milliseconds(100))
-        try require(WorkSession.shared.launches.isEmpty && WorkSession.shared.workers.isEmpty, "voice rejects retired tools")
+        try require(app.agentHub.launches.isEmpty && app.desk.agentRuns?.isEmpty != false, "voice rejects retired tools")
         voice.stop()
         print("PASS voice cannot dispatch Work")
+
+        let workspace = area.appendingPathComponent("Workspace", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let question = Entry(user: true, text: "Run a background research agent", voice: true)
+        let chat = ChatLog(entries: [question])
+        app.desk.chats.insert(chat, at: 0)
+        app.openChat(chat.id)
+        app.pending = chat.id
+        app.agentHub.executor = { _, _, _, _, _, _ in
+            try await Task.sleep(for: .seconds(30))
+            return ("SHOULD_BE_CANCELLED", nil)
+        }
+        defer { app.agentHub.executor = nil; app.pending = nil }
+        let plan = AgentChain(chat: chat.id, question: question.id, app: app)
+        let spawned = try AssistantChannel.execute(
+            "agent_spawn",
+            args: ["task": "Background check", "directory": workspace.path, "request_id": "voice-bg-1"],
+            app: app, memories: memory, chain: plan)
+        guard let runID = spawned["id"] as? String, let runUUID = UUID(uuidString: runID),
+              spawned["status"] as? String == "running" else {
+            throw Failure.check("voice agent_spawn failed: \(spawned)")
+        }
+        let status = try AssistantChannel.execute(
+            "agent_status", args: ["id": runID], app: app, memories: memory, chain: plan)
+        try require(status["id"] as? String == runID && status["status"] as? String == "running",
+                    "voice agent_status tracks active background agent")
+        app.pending = nil
+        var callbackClient = HomeChat(access: .full, sources: [], directory: workspace)
+        callbackClient.fixture = area
+        voice.agentCallbacks.take(plan, client: callbackClient, app: app, library: memory)
+        try require(voice.agentCallbacks.hasPending(for: chat.id) &&
+                    voice.agentCallbacks.displayTicketIDs(for: chat.id) == [runUUID] &&
+                    app.agentHub.activeRuns(for: chat.id).map(\.id) == [runUUID],
+                    "voice agent callbacks retain active run and expose pending state")
+        voice.agentCallbacks.cancel(chat: chat.id)
+        try await wait("voice agent callback cancelled") {
+            !voice.agentCallbacks.hasPending(for: chat.id) && !app.agentHub.busy &&
+                app.agentHub.runs(ids: [runUUID]).first?.status == .cancelled
+        }
+
+        // Verify completion synthesis appends a voice entry with agentReceipts and clears pending state.
+        let question2 = Entry(user: true, text: "FLOW_TEST VOICE_CALLBACK_TEST", voice: true)
+        let chat2 = ChatLog(entries: [question2])
+        app.desk.chats.insert(chat2, at: 0)
+        app.openChat(chat2.id)
+        app.pending = chat2.id
+        app.agentHub.executor = { _, _, _, _, _, _ in
+            try await Task.sleep(for: .milliseconds(80))
+            return ("VOICE_AGENT_SYNTH_RESULT", nil)
+        }
+        let plan2 = AgentChain(chat: chat2.id, question: question2.id, app: app)
+        let spawned2 = try AssistantChannel.execute(
+            "agent_spawn",
+            args: ["task": "Synthesize voice briefing", "directory": workspace.path, "request_id": "voice-bg-2"],
+            app: app, memories: memory, chain: plan2)
+        guard let run2ID = spawned2["id"] as? String, let run2UUID = UUID(uuidString: run2ID),
+              spawned2["status"] as? String == "running" else {
+            throw Failure.check("voice completion agent_spawn failed: \(spawned2)")
+        }
+        app.pending = nil
+        voice.agentCallbacks.take(plan2, client: callbackClient, app: app, library: memory)
+        try require(voice.agentCallbacks.hasPending(for: chat2.id) &&
+                    voice.agentCallbacks.displayTicketIDs(for: chat2.id) == [run2UUID],
+                    "voice completion callback pending while agent runs")
+        try await wait("voice agent callback synthesis finished") {
+            !voice.agentCallbacks.hasPending(for: chat2.id) && !voice.agentCallbacks.hasPending
+        }
+        let synthesized = app.desk.chats.first(where: { $0.id == chat2.id })?.entries.last
+        try require(synthesized?.user == false && synthesized?.voice == true &&
+                    synthesized?.agentReceipts == [run2UUID] &&
+                    synthesized?.text == "VOICE_SYNTH_DONE",
+                    "voice agent callback appended synthesized reply with receipt: \(String(describing: synthesized?.text))")
+        print("PASS voice agent_spawn, agent_status and VoiceAgentCallbacks handoff, cancellation and synthesis")
     }
 
     // Exercise a mounted SwiftUI tree in a non-ordered window, including changes after first appearance.

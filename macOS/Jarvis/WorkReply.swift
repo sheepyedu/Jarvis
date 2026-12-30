@@ -1,35 +1,5 @@
 import SwiftUI
 
-/// Only successful console responses reach this component. Process events,
-/// commands and user text remain verbatim.
-struct WorkConsoleReply: View {
-    let source: String
-    let english: Bool
-    @State private var original = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 10) {
-                Label(english ? "Reply" : "答复", systemImage: "text.bubble").font(.callout.weight(.medium))
-                Spacer()
-                Picker(english ? "Reply format" : "显示方式", selection: $original) {
-                    Text(english ? "Rendered" : "渲染").tag(false)
-                    Text(english ? "Source" : "原文").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: english ? 156 : 116)
-                WorkCopy(text: source, title: english ? "Copy response" : "复制答复")
-            }
-            if original {
-                Text(verbatim: source).font(.system(size: 13, design: .monospaced))
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            } else {
-                WorkReply(source: source, english: english).equatable().id(source)
-            }
-        }
-        .padding(14)
-        .background(.primary.opacity(0.035), in: .rect(cornerRadius: 14))
-    }
-}
-
 /// Remains equatable so a streaming indicator or composer edit does not parse the
 /// same answer again. No shared cache of potentially sensitive responses.
 struct WorkReply: View, Equatable {

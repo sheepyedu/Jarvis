@@ -893,7 +893,7 @@ extension DreamPass {
                     } else if let latest=verified[row.id], !ev.isEmpty, row.finishProposal==nil,
                         !library.allRecords.contains(where:{other in row.category == .projects && other.category == .tasks &&
                             other.state<4 && !other.isFrozen && (row.links.contains(other.id) || other.links.contains(row.id))}) {
-                        let signature=WorkLaunch.digest([row.id.uuidString]+ev.map(\.ref).sorted())
+                        let signature=StableDigest.hash([row.id.uuidString]+ev.map(\.ref).sorted())
                         if row.rejectedFinish != signature {
                             let reason=ev.contains(where:{JarvisMCP.restricted($0.source)}) ? "" : String((patch["completionReason"] as? String ?? "").prefix(240))
                             pending[row.id]=TodoCompletionProposal(signature:signature,at:latest,reason:reason,sources:Array(Set(ev.map(\.source))).sorted())

@@ -1,5 +1,36 @@
 import SwiftUI
 
+struct RailScroll: Equatable {
+    var offset: CGFloat = 0
+    var fraction: CGFloat = 1
+    init() {}
+    init(_ value: ScrollGeometry) {
+        let viewport = value.containerSize.height
+        let size = max(1, value.contentSize.height)
+        fraction = min(1, viewport / size)
+        offset = min(1, max(0, (value.contentOffset.y + value.contentInsets.top) / max(1, size - viewport)))
+    }
+}
+
+struct RailIndicator: View {
+    let progress: RailScroll
+    @State private var visible = false
+    var body: some View {
+        GeometryReader { view in
+            let size = max(22, view.size.height * progress.fraction)
+            Capsule().fill(.secondary.opacity(0.52)).frame(width: 3, height: size)
+                .offset(y: progress.offset * (view.size.height - size))
+        }
+        .frame(width: 4).allowsHitTesting(false)
+        .opacity(visible && progress.fraction < 1 ? 1 : 0)
+        .task(id: progress) {
+            visible = true
+            try? await Task.sleep(for: .milliseconds(850))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { visible = false } }
+        }
+    }
+}
+
 struct Rail: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.colorScheme) var scheme

@@ -155,12 +155,6 @@ struct RemoteServerProfile: Identifiable, Codable, Hashable, Sendable {
             throw RemoteFailure.untrusted("远端服务身份不匹配，已暂停投递。")
         }
     }
-    var target: [String: Any] {
-        ["id": id, "label": label, "online": contact == .live, "status": contact.rawValue,
-         "agents": WorkAgent.allCases.filter { detectedAgents[$0]?.installed == true }.map(\.rawValue),
-         "defaultWorkDir": defaultWorkDir, "allowWorkChat": sshEnabled && allowWorkChat,
-         "allowCollaboration": sshEnabled && allowCollaboration, "memory_scope": "off"]
-    }
 }
 
 enum RemoteFailure: LocalizedError {
@@ -266,7 +260,7 @@ enum SSHConfigImporter {
 @MainActor final class RemoteHostStore: ObservableObject {
     static let shared = RemoteHostStore()
     nonisolated static var root: URL {
-        #if JARVIS_WORK_TEST && JARVIS_ASSISTANT_FIXTURE
+        #if (JARVIS_MEMORY_TEST || JARVIS_WORK_TEST) && JARVIS_ASSISTANT_FIXTURE
         if let path = ProcessInfo.processInfo.environment["JARVIS_WORK_FIXTURE"] {
             return URL(fileURLWithPath:path).appendingPathComponent("test-hosts",isDirectory:true)
         }
