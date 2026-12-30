@@ -242,6 +242,7 @@ struct PersonalDesk: Codable {
         get { sidebarState.section }
         set {
             guard sidebarState.section != newValue else { return }
+            if newValue != .memory { searchMemoryID = nil }
             sectionChanging.send(newValue)
             if newValue != .memory && sidebarState.selection == .materials { sidebarState.selection = .overview }
             sidebarState.section = newValue
@@ -334,13 +335,22 @@ struct PersonalDesk: Codable {
     @Published var showSettings = false
     @Published var showSearch = false
     // A new sheet can only be presented after search has finished dismissing.
-    enum SearchDestination { case sidebar, todo(UUID) }
+    enum SearchDestination { case sidebar, todo(UUID), memory(UUID) }
+    @Published var searchMemoryID: UUID?
     var searchDestination: SearchDestination?
     func finishSearch() {
         defer { searchDestination = nil }
         guard !showSearch, !firstRunning, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
         switch searchDestination {
         case .sidebar: editSidebar = true
+        case .memory(let id):
+            guard let row = assistantLibrary?.records.first(where: { $0.id == id && !$0.isPrivate && !$0.isFrozen }) else {
+                flash(t("记忆已不可用", "Memory no longer available"))
+                return
+            }
+            taskDestination = nil
+            navigate(.topic(row.category))
+            searchMemoryID = id
         case .todo(let id):
             guard let latest = desk.todos.first(where: { $0.id == id }) else {
                 flash(t("待办已移除", "This to-do has been removed."))
@@ -674,6 +684,45 @@ struct PersonalDesk: Codable {
         account = current
         WorkDiscovery.shared.adopt(current, .codex)
     }
+    @discardableResult
+    func submitToWork() -> Bool {
+        let work = WorkSession.shared
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard chatInput.pendingTransfers == 0, !text.isEmpty || !chatInput.files.isEmpty else { return false }
+        if !workDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && workDraft != draft {
+            if chatInput.files.isEmpty { workApproval = draft }
+            else { chatInput.error = t("请先处理 Work 已有草稿。", "Resolve the Work draft first.") }
+            return false
+        }
+        guard work.pendingTransfers == 0, work.files.isEmpty, chatInput.files.count <= 32,
+              work.remoteServerID == nil, work.surface == .chat, work.job == nil, work.peerTurn == nil,
+              work.lines.first?.origin?.target == nil, !work.sending, work.inbox.isEmpty, !work.desktop.locked,
+              effectiveHomeAccess == .full || work.access == .restricted,
+              ChatCommand.parts(text) == nil else {
+            chatInput.error = t("请在 Work 确认目标、权限或命令，原输入已保留。", "Check the destination, access or command in Work. Input retained.")
+            return false
+        }
+        if work.agent == .dsh, !work.configurationLocked, work.options.model.isEmpty,
+           DSHRuntime.needsSelection(work.availableModels) {
+            chatInput.error = t("请先在 Work 选择模型。", "Choose a model in Work first.")
+            return false
+        }
+        work.memoryApp = self
+        if work.folder == nil { work.folder = projectRoot }
+        chatInput.transfer(to: work)
+        guard work.sendPrompt(text, english: english) else {
+            work.transfer(to: chatInput)
+            chatInput.error = work.error ?? t("Work 暂时无法发送。", "Work cannot send right now.")
+            return false
+        }
+        draft = ""
+        workDraft = ""
+        chatInput.error = nil
+        WorkTabs.shared.selected = nil
+        section = .work
+        return true
+    }
+
     func handoff(_ text: String) {
         if !workDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && workDraft != text {
             workApproval = text

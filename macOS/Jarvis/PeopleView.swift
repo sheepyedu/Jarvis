@@ -264,14 +264,22 @@ struct PeopleView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .task(id: app.searchMemoryID) {
+            guard app.memoryCategory == .people, let id = app.searchMemoryID,
+                  let row = store.records.first(where: { $0.id == id && $0.category == .people && !$0.isPrivate && !$0.isFrozen })
+            else { return }
+            group = row.circle
+            selected = id
+            app.searchMemoryID = nil
+        }
         .onChange(of: group) { _, _ in
             if !matchingPeople.contains(where: { $0.id == selected }) { selected = nil }
         }
         .onChange(of: selected == nil ? [] : store.records.map { $0.circle }) { _, _ in
             if let id = selected, !matchingPeople.contains(where: { $0.id == id }) { selected = nil }
         }
-        .onChange(of: query) { _, _ in selected = nil }
-        .onChange(of: preview) { _, _ in selected = nil }
+        .onChange(of: query) { _, value in if !value.isEmpty { selected = nil } }
+        .onChange(of: preview) { _, value in if value { selected = nil } }
         .animation(reduce ? nil : .smooth(duration: 0.25), value: graph)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
         .animation(reduce ? nil : .smooth(duration: 0.26), value: selected != nil)

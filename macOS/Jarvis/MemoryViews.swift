@@ -301,6 +301,15 @@ private struct MemoryPage: View {
                 libraryPage
             }
         }
+        .task(id: app.searchMemoryID) {
+            guard foreground, let id = app.searchMemoryID else { return }
+            preview = false
+            clearFilters()
+            guard category != .people else { return }
+            guard let row = store.records.first(where: { $0.id == id && !$0.isPrivate && !$0.isFrozen && $0.category == category }) else { return }
+            selected = row
+            app.searchMemoryID = nil
+        }
         .alert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: Binding(get: { store.error && foreground }, set: { if foreground { store.error = $0 } })) {
             Button(app.t("知道了", "OK")) {}
         } message: {

@@ -38,11 +38,44 @@ import SQLite3
             try await notifications(root)
             try manifest(root)
             try await tickets(root)
+            try flowHandoff(root)
             print("PASS Dreaming 2.0 offline regression suite")
         } catch {
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func flowHandoff(_ root: URL) throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("flow/desktop"))
+        let memory = MemoryStore(folder: root.appendingPathComponent("flow/memory"))
+        app.assistantLibrary = memory
+        let person = MemoryRecord(title: "Lookup", body: "Notes", category: .people)
+        memory.save(person)
+        app.draft = "draft"
+        app.searchDestination = .memory(person.id)
+        app.finishSearch()
+        try expect(app.searchMemoryID == person.id && app.memoryCategory == .people && app.draft == "draft", "memory search navigation")
+        app.section = .jarvis
+        var hidden = person
+        hidden.isPrivate = true
+        memory.save(hidden)
+        app.searchDestination = .memory(person.id)
+        app.finishSearch()
+        try expect(app.section == .jarvis && app.searchMemoryID == nil, "private memory not opened")
+        let work = WorkSession.shared
+        work.folder = root
+        app.workDraft = "other"
+        try expect(!app.submitToWork() && app.workApproval == "draft" && work.lines.isEmpty, "protect Work draft")
+        app.workDraft = ""
+        app.workApproval = nil
+        try expect(app.submitToWork() && app.section == .work && work.lines.count == 1, "direct Work submission")
+        try expect(app.draft.isEmpty && !app.submitToWork() && work.lines.count == 1, "consume once")
+        app.draft = "second"
+        try expect(app.submitToWork() && work.followUps.count == 1, "queue once while busy")
+        work.followUps = []
+        work.cancel()
+        print("PASS search routing, privacy, Work submission and queue")
     }
 
     static func deadlines(_ root: URL) throws {
@@ -295,10 +328,12 @@ import SQLite3
         try FileManager.default.moveItem(at: current.fileURL, to: moved)
         try await runtime.advance(to: clock, app: app, library: library)
         try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "unreadable copy not committed")
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .unreadable, "unreadable version")
         try FileManager.default.moveItem(at: moved, to: current.fileURL)
         clock = day.addingTimeInterval(14 * 3600)
         try await runtime.advance(to: clock, app: app, library: library)
         let saved = try DreamHistory.read(app.home)
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .done, "processed version")
         let cards = MemoryStore(folder: memory).records
         try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt && saved.lastScanEndPending == 0,
                    "missed material delivered once after long offline interval")

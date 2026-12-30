@@ -71,7 +71,7 @@ struct Conversation: View {
         app.chatAttachments(in: memory.records)
     }
     private var composerPrompt: String {
-        if routing { return app.t("描述一项工作，转交后可继续编辑…", "Describe a task to edit in Work…") }
+        if routing { return app.t("描述任务，发送后交给 Work 执行…", "Describe a task to run in Work…") }
         if busy && app.chatID == app.pending {
             return app.t("回车排队，纯文本可在支持时引导当前轮…","Return to queue. Steer with text when available…")
         }
@@ -424,7 +424,7 @@ struct Conversation: View {
         let appCount = lights.count
         return HStack(spacing: 9) {
             if routing {
-                Label(app.t("Work 草稿", "Work draft"), systemImage: "terminal")
+                Label(app.t("交给 Work", "Send to Work"), systemImage: "terminal")
                     .font(.callout).foregroundStyle(app.accent)
                 ToolGlyph("xmark.circle", app.t("回到问答", "Back to chat")) { routing = false }
             } else {
@@ -579,17 +579,7 @@ struct Conversation: View {
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
     }
     private func handoff() {
-        let destination = WorkSession.shared
-        let body = app.draft
-        if !input.files.isEmpty {
-            guard !destination.active, app.workDraft.isEmpty, destination.files.count + input.files.count <= 32 else {
-                input.error = app.t("Work 正在执行或已有草稿，请先处理。", "Resolve the Work draft or task first.")
-                return
-            }
-            input.transfer(to: destination)
-        }
-        WorkTabs.shared.selected = nil
-        app.handoff(body)
+        if app.submitToWork() { routing = false }
     }
     func submit() {
         if !routing, busy, app.pending == app.chatID,
@@ -818,6 +808,41 @@ private struct HomeTranscript: View {
     }
 }
 
+private struct FoldableMessage: View {
+    let item: Entry
+    let english: Bool
+    @Environment(\.findHighlight) private var match
+    @State private var expanded = false
+    @State private var clipped = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            TranscriptUserText(text: item.text)
+                .lineLimit(expanded || match == .message(item.id) ? nil : 5)
+                .fixedSize(horizontal: false, vertical: true)
+            if clipped && match != .message(item.id) {
+                Button(expanded ? (english ? "Collapse" : "收起") : (english ? "Expand" : "展开")) {
+                    expanded.toggle()
+                }.font(.callout).buttonStyle(.link)
+            }
+        }
+        .background {
+            GeometryReader { width in
+                Text(verbatim: item.text).lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                    .frame(width: width.size.width, alignment: .leading)
+                    .overlay {
+                        GeometryReader { five in
+                            Text(verbatim: item.text).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                                .frame(width: width.size.width, alignment: .leading)
+                                .onGeometryChange(for: Bool.self) { $0.size.height > five.size.height + 0.5 } action: { clipped = $0 }
+                        }
+                    }
+            }.hidden().accessibilityHidden(true)
+        }
+        .font(.system(size: 15))
+    }
+}
+
 struct ChatEntryView: View {
     let item: Entry
     var quote: ((String) -> Void)? = nil
@@ -845,7 +870,7 @@ struct ChatEntryView: View {
                     Label(labels.joined(separator: "  ·  "), systemImage: "paperclip").lineLimit(2).font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                TranscriptUserText(text:item.text).font(.system(size: 15))
+                FoldableMessage(item: item, english: app.english).id(item.id)
                     .padding(.vertical, 11).padding(.horizontal, 16)
                     .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
                     .frame(maxWidth: 580, alignment: .trailing)

@@ -13,6 +13,10 @@ extension DreamEntry {
     static let shared = DreamRuntime(engine: .shared)
     let engine: DreamingEngine
     @Published private(set) var history = DreamHistory()
+    @Published private(set) var processingMaterials = [String: Date]()
+    @Published private(set) var unreadableMaterials = [String: Date]()
+    @Published private(set) var failedMaterials = [String: Date]()
+    @Published private(set) var materialScanFailed = false
     @Published private(set) var running: String?
     @Published private(set) var liveStatus: DreamLiveStatus?
     private var usesDelta: Bool {
@@ -437,9 +441,14 @@ extension DreamEntry {
         // Keep imports out of general connector reads, first sync and report generation.
         let materials: [DreamEvidence]
         do {
-            materials = deltaScan ? try await MaterialDream.pending(in: app.materials.store, before: now, history: history) : []
+            if deltaScan {
+                let scan = try await MaterialDream.scan(in: app.materials.store, before: now, history: history)
+                materials = scan.rows
+                unreadableMaterials = scan.unreadable
+                materialScanFailed = false
+            } else { materials = [] }
         } catch is CancellationError { throw CancellationError() }
-        catch { materials = [] } // An unreadable index must not stall other sources.
+        catch { materialScanFailed = true; materials = [] } // An unreadable index must not stall other sources.
         try check(app, sources)
         let scanned = batch.rows + materials
         try await syncManifest(scanned, phase: "start")
@@ -579,9 +588,16 @@ extension DreamEntry {
             try Task.checkCancellation()
             try check(app, sources)
         }
-        var draft = try await pass.prepare()
-        try check(app, sources)
         let imports = page.filter { $0.source == MaterialDream.source }
+        processingMaterials = Dictionary(imports.map { ($0.ref, $0.date) }, uniquingKeysWith: { _, last in last })
+        defer { processingMaterials = [:] }
+        var draft: DreamPass.Draft
+        do { draft = try await pass.prepare() }
+        catch {
+            if !(error is CancellationError) { failedMaterials.merge(processingMaterials) { _, new in new } }
+            throw error
+        }
+        try check(app, sources)
         if !imports.isEmpty {
             // A replacement while the model was working invalidates this draft.
             let current = try await app.materials.store.dreamFiles()

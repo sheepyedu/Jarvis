@@ -11,21 +11,32 @@ enum MaterialDream {
     }
 
     static func pending(in store: MaterialStore, before end: Date, history: DreamHistory) async throws -> [DreamEvidence] {
+        try await scan(in: store, before: end, history: history).rows
+    }
+
+    static func supports(_ record: MaterialRecord) -> Bool {
+        ["txt", "md", "markdown", "csv", "tsv", "docx", "pdf"].contains(record.fileURL.pathExtension.lowercased())
+    }
+
+    static func scan(in store: MaterialStore, before end: Date, history: DreamHistory) async throws
+        -> (rows: [DreamEvidence], unreadable: [String: Date]) {
+        var unreadable = [String: Date]()
         let files = try await store.dreamFiles()
         var rows = [DreamEvidence]()
         for file in files where file.changedAt < end {
             try Task.checkCancellation()
             let ref = reference(file)
             guard history.seen[ref]?.at != file.changedAt, history.heldRefs?.contains(ref) != true,
-                  let row = await evidence(file, store: store) else { continue }
-            rows.append(row)
+                  supports(file.record) else { continue }
+            if let row = await evidence(file, store: store) { rows.append(row) }
+            else { unreadable[ref] = file.changedAt }
         }
-        return rows.sorted { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }
+        return (rows.sorted { $0.date == $1.date ? $0.ref < $1.ref : $0.date < $1.date }, unreadable)
     }
 
     static func evidence(_ file: MaterialStore.DreamFile, store: MaterialStore) async -> DreamEvidence? {
         let ext = file.record.fileURL.pathExtension.lowercased()
-        guard ["txt", "md", "markdown", "csv", "tsv", "docx", "pdf"].contains(ext),
+        guard supports(file.record),
               let data = try? await store.dreamData(file) else { return nil }
         return autoreleasepool {
             let body: String?

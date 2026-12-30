@@ -9,6 +9,7 @@ struct MaterialRecord: Identifiable, Hashable, Sendable {
     let updatedAt: Date
     let size: Int64
     let fileURL: URL
+    var dreamChangedAt: Date? = nil
 }
 
 enum MaterialOutcome: Sendable { case added, updated, skipped }
@@ -38,7 +39,7 @@ actor MaterialStore {
         func record(in root: URL) -> MaterialRecord {
             let url = root.appendingPathComponent(folder.uuidString, isDirectory: true)
                 .appendingPathComponent(Self.previewName(name), isDirectory: false)
-            return MaterialRecord(id: id, name: name, kind: kind, updatedAt: updatedAt, size: size, fileURL: url)
+            return MaterialRecord(id: id, name: name, kind: kind, updatedAt: updatedAt, size: size, fileURL: url, dreamChangedAt: dreamChangedAt)
         }
     }
 

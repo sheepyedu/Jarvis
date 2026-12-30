@@ -245,6 +245,7 @@ private struct MaterialOptionStyle: ButtonStyle {
 private struct MaterialCard: View {
     let record: MaterialRecord
     let en: Bool
+    let processing: MaterialProcessing
     @State private var thumbnail: CGImage?
     @State private var hovered = false
 
@@ -266,6 +267,7 @@ private struct MaterialCard: View {
                 Spacer(minLength: 0)
                 Text(record.fileURL.pathExtension.uppercased()).fontWeight(.medium)
             }.foregroundStyle(.secondary).lineLimit(1)
+            Text(processing.label(en)).font(.caption).foregroundStyle(.secondary)
             Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
                 .foregroundStyle(.secondary)
         }
@@ -283,7 +285,53 @@ private struct MaterialCard: View {
     }
 }
 
+enum MaterialProcessing {
+    case preview, waiting, first, paused, running, done, held, failed, unreadable
+    func label(_ en: Bool) -> String {
+        switch self {
+        case .preview: en ? "Preview only" : "仅预览"
+        case .waiting: en ? "Awaiting Dreaming" : "等待下次提炼"
+        case .first: en ? "Awaiting first Dream" : "等待首次 Dream"
+        case .paused: en ? "Dreaming paused" : "提炼已暂停"
+        case .running: en ? "Processing" : "记忆提炼中"
+        case .done: en ? "Processed" : "已处理"
+        case .held: en ? "On hold" : "暂缓处理"
+        case .failed: en ? "Processing failed" : "提炼失败"
+        case .unreadable: en ? "No readable text" : "无法读取正文"
+        }
+    }
+
+    @MainActor static func status(_ record: MaterialRecord, runtime: DreamRuntime) -> Self {
+        guard let date = record.dreamChangedAt, MaterialDream.supports(record) else { return .preview }
+        let ref = DreamInputs.reference(MaterialDream.source, record.id.uuidString)
+        if runtime.history.seen[ref]?.at == date { return .done }
+        if runtime.history.heldRefs?.contains(ref) == true { return .held }
+        if runtime.processingMaterials[ref] == date { return .running }
+        if runtime.unreadableMaterials[ref] == date { return .unreadable }
+        if runtime.failedMaterials[ref] == date || runtime.materialScanFailed { return .failed }
+        if runtime.paused { return .paused }
+        return runtime.history.initialStart == nil ? .first : .waiting
+    }
+}
+
 struct MaterialsView: View {
+    @ObservedObject private var runtime = DreamRuntime.shared
+    private func status(_ record: MaterialRecord) -> MaterialProcessing {
+        MaterialProcessing.status(record, runtime: runtime)
+    }
+    @ViewBuilder private var memoryProgress: some View {
+        let states = library.records.filter { library.lastImport.isEmpty || library.lastImport.contains($0.id) }
+            .map(status).filter { $0 != .preview }
+        let done = states.filter { $0 == .done }.count
+        if !states.isEmpty {
+            HStack {
+                Text(en ? "Memory · \(done)/\(states.count) processed" : "记忆提炼 · 已处理 \(done)/\(states.count)")
+                ProgressView(value: Double(done), total: Double(states.count)).frame(maxWidth: 220)
+                if states.contains(.running) { ProgressView().controlSize(.small) }
+            }.font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject var library: MaterialLibrary
     @State private var importing: FeishuMaterialSession?
@@ -352,6 +400,7 @@ struct MaterialsView: View {
                     }.buttonStyle(.plain)
                 }.font(.callout)
             }
+            memoryProgress
             if library.records.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "folder.badge.plus").font(.system(size: 42, weight: .light))
@@ -372,7 +421,7 @@ struct MaterialsView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 186), spacing: 14)], spacing: 14) {
                             ForEach(rows) { record in
                                 Button { preview = record } label: {
-                                    MaterialCard(record: record, en: en).id(record.fileURL)
+                                    MaterialCard(record: record, en: en, processing: status(record)).id(record.fileURL)
                                 }.help(record.name)
                             }
                         }
@@ -436,7 +485,10 @@ struct MaterialsView: View {
                     Image(systemName: style.icon)
                         .font(.system(size: 17)).frame(width: 32, height: 36)
                         .foregroundStyle(style.color).background(style.color.opacity(0.09), in: .rect(cornerRadius: 8))
-                    Text(verbatim: record.name).fontWeight(.medium).truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: record.name).fontWeight(.medium).truncationMode(.middle)
+                        Text(status(record).label(en)).font(.caption).foregroundStyle(.secondary)
+                    }
                 } else { Text(app.t("名称", "Name")) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Group {

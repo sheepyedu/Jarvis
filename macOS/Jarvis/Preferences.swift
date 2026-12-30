@@ -355,8 +355,8 @@ struct QuickSearch: View {
                             app.searchDestination = .todo(item.id)
                         }
                     }
-                    ForEach(memory.records.filter { !$0.isPrivate && match($0.searchText(app.english)) }) { r in
-                        result(r.category.icon, r.title, app.t("提问", "Ask")) { app.ask("", memoryID: r.id) }
+                    ForEach(memory.records.filter { !$0.isPrivate && !$0.isFrozen && match($0.searchText(app.english)) }) { r in
+                        result(r.category.icon, r.title, r.category.name(app.english)) { app.searchDestination = .memory(r.id) }
                     }
                     if !query.isEmpty {
                         result("sparkles", app.t("问 Jarvis · ", "Ask Jarvis · ") + query, "Jarvis") { app.ask(query) }

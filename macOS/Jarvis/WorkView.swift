@@ -821,6 +821,17 @@ final class WorkSession: ObservableObject {
         }
     }
 
+    // Both composers submit synchronously. Only an accepted turn owns the files.
+    func sendPrompt(_ text: String, english: Bool) -> Bool {
+        let prompt = text.isEmpty ? (english ? "Please inspect these attachments." : "请查看所选附件。") : text
+        if active || !followUps.isEmpty {
+            if enqueue(prompt, english: english) { return true }
+            error = english ? "Message too long or queue full. Draft retained." : "消息过长或队列已满，草稿已保留。"
+            return false
+        }
+        return submit(prompt, english: english, attachments: files)
+    }
+
     @discardableResult
     func submit(
         _ text: String, english: Bool, attachments: [URL] = [], goal: GoalRequest? = nil, inbound: WorkMemoryScope? = nil, attempt: (run:String,id:String,task:String,sender:String)? = nil, completion: ((Result<UUID, Error>) -> Void)? = nil
@@ -2053,16 +2064,7 @@ struct WorkStage: View {
                 || (work.agent == .claude && ["init","review","goal"].contains(command.0))
             if !native {text = ChatCommand.task(command.0, argument: command.1, english: app.english) ?? text}
         }
-        let prompt = text.isEmpty ? t("请查看所选附件。", "Please inspect these attachments.") : text
-        if work.active || !work.followUps.isEmpty {
-            if work.enqueue(prompt, english: app.english) {
-                draft.wrappedValue = ""
-            } else {
-                work.error = t("消息过长或队列已满，草稿已保留。", "Message too long or queue full. Draft retained.")
-            }
-        } else if work.submit(prompt, english: app.english, attachments: work.files) {
-            draft.wrappedValue = ""
-        }
+        if work.sendPrompt(text, english: app.english) { draft.wrappedValue = "" }
         focus = true
     }
 
