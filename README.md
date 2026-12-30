@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 
 ## New in 1.07
 
-Open **Memory → Materials → Deep reading** on Mac. Add local or Feishu copies to a project, then confirm a run through the desktop Codex session. Search the original text and follow citations locally. Removing a copy withdraws affected notes. Repair needs a fresh confirmation. [Guide](docs/PROJECT_RESEARCH.md) · [Integration results](docs/PLAN_A.md)
+Open **Memory → Materials → Deep reading** on Mac. Add local or Feishu copies to a project, then confirm a run through the desktop Codex session. Search the original text and follow citations locally. Removing a copy withdraws affected notes. Repair needs a fresh confirmation. [Guide](docs/PROJECT_RESEARCH.md) · [Integration results](docs/PLAN_A.md) · [1.07 Plan A pre-release notes](macOS/RELEASE-1.07-A.md)
 
 The downloads below are previous releases.
 

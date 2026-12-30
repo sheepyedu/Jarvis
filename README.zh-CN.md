@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 ## 1.07 新功能
 
-在 Mac 打开「记忆 → 资料 → 资料精读」。从本机或飞书导入，选定项目并确认后，DreamLite 才会通过桌面 Codex 通路精读。可在项目内查原文、查看引文位置。撤下资料会清除关联笔记，重整需要再次确认。[使用说明](docs/PROJECT_RESEARCH.md) · [合并与实测](docs/PLAN_A.md)
+在 Mac 打开「记忆 → 资料 → 资料精读」。从本机或飞书导入，选定项目并确认后，DreamLite 才会通过桌面 Codex 通路精读。可在项目内查原文、查看引文位置。撤下资料会清除关联笔记，重整需要再次确认。[使用说明](docs/PROJECT_RESEARCH.md) · [合并与实测](docs/PLAN_A.md) · [1.07 方案 A 预发布说明](macOS/RELEASE-1.07-A.md)
 
 下表仍为此前已发布的版本。
 
