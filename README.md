@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 
 <p align="center">
   <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.06"><strong>Download 1.06 ↗</strong></a>　·　
-  <a href="#new-in-106">New in 1.06</a>　·　
+  <a href="#new-in-107">New in 1.07</a>　·　
   <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
   <a href="#native-audio--video">Native Audio</a>　·　
@@ -40,9 +40,11 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos &amp; inline background Agents** | Orders what matters today, tracks completion proposals, and delegates multi-step research or verification to background agents directly inside Home chat. |
 | **Daily &amp; weekly briefings** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
-## New in 1.06
+## New in 1.07
 
-Open **Memory → Project research** on Mac to review 11 file formats with DreamLite, inspect supporting evidence and opt into read-only MCP sharing. Use your Codex sign-in or choose Ark directly with optional thinking. The Ark route works without Codex CLI. [Research guide](docs/PROJECT_RESEARCH.md) · [Benchmarks](benchmarks/bitter_race/ROUND_03_REPORT.md). Companion downloads remain at 1.03.
+Open **Memory → Materials → Deep reading** on Mac. Add local or Feishu copies to a project, then confirm a run through the desktop Codex session. Search the original text and follow citations locally. Removing a copy withdraws affected notes. Repair needs a fresh confirmation. [Guide](docs/PROJECT_RESEARCH.md) · [Integration results](docs/PLAN_A.md)
+
+The downloads below are previous releases.
 
 Use chat, tasks, briefings and memory on iPhone through your own relay. Jarvis Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.
 

@@ -4,7 +4,6 @@ import io
 import re
 import zipfile
 from email.message import EmailMessage
-from uuid import uuid4
 
 import pytest
 from jarvis_connectors.dreamhost.sources import extract
@@ -89,9 +88,7 @@ def test_record_integrity_and_unicode_offsets(tmp_path, suffix):
     assert m.text == (
         source.replace("\\u8bfb", "读") if suffix.startswith("json") else source
     )
-    for _, chunks in m.library(str(uuid4()), 1):
-        for chunk in chunks:
-            chunk.verify_original(m.text)
+    assert m.locate(0, len(m.text))
     if suffix.startswith("json"):
         path.write_text(source + '\n{"x":')
         assert "[RAW_JSON]" in extract(path).text and extract(path).text.endswith(

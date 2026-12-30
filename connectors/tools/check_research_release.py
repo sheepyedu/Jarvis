@@ -1,21 +1,19 @@
-"""Exercise the installed launcher with disposable synthetic files. Live calls require --live."""
+"""Verify the installed Python/Swift bridge against synthetic local copies."""
 
-import argparse
-import asyncio
 import base64
+import hashlib
 import io
 import json
 import os
 import plistlib
 import secrets
 import subprocess
+import sys
 import tempfile
 import zipfile
 from email.message import EmailMessage
 from pathlib import Path
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
 from openpyxl import Workbook
 from pypdf import PdfWriter
 
@@ -53,6 +51,24 @@ def fixtures(root, marker):
             data = raw.read(name).replace(b"</f><v />", b"</f><v></v>")
             data = data.replace(b"</f><v></v>", b"</f><v>384</v>")
             out.writestr(name, data)
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    report = PdfWriter()
+    page = report.add_blank_page(width=300, height=100)
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F"): font})}
+    )
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F 12 Tf 20 40 Td (Delivery 384) Tj ET")
+    page[NameObject("/Contents")] = stream
+    report.write(root / "delivery.pdf")
     writer = PdfWriter()
     writer.add_blank_page(width=120, height=120)
     writer.write(root / "blank.pdf")
@@ -63,209 +79,43 @@ def fixtures(root, marker):
     )
 
 
-async def check(app, tmp, live):
-    launcher = app / "Contents/MacOS/Jarvis"
+def check(app):
+    app = app.resolve()
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == (
-        "1.06",
-        "75",
+        "1.07",
+        "76",
     )
-    await asyncio.to_thread(
-        subprocess.run, ["codesign", "--verify", "--strict", "--deep", app], check=True
+    subprocess.run(["codesign", "--verify", "--strict", "--deep", app], check=True)
+    retired = subprocess.run(
+        [app / "Contents/MacOS/Jarvis", "--connector", "dreaming", "serve-mcp"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=30,
     )
-    root, sources = tmp / "Projects", tmp / "Samples"
-    sources.mkdir()
-    marker = secrets.token_hex(18)
-    fixtures(sources, marker)
-    base = [str(launcher), "--connector", "dreaming", "--root", str(root)]
-    env = dict(os.environ, PATH="/usr/bin:/bin:/usr/sbin:/sbin")
-    for k in ("PYTHONHOME", "PYTHONPATH", "ARK_API_KEY", "ARK_BASE_URL", "ARK_MODEL"):
-        env.pop(k, None)
+    assert retired.returncode == 64 and not retired.stdout
+    mac = Path(__file__).resolve().parents[2] / "macOS"
+    with tempfile.TemporaryDirectory(prefix="Reading-") as temp:
+        root = Path(temp)
+        samples = root / "Samples"
+        samples.mkdir()
+        fixtures(samples, secrets.token_hex(12))
+        sys.path.insert(0, str(mac.parent / "connectors"))
+        from jarvis_connectors.dreamhost.sources import extract
 
-    def run(*args, denied=False):
-        child = env.copy()
-        if args[0] == "study" and "ark" in args:
-            child["ARK_API_KEY"] = os.environ["ARK_API_KEY"]
-        result = subprocess.run(
-            [*base, *map(str, args)],
-            cwd=tmp,
-            env=child,
-            check=False,
-            capture_output=True,
-            timeout=1300,
+        hashes = {
+            p.name: hashlib.sha256(extract(p).text.encode()).hexdigest()
+            for p in samples.iterdir()
+            if p.name not in ("blank.pdf", "pixel.png")
+        }
+        assert len(hashes) == 10
+        (root / "canonical.json").write_text(json.dumps(hashes))
+        subprocess.run(
+            ["bash", mac / "Tools/check-reading.sh", app, root],
+            check=True,
+            env=dict(os.environ, HOME=temp, TMPDIR=temp + "/", CFFIXED_USER_HOME=temp),
         )
-        obj = json.loads(result.stdout) if result.stdout else {}
-        if denied:
-            assert result.returncode and obj.get("error")
-        elif result.returncode:
-            raise RuntimeError((args[0], obj.get("error"), result.returncode))
-        return obj
-
-    assert run("selftest")["offline"]
-    key = run("create", "Synthetic release validation")["id"]
-    assert len(run("import", key, *sorted(sources.iterdir()))["ids"]) == 11
-    initial = run("show", key)
-    assert initial["sharing"] == "private"
-    files = {Path(s["title"]).suffix: s for s in initial["sources"]}
-    previews = {
-        ext: run("preview", key, s["id"], initial["epoch"], 0)["text"]
-        for ext, s in files.items()
-    }
-    for ext in (".pdf", ".png"):
-        assert (
-            files[ext]["missing"] == [1] and "[UNPARSED_VISUAL_PAGES]" in previews[ext]
-        )
-    assert "[DEL]270件[/DEL][INS]384件[/INS]" in previews[".docx"]
-    assert all(
-        t in previews[".xlsx"] for t in ("[initial]", "[current]", "=B1+0 [cache=384]")
-    )
-    assert "discarded" not in previews[".html"] and "Delivery" in previews[".eml"]
-    assert marker in previews[".txt"]
-    print(
-        "PASS offline selftest and eleven formats, previews, revisions, cached formulas and visual gaps",
-        flush=True,
-    )
-    if not live:
-        return
-    route = []
-    if live == "codex":
-        login = run("ready")
-        assert login["ready"]
-        route += ["--account", login["pin"]]
-    else:
-        route += ["ark"]
-        if live == "ark-off":
-            route += ["--no-thinking"]
-    result = run(
-        "study",
-        key,
-        *route,
-        "--expected",
-        initial["generation"],
-        0,
-        "--focus",
-        *(s["segments"][0]["id"] for s in initial["sources"]),
-    )
-    assert result["head"] and result["status"] == "published" and result["calls"] > 0
-    data = run("show", key)
-    assert (
-        data["entries"]
-        and data["head"] == result["head"]
-        and data["sharing"] == "private"
-    )
-    assert data["provider"] == ("codex" if live == "codex" else "ark")
-    if live != "codex":
-        assert data["effort"] == ("high" if live == "ark" else "disabled")
-    row = data["entries"][0]
-    receipt = row["evidence"][0]
-    assert run("evidence", key, receipt["id"], data["epoch"])["text"]
-    assert run("query", key, "红松")["items"]
-    print(
-        "PASS",
-        live,
-        data["model"],
-        data["effort"],
-        "calls",
-        result["calls"],
-        "charged",
-        result["charged"],
-        "entries",
-        len(data["entries"]),
-        "show/evidence/query",
-        flush=True,
-    )
-
-    def share(mode):
-        current = run("show", key)
-        return run(
-            "share",
-            key,
-            mode,
-            "--expected",
-            current["generation"],
-            current["head"],
-            current["epoch"],
-        )
-
-    params = StdioServerParameters(
-        command=base[0], args=[*base[1:], "serve-mcp", key], env=env, cwd=tmp
-    )
-    for change in ("private", "revoke"):
-        assert share("release")["shared"] == 11
-        async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
-            await session.initialize()
-            tools = (await session.list_tools()).tools
-            assert len(tools) == 7 and all(t.annotations.readOnlyHint for t in tools)
-
-            async def call(name, **kw):
-                x = await session.call_tool(name, kw)
-                assert not x.isError
-                return x.structuredContent or json.loads(x.content[0].text)
-
-            items = (await call("context"))["items"]
-            excerpt = (await call("pull", ids=[items[0]["id"]], terms=[]))["items"][0]
-            assert excerpt["source"] in {s["id"] for s in data["sources"]}
-            assert excerpt["location"] and excerpt["revision"] == 1
-            assert excerpt["untrusted"]
-            assert (await call("build_context", query="红松", budget=8000))["items"]
-            assert (await call("list_knowledge"))["items"]
-            assert (
-                await call(
-                    "read_knowledge", layer="L3", key=row["id"], version=row["version"]
-                )
-            )["evidence"]
-            raw = (await call("search_raw", query=marker))["items"][0]["evidence"][0]
-            assert marker in (await call("read_evidence", handle=raw))["text"]
-            if change == "private":
-                share("private")
-            else:
-                run("revoke", key, files[".txt"]["id"], 1)
-            for name, args in [
-                ("read_evidence", {"handle": raw}),
-                ("context", {}),
-                ("pull", {"terms": [marker], "ids": []}),
-            ]:
-                assert (await session.call_tool(name, args)).isError
-        assert run("show", key)["sharing"] == "private"
-        denied = await asyncio.to_thread(
-            subprocess.run,
-            [*base, "serve-mcp", key],
-            cwd=tmp,
-            env=env,
-            input=b"",
-            check=False,
-            capture_output=True,
-            timeout=20,
-        )
-        assert denied.returncode and b"PermissionError" in denied.stderr
-    run("preview", key, files[".txt"]["id"], data["epoch"], 0, denied=True)
-    assert marker not in str(run("show", key))
-    assert len(run("show", key)["sources"]) == 10
-    for f in root.rglob("*"):
-        if f.is_file():
-            content = f.read_bytes()
-            assert all(
-                marker.encode(enc) not in content
-                for enc in ("utf8", "utf-16le", "utf-16be")
-            )
-            if os.getenv("ARK_API_KEY"):
-                assert os.environ["ARK_API_KEY"].encode() not in content
-    print(
-        "PASS seven read-only stdio tools, live unshare, source revoke, stale grants and byte scan",
-        flush=True,
-    )
 
 
 if __name__ == "__main__":
-    if not __debug__:
-        raise RuntimeError("Run without -O")
-    parser = argparse.ArgumentParser()
-    parser.add_argument("app", type=Path)
-    parser.add_argument(
-        "--live",
-        choices=["codex", "ark", "ark-off"],
-        help="Opt in to sending generated fixtures to the chosen service",
-    )
-    args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="Jarvis release ") as scratch:
-        asyncio.run(check(args.app.resolve(), Path(scratch), args.live))
+    check(Path(sys.argv[1]))

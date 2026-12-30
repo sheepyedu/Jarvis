@@ -307,7 +307,7 @@ async def write(track, path, docs, budget):
         available = max(0, int(meter.left * 0.53) - batch_count * 1300)
         quotas = allocate({x: min(lengths[x[0]], 16000) for x in selected}, available)
         follow = []
-        repaired = set()
+        repaired = defaultdict(list)
         visited = set()
 
         def make(points, shares):
@@ -360,7 +360,13 @@ async def write(track, path, docs, budget):
                 )
                 if result["notes"]:
                     view.commit_batch(f"batch/{stamp[2]}/{index}", result["notes"])
-                    repaired.update(view.exposed)
+                    # Only successful evidence waves count toward repair.
+                    # A preview or an uncited sibling is not a repair receipt.
+                    for row in result["notes"]:
+                        for receipt in row["sources"]:
+                            for n, a, b in view.receipts[receipt]:
+                                if n in pending:
+                                    repaired[n].append((a, b))
                     stats["nonempty"] += 1
                     stats.setdefault("first_s", time.monotonic() - start)
                 else:
@@ -402,11 +408,17 @@ async def write(track, path, docs, budget):
                         for j in range(0, len(todo), 8)
                     )
                 )
+        stats["repairs"] = {n: spans for n, spans in repaired.items()}
         if repaired:
             with store.transaction(stamp) as db:
-                db.executemany(
-                    "DELETE FROM repair WHERE source=?", [(n,) for n in repaired]
-                )
+                for n, spans in repaired.items():
+                    end = 0
+                    for a, b in sorted(spans):
+                        if a > end:
+                            break
+                        end = max(end, b)
+                    if end == lengths[n]:
+                        db.execute("DELETE FROM repair WHERE source=?", (n,))
         if previous and stats["nonempty"]:
             before = {m["id"] for m in previous}
             fresh = [

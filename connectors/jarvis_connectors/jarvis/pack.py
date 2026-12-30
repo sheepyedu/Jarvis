@@ -38,13 +38,7 @@ RUNTIME = [
     "charset-normalizer",
     "urllib3",
     "soupsieve",
-    # Locked research engine (wheel, including prompt resources) and MCP transport.
-    "memorax-dreaming", "numpy", "mcp", "pypdf", "httpx", "httpx-sse", "socksio",
-    "aiohappyeyeballs", "aiohttp", "aiosignal", "annotated-types", "anyio", "attrs",
-    "click", "frozenlist", "h11", "httpcore", "jsonschema", "jsonschema-specifications",
-    "multidict", "propcache", "pydantic", "pydantic-core", "pydantic-settings",
-    "pyjwt", "python-dotenv", "python-multipart", "referencing", "rpds-py",
-    "sse-starlette", "starlette", "typing-inspection", "uvicorn", "yarl",
+    "memorax-dreaming", "numpy", "pypdf",
 ]
 
 
@@ -120,15 +114,15 @@ def copy_runtime(resources):
                         r'\1__import__("sys").executable', path.read_text(),
                     ))
     # A local non-editable wheel can be cached across source edits. Fail closed.
-    for package in ("dreaming", "dreamlite"):
-        engine = HERE.parents[2] / "memorax-dreaming/src" / package
-        if not (engine / "__init__.py").is_file():
-            raise RuntimeError("Missing research engine sources")
-        for source in engine.rglob("*"):
-            if source.suffix in (".py", ".md"):
-                installed = dest / package / source.relative_to(engine)
-                if not installed.is_file() or installed.read_bytes() != source.read_bytes():
-                    raise RuntimeError("Refresh engine with uv sync --reinstall-package memorax-dreaming")
+    package = "dreamlite"
+    engine = HERE.parents[2] / "memorax-dreaming/src" / package
+    if not (engine / "__init__.py").is_file():
+        raise RuntimeError("Missing research engine sources")
+    for source in engine.rglob("*"):
+        if source.suffix in (".py", ".md"):
+            installed = dest / package / source.relative_to(engine)
+            if not installed.is_file() or installed.read_bytes() != source.read_bytes():
+                raise RuntimeError("Refresh engine with uv sync --reinstall-package memorax-dreaming")
     for file in resources.rglob("*"):
         # Some upstream macOS wheels include cibuildwheel paths in Mach-O
         # debug symbols. Remove those symbols before signing, retain the audit.

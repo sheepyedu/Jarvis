@@ -192,8 +192,8 @@ struct FeishuMaterialImport: View {
                 }.sheetInset(12).disabled(busy)
             }
             if preview != nil {
-                SheetNote(t("启用 Dreaming 后，当前模型会将导入的正文或节选整理为记忆。",
-                            "When Dreaming is enabled, the current model processes imported text or excerpts for memory."))
+                SheetNote(t("仅保存本机副本。覆盖旧版会撤下关联精读，确认精读后才会发给模型。",
+                            "Copies stay local. Replacing a file withdraws related notes. Only a confirmed reading sends text to the model."))
             }
             Divider()
             HStack {

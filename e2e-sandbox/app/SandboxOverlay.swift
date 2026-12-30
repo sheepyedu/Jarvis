@@ -318,7 +318,9 @@ struct VirtualNotice: Identifiable {
         guard app.chatID == nil || app.pending != app.chatID, !app.voice.finishingInChat else {
             throw ControlError("Chat busy", 409)
         }
-        app.navigate(.page(.jarvis))
+        // The Home sidebar action creates a fresh chat. Restoring microphone
+        // access must resume the selected thread, just like the real control.
+        app.section = .jarvis
         app.mode = .chat
         do { try app.voice.openFixture(app: app, memory: memories, engine: engine) }
         catch { app.voice.cancel(); throw error }
@@ -435,6 +437,17 @@ struct VirtualNotice: Identifiable {
         result["voiceTurnId"] = app.voice.sandboxTurnID as Any? ?? NSNull()
         result["voiceReplyReady"] = app.voice.sandboxReplyReady
         result["hasSheet"] = window?.attachedSheet != nil
+        // A locked login session can report AX trust but hide every window
+        // from other processes. Expose the actual AppKit window in that case.
+        if let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+           session["CGSSessionScreenIsLocked"] as? Bool == true, let window {
+            result["lockedWindow"] = [
+                "pid": ProcessInfo.processInfo.processIdentifier,
+                "registered": NSApp.windows.contains(window),
+                "role": window.accessibilityRole()?.rawValue ?? "",
+                "title": window.accessibilityTitle() ?? window.title
+            ] as JSONObject
+        }
         result["firstPanel"] = app.firstPanel?.rawValue as Any? ?? NSNull()
         let filter = ConnectorFilterManager.shared
         result["filterPort"] = filter.sandboxListeningPort as Any? ?? NSNull()

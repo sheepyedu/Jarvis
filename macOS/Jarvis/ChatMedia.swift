@@ -185,7 +185,7 @@ actor ThumbnailJobs {
     }()
     private var active=0
     private var waiting=[CheckedContinuation<Void,Never>]()
-    func load(_ file:TranscriptFile,in root:URL) async ->CGImage? {
+    func load(_ file:TranscriptFile,in root:URL, cache:Bool = true) async ->CGImage? {
         if active>=2 {
             await withCheckedContinuation {waiting.append($0)}
         } else {active+=1}
@@ -195,12 +195,12 @@ actor ThumbnailJobs {
         guard !Task.isCancelled,let url=file.regular(in:root) else{return nil}
         let details=try? url.resourceValues(forKeys:[.contentModificationDateKey,.fileSizeKey])
         let key="\(url.path)|\(details?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(details?.fileSize ?? 0)" as NSString
-        if let image=thumbnails.object(forKey:key) {return image}
+        if cache,let image=thumbnails.object(forKey:key) {return image}
         let image:CGImage?
         if file.video {image=await ChatThumbnail.poster(url)}
         else if file.image {image=await Task.detached(priority:.utility) {ChatThumbnail.image(url)}.value}
         else {return nil}
-        if let image,!Task.isCancelled {thumbnails.setObject(image,forKey:key,cost:image.bytesPerRow*image.height)}
+        if cache,let image,!Task.isCancelled {thumbnails.setObject(image,forKey:key,cost:image.bytesPerRow*image.height)}
         return image
     }
 }

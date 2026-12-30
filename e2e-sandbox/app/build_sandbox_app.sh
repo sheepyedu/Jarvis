@@ -30,8 +30,11 @@ DEVELOPER_DIR=$(bash macOS/Tools/developer-dir.sh)
 export DEVELOPER_DIR
 SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
 export SDKROOT
-zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
-[[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
+zstd="${ZSTD_LIBRARY:-${JARVIS_ZSTD_LIBRARY:-}}"
+if [[ -z "$zstd" ]]; then
+    zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
+    [[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
+fi
 [[ -f "$zstd" ]] || { echo 'Install static zstd with brew install zstd.' >&2; exit 1; }
 connector=macOS/.build/Connector
 if [[ ! -x "$connector/python/bin/python3.12" || ! -f "$connector/run.py" ]]; then

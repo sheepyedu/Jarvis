@@ -426,15 +426,7 @@ enum DreamDeltaReader {
         let body = string(s, 11)
         guard offset <= body.count else { throw invalid }
         let source = string(s, 4)
-        // Material excerpts already contain a bounded head and tail plus an omission marker.
-        let pageSize: Int
-        if let maxChars {
-            pageSize = maxChars
-        } else if source == MaterialDream.source {
-            pageSize = max(1, body.count)
-        } else {
-            pageSize = DreamV4Index.defaultEvidenceWindowChars
-        }
+        let pageSize = maxChars ?? DreamV4Index.defaultEvidenceWindowChars
         let slice = DreamV4Index.readWindow(
             text: body,
             offset: offset,
@@ -545,26 +537,24 @@ enum DreamDeltaReader {
             else { throw invalid }
             var items = [Object](), missing = [String]()
             // Apply max-min fair budget allocation for multi-ID batches exceeding 32K chars
-            // (never shrinking single-ID reads or MaterialDream.source excerpts).
+            // Single-ID reads retain the requested window.
             var fairCaps = [String: Int]()
             if !context && args["ids"] != nil && ids.count > 1 {
-                var nonMatIDs = [String]()
-                var nonMatDesired = [Int]()
+                var batchIDs = [String]()
+                var desiredSizes = [Int]()
                 for id in ids where valid(id) {
                     let (condition, value) = reference(id)
-                    try run("SELECT source, body FROM event WHERE \(condition)", [value]) { s in
-                        let src = string(s, 0)
-                        guard src != MaterialDream.source else { return }
-                        let bodyLen = string(s, 1).count
+                    try run("SELECT body FROM event WHERE \(condition)", [value]) { s in
+                        let bodyLen = string(s, 0).count
                         let desired = min(bodyLen, maxChars ?? DreamV4Index.defaultEvidenceWindowChars)
-                        nonMatIDs.append(id)
-                        nonMatDesired.append(desired)
+                        batchIDs.append(id)
+                        desiredSizes.append(desired)
                     }
                 }
                 let batchCap = 32_000
-                if nonMatDesired.reduce(0, +) > batchCap {
-                    let allocated = DreamV4Index.fairBudgetAllocate(lengths: nonMatDesired, totalCap: batchCap)
-                    for (id, cap) in zip(nonMatIDs, allocated) {
+                if desiredSizes.reduce(0, +) > batchCap {
+                    let allocated = DreamV4Index.fairBudgetAllocate(lengths: desiredSizes, totalCap: batchCap)
+                    for (id, cap) in zip(batchIDs, allocated) {
                         fairCaps[id] = max(400, cap)
                     }
                 }

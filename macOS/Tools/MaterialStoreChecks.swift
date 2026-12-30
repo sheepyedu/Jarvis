@@ -37,11 +37,11 @@ import Foundation
         var legacy = try JSONSerialization.jsonObject(with: Data(contentsOf: index)) as! [String: [String: Any]]
         legacy[legacy.keys.first!]!.removeValue(forKey: "dreamChangedAt")
         try JSONSerialization.data(withJSONObject: legacy).write(to: index)
-        check(try await other.dreamFiles().isEmpty)
+        check(try await other.list().first?.dreamChangedAt == nil)
         check(try await store.upload(a).outcome == .skipped)
         try fm.removeItem(at: first.record.fileURL)
         let legacyRepair = try await store.upload(a)
-        check(try await store.dreamFiles().isEmpty)
+        check(try await store.list().first?.dreamChangedAt == nil)
         print("PASS no Dreaming backfill on upgrade, identical upload or copy repair")
         let separate = try await store.upload(b)
         check(separate.outcome == .added && separate.record.id != first.record.id)
@@ -63,9 +63,7 @@ import Foundation
         check(restored.outcome == .updated && restored.record.id == first.record.id)
         check(try Data(contentsOf: restored.record.fileURL) == bytes)
 
-        let file = try await other.dreamFiles().first { $0.record.id == first.record.id }!
-        check(file.changedAt == changed.record.updatedAt && file.record == restored.record)
-        check(try await other.dreamData(file) == bytes)
+        check(restored.record.dreamChangedAt == changed.record.updatedAt)
         let hidden = tmp.appendingPathComponent(".env.txt")
         try Data().write(to: hidden)
         let empty = try await store.upload(hidden)
@@ -110,7 +108,7 @@ import Foundation
         check(try await other.list().contains(next.record))
         try fm.removeItem(at: next.record.fileURL)
         check(try await feishu("repair", revision: "r2").outcome == .updated)
-        check(try await store.dreamFiles().first { $0.record.id == next.record.id }?.changedAt == next.record.updatedAt)
+        check(try await store.list().first { $0.id == next.record.id }?.dreamChangedAt == next.record.updatedAt)
         check(try await feishu("another", account: "another").outcome == .added)
         check(try await feishu("notes", kind: "meeting", format: "md").outcome == .added)
         let metadata = try String(contentsOf: index, encoding: .utf8)
@@ -146,6 +144,22 @@ import Foundation
         } else {
             print("SKIP filesystem does not support setting the immutable flag")
         }
+        await mustFail { try await store.withdraw(changed.record) }
+        check(try await store.list().contains(restored.record))
+        let before = try Data(contentsOf: index)
+        try fm.removeItem(at: index)
+        await mustFail { _ = try await store.list() }
+        check(fm.fileExists(atPath: restored.record.fileURL.path))
+        try before.write(to: index)
+        try await store.withdraw(restored.record)
+        try await other.withdraw(restored.record)
+        check(!fm.fileExists(atPath: restored.record.fileURL.path))
+        let orphan = root.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: orphan, withIntermediateDirectories: false)
+        try bytes.write(to: orphan.appendingPathComponent("orphan"))
+        check(try await other.list().count == records.count - 1)
+        check(!fm.fileExists(atPath: orphan.path))
+        print("PASS missing index, stale deletion, idempotent withdrawal and interrupted copy cleanup")
         try Data("malformed".utf8).write(to: index)
         await mustFail { _ = try await store.upload(fresh) }
         check(try String(contentsOf: index, encoding: .utf8) == "malformed")

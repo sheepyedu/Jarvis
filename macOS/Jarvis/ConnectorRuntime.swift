@@ -50,7 +50,9 @@ struct ConnectorRuntime: Sendable {
         if SandboxRuntime.enabled { exit(78) }
         #endif
         let args = Array(flags.dropFirst())
-        guard !args.isEmpty else { exit(64) }
+        // Deep reading is private to the desktop pipe. It is never a
+        // connector command, a scheduled refresh or an external server.
+        guard !args.isEmpty, args.first != "dreaming" else { exit(64) }
         let resources = Self.resources
         // A one-minute launchd tick should not import the Python runtime when nothing is due.
         if args.first == "timed", args.count>1,
@@ -85,23 +87,6 @@ struct ConnectorRuntime: Sendable {
             "TMPDIR": NSTemporaryDirectory(),
         ]
         if isatty(STDIN_FILENO) == 1 { environment["TERM"] = "xterm-256color" }
-        var research = args.dropFirst()
-        if research.first == "--root" { research = research.dropFirst(2) }
-        else if research.first?.hasPrefix("--root=") == true { research = research.dropFirst() }
-        if args.first == "dreaming", ["study","ready"].contains(research.first ?? "") {
-            let parent = ProcessInfo.processInfo.environment
-            for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"] {
-                environment[key] = parent[key]
-            }
-            if research.first == "study", research.dropFirst(2).first == "ark" {
-                environment["ARK_API_KEY"] = parent["ARK_API_KEY"]
-            } else {
-                environment["CODEX_HOME"] = parent["CODEX_HOME"]
-                if let binary = WorkBridge.resolve("codex") {
-                    environment["PATH"] = (binary as NSString).deletingLastPathComponent + ":" + (environment["PATH"] ?? "")
-                }
-            }
-        }
         umask(0o077)
         // Keep the signed launcher alive for TCC attribution. Propagate cancellation.
         let child = Process()

@@ -285,6 +285,8 @@ def _native(ctx):
         listening["voicePhase"] == "listening"
         and listening["chatId"] == chat
         and listening["voiceTurnId"] is None,
+        {"phase": listening["voicePhase"], "sameChat": listening["chatId"] == chat,
+         "hasTurn": listening["voiceTurnId"] is not None},
     )
     ctx.voice_event("stop")
     _reject(

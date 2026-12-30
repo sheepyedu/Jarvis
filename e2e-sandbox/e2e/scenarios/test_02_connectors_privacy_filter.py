@@ -187,7 +187,7 @@ def run(ctx) -> dict:
     )
     try:
         conn, _ = ctx.previous_filter.accept()
-    except TimeoutError:
+    except (TimeoutError, socket.timeout):
         ctx.check("No request reached the occupied stale port", True)
     else:
         conn.close()

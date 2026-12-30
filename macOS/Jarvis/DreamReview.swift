@@ -143,7 +143,6 @@ struct DreamInspector {
     private let deltaMode: Bool
     private let deltaRefs: Set<String>
     private let cardVersions: [String: String]
-    private let priorCoverage: [String: [[Int]]]
     private let existingSectors: [String]
     private var read = Set<String>()
     private var cards = Set<String>()
@@ -220,12 +219,11 @@ struct DreamInspector {
         self.stage = stage
         self.deltaMode = deltaMode
         self.deltaRefs = deltaRefs
-        self.priorCoverage = priorCoverage
         self.existingSectors = existingSectors
         for (ref, spans) in priorCoverage where !spans.isEmpty {
             let merged = DreamHistory.mergeIntervals(spans)
             if !merged.isEmpty {
-                exposedRanges[ref] = merged
+                // Navigation hints only. A prior pass cannot authorize a current citation.
                 if let first = merged.first, first[0] == 0 {
                     offsets[ref] = max(offsets[ref] ?? 0, first[1])
                 }

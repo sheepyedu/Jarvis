@@ -5,6 +5,10 @@ import UniformTypeIdentifiers
 /// Only this in-memory handoff survives a trip through ConnectorSetup.
 @MainActor final class MaterialLibrary: ObservableObject {
     let store: MaterialStore
+    let reader: ReadingHost
+    @Published private(set) var projects = [ReadingHost.Project]()
+    @Published private(set) var cleanupPending = false
+    private var revision = 0
     @Published private(set) var records = [MaterialRecord]()
     @Published private(set) var progress: String?
     @Published var filter = MaterialFilter()
@@ -14,7 +18,10 @@ import UniformTypeIdentifiers
     var pending: (account: ConnectorInfo, session: FeishuMaterialSession)?
     var resume: FeishuMaterialSession?
 
-    init(root: URL) { store = MaterialStore(root: root) }
+    init(root: URL, runtime: URL = ConnectorRuntime.resources) {
+        store = MaterialStore(root: root)
+        reader = ReadingHost(root: root, runtime: runtime)
+    }
 
     func finishAuthorization(in app: JarvisStore) {
         guard pending != nil else { return }
@@ -23,9 +30,47 @@ import UniformTypeIdentifiers
     }
 
     func reload(english: Bool) async {
-        do { records = try await store.list() }
-        catch is CancellationError { return }
-        catch { failures = [(error as? MaterialStore.Failure)?.message(english: english) ?? error.localizedDescription] }
+        revision += 1
+        let stamp = revision
+        do {
+            let rows = try await store.list()
+            guard stamp == revision else { return }
+            records = rows
+            if FileManager.default.fileExists(atPath: store.root.appendingPathComponent(".reading").path) {
+                let result: ReadingHost.Catalog = try await reader.run(.init(command: "sync"))
+                guard stamp == revision else { return }
+                projects = result.projects
+                cleanupPending = result.failed > 0
+            } else {
+                projects = []
+                cleanupPending = false
+            }
+        } catch is CancellationError { return }
+        catch {
+            guard stamp == revision else { return }
+            cleanupPending = true
+            projects = []
+            records = (try? await store.list()) ?? []
+        }
+    }
+
+    func withdraw(_ record: MaterialRecord, english: Bool) async {
+        guard progress == nil else { return }
+        progress = english ? "Removing…" : "正在撤下…"
+        defer { progress = nil }
+        notice = ""
+        failures = []
+        do {
+            try await store.withdraw(record)
+            lastImport.remove(record.id)
+            await reload(english: english)
+            if !cleanupPending {
+                notice = english ? "Removed locally. Repair requires a new confirmation." : "本机副本和关联精读已撤下。重整需另行确认。"
+            }
+        } catch {
+            await reload(english: english)
+            failures = [english ? "Check the current copy and retry removal." : "请核对当前版本后重试撤下。"]
+        }
     }
 
     func upload(_ urls: [URL], english: Bool) async {
@@ -112,8 +157,8 @@ enum MaterialFileType: CaseIterable {
         case "ppt", "pptx", "key": self = .presentation
         case "xls", "xlsx", "numbers", "ods", "csv", "tsv": self = .spreadsheet
         case "pdf": self = .pdf
-        case "txt", "log": self = .text
-        case "json": self = .json
+        case "txt", "log", "eml": self = .text
+        case "json", "jsonl": self = .json
         case "mmd", "mermaid": self = .diagram
         case "svg": self = .image
         default:
@@ -279,59 +324,43 @@ private struct MaterialCard: View {
             thumbnail = nil
             let file = TranscriptFile(path: record.fileURL.lastPathComponent, location: "")
             guard file.image || file.video else { return }
-            let image = await ThumbnailJobs.shared.load(file, in: record.fileURL.deletingLastPathComponent())
+            let image = await ThumbnailJobs.shared.load(file, in: record.fileURL.deletingLastPathComponent(), cache: false)
             if !Task.isCancelled { thumbnail = image }
         }
     }
 }
 
+extension MaterialRecord {
+    var canStudy: Bool {
+        size > 0 && size <= 25 * 1024 * 1024 &&
+        ["txt", "md", "markdown", "csv", "tsv", "docx", "xlsx", "pdf", "html", "htm", "eml", "json", "jsonl"]
+            .contains(fileURL.pathExtension.lowercased())
+    }
+}
+
 enum MaterialProcessing {
-    case preview, waiting, first, paused, running, done, held, failed, unreadable
+    case preview, available, attached
     func label(_ en: Bool) -> String {
         switch self {
         case .preview: en ? "Preview only" : "仅预览"
-        case .waiting: en ? "Awaiting Dreaming" : "等待下次提炼"
-        case .first: en ? "Awaiting first Dream" : "等待首次 Dream"
-        case .paused: en ? "Dreaming paused" : "提炼已暂停"
-        case .running: en ? "Processing" : "记忆提炼中"
-        case .done: en ? "Processed" : "已处理"
-        case .held: en ? "On hold" : "暂缓处理"
-        case .failed: en ? "Processing failed" : "提炼失败"
-        case .unreadable: en ? "No readable text" : "无法读取正文"
+        case .available: en ? "Local · Available for reading" : "仅本机 · 可加入精读"
+        case .attached: en ? "In reading projects" : "已加入精读项目"
         }
-    }
-
-    @MainActor static func status(_ record: MaterialRecord, runtime: DreamRuntime) -> Self {
-        guard let date = record.dreamChangedAt, MaterialDream.supports(record) else { return .preview }
-        let ref = DreamInputs.reference(MaterialDream.source, record.id.uuidString)
-        if runtime.history.seen[ref]?.at == date { return .done }
-        if runtime.history.heldRefs?.contains(ref) == true { return .held }
-        if runtime.processingMaterials[ref] == date { return .running }
-        if runtime.unreadableMaterials[ref] == date { return .unreadable }
-        if runtime.failedMaterials[ref] == date || runtime.materialScanFailed { return .failed }
-        if runtime.paused { return .paused }
-        return runtime.history.initialStart == nil ? .first : .waiting
     }
 }
 
 struct MaterialsView: View {
-    @ObservedObject private var runtime = DreamRuntime.shared
+    @State private var reading = false
+    @State private var withdrawing: MaterialRecord?
+
     private func status(_ record: MaterialRecord) -> MaterialProcessing {
-        MaterialProcessing.status(record, runtime: runtime)
+        if library.projects.contains(where: { $0.members.contains(record.id) }) { return .attached }
+        return record.canStudy ? .available : .preview
     }
-    @ViewBuilder private var memoryProgress: some View {
-        let latest = !library.notice.isEmpty && !library.lastImport.isEmpty
-        let states = library.records.filter { !latest || library.lastImport.contains($0.id) }
-            .map(status).filter { $0 != .preview }
-        let done = states.filter { $0 == .done }.count
-        if !states.isEmpty {
-            HStack {
-                let scope = latest ? app.t("本次导入", "Latest import") : app.t("全部资料", "All materials")
-                Text(en ? "\(scope) · Memory processing \(done)/\(states.count)" : "\(scope) · 记忆提炼已处理 \(done)/\(states.count) 份")
-                    .help(app.t("仅统计可提炼的资料，处理后不一定产生新记忆。", "Only eligible files count. Processing may yield no new memories."))
-                ProgressView(value: Double(done), total: Double(states.count)).frame(maxWidth: 220)
-                if states.contains(.running) { ProgressView().controlSize(.small) }
-            }.font(.callout).foregroundStyle(.secondary)
+
+    private func removeButton(_ record: MaterialRecord) -> some View {
+        Button(role: .destructive) { withdrawing = record } label: {
+            Label(app.t("撤下资料…", "Remove material…"), systemImage: "trash")
         }
     }
 
@@ -359,6 +388,9 @@ struct MaterialsView: View {
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer()
+                Button { reading = true } label: {
+                    Label(app.t("资料精读", "Deep reading"), systemImage: "book.pages")
+                }.accessibilityIdentifier("materials.read")
                 Menu {
                     Button(app.t("飞书文档", "Feishu documents")) { start("document") }
                     Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
@@ -403,7 +435,16 @@ struct MaterialsView: View {
                     }.buttonStyle(.plain)
                 }.font(.callout)
             }
-            memoryProgress
+            if library.cleanupPending {
+                HStack {
+                    Text(app.t("资料或精读项目未能全部清理，请检查磁盘和访问权限。", "Some local cleanup failed. Check storage and access."))
+                        .foregroundStyle(.orange)
+                    Button(app.t("重试清理", "Retry cleanup")) { Task { await library.reload(english: en) } }
+                }
+            } else if library.projects.contains(where: { $0.repairs > 0 }) {
+                Text(app.t("有精读项目待重整。仅在资料精读中确认后才会发送。", "Repair pending. Confirm in Deep reading to send."))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if library.records.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "folder.badge.plus").font(.system(size: 42, weight: .light))
@@ -425,7 +466,7 @@ struct MaterialsView: View {
                             ForEach(rows) { record in
                                 Button { preview = record } label: {
                                     MaterialCard(record: record, en: en, processing: status(record)).id(record.fileURL)
-                                }.help(record.name)
+                                }.help(record.name).contextMenu { removeButton(record) }
                             }
                         }
                     } else {
@@ -433,9 +474,13 @@ struct MaterialsView: View {
                             columns(nil).font(.callout).foregroundStyle(.secondary).padding(.bottom, 10)
                             ForEach(rows) { record in
                                 Divider()
-                                Button { preview = record } label: {
-                                    columns(record).frame(height: 58).contentShape(Rectangle())
-                                }.help(record.name)
+                                HStack {
+                                    Button { preview = record } label: {
+                                        columns(record).frame(height: 58).contentShape(Rectangle())
+                                    }.help(record.name).contextMenu { removeButton(record) }
+                                    removeButton(record).labelStyle(.iconOnly).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("materials.remove")
+                                }
                             }
                         }.padding(.horizontal, 4)
                     }
@@ -447,6 +492,20 @@ struct MaterialsView: View {
         .task {
             if let session = library.resume { library.resume = nil; importing = session }
         }
+        .sheet(isPresented: $reading) { ResearchLibrary(library: library).environmentObject(app) }
+        .alert(app.t("撤下本机资料？", "Remove local material?"),
+               isPresented: Binding(get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }),
+               presenting: withdrawing) { item in
+            Button(app.t("撤下", "Remove"), role: .destructive) {
+                Task { await library.withdraw(item, english: en) }
+            }
+            Button(app.t("取消", "Cancel"), role: .cancel) {}
+        } message: { item in
+            let names = library.projects.filter { $0.members.contains(item.id) }.map(\.name).joined(separator: "、")
+            Text(verbatim: item.name + "\n" + names + "\n" + app.t(
+                "删除本机副本及所有项目中受影响的笔记，原文件不变。关联资料需另行确认才会重整。",
+                "Deletes the local copy and affected project notes. The original stays intact. Repair requires separate consent."))
+        }
         .sheet(item: $preview) { item in
             ChatFilePreview(file: TranscriptFile(path: item.fileURL.lastPathComponent, location: ""),
                             root: item.fileURL.deletingLastPathComponent(), en: en, materialName: item.name,
@@ -455,7 +514,7 @@ struct MaterialsView: View {
         }
         .sheet(isPresented: $errorsVisible) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(app.t("导入失败", "Import failed")).font(.title2)
+                Text(app.t("资料操作未完成", "Material errors")).font(.title2)
                 ScrollView { Text(verbatim: library.failures.joined(separator: "\n")).textSelection(.enabled) }
                 Button(app.t("关闭", "Close")) { errorsVisible = false }.keyboardShortcut(.cancelAction)
             }.padding(24).sheetBounds(width: 520, height: 300)
@@ -516,8 +575,8 @@ struct MaterialsView: View {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = TranscriptFile.previewExtensions.compactMap { UTType(filenameExtension: $0) }
-        panel.message = app.t("文件保存到本机，同路径重传会覆盖已变化的内容。启用 Dreaming 后，支持的文档正文或节选将由当前模型整理为记忆。",
-                              "Files are copied locally. Re-upload to replace changed content. When Dreaming is enabled, the current model processes supported text or excerpts for memory.")
+        panel.message = app.t("文件仅保存到本机。同路径更新会撤下旧版及关联笔记，需重新加入项目。只有确认精读后才会发给模型。",
+                              "Files stay local. Replacing a copy withdraws related notes. Add it again to read the new revision. Only confirmed readings send text to the model.")
         ChatPreviewWindows.shared.chooseFiles(panel) { urls in
             Task { await library.upload(urls, english: en) }
         }

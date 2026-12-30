@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 <p align="center">
   <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.06"><strong>下载 1.06 ↗</strong></a>　·　
-  <a href="#106-新功能">1.06 新功能</a>　·　
+  <a href="#107-新功能">1.07 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
@@ -40,9 +40,11 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **AI 规划待办 + 首页后台智能体** | 自动按轻重缓急排好今日清单、基于证据提议完工，并可在首页对话内直接调用后台智能体并行检索、核验与汇总。 |
 | **每日简报与每周复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
 
-## 1.06 新功能
+## 1.07 新功能
 
-在 Mac「记忆 → 项目研究」用 DreamLite 处理 11 种文件，核对原文并按需授权只读 MCP。默认复用 Codex 登录态，也可直接选择方舟并切换思考开关。方舟通路无需安装 Codex CLI。[使用说明](docs/PROJECT_RESEARCH.md) · [实测](benchmarks/bitter_race/ROUND_03_REPORT.md)。手机、手表和中继沿用 1.03 配套包。
+在 Mac 打开「记忆 → 资料 → 资料精读」。从本机或飞书导入，选定项目并确认后，DreamLite 才会通过桌面 Codex 通路精读。可在项目内查原文、查看引文位置。撤下资料会清除关联笔记，重整需要再次确认。[使用说明](docs/PROJECT_RESEARCH.md) · [合并与实测](docs/PLAN_A.md)
+
+下表仍为此前已发布的版本。
 
 一台 Mac，两个随身入口。手机可通过远程中继使用聊天、待办、复盘和记忆。手表通过 iCloud 交换待办和录音。配对信息留在自己的设备上。
 
@@ -224,7 +226,7 @@ CONFIGURATION=Release ./build.sh
 
 在仓库根目录准备一次 Python 依赖，之后用 `./check` 跑离线回归。无需登录账号或先构建应用。
 
-本分支的「记忆 → 项目研究」支持按项目导入材料、研究、核对引用与只读 MCP。默认复用 Codex 登录态，详见[项目研究的构建与使用](docs/PROJECT_RESEARCH.md)。
+资料精读的实包检查使用内置 Python 和模拟 Codex，详见[构建与使用](docs/PROJECT_RESEARCH.md)。
 
 ```sh
 (cd connectors && uv sync --locked --python 3.12 --managed-python)

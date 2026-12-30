@@ -43,7 +43,7 @@ struct AssistantChannel: Sendable {
         return AssistantEdits.definitions + [
             tool(
                 "evidence_search",
-                "Find dated source excerpts across enabled sources, transcripts, desk entries and local imports. Provide a local day and optional query, or a Dreaming source#ref to resolve the initial evidence.",
+                "Find dated source excerpts across enabled sources, transcripts and desk entries. Deep reading projects are separate. Provide a local day and optional query, or a Dreaming source#ref to resolve the initial evidence.",
                 ["day": day, "query": text, "ref": text, "offset": offset], read: true),
             tool(
                 "file_search",

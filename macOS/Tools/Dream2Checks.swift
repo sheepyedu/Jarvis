@@ -27,7 +27,6 @@ import SQLite3
             try schedule()
             try await deferredPeriodEnd(root)
             try deltaTools()
-            try await materialFormats(root)
             try await materialDelivery(root)
             try coverage()
             try inspection()
@@ -266,59 +265,6 @@ import SQLite3
         return value
     }
 
-    static func materialFormats(_ root: URL) async throws {
-        let store = MaterialStore(root: root.appendingPathComponent("format-copies"))
-        let head = String(repeating: "甲", count: 800)
-        let tail = String(repeating: "乙", count: 799) + "🚀"
-        try expect(MaterialDream.excerpt(head + tail) == head + tail, "1600 Unicode characters")
-        let expected = head + " [中间省略] " + tail + " [节选]"
-        try expect(MaterialDream.excerpt(head + "中" + tail) == expected, "1601 characters omit only middle")
-        for ext in ["txt", "md", "markdown", "csv", "tsv", "json"] {
-            let url = root.appendingPathComponent("report." + ext)
-            try Data((head + "中间内容" + tail).utf8).write(to: url)
-            _ = try await store.upload(url)
-            try FileManager.default.removeItem(at: url)
-        }
-        let doc = NSAttributedString(string: "Project Orion")
-        let docx = try doc.data(from: NSRange(location: 0, length: doc.length),
-                                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
-        func save(_ data: Data, _ format: String, _ name: String) async throws {
-            _ = try await store.importFeishu(data: data, title: name, format: format, account: "test",
-                kind: format == "docx" ? "document" : "meeting", sourceID: name, revision: "1")
-        }
-        try await save(docx, "docx", "Orion")
-        try await save(Data("Approved".utf8), "md", "Summary")
-        for blank in [false, true] {
-            var box = CGRect(x: 0, y: 0, width: 320, height: 240)
-            let data = NSMutableData()
-            let context = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
-            context.beginPDFPage(nil)
-            if !blank {
-                context.textPosition = CGPoint(x: 10, y: 120)
-                CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "Meeting notes",
-                    attributes: [.font: NSFont.systemFont(ofSize: 14)])), context)
-            }
-            context.endPDFPage()
-            context.closePDF()
-            try await save(data as Data, "pdf", blank ? "Blank" : "Minutes")
-        }
-        let rows = try await MaterialDream.pending(in: store, before: .distantFuture, history: DreamHistory())
-        try expect(rows.count == 8 && rows.filter { $0.text == expected }.count == 5,
-                   "only eligible formats with text enter Dreaming: \(rows.map(\.title))")
-        try expect(rows.contains { $0.text == "Project Orion" } && rows.contains { $0.text == "Approved" }
-            && rows.contains { $0.text == "Meeting notes" }, "Feishu DOCX, Markdown and PDF")
-        let row = rows.first { $0.title == "report.txt" }!
-        let index = try DreamDeltaIndex.build(rows: [row], deltas: [
-            .init(ref: row.ref, source: row.source, occurred: row.date, discovered: row.date,
-                  changeKind: .new, isLate: false, signature: DreamStamp.signature(row), revision: nil)
-        ], end: row.date.addingTimeInterval(1), coverage: [])
-        defer { index.cleanUp() }
-        let output = try DreamDeltaReader.query(file: index.file, method: "evidence_get", args: ["id": "e1"])
-        let first = (output["items"] as? [Object])?.first
-        try expect(first?["text"] as? String == expected && first?["next_text_offset"] == nil, "model sees full tail")
-        print("PASS material formats, offline copies, blank PDF, Unicode excerpt and model readback")
-    }
-
     static func materialDelivery(_ root: URL) async throws {
         let base = root.appendingPathComponent("deliver")
         let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
@@ -342,73 +288,24 @@ import SQLite3
         history.nextDaily = day
         try history.save(app.home)
         var calls = 0
-        var replaceInFlight = false
-        var simulateFailure = true
         let engine = DreamingEngine(book: BriefingStore { _ in "# Review\n\n## Summary\nOK" },
             clock: { clock }, sources: { [] }, replay: true, sourceRoot: base, answer: { prompt in
-                if simulateFailure { throw Failure(check: "mock model unavailable") }
                 calls += 1
-                try expect(prompt.contains("materials"), "material-only delta")
-                if replaceInFlight { _ = try await upload("Revised to June") }
-                if calls == 1 {
-                    return #"{"summary":"Release","edits":[{"tool":"memory_create","arguments":{"category":"knowledge","title":"Orion release","body":"Orion ships in May"},"evidence":["e1"]}]}"#
-                }
+                try expect(!prompt.contains("Orion") && !prompt.contains(ref) && !prompt.contains("project.md")
+                           && !prompt.contains("repair_queue"), "no implicit file or repair exposure")
                 return #"{"summary":"No new card","edits":[]}"#
             })
-        let runtime = DreamRuntime(engine: engine)
-        // A temporarily missing copy remains eligible even after the cursor advances.
-        let moved = base.appendingPathComponent("moved")
-        try FileManager.default.moveItem(at: current.fileURL, to: moved)
-        try await runtime.advance(to: clock, app: app, library: library)
-        try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "unreadable copy not committed")
-        try expect(MaterialProcessing.status(current, runtime: runtime) == .unreadable, "unreadable version")
-        try FileManager.default.moveItem(at: moved, to: current.fileURL)
-        // Default scheduled windows end at even hours. Simulate a failed window, then retry at 14:00.
-        clock = day.addingTimeInterval(12 * 3600)
-        do {
+        for hour in [10, 12, 14, 16, 18, 22] {
+            clock = day.addingTimeInterval(Double(hour * 3600))
+            let runtime = DreamRuntime(engine: engine)
             try await runtime.advance(to: clock, app: app, library: library)
-            throw Failure(check: "expected the model failure to propagate")
-        } catch let failure as Failure where failure.check == "mock model unavailable" {}
-        try expect(MaterialProcessing.status(current, runtime: runtime) == .failed && runtime.history.seen[ref] == nil,
-                   "model failure is visible without consuming the document")
-        simulateFailure = false
-        clock = day.addingTimeInterval(14 * 3600)
-        try await runtime.advance(to: clock, app: app, library: library)
-        let saved = try DreamHistory.read(app.home)
-        try expect(MaterialProcessing.status(current, runtime: runtime) == .done && runtime.failedMaterials[ref] == nil,
-                   "processed version clears transient failure")
-        let cards = MemoryStore(folder: memory).records
-        try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt && saved.lastScanEndPending == 0,
-                   "missed material delivered once after long offline interval")
-        try expect(cards.count == 1 && cards.first?.body == "Orion ships in May" && cards.first?.source.contains(ref) == true,
-                   "persisted card and citation")
-        let cited = try await TimelineEvent.evidence(ref, history: saved, app: app)
-        // Recreate a crash after installation and before the manifest end sync.
-        let interrupted = try DreamManifest.sync(home: app.home, at: clock, rows: [cited], seen: [:])
-        try expect(interrupted.pending == 1, "interrupted manifest")
-        try expect(cited.text == "Orion ships in May", "local citation shows current copy")
-        _ = try await upload("Orion ships in May")
-        clock = day.addingTimeInterval(16 * 3600)
-        try await DreamRuntime(engine: engine).advance(to: clock, app: app, library: library)
-        try expect(calls == 1 && (try DreamManifest.totals(home: app.home)).pending == 0,
-                   "repair stale counter without repeating a committed upload")
-        _ = try await upload("Under review")
-        replaceInFlight = true
-        clock = day.addingTimeInterval(18 * 3600)
-        do {
-            try await runtime.advance(to: clock, app: app, library: library)
-            throw Failure(check: "stale draft committed")
-        } catch is CancellationError {}
-        try expect(try DreamHistory.read(app.home).seen[ref]?.at == current.updatedAt, "stale draft discarded")
-        replaceInFlight = false
-        clock = day.addingTimeInterval(22 * 3600)
-        try await runtime.advance(to: clock, app: app, library: library)
-        let final = try DreamHistory.read(app.home)
-        try expect(calls == 3 && final.seen[ref]?.revision == 1 && final.has(.daily, day: day),
-                   "evening coalesces replacement and records zero-card result")
-        let pending = try await MaterialDream.pending(in: store, before: clock, history: final)
-        try expect(pending.isEmpty && library.records.count == 1, "nothing pending after no-op")
-        print("PASS material-only scheduled memory, replacement during pass, offline retry, dedup and evening merge")
+            try expect(try DreamHistory.read(app.home).seen[ref] == nil, "local copy is never marked processed")
+            if hour == 12 { _ = try await upload("Orion revised") }
+            if hour == 16 { try await store.withdraw(try await store.list().first!) }
+            if hour < 22 { try expect(calls == 0, "material change started a scheduled pass") }
+        }
+        try expect(library.records.isEmpty && (try DreamManifest.totals(home: app.home)).pending == 0, "no material derivatives")
+        print("PASS no implicit material sends across scheduled windows, restarts, replacement and removal")
     }
 
     static func deltaTools() throws {

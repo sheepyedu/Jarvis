@@ -527,7 +527,7 @@ enum DreamPromptBudget {
             deltaMode: true, softDeadlineSeconds: history.softDeadlineSeconds, deltaRefs: readableDeltaRefs,
             verifiedCardVersions: verifiedCardVersions, deltaIndex: index,
             priorCoverage: history.coveredSpans?.isEmpty == false ? history.coveredSpans : nil,
-            repairQueue: history.repairQueue?.isEmpty == false ? history.repairQueue : nil,
+            repairQueue: nil,
             existingSectors: fineSectors.isEmpty ? nil : fineSectors,
             customCategories: customCats.isEmpty ? nil : library.projectCategories,
             allowed: { allowed() && app.homeAccess == .full }, validate: decode)
@@ -690,12 +690,6 @@ extension DreamPass {
     {
         var newlyCommitted = false
         var committedSectors = [IndustrySector]()
-        var processedRefs = Set(draft.entry.trace.audit?.readEvents ?? [])
-        processedRefs.formUnion(draft.entry.trace.audit?.batchExposedRefs ?? [])
-        if let ranges = draft.entry.trace.audit?.exposedRanges {
-            processedRefs.formUnion(ranges.keys)
-        }
-        processedRefs.formUnion(draft.index.values.map(\.ref))
         let liveLibrary = self.library
         let expectedMutationVersion = history.mutationVersion ?? 0
         var mutationConflict = false
@@ -773,14 +767,11 @@ extension DreamPass {
                     }
                     current.verifiedCards = cached
                 }
-                // V4.0 multi-wave span coverage persistence & repair queue cleanup.
+                // V4.0 multi-wave span coverage. Ordinary passes never discharge a repair.
                 if let exposedRanges = draft.entry.trace.audit?.exposedRanges {
                     for (ref, spans) in exposedRanges where !spans.isEmpty {
                         current.recordCoverage(ref: ref, spans: spans)
                     }
-                }
-                if !processedRefs.isEmpty {
-                    current.clearRepair(processedRefs)
                 }
                 if stage == .initial {current.initialStart=min(current.initialStart ?? start,start)}
                 if (stage == .increment || (stage == .daily && deltaIndex != nil)) && finalWindow {
@@ -811,9 +802,6 @@ extension DreamPass {
             if (!replay || deltaIndex != nil), receipt.held == nil, receipt.synthesisDeclined != true {
                 if !capturedPendingIDs.isEmpty {
                     library.clearPendingChanges(ids: capturedPendingIDs)
-                }
-                if !processedRefs.isEmpty {
-                    library.clearRepairPendingChanges(refs: processedRefs)
                 }
                 library.recordOrganizeCompleted(at: Date())
             }
@@ -1289,13 +1277,6 @@ extension DreamPass {
 private extension DreamPass {
     func buildOpeningNotes(for index: DreamDeltaIndex) -> String {
         var sections = [String]()
-        if let repair = history.repairQueue, !repair.isEmpty {
-            let items = repair.prefix(16).map { ref -> String in
-                if let offset = index.offsets[ref] { return "e\(offset + 1)(\(ref))" }
-                return ref
-            }
-            sections.append("复核队列(repair_queue，关联源已撤权，须重新查证并修正受影响记忆)：" + items.joined(separator: ", "))
-        }
         if let covered = history.coveredSpans, !covered.isEmpty {
             var coveredLines = [String]()
             for (ref, spans) in covered.sorted(by: { $0.key < $1.key }) where !spans.isEmpty {
@@ -1310,7 +1291,7 @@ private extension DreamPass {
             }
         }
         let pending = library.pendingChanges.filter {
-            $0.actionKind == .repairNeeded || capturedPendingIDs.contains($0.id)
+            capturedPendingIDs.contains($0.id)
         }
         if !pending.isEmpty {
             let lines = pending.prefix(20).map { change -> String in

@@ -35,7 +35,7 @@ def session(kind="organize", stage="increment"):
         contract = dict(key="test", kind=kind, attempt=1, stage=stage)
         (directory / "corpus.json").write_text(json.dumps(rows if kind=="organize" else []))
         (directory / "contract.json").write_text(json.dumps(contract))
-        env=dict(os.environ,HOME=sandbox,CFFIXED_USER_HOME=sandbox,TMPDIR=str(directory.parent))
+        env=dict(os.environ,HOME=sandbox,CFFIXED_USER_HOME=sandbox,TMPDIR=sandbox)
         with subprocess.Popen([sys.argv[1], "--dream-mcp", suffix], env=env, text=True,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             def rpc(method, **params):

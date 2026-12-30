@@ -145,9 +145,8 @@ def build(tmp, env):
         ignore=shutil.ignore_patterns("__pycache__", "node_modules"),
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
-    for package in ("dreaming", "dreamlite"):
-        shutil.copytree(ROOT / "memorax-dreaming/src" / package, tmp / "memorax-dreaming/src" / package,
-                        ignore=shutil.ignore_patterns("__pycache__"))
+    engine = Path("memorax-dreaming/src/dreamlite")
+    shutil.copytree(ROOT / engine, tmp / engine, ignore=shutil.ignore_patterns("__pycache__"))
     build_env = dict(env, CONFIGURATION="Debug")
     for key in ("ZSTD_LIBRARY", "JARVIS_ZSTD_LIBRARY"):
         if os.environ.get(key):
@@ -155,6 +154,8 @@ def build(tmp, env):
     run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
+    run(PYTHON, CON / "tools/check_research_release.py", app, env=env)
+    run(PYTHON, TOOLS / "check-dream-mcp.py", app / "Contents/MacOS/Jarvis", env=env)
 
 
 def mobile_relay(tmp, env):
@@ -216,6 +217,7 @@ def main():
         # The build job has both the locked Python environment and Xcode.
         # Keep these suites in a combined local run as well.
         integration = "swift" if {"python", "swift"} <= selected else "build"
+        dispatch_in_build = "build" in selected or "all" in selected
         steps = [
             (
                 "python",
@@ -229,6 +231,8 @@ def main():
                 PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", cwd=ROOT / "memorax-dreaming", env=env
             )),
             ("python", "jarvis-remote", lambda: run(PYTHON, TOOLS / "check-jarvis-remote.py", env=env)),
+            ("swift", "materials", script("check-material-store.sh")),
+            ("swift", "materials UI", script("check-material-integration.sh")),
             ("swift", "finance login", script("check-finance-login.sh")),
             ("swift", "feed", script("feed-check.sh")),
             ("swift", "messages", script("check-message-actions.sh", tmp / "messages")),
@@ -238,7 +242,11 @@ def main():
             ("swift", "dreaming v4", script("check-dream-v4.sh")),
             ("swift", "organization", script("check-organization.sh", tmp / "organization")),
             ("swift", "filter server", script("check-filter-server.sh")),
-            ("swift", "agent dispatch", script("check-agent-dispatch.sh")),
+            # AgentDispatchChecks covers retired remote team commands, SSH,
+            # live child channels and AgentHub. Preserve both CI suite names.
+            ("build" if dispatch_in_build else "swift",
+             "remote team" if dispatch_in_build else "agent dispatch",
+             script("check-agent-dispatch.sh")),
             (integration, "remote media", lambda: run(PYTHON, TOOLS / "check-remote-media-pagination.py", env=env)),
             ("gui", "finance window", script("check-finance-window.sh", tmp / "finance-window")),
             ("gui", "find", script("check-transcript-find.sh")),

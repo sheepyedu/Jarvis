@@ -54,7 +54,7 @@ struct TimelineEvent: Identifiable {
         case "wechat": return english ? "WeChat" : "微信"
         case "audio": return english ? "Audio" : "录音"
         case "notes": return english ? "Journal" : "日记"
-        case MaterialDream.source: return english ? "Materials" : "资料"
+        case "materials": return english ? "Materials" : "资料"
         case "todos": return english ? "To-dos" : "待办"
         case "jarvis": return "Jarvis"
         default:
@@ -66,15 +66,8 @@ struct TimelineEvent: Identifiable {
     @MainActor static func evidence(
         _ ref: String, history: DreamHistory, app: JarvisStore, selection: Set<String>? = nil
     ) async throws -> DreamEvidence {
-        if let stamp = history.seen[ref], stamp.source == MaterialDream.source {
-            guard app.homeAccess == .full,
-                  let file = try await app.materials.store.dreamFiles().first(where: { MaterialDream.reference($0) == ref }),
-                  file.changedAt == stamp.at,
-                  let row = await MaterialDream.evidence(file, store: app.materials.store),
-                  DreamStamp.signature(row) == stamp.signature, app.homeAccess == .full
-            else { throw MemoryTools.Issue.unavailable }
-            return row
-        }
+        // Do not resolve legacy cards against a different library revision.
+        if history.seen[ref]?.source == "materials" { throw MemoryTools.Issue.unavailable }
         var args: [String: Any] = ["ref": ref]
         if let date = history.seen[ref]?.at { args["day"] = DreamHistory.stamp(date) }
         let result = try await DreamingEngine.evidence(args, app: app, selection: selection, localDisplay: true)

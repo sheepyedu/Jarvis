@@ -22,7 +22,7 @@ import UniformTypeIdentifiers
         pdf doc docx ppt pptx xls xlsx rtf pages numbers key odt ods
         jpeg jpg png gif webp avif tiff tif bmp heic heif ico
         mp4 mov m4v webm mpg mpeg m4a mp3 aiff wav caf aac flac
-        txt md markdown json log swift csv tsv py rs js ts css sh xml yaml yml sql toml
+        txt md markdown json jsonl eml log swift csv tsv py rs js ts css sh xml yaml yml sql toml
         htm html svg mmd mermaid
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         precondition(Set(formats) == TranscriptFile.previewExtensions)
@@ -83,7 +83,7 @@ import UniformTypeIdentifiers
         library.finishAuthorization(in: app)
         precondition(!app.showingMaterials)
         app.openMaterials()
-        print("Checked 62 formats, partial upload, skip, offline preview, isolation and Feishu return routes.")
+        print("Checked \(formats.count) formats, partial upload, skip, offline preview, isolation and Feishu return routes.")
         library.filter = MaterialFilter(source: .local, type: .markdown)
         try await library.save(FeishuMaterialPayload(data: Data("# 评审\n讨论了第一版的范围。".utf8),
             title: "产品评审纪要", format: "md", account: "fixture", kind: "meeting",

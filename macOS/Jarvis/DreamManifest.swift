@@ -110,28 +110,7 @@ enum DreamManifest {
                     sqlite3_step(stmt) == SQLITE_DONE
                 else { throw Problem.statement }
             }
-            // Imports stop appearing in scans as soon as the history checkpoint
-            // commits. Repair the counter after a crash before the "end" sync
-            // without re-reading files or acknowledging a newer version.
-            if phase == "start" {
-                var pending: OpaquePointer?
-                defer { sqlite3_finalize(pending) }
-                let sql = "SELECT rowid,ref,signature FROM events WHERE pending=1 AND source='materials'"
-                guard sqlite3_prepare_v2(db, sql, -1, &pending, nil) == SQLITE_OK else { throw Problem.statement }
-                var delivered = [String]()
-                while true {
-                    let result = sqlite3_step(pending)
-                    if result == SQLITE_DONE { break }
-                    guard result == SQLITE_ROW else { throw Problem.statement }
-                    let ref = String(cString: sqlite3_column_text(pending, 1))
-                    if seen[ref]?.signature == String(cString: sqlite3_column_text(pending, 2)) {
-                        delivered.append(String(sqlite3_column_int64(pending, 0)))
-                    }
-                }
-                if !delivered.isEmpty {
-                    try run("UPDATE events SET pending=0 WHERE rowid IN (\(delivered.joined(separator: ",")))")
-                }
-            }
+            if phase == "start" { try run("DELETE FROM events WHERE source='materials'") }
             let report = try totals(db)
             var scan: OpaquePointer?
             defer { sqlite3_finalize(scan) }

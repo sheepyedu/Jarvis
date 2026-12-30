@@ -45,7 +45,7 @@ actor MaterialStore {
 
     private typealias Index = [String: Entry]
     private let indexFile = "index-v1.json"
-    private let root: URL
+    nonisolated let root: URL
     private let readFlags = O_RDONLY | O_NONBLOCK | O_CLOEXEC
     private let createFlags = O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC
     enum Failure: Error {
@@ -72,35 +72,59 @@ actor MaterialStore {
         }
     }
 
-    struct DreamFile: Sendable {
-        let record: MaterialRecord
-        let changedAt: Date
-        fileprivate let digest: Data
-    }
-
-    func dreamFiles() throws -> [DreamFile] {
-        try withIndex { _, index in
-            index.values.compactMap { entry in
-                guard let date = entry.dreamChangedAt else { return nil }
-                return DreamFile(record: entry.record(in: root), changedAt: date, digest: entry.digest)
-            }
+    // Removing the revision from the authoritative index is the durable
+    // revocation. An interrupted cleanup is replayed before the next list.
+    func withdraw(_ record: MaterialRecord) throws {
+        try withIndex { dir, current in
+            guard let pair = current.first(where: { $0.value.id == record.id }) else { return }
+            guard pair.value.record(in: root).fileURL == record.fileURL else { throw Failure.changedDuringRead }
+            var next = current
+            next[pair.key] = nil
+            try replaceIndex(next, in: dir)
+            try reap(next, in: dir)
         }
     }
 
-    // Read the indexed immutable copy through a single descriptor. Do not hold
-    // the index lock while reading, parsing or waiting for a Dreaming pass.
-    func dreamData(_ file: DreamFile) throws -> Data {
-        let record = file.record
-        guard record.size > 0, record.size <= 128 * 1024 * 1024 else { throw Failure.invalidSource }
-        let fd = open(physicalPath(record.fileURL), readFlags | O_NOFOLLOW_ANY)
-        guard fd >= 0 else { throw Failure.storage }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        defer { try? handle.close() }
-        var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
-              info.st_size == record.size, let data = try handle.read(upToCount: Int(record.size)),
-              data.count == record.size, fingerprint(data) == file.digest else { throw Failure.changedDuringRead }
-        return data
+    // The model input pipe holds a shared lease only while writing its bytes.
+    // A withdrawal during a hook, startup or a previous wave wins before the
+    // next write. A model response never blocks the directory lock.
+    nonisolated static func lease(_ root: URL, fingerprint: String) throws -> FileHandle {
+        let dir = open(Self.physicalPath(root), O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard dir >= 0 else { throw Failure.storage }
+        let handle = FileHandle(fileDescriptor: dir, closeOnDealloc: true)
+        do {
+            guard flock(dir, LOCK_SH) == 0 else { throw Failure.storage }
+            let fd = openat(dir, "index-v1.json", O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+            guard fd >= 0 else { throw Failure.storage }
+            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            defer { try? file.close() }
+            guard let data = try file.readToEnd(),
+                  SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == fingerprint
+            else { throw Failure.changedDuringRead }
+            return handle
+        } catch {
+            try? handle.close()
+            throw error
+        }
+    }
+
+    private func reap(_ index: Index, in dir: Int32) throws {
+        let occupied = Set(index.values.map { $0.folder.uuidString })
+        for name in try FileManager.default.contentsOfDirectory(atPath: root.path) {
+            if name.hasPrefix("."), UUID(uuidString: String(name.dropFirst())) != nil {
+                guard unlinkat(dir, name, 0) == 0 else { throw Failure.storage }
+            } else if UUID(uuidString: name) != nil && !occupied.contains(name) {
+                let child = openat(dir, name, readFlags | O_DIRECTORY | O_NOFOLLOW)
+                guard child >= 0 else { throw Failure.storage }
+                defer { close(child) }
+                let files = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(name).path)
+                guard files.count <= 1 else { throw Failure.storage }
+                for file in files {
+                    guard validName(file), unlinkat(child, file, 0) == 0 else { throw Failure.storage }
+                }
+                guard unlinkat(dir, name, AT_REMOVEDIR) == 0 else { throw Failure.storage }
+            }
+        }
     }
 
     func upload(_ url: URL) throws -> MaterialResult {
@@ -109,7 +133,7 @@ actor MaterialStore {
         let path = url.standardizedFileURL.path.precomposedStringWithCanonicalMapping
         let key = fingerprint(Data(path.utf8)).base64EncodedString()
         return try save(key: key, name: url.lastPathComponent, kind: "local", revision: nil) { output in
-            let fd = open(physicalPath(url), readFlags | O_NOFOLLOW_ANY)
+            let fd = open(Self.physicalPath(url), readFlags | O_NOFOLLOW_ANY)
             guard fd >= 0 else { throw Failure.invalidSource }
             let source = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             defer { try? source.close() }
@@ -220,7 +244,7 @@ actor MaterialStore {
 
     // macOS aliases these system directories to /private. Keep O_NOFOLLOW_ANY
     // for every user-controlled component, including the parent of a source.
-    private func physicalPath(_ url: URL) -> String {
+    private static func physicalPath(_ url: URL) -> String {
         let path = url.path
         if path == "/var" || path == "/tmp" || path.hasPrefix("/var/") || path.hasPrefix("/tmp/") {
             return "/private" + path
@@ -230,7 +254,7 @@ actor MaterialStore {
 
     private func openDirectory(_ url: URL) throws -> Int32 {
         let flags = readFlags | O_DIRECTORY | O_NOFOLLOW_ANY
-        let dir = open(physicalPath(url), flags)
+        let dir = open(Self.physicalPath(url), flags)
         if dir >= 0 { return dir }
         guard errno == ENOENT, validName(url.lastPathComponent) else { throw Failure.storage }
         let parent = try openDirectory(url.deletingLastPathComponent())
@@ -249,7 +273,14 @@ actor MaterialStore {
         guard flock(dir, LOCK_EX) == 0 else { throw Failure.storage }
         try Task.checkCancellation()
         let fd = openat(dir, indexFile, readFlags | O_NOFOLLOW)
-        if fd < 0 && errno == ENOENT { return try body(dir, [:]) }
+        if fd < 0 && errno == ENOENT {
+            // Never treat a lost index as an instruction to delete a library.
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            guard !names.contains(where: { UUID(uuidString: $0) != nil || $0 == ".reading" })
+            else { throw Failure.storage }
+            try replaceIndex([:], in: dir)
+            return try body(dir, [:])
+        }
         var info = stat()
         guard fd >= 0 else { throw Failure.storage }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -258,6 +289,7 @@ actor MaterialStore {
               let data = try file.readToEnd() else { throw Failure.storage }
         let index = try JSONDecoder().decode(Index.self, from: data)
         guard index.values.allSatisfy({ validName($0.name) }) else { throw Failure.storage }
+        try reap(index, in: dir)
         return try body(dir, index)
     }
 

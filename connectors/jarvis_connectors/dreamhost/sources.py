@@ -9,31 +9,9 @@ import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID
 
 MAX_FILE = 25 * 1024**2
 MAX_TEXT = 25_000_000
-CHUNK = 1600
-SECTION = 40 * CHUNK
-
-
-def _stop(text, start, maximum, end):
-    stop = min(end, start + maximum)
-    if stop == end:
-        return stop
-    newline = text.rfind("\n", start + maximum // 2, stop)
-    if newline >= 0:
-        return newline + 1
-    # Long unbroken rows: don't bisect an amount when a nearby break is possible.
-    if text[stop] in "0123456789,.":
-        back = stop
-        while back > start and text[back - 1] in "0123456789,.":
-            back -= 1
-        while back < stop and text[back] in ".,":
-            back += 1
-        if back > start:
-            return back
-    return stop
 
 
 def digest(data: bytes):
@@ -177,11 +155,11 @@ def _structured(raw, suffix):
 
 
 def _blocks(raw, suffix):
-    if suffix in (".md", ".txt", ".csv"):
+    if suffix in (".md", ".markdown", ".txt", ".csv", ".tsv"):
         yield "UTF-8", raw.decode("utf-8-sig")
     elif suffix in (".xlsx", ".docx"):
         yield from _office(raw, suffix)
-    elif suffix == ".html":
+    elif suffix in (".html", ".htm"):
         yield "HTML", _html(raw.decode("utf-8-sig"))
     elif suffix in (".json", ".jsonl"):
         yield suffix, _structured(raw, suffix)
@@ -206,8 +184,8 @@ def _blocks(raw, suffix):
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(raw))
-        # Some public PDFs carry a permissions dictionary but open without
-        # credentials. Let the reader reject password-protected documents.
+        if reader.is_encrypted:
+            raise ValueError("Encrypted PDF")
         if len(reader.pages) > 2000:
             raise ValueError("Oversized PDF")
         for i, page in enumerate(reader.pages, 1):
@@ -226,54 +204,7 @@ class Material:
     text: str
     anchors: tuple[tuple[int, str], ...]
     upstream: str
-    section: int = SECTION
-    chunk: int = CHUNK
-    layout: int = 2
     missing_pages: tuple[int, ...] = ()
-
-    def library(self, key: str, revision: int):
-        from dreaming.wiki.evidence import EvidenceChunk
-
-        pos = 0
-        if min(self.chunk, self.section) < 1:
-            raise ValueError("Invalid partition")
-        n = 0
-        boundary = (
-            _stop
-            if self.layout == 2
-            else lambda text, start, maximum, end: min(start + maximum, end)
-        )
-        while pos < len(self.text):
-            doc = f"{key}.{n:05}"
-            title = (
-                self.title
-                if len(self.text) <= self.section
-                else f"§{n + 1} {self.title}"
-            )
-            chunks = []
-            stop = boundary(self.text, pos, self.section, len(self.text))
-            while pos < stop:
-                i, a = len(chunks), pos
-                b = boundary(self.text, a, self.chunk, stop)
-                c = EvidenceChunk(
-                    f"{doc}.{i}",
-                    doc,
-                    UUID(key),
-                    revision,
-                    i,
-                    title,
-                    self.text[a:b],
-                    ((a, b),),
-                )
-                c.verify_original(self.text)
-                if c.source_spans[0][0] != pos:
-                    raise ValueError("Discontinuous material")
-                pos = c.source_spans[0][1]
-                chunks.append(c)
-            yield doc, chunks
-            n += 1
-        if not pos or pos != len(self.text):
-            raise ValueError("Incomplete material")
 
     def locate(self, a, b):
         names = [name for start, name in self.anchors if start < b]
@@ -286,6 +217,11 @@ def extract(path: Path):
         raise ValueError("Expected a regular file")
     with path.open("rb") as stream:
         raw = stream.read(MAX_FILE + 1)
+    return parse(path.name, raw)
+
+
+def parse(name: str, raw: bytes):
+    path = Path(name)
     if len(raw) > MAX_FILE:
         raise ValueError("File too large")
     parts, anchors, size = [], [], 0

@@ -630,6 +630,9 @@ struct PersonalDesk: Codable {
         homeAccess = defaults?.string(forKey: HomeAccess.key).flatMap(HomeAccess.init(rawValue:)) ?? .full
         sidebar = SidebarLayout.load(defaults)
         materials = MaterialLibrary(root: (dataFolder ?? ConnectorBridge.home).appendingPathComponent("Materials", isDirectory: true))
+        if dataFolder == nil {
+            Task { [materials] in await materials.reload(english: false) }
+        }
         home =
             dataFolder
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(

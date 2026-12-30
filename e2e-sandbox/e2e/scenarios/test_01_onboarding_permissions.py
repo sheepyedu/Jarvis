@@ -39,7 +39,18 @@ def run(ctx) -> dict:
     )
     ctx.screenshot("01-welcome", surface="sheet")
     titles = ctx.ax_windows()
-    if titles is None:
+    locked = initial.get("lockedWindow")
+    if not titles and locked:
+        ctx.check(
+            "Locked session has a registered, titled AppKit AX window for this PID",
+            locked["pid"] == ctx.app_proc.pid
+            and locked["registered"]
+            and locked["role"] == "AXWindow"
+            and bool(locked["title"].strip()),
+            locked,
+        )
+        ctx.metrics["window_probe"] = "locked-session AppKit accessibility"
+    elif titles is None:
         ctx.skip("Optional AX window check", "AX unavailable or not already authorized")
     else:
         ctx.metrics["ax_window_count"] = len(titles)

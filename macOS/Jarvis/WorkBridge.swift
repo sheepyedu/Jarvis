@@ -186,7 +186,12 @@ struct ModelInputHooks: Sendable {
     }
 }
 
-/// Only fixed CLI names resolve here. No user prompts are interpolated in a shell command.
+/// A scoped sender can revalidate local consent at the actual pipe write,
+/// including after a model-input hook has changed the outgoing payload.
+struct WorkInputLease: Sendable {
+    let acquire: @Sendable (String) throws -> FileHandle
+}
+
 private final class WorkChild: @unchecked Sendable {
     private let process = Process()
     private let lock = NSLock()
@@ -211,7 +216,8 @@ private final class WorkChild: @unchecked Sendable {
         _ path: String, _ arguments: [String], tool: String, provider: ConnectorAI?, useEnvironment: Bool,
         directory: URL, input: String,
         rpc: Bool,
-        timeout: Double?, driver: WorkRPC?, compactToolLog: Bool, event: (@Sendable (String) -> Void)?
+        timeout: Double?, driver: WorkRPC?, compactToolLog: Bool,
+        inputLease: WorkInputLease?, event: (@Sendable (String) -> Void)?
     ) throws -> Data {
         let pipe = Pipe()
         let stdin = Pipe()
@@ -321,8 +327,14 @@ private final class WorkChild: @unchecked Sendable {
         } else {
             // Never put the question on the process command line.
             DispatchQueue.global().async {
-                try? writer.write(contentsOf: Data(input.utf8))
-                try? writer.close()
+                defer { try? writer.close() }
+                do {
+                    let lease = try inputLease?.acquire(input)
+                    defer { try? lease?.close() }
+                    try writer.write(contentsOf: Data(input.utf8))
+                } catch {
+                    if inputLease != nil { self.abort(error) }
+                }
             }
         }
         var aggregate = Data()
@@ -537,6 +549,7 @@ enum WorkBridge {
         input: String = "", rpc: Bool = false, timeout: Double? = 20, driver: WorkRPC? = nil,
         assistantProvider: Bool = false, userModel: String? = nil,
         useEnvironment: Bool = false, providerTest: ConnectorAI? = nil, compactToolLog: Bool = false,
+        inputLease: WorkInputLease? = nil,
         event: (@Sendable (String) -> Void)? = nil
     ) async throws -> Data {
         guard let binary = resolve(name) else { throw WorkIssue.notInstalled }
@@ -561,7 +574,7 @@ enum WorkBridge {
                             binary, args, tool: name,
                             provider: endpoint, useEnvironment: useEnvironment,
                             directory: directory, input: input, rpc: rpc, timeout: timeout, driver: driver,
-                            compactToolLog: compactToolLog, event: event
+                            compactToolLog: compactToolLog, inputLease: inputLease, event: event
                         )
                         promise.resume(returning: result)
                     } catch {
@@ -608,12 +621,17 @@ enum WorkBridge {
 
     static func execute(
         prompt: String, agent: WorkAgent, at directory: URL, access: WorkAccess, assistant: Bool = false,
-        web: Bool = false,
+        web: Bool = false, readingEffort: String? = nil,
+        inputLease: WorkInputLease? = nil,
         event: (@Sendable (String) -> Void)? = nil
     ) async throws -> String {
         guard !prompt.isEmpty, prompt.utf8.count <= 512_000 else { throw WorkIssue.tooLarge }
         let prompt = try await ModelInputHooks(assistant ? .assistant : .work, agent)?.apply(prompt) ?? prompt
         var command = arguments(agent, access: access, assistant: assistant)
+        if let effort = readingEffort, ["medium", "high"].contains(effort), assistant,
+           let i = command.firstIndex(where: { $0.hasPrefix("model_reasoning_effort=") }) {
+            command[i] = "model_reasoning_effort=\"\(effort)\""
+        }
         if assistant && web && agent == .codex, let i = command.firstIndex(of: "web_search=\"disabled\"") {
             command[i] = "web_search=\"live\""
         }
@@ -628,7 +646,7 @@ enum WorkBridge {
         }
         let data = try await invoke(
             agent.command, command, at: directory,
-            input: prompt + "\n", timeout: nil, event: event)
+            input: prompt + "\n", timeout: inputLease == nil ? nil : 480, inputLease: inputLease, event: event)
         try Task.checkCancellation()
         return try response(data, agent: agent, finalOnly: assistant)
     }
