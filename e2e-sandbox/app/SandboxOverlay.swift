@@ -318,7 +318,9 @@ struct VirtualNotice: Identifiable {
         guard app.chatID == nil || app.pending != app.chatID, !app.voice.finishingInChat else {
             throw ControlError("Chat busy", 409)
         }
-        app.navigate(.page(.jarvis))
+        // Sidebar's Jarvis action now starts a new chat. Regranting voice
+        // must resume the selected chat just like the production controller.
+        app.section = .jarvis
         app.mode = .chat
         do { try app.voice.openFixture(app: app, memory: memories, engine: engine) }
         catch { app.voice.cancel(); throw error }
