@@ -358,6 +358,7 @@ private struct ProjectShelf: View {
                                 } label: {
                                     HStack(spacing: 10) {
                                         Text(row.title).font(.body.weight(.medium)).lineLimit(1)
+                                        ProjectTypeBadge(row: row)
                                         TopicFlags(row: row)
                                         Spacer(minLength: 4)
                                         Text(row.activityDate, format: .dateTime.year().month().day())
@@ -431,7 +432,10 @@ private struct ProjectCard: View {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 13) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(row.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(row.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                                ProjectTypeBadge(row: row)
+                            }
                             Text(row.topicField(0) ?? row.readingBody).foregroundStyle(.secondary)
                                 .lineSpacing(3).lineLimit(2, reservesSpace: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)

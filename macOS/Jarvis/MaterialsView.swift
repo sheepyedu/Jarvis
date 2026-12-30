@@ -320,12 +320,15 @@ struct MaterialsView: View {
         MaterialProcessing.status(record, runtime: runtime)
     }
     @ViewBuilder private var memoryProgress: some View {
-        let states = library.records.filter { library.lastImport.isEmpty || library.lastImport.contains($0.id) }
+        let latest = !library.notice.isEmpty && !library.lastImport.isEmpty
+        let states = library.records.filter { !latest || library.lastImport.contains($0.id) }
             .map(status).filter { $0 != .preview }
         let done = states.filter { $0 == .done }.count
         if !states.isEmpty {
             HStack {
-                Text(en ? "Memory · \(done)/\(states.count) processed" : "记忆提炼 · 已处理 \(done)/\(states.count)")
+                let scope = latest ? app.t("本次导入", "Latest import") : app.t("全部资料", "All materials")
+                Text(en ? "\(scope) · Memory processing \(done)/\(states.count)" : "\(scope) · 记忆提炼已处理 \(done)/\(states.count) 份")
+                    .help(app.t("仅统计可提炼的资料，处理后不一定产生新记忆。", "Only eligible files count. Processing may yield no new memories."))
                 ProgressView(value: Double(done), total: Double(states.count)).frame(maxWidth: 220)
                 if states.contains(.running) { ProgressView().controlSize(.small) }
             }.font(.callout).foregroundStyle(.secondary)

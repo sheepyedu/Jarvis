@@ -34,6 +34,53 @@ import Foundation
     main.resumeUnsentChat(main.unsentChats[0].id)
     precondition(main.draft == "not yet sent" && main.unsentChats.isEmpty)
     main.draft = ""
+
+    let folderRoot = test.appendingPathComponent("folders/desktop")
+    let folders = JarvisStore(dataFolder: folderRoot)
+    precondition(folders.desk.chatFolders == nil)
+    let first = folders.saveChatFolder(name: " One ")!
+    let second = folders.saveChatFolder(name: "Two")!
+    precondition(folders.saveChatFolder(name: "one") == nil && folders.saveChatFolder(name: " ") == nil)
+    folders.startNewChat(in: first)
+    let chat = ChatLog(id: folders.chatInput.address, entries: [Entry(user: true, text: "filed chat")])
+    folders.desk.chats.insert(chat, at: 0)
+    folders.chatID = chat.id
+    precondition(folders.desk.chatFolders?.first?.members == [.home(chat.id)])
+    folders.fileChat(.work(chat.id), in: first)
+    folders.fileChat(.home(chat.id), in: second)
+    precondition(folders.saveChatFolder(name: "Two renamed", id: second) == second)
+    let reopened = JarvisStore(dataFolder: folderRoot)
+    precondition(reopened.desk.chatFolders?.first?.members == [.work(chat.id)])
+    precondition(reopened.desk.chatFolders?.last?.name == "Two renamed")
+    precondition(reopened.desk.chatFolders?.last?.members == [.home(chat.id)])
+    reopened.startNewChat(in: second)
+    reopened.draft = "draft inside folder"
+    reopened.openChat(chat.id)
+    precondition(reopened.unsentChats.count == 1 && reopened.draft.isEmpty)
+    reopened.resumeUnsentChat(reopened.unsentChats[0].id)
+    precondition(reopened.draft == "draft inside folder" && reopened.draftFolderID == second)
+    let history = WorkHistory()
+    func filedChats() -> [RecentConversation] {
+        reopened.sidebarConversations.page(chats: reopened.desk.chats, history: history,
+            archived: false, folders: reopened.desk.chatFolders ?? []).filed[second] ?? []
+    }
+    let other = ChatLog(entries: [Entry(user: true, text: "newer")])
+    reopened.desk.chats.append(other)
+    reopened.fileChat(.home(other.id), in: second)
+    reopened.togglePin(chat.id)
+    precondition(filedChats().first?.id == chat.id)
+    reopened.archiveChat(chat.id, true)
+    precondition(filedChats().count == 1 && filedChats().first?.id == other.id)
+    reopened.archiveChat(chat.id, false)
+    precondition(filedChats().count == 2)
+    reopened.deleteChatFolder(second)
+    precondition(reopened.draftFolderID == nil && reopened.desk.chats.contains { $0.id == chat.id })
+    precondition(reopened.desk.chatFolders?.first?.members == [.work(chat.id)])
+    reopened.fileChat(.work(chat.id), in: nil)
+    precondition(reopened.desk.chatFolders?.first?.members.isEmpty == true)
+    reopened.startNewChat()
+    precondition(reopened.draftFolderID == nil)
+    print("PASS local chat folders, move, rename, persistence, unfile and delete")
     main.navigate(.topic(.people))
     precondition(
         main.section == .memory && main.memoryCategory == .people && main.sidebarSelection == .page(.memory)

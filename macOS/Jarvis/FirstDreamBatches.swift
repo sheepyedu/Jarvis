@@ -77,10 +77,11 @@ struct FirstBatchReceipt: Codable, Sendable {
             try bad("importance: tasks or knowledge only")
         }
         if args["taskDomain"] != nil && category != .tasks { try bad("taskDomain: tasks only") }
+        if args["projectType"] != nil && category != .projects { try bad("projectType: projects only") }
         if args["peopleGroup"] != nil && category != .people { try bad("peopleGroup: people only") }
         if args["due"] != nil && category != .tasks { try bad("due: tasks only") }
         let optional = Set([
-            "state", "fields", "isPrivate", "importance", "taskDomain", "memoryDomain", "peopleGroup", "due",
+            "state", "fields", "isPrivate", "importance", "taskDomain", "memoryDomain", "peopleGroup", "projectType", "due",
         ])
         if let key = Set(args.keys).subtracting(optional.union(["category", "title", "body"])).sorted().first {
             try bad("unexpected field \(String(key.prefix(40))); omit it")

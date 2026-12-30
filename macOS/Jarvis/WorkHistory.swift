@@ -474,6 +474,7 @@ struct RecentWorkRow:View {
         .accessibilityIdentifier((item.fromJarvis == true ? "recent.dispatch." : "recent.work.")+item.id.uuidString)
         .contextMenu {
             Button(app.t("重命名","Rename"),systemImage:"pencil",action:rename)
+            ChatFolderMenu(member: .work(item.id))
         }
     }
 }

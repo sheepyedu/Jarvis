@@ -1,5 +1,81 @@
 import SwiftUI
 
+// Folders describe local navigation only. Never change a collaboration group or workspace.
+struct ChatFolder: Codable, Identifiable, Equatable {
+    enum Member: Codable, Hashable { case home(UUID), work(UUID) }
+    var id = UUID()
+    var name: String
+    var members: Set<Member> = []
+}
+
+extension RecentConversation {
+    var member: ChatFolder.Member {
+        switch self {
+        case .home(let chat): .home(chat.id)
+        case .work(let item): .work(item.id)
+        }
+    }
+}
+
+extension PersonalDesk {
+    mutating func fileChat(_ member: ChatFolder.Member, in folder: UUID?) {
+        guard var folders = chatFolders, folder == nil || folders.contains(where: { $0.id == folder }) else { return }
+        for i in folders.indices {
+            if folders[i].id == folder { folders[i].members.insert(member) }
+            else { folders[i].members.remove(member) }
+        }
+        chatFolders = folders
+    }
+}
+
+extension JarvisStore {
+    func fileChat(_ member: ChatFolder.Member, in folder: UUID?) {
+        desk.fileChat(member, in: folder)
+    }
+
+    @discardableResult func saveChatFolder(name: String, id: UUID? = nil) -> UUID? {
+        let title = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(56))
+        var folders = desk.chatFolders ?? []
+        guard !title.isEmpty, !folders.contains(where: { $0.id != id && $0.name.localizedCaseInsensitiveCompare(title) == .orderedSame })
+        else { return nil }
+        let key = id ?? UUID()
+        if let id {
+            guard let i = folders.firstIndex(where: { $0.id == id }) else { return nil }
+            folders[i].name = title
+        } else {
+            folders.append(ChatFolder(id: key, name: title))
+        }
+        desk.chatFolders = folders
+        return key
+    }
+
+    func deleteChatFolder(_ id: UUID) {
+        desk.chatFolders?.removeAll { $0.id == id }
+        if draftFolderID == id { draftFolderID = nil }
+    }
+}
+
+struct ChatFolderMenu: View {
+    @EnvironmentObject private var app: JarvisStore
+    let member: ChatFolder.Member
+
+    var body: some View {
+        if let folders = app.desk.chatFolders, !folders.isEmpty {
+            Menu(app.t("移至文件夹", "Move to folder"), systemImage: "folder") {
+                ForEach(folders) { folder in
+                    Button { app.fileChat(member, in: folder.id) } label: {
+                        Label(folder.name, systemImage: folder.members.contains(member) ? "checkmark" : "folder")
+                    }
+                }
+                if folders.contains(where: { $0.members.contains(member) }) {
+                    Divider()
+                    Button(app.t("移出文件夹", "Remove from folder")) { app.fileChat(member, in: nil) }
+                }
+            }
+        }
+    }
+}
+
 extension ChatLog {
     var archived: Bool { archivedAt != nil }
     var pinned: Bool { pinnedAt != nil }
@@ -75,11 +151,14 @@ extension JarvisStore {
         let branches: [RecentConversation.Branch]
         let limit: Int
         let archivedCount: Int
+        var filed = [UUID: [RecentConversation]]()
     }
 
     private weak var history: WorkHistory?
     private var rowsRevision: UInt64 = 0
     private var regular: Page?
+    private var liveWork = Set<UUID>()
+    private var chatFolders = [ChatFolder]()
     private var archive: Page?
 
     func invalidate() {
@@ -87,7 +166,13 @@ extension JarvisStore {
         archive = nil
     }
 
-    func page(chats: [ChatLog], history: WorkHistory, archived: Bool) -> Page {
+    func page(chats: [ChatLog], history: WorkHistory, archived: Bool,
+              folders: [ChatFolder] = [], live: Set<UUID> = []) -> Page {
+        if !archived && (liveWork != live || chatFolders != folders) {
+            regular = nil
+            liveWork = live
+            chatFolders = folders
+        }
         if self.history !== history || rowsRevision != history.rowsRevision {
             invalidate()
             self.history = history
@@ -97,11 +182,25 @@ extension JarvisStore {
         // merged already sorts home and Work together, including pin order.
         let matching = chats.filter { $0.archived == archived }
         let merged = RecentConversation.merged(matching, history.rows, archived: archived)
-        let branches = RecentConversation.branches(merged)
+        // Split the already sorted rows before grouping, keeping pins first inside folders too.
+        var owners = [ChatFolder.Member: UUID]()
+        for folder in folders where !archived {
+            for member in folder.members { owners[member] = folder.id }
+        }
+        var filed = [UUID: [RecentConversation]]()
+        let remaining = merged.filter { entry in
+            if let folder = owners[entry.member] {
+                filed[folder, default: []].append(entry)
+                return false
+            }
+            if !archived, case .work(let work) = entry { return !live.contains(work.id) }
+            return true
+        }
+        let branches = RecentConversation.branches(remaining)
         let pinned = archived ? 0 : branches.count { $0.items.first?.pin != nil }
         let total = chats.count + history.rows.count
         let page = Page(branches: branches, limit: max(12, pinned),
-                        archivedCount: archived ? merged.count : total - merged.count)
+                        archivedCount: archived ? merged.count : total - merged.count, filed: filed)
         if archived { archive = page } else { regular = page }
         return page
     }
@@ -114,6 +213,11 @@ struct ChatLibraryView: View {
     @ObservedObject private var dispatches = WorkSession.shared
     @State private var editingGroup: WorkPeerGroup?
     @State private var expanded = false
+    @State private var openFolders = Set<UUID>()
+    @State private var folderName = ""
+    @State private var editingFolder: UUID?
+    @State private var namingFolder = false
+    @State private var deletingFolder: ChatFolder?
     @State private var editing: RecentConversation?
     @State private var name = ""
     @Binding var delete: UUID?
@@ -138,6 +242,7 @@ struct ChatLibraryView: View {
         Button(t("重命名", "Rename"), systemImage: "pencil") {
             startRename(.home(chat))
         }
+        ChatFolderMenu(member: .home(chat.id))
         Divider()
         Button(t("删除", "Delete"), systemImage: "trash", role: .destructive) { delete = chat.id }
     }
@@ -179,18 +284,77 @@ struct ChatLibraryView: View {
                 rename: { startRename(entry) })
         }
     }
-    var body: some View {
-        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: false)
-        let live = Set(tabs.visible.map(\.address))
-        let list = page.branches.compactMap { branch -> RecentConversation.Branch? in
-            let items = branch.items.filter { entry in
-                if case .work(let row) = entry { return !live.contains(row.id) }
-                return true
+    private func nameFolder(_ folder: ChatFolder? = nil) {
+        editingFolder = folder?.id
+        folderName = folder?.name ?? ""
+        namingFolder = true
+    }
+
+    private func folders(_ entries: [UUID: [RecentConversation]]) -> some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(t("文件夹", "Folders")).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                Spacer()
+                Button { nameFolder() } label: { Image(systemName: "folder.badge.plus") }
+                    .accessibilityLabel(t("新建文件夹", "New folder")).help(t("新建文件夹", "New folder"))
+            }.buttonStyle(.plain).padding(.horizontal, 13).padding(.bottom, 3)
+            ForEach(app.desk.chatFolders ?? []) { folder in
+                let open = openFolders.contains(folder.id)
+                HStack(spacing: 6) {
+                    Button {
+                        if open { openFolders.remove(folder.id) } else { openFolders.insert(folder.id) }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: open ? "folder.fill" : "folder").foregroundStyle(app.accent)
+                            Text(verbatim: folder.name).lineLimit(1)
+                            Spacer(minLength: 2)
+                        }.contentShape(Rectangle())
+                    }
+                    Button {
+                        openFolders.insert(folder.id)
+                        app.startNewChat(in: folder.id)
+                    } label: { Image(systemName: "plus").frame(width: 23, height: 27) }
+                        .help(t("在文件夹中新建对话", "New chat in folder"))
+                        .accessibilityLabel(t("在文件夹中新建对话", "New chat in folder"))
+                }.font(.callout).padding(.horizontal, 11).buttonStyle(.plain)
+                    .contextMenu {
+                        Button(t("重命名", "Rename")) { nameFolder(folder) }
+                        Button(t("删除文件夹", "Delete folder"), role: .destructive) { deletingFolder = folder }
+                    }
+                if open {
+                    let children = entries[folder.id] ?? []
+                    if children.isEmpty {
+                        Text(t("暂无对话", "No chats")).font(.caption).foregroundStyle(.tertiary)
+                    }
+                    ForEach(children, id: \.member) { entry in entryRow(entry).padding(.leading, 10) }
+                }
             }
-            return items.isEmpty ? nil : .init(group: branch.group, items: items)
         }
+        .alert(editingFolder == nil ? t("新建文件夹", "New folder") : t("重命名文件夹", "Rename folder"),
+               isPresented: $namingFolder) {
+            TextField(t("文件夹名称", "Folder name"), text: $folderName)
+            Button(t("取消", "Cancel"), role: .cancel) {}
+            Button(t("保存", "Save")) {
+                if let key = app.saveChatFolder(name: folderName, id: editingFolder) {
+                    openFolders.insert(key)
+                } else { app.flash(t("请输入不重复的文件夹名称", "Enter a unique folder name")) }
+            }.keyboardShortcut(.defaultAction)
+        }
+        .alert(t("删除文件夹？", "Delete folder?"),
+               isPresented: Binding(get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }),
+               presenting: deletingFolder) { folder in
+            Button(t("删除", "Delete"), role: .destructive) { app.deleteChatFolder(folder.id) }
+            Button(t("取消", "Cancel"), role: .cancel) {}
+        } message: { _ in Text(t("其中的对话会保留。", "The conversations will be kept.")) }
+    }
+
+    var body: some View {
+        let page = app.sidebarConversations.page(chats: app.desk.chats, history: workHistory, archived: false,
+                                                 folders: app.desk.chatFolders ?? [], live: Set(tabs.visible.map(\.address)))
+        let list = page.branches
         let limit = page.limit
         VStack(alignment: .leading, spacing: 9) {
+            folders(page.filed).padding(.bottom, 5)
             Text(t("最近对话", "Recent chats")).font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary).padding(.horizontal, 13)
             ForEach(app.unsentChats) { draft in
@@ -201,7 +365,7 @@ struct ChatLibraryView: View {
             }
             OpenWorkSessions { startRename(.work($0)) }
             LazyVStack(spacing: 3) {
-                if page.branches.isEmpty && app.unsentChats.isEmpty && app.workDraft.isEmpty && tabs.other.isEmpty {
+                if page.branches.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty && app.workDraft.isEmpty && tabs.other.isEmpty {
                     Text(t("还没有对话", "No chats yet")).font(.callout)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)

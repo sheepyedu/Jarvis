@@ -70,6 +70,7 @@ struct MemoryDetail: View {
                                 if item.category == .tasks || item.category == .knowledge {
                                     TopicRankBadge(rank: item.topicRank)
                                 }
+                                if item.category == .projects { ProjectTypeBadge(row: item) }
                                 if item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
                                 if item.isPrivate { MemoryChip(title: app.t("私密", "Private"), icon: "lock.fill") }
                             }
@@ -407,6 +408,10 @@ struct MemoryEditor: View {
                         .onChange(of: draft.category) { _, category in
                             draft.state = 0
                             draft.fields = [:]
+                            if category != .projects {
+                                draft.projectType = nil
+                                draft.projectTypeManual = nil
+                            }
                             if category != .tasks && category != .knowledge { draft.importance = nil }
                             if category != .tasks {
                                 draft.taskDomain = nil
@@ -432,6 +437,16 @@ struct MemoryEditor: View {
                     if draft.category == .people {
                         PortraitChooser(draft: $draft, loading: $photoLoading)
                         PersonOptions(draft: $draft)
+                    }
+                    if draft.category == .projects {
+                        Picker(app.t("项目类型", "Project type"), selection: Binding(
+                            get: { draft.resolvedProjectType },
+                            set: { draft.selectProjectType($0) }
+                        )) {
+                            ForEach(ProjectType.allCases, id: \.self) { type in
+                                Text(type.label(app.english)).tag(type)
+                            }
+                        }.pickerStyle(.segmented)
                     }
                     if draft.category == .tasks {
                         TaskProjectPicker(task: draft, selection: $membership)

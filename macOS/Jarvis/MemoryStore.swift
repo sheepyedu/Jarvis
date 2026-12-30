@@ -103,6 +103,17 @@ enum PeopleGroup: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum ProjectType: String, Codable, CaseIterable, Sendable {
+    case investment, unclassified
+
+    func label(_ en: Bool) -> String {
+        switch self {
+        case .investment: return en ? "Investment" : "投资项目"
+        case .unclassified: return en ? "Unclassified" : "未分类"
+        }
+    }
+}
+
 struct MemoryRecord: Codable, Identifiable, Equatable {
     var id = UUID()
     var title: String
@@ -134,6 +145,15 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     // nil is an unclassified legacy record. Sorting must not silently assign a domain.
     var importance: Int? = nil
     var taskDomain: String? = nil
+    var projectType: ProjectType? = nil
+    var projectTypeManual: Bool? = nil
+    var resolvedProjectType: ProjectType { projectType ?? .unclassified }
+
+    mutating func selectProjectType(_ type: ProjectType) {
+        guard category == .projects else { return }
+        projectType = type
+        projectTypeManual = true
+    }
     var deadline: Date? = nil
     var lastActivity: Date? = nil
     // A scope for this assertion, independent of the person's display group.

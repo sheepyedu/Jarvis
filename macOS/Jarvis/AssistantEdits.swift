@@ -64,6 +64,8 @@ enum AssistantEdits {
             "memoryDomain": ["type": "string", "enum": ["work", "life", "mixed"], "description": "Information scope across all memory categories."],
             "due": date,
             "peopleGroup": ["type": "string", "enum": ["friends", "family"]],
+            "projectType": ["type": "string", "enum": ["investment", "unclassified"],
+                            "description": "Projects only. Use investment only with explicit evidence of an investment relationship. Omit if uncertain."],
             "heatOverride": [
                 "type": "integer", "minimum": -1, "maximum": 100,
                 "description": "People only. -1 restores automatic placement.",
@@ -358,6 +360,11 @@ enum AssistantEdits {
             item.setDeadline(try deadline(due))
         }
         if let stamp = args["occurred"] as? String { item.occurred = try date(stamp) }
+        if let raw = args["projectType"] {
+            guard category == .projects, let string = raw as? String, let type = ProjectType(rawValue: string)
+            else { throw Failure.invalid }
+            if item.projectTypeManual != true { item.projectType = type }
+        }
         if let group = args["peopleGroup"] as? String {
             guard category == .people else { throw Failure.invalid }
             item.peopleGroup = PeopleGroup(rawValue: group)

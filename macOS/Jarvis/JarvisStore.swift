@@ -174,6 +174,7 @@ struct PersonalDesk: Codable {
     // Local captions only. Never change the original dispatch text or a provider title.
     var dispatchTitles:[UUID:String]? = nil
     var chats: [ChatLog] = []
+    var chatFolders: [ChatFolder]?
     var todos: [JournalTodo] = []
     var notes: [String: String] = [:]
     var tracking: TrackingLedger? = nil
@@ -407,6 +408,10 @@ struct PersonalDesk: Codable {
             if sidebarState.chatID != newValue {
                 chatChanging.send(newValue)
                 sidebarState.chatID = newValue
+                if let id = newValue, let folderID = draftFolderID {
+                    if id == chatInput.address { fileChat(.home(id), in: folderID) }
+                    draftFolderID = nil
+                }
             }
             chatInput.bindConfiguration(activeChat?.boundConfiguration)
         }
@@ -732,8 +737,10 @@ struct PersonalDesk: Codable {
             section = .work
         }
     }
-    private var parkedDraft: PendingInput?
+    private var parkedDraftID: UUID?
+    @Published var draftFolderID: UUID?
     struct UnsentChat: Identifiable {
+        let folderID: UUID?
         let id = UUID()
         let input: PendingInput
     }
@@ -743,32 +750,37 @@ struct PersonalDesk: Codable {
         guard !firstRunning, chatInput.pendingTransfers == 0,
               let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
         let saved = unsentChats.remove(at: i)
-        startNewChat()
+        if parkedDraftID == id { parkedDraftID = nil }
+        startNewChat(in: saved.folderID)
         draft = saved.input.text
         chosen = saved.input.memories
         chatInput.files = saved.input.files
         if !chatInput.configurationLocked { chatInput.agent = saved.input.provider }
     }
 
-    func startNewChat() {
+    func startNewChat(in folderID: UUID? = nil) {
         guard !firstRunning, chatInput.pendingTransfers == 0 else { return }
-        if chatID == nil && (!draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty) {
-            let input = PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
-            unsentChats.insert(UnsentChat(input: input), at: 0)
-            chatInput.files = []
-        }
         openChat(restoring: false)
+        draftFolderID = desk.chatFolders?.first { $0.id == folderID }?.id
         composing = true
         chatInput.requestFocus()
     }
 
-    func parkLandingDraft() {
-        guard chatID == nil, !draft.isEmpty || !chatInput.files.isEmpty || !chosen.isEmpty else {return}
-        parkedDraft = PendingInput(text:draft,files:chatInput.files,memories:chosen,provider:chatInput.agent)
-        chatInput.files=[]
-        draft=""
-        chosen=[]
+    @discardableResult private func saveUnsentChat() -> UUID? {
+        guard chatID == nil, !draft.isEmpty || !chatInput.files.isEmpty || !chosen.isEmpty else { return nil }
+        let input = PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
+        let saved = UnsentChat(folderID: draftFolderID, input: input)
+        unsentChats.insert(saved, at: 0)
+        chatInput.files = []
+        draft = ""
+        chosen = []
+        return saved.id
     }
+
+    func parkLandingDraft() {
+        if let saved = saveUnsentChat() { parkedDraftID = saved }
+    }
+
     func sendToJarvis(_ todo:JournalTodo) {
         guard pending==nil, chatInput.pendingTransfers==0, !firstRunning else{return}
         let task = todo.privateTaskID ?? desk.taskPairs?.first(where: {
@@ -795,6 +807,8 @@ struct PersonalDesk: Codable {
     }
     func openChat(_ id: UUID? = nil, restoring:Bool = true) {
         WorkHistory.shared.cancelOpen()
+        saveUnsentChat()
+        draftFolderID = nil
         if id == nil || id != voice.activeChatID { voice.stop() }
         if let old = chatID {
             if !draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty || inputDrafts[old] != nil {
@@ -805,8 +819,14 @@ struct PersonalDesk: Codable {
         } else {
             chatInput.removeFiles()
         }
-        let restore = id.flatMap { inputDrafts[$0] == nil ? nil : inputDrafts.removeValue(forKey: $0) } ?? (id==nil && restoring ? parkedDraft:nil)
-        if id==nil && restoring && parkedDraft != nil {parkedDraft=nil;composing=true}
+        var restore = id.flatMap { inputDrafts.removeValue(forKey: $0) }
+        if id == nil, restoring, let key = parkedDraftID,
+           let index = unsentChats.firstIndex(where: { $0.id == key }) {
+            let saved = unsentChats.remove(at: index)
+            restore = saved.input
+            draftFolderID = desk.chatFolders?.first { $0.id == saved.folderID }?.id
+            parkedDraftID = nil
+        }
         if id == nil || chatInput.address != id { chatInput.address = id ?? UUID() }
         if chatInput.error != nil { chatInput.error = nil }
         chatID = id
@@ -990,7 +1010,10 @@ struct PersonalDesk: Codable {
         }
         for job in (desk.dispatchReceipts ?? []) where job.chat==id {desk.dispatchTitles?[job.id]=nil}
         desk.dispatchReceipts?.removeAll { $0.chat == id }
-        desk.chats.removeAll { $0.id == id }
+        var next = desk
+        next.chats.removeAll { $0.id == id }
+        next.fileChat(.home(id), in: nil)
+        desk = next
     }
     func cancel() {
         voice.cancel()

@@ -55,12 +55,12 @@ enum JarvisMCP {
         switch name {
         case "memory_create":
             accepted = [
-                "title", "category", "body", "fields", "peopleGroup", "state", "importance", "taskDomain",
+                "title", "category", "body", "fields", "peopleGroup", "projectType", "state", "importance", "taskDomain",
                 "memoryDomain", "due", "isPrivate",
             ]
         case "memory_update":
             accepted = [
-                "body", "appendBody", "fields", "peopleGroup", "state", "importance", "taskDomain", "memoryDomain",
+                "body", "appendBody", "fields", "peopleGroup", "projectType", "state", "importance", "taskDomain", "memoryDomain",
                 "due", "isPrivate", "frozen",
             ]
         case "todo_create": accepted = ["text", "priority", "taskDomain", "due"]
@@ -336,6 +336,7 @@ struct DreamActions {
                 if args["importance"] != nil && !["tasks", "knowledge"].contains(domain) {
                     throw Reject("importance: tasks or knowledge only.")
                 }
+                if args["projectType"] != nil && domain != "projects" { throw Reject("projectType: projects only.") }
                 if args["peopleGroup"] != nil && domain != "people" { throw Reject("peopleGroup: people only.") }
                 if (args["due"] != nil || args["taskDomain"] != nil) && domain != "tasks" {
                     throw Reject("due / taskDomain: tasks only.")

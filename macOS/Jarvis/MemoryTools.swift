@@ -431,7 +431,10 @@ struct MemoryTools {
         if let due = row.taskDeadline { result["due"] = iso(due) }
         result["managed"] = row.dreamManaged == true
         result["lastActivity"] = iso(row.activityDate)
-        if row.category == .projects { result["inactive"] = row.isDormantProject }
+        if row.category == .projects {
+            result["inactive"] = row.isDormantProject
+            result["projectType"] = row.resolvedProjectType.rawValue
+        }
         if let date = row.frozenAt {
             result["frozen"] = true
             result["frozenAt"] = iso(date)

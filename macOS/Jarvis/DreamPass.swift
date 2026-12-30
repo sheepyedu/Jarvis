@@ -215,6 +215,7 @@ enum DreamPromptBudget {
                 row.isPrivate ? "private" : nil, row.pinned ? "pinned" : nil,
                 row.importance.map { "importance=\($0)" },
                 row.taskDomain.map { "taskDomain=\($0)" },
+                row.projectType.map { "projectType=\($0.rawValue)" },
                 row.taskDeadline.map { "due=\($0.formatted(.iso8601))" },
                 row.canRetire(at: end) ? "可核实过时性" : nil,
                 row.dormantProject(at: end) ? "长期静默，未确认完工" : nil,
@@ -537,7 +538,7 @@ enum DreamPromptBudget {
             edits 每项仅可为以下两种形式。标题与 category 稳定、避免重复；同一实体新进展优先 patches。开放待办只建本人确实需要跟进的可执行事项。完成的任务记忆 state=4，不能生成开放待办。
             {"tool":"memory_create","arguments":{"category":"projects","title":"标题","body":"简明完整事实","state":1,"fields":{"0":"目标"},"isPrivate":false},"evidence":["e1"]}
             {"tool":"todo_create","arguments":{"text":"行动","priority":false},"evidence":["e1"]}
-            memory_create 的 category、title、body 必填，其他可选；只在人物加 peopleGroup=family 或 friends。todo_create 的 text 必填，可加 taskDomain。任务和待办仅在有明确期限时传 due，有时刻时使用带时区的 ISO 8601，仅有日期用 YYYY-MM-DD（当天结束），没有期限不传。未知字段省略。state 整数和 fields 字符串键从 0 编号。
+            memory_create 的 category、title、body 必填，其他可选；只在人物加 peopleGroup=family 或 friends。仅当有明确投资关系证据时，为 projects 设置 projectType="investment"。普通项目或依据不足省略该字段，不按标题推断。todo_create 的 text 必填，可加 taskDomain。任务和待办仅在有明确期限时传 due，有时刻时使用带时区的 ISO 8601，仅有日期用 YYYY-MM-DD（当天结束），没有期限不传。未知字段省略。state 整数和 fields 字符串键从 0 编号。
             任务和知识请设置 importance，整数 2 为影响关键决定、本人重要承诺或长期高复用原则，1 为普通，0 为低优先或局部背景。任务另传 taskDomain 为 work（含研究、学校、协作）或 life（日常、家人、私人安排），不清楚则省略。以上字段可在创建和 patches 里传，其他分类不可传。
             \(schema)
             patches 使用已有条目的 id。记忆可以提供 appendBody、state、fields 或完整的 body 来浓缩重复内容并保留有效事实；任务可提供 due，待办可提供 done、text、priority、due、taskDomain，不编造时间。例 {"id":"m1","appendBody":"新增变化","state":2,"evidence":["e1"]}。增量和初始更新必须有本页证据。长期整理可根据已有材料做归并。出现前后版本冲突时，保留历史但更新过期的字段，尤其检查数字、交付状态与回退变更，明确区分个人承诺和推断。仅 daily/weekly/monthly 可对已过时且不再活跃的记录给出 frozen:true，不能冷冻仍在推进的项目、承诺、长期关系或偏好。
@@ -824,7 +825,7 @@ extension DreamPass {
                     "id": row.id.uuidString, "expectedRevision": AssistantEdits.revision(row),
                     "appendBody": body, "source": args["source"] as? String ?? "Dreaming",
                 ]
-                for k in ["fields", "state", "peopleGroup", "importance", "taskDomain", "memoryDomain", "due"] { patch[k] = args[k] }
+                for k in ["fields", "state", "peopleGroup", "projectType", "importance", "taskDomain", "memoryDomain", "due"] { patch[k] = args[k] }
                 if row.category == .tasks, let state = patch["state"] as? Int,
                    (state >= 4) != (row.state >= 4) { patch["state"] = nil }
                 if args["isPrivate"] as? Bool == true { patch["isPrivate"] = true }
@@ -872,10 +873,11 @@ extension DreamPass {
             let restoring = patch["frozen"] as? Bool == false && !ev.isEmpty
             if let original = records[id], let row = live(original.id, restoring: restoring) {
                 var args = patch.filter {
-                    ["state", "fields", "body", "appendBody", "peopleGroup", "importance", "taskDomain", "memoryDomain", "due"]
+                    ["state", "fields", "body", "appendBody", "peopleGroup", "projectType", "importance", "taskDomain", "memoryDomain", "due"]
                         .contains(
                             $0.key)
                 }
+                if ev.isEmpty { args["projectType"] = nil }
                 let tracked=row.category == .tasks || row.category == .projects
                 let terminal=row.category == .tasks ? 4:3
                 let suggested=patch["done"] as? Bool==true || (args["state"] as? Int ?? 0)>=terminal

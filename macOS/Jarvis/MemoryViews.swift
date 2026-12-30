@@ -400,6 +400,15 @@ private struct MemoryPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity).id("memory-people")
             } else {
                 toolbar(results).padding(.horizontal, 1)
+                if board == .projects {
+                    Picker(app.t("项目类型", "Project type"), selection: $refinement.projectType) {
+                        Text(app.t("全部", "All")).tag(ProjectType?.none)
+                        ForEach(ProjectType.allCases, id: \.self) { type in
+                            Text(type.label(app.english)).tag(Optional(type))
+                        }
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 390)
+                }
                 if let board, ranked, !results.isEmpty || refinement.active {
                     TopicRefinementBar(type: board, selection: $refinement,
                         projects: board == .tasks ? pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes) : [],
@@ -822,6 +831,7 @@ struct MemoryTile: View {
                         }
                         Spacer()
                         flags
+                        if item.category == .projects { ProjectTypeBadge(row: item) }
                         if focused && item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
                         if focused && (item.category == .tasks || item.category == .knowledge) {
                             TopicRankBadge(rank: item.topicRank)

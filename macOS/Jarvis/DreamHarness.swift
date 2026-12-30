@@ -500,7 +500,7 @@ enum DreamHarness {
             detail.removeFirst(op.count + 1)
         }
         let valid = ["title","body","appendBody","category","evidence","state","fields","isPrivate","due",
-                     "importance","taskDomain","memoryDomain","peopleGroup","summary","decisions","items",
+                     "importance","taskDomain","memoryDomain","peopleGroup", "projectType","summary","decisions","items",
                      "moments","edits","patches","id","ids","read","frozen","done","text","completionReason",
                      "offset","limit","text_offset","links","evidence_missing","evidence_unknown","evidence_unread"]
         if let field = valid.first(where: { detail.hasPrefix($0+":") || detail.hasPrefix($0+"[") }) { return field }

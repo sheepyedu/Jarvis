@@ -591,33 +591,38 @@ extension DreamEntry {
         let imports = page.filter { $0.source == MaterialDream.source }
         processingMaterials = Dictionary(imports.map { ($0.ref, $0.date) }, uniquingKeysWith: { _, last in last })
         defer { processingMaterials = [:] }
-        var draft: DreamPass.Draft
-        do { draft = try await pass.prepare() }
-        catch {
-            if !(error is CancellationError) { failedMaterials.merge(processingMaterials) { _, new in new } }
+        do {
+            var draft = try await pass.prepare()
+            try check(app, sources)
+            if !imports.isEmpty {
+                // A replacement while the model was working invalidates this draft.
+                let current = try await app.materials.store.dreamFiles()
+                let dates = Dictionary(current.map { (MaterialDream.reference($0), $0.changedAt) },
+                                       uniquingKeysWith: { _, last in last })
+                guard imports.allSatisfy({ dates[$0.ref] == $0.date }) else { throw CancellationError() }
+                try check(app, sources)
+            }
+            draft.entry.pageKey = key
+            draft.entry.pageIndex = 0
+            draft.entry.pageCount = 1
+            draft.entry.finalPage = true
+            if stage.consolidates {
+                draft.entry.sources = Dictionary(grouping: index.rows.filter { $0.date >= start || $0.source == MaterialDream.source }, by: \.source).mapValues(\.count)
+            }
+            let advancesCursor = stage == .increment || (stage == .daily && end > (history.cursor ?? .distantPast))
+            let (current, receipt, _) = try pass.install(draft, all: page, unavailable: history.scanMissing,
+                                                       finalWindow: advancesCursor)
+            history = current
+            if !imports.isEmpty {
+                failedMaterials = failedMaterials.filter { processingMaterials[$0.key] == nil }
+            }
+            return receipt
+        } catch {
+            if !(error is CancellationError), !imports.isEmpty {
+                failedMaterials.merge(processingMaterials) { _, new in new }
+            }
             throw error
         }
-        try check(app, sources)
-        if !imports.isEmpty {
-            // A replacement while the model was working invalidates this draft.
-            let current = try await app.materials.store.dreamFiles()
-            let dates = Dictionary(current.map { (MaterialDream.reference($0), $0.changedAt) },
-                                   uniquingKeysWith: { _, last in last })
-            guard imports.allSatisfy({ dates[$0.ref] == $0.date }) else { throw CancellationError() }
-            try check(app, sources)
-        }
-        draft.entry.pageKey = key
-        draft.entry.pageIndex = 0
-        draft.entry.pageCount = 1
-        draft.entry.finalPage = true
-        if stage.consolidates {
-            draft.entry.sources = Dictionary(grouping: index.rows.filter { $0.date >= start || $0.source == MaterialDream.source }, by: \.source).mapValues(\.count)
-        }
-        let advancesCursor = stage == .increment || (stage == .daily && end > (history.cursor ?? .distantPast))
-        let (current, receipt, _) = try pass.install(draft, all: page, unavailable: history.scanMissing,
-                                                   finalWindow: advancesCursor)
-        history = current
-        return receipt
     }
 
     private func enqueue(_ day: Date, kind: DreamDeferredItem.Kind, events: [DreamEvidence], now: Date) {

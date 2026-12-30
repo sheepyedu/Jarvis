@@ -1271,6 +1271,7 @@ private struct WorkTabLabel: View {
             .contextMenu {
                 if let item = history.rows.first(where: { $0.id == tab.address }) {
                     Button(app.t("重命名", "Rename")) { rename(item) }
+                    ChatFolderMenu(member: .work(item.id))
                     if item.archived == true {
                         Button(app.t("移回最近对话", "Unarchive")) { history.archive(item.id, false, in: app) }
                     }

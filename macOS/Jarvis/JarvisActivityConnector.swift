@@ -28,7 +28,7 @@ struct JarvisChange: Codable, Identifiable {
                 if row.links != before.links { fields.append("关联") }
                 if row.pinned != before.pinned { fields.append(row.pinned ? "固定" : "取消固定") }
                 if row.category != before.category || row.taskDomain != before.taskDomain
-                    || row.peopleGroup != before.peopleGroup
+                    || row.peopleGroup != before.peopleGroup || row.resolvedProjectType != before.resolvedProjectType
                 {
                     fields.append("分类")
                 }

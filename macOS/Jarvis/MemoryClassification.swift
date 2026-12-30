@@ -80,7 +80,8 @@ struct TopicRefinement: Equatable {
     var rank: TopicRank?
     var area: TopicArea?
     var project: TaskMembership = .unchanged
-    var active: Bool { rank != nil || area != nil || project != .unchanged }
+    var projectType: ProjectType?
+    var active: Bool { projectType != nil || rank != nil || area != nil || project != .unchanged }
     func includes(_ task: MemoryRecord, index: TopicIndex?) -> Bool {
         guard task.category == .tasks, let index else { return true }
         switch project {
@@ -90,12 +91,14 @@ struct TopicRefinement: Equatable {
         }
     }
     func matches(_ row: MemoryRecord) -> Bool {
+        if row.category == .projects, let projectType { return row.resolvedProjectType == projectType }
         guard row.category == .tasks || row.category == .knowledge else { return true }
         return (rank == nil || row.topicRank == rank)
             && (area == nil || row.category != .tasks || row.topicArea == area)
     }
     func applying(to row: MemoryRecord) -> MemoryRecord {
         var result = row
+        if let projectType { result.selectProjectType(projectType) }
         if let rank, row.category == .tasks || row.category == .knowledge { result.importance = rank.stored }
         if let area, row.category == .tasks { result.taskDomain = area.stored }
         return result
@@ -113,6 +116,17 @@ enum TopicOrder {
         }
         if self == .title { return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending }
         return lhs.updated > rhs.updated
+    }
+}
+
+struct ProjectTypeBadge: View {
+    @EnvironmentObject private var app: JarvisStore
+    let row: MemoryRecord
+
+    var body: some View {
+        MemoryChip(title: row.resolvedProjectType.label(app.english),
+                   color: row.resolvedProjectType == .investment ? .blue : .secondary)
+            .fixedSize()
     }
 }
 

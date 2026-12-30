@@ -420,6 +420,9 @@ struct TopBar: View {
                     Text(app.t("记忆 · 整理", "Memory · Dreaming")).font(.headline)
                 } else if app.section == .jarvis && app.mode != .chat {
                     Text(app.mode.name(app.english)).font(.system(size: 18, weight: .semibold))
+                } else if app.section == .jarvis, let folderID = app.draftFolderID,
+                          let folder = app.desk.chatFolders?.first(where: { $0.id == folderID }) {
+                    Label(folder.name, systemImage: "folder").font(.headline).lineLimit(1)
                 } else if app.section != .jarvis {
                     Text(app.section.title(app.english)).font(.system(size: 18, weight: .semibold))
                 }

@@ -39,11 +39,45 @@ import SQLite3
             try manifest(root)
             try await tickets(root)
             try flowHandoff(root)
+            try projectClassification(root)
             print("PASS Dreaming 2.0 offline regression suite")
         } catch {
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func projectClassification(_ root: URL) throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("types/desktop"))
+        let folder = root.appendingPathComponent("types/memory")
+        let memory = MemoryStore(folder: folder)
+        let legacy = MemoryRecord(title: "Investment club", body: "Book review", category: .projects, state: 1)
+        let decoded = try JSONDecoder().decode(MemoryRecord.self, from: JSONEncoder().encode(legacy))
+        let investments = TopicRefinement(projectType: .investment)
+        let other = TopicRefinement(projectType: .unclassified)
+        try expect(other.matches(decoded) && !investments.matches(decoded), "no classification by keyword")
+        try expect(investments.applying(to: decoded).state == 1, "type independent of progress")
+        let args: Object = ["category": "projects", "title": "Orion", "body": "Invested in Orion", "projectType": "investment"]
+        try AssistantEdits.validateCreation(name: "memory_create", args: args)
+        for invalid in [["category": "knowledge"], ["projectType": "unknown"]] {
+            let malformed = args.merging(invalid) { _, new in new }
+            try expect((try? AssistantEdits.validateCreation(name: "memory_create", args: malformed)) == nil, "invalid type")
+        }
+        _ = try AssistantEdits.apply(name: "memory_create", args: args, app: app, memories: memory, dreaming: true)
+        guard var row = memory.records.first else { throw Failure(check: "missing project") }
+        try expect(investments.matches(row) && !other.matches(row), "structured investment type")
+        row.selectProjectType(.unclassified)
+        memory.save(row)
+        let reopened = MemoryStore(folder: folder)
+        guard let saved = reopened.records.first else { throw Failure(check: "missing saved project") }
+        _ = try AssistantEdits.apply(name: "memory_update", args: [
+            "id": saved.id.uuidString, "expectedRevision": AssistantEdits.revision(saved),
+            "projectType": "investment", "appendBody": "New evidence"
+        ], app: app, memories: reopened, dreaming: true)
+        try expect(reopened.records.first.map {
+            other.matches($0) && $0.projectTypeManual == true && $0.body.contains("New evidence")
+        } == true, "manual correction survives reload and Dreaming update")
+        print("PASS project filters, legacy records, structured types and manual precedence")
     }
 
     static func flowHandoff(_ root: URL) throws {
@@ -303,7 +337,7 @@ import SQLite3
         let ref = DreamInputs.reference("materials", original.id.uuidString)
         let current = try await upload("Orion ships in May")
         let day = Calendar.current.startOfDay(for: current.updatedAt.addingTimeInterval(10 * 86400))
-        var clock = day.addingTimeInterval(12 * 3600)
+        var clock = day.addingTimeInterval(10 * 3600)
         var history = DreamHistory()
         history.deltaModeEnabled = true
         history.initialStart = original.updatedAt.addingTimeInterval(-3600)
@@ -312,8 +346,10 @@ import SQLite3
         try history.save(app.home)
         var calls = 0
         var replaceInFlight = false
+        var simulateFailure = true
         let engine = DreamingEngine(book: BriefingStore { _ in "# Review\n\n## Summary\nOK" },
             clock: { clock }, sources: { [] }, replay: true, sourceRoot: base, answer: { prompt in
+                if simulateFailure { throw Failure(check: "mock model unavailable") }
                 calls += 1
                 try expect(prompt.contains("materials"), "material-only delta")
                 if replaceInFlight { _ = try await upload("Revised to June") }
@@ -330,10 +366,20 @@ import SQLite3
         try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "unreadable copy not committed")
         try expect(MaterialProcessing.status(current, runtime: runtime) == .unreadable, "unreadable version")
         try FileManager.default.moveItem(at: moved, to: current.fileURL)
+        // Default scheduled windows end at even hours. Simulate a failed window, then retry at 14:00.
+        clock = day.addingTimeInterval(12 * 3600)
+        do {
+            try await runtime.advance(to: clock, app: app, library: library)
+            throw Failure(check: "expected the model failure to propagate")
+        } catch let failure as Failure where failure.check == "mock model unavailable" {}
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .failed && runtime.history.seen[ref] == nil,
+                   "model failure is visible without consuming the document")
+        simulateFailure = false
         clock = day.addingTimeInterval(14 * 3600)
         try await runtime.advance(to: clock, app: app, library: library)
         let saved = try DreamHistory.read(app.home)
-        try expect(MaterialProcessing.status(current, runtime: runtime) == .done, "processed version")
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .done && runtime.failedMaterials[ref] == nil,
+                   "processed version clears transient failure")
         let cards = MemoryStore(folder: memory).records
         try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt && saved.lastScanEndPending == 0,
                    "missed material delivered once after long offline interval")
