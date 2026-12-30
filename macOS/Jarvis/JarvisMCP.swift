@@ -312,15 +312,45 @@ struct DreamActions {
         }
         let schema = JarvisMCP.action(name, requireEvidence: JarvisMCP.needsEvidence(contract.stage))
         let fields = schema["properties"] as! Object
+        // Normalize harmless empty optional entries before field validation so fast models aren't blocked by blanks.
+        var normalizedArgs = args
+        if var fdict = normalizedArgs["fields"] as? [String: Any] {
+            for (k, v) in fdict {
+                if let s = v as? String, s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    fdict.removeValue(forKey: k)
+                }
+            }
+            normalizedArgs["fields"] = fdict.isEmpty ? nil : fdict
+        }
+        if let arr = normalizedArgs["derivedFrom"] as? [Any], arr.isEmpty { normalizedArgs["derivedFrom"] = nil }
+        if let arr = normalizedArgs["evidenceQuotes"] as? [Any], arr.isEmpty { normalizedArgs["evidenceQuotes"] = nil }
+        if let profile = normalizedArgs["projectProfile"] as? Object, profile.isEmpty { normalizedArgs["projectProfile"] = nil }
+        let args = normalizedArgs
+
         for key in schema["required"] as! [String] where args[key] == nil {
             throw Reject("\(name).\(key): field required.")
         }
         for (field, value) in args {
             guard let spec = fields[field] as? Object else {
-                throw Reject("\(name).\(field): unsupported field. Check tools/list.")
+                throw Reject("\(name).\(field): unsupported field. Allowed keys: \(fields.keys.sorted().joined(separator: ", ")).")
             }
             if field == "evidence" { continue }
             do { try AssistantEdits.validate([field: value], JarvisMCP.shape([field: spec], [])) } catch {
+                if field == "fields" {
+                    throw Reject("\(name).fields: must be an object with string keys \"0\"..\"5\" and non-empty string values (<=4000 chars). Omit unknown keys.")
+                }
+                if field == "evidenceQuotes" {
+                    throw Reject("\(name).evidenceQuotes: each item requires {source, title, quote (<=400 chars)} with optional location/ref/id only.")
+                }
+                if field == "projectProfile" {
+                    throw Reject("\(name).projectProfile: allowed keys are summary (<=200 chars), background (<=4000), productTech (<=100 chars), marketCompetition (<=4000), keyQuestions ([{question, suggestedAction?, source?}]).")
+                }
+                if field == "investmentStage" {
+                    throw Reject("\(name).investmentStage: must be one of \(InvestmentStage.allCases.map(\.rawValue).joined(separator: ", ")).")
+                }
+                if field == "epistemicKind" {
+                    throw Reject("\(name).epistemicKind: must be one of fact, inference, preference, opinion.")
+                }
                 throw Reject("\(name).\(field): invalid type, length or value. Check tools/list.")
             }
         }
@@ -406,20 +436,42 @@ struct DreamActions {
             value["evidence"] = nil
             if name == "memory_create" {
                 let domain = value["category"] as? String ?? ""
+                if (value["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw Reject("memory_create.title: supply a non-empty title.")
+                }
                 if (value["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     throw Reject("memory_create.body: supply a factual description.")
                 }
+                if value["importance"] != nil && !["tasks", "knowledge"].contains(domain) {
+                    throw Reject("memory_create.importance: tasks or knowledge only; omit importance for \(domain).")
+                }
+                if value["peopleGroup"] != nil && domain != "people" {
+                    throw Reject("memory_create.peopleGroup: people only; omit for \(domain).")
+                }
+                if value["projectType"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectType: projects only; omit for \(domain).")
+                }
                 if value["projectCategoryID"] != nil && domain != "projects" {
-                    throw Reject("projectCategoryID: projects only.")
+                    throw Reject("memory_create.projectCategoryID: projects only; omit for \(domain).")
                 }
                 if value["investmentStage"] != nil && domain != "projects" {
-                    throw Reject("investmentStage: projects only.")
+                    throw Reject("memory_create.investmentStage: projects only; omit for \(domain).")
                 }
                 if value["projectProfile"] != nil && domain != "projects" {
-                    throw Reject("projectProfile: projects only.")
+                    throw Reject("memory_create.projectProfile: projects only; omit for \(domain).")
+                }
+                if (value["due"] != nil || value["taskDomain"] != nil) && domain != "tasks" {
+                    throw Reject("memory_create.due/taskDomain: tasks only; omit for \(domain).")
+                }
+                if value["due"] != nil && (value["fields"] as? [String: String])?["3"] != nil {
+                    throw Reject("memory_create.due: do not set both due and fields[\"3\"].")
                 }
                 if value["sector"] != nil && !["projects", "knowledge"].contains(domain) {
-                    throw Reject("sector: projects or knowledge only.")
+                    throw Reject("memory_create.sector: projects or knowledge only; omit for \(domain).")
+                }
+                if let state = value["state"] as? Int, let cat = MemoryCategory(rawValue: domain),
+                   !cat.states.indices.contains(state) {
+                    throw Reject("memory_create.state: must be 0...\(cat.states.count - 1) for \(domain).")
                 }
                 if let sector = value["sector"] as? String,
                    !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -440,7 +492,7 @@ struct DreamActions {
                 }
             }
             do { try AssistantEdits.validateCreation(name: name, args: value) } catch {
-                throw Reject("\(name): verify category-specific fields, dates and nonempty text.")
+                throw Reject("\(name): validation failed (\(error)). Check category-specific fields, ISO dates (YYYY-MM-DD), and non-empty text.")
             }
         }
         let id = key(name, args)

@@ -456,7 +456,7 @@ enum DreamHarness {
                                     }
                                 }
                                 value = try DreamDeltaReader.query(file: file, method: method, args: effectiveArgs)
-                                if !["timeline_overview", "anomaly_scan", "linked_sources"].contains(method) {
+                                if !["timeline_overview", "anomaly_scan", "linked_sources", "source_catalog"].contains(method) {
                                     for row in value["items"] as? [Object] ?? [] {
                                         if let id = row["id"] as? String, let ref = row["ref"] as? String {
                                             exposed[id] = ref
@@ -573,6 +573,8 @@ enum DreamHarness {
             return "Pass optional id or ids (or omit to scan top >12K docs), scope=delta|all, max_windows (1-8), limit (1-12)."
         case "linked_sources":
             return "Pass queries (text phrases) and/or memory_ids, optional exclude_ids, limit (1-8)."
+        case "source_catalog":
+            return "Pass optional bucket (all|compact|structured|large|dup_reps), source, offset (>=0), limit (1-48). Then inspect relevant IDs with evidence_get."
         case "timeline_search","timeline_overview":
             if args["sample"] as? Bool==true {return "Sample spans the selection. Omit offset and text_offset, or turn off sample for pagination."}
             return "Use a positive limit, offset ≥ 0 and YYYY-MM-DD dates. Use a group ID such as g1 for topic. Use timeline_search for multiple queries."

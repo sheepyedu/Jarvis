@@ -284,11 +284,21 @@ enum DreamV4Index {
         return dedup
     }
 
-    /// Fast query term tokenization matching `tokenizeFTS`.
+    /// Fast query term tokenization matching `tokenizeFTS` (strict AND for short/exact queries).
     static func ftsQuery(_ query: String) -> String {
         let terms = ftsTerms(query)
         guard !terms.isEmpty else { return "" }
         return terms.map(quoteFTS).joined(separator: " ")
+    }
+
+    /// Relaxed OR query for multi-term natural-language queries (>2 tokens, non-numeric),
+    /// letting SQLite FTS5 BM25 rank documents matching the most query terms first.
+    static func ftsQueryRelaxed(_ query: String) -> String {
+        let trimmed = normalizeNFKCLower(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !trimmed.isEmpty, !isExactValueQuery(trimmed) else { return "" }
+        let terms = ftsTerms(trimmed)
+        guard terms.count >= 2 else { return "" }
+        return terms.map(quoteFTS).joined(separator: " OR ")
     }
 
     // MARK: - 2. Content-Type Aware Smart Preview
@@ -1219,6 +1229,260 @@ enum DreamV4Index {
             if out.count >= limit { break }
         }
         return out
+    }
+
+    // MARK: - 5b. Compact Matched-Line Snippet & Bucket/Duplicate Source Classifier
+
+    struct MatchedSnippet: Sendable {
+        let slice: WindowSlice
+        let matchLine: Int
+        let matchOffset: Int
+        let matchScore: Double
+    }
+
+    /// Locate the highest-relevance match line across the entire document (head or tail)
+    /// and return a CRLF-safe compact window centered around it (<= maxChars).
+    static func matchedSnippet(text: String, queries: [String], maxChars: Int = 1200) -> MatchedSnippet {
+        let total = text.count
+        guard total > 0 else {
+            let empty = readWindow(text: text, offset: 0, startLine: 1, maxChars: max(400, maxChars), includeTableHints: false)
+            return MatchedSnippet(slice: empty, matchLine: 1, matchOffset: 0, matchScore: 0)
+        }
+        var phrases = [String]()
+        var terms = [String]()
+        var seenP = Set<String>(), seenT = Set<String>()
+        for raw in queries {
+            let q = normalizeNFKCLower(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard !q.isEmpty else { continue }
+            if seenP.insert(q).inserted { phrases.append(q) }
+            let ns = q as NSString
+            for m in reQueryTerm.matches(in: q, range: NSRange(location: 0, length: ns.length)) {
+                let t = ns.substring(with: m.range)
+                if t.count >= 2 && seenT.insert(t).inserted { terms.append(t) }
+            }
+            if let first = q.unicodeScalars.first, isCJK(first) {
+                let cs = Array(q)
+                if cs.count >= 2 {
+                    for i in 0..<min(cs.count - 1, 16) {
+                        let bg = String([cs[i], cs[i + 1]])
+                        if seenT.insert(bg).inserted { terms.append(bg) }
+                    }
+                }
+            }
+        }
+        if total <= maxChars {
+            let full = readWindow(text: text, offset: 0, startLine: 1, maxChars: max(400, total), includeTableHints: true)
+            let norm = normalizeNFKCLower(text)
+            var score = 0.0
+            var bestOff = 0
+            for p in phrases where norm.contains(p) {
+                score += 6.0 + log1p(Double(p.count))
+                if bestOff == 0, let r = norm.range(of: p) {
+                    bestOff = min(total - 1, norm.distance(from: norm.startIndex, to: r.lowerBound))
+                }
+            }
+            for t in terms.prefix(20) where norm.contains(t) { score += 1.5 }
+            let starts = lineOffsets(in: text)
+            let ml = lineNumber(forOffset: bestOff, lineStarts: starts)
+            return MatchedSnippet(slice: full, matchLine: ml, matchOffset: bestOff, matchScore: round4(score))
+        }
+
+        let starts = lineOffsets(in: text)
+        let norm = normalizeNFKCLower(text)
+        let sameLen = norm.count == total
+        var bestPos = 0
+        var bestScore = -1.0
+
+        if sameLen {
+            // Fast scan by 320-char blocks to find highest phrase + multi-term match position
+            var blockScores = [Int: (score: Double, pos: Int)]()
+            for p in phrases {
+                let w = 6.0 + log1p(Double(p.count))
+                var cur = norm.startIndex
+                var curOff = 0
+                var hits = 0
+                while cur < norm.endIndex && hits < 16, let r = norm.range(of: p, range: cur..<norm.endIndex) {
+                    let pos = curOff + norm.distance(from: cur, to: r.lowerBound)
+                    let bk = pos / 320
+                    if let prev = blockScores[bk] {
+                        blockScores[bk] = (prev.score + w, prev.pos)
+                    } else {
+                        blockScores[bk] = (w, pos)
+                    }
+                    hits += 1
+                    let jump = min(total, (bk + 1) * 320)
+                    if jump > pos {
+                        cur = norm.index(r.lowerBound, offsetBy: jump - pos)
+                        curOff = jump
+                    } else if r.lowerBound < norm.endIndex {
+                        cur = norm.index(after: r.lowerBound)
+                        curOff = pos + 1
+                    } else { break }
+                }
+            }
+            for t in terms.prefix(16) {
+                let w = 1.5 + 0.3 * log1p(Double(t.count))
+                var cur = norm.startIndex
+                var curOff = 0
+                var hits = 0
+                while cur < norm.endIndex && hits < 12, let r = norm.range(of: t, range: cur..<norm.endIndex) {
+                    let pos = curOff + norm.distance(from: cur, to: r.lowerBound)
+                    let bk = pos / 320
+                    if let prev = blockScores[bk] {
+                        blockScores[bk] = (prev.score + w, prev.pos)
+                    } else {
+                        blockScores[bk] = (w, pos)
+                    }
+                    hits += 1
+                    let jump = min(total, (bk + 1) * 320)
+                    if jump > pos {
+                        cur = norm.index(r.lowerBound, offsetBy: jump - pos)
+                        curOff = jump
+                    } else if r.lowerBound < norm.endIndex {
+                        cur = norm.index(after: r.lowerBound)
+                        curOff = pos + 1
+                    } else { break }
+                }
+            }
+            for (_, v) in blockScores {
+                if v.score > bestScore || (v.score == bestScore && v.pos < bestPos) {
+                    bestScore = v.score
+                    bestPos = v.pos
+                }
+            }
+        } else {
+            let chars = Array(text)
+            let lineCount = max(1, starts.count - 1)
+            for li in 0..<lineCount {
+                let lo = starts[li], hi = starts[li + 1]
+                let lnNorm = normalizeNFKCLower(String(chars[lo..<hi]))
+                var sc = 0.0
+                for p in phrases where lnNorm.contains(p) { sc += 6.0 + log1p(Double(p.count)) }
+                for t in terms.prefix(16) where lnNorm.contains(t) { sc += 1.5 }
+                if sc > bestScore {
+                    bestScore = sc
+                    bestPos = lo
+                }
+            }
+        }
+
+        let matchLine = lineNumber(forOffset: bestPos, lineStarts: starts)
+        // Start a couple of lines before the matched line so headers/context stay visible
+        let contextStartLine = max(1, matchLine - 3)
+        let slice = readWindow(
+            text: text,
+            offset: 0,
+            startLine: contextStartLine,
+            maxChars: max(400, maxChars),
+            includeTableHints: true
+        )
+        return MatchedSnippet(
+            slice: slice,
+            matchLine: matchLine,
+            matchOffset: bestPos,
+            matchScore: round4(max(0.0, bestScore))
+        )
+    }
+
+    struct SourceClassification: Sendable {
+        let bucketByRef: [String: String]     // "structured" | "compact" | "large" | "dup_copy"
+        let dupGroupByRef: [String: String]   // "" if unique, else "d1".."dK"
+        let dupCountByRef: [String: Int]      // 1 if unique, else cluster size
+        let dupRepRefs: [String]              // 1 representative ref per near-duplicate cluster
+        let bucketCounts: [String: Int]
+    }
+
+    static func isStructuredContent(source: String, title: String, text: String) -> Bool {
+        let src = source.lowercased()
+        let lowerTitle = title.lowercased()
+        if src == "sheets" || lowerTitle.hasSuffix(".xlsx") || lowerTitle.hasSuffix(".xls")
+            || lowerTitle.hasSuffix(".csv") || lowerTitle.hasSuffix(".tsv")
+            || lowerTitle.hasSuffix(".jsonl") || lowerTitle.hasSuffix(".ndjson") {
+            return true
+        }
+        let head = String(text.prefix(2048))
+        if head.contains("## Sheet:") { return true }
+        let lines = head.split(separator: "\n", maxSplits: 12, omittingEmptySubsequences: true)
+        if lines.filter({ $0.filter({ $0 == "|" }).count >= 2 }).count >= 3 { return true }
+        if lines.count >= 2 && lines.prefix(3).allSatisfy({ $0.trimmingCharacters(in: .whitespaces).hasPrefix("{") }) {
+            return true
+        }
+        return false
+    }
+
+    /// Fast O(N) domain-agnostic near-duplicate clustering & bucket classification.
+    static func classifySources(_ rows: [DreamEvidence]) -> SourceClassification {
+        var bucketByRef = [String: String]()
+        var dupGroupByRef = [String: String]()
+        var dupCountByRef = [String: Int]()
+        bucketByRef.reserveCapacity(rows.count)
+        dupGroupByRef.reserveCapacity(rows.count)
+        dupCountByRef.reserveCapacity(rows.count)
+
+        // Compute compact content fingerprint (length bucket + normalized head/mid/tail tokens)
+        var fpGroups = [String: [String]]()
+        var rowByRef = [String: DreamEvidence]()
+        for row in rows {
+            rowByRef[row.ref] = row
+            let trimmed = row.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 120 else { continue }
+            let chars = Array(trimmed)
+            let len = chars.count
+            let head = collapseWhitespace(normalizeNFKCLower(String(chars.prefix(180))))
+            let midStart = max(0, (len - 120) / 2)
+            let mid = collapseWhitespace(normalizeNFKCLower(String(chars[midStart..<min(len, midStart + 120)])))
+            let tail = collapseWhitespace(normalizeNFKCLower(String(chars.suffix(120))))
+            let fp = "\(len / 200)|\(head.prefix(90))|\(mid.prefix(60))|\(tail.prefix(60))"
+            fpGroups[fp, default: []].append(row.ref)
+        }
+
+        var dupRepRefs = [String]()
+        var clusterIdx = 0
+        for (_, members) in fpGroups.sorted(by: { lhs, rhs in
+            if lhs.value.count != rhs.value.count { return lhs.value.count > rhs.value.count }
+            return (lhs.value.first ?? "") < (rhs.value.first ?? "")
+        }) where members.count >= 2 {
+            clusterIdx += 1
+            let cid = "d\(clusterIdx)"
+            let rep = members[0]
+            dupRepRefs.append(rep)
+            for (idx, ref) in members.enumerated() {
+                dupGroupByRef[ref] = cid
+                dupCountByRef[ref] = members.count
+                if idx > 0 { bucketByRef[ref] = "dup_copy" }
+            }
+        }
+
+        var counts = [String: Int]()
+        for row in rows {
+            if dupGroupByRef[row.ref] == nil {
+                dupGroupByRef[row.ref] = ""
+                dupCountByRef[row.ref] = 1
+            }
+            if bucketByRef[row.ref] == "dup_copy" {
+                counts["dup_copy", default: 0] += 1
+                continue
+            }
+            let b: String
+            if dupCountByRef[row.ref, default: 1] >= 2 {
+                b = "dup_reps"
+            } else if isStructuredContent(source: row.source, title: row.title, text: row.text) {
+                b = "structured"
+            } else if row.text.count > anomalyMinChars {
+                b = "large"
+            } else {
+                b = "compact"
+            }
+            bucketByRef[row.ref] = b
+            counts[b, default: 0] += 1
+        }
+        return SourceClassification(
+            bucketByRef: bucketByRef,
+            dupGroupByRef: dupGroupByRef,
+            dupCountByRef: dupCountByRef,
+            dupRepRefs: dupRepRefs,
+            bucketCounts: counts
+        )
     }
 
     // MARK: - 6. High-IDF Linked Source Discovery
