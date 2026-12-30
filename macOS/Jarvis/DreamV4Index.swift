@@ -2162,6 +2162,11 @@ enum DreamV4Guards {
         }
         let impactedChats = Set(desk.chats.filter { !refs.isDisjoint(with: $0.materialRefs ?? []) }.map(\.id))
         desk.chats.removeAll { impactedChats.contains($0.id) }
+        if !impactedChats.isEmpty, var folders = desk.chatFolders {
+            let removedMembers = Set(impactedChats.map(ChatFolder.Member.home))
+            for i in folders.indices { folders[i].members.subtract(removedMembers) }
+            desk.chatFolders = folders
+        }
         desk.agentRuns?.removeAll { impactedChats.contains($0.chat) }
         desk.todos.removeAll { todos.contains($0.id) }
         desk.tracking?.results.removeAll { item in

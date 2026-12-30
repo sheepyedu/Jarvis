@@ -704,15 +704,10 @@ enum AssistantEdits {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile { data = PersonalDesk() } catch {
             return false
         }
-        var previous = data
-        var current = app.desk
-        guard previous.tracking?.policy.sources == current.tracking?.policy.sources else { return false }
-        // Set is unordered. Compare its members above, then canonicalize dictionaries for the rest.
-        previous.tracking?.policy.sources = []
-        current.tracking?.policy.sources = []
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        do { return try encoder.encode(previous) == encoder.encode(current) } catch { return false }
+        // JSONEncoder.sortedKeys cannot order Set elements. A reload can
+        // permute material refs, folder members, tracking or agent scopes even
+        // when nobody else wrote the desk. Compare all decoded fields in place.
+        return data == app.desk
     }
 
     private static func todoDraft(_ old: JournalTodo?, _ id: UUID?, _ args: Object, eventTime: Date? = nil) throws

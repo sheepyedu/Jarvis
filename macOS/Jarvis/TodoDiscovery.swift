@@ -16,7 +16,7 @@ struct TodoInsight: Codable, Sendable, Equatable {
     let source: String
     let reason: String
 }
-struct TodoResult: Codable, Identifiable {
+struct TodoResult: Codable, Identifiable, Equatable {
     let id: String
     let date: Date
     let text: String
@@ -50,7 +50,7 @@ extension TrackingPolicy {
         if sources.remove(Self.legacyMail) != nil && sources.isEmpty { enabled = false }
     }
 }
-struct TrackingLedger: Codable {
+struct TrackingLedger: Codable, Equatable {
     var policy = TrackingPolicy()
     var checked: Date?
     var processed: [String] = []

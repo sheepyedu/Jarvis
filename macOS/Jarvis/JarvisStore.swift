@@ -77,7 +77,7 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-struct Entry: Codable, Identifiable {
+struct Entry: Codable, Identifiable, Equatable {
     var id = UUID()
     var user: Bool
     var text: String
@@ -99,7 +99,7 @@ struct Entry: Codable, Identifiable {
     var voice: Bool? = nil
     var interrupted: Bool? = nil
 }
-struct ChatLog: Codable, Identifiable {
+struct ChatLog: Codable, Identifiable, Equatable {
     var id = UUID()
     var entries: [Entry] = []
     var materialRefs: Set<String>? = nil
@@ -165,7 +165,7 @@ struct JournalTodo: Codable, Identifiable, Equatable {
         }
     }
 }
-struct PersonalDesk: Codable {
+struct PersonalDesk: Codable, Equatable {
     var taskPrivacyRepair: Int? = nil
     var agentRuns: [AgentLaunch]? = nil
     var chats: [ChatLog] = []

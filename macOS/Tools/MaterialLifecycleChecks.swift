@@ -174,7 +174,41 @@ extension Dream2Checks {
         print("PASS in-flight cancellation, stale login approval and no stale commit")
     }
 
+    static func checkMaterialDesk(_ root: URL) throws {
+        let home = root.appendingPathComponent("material-desk/desktop")
+        let app = JarvisStore(dataFolder: home)
+        let refs = (0..<12).map { DreamInputs.reference("materials", "chat-\($0)") }
+        let primary = ChatLog(materialRefs: Set(refs.prefix(10)))
+        let other = ChatLog(materialRefs: Set(refs.suffix(2)))
+        app.desk.chats = [primary, other]
+        let file = home.appendingPathComponent("desk-v1.json")
+        let original = try Data(contentsOf: file)
+        for _ in 0..<12 {
+            try expect(AssistantEdits.matchesSavedDesk(app), "unchanged multi-source chat refused after JSON reload")
+        }
+        // A different assignment of the same refs across two chats must still
+        // fail the writer check, even if the union of their refs is unchanged.
+        var replaced = app.desk
+        replaced.chats[0].materialRefs?.remove(refs[0])
+        replaced.chats[1].materialRefs?.insert(refs[0])
+        try JSONEncoder().encode(replaced).write(to: file, options: .atomic)
+        try expect(!AssistantEdits.matchesSavedDesk(app), "external source reassignment was ignored")
+        try original.write(to: file, options: .atomic)
+
+        let members = Set(app.desk.chats.map { ChatFolder.Member.home($0.id) } + (0..<8).map { _ in .work(UUID()) })
+        app.desk.chatFolders = [ChatFolder(name: "Synthetic", members: members)]
+        for _ in 0..<12 {
+            try expect(AssistantEdits.matchesSavedDesk(app), "unchanged chat folder refused after JSON reload")
+        }
+        var external = app.desk
+        external.chatFolders?[0].members.remove(.home(primary.id))
+        try JSONEncoder().encode(external).write(to: file, options: .atomic)
+        try expect(!AssistantEdits.matchesSavedDesk(app), "external folder edit was ignored")
+        print("PASS multi-source Home and folder order, external ref and member edits still conflict")
+    }
+
     static func materialLifecycle(_ root: URL) async throws {
+        try checkMaterialDesk(root)
         let fm = FileManager.default
         let base = root.appendingPathComponent("material-lifecycle")
         let home = base.appendingPathComponent("desktop")
@@ -359,7 +393,11 @@ extension Dream2Checks {
         app.desk.todos = [JournalTodo(text: marker, proofs: [proof])]
         try expect(TaskSync.mirror(app.desk.todos[0], id: UUID()).sourceReferences.contains(ref),
                    "a later task mirror retains the import dependency")
-        app.desk.chats = [ChatLog(materialRefs: [ref], customTitle: marker)]
+        let bound = ChatLog(materialRefs: [ref, other], customTitle: marker)
+        let separate = ChatLog(customTitle: "Independent conversation")
+        let legacy = ChatFolder.Member.work(UUID())
+        app.desk.chats = [bound, separate]
+        app.desk.chatFolders = [ChatFolder(name: "Saved", members: [.home(bound.id), .home(separate.id), legacy])]
         let tools = MemoryTools(root: base, includePrivate: true, sources: [])
         let found = tools.invoke(["name": "desktop_search", "arguments": ["kind": "todos", "query": marker]])
         try expect((found["items"] as? [Object])?.isEmpty == true, "unscoped tools cannot recover a material todo")
@@ -398,7 +436,9 @@ extension Dream2Checks {
         let after = try DreamHistory.read(home)
         try expect(try await reloaded.materials.store.list().isEmpty, "material index restored")
         try expect(after.repairQueue == [other] && after.revokedRefs?.contains(ref) == true, "tombstone and repair persisted")
-        try expect(reloaded.desk.todos.isEmpty && reloaded.desk.chats.isEmpty, "desk artifacts purged")
+        try expect(reloaded.desk.todos.isEmpty && reloaded.desk.chats.map(\.id) == [separate.id], "desk artifacts purged")
+        try expect(reloaded.desk.chatFolders?.first?.members == [.home(separate.id), legacy],
+                   "only the removed Home chat leaves its folder")
         let recoveredLibrary = MemoryStore(folder: memory)
         try expect(recoveredLibrary.allRecords == [unrelated], "unrelated card preserved")
         try expect(!recoveredLibrary.save(row), "stale editor may not restore a revoked card")
