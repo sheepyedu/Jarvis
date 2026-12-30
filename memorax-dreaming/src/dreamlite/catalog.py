@@ -49,13 +49,13 @@ def documents(db):
 
 def sample_text(text, width):
     size = len(text)
+    if size <= width:
+        return " ".join(text.split())
     if text.startswith("["):
-        labels = list(
-            dict.fromkeys(re.findall(r"(?m)^\[([^\]\n]{1,80})\] [A-Z]+[0-9]+=", text))
-        )
-        if len(labels) > 1:
-            title = " ".join(labels)[: width * 2 // 3]
-            return title + " " + " ".join(text[-(width // 3) :].split())
+        # Sample cells from different rows, without spending every preview on repeated labels.
+        text = re.sub(r"(?m)^\[[^\]\n]{1,80}\] (?=[A-Z]+[0-9]+=)", "", text)
+        text = re.sub(r"(?m)(^|\t)[A-Z]+[0-9]+=", r"\1", text)
+        size = len(text)
     k = width // 3
     if size > width:
         text = (
@@ -71,7 +71,8 @@ def sample_text(text, width):
 def words(text):
     for word in re.findall("[A-Za-z][A-Za-z0-9_-]{3,}|[\u3400-\u9fff]+", text):
         if word.isascii():
-            yield word
+            yield word.casefold()
+            yield from re.findall("[a-z]{4,}", word.casefold())
         else:
             for i in range(len(word) - 3):
                 yield word[i : i + 4]
@@ -87,21 +88,22 @@ def linked(store, memory, selected, sources):
         if n not in sources:
             continue
         sample = sample_text(text, 6000)
-        hit = vocab.keys() & set(words(sample))
+        terms = set(words(sample))
+        hit = vocab.keys() & terms
         df.update(hit)
         if hit and n not in selected:
-            matches[n] = hit
+            matches[n] = (hit, len(terms))
 
     def weight(w):
         return math.log1p(len(sources) / df[w]) ** 2 * min(3, math.log1p(vocab[w]))
 
     scores = {
-        n: sum(weight(w) for w in sorted(found) if df[w] > 1)
-        for n, found in matches.items()
+        n: sum(weight(w) for w in sorted(found) if df[w] > 1) / size
+        for n, (found, size) in matches.items()
     }
     used = set()
     for n in sorted(scores, key=scores.get, reverse=True):
-        signature = frozenset(matches[n])
+        signature = frozenset(matches[n][0])
         if signature in used or not scores[n]:
             continue
         used.add(signature)
@@ -166,7 +168,7 @@ def search(store, phrases, count=12):
         dict.fromkeys(
             x.strip()
             for x in phrases
-            if isinstance(x, str) and 2 <= len(x.strip()) <= 100
+            if isinstance(x, str) and 2 <= len(x.strip()) <= 512
         )
     )
     if not words:

@@ -155,7 +155,7 @@ class Astra:
             self.read_effort
             if role == "read"
             else "medium"
-            if role in ("plan", "write", "follow", "verify")
+            if role in ("plan", "write", "follow")
             else "high"
         )
         if self.meter:

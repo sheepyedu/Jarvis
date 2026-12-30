@@ -33,7 +33,7 @@ class Ark:
             {"role": "user", "content": pack(data)},
         ]
         enabled = self.enabled and not (self.hybrid and role == "plan")
-        budget = 16384 if role in ("write", "plan", "verify", "follow") else 8192
+        budget = 16384 if role in ("write", "plan", "follow") else 8192
         count = 0
         async with httpx.AsyncClient(timeout=httpx.Timeout(240, connect=20)) as client:
             for _ in range(limit + 4):

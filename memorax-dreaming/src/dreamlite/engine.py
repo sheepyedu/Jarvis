@@ -7,7 +7,7 @@ from pathlib import Path
 from jarvis_connectors.dreamhost.sources import extract
 
 from .catalog import fit, search
-from .store import Store, key, pack, require
+from .store import Store, pack, require
 from .writer import PROMPTS as WRITER_PROMPTS
 from .writer import allocate, decode, render, write
 
@@ -95,10 +95,6 @@ class Export(list):
         super().__init__(store.context().values())
         store.view(self.stamp)
 
-    def check(self):
-        with closing(Store(self.path, self.scope)) as db:
-            db.view(self.stamp)
-
 
 class Track:
     connect = Store
@@ -178,25 +174,23 @@ class Track:
             return await self.answer(memory, question, budget, view, tools=False)
 
     async def pure(self, memory, question, budget):
-        if isinstance(memory, Export):
-            require(memory.scope == self.scope)
-            memory.check()
-            with closing(Store(memory.path, self.scope)) as db:
-                view = db.view(memory.stamp)
-                require(memory == list(db.context().values()))
-                return await self.answer(memory, question, budget, view, tools=False)
-        return await self.answer(memory, question, budget)
+        require(isinstance(memory, Export) and memory.scope == self.scope)
+        with closing(Store(memory.path, self.scope)) as db:
+            view = db.view(memory.stamp)
+            require(memory == list(db.context().values()))
+            return await self.answer(memory, question, budget, view, tools=False)
 
     async def absorb(self, store, slot):
         view = store.view()
         source = store.db.execute(
             "SELECT source FROM pointers WHERE kind='directive' AND slot=?",
-            (key(slot),),
+            (store.key(slot),),
         ).fetchone()[0]
         item = view.fetch(source)
         old = view.memory(slot)
         version = store.db.execute(
-            "SELECT coalesce(max(version),0) FROM memory WHERE slot=?", (key(slot),)
+            "SELECT coalesce(max(version),0) FROM memory WHERE slot=?",
+            (store.key(slot),),
         ).fetchone()[0]
         if (
             decode(
