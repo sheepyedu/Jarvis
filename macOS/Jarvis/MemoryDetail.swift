@@ -1,5 +1,40 @@
 import SwiftUI
 
+/// Long sector and stage names move to the next line without compressing
+/// status menus or hiding privacy badges in the narrow detail sheet.
+private struct DetailTags: Layout {
+    var gap: CGFloat = 6
+
+    private func positions(_ width: CGFloat, _ views: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        var x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0, occupied: CGFloat = 0
+        var frames: [CGRect] = []
+        for view in views {
+            let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += height + gap
+                height = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            height = max(height, size.height)
+            occupied = max(occupied, x + size.width)
+            x += size.width + gap
+        }
+        return (CGSize(width: width.isFinite ? width : occupied, height: y + height), frames)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        positions(proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, rect) in zip(subviews, positions(bounds.width, subviews).frames) {
+            view.place(at: CGPoint(x: bounds.minX + rect.minX, y: bounds.minY + rect.minY),
+                       anchor: .topLeading, proposal: ProposedViewSize(rect.size))
+        }
+    }
+}
+
 struct MemoryDetail: View {
     @Environment(\.peopleCounts) private var counts
     @EnvironmentObject var app: JarvisStore
@@ -35,7 +70,8 @@ struct MemoryDetail: View {
                         _ = path.popLast()
                     } label: {
                         Image(systemName: "chevron.left")
-                    }.buttonStyle(.glass)
+                    }.buttonStyle(MemoryActionStyle())
+                    .accessibilityLabel(app.t("返回", "Back"))
                 }
                 MemoryChip(title: item.category.name(app.english), color: item.category.memoryTint, icon: item.category.icon)
                 if !preview && store.isPendingDream(item.id) {
@@ -50,22 +86,32 @@ struct MemoryDetail: View {
                         store.save(draft)
                     } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                    }.buttonStyle(.glass)
-                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(.glass)
+                    }.buttonStyle(MemoryActionStyle())
+                    .accessibilityLabel(item.pinned ? app.t("取消固定", "Unpin") : app.t("固定", "Pin"))
+                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(MemoryActionStyle())
                 }
                 Button {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                }.buttonStyle(MemoryActionStyle()).keyboardShortcut(.cancelAction)
+                .accessibilityLabel(app.t("关闭详情", "Close details"))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 12) {
-                        MemoryAvatar(row: item, size: 54, tint: item.category == .people ? PeopleInk.graphite : nil)
+                        if item.category == .people {
+                            MemoryAvatar(row: item, size: 50, tint: PeopleInk.graphite)
+                        } else {
+                            Image(systemName: item.category.icon)
+                                .font(.system(size: 21, weight: .medium)).foregroundStyle(item.category.memoryTint)
+                                .frame(width: 46, height: 46)
+                                .background(item.category.memoryTint.opacity(0.10), in: .rect(cornerRadius: 12))
+                                .accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.title).font(.system(size: 21, weight: .semibold)).lineSpacing(4).textSelection(.enabled)
-                            HStack {
+                            DetailTags {
                                 if item.category == .people {
                                     MemoryChip(title: item.stateName(app.english), color: item.category.memoryTint)
                                 } else {
@@ -235,14 +281,14 @@ struct MemoryDetail: View {
                         !(item.category == .projects && row.category == .tasks
                             || item.category == .tasks && row.category == .projects)
                     }
-                    if !related.isEmpty || !preview {
+                    if !related.isEmpty || (!preview && item.category == .people) {
                         HStack {
                             Text(app.t("关联记忆", "Linked memories")).font(.headline)
                             if !related.isEmpty {
-                                Text("\(related.count)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                                Text("\(related.count)").font(.memoryNumber(12)).foregroundStyle(MemoryPalette.muted)
                             }
                             Spacer()
-                            if !preview {
+                            if !preview && item.category == .people {
                                 Button {
                                     showingLinkPicker = true
                                 } label: {
@@ -299,7 +345,7 @@ struct MemoryDetail: View {
                             showingLinkPicker = true
                         } label: {
                             Label(app.t("添加关联", "Add link"), systemImage: "link")
-                        }.buttonStyle(.glass)
+                        }.buttonStyle(MemoryActionStyle())
                         Menu {
                             ForEach([MemoryCategory.tasks, .knowledge, .projects, .life]) { type in
                                 Button {
@@ -318,7 +364,7 @@ struct MemoryDetail: View {
                                 summarizing = item
                             } label: {
                                 Label(app.t("AI 整理", "Summarize"), systemImage: "text.badge.star")
-                            }.buttonStyle(.glass)
+                            }.buttonStyle(MemoryActionStyle())
                         }
                         Button {
                             let current = item
@@ -335,7 +381,7 @@ struct MemoryDetail: View {
                 }
             }
         }
-        .padding(24).sheetBounds(width: 515, height: 535).sheetTint(app.accent)
+        .padding(22).sheetBounds(width: 515, height: 535).background(MemoryPalette.paper)
         .onAppear {
             if !preview { store.recordView(item.id) }
         }
