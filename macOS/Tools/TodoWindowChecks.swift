@@ -76,7 +76,7 @@ extension View {
             try await wait("approval sheet") { window.attachedSheet != nil }
             guard let sheet = window.attachedSheet, count == 0 else { throw Failure.failed("premature approval") }
             try await click(action, in: sheet)
-            try await wait("approval sheet dismissal") { window.attachedSheet == nil }
+            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
             guard count == (action == "material-once" ? 1 : 0) else { throw Failure.failed("approval action count") }
         }
         var removals = 0
@@ -88,7 +88,7 @@ extension View {
             try await wait("removal sheet") { window.attachedSheet != nil }
             guard let sheet = window.attachedSheet, removals == 0 else { throw Failure.failed("premature removal") }
             try await click(action, in: sheet)
-            try await wait("removal sheet dismissal") { window.attachedSheet == nil }
+            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
             guard removals == (action == "removal-confirm" ? 1 : 0) else { throw Failure.failed("removal action count") }
         }
         print("PASS real removal sheet cancels without deleting and confirms once")
@@ -174,6 +174,20 @@ extension View {
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
         let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         guard content.bounds.contains(content.convert(point, from: nil)) else { throw Failure.failed(id) }
+        if id == "removal-confirm" {
+            // Inactive sheets reject destructive mouse events. Keep that role
+            // intact and press the real enabled button through local AppKit
+            // accessibility. Query only this process to mount SwiftUI's AX tree.
+            var role: CFTypeRef?
+            let ownApp = AXUIElementCreateApplication(getpid())
+            guard AXUIElementCopyAttributeValue(ownApp, kAXRoleAttribute as CFString, &role) == .success,
+                  let hit = content.accessibilityHitTest(window.convertPoint(toScreen: point)) as AnyObject?,
+                  hit.accessibilityIdentifier?() == "materials.confirmRemoval",
+                  hit.accessibilityRole?() == .button, hit.isAccessibilityEnabled?() == true,
+                  hit.accessibilityPerformPress?() == true
+            else { throw Failure.failed("removal button accessibility press") }
+            return
+        }
         // The inactive application queue can discard synthetic events while
         // locked. Dispatch both halves locally to the real window for hit testing.
         for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
