@@ -504,7 +504,13 @@ struct DreamInputs {
         for chat in desk.chats ?? [] where chat.materialRefs?.isEmpty != false {
             conversation(chat.entries ?? [], label: "首页", thread: chat.id?.uuidString)
         }
-        let changes = (desk.activity ?? []).filter { start <= $0.at && $0.at < end }
+        let importedTodos = Set((desk.todos ?? []).filter { todo in
+            todo.proofs?.contains { $0.appID == MaterialDream.source } == true
+        }.map(\.id))
+        let importedChats = Set((desk.chats ?? []).filter { $0.materialRefs?.isEmpty == false }.compactMap(\.id))
+        let changes = (desk.activity ?? []).filter {
+            start <= $0.at && $0.at < end && !importedChats.contains($0.target) && !importedTodos.contains($0.target)
+        }
         if !changes.isEmpty {
             var names = [String: [UUID: String]]()
             for row in desk.chats ?? [] where row.materialRefs?.isEmpty != false {
@@ -516,24 +522,21 @@ struct DreamInputs {
                         }
                 }
             }
-            for todo in desk.todos ?? [] { names["todo", default: [:]][todo.id] = todo.text }
+            for todo in desk.todos ?? [] where !importedTodos.contains(todo.id) { names["todo", default: [:]][todo.id] = todo.text }
+            var importedCards = Set<UUID>()
             if changes.contains(where: { $0.area == "memory" }) {
                 let path = root.appendingPathComponent("memory/library-v1.json")
-                struct Label: Decodable {
-                    let id: UUID
-                    let title: String
-                    let isPrivate: Bool?
-                    let frozenAt: Date?
-                }
+                let excluded = try DreamHistory.read(url.deletingLastPathComponent()).automaticExclusions
                 if let data = try? LocalConnector.read(path, max: 64 * 1024 * 1024),
-                    let records = try? JSONDecoder().decode([Label].self, from: data)
+                    let records = try? JSONDecoder().decode([MemoryRecord].self, from: data)
                 {
-                    for row in records where row.isPrivate != true && row.frozenAt == nil {
-                        names["memory", default: [:]][row.id] = row.title
+                    for row in records {
+                        if !row.sourceReferences.isDisjoint(with: excluded) { importedCards.insert(row.id) }
+                        else if !row.isPrivate && !row.isFrozen { names["memory", default: [:]][row.id] = row.title }
                     }
                 }
             }
-            for event in changes {
+            for event in changes where !importedCards.contains(event.target) {
                 let name = names[event.area]?[event.target] ?? "内容已移除或受保护"
                 let subject = event.viaAssistant ? "Jarvis 已执行 · " : "用户操作 · "
                 let info = ([name] + event.details).joined(separator: " · ")
@@ -547,7 +550,7 @@ struct DreamInputs {
                 "notes", key: key, date: Int(key).map { Date(timeIntervalSince1970: Double($0)) },
                 title: "日记 · 按所属日期", text: value, mine: true)
         }
-        for todo in desk.todos ?? [] {
+        for todo in desk.todos ?? [] where !importedTodos.contains(todo.id) {
             if todo.userCreated {
                 append(
                     "todos", key: todo.id.uuidString, date: todo.created, title: "创建待办", text: todo.text, mine: true)

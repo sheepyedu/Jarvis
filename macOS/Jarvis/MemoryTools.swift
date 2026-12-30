@@ -386,7 +386,7 @@ struct MemoryTools {
         let home = root.appendingPathComponent("desktop")
         guard !DreamTransaction.hasPending(home: home) else { throw Issue.unavailable }
         let history = try DreamHistory.read(home)
-        let blocked = history.blockedRefs
+        let blocked = history.automaticExclusions
         let all = try load("memory/library-v1.json", as: [MemoryRecord].self) ?? []
         let library = blocked.isEmpty ? all : all.filter { $0.sourceReferences.isDisjoint(with: blocked) }
         guard Set(library.map(\.id)).count == library.count else { throw Issue.unavailable }

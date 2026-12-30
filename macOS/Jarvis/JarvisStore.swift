@@ -1082,6 +1082,16 @@ struct PersonalDesk: Codable {
             }
         }
         var thread = activeChat ?? ChatLog(id: chatInput.address)
+        if !attached.isEmpty {
+            guard let history = try? DreamHistory.read(home), !DreamTransaction.hasPending(home: home) else { return }
+            let refs = Set(attached.flatMap { $0.sourceReferences })
+            guard refs.isDisjoint(with: history.blockedRefs) else {
+                flash(t("请先在资料库确认重整或移除相关附件。", "Recheck the material or remove its attachment first."))
+                return
+            }
+            let imported = refs.intersection(history.materialSources)
+            if !imported.isEmpty { thread.materialRefs = (thread.materialRefs ?? []).union(imported) }
+        }
         let id = thread.id
         guard
             let prompt = try? client.prompt(

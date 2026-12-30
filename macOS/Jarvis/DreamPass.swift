@@ -85,7 +85,7 @@ enum DreamPromptBudget {
         let prior = Set(
             history.entries.filter { $0.stage == .initial && $0.start == start && $0.end == end }.flatMap(\.inserted))
         initialSummaryIDs = (firstWindow || stage == .initial) ? prior : nil
-        let blocked = history.blockedRefs
+        let blocked = history.automaticExclusions
         let available = library.allRecords.filter { record in
             let sources = record.sourceReferences
             let imported = sources.filter { history.materialLengths?[$0] != nil || history.seen[$0]?.source == MaterialDream.source }
@@ -106,9 +106,11 @@ enum DreamPromptBudget {
             materialScope.isEmpty && !history.excludesTodo($0.id) && blocked.isDisjoint(with: $0.dreamRefs) && (!replay || $0.created < end) && (!initialOnly || $0.created >= start)
         }
         self.todos = Dictionary(uniqueKeysWithValues: items.enumerated().map { (indexed ? FirstBatchReceipt.todo($0.element.id):"t\($0.offset+1)", $0.element) })
-        self.capturedPendingIDs = Set(
-            library.pendingChanges.filter { materialScope.isEmpty && $0.actionKind != .repairNeeded }.map(\.id)
-        )
+        let visibleIDs = Set(available.map(\.id))
+        self.capturedPendingIDs = Set(library.pendingChanges.filter { change in
+            materialScope.isEmpty && change.actionKind != .repairNeeded
+                && (change.recordID.map(visibleIDs.contains) ?? true)
+        }.map(\.id))
     }
     struct Draft {
         var entry: DreamEntry
@@ -420,11 +422,11 @@ enum DreamPromptBudget {
             directory.append([item.id, item.source ?? "", String(item.label.prefix(90)), state,
                               item.due?.ISO8601Format() ?? "-"])
         }
-        let recent = history.entries.lazy.reversed().filter { $0.end <= end }.prefix(40)
+        let recent = history.entries.lazy.reversed().filter { materialScope.isEmpty && $0.end <= end }.prefix(40)
             .flatMap(\.moments).prefix(24).map {
                 [$0.at.ISO8601Format(), String($0.title.prefix(100)), String($0.detail.prefix(240))]
             }
-        let feedback = history.messages.filter { $0.at <= end }.suffix(12).map { note in
+        let feedback = history.messages.filter { materialScope.isEmpty && $0.at <= end }.suffix(12).map { note in
             [note.title, String(note.text.prefix(300)),
              (note.resolved ?? .distantFuture) < end ? String((note.response ?? "").prefix(300)) : ""]
         }
@@ -758,7 +760,9 @@ extension DreamPass {
                     // cites another source. Persist exposure independently.
                     let prior = Dictionary(uniqueKeysWithValues: app.desk.todos.map { ($0.id, $0) })
                     var view = desk.desk
+                    var touched = Set<UUID>()
                     for i in view.todos.indices where view.todos[i] != prior[view.todos[i].id] {
+                        touched.insert(view.todos[i].id)
                         var proofs = view.todos[i].proofs ?? []
                         for ref in materialScope.sorted() where !proofs.contains(where: { $0.id == ref }) {
                             proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: end,
@@ -767,6 +771,18 @@ extension DreamPass {
                         view.todos[i].proofs = proofs
                     }
                     if view.todos != desk.desk.todos { desk.desk = view }
+                    // A task mirror may have been created before its to-do
+                    // received proof tags in this same transaction.
+                    let mirrors = Set((view.taskPairs ?? []).filter { $0.createdTask == true && touched.contains($0.todo) }.map(\.task))
+                    if !mirrors.isEmpty {
+                        var rows = store.allRecords
+                        for i in rows.indices where mirrors.contains(rows[i].id) {
+                            rows[i].exposedSources = materialScope.union(rows[i].exposedSources ?? []).sorted()
+                        }
+                        guard rows == store.allRecords || store.commitConsolidation(rows) else {
+                            throw MemoryTools.Issue.unavailable
+                        }
+                    }
                     current.heldRefs?.subtract(materialScope)
                     if current.materialLengths == nil { current.materialLengths = [:] }
                     for row in page { current.materialLengths?[row.ref] = row.text.count }
@@ -1187,7 +1203,7 @@ extension DreamPass {
                 if try perform("memory_update", args, at: end, beforeRow: row) != nil { entry.linked += 1 }
             }
         }
-        if let note = draft.note,
+        if materialScope.isEmpty, let note = draft.note,
             !history.messages.contains(where: {
                 abs($0.at.timeIntervalSince(note.at)) < 7 * 86400
                     && ($0.text == note.text || $0.title == note.title || ($0.todo != nil && $0.todo == note.todo))
@@ -1332,8 +1348,14 @@ extension DreamPass {
         entry.afterSize=DreamSize(library.allRecords)
         entry.decisions=explain(entry,reviews:reviews)
         entry.updated = Array(Set(entry.updated)).sorted()
-        // Parse & persist V4.0 digests & fine-grained sub-sector overviews into DreamHistory.
-        parsedSectors = applyV4Digests(draft: draft, entry: entry, history: &history)
+        // Unscoped summaries feed later models. Preserve the linked cards
+        // and their exact quotes, never anonymous copies in those digests.
+        if materialScope.isEmpty {
+            parsedSectors = applyV4Digests(draft: draft, entry: entry, history: &history)
+        } else {
+            entry.summary = ""
+            entry.moments = []
+        }
         return entry
     }
 }

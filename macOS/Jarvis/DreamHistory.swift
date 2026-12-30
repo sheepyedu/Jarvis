@@ -204,6 +204,16 @@ struct DreamHistory: Codable {
         (heldRefs ?? []).union(suspendedRefs ?? []).union(revokedRefs ?? []).union(repairQueue ?? [])
     }
 
+    /// Imported content stays outside generic model inputs, even after
+    /// study. A deliberate lookup uses blocksRead plus the bound revision.
+    var materialSources: Set<String> {
+        var refs = Set(materialLengths?.keys.map { $0 } ?? [])
+        for (ref, stamp) in seen where stamp.source == MaterialDream.source { refs.insert(ref) }
+        return refs
+    }
+
+    var automaticExclusions: Set<String> { blockedRefs.union(materialSources) }
+
     func blocksRead(_ ref: String) -> Bool {
         revokedRefs?.contains(ref) == true || heldRefs?.contains(ref) == true ||
             isSuspended(ref) || repairQueue?.contains(ref) == true

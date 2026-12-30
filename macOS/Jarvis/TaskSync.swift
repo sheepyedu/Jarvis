@@ -237,6 +237,8 @@ enum TaskSync {
         row.taskDomain = todo.taskDomain
         row.deadline = todo.due
         row.dreamManaged = todo.dreamManaged
+        let refs = (todo.proofs ?? []).filter { $0.appID == MaterialDream.source }.map(\.id)
+        if !refs.isEmpty { row.exposedSources = refs }
         return row
     }
     // Private tasks are projected only for the local UI. No copy in the shareable desk.

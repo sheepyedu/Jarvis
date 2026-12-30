@@ -215,6 +215,19 @@ extension Dream2Checks {
         try await runtime.study(consent, app: app, library: library)
         try expect(library.allRecords.count == 1 && library.allRecords[0].title == secret, "verified wire write")
         try expect(library.allRecords[0].evidenceQuotes?.first?.ref == keys[0], "wire quote points to real source")
+        let generic = MemoryTools(root: base, includePrivate: true, sources: [])
+        let search = generic.invoke(["name": "memory_search", "arguments": ["query": secret]])
+        try expect((search["items"] as? [Object])?.isEmpty == true && library.modelRecords.isEmpty,
+                   "studied material stays out of untracked search and automatic Home prompts")
+        try expect(runtime.history.entries.last?.summary == "" && runtime.history.entries.last?.moments.isEmpty == true,
+                   "material summary cannot feed a later scheduled report")
+        let pending = PendingMemoryChange(recordID: library.allRecords[0].id, title: secret,
+                                          actionKind: .contentEdited, afterSummary: secret)
+        library.enqueuePendingChange(pending)
+        let unrelatedPass = DreamPass(app, library, stage: .increment, start: .distantPast, end: Date(),
+                                 replay: false, rows: [], history: runtime.history, allowed: { true })
+        try expect(unrelatedPass.records.isEmpty && !unrelatedPass.capturedPendingIDs.contains(pending.id),
+                   "pending card edits cannot reintroduce a material into an unrelated prompt")
         try expect(runtime.history.seen[keys[0]] != nil && runtime.history.seen[keys[1]] == nil, "preview is not a read")
         try expect(!(try wire()).contains("IndependentCluster"), "unselected material absent from model wire")
         do {
@@ -344,7 +357,12 @@ extension Dream2Checks {
         library.enqueuePendingChange(PendingMemoryChange(recordID: derived.id, title: marker, actionKind: .created, afterSummary: marker))
         let proof = TodoProof(id: ref, appID: "materials", date: Date(), summary: marker, excerpt: marker, mine: nil)
         app.desk.todos = [JournalTodo(text: marker, proofs: [proof])]
+        try expect(TaskSync.mirror(app.desk.todos[0], id: UUID()).sourceReferences.contains(ref),
+                   "a later task mirror retains the import dependency")
         app.desk.chats = [ChatLog(materialRefs: [ref], customTitle: marker)]
+        let tools = MemoryTools(root: base, includePrivate: true, sources: [])
+        let found = tools.invoke(["name": "desktop_search", "arguments": ["kind": "todos", "query": marker]])
+        try expect((found["items"] as? [Object])?.isEmpty == true, "unscoped tools cannot recover a material todo")
         var h = DreamHistory()
         h.seen[other] = DreamStamp(at: Date(), signature: "ok", source: "materials")
         var entry = DreamEntry(stage: .daily, start: Date(), end: Date())

@@ -803,7 +803,7 @@ enum JarvisModel {
             remaining -= bytes
             return true
         }
-        let blockedRefs = history.blockedRefs
+        let blockedRefs = history.automaticExclusions
         var momentRefs = Set<String>(), momentSources = Set<String>()
         var includedSummaries = Set<String>()
         let receipts = history.entries.reversed().filter {
@@ -839,10 +839,7 @@ enum JarvisModel {
                                            refs: momentRefs.sorted(), verifiedAt: end))
         }
         for row in library.records where interval.contains(row.occurred ?? row.updated) || interval.contains(row.updated) {
-            let rowRefs = Set(row.evidenceIDs)
-                .union(row.exposedSources ?? [])
-                .union((row.evidenceQuotes ?? []).compactMap(\.ref))
-            guard rowRefs.isDisjoint(with: blockedRefs) else { continue }
+            guard row.sourceReferences.isDisjoint(with: blockedRefs) else { continue }
             let line = "\(row.category.rawValue) \(row.title) \(row.body.prefix(1400))"
             _ = changed(line)
             _ = append(line)

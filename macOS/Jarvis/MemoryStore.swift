@@ -322,12 +322,12 @@ final class MemoryStore: ObservableObject {
     @Published private(set) var assets: MemoryAssetsSnapshot = MemoryAssetsSnapshot()
     var records: [MemoryRecord] { memoryIndex.active }
 
-    /// Keep visible, independently supported material cards out of all
-    /// automatic context while a collateral recheck is awaiting consent.
+    /// Visible locally. Only an explicit material lookup may supply
+    /// imported content to Home, where we can bind the chat to the source.
     var modelRecords: [MemoryRecord] {
         let home = file.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("desktop")
         guard !DreamTransaction.hasPending(home: home), let history = try? DreamHistory.read(home) else { return [] }
-        let blocked = history.blockedRefs
+        let blocked = history.automaticExclusions
         return blocked.isEmpty ? records : records.filter { $0.sourceReferences.isDisjoint(with: blocked) }
     }
     var allRecords: [MemoryRecord] { memoryIndex.allRecords }

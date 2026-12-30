@@ -242,7 +242,7 @@ extension DreamingEngine {
                 material.append(date + " " + String(report.body.prefix(4500)))
             } else {
                 let next = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-                let blockedRefs = history.blockedRefs
+                let blockedRefs = history.automaticExclusions
                 let slices = history.entries.filter {
                     $0.end > day && $0.end <= min(next, end) && $0.start >= week.monday && $0.replay == replay
                         && [.daily,.increment,.late,.review].contains($0.stage)
@@ -280,8 +280,10 @@ extension DreamingEngine {
             if !replay { app.offerReport(week, at: now) }
             return
         }
+        let blocked = history.automaticExclusions
         let open = app.desk.todos.filter {
             $0.created < end && ($0.finished ?? .distantFuture) >= end
+                && blocked.isDisjoint(with: $0.dreamRefs)
                 && !history.excludesTodo($0.id)
                 && !history.isSuspended(DreamInputs.reference("todos", $0.id.uuidString))
         }
@@ -325,7 +327,7 @@ extension DreamingEngine {
             guard let data = try? Data(contentsOf: file),
                   let loaded = try? JSONDecoder().decode([MemoryRecord].self, from: data)
             else { return [] }
-            return loaded.filter { !$0.isFrozen }
+            return loaded.filter { !$0.isFrozen && $0.sourceReferences.isDisjoint(with: blocked) }
         }()
         let weeklyDigest = ReportWeek.makeWeeklyDigest(week: week, page: result, records: liveRecords)
         if var latestHistory = try? DreamHistory.read(app.home) {
