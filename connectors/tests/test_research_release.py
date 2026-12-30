@@ -10,8 +10,6 @@ from uuid import uuid4
 import pytest
 from dreaming import ModelSettings, StorageConflictError
 from dreaming.agent import runtime
-from openpyxl import Workbook
-
 from jarvis_connectors.dreamhost.__main__ import show
 from jarvis_connectors.dreamhost.ledger import (
     Project,
@@ -20,6 +18,7 @@ from jarvis_connectors.dreamhost.ledger import (
 )
 from jarvis_connectors.dreamhost.service import Index, Reader, study
 from jarvis_connectors.dreamhost.sources import Material, extract
+from openpyxl import Workbook
 
 
 def grant(p, mode):
@@ -142,8 +141,11 @@ def test_pdf_and_word(tmp_path, monkeypatch):
         and "p.1" in pdf.text
     )
     body = ""
-    with pytest.raises(ValueError, match="Scanned PDF"):
-        extract(path)
+    visual = extract(path)
+    assert visual.missing_pages == (1, 2)
+    assert visual.text.count("[UNPARSED_VISUAL_PAGES]") == 2
+    assert all(f"p.{i}" in visual.text for i in (1, 2))
+    assert "Anchor" not in visual.text
     word = tmp_path / "table.docx"
     with zipfile.ZipFile(word, "w") as z:
         z.writestr(
