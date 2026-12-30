@@ -32,10 +32,16 @@ struct MaterialApprovalSheet: View {
             HStack {
                 Spacer()
                 Button(app.t("暂不发送", "Not now")) { dismiss() }.keyboardShortcut(.cancelAction)
+                    #if JARVIS_TODO_WINDOW_TEST
+                    .windowTarget("material-defer")
+                    #endif
                 Button(app.t("确认发送", "Send once")) {
                     dismiss()
                     confirm()
                 }.buttonStyle(.borderedProminent).accessibilityIdentifier("materials.confirm")
+                #if JARVIS_TODO_WINDOW_TEST
+                .windowTarget("material-once")
+                #endif
             }
         }.padding(24).sheetBounds(width: 510, height: 410)
     }

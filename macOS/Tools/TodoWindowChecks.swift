@@ -43,6 +43,40 @@ extension View {
         }
     }
 
+    struct ApprovalFixture: View {
+        let request: MaterialApproval
+        let confirmed: () -> Void
+        @State private var showing = false
+        var body: some View {
+            Button("Analyze") { showing = true }.windowTarget("material-open")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .sheet(isPresented: $showing) {
+                    MaterialApprovalSheet(request: request, confirm: confirmed)
+                }
+        }
+    }
+
+    static func checkMaterialButtons(in window: NSWindow, app: JarvisStore) async throws {
+        let item = MaterialRecord(id: UUID(), name: "Quarterly statement.md", kind: "local",
+                                  updatedAt: Date(), size: 1024, fileURL: app.home.appendingPathComponent("test.md"))
+        var history = DreamHistory()
+        history.enqueueRepair([MaterialDream.reference(item)])
+        var count = 0
+        for action in ["material-defer", "material-once"] {
+            let request = MaterialApproval([item], history: history, app: app)
+            guard request.repairs.count == 1 else { throw Failure.failed("missing affected revision") }
+            let fixture = ApprovalFixture(request: request) { count += 1 }
+            window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
+            try await click("material-open", in: window)
+            try await wait("approval sheet") { window.attachedSheet != nil }
+            guard let sheet = window.attachedSheet, count == 0 else { throw Failure.failed("premature approval") }
+            try await click(action, in: sheet)
+            try await wait("approval sheet dismissal") { window.attachedSheet == nil }
+            guard count == (action == "material-once" ? 1 : 0) else { throw Failure.failed("approval action count") }
+        }
+        print("PASS real material approval sheet defers without sending and confirms once")
+    }
+
     static func main() {
         let fm = FileManager.default
         let home = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
@@ -201,6 +235,7 @@ extension View {
             }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
+            try await checkMaterialButtons(in: window, app: app)
         default: throw Failure.failed("phase")
         }
         guard !NSApp.isActive, !app.storageProblem, !memory.error else { throw Failure.failed(phase) }
