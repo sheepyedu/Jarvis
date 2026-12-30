@@ -15,14 +15,18 @@ import Foundation
     convenience init() {
         let clock = FinanceClock.live()
         guard let config = FinanceConfig.current else { self.init(engine: nil, clock: clock); return }
-        #if DEBUG && JARVIS_FINANCE_WORK_TEST
-        let keys = FinanceTrialKeys()
-        // Never restore an identity from the Work client or a previous trial.
-        let root: URL? = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        #else
-        let keys = FinanceKeychain()
-        let root: URL? = nil
+        #if DEBUG
+        if config.isTrial {
+            // Never restore an identity from the Work client or a previous trial.
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            self.init(config: config, clock: clock, keys: FinanceTrialKeys(), root: root)
+            return
+        }
         #endif
+        self.init(config: config, clock: clock, keys: FinanceKeychain(), root: nil)
+    }
+
+    private convenience init(config: FinanceConfig, clock: FinanceClock, keys: FinanceKeys, root: URL?) {
         let engine = FinanceEngine(config: config, keys: keys, browser: FinanceBrowserLogin(config: config),
                                    api: FinanceAuthClient(config: config, keys: keys), clock: clock, root: root)
         self.init(engine: engine, clock: clock)

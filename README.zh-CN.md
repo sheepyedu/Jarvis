@@ -229,7 +229,7 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-构建产物位于 `macOS/.build/Derived/Build/Products/Release/Jarvis.app`。建议先执行一次 `./build.sh` 生成嵌入式连接器运行环境，再用 Xcode 打开工程。
+构建产物位于 `macOS/.build/Derived/Build/Products/Release/Jarvis.app`。本地开发需要联调 MemoraX 登录时，将最后一行改为 `./build.sh`，产物位于 `Debug/Jarvis.app`。首次构建生成连接器运行环境后，也可以在 Xcode 中直接运行 Debug。
 
 <details>
 <summary><strong>运行检查，按模块阅读源码</strong></summary>

@@ -59,7 +59,8 @@ for mode in ['Debug','Release']:
     # Keep the tracked project independent of the machine's signed build configuration.
     objects[targets[-1]]['buildSettings'].update(
         JARVIS_ZSTD_LIBRARY='/opt/homebrew/opt/zstd/lib/libzstd.a',
-        JARVIS_FINANCE_CLIENT_ID='', JARVIS_FINANCE_CALLBACK_PATH='')
+        JARVIS_FINANCE_CLIENT_ID='memorax-work-macos' if mode == 'Debug' else '',
+        JARVIS_FINANCE_CALLBACK_PATH='/work/callback' if mode == 'Debug' else '')
     if mode == 'Debug':
         # Keep native AVKit linked to the executable inspected by build.sh.
         objects[targets[-1]]['buildSettings']['ENABLE_DEBUG_DYLIB'] = 'NO'

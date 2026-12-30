@@ -229,7 +229,7 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. Run `./build.sh` once before opening the Xcode project so the embedded connector runtime is ready.
+The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. For local MemoraX sign-in testing, use `./build.sh` as the last command to build `Debug/Jarvis.app`. Once the script has prepared the embedded connector runtime, you can also run Debug directly from Xcode.
 
 <details>
 <summary><strong>Run checks &amp; explore the source</strong></summary>

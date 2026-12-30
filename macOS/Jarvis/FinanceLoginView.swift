@@ -99,10 +99,12 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             message(state)
                 .font(.system(size: 14)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-            #if DEBUG && JARVIS_FINANCE_WORK_TEST
-            Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
-                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            #if DEBUG
+            if FinanceConfig.current?.isTrial == true {
+                Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            }
             #endif
             control(state).padding(.top, 20)
             if state.canEnterGuest {

@@ -322,7 +322,24 @@ private final class Fixture: FinanceKeys, FinanceTransport, FinanceBrowser, @unc
         }
     }
 
+    private static func configurationChecks() throws {
+        func resolve(_ client: String, _ path: String) -> FinanceConfig? {
+            FinanceConfig.resolve(["FinanceClientID": client, "FinanceCallbackPath": path])
+        }
+        try expect(resolve("", "") == nil)
+        try expect(resolve("memorax-work-macos", "/other") == nil)
+        try expect(resolve("registered", "/custom")?.callbackPath == "/custom")
+        let trial = resolve("memorax-work-macos", "/work/callback")
+        #if DEBUG
+        try expect(trial?.isTrial == true)
+        try expect(resolve("registered", "/custom")?.isTrial == false)
+        #else
+        try expect(trial == nil)
+        #endif
+    }
+
     static func main() async throws {
+        try configurationChecks()
         try FinanceProofChecks.run()
         try await FinanceTransportChecks.run()
         try await guestChecks()
