@@ -6,7 +6,9 @@ enum SidebarLink: Hashable, Identifiable {
 
     case todos, review
 
-    static let core: [Self] = [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors), .page(.work)]
+    static let defaultVisible: [Self] = [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)]
+    // Work remains searchable and can be pinned or restored from a saved layout.
+    static let core = defaultVisible + [.page(.work)]
     static let all = core + MemoryCategory.allCases.map(Self.topic)
     var id: String {
         switch self {
@@ -70,7 +72,7 @@ struct SidebarLayout: Equatable {
             guard used.insert(key).inserted else { return nil }
             return SidebarLink.all.first { $0.id == key }
         }
-        visible = items.contains(.page(.jarvis)) ? items : SidebarLink.core
+        visible = items.contains(.page(.jarvis)) ? items : SidebarLink.defaultVisible
     }
     mutating func toggle(_ link: SidebarLink) {
         guard link != .page(.jarvis) else { return }

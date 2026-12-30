@@ -17,11 +17,28 @@ import Foundation
     defaults.removePersistentDomain(forName: suite)
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
-    precondition(
-        main.sidebar == original && original.visible == [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors), .page(.work)] && !original.visible.contains(.topic(.people)))
+    precondition(original.visible == [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)])
+    precondition(main.sidebar == original && SidebarLayout.load(nil) == original)
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
         SidebarLayout(ids: ["jarvis", "work", "work", "invalid"]).visible == [.page(.jarvis), .page(.work)])
+
+    let work = SidebarLink.page(.work)
+    precondition(original.hidden.contains(work) && SidebarLink.core.contains(work))
+    main.navigate(work)
+    precondition(main.section == .work && main.sidebar == original)
+    main.workDraft = "pending work"
+    var pinned = original
+    pinned.toggle(work)
+    main.applySidebar(pinned)
+    // Explicitly adding Work produces the same order as the former default.
+    precondition(pinned.visible == original.visible + [work] && !pinned.hidden.contains(work))
+    precondition(SidebarLayout.load(defaults) == pinned)
+    main.applySidebar(SidebarLayout())
+    precondition(SidebarLayout.load(defaults) == original)
+    precondition(main.section == .work && main.workDraft == "pending work")
+    print("PASS default sidebar, optional Work shortcut, persistence and reset with an active draft")
+
     main.navigate(.todos)
     precondition(main.section == .jarvis && main.mode == .tasks && main.sidebarSelection == .todos)
     main.navigate(.review)
@@ -101,7 +118,7 @@ import Foundation
         main.filterLibrary(type)
         precondition(!main.showingMaterials && main.memoryCategory == type)
     }
-    precondition(main.sidebar.visible.count == 11)
+    precondition(main.sidebar.visible.count == original.visible.count + MemoryCategory.allCases.count)
     for type in MemoryCategory.allCases {
         main.navigate(.topic(type))
         precondition(main.focusedTopic == type)
