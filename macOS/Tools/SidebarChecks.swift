@@ -5,7 +5,24 @@ import Foundation
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(["work", "jarvis"], forKey: "jarvis.sidebar.items.v1")
-    precondition(SidebarLayout.load(defaults).visible == [.page(.work), .page(.jarvis), .todos, .review])
+    precondition(SidebarLayout.load(defaults).visible == [.page(.jarvis), .todos, .review])
+    defaults.removeObject(forKey: SidebarLayout.key)
+    defaults.set(["jarvis", "memory", "memory.life", "connectors", "work"], forKey: "jarvis.sidebar.items.v2")
+    precondition(SidebarLayout.load(defaults).visible == [
+        .page(.jarvis), .page(.memory), .todos, .review, .topic(.life), .page(.connectors)
+    ])
+    defaults.removeObject(forKey: SidebarLayout.key)
+    // A v3 user can have reordered shortcuts and explicitly hidden both Todos and Review.
+    defaults.set(["memory.life", "work", "connectors", "jarvis"], forKey: "jarvis.sidebar.items.v3")
+    var custom = SidebarLayout.load(defaults)
+    precondition(custom.visible == [.topic(.life), .page(.connectors), .page(.jarvis)])
+    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory.life", "connectors", "jarvis"])
+    precondition(SidebarLayout.load(defaults) == custom)
+    custom.toggle(.page(.work))
+    defaults.set(custom.visible.map(\.id), forKey: SidebarLayout.key)
+    precondition(SidebarLayout.load(defaults) == custom)
+    print("PASS v1–v3 Work migration, custom order, hidden shortcuts and explicit re-pinning")
+
     defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
     let migrated = SidebarLayout.load(defaults)
     precondition(migrated.visible == [.page(.work), .page(.memory), .page(.jarvis), .topic(.life)])

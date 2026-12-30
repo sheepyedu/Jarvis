@@ -43,15 +43,20 @@ enum SidebarLink: Hashable, Identifiable {
 }
 
 struct SidebarLayout: Equatable {
-    static let key = "jarvis.sidebar.items.v3"
+    static let key = "jarvis.sidebar.items.v4"
 
     static func load(_ defaults: UserDefaults?) -> Self {
         guard let defaults else { return Self() }
         let current = defaults.stringArray(forKey: key)
-        guard let ids = current ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v2")
+        let v3 = defaults.stringArray(forKey: "jarvis.sidebar.items.v3")
+        guard let ids = current ?? v3 ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v2")
             ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
         var layout = Self(ids: ids)
+        // Only migrate old layouts. Work pinned after the upgrade must survive relaunch.
         if current == nil {
+            layout.visible.removeAll { $0 == .page(.work) }
+        }
+        if current == nil && v3 == nil {
             let anchor = layout.visible.firstIndex(of: .page(.memory)) ?? layout.visible.firstIndex(of: .page(.jarvis)) ?? 0
             layout.visible.insert(contentsOf: [SidebarLink.todos, .review].filter { !layout.visible.contains($0) }, at: anchor + 1)
         }
