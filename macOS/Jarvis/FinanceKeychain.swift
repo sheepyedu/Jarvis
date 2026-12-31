@@ -139,7 +139,7 @@ struct FinanceKeychain: FinanceKeys {
     func dropKey(ref: String) throws { try delete(ref, key: true) }
 }
 
-#if DEBUG && JARVIS_FINANCE_WORK_TEST
+#if DEBUG
 // Work registration is only for a one-process interoperability check.
 // Never export the Secure Enclave handle or write any record to the Keychain.
 final class FinanceTrialKeys: FinanceKeys, @unchecked Sendable {

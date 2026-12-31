@@ -66,6 +66,53 @@ enum AssistantEdits {
             "peopleGroup": ["type": "string", "enum": ["friends", "family"]],
             "projectType": ["type": "string", "enum": ["investment", "unclassified"],
                             "description": "Projects only. Use investment only with explicit evidence of an investment relationship. Omit if uncertain."],
+            "projectCategoryID": text(64, "Projects only. System ('investment', 'unclassified') or custom category ID."),
+            "sector": text(80, "Projects or knowledge only. Fine-grained sub-sector (e.g. '工业机器人', 'AI Coding'). Never broad umbrellas like 'AI' or '科技'."),
+            "investmentStage": [
+                "type": "string", "enum": InvestmentStage.allCases.map(\.rawValue),
+                "description": "Projects only. 9 strict investment lifecycle stages.",
+            ],
+            "epistemicKind": [
+                "type": "string", "enum": MemoryEpistemicKind.allCases.map(\.rawValue),
+                "description": "Epistemic stratification: fact, inference, preference, or opinion.",
+            ],
+            "derivedFrom": [
+                "type": "array", "items": text(160), "maxItems": 32,
+                "description": "Supporting fact/memory IDs or titles for inferences.",
+            ],
+            "evidenceQuotes": [
+                "type": "array", "maxItems": 24,
+                "items": [
+                    "type": "object", "additionalProperties": false,
+                    "properties": [
+                        "id": text(64), "source": text(120), "title": text(240),
+                        "location": text(120), "quote": text(400), "ref": text(160),
+                    ],
+                    "required": ["source", "title", "quote"],
+                ] as Object,
+                "description": "Verbatim provenance excerpts with readable source title and location.",
+            ],
+            "projectProfile": [
+                "type": "object", "additionalProperties": false,
+                "properties": [
+                    "summary": text(DreamV4Guards.maxProjectSummaryChars, "Project summary <= 200 chars."),
+                    "background": text(4000),
+                    "productTech": text(DreamV4Guards.maxProductTechChars, "Product/tech <= 100 chars."),
+                    "marketCompetition": text(4000),
+                    "keyQuestions": [
+                        "type": "array", "maxItems": 24,
+                        "items": [
+                            "type": "object", "additionalProperties": false,
+                            "properties": [
+                                "id": text(64), "question": text(300),
+                                "suggestedAction": text(300), "source": text(160),
+                            ],
+                            "required": ["question"],
+                        ] as Object,
+                    ] as Object,
+                ] as Object,
+                "description": "Projects only. Structured investor sections (omit empty fields).",
+            ],
             "heatOverride": [
                 "type": "integer", "minimum": -1, "maximum": 100,
                 "description": "People only. -1 restores automatic placement.",
@@ -93,6 +140,11 @@ enum AssistantEdits {
         memory["appendBody"] = text(16000, "Add a paragraph without replacing body. Mutually exclusive with body.")
         memory["addLinks"] = ids
         memory["removeLinks"] = ids
+        memory["investmentStage"] = [
+            "type": "string",
+            "enum": InvestmentStage.allCases.map(\.rawValue) + [""],
+            "description": "Projects only. 9 strict investment lifecycle stages, or empty string to clear.",
+        ] as Object
         todo["expectedRevision"] = revision
         return [
             makeMemory,
@@ -182,13 +234,23 @@ enum AssistantEdits {
         guard let fields = schema["properties"] as? Object,
             (schema["required"] as? [String] ?? []).allSatisfy({ input[$0] != nil })
         else { throw Failure.invalid }
+        func validateString(_ value: Any, rule: Object, key: String) throws {
+            guard let s = value as? String,
+                s.unicodeScalars.count >= (rule["minLength"] as? Int ?? 0),
+                s.unicodeScalars.count <= (rule["maxLength"] as? Int ?? 200),
+                !s.utf8.contains(0)
+            else { throw Failure.invalid }
+            if let allowed = rule["enum"] as? [String], !allowed.contains(s) {
+                if key == "investmentStage", InvestmentStage.parse(s) != nil { return }
+                if key == "epistemicKind", MemoryEpistemicKind.parse(s) != nil { return }
+                throw Failure.invalid
+            }
+        }
         for (key, value) in input {
             guard let rule = fields[key] as? Object else { throw Failure.invalid }
             switch rule["type"] as? String {
             case "string":
-                guard let s = value as? String, s.unicodeScalars.count <= (rule["maxLength"] as? Int ?? 200),
-                    !s.utf8.contains(0), (rule["enum"] as? [String])?.contains(s) ?? true
-                else { throw Failure.invalid }
+                try validateString(value, rule: rule, key: key)
             case "integer":
                 guard let n = value as? Int, CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID(),
                     let low = rule["minimum"] as? Int, let high = rule["maximum"] as? Int,
@@ -202,9 +264,24 @@ enum AssistantEdits {
                 guard let sub = value as? Object else { throw Failure.invalid }
                 try validate(sub, rule)
             case "array":
-                guard let links = value as? [String], links.count <= 256,
-                    Set(links.compactMap(UUID.init(uuidString:))).count == links.count
-                else { throw Failure.badLink }
+                if ["links", "addLinks", "removeLinks"].contains(key) {
+                    guard let links = value as? [String], links.count <= 256,
+                        Set(links.compactMap(UUID.init(uuidString:))).count == links.count
+                    else { throw Failure.badLink }
+                } else {
+                    let maxItems = rule["maxItems"] as? Int ?? 256
+                    let itemSpec = rule["items"] as? Object
+                    switch itemSpec?["type"] as? String {
+                    case "string":
+                        guard let arr = value as? [String], arr.count <= maxItems else { throw Failure.invalid }
+                        for el in arr { try validateString(el, rule: itemSpec!, key: key) }
+                    case "object":
+                        guard let arr = value as? [Object], arr.count <= maxItems else { throw Failure.invalid }
+                        for el in arr { try validate(el, itemSpec!) }
+                    default:
+                        throw Failure.invalid
+                    }
+                }
             default: throw Failure.invalid
             }
         }
@@ -246,7 +323,7 @@ enum AssistantEdits {
         guard (supplied + fields.values).allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { throw Failure.invalid }
         if name == "memory_create" {
-            _ = try memoryDraft(nil, nil, args)
+            _ = try memoryDraft(nil, nil, args, dreaming: true)
         } else {
             _ = try todoDraft(nil, nil, args)
         }
@@ -305,26 +382,34 @@ enum AssistantEdits {
             }
         }
         if name.hasPrefix("memory_") {
-            return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording)
+            let refs: Set<String> = dreaming ? [] : app.desk.chats.first { $0.id == app.pending }?.materialRefs ?? []
+            return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording, refs)
         }
         return try editTodo(create, id, args, app, dreaming, dreaming ? eventTime : nil)
     }
 
-    private static func memoryDraft(_ old: MemoryRecord?, _ id: UUID?, _ args: Object) throws -> MemoryRecord {
+    private static func memoryDraft(
+        _ old: MemoryRecord?, _ id: UUID?, _ args: Object, dreaming: Bool = false
+    ) throws -> MemoryRecord {
         let requested = (args["category"] as? String).flatMap(MemoryCategory.init(rawValue:))
         guard let category = requested ?? old?.category, old == nil || old?.category == category else {
             throw Failure.invalid
         }
-        let title = ((args["title"] as? String) ?? old?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { throw Failure.invalid }
+        let locked = dreaming && old != nil ? Set(old?.userLockedFields ?? []) : Set<String>()
+        let rawTitle = ((args["title"] as? String) ?? old?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawTitle.isEmpty else { throw Failure.invalid }
         var item =
             old
             ?? MemoryRecord(
-                id: id ?? UUID(), title: title, body: "", category: category,
+                id: id ?? UUID(), title: rawTitle, body: "", category: category,
                 source: "Jarvis", isPrivate: false)
-        item.title = title
+        if !locked.contains("title") { item.title = rawTitle }
         if let source = args["source"] as? String { item.source = source }
-        if let body = args["body"] as? String { item.body = body.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if let body = args["body"] as? String {
+            if !locked.contains("body") {
+                item.body = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
         if let append = args["appendBody"] as? String {
             let text = append.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, args["body"] == nil else { throw Failure.invalid }
@@ -363,7 +448,142 @@ enum AssistantEdits {
         if let raw = args["projectType"] {
             guard category == .projects, let string = raw as? String, let type = ProjectType(rawValue: string)
             else { throw Failure.invalid }
-            if item.projectTypeManual != true { item.projectType = type }
+            if !dreaming || (!item.isProjectCategoryLocked && !locked.contains("projectCategoryID")) {
+                item.projectType = type
+                item.projectCategoryID = (type == .investment ? ProjectCategory.investmentID : ProjectCategory.unclassifiedID)
+                if !dreaming {
+                    item.projectTypeManual = true
+                    item.projectCategoryManual = true
+                }
+            }
+        }
+        if let rawCat = args["projectCategoryID"] as? String {
+            guard category == .projects else { throw Failure.invalid }
+            let trimmedCat = rawCat.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedCat.isEmpty else { throw Failure.invalid }
+            if !dreaming || (!item.isProjectCategoryLocked && !locked.contains("projectCategoryID")) {
+                item.selectProjectCategory(trimmedCat, manual: !dreaming)
+            }
+        }
+        if let rawSector = args["sector"] as? String {
+            guard category == .projects || category == .knowledge else { throw Failure.invalid }
+            let trimmedSector = rawSector.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedSector.isEmpty && DreamV4Guards.isBroadUmbrellaSector(trimmedSector) {
+                throw Failure.invalid
+            }
+            if !dreaming || (item.sectorManual != true && !locked.contains("sector")) {
+                item.selectSector(trimmedSector.isEmpty ? nil : trimmedSector, manual: !dreaming)
+            }
+        }
+        if let rawStage = args["investmentStage"] as? String {
+            guard category == .projects else { throw Failure.invalid }
+            let trimmedStage = rawStage.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedStage.isEmpty {
+                if !dreaming || !locked.contains("investmentStage") { item.investmentStage = nil }
+            } else {
+                guard let parsed = InvestmentStage.parse(trimmedStage) else { throw Failure.invalid }
+                if !dreaming || !locked.contains("investmentStage") { item.investmentStage = parsed }
+            }
+        }
+        if let rawEpistemic = args["epistemicKind"] as? String {
+            guard let parsed = MemoryEpistemicKind.parse(rawEpistemic) else { throw Failure.invalid }
+            item.epistemicKind = parsed
+        }
+        if let rawDerived = args["derivedFrom"] as? [String] {
+            let cleaned = rawDerived.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            item.derivedFrom = cleaned.isEmpty ? nil : cleaned
+        }
+        if let rawQuotes = args["evidenceQuotes"] as? [Object] {
+            var parsedQuotes = item.evidenceQuotes ?? []
+            var seenKeys = Set(parsedQuotes.map { ($0.ref ?? "") + "|" + ($0.location ?? "") + "|" + $0.quote })
+            for q in rawQuotes {
+                guard let src = q["source"] as? String,
+                      let qTitle = q["title"] as? String,
+                      let qText = q["quote"] as? String
+                else { throw Failure.invalid }
+                let trimmedQuote = DreamV4Guards.clamp(qText, maxChars: 400)
+                guard !trimmedQuote.isEmpty else { throw Failure.invalid }
+                let loc = (q["location"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let ref = (q["ref"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let dedupKey = (ref ?? "") + "|" + (loc ?? "") + "|" + trimmedQuote
+                guard seenKeys.insert(dedupKey).inserted else { continue }
+                let qid = (q["id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    ?? DreamCompletion.digest(Data(dedupKey.utf8)).prefix(16).description
+                parsedQuotes.append(MemoryEvidenceQuote(
+                    id: qid,
+                    source: src.trimmingCharacters(in: .whitespacesAndNewlines),
+                    title: qTitle.trimmingCharacters(in: .whitespacesAndNewlines),
+                    location: loc?.isEmpty == true ? nil : loc,
+                    quote: trimmedQuote,
+                    ref: ref?.isEmpty == true ? nil : ref,
+                    at: item.occurred
+                ))
+            }
+            item.evidenceQuotes = parsedQuotes.isEmpty ? nil : parsedQuotes
+        }
+        if let rawProfile = args["projectProfile"] as? Object {
+            guard category == .projects else { throw Failure.invalid }
+            if let summary = rawProfile["summary"] as? String,
+               summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                throw Failure.invalid
+            }
+            if let tech = rawProfile["productTech"] as? String,
+               tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                throw Failure.invalid
+            }
+            if !dreaming || !locked.contains("projectProfile") {
+                var profile = item.projectProfile ?? ProjectMemoryProfile()
+                if let s = rawProfile["summary"] as? String {
+                    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    profile.summary = t.isEmpty ? nil : t
+                }
+                if let s = rawProfile["background"] as? String {
+                    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    profile.background = t.isEmpty ? nil : t
+                }
+                if let s = rawProfile["productTech"] as? String {
+                    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    profile.productTech = t.isEmpty ? nil : t
+                }
+                if let s = rawProfile["marketCompetition"] as? String {
+                    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                    profile.marketCompetition = t.isEmpty ? nil : t
+                }
+                if let rawQuestions = rawProfile["keyQuestions"] as? [Object] {
+                    let existingQuestions = item.projectProfile?.keyQuestions ?? []
+                    let linkedByID = Dictionary(
+                        existingQuestions.compactMap { q -> (String, UUID)? in
+                            q.linkedTodoID.map { (q.id, $0) }
+                        },
+                        uniquingKeysWith: { first, _ in first }
+                    )
+                    let linkedByText = Dictionary(
+                        existingQuestions.compactMap { q -> (String, UUID)? in
+                            q.linkedTodoID.map { (normalized(q.question), $0) }
+                        },
+                        uniquingKeysWith: { first, _ in first }
+                    )
+                    var qs = [ProjectKeyQuestion]()
+                    for q in rawQuestions {
+                        guard let text = (q["question"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                              !text.isEmpty
+                        else { throw Failure.invalid }
+                        let qid = (q["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
+                        let action = (q["suggestedAction"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let src = (q["source"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let preservedTodoID = linkedByID[qid] ?? linkedByText[normalized(text)]
+                        qs.append(ProjectKeyQuestion(
+                            id: qid,
+                            question: text,
+                            suggestedAction: action?.isEmpty == true ? nil : action,
+                            source: src?.isEmpty == true ? nil : src,
+                            linkedTodoID: preservedTodoID
+                        ))
+                    }
+                    profile.keyQuestions = qs.isEmpty ? nil : qs
+                }
+                item.projectProfile = profile.isEmpty ? nil : profile
+            }
         }
         if let group = args["peopleGroup"] as? String {
             guard category == .people else { throw Failure.invalid }
@@ -392,7 +612,7 @@ enum AssistantEdits {
     }
 
     private static func editMemory(
-        _ create: Bool, _ id: UUID?, _ args: Object, _ store: MemoryStore, _ dreaming: Bool, _ at: Date?, _ recording: Bool
+        _ create: Bool, _ id: UUID?, _ args: Object, _ store: MemoryStore, _ dreaming: Bool, _ at: Date?, _ recording: Bool, _ materials: Set<String>
     ) throws -> Object {
         guard !store.error else { throw Failure.storage }
         guard store.matchesSavedLibrary() else { throw Failure.stale }
@@ -409,7 +629,10 @@ enum AssistantEdits {
                 throw Failure.protected
             }
         }
-        var item = try memoryDraft(old, id, args)
+        var item = try memoryDraft(old, id, args, dreaming: dreaming)
+        if !materials.isEmpty {
+            item.exposedSources = materials.union(item.exposedSources ?? []).sorted()
+        }
         if dreaming, let at, args["source"] != nil {
             item.lastActivity = max(old?.activityDate ?? .distantPast, at)
         }
@@ -446,10 +669,24 @@ enum AssistantEdits {
                     var copy = item
                     copy.id = row.id
                     copy.updated = row.updated
+                    copy.createdAt = row.createdAt
+                    copy.changeLog = row.changeLog
                     if copy == row { return receipt(row.id, revision(row), created: false, changed: false) }
                 }
                 throw Failure.duplicate
             }
+        }
+        if old == nil && item.createdAt == nil {
+            item.createdAt = at ?? Date()
+        }
+        if dreaming {
+            item.appendChange(MemoryChangeEntry(
+                at: Date(),
+                kind: old == nil ? .created : .updated,
+                actor: .dreaming,
+                summary: old == nil ? "Dreaming created memory" : "Dreaming updated memory",
+                source: item.source.isEmpty ? nil : String(item.source.prefix(120))
+            ))
         }
         guard store.saveCompleteRecord(item), let saved = store.allRecords.first(where: { $0.id == item.id }) else {
             throw Failure.storage
@@ -467,15 +704,10 @@ enum AssistantEdits {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile { data = PersonalDesk() } catch {
             return false
         }
-        var previous = data
-        var current = app.desk
-        guard previous.tracking?.policy.sources == current.tracking?.policy.sources else { return false }
-        // Set is unordered. Compare its members above, then canonicalize dictionaries for the rest.
-        previous.tracking?.policy.sources = []
-        current.tracking?.policy.sources = []
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        do { return try encoder.encode(previous) == encoder.encode(current) } catch { return false }
+        // JSONEncoder.sortedKeys cannot order Set elements. A reload can
+        // permute material refs, folder members, tracking or agent scopes even
+        // when nobody else wrote the desk. Compare all decoded fields in place.
+        return data == app.desk
     }
 
     private static func todoDraft(_ old: JournalTodo?, _ id: UUID?, _ args: Object, eventTime: Date? = nil) throws
@@ -523,6 +755,14 @@ enum AssistantEdits {
             if dreaming && old.dreamManaged != true { throw Failure.protected }
         }
         var item = try todoDraft(old, id, args, eventTime: eventTime)
+        if !dreaming, let refs = app.desk.chats.first(where: { $0.id == app.pending })?.materialRefs {
+            var proofs = item.proofs ?? []
+            for ref in refs where !proofs.contains(where: { $0.id == ref }) {
+                proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: Date(),
+                                        summary: "materials#" + ref, excerpt: "", mine: nil))
+            }
+            item.proofs = proofs
+        }
         if let old, old.finished == nil, item.finished != nil {
             item.finished = nil
             let source = (args["source"] as? String) ?? ""

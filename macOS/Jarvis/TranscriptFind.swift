@@ -1,10 +1,10 @@
 import SwiftUI
 
-// Port of Orca's native-chat/viewport/find query, kept-match and tab-switch behavior.
+// In-conversation find query, kept-match and tab-switch behavior.
 // Search text and selection live only in this process. Never persist excerpts or transcripts.
 struct TranscriptFind {
     static let request = Notification.Name("Jarvis.FindInConversation")
-    enum Scope: Hashable { case home(UUID?), work(UUID) }
+    enum Scope: Hashable { case home(UUID?) }
     enum Row: Hashable, Sendable { case message(UUID), live }
     struct Source: Equatable, Sendable {
         let row: Row
@@ -109,7 +109,6 @@ extension View {
 }
 
 private struct TranscriptFindKeys: NSViewRepresentable {
-    let scope:TranscriptFind.Scope
     var open: Bool
     var show: () -> Void
     var close: () -> Void
@@ -135,7 +134,6 @@ private struct TranscriptFindKeys: NSViewRepresentable {
     static func dismantleNSView(_ view: Surface, coordinator: ()) { view.remove(); view.handle = nil }
     func updateNSView(_ view: Surface, context: Context) {
         view.handle = { event in
-            if case .work(let address)=scope,WorkTabs.shared.current.address != address {return false}
             let flags = event.modifierFlags.intersection([.command,.control,.option,.shift])
             let key = event.charactersIgnoringModifiers?.lowercased()
             if flags == [.shift, .command] && key == "f" { show(); return true }
@@ -170,7 +168,7 @@ struct TranscriptFindPanel: ViewModifier {
         content.environment(\.findHighlight, saved.open ? cursor.active?.location.row : nil)
             .environment(\.findJump, jump)
             .background {
-                TranscriptFindKeys(scope:scope,open:saved.open,show:show,close:close,step:step).frame(width:0,height:0)
+                TranscriptFindKeys(open:saved.open,show:show,close:close,step:step).frame(width:0,height:0)
             }
             .overlay(alignment:.topTrailing) {
                 if saved.open { bar.padding(8) }

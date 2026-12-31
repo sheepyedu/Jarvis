@@ -83,7 +83,7 @@ struct TopicRefinement: Equatable {
     var projectType: ProjectType?
     var active: Bool { projectType != nil || rank != nil || area != nil || project != .unchanged }
     func includes(_ task: MemoryRecord, index: TopicIndex?) -> Bool {
-        guard task.category == .tasks, let index else { return true }
+        guard [.tasks, .knowledge, .people].contains(task.category), let index else { return true }
         switch project {
         case .unchanged: return true
         case .independent: return !index[task].contains { $0.category == .projects }
@@ -193,12 +193,13 @@ struct TopicRefinementBar: View {
     var count: Int = 0
     private var importance: String { app.t("重要程度", "Importance") }
     private var area: String { app.t("任务类型", "Area") }
-    private var project: String { app.t("项目归属", "Project") }
+    private var project: String { type == .tasks ? app.t("项目归属", "Project") : app.t("关联项目", "Linked project") }
+    private var independent: String { type == .tasks ? app.t("独立任务", "Standalone") : app.t("未关联项目", "No linked project") }
     private var all: String { app.t("全部", "All") }
     private var projectName: String {
         switch selection.project {
         case .unchanged: return project
-        case .independent: return app.t("独立任务", "Standalone")
+        case .independent: return independent
         case .project(let id): return projects.first { $0.id == id }?.title ?? project
         }
     }
@@ -210,8 +211,8 @@ struct TopicRefinementBar: View {
                     Divider().frame(height: 16)
                     areas
                     Divider().frame(height: 16)
-                    projectMenu
                 }
+                projectMenu
             }.fixedSize()
             HStack(spacing: 9) {
                 DeskMenu(indicator: true) { rankOptions } label: {
@@ -221,16 +222,16 @@ struct TopicRefinementBar: View {
                     DeskMenu(indicator: true) { areaOptions } label: {
                         Label(selection.area?.label(app.english) ?? area, deskIcon: "square.grid.2x2")
                     }
-                    projectMenu
                 }
+                projectMenu
                 if selection.active { clear }
             }.fixedSize()
             DeskMenu(indicator: true) {
                 DeskMenu(importance) { rankOptions }
                 if type == .tasks {
                     DeskMenu(area) { areaOptions }
-                    DeskMenu(project) { projectOptions }
                 }
+                DeskMenu(project) { projectOptions }
                 if selection.active {
                     DeskMenuSeparator()
                     DeskMenuAction(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
@@ -251,7 +252,7 @@ struct TopicRefinementBar: View {
     private var ranks: some View {
         HStack(spacing: 1) {
             Text(importance).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
-            option(all, nil, selected: selection.rank == nil, tint: type.illustrationTint) { selection.rank = nil }
+            option(all, nil, selected: selection.rank == nil, tint: type.memoryTint) { selection.rank = nil }
             ForEach(TopicRank.allCases, id: \.self) { rank in
                 option(rank.label(app.english), rank.icon, selected: selection.rank == rank, tint: rank.color) {
                     selection.rank = selection.rank == rank ? nil : rank
@@ -262,7 +263,7 @@ struct TopicRefinementBar: View {
     private var areas: some View {
         HStack(spacing: 1) {
             Text(area).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
-            option(all, nil, selected: selection.area == nil, tint: type.illustrationTint) { selection.area = nil }
+            option(all, nil, selected: selection.area == nil, tint: type.memoryTint) { selection.area = nil }
             ForEach(TopicArea.allCases, id: \.self) { item in
                 option(item.label(app.english), item.icon, selected: selection.area == item,
                        tint: item == .life ? .pink : .indigo) {
@@ -274,7 +275,7 @@ struct TopicRefinementBar: View {
     private var projectMenu: some View {
         DeskMenu(indicator: true) { projectOptions } label: {
             Label(projectName, deskIcon: "folder").lineLimit(1).truncationMode(.tail)
-        }.frame(maxWidth: 195).accessibilityIdentifier("tasks.byProject").help(projectName)
+        }.frame(maxWidth: 195).accessibilityIdentifier(type.rawValue + ".byProject").help(projectName)
     }
     @ViewBuilder private var rankOptions: some View {
         DeskMenuChoice(all, selected: selection.rank == nil) { selection.rank = nil }
@@ -293,9 +294,9 @@ struct TopicRefinementBar: View {
         }
     }
     @ViewBuilder private var projectOptions: some View {
-        DeskMenuChoice(app.t("全部项目与独立任务", "All projects and standalone tasks"),
+        DeskMenuChoice(type == .tasks ? app.t("全部项目与独立任务", "All projects and standalone tasks") : all,
                        selected: selection.project == .unchanged) { selection.project = .unchanged }
-        DeskMenuChoice(app.t("独立任务", "Standalone"),
+        DeskMenuChoice(independent,
                        selected: selection.project == .independent) { selection.project = .independent }
         ForEach(projects) { parent in
             DeskMenuChoice(parent.title, selected: selection.project == .project(parent.id)) {
@@ -315,7 +316,7 @@ struct TopicRefinementBar: View {
             }
             .padding(.horizontal, 10).frame(height: 27)
             .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(tint.opacity(selected ? 0.14 : 0), in: Capsule()).contentShape(Capsule())
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            .background(tint.opacity(selected ? 0.11 : 0), in: .rect(cornerRadius: 7)).contentShape(Rectangle())
+        }.buttonStyle(DeskActionStyle()).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

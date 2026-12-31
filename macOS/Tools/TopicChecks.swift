@@ -247,6 +247,22 @@ enum TopicChecks {
                     isPrivate: true, state: 3, fields: ["2": "河岸公园"], occurred: date))
         }
         for row in sample { precondition(store.save(row)) }
+        // Return from a pinned board via Materials, then inspect the regular
+        // overview and its destinations at the same compact content width.
+        app.openMaterials()
+        precondition(app.showingMaterials && app.focusedTopic == nil)
+        app.navigate(.page(.memory))
+        precondition(!app.showingMaterials && app.memoryCategory == nil && app.focusedTopic == nil)
+        try await capture(MemoryView(), "overview", dark: false)
+        try await capture(
+            MemoryFullStatsView(records: store.records, preview: false, onBack: {},
+                                onSelectCategory: { _ in }, onOpenRecord: { _ in }),
+            "full-stats", dark: true)
+        try await capture(
+            DeskPanelCard {
+                MemoryProjectDetailDrawer(initial: project, preview: false, onClose: {}).frame(width: 420)
+            }, "project-drawer", dark: false)
+        print("PASS memory overview routing, statistics and project drawer renders")
         for type in sections { try await render(type, type.rawValue, dark: false) }
         app.openTopicChat(task)
         try await capture(Conversation(), "task-chat", dark: false)

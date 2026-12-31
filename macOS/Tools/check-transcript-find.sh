@@ -7,7 +7,7 @@ umask 077
 dir=$(mktemp -d "${TMPDIR:-/tmp}/JarvisFind.XXXXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/home"
-cp Jarvis/DeskIcons.swift Jarvis/DeskTypography.swift "$dir/"
+cp Jarvis/Desk{Icons,Typography,ActionStyle,BarControls,Cursor,Measurement,Search,Tooltip}.swift "$dir/"
 { echo 'import SwiftUI'; sed -n '/^private struct ScrollSeekKey:/,/^}/p; /^extension EnvironmentValues {/,/^}/p' Jarvis/DeskScrollView.swift; } >"$dir/ScrollSeek.swift"
 sed 's/private struct TranscriptFindKeys:/struct TranscriptFindKeys:/' Jarvis/TranscriptFind.swift >"$dir/TranscriptFind.swift"
 { echo 'import SwiftUI'; echo 'struct ReplyDestination:Equatable { let id:UUID }'; echo 'extension Notification.Name { static let revealJarvisReply=Notification.Name("Jarvis.RevealReplyTail") }'; sed -n '/^struct WorkScrollFollow:/,$p' Jarvis/WorkFollowUps.swift; } >"$dir/WorkScrollFollow.swift"

@@ -7,12 +7,15 @@ export DEVELOPER_DIR
 # untracked .xcconfig with DEVELOPMENT_TEAM, CODE_SIGN_IDENTITY,
 # PROVISIONING_PROFILE_SPECIFIER, JARVIS_FINANCE_CLIENT_ID and JARVIS_FINANCE_CALLBACK_PATH.
 options=(-quiet)
-if [[ "${JARVIS_FINANCE_WORK_TEST:-0}" == 1 ]]; then
-  if [[ "${CONFIGURATION:-Debug}" != Debug || -n "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
-    echo 'The temporary Work client is restricted to ad hoc Debug builds' >&2
-    exit 1
+trial=0
+if [[ "${CONFIGURATION:-Debug}" == Debug && -z "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
+  trial="${JARVIS_FINANCE_WORK_TEST:-1}"
+  if [[ "$trial" == 0 ]]; then
+    options+=(JARVIS_FINANCE_CLIENT_ID= JARVIS_FINANCE_CALLBACK_PATH=)
   fi
-  options+=('OTHER_SWIFT_FLAGS=$(inherited) -D JARVIS_FINANCE_WORK_TEST')
+elif [[ "${JARVIS_FINANCE_WORK_TEST:-0}" == 1 ]]; then
+  echo 'The temporary Work client is restricted to ad hoc Debug builds' >&2
+  exit 1
 fi
 if [[ -n "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
   if [[ "$JARVIS_SIGNING_XCCONFIG" != /* || ! -f "$JARVIS_SIGNING_XCCONFIG" ]]; then
@@ -26,12 +29,13 @@ if [[ -n "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
   options+=(-xcconfig "$JARVIS_SIGNING_XCCONFIG" CODE_SIGN_STYLE=Manual
            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES "CODE_SIGN_ENTITLEMENTS=$signed_entitlements")
 fi
-if [[ -z "${ZSTD_LIBRARY:-}" ]]; then
+ZSTD_LIBRARY="${ZSTD_LIBRARY:-${JARVIS_ZSTD_LIBRARY:-}}"
+if [[ -z "$ZSTD_LIBRARY" ]]; then
   ZSTD_LIBRARY=/opt/homebrew/opt/zstd/lib/libzstd.a
   [[ -f "$ZSTD_LIBRARY" ]] || ZSTD_LIBRARY=/usr/local/opt/zstd/lib/libzstd.a
 fi
 if [[ "$ZSTD_LIBRARY" != /* || ! -f "$ZSTD_LIBRARY" ]]; then
-  echo 'Install zstd (brew install zstd) or set ZSTD_LIBRARY to the absolute path to libzstd.a' >&2
+  echo 'Install zstd (brew install zstd) or set ZSTD_LIBRARY or JARVIS_ZSTD_LIBRARY to the absolute path to libzstd.a' >&2
   exit 1
 fi
 options+=("JARVIS_ZSTD_LIBRARY=$ZSTD_LIBRARY")
@@ -40,7 +44,7 @@ options+=("JARVIS_ZSTD_LIBRARY=$ZSTD_LIBRARY")
 /usr/bin/xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration "${CONFIGURATION:-Debug}" -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$PWD/.build/Derived" "${options[@]}" build
 app="$PWD/.build/Derived/Build/Products/${CONFIGURATION:-Debug}/Jarvis.app"
 /usr/bin/codesign --verify --strict "$app"
-if [[ "${JARVIS_FINANCE_WORK_TEST:-0}" == 1 ]]; then
+if [[ "$trial" == 1 ]]; then
   signature="$(/usr/bin/codesign -dv "$app" 2>&1)"
   if ! grep -Fxq 'Signature=adhoc' <<< "$signature"; then
     echo 'The temporary Work client requires an ad hoc signature' >&2

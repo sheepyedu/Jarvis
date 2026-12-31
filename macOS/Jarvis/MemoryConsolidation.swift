@@ -85,6 +85,8 @@ import Foundation
             survivor.originNotes = notes.isEmpty ? nil : notes
             survivor.links = inputs.flatMap(\.links)
             survivor.retainCitations(recovery: inputs)
+            let exposures = Set(inputs.flatMap { $0.exposedSources ?? [] })
+            if !exposures.isEmpty { survivor.exposedSources = exposures.sorted() }
             survivor.dreamManaged = automatic ? true : nil
             merged = survivor
         } else if automatic && !unrestricted {

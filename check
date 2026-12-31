@@ -2,11 +2,13 @@
 """Run Jarvis checks with synthetic data. Default: python and swift."""
 
 import argparse
+import errno
 import os
 import plistlib
 import resource
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,47 @@ MAC = ROOT / "macOS"
 TOOLS = MAC / "Tools"
 CON = ROOT / "connectors"
 PYTHON = CON / ".venv/bin/python"
+
+
+def cleanup_scratch(folder):
+    """Remove this run's files without descending into simulator volumes."""
+    device = folder.parent.stat().st_dev
+
+    def remove(name, parent=None):
+        try:
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if info.st_dev != device:
+                return False
+            if not stat.S_ISDIR(info.st_mode):
+                os.unlink(name, dir_fd=parent)
+                return True
+
+            # Keep the same no-follow guarantee as shutil.rmtree. A runtime
+            # can also be mounted between the initial stat and the open.
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            try:
+                if not os.path.samestat(info, os.fstat(fd)):
+                    return False
+                complete = True
+                for child in os.listdir(fd):
+                    if not remove(child, fd):
+                        complete = False  # Still clean the remaining siblings.
+            finally:
+                os.close(fd)
+            if complete:
+                os.rmdir(name, dir_fd=parent)
+            return complete
+        except FileNotFoundError:
+            return True
+        except OSError as exc:
+            # CoreSimulator can attach a read-only runtime inside the temporary
+            # HOME while Xcode exits. Leave it and its ancestors to the OS.
+            if exc.errno not in (errno.EROFS, errno.EBUSY):
+                raise
+            return False
+
+    if not remove(folder):
+        print(f"WARN  Mount or busy entry retained under {folder}", file=sys.stderr)
 
 
 def environment(home):
@@ -146,11 +189,13 @@ def build(tmp, env):
     )
     (connectors / ".venv").symlink_to(CON / ".venv", target_is_directory=True)
     build_env = dict(env, CONFIGURATION="Debug")
-    if "ZSTD_LIBRARY" in os.environ:
-        build_env["ZSTD_LIBRARY"] = str(Path(os.environ["ZSTD_LIBRARY"]).resolve())
+    zstd = os.getenv("ZSTD_LIBRARY") or os.getenv("JARVIS_ZSTD_LIBRARY")
+    if zstd:
+        build_env["ZSTD_LIBRARY"] = str(Path(zstd).resolve())
     run("bash", copy / "build.sh", env=build_env, timeout=1500)
     app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
+    run(PYTHON, TOOLS / "check-dream-mcp.py", app / "Contents/MacOS/Jarvis", env=env)
 
 
 def mobile_relay(tmp, env):
@@ -184,8 +229,8 @@ def main():
     results = []
     scratch = ROOT / ".build"
     scratch.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="JarvisChecks.", dir=scratch) as folder:
-        tmp = Path(folder).resolve()
+    tmp = Path(tempfile.mkdtemp(prefix="JarvisChecks.", dir=scratch)).resolve()
+    try:
         env = environment(tmp / "home")
         if sys.platform == "darwin":
             if selected != {"python"}:
@@ -228,9 +273,16 @@ def main():
             ("swift", "native sources", script("check-connectors.sh", "--swift-only")),
             ("swift", "recovery", script("check-assistant.sh", "--recovery-only")),
             ("swift", "dreaming 2.0", script("check-dream2.sh")),
+            ("swift", "dreaming v4", script("check-dream-v4.sh")),
             ("swift", "organization", script("check-organization.sh", tmp / "organization")),
             ("swift", "filter server", script("check-filter-server.sh")),
-            (integration, "remote team", lambda: run(PYTHON, TOOLS / "check-remote-work-team.py", env=env)),
+            ("swift", "material store", script("check-material-store.sh")),
+            ("swift", "material UI", script("check-material-integration.sh")),
+            ("swift", "memory chat", script("check-memory-chat.sh")),
+            # The private runner calls this gate "remote team". Flow retired Work
+            # and its remote team tools. Check their rejection and the replacement.
+            (integration, "remote team", script("check-agent-dispatch.sh")),
+            ("python", "voice gate", lambda: run(PYTHON, TOOLS / "check-voice-gate.py", env=env)),
             (integration, "remote media", lambda: run(PYTHON, TOOLS / "check-remote-media-pagination.py", env=env)),
             ("gui", "finance window", script("check-finance-window.sh", tmp / "finance-window")),
             ("gui", "find", script("check-transcript-find.sh")),
@@ -267,6 +319,8 @@ def main():
             else:
                 status = "PASS"
             results.append((status, name, f"{time.monotonic() - start:.1f}s"))
+    finally:
+        cleanup_scratch(tmp)
     print("\nJarvis checks")
     for status, name, note in results:
         print(f"{status:4} {name:16} {note}")

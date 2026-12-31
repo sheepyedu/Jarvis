@@ -120,6 +120,14 @@ import SwiftUI
             expanded = false
         } catch { issue = .invalid }
     }
+    func invalidateForRevocation() {
+        cancel()
+        previous = nil
+        history = [:]
+        edits = [:]
+        issue = nil
+    }
+
     func cancel() {
         guard let active = question else { return }
         job?.cancel()
@@ -233,7 +241,6 @@ private struct MemoryChatPanel: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
     @Environment(\.deskDismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var session: MemoryChatSession
     let enlarged: Bool
     private var horizontalInset: CGFloat { enlarged ? DeskSurfaceStyle.contentInset : 15 }
@@ -268,12 +275,8 @@ private struct MemoryChatPanel: View {
         .padding(.vertical, enlarged ? DeskSurfaceStyle.contentInset : 13)
         .background {
             if !enlarged {
-                let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
-                shape.fill(LinearGradient(
-                    colors: [app.accent.opacity(0.07), .purple.opacity(0.035)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
-                    .overlay(shape.stroke(app.accent.opacity(0.12)))
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                shape.fill(MemoryPalette.soft).overlay(shape.strokeBorder(MemoryPalette.line))
             }
         }
         .deskSheet(isPresented: $large) {
@@ -430,16 +433,15 @@ private struct MemoryChatPanel: View {
                     submit()
                 } label: {
                     Image(deskIcon: "arrow.up").font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30).foregroundStyle(.white).background(
-                            app.accent.gradient, in: DeskActionStyle.iconShape)
-                }.buttonStyle(DeskActionStyle()).disabled(
+                        .foregroundStyle(MemoryPalette.paper)
+                }.buttonStyle(DeskCircleStyle(fill: MemoryPalette.project)).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
                 .deskTooltip(t("发送给 Jarvis", "Ask Jarvis"), keys: ["↩"])
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
-        .background(.background.opacity(0.85), in: .rect(cornerRadius: 14))
+        .background(MemoryPalette.paper, in: .rect(cornerRadius: 10))
         .deskSearchRegion()
     }
     private func submit() {

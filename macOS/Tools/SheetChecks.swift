@@ -48,33 +48,22 @@ import WebKit
 
     static func sidebarChecks(_ home: URL) throws {
         let state = JarvisStore(dataFolder: home)
-        let root = home.appendingPathComponent("work-history-v1")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let peer = WorkPeerGroup(name: "Pair")
-        let session = WorkRecent(id: UUID(), title: "Work", agent: .codex, cli: false, time: .now,
-                                 peerGroup: peer, groupIndexed: true)
-        try JSONEncoder().encode([session]).write(to: root.appendingPathComponent("index.json"))
-        let history = WorkHistory()
-        history.load(home)
-        let chat = ChatLog(entries: [Entry(user: true, text: "A")], peerGroup: peer)
+        let chat = ChatLog(entries: [Entry(user: true, text: "A")])
         let other = ChatLog(entries: [Entry(user: true, text: "B")])
         state.desk.chats = [chat, other]
         func page(_ archived: Bool = false) -> SidebarConversationIndex.Page {
             state.sidebarConversations.page(chats: state.desk.chats, archived: archived)
         }
-        precondition(page().branches.count == 2 && page(true).branches.isEmpty)
+        precondition(page().chats.count == 2 && page(true).chats.isEmpty)
         state.togglePin(other.id)
-        precondition(page().branches.first?.id == other.id)
+        precondition(page().chats.first?.id == other.id)
         state.renameChat(other.id, to: "New")
-        guard case let .home(first)? = page().branches.first?.items.first else { preconditionFailure() }
-        precondition(first.title == "New")
+        precondition(page().chats.first?.title == "New")
         state.archiveChat(other.id, true)
-        precondition(page().archivedCount == 1 && page(true).branches.count == 1)
-        precondition(!page().branches.flatMap(\.items).contains { $0.id == session.id })
+        precondition(page().archivedCount == 1 && page(true).chats.count == 1)
         state.desk.chats.removeAll()
-        precondition(page().branches.isEmpty && page(true).branches.isEmpty)
-        history.flush()
-        print("PASS home sidebar: exclude Work history, pin, rename, archive, deletion")
+        precondition(page().chats.isEmpty && page(true).chats.isEmpty)
+        print("PASS home sidebar: pin, rename, archive, deletion")
 
         var value = state.desk
         value.chats = (0..<2000).map { n in
@@ -84,16 +73,17 @@ import WebKit
             return item
         }
         state.adoptDreamDesk(value)
-        func baseline() -> [RecentConversation] {
-            let all = state.recentChats.map(RecentConversation.home)
-            return all.sorted { left, right in
-                if left.pin != right.pin { return (left.pin ?? .distantPast) > (right.pin ?? .distantPast) }
-                return left.at == right.at ? left.id.uuidString < right.id.uuidString : left.at > right.at
+        func baseline() -> [ChatLog] {
+            state.recentChats.sorted { left, right in
+                if left.pinnedAt != right.pinnedAt { return (left.pinnedAt ?? .distantPast) > (right.pinnedAt ?? .distantPast) }
+                let leftAt = left.archivedAt ?? left.lastActive
+                let rightAt = right.archivedAt ?? right.lastActive
+                return leftAt == rightAt ? left.id.uuidString < right.id.uuidString : leftAt > rightAt
             }
         }
-        let expected = RecentConversation.branches(baseline())
-        precondition(page().branches.map(\.id) == expected.map(\.id) && page().archivedCount == 400)
-        precondition(page().limit == max(12, expected.filter { $0.items.first?.pin != nil }.count))
+        let expected = baseline()
+        precondition(page().chats.map(\.id) == expected.map(\.id) && page().archivedCount == 400)
+        precondition(page().limit == max(12, expected.filter { $0.pinnedAt != nil }.count))
         let iterations = 20
         func sample(_ work: () -> Int) -> Double {
             let start = DispatchTime.now().uptimeNanoseconds
@@ -104,19 +94,17 @@ import WebKit
             return Double(duration) / 1_000_000 / Double(iterations)
         }
         let original = sample {
-            let recent = baseline()
-            let list = RecentConversation.branches(recent)
-            return list.count + max(12, list.filter { $0.items.first?.pin != nil }.count)
-                + state.archivedChats.count + history.rows.filter { $0.archived == true }.count
+            let list = baseline()
+            return list.count + max(12, list.filter { $0.pinnedAt != nil }.count) + state.archivedChats.count
         }
         let cold = sample {
             state.sidebarConversations.invalidate()
             let snapshot = page()
-            return snapshot.branches.count + snapshot.limit + snapshot.archivedCount
+            return snapshot.chats.count + snapshot.limit + snapshot.archivedCount
         }
         let hot = sample {
             let snapshot = page()
-            return snapshot.branches.count + snapshot.limit + snapshot.archivedCount
+            return snapshot.chats.count + snapshot.limit + snapshot.archivedCount
         }
         print("PASS sidebar projection 2000 chats, 20 iterations each, ms/call old", original, "cold", cold, "warm", hot)
     }
@@ -231,12 +219,17 @@ import WebKit
     }
 
     static func composerChecks() async throws {
-        let work = WorkSession(defaults: .standard)
+        final class DraftBox {
+            var text: String
+            init(_ text: String = "") { self.text = text }
+        }
+        let work = HomeComposer(defaults: .standard)
+        let boxA = DraftBox()
         var calls: [String] = []
-        func editor(_ session: WorkSession, _ marker: String) -> WorkEditor {
-            let bind = Binding(get: { session.draft }, set: { session.draft = $0 })
+        func editor(_ session: HomeComposer, _ box: DraftBox, _ marker: String) -> WorkEditor {
+            let bind = Binding(get: { box.text }, set: { box.text = $0 })
             return WorkEditor(work: session, text: bind, focused: .constant(false), en: false,
-                              submit: { calls.append(marker + session.draft) },
+                              submit: { calls.append(marker + box.text) },
                               alternate: { calls.append(marker + " alternate") })
         }
         func firstEditor(_ view: NSView) -> WorkTextView? {
@@ -248,7 +241,7 @@ import WebKit
         }
         let box = NSRect(x: 0, y: 0, width: 500, height: 260)
         let win = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
-        let host = NSHostingView(rootView: editor(work, "A"))
+        let host = NSHostingView(rootView: editor(work, boxA, "A"))
         win.isReleasedWhenClosed = false
         win.contentView = host
         defer { win.contentView = nil; win.close() }
@@ -265,31 +258,32 @@ import WebKit
             if i.isMultiple(of: 4) { try await Task.sleep(for: .milliseconds(5)) }
         }
         try await Task.sleep(for: .milliseconds(140))
-        precondition(v.string == expected && work.draft == expected)
+        precondition(v.string == expected && boxA.text == expected)
         v.send()
-        let updated = WorkSession(defaults: .standard)
-        updated.draft = "next"
-        host.rootView = editor(updated, "B")
+        let updated = HomeComposer(defaults: .standard)
+        let boxB = DraftBox("next")
+        host.rootView = editor(updated, boxB, "B")
         try await Task.sleep(for: .milliseconds(180))
         host.layoutSubtreeIfNeeded()
         guard let current = firstEditor(host) else { preconditionFailure("No composer after rebind") }
         current.send()
         current.alternate()
-        precondition(calls == ["A" + expected, "Bnext", "B alternate"] && work.draft == expected)
+        precondition(calls == ["A" + expected, "Bnext", "B alternate"] && boxA.text == expected)
         print("PASS production SwiftUI composer: 30 rapid CJK/emoji edits during invalidations, latest actions after rebind")
 
         // Changing chats creates a new editor. Check the first layout before
         // the run loop can deliver a deferred measurement.
-        updated.draft = String(repeating: "多行草稿\n", count: 12)
-        let restored = NSHostingView(rootView: editor(updated, "B").environment(\.chatFontSize, 16))
+        boxB.text = String(repeating: "多行草稿\n", count: 12)
+        let restored = NSHostingView(rootView: editor(updated, boxB, "B").environment(\.chatFontSize, 16))
         restored.sizingOptions = []
         restored.frame = box
         win.contentView = restored
         restored.layoutSubtreeIfNeeded()
         guard let field = firstEditor(restored) else { preconditionFailure("Missing restored composer") }
-        precondition(field.string == updated.draft && field.font?.pointSize == 16)
+        precondition(field.string == boxB.text && field.font?.pointSize == 16)
         precondition(field.enclosingScrollView?.contentSize.height == 142)
-        updated.draft = ""
+        boxB.text = ""
+        restored.rootView = editor(updated, boxB, "B").environment(\.chatFontSize, 16)
         restored.layoutSubtreeIfNeeded()
         precondition(field.showsHint && field.enclosingScrollView?.contentSize.height == WorkTextView.minimumDraftHeight)
         print("PASS restored draft: first layout, chat font, empty state")

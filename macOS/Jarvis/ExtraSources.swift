@@ -72,7 +72,7 @@ struct ExtraSource:Identifiable,Sendable {
         #if JARVIS_SANDBOX
         throw Failure("keychain")
         #else
-        let account=WorkLaunch.digest([root.standardizedFileURL.path,id])
+        let account=StableDigest.hash([root.standardizedFileURL.path,id])
         var q:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"local.jarvis.source",kSecAttrAccount as String:account]
         if remove {
             let rc=SecItemDelete(q as CFDictionary)

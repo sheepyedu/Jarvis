@@ -1,12 +1,5 @@
 import SwiftUI
 
-// The isolated find target only needs the selected tab's identity.
-@MainActor final class WorkTabs {
-    struct Tab { let address = UUID() }
-    static let shared = WorkTabs()
-    var current = Tab()
-}
-
 private struct Fixture: View {
     let scope: TranscriptFind.Scope
     let items: [TranscriptFind.Source]
@@ -46,8 +39,7 @@ private struct Fixture: View {
         precondition(TranscriptFind.Search(query:" jarvis ",sources:sample).matches().count == 2)
         precondition(TranscriptFind.Search(query:"一个",sources:sample).matches().count == 2)
         print("PASS literal spacing, blank query, non-ASCII, duplicate and live matches, wrap, selected occurrence retained")
-        let active = WorkTabs.shared.current
-        let scope = TranscriptFind.Scope.work(active.address)
+        let scope = TranscriptFind.Scope.home(UUID())
         let other = TranscriptFind.Scope.home(UUID())
         TranscriptFind.Memory.save(.init(open:false,query:"核对"),for:scope)
         precondition(TranscriptFind.Memory.load(other).query.isEmpty)
@@ -77,9 +69,6 @@ private struct Fixture: View {
                                        characters:text,charactersIgnoringModifiers:text,isARepeat:false,keyCode:code)!
             precondition(keys.handle?(event) == handled)
         }
-        WorkTabs.shared.current = .init()
-        key("f", [.shift,.command], 3, handled: false)
-        WorkTabs.shared.current = active
         let bottom=scroll.documentVisibleRect.minY
         key("f", .command, 3, handled: false)
         key("f",[.shift,.command],3)

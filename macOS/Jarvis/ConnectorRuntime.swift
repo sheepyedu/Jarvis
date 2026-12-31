@@ -84,6 +84,8 @@ struct ConnectorRuntime: Sendable {
             "PYTHON_KEYRING_BACKEND": "keyring.backends.macOS.Keyring",
             "TMPDIR": NSTemporaryDirectory(),
         ]
+        // Keep the runtime PATH fixed. Only the Feishu resolver searches user paths.
+        environment["JARVIS_FEISHU_PATH"] = ProcessInfo.processInfo.environment["PATH"]
         if isatty(STDIN_FILENO) == 1 { environment["TERM"] = "xterm-256color" }
         umask(0o077)
         // Keep the signed launcher alive for TCC attribution. Propagate cancellation.

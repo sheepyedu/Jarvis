@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 extension ConnectorInfo {
     fileprivate func stamp(_ en: Bool, detailed: Bool = false) -> String {
+        if feishuImportOnly { return "—" }
         guard let date = lastSync else { return en ? "No successful sync" : "暂无成功记录" }
         let f = DateFormatter()
         f.locale = Locale(identifier: en ? "en_US" : "zh_CN")
@@ -20,6 +21,7 @@ extension ConnectorInfo {
         return f.string(from: date)
     }
     fileprivate func cadence(_ en: Bool) -> String {
+        if feishuImportOnly { return en ? "Connected" : "已连接" }
         if paused { return en ? "Paused" : "已暂停" }
         if !selected { return en ? "Disabled" : "已停用" }
         if issue { return RecordingSync.isRecordingSource(id) ? (en ? "Sync issue":"同步异常") : (en ? "Check access" : "需检查") }
@@ -492,6 +494,7 @@ private struct ConnectorLine: View {
     @ObservedObject private var recording = RecordingSync.shared
     @State private var choosingTiming=false
     private var statusIcon: String {
+        if item.feishuImportOnly { return "checkmark.circle" }
         if item.paused { return "pause.circle" }
         if item.issue { return "exclamationmark.triangle" }
         if !item.selected { return "minus.circle" }
@@ -549,16 +552,16 @@ private struct ConnectorLine: View {
             .deskButtonCursors(.plain)
             .accessibilityHint(app.t("查看详情和指南", "View details and guides"))
             Button {
-                if item.connected {choosingTiming=true} else {open()}
+                if item.connected && !item.feishuImportOnly {choosingTiming=true} else {open()}
             } label: {
                 status.overlay(alignment:.trailing) {
-                    if item.connected {
+                    if item.connected && !item.feishuImportOnly {
                         Image(deskIcon:"chevron.down").font(.system(size:9,weight:.medium))
                             .foregroundStyle(.tertiary).padding(.trailing,3)
                     }
                 }.frame(height:60).contentShape(Rectangle())
             }.deskButtonCursors(.plain).accessibilityLabel(item.title(app.english)+" · "+item.cadence(app.english))
-             .help(app.t("设置同步方式和间隔","Choose sync mode and interval"))
+             .help(item.feishuImportOnly ? app.t("设置连接", "Set up") : app.t("设置同步方式和间隔","Choose sync mode and interval"))
              .deskPopover(isPresented:$choosingTiming) {
                 VStack(alignment:.leading,spacing:14) {
                     HStack {
@@ -578,17 +581,21 @@ private struct ConnectorLine: View {
                     .foregroundStyle(.secondary).lineLimit(1).timestampColumn().frame(height:60)
                     .contentShape(Rectangle()).help(item.stamp(app.english, detailed: true))
             }.deskButtonCursors(.plain)
-            Toggle(isOn: Binding(get: { item.selected }, set: select)) {
-                Text(app.t("在 Jarvis 中使用\(item.zh)", "Use \(item.en) in Jarvis"))
+            if item.feishuImportOnly {
+                Button(app.t("设置连接", "Set up"), action: open).deskButtonCursors(.link).frame(width: 88)
+            } else {
+                Toggle(isOn: Binding(get: { item.selected }, set: select)) {
+                    Text(app.t("在 Jarvis 中使用\(item.zh)", "Use \(item.en) in Jarvis"))
+                }
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .tint(app.tone == .system ? Color(red: 0.17, green: 0.61, blue: 0.51) : app.accent)
+                .deskHandCursor()
+                .frame(width: 88)
+                .help(
+                    app.t(
+                        "关闭后暂停自动同步与检索，保留缓存和授权。",
+                        "Turning off pauses refresh and retrieval, keeping cache and permissions."))
             }
-            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            .tint(app.tone == .system ? Color(red: 0.17, green: 0.61, blue: 0.51) : app.accent)
-            .deskHandCursor()
-            .frame(width: 88)
-            .help(
-                app.t(
-                    "关闭后暂停自动同步与检索，保留缓存和授权。",
-                    "Turning off pauses refresh and retrieval, keeping cache and permissions."))
             Button(action: open) {
                 Image(deskIcon: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(hovered ? .secondary : .tertiary)
@@ -601,11 +608,13 @@ private struct ConnectorLine: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovered)
         .deskContextMenu {
             DeskMenuAction(app.t("查看详情", "View details"), deskIcon: "info.circle", action: open)
-            DeskMenuAction(
-                item.selected ? app.t("停止用于 Jarvis", "Exclude from Jarvis") : app.t("用于 Jarvis", "Use in Jarvis"),
-                deskIcon: item.selected ? "minus.circle" : "plus.circle"
-            ) {
-                select(!item.selected)
+            if !item.feishuImportOnly {
+                DeskMenuAction(
+                    item.selected ? app.t("停止用于 Jarvis", "Exclude from Jarvis") : app.t("用于 Jarvis", "Use in Jarvis"),
+                    deskIcon: item.selected ? "minus.circle" : "plus.circle"
+                ) {
+                    select(!item.selected)
+                }
             }
         }
     }
@@ -715,7 +724,7 @@ struct ConnectorPanel: View {
         case "wechat": return ["wechat", "sync"]
         case "gmail", "imap", "notion": return item.connected ? ["sync", id] : nil
         case "jarvis": return ConnectorInfo.helperInstalled ? ["jarvis", "migrate"] : nil
-        case "feishu", "github": return item.connected ? [id, "sync"] : nil
+        case "feishu", "github": return item.connected && !item.feishuImportOnly ? [id, "sync"] : nil
         case "browser", "messages", "whatsapp", "usage":
             guard item.connected || id == "usage" else { return nil }
             return ConnectorInfo.helperInstalled ? ["jarvis", id, "sync"] : nil
@@ -812,7 +821,7 @@ struct ConnectorPanel: View {
                     get: { item.selected && item.timing.orcaLink == true },
                     set: { hub.setSelected(instanceID, $0) }
                 )).toggleStyle(.switch).tint(app.accent)
-            } else if id != "jarvis" && (item.connected || id == "wechat") {
+            } else if id != "jarvis" && !item.feishuImportOnly && (item.connected || id == "wechat") {
                 Toggle(
                     app.t("用于 Jarvis", "Use in Jarvis"),
                     isOn: Binding(get: { item.selected }, set: { hub.setSelected(instanceID, $0) })
@@ -965,6 +974,11 @@ struct ConnectorPanel: View {
                 )
             )
             .deskFont(.callout).foregroundStyle(.secondary)
+        } else if item.feishuImportOnly {
+            Label(app.t("已连接。可从「记忆 → 资料」导入文档和会议纪要。如需同步聊天，请在「设置连接」中选择会话。",
+                        "Connected. Import documents and meeting notes from Memory → Materials. To sync chats, choose conversations in Set up."),
+                  deskIcon: "checkmark.circle")
+                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else if item.connected {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
@@ -1354,7 +1368,7 @@ struct ConnectorIMAP: View {
                     Spacer()
                     if let suggested=form.suggestedHost, form.host.lowercased() != suggested {
                         Button(t("恢复建议","Use suggestion")) { form.changeHost(suggested) }
-                            .buttonStyle(.link).deskFont(.callout)
+                            .deskButtonCursors(.link).deskFont(.callout)
                     }
                 }
                 TextField("imap.example.org",text:Binding(get:{form.host},set:{form.changeHost($0)}))

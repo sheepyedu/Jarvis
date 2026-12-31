@@ -95,7 +95,8 @@ struct ReaderRow: Equatable, Sendable {
     var waiting = false
     var full = false
     var fold = false
-    var peer: String?
+    var agents = [ReaderAgent]()
+    var summarizing = false
     var attachments: [String]?
     var tools: [String]?
     var failure: ChatFailure?
@@ -120,7 +121,6 @@ struct ReaderRow: Equatable, Sendable {
         team = entry.team
         voice = entry.voice == true
         full = entry.scope == HomeAccess.full.rawValue
-        peer = entry.peer.map { $0.provider.title + " · " + $0.title }
         attachments = entry.attachments
         tools = entry.tools
         failure = entry.failure
@@ -128,14 +128,13 @@ struct ReaderRow: Equatable, Sendable {
         context = entry.contextCount
         replay = entry.replaySample == true
         interrupted = entry.interrupted == true
-        fold = !user && peer == nil && team == nil && entry.goal == nil && failure == nil &&
-            entry.workReceipts?.isEmpty != false && entry.scheduleReceipts?.isEmpty != false
+        fold = !user && team == nil && entry.goal == nil && failure == nil &&
+            entry.agentReceipts?.isEmpty != false && entry.scheduleReceipts?.isEmpty != false
     }
 
     func html(en: Bool, root: URL?, projects: [URL], parser: inout StreamingMarkdown,
               clock: DateFormatter, incremental: Bool = false) -> String {
         var body = ""
-        if let peer { body += "<div class=\"meta\">\(ReaderHTML.escape(peer))</div>" }
         if user {
             if let attachments, !attachments.isEmpty {
                 body += "<div class=\"meta\">\(ReaderHTML.icon(.paperclip)) \(ReaderHTML.escape(attachments.joined(separator: " · ")))</div>"
@@ -146,6 +145,9 @@ struct ReaderRow: Equatable, Sendable {
             body += ReaderActivity.render(activity, en: en, writing: live && !text.isEmpty, voice: voice, reply: user ? nil : text)
         }
         if let team, !live { body += ReaderActivity.team(team, en: en) }
+        if !agents.isEmpty || summarizing {
+            body += ReaderActivity.agents(agents, en: en, summarizing: summarizing)
+        }
         if waiting {
             body += #"<div class="meta working" role="status">\#(ReaderHTML.escape(text))</div>"#
         } else if !user && !text.isEmpty {

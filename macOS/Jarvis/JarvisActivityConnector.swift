@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A small index of actions. The original record supplies its display name at read time.
 /// No prompts, replies, previous values, file paths or bodies are copied into the index.
-struct JarvisChange: Codable, Identifiable {
+struct JarvisChange: Codable, Identifiable, Equatable {
     var id = UUID()
     var at = Date()
     let target: UUID

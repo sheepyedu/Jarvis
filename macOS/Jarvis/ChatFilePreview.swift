@@ -12,7 +12,7 @@ extension TranscriptFile {
     static let audioExtensions: Set<String> = ["m4a","mp3","aiff","wav","caf","aac","flac"]
     var audio: Bool { Self.audioExtensions.contains(ext) }
     var media:Bool { image || video || audio }
-    static let plainExtensions: Set<String> = ["txt","md","markdown","json","log","swift","csv","tsv","py","rs","js","ts","css","sh","xml","yaml","yml","sql","toml","mmd","mermaid"]
+    static let plainExtensions: Set<String> = ["txt","eml","md","markdown","json","jsonl","log","swift","csv","tsv","py","rs","js","ts","css","sh","xml","yaml","yml","sql","toml","mmd","mermaid"]
     var plain: Bool { Self.plainExtensions.contains(ext) }
     static let officeExtensions: Set<String> = ["doc","docx","ppt","pptx","xls","xlsx","rtf","pages","numbers","key","odt","ods"]
     var office: Bool { Self.officeExtensions.contains(ext) }

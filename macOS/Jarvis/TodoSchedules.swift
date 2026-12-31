@@ -1,6 +1,68 @@
 import SwiftUI
 import UserNotifications
 
+// Decode old timer targets losslessly so they cannot run as regular Jarvis schedules
+// and remain intact if a user rolls back to an older build.
+struct LegacyWorkTimer: Codable, Equatable, Sendable {
+    private enum RawJSON: Codable, Equatable, Sendable {
+        case null
+        case bool(Bool)
+        case int(Int64)
+        case double(Double)
+        case string(String)
+        case array([RawJSON])
+        case object([String: RawJSON])
+
+        init(from decoder: Decoder) throws {
+            let single = try decoder.singleValueContainer()
+            if single.decodeNil() {
+                self = .null
+            } else if let value = try? single.decode(Bool.self) {
+                self = .bool(value)
+            } else if let value = try? single.decode(Int64.self) {
+                self = .int(value)
+            } else if let value = try? single.decode(Double.self) {
+                self = .double(value)
+            } else if let value = try? single.decode(String.self) {
+                self = .string(value)
+            } else if let value = try? single.decode([RawJSON].self) {
+                self = .array(value)
+            } else if let value = try? single.decode([String: RawJSON].self) {
+                self = .object(value)
+            } else {
+                throw DecodingError.dataCorruptedError(in: single, debugDescription: "Unsupported JSON value")
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var single = encoder.singleValueContainer()
+            switch self {
+            case .null: try single.encodeNil()
+            case .bool(let value): try single.encode(value)
+            case .int(let value): try single.encode(value)
+            case .double(let value): try single.encode(value)
+            case .string(let value): try single.encode(value)
+            case .array(let value): try single.encode(value)
+            case .object(let value): try single.encode(value)
+            }
+        }
+    }
+
+    private let raw: RawJSON
+
+    init() {
+        self.raw = .object([:])
+    }
+
+    init(from decoder: Decoder) throws {
+        self.raw = try RawJSON(from: decoder)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try raw.encode(to: encoder)
+    }
+}
+
 struct TodoSchedule: Codable, Identifiable, Equatable {
     enum Repeat:String,Codable,CaseIterable {
         case once,hourly,daily,weekdays,weekly,monthly
@@ -19,7 +81,7 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
     var prompt = ""
     var date = Date().addingTimeInterval(3600)
     var frequency = Repeat.daily
-    var work:WorkTimerTarget?
+    var work:LegacyWorkTimer? = nil
     var homeChat:UUID?
     var enabled = true
     var web = false
@@ -42,6 +104,16 @@ struct TodoSchedule: Codable, Identifiable, Equatable {
             base=next
         }
         return nil
+    }
+    static func draft(_ text:String,now:Date=Date())->TodoSchedule {
+        var job=TodoSchedule(prompt:text,date:now.addingTimeInterval(3600),frequency:.once)
+        let parts=text.split(maxSplits:1,whereSeparator:\.isWhitespace)
+        if parts.count==2,let unit=parts[0].last,let factor=([Character("m"):60,"h":3600,"d":86400])[unit],
+           let n=Int(parts[0].dropLast()),(1...36500).contains(n) {
+            job.date=now.addingTimeInterval(TimeInterval(n*factor))
+            job.prompt=String(parts[1])
+        }
+        return job
     }
 }
 

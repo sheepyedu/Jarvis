@@ -32,7 +32,7 @@ from pathlib import Path
 PRESETS = {
     "fresh": "First launch, no connected sources or first-pass authorization",
     "daily-rich": "Bilingual desktop, linked memories and ten synthetic source snapshots",
-    "remote-cluster": "Three remote Codex profiles and a shared release board",
+    "remote-cluster": "Three remote Codex profiles with remote media fixtures",
     "privacy-filter": "Six fail-closed sources and paired pending filter records",
     "edge-faults": "Quiet hours, Sunday month end, interrupted chat and quota recovery",
 }
@@ -187,7 +187,7 @@ def seed_desktop(home, now, preset):
                 "jarvis.dream.notifications.enabled.v1": True,
                 **{
                     "jarvis.tour." + page + ".v1": "finished"
-                    for page in ("jarvis", "memory", "connectors", "work")
+                    for page in ("jarvis", "memory", "connectors")
                 },
             }
         ),
@@ -243,8 +243,6 @@ def seed_desktop(home, now, preset):
         "todos": [dict(t, created=swift(now) - 86400) for t in todos],
         "notes": {str(int(midnight.timestamp())): "访谈提纲已完成。明天检查导出的时区。"},
     }
-    if preset == "remote-cluster":
-        seed_team(root, chats[0], now)
     write(root / "desktop/desk-v1.json", desk)
     for kind, day, body in [
         (
@@ -537,51 +535,6 @@ def seed_connectors(home, now):
     ) as db:
         db.execute("INSERT INTO Name2Id VALUES(?,1)", (peer,))
         db.execute(f"INSERT INTO {table} VALUES(1,701,?,1,1,'周日骑行还按原计划吗？')", (ms // 1000,))
-
-
-def seed_team(root, chat, now):
-    group = {
-        "id": uid("team"),
-        "name": "Atlas · Release",
-        "owner": chat["id"],
-        "runtimeID": "team-" + uid("board"),
-    }
-    chat["peerGroup"] = group
-    folder = root / "desktop/work-history-v1"
-    recent = []
-    for node in ("gpu-1", "dev-1"):
-        member = uid("member/" + node)
-        label = NODES[node] + " · Atlas"
-        line = {
-            "mine": False,
-            "sentAt": swift(now) - 600,
-            "text": "Ready to compare run 42." if node == "gpu-1" else "导出测试已通过，等待基准线。",
-        }
-        current = {"address": member, "lines": [line], "context": [], "output": [], "peerGroup": group}
-        recent.append(
-            {
-                "id": member,
-                "title": label,
-                "agent": "codex",
-                "cli": False,
-                "time": line["sentAt"],
-                "groupIndexed": True,
-                "peerGroup": group,
-            }
-        )
-        write(
-            folder / (member + ".json"),
-            {
-                "provider": "codex",
-                "cli": False,
-                "current": current,
-                "others": {},
-                "remoteServerID": uid(node),
-                "remoteDirectory": str(node_dir(node)),
-                "displayName": label,
-            },
-        )
-    write(folder / "index.json", recent)
 
 
 def node_dir(node):
@@ -1119,7 +1072,6 @@ def _rebase(home, old_home, new_home):
         root / "remote/hosts-v1.json",
         root / "remote-hosts.json",
         root / "desktop/desk-v1.json",
-        *(root / "desktop/work-history-v1").glob("*.json"),
     ]:
         if file.exists():
             original = json.loads(file.read_bytes())

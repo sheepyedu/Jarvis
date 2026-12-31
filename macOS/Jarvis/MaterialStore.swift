@@ -10,6 +10,8 @@ struct MaterialRecord: Identifiable, Hashable, Sendable {
     let size: Int64
     let fileURL: URL
     var dreamChangedAt: Date? = nil
+    var version: String = ""
+    var priorVersions: [String] = []
 }
 
 enum MaterialOutcome: Sendable { case added, updated, skipped }
@@ -31,6 +33,14 @@ actor MaterialStore {
         let revision, digest: Data
         // Missing on pre-Dreaming entries. Restoring a copy is not a new version.
         let dreamChangedAt: Date?
+        var priorVersions: [String]? = nil
+
+        var version: String {
+            // Restoring identical bytes preserves a grant. Re-exporting changed
+            // content or reverting to an earlier revision always gets a new one.
+            let instant = (dreamChangedAt ?? updatedAt).timeIntervalSinceReferenceDate.bitPattern
+            return "\(instant)." + digest.base64EncodedString()
+        }
 
         static func previewName(_ name: String) -> String {
             name.hasPrefix(".") ? "_" + name.dropFirst() : name
@@ -39,11 +49,23 @@ actor MaterialStore {
         func record(in root: URL) -> MaterialRecord {
             let url = root.appendingPathComponent(folder.uuidString, isDirectory: true)
                 .appendingPathComponent(Self.previewName(name), isDirectory: false)
-            return MaterialRecord(id: id, name: name, kind: kind, updatedAt: updatedAt, size: size, fileURL: url, dreamChangedAt: dreamChangedAt)
+            return MaterialRecord(id: id, name: name, kind: kind, updatedAt: updatedAt, size: size, fileURL: url,
+                                  dreamChangedAt: dreamChangedAt, version: version, priorVersions: priorVersions ?? [])
         }
     }
 
     private typealias Index = [String: Entry]
+
+    static func validIndex(_ data: Data) -> Bool {
+        (try? JSONDecoder().decode(Index.self, from: data)) != nil
+    }
+    private struct ImportIntent: Codable {
+        let folder: UUID
+        let name: String
+        let oldFolder: UUID?
+        let oldName: String?
+    }
+    private let intentFile = ".import-v1.json"
     private let indexFile = "index-v1.json"
     private let root: URL
     private let readFlags = O_RDONLY | O_NONBLOCK | O_CLOEXEC
@@ -91,6 +113,10 @@ actor MaterialStore {
     // the index lock while reading, parsing or waiting for a Dreaming pass.
     func dreamData(_ file: DreamFile) throws -> Data {
         let record = file.record
+        try withIndex { _, index in
+            guard index.values.contains(where: { $0.id == record.id && $0.digest == file.digest && $0.record(in: root) == record })
+            else { throw Failure.changedDuringRead }
+        }
         guard record.size > 0, record.size <= 128 * 1024 * 1024 else { throw Failure.invalidSource }
         let fd = open(physicalPath(record.fileURL), readFlags | O_NOFOLLOW_ANY)
         guard fd >= 0 else { throw Failure.storage }
@@ -144,9 +170,11 @@ actor MaterialStore {
                 return MaterialResult(record: old.record(in: root), outcome: .skipped)
             }
             let folder = UUID()
-            guard mkdirat(dir, folder.uuidString, 0o700) == 0 else { throw Failure.storage }
+            let intent = ImportIntent(folder: folder, name: name, oldFolder: old?.folder, oldName: old?.name)
+            try replace(JSONEncoder().encode(intent), at: intentFile, in: dir)
             var committed = false
-            defer { if !committed { discard(folder, name: name, in: dir) } }
+            defer { if !committed { try? finishImport(intent, committed: false, in: dir) } }
+            guard mkdirat(dir, folder.uuidString, 0o700) == 0 else { throw Failure.storage }
             let copy = openat(dir, folder.uuidString, readFlags | O_DIRECTORY | O_NOFOLLOW)
             guard copy >= 0 else { throw Failure.storage }
             defer { close(copy) }
@@ -161,15 +189,20 @@ actor MaterialStore {
             try output.close()
             let now = Date()
             let changedAt = old?.revision == (revision ?? digest) ? old?.dreamChangedAt : now
-            let entry = Entry(id: old?.id ?? UUID(), folder: folder, name: name, kind: kind,
+            var entry = Entry(id: old?.id ?? UUID(), folder: folder, name: name, kind: kind,
                               updatedAt: now, size: size, revision: revision ?? digest, digest: digest,
                               dreamChangedAt: changedAt)
+            if let old {
+                var previous = old.priorVersions ?? []
+                if old.version != entry.version { previous.append(old.version) }
+                entry.priorVersions = previous.isEmpty ? nil : previous
+            }
             var next = current
             next[key] = entry
             try Task.checkCancellation()
-            try replaceIndex(next, in: dir)
+            try replace(JSONEncoder().encode(next), at: indexFile, in: dir)
             committed = true
-            if let old { discard(old.folder, name: old.name, in: dir) }
+            try finishImport(intent, committed: true, in: dir)
             return MaterialResult(record: entry.record(in: root), outcome: old == nil ? .added : .updated)
         }
     }
@@ -206,21 +239,47 @@ actor MaterialStore {
         return !verify || (try? stream(file, to: nil).1) == entry.digest
     }
 
-    private func discard(_ folder: UUID, name: String, in dir: Int32) {
-        let copy = openat(dir, folder.uuidString, readFlags | O_DIRECTORY | O_NOFOLLOW)
-        guard copy >= 0 else { return }
-        defer { close(copy) }
-        unlinkat(copy, Entry.previewName(name), 0)
-        unlinkat(dir, folder.uuidString, AT_REMOVEDIR)
+    // The index rename is the import commit point. A crash on either side
+    // leaves exactly one marked directory to discard. Never guess from names
+    // or delete an unmarked copy when an index is missing.
+    nonisolated private func finishImport(_ intent: ImportIntent, committed: Bool, in dir: Int32) throws {
+        let folder = committed ? intent.oldFolder : intent.folder
+        let name = committed ? intent.oldName : intent.name
+        if let folder, let name {
+            guard validName(name) else { throw Failure.storage }
+            let copy = openat(dir, folder.uuidString, readFlags | O_DIRECTORY | O_NOFOLLOW)
+            if copy >= 0 {
+                defer { close(copy) }
+                guard unlinkat(copy, Entry.previewName(name), 0) == 0 || errno == ENOENT,
+                      unlinkat(dir, folder.uuidString, AT_REMOVEDIR) == 0 else { throw Failure.storage }
+            } else if errno != ENOENT { throw Failure.storage }
+        }
+        guard unlinkat(dir, intentFile, 0) == 0 else { throw Failure.storage }
     }
 
-    private func validName(_ name: String) -> Bool {
+    nonisolated private func resumeImport(_ index: Index, in dir: Int32) throws {
+        let fd = openat(dir, intentFile, readFlags | O_NOFOLLOW)
+        if fd < 0 && errno == ENOENT { return }
+        guard fd >= 0 else { throw Failure.storage }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_size <= 4096, let data = try file.readToEnd() else { throw Failure.storage }
+        let intent = try JSONDecoder().decode(ImportIntent.self, from: data)
+        let live = Set(index.values.map(\.folder))
+        let committed = live.contains(intent.folder)
+        if let old = intent.oldFolder, live.contains(old) == committed { throw Failure.storage }
+        try finishImport(intent, committed: committed, in: dir)
+    }
+
+    nonisolated private func validName(_ name: String) -> Bool {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.utf8.contains(0)
     }
 
     // macOS aliases these system directories to /private. Keep O_NOFOLLOW_ANY
     // for every user-controlled component, including the parent of a source.
-    private func physicalPath(_ url: URL) -> String {
+    nonisolated private func physicalPath(_ url: URL) -> String {
         let path = url.path
         if path == "/var" || path == "/tmp" || path.hasPrefix("/var/") || path.hasPrefix("/tmp/") {
             return "/private" + path
@@ -228,7 +287,7 @@ actor MaterialStore {
         return path
     }
 
-    private func openDirectory(_ url: URL) throws -> Int32 {
+    nonisolated private func openDirectory(_ url: URL) throws -> Int32 {
         let flags = readFlags | O_DIRECTORY | O_NOFOLLOW_ANY
         let dir = open(physicalPath(url), flags)
         if dir >= 0 { return dir }
@@ -241,15 +300,57 @@ actor MaterialStore {
         return created
     }
 
-    private func withIndex<T>(_ body: (Int32, Index) throws -> T) throws -> T {
+    // Keep the material directory locked from snapshot through publication.
+    // DreamTransaction exchanges this exact index together with the desk.
+    nonisolated func retiring<T>(_ record: MaterialRecord, body: (UUID, Data) throws -> T) throws -> T {
+        try withIndex { _, index in
+            guard let pair = index.first(where: { $0.value.id == record.id }),
+                  pair.value.record(in: root) == record else { throw Failure.changedDuringRead }
+            var next = index
+            next.removeValue(forKey: pair.key)
+            return try body(pair.value.folder, JSONEncoder().encode(next))
+        }
+    }
+
+    /// Check content as well as index identity immediately before installing
+    /// a model draft. A modified or missing copy cannot vouch for a citation.
+    func verify(_ records: [MaterialRecord]) throws -> Bool {
+        try withIndex { dir, index in
+            let selected = Set(records)
+            let entries = index.values.filter { selected.contains($0.record(in: root)) }
+            return entries.count == selected.count && entries.allSatisfy { available($0, in: dir, verify: true) }
+        }
+    }
+
+    nonisolated func current(_ records: [MaterialRecord]) -> Bool {
+        (try? withIndex { _, index in
+            let live = Set(index.values.map { $0.record(in: root) })
+            return records.allSatisfy(live.contains)
+        }) == true
+    }
+
+    nonisolated private func withIndex<T>(_ body: (Int32, Index) throws -> T) throws -> T {
         guard root.isFileURL, root.host?.isEmpty != false, !root.path.utf8.contains(0) else { throw Failure.storage }
         let dir = try openDirectory(root)
         defer { close(dir) }
         // Separate windows/processes may construct distinct actors for the same root.
         guard flock(dir, LOCK_EX) == 0 else { throw Failure.storage }
         try Task.checkCancellation()
+        // An interrupted multi-file commit must be rolled forward before
+        // this actor can return either the old or new index.
+        var journal = stat()
+        guard fstatat(dir, "../dreaming/transaction-v1.json", &journal, AT_SYMLINK_NOFOLLOW) != 0,
+              errno == ENOENT else { throw Failure.storage }
+        guard unlinkat(dir, ".material-staging", 0) == 0 || errno == ENOENT else { throw Failure.storage }
         let fd = openat(dir, indexFile, readFlags | O_NOFOLLOW)
-        if fd < 0 && errno == ENOENT { return try body(dir, [:]) }
+        if fd < 0 && errno == ENOENT {
+            // Never turn a lost index into an empty library and overwrite
+            // the only remaining clues to previously imported versions.
+            try resumeImport([:], in: dir)
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            guard !names.contains(where: { UUID(uuidString: $0) != nil }) else { throw Failure.storage }
+            return try body(dir, [:])
+        }
         var info = stat()
         guard fd >= 0 else { throw Failure.storage }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -257,19 +358,23 @@ actor MaterialStore {
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
               let data = try file.readToEnd() else { throw Failure.storage }
         let index = try JSONDecoder().decode(Index.self, from: data)
-        guard index.values.allSatisfy({ validName($0.name) }) else { throw Failure.storage }
+        guard index.values.allSatisfy({ validName($0.name) }),
+              Set(index.values.map(\.id)).count == index.count,
+              Set(index.values.map(\.folder)).count == index.count else { throw Failure.storage }
+        try resumeImport(index, in: dir)
         return try body(dir, index)
     }
 
-    private func replaceIndex(_ index: Index, in dir: Int32) throws {
-        let tmp = "." + UUID().uuidString
+    private func replace(_ data: Data, at target: String, in dir: Int32) throws {
+        let tmp = ".material-staging"
+        guard unlinkat(dir, tmp, 0) == 0 || errno == ENOENT else { throw Failure.storage }
         let fd = openat(dir, tmp, createFlags, 0o600)
         guard fd >= 0 else { throw Failure.storage }
         defer { unlinkat(dir, tmp, 0) }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        try file.write(contentsOf: JSONEncoder().encode(index))
+        try file.write(contentsOf: data)
         try file.synchronize()
         try file.close()
-        guard renameat(dir, tmp, dir, indexFile) == 0 else { throw Failure.storage }
+        guard renameat(dir, tmp, dir, target) == 0 else { throw Failure.storage }
     }
 }

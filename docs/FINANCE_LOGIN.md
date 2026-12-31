@@ -6,20 +6,22 @@
 
 **同一个 macOS 用户下的游客和不同账号共用本机工作区。** 退出会收起工作台和文件预览，保留聊天、记忆、待办、设置及已配对设备。Mac 应用仍在运行时，手机和手表按原设置继续工作。需要隔离工作区时，请使用不同的 macOS 用户。
 
-## Work 联调版
+## 本地 Debug 联调版
 
 按 README 准备 Python 和 zstd 依赖，在仓库根目录运行以下命令。若静态库不在 Homebrew 的默认目录，可设置 `ZSTD_LIBRARY` 为本机 `libzstd.a` 的绝对路径。
 
 ```sh
-JARVIS_FINANCE_WORK_TEST=1 CONFIGURATION=Debug bash macOS/build.sh
+bash macOS/build.sh
 open macOS/.build/Derived/Build/Products/Debug/Jarvis.app
 ```
 
-此选项仅用于本机临时签名的 Debug 包。官网授权对象显示为 Work，使用公开标识 `memorax-work-macos` 和回调 `http://127.0.0.1:<随机端口>/work/callback`。Jarvis 每次发起登录时创建独立的 Secure Enclave 密钥，不读取 Work 的密钥、凭证或用户目录。会话仅保存在本次进程中。关窗后可重开，退出应用后需要重新登录。结束联调时建议先在设置中退出账号，单纯退出应用不会向服务端发送撤销请求。
+脚本默认构建 Debug 包。在 Xcode 中直接运行 Debug 也会使用同一组默认值，`JARVIS_FINANCE_CLIENT_ID` 为 `memorax-work-macos`，`JARVIS_FINANCE_CALLBACK_PATH` 为 `/work/callback`。联调客户端仅限本机临时签名的 Debug 包。需要测试仅游客模式时，用 `JARVIS_FINANCE_WORK_TEST=0 bash macOS/build.sh` 构建。
+
+官网授权对象显示为 Work，回调地址为 `http://127.0.0.1:<随机端口>/work/callback`。Jarvis 每次发起登录时创建独立的 Secure Enclave 密钥，不读取 Work 的密钥、凭证或用户目录。会话仅保存在本次进程中。关窗后可重开，退出应用后需要重新登录。结束联调时建议先在设置中退出账号，单纯退出应用不会向服务端发送撤销请求。
 
 ## Jarvis 签名包
 
-默认构建没有客户端登记，仍可通过游客模式进入工作台。准备与 Finance 官网和 Account 同时登记的 Jarvis 专属客户端、回调路径及 `account.me.read` 权限。当前授权入口固定为 `https://finance.memorax.net/work/authorize`。签名团队的描述文件须覆盖 `local.jarvis.desktop` 和该应用专属的钥匙串访问组。将下列构建设置写入仓库外的私有 xcconfig。
+Release 构建默认仅支持游客模式。要启用正式登录，需准备与 Finance 官网和 Account 同时登记的 Jarvis 专属客户端、回调路径及 `account.me.read` 权限。当前授权入口固定为 `https://finance.memorax.net/work/authorize`。签名团队的描述文件须覆盖 `local.jarvis.desktop` 和该应用专属的钥匙串访问组。将下列构建设置写入仓库外的私有 xcconfig。
 
 ```xcconfig
 DEVELOPMENT_TEAM = <team>

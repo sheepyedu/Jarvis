@@ -28,16 +28,12 @@ struct DreamIntervalPicker: View {
                 Label(app.t("整理间隔", "Check interval"), deskIcon: "timer")
                 Spacer()
                 DeskMenu(runtime.history.intervalLabel(app.english)) {
+                    DeskMenuChoice(app.t("仅手动整理（关闭自动整理）", "Manual only (turn off auto-organize)"),
+                                   selected: runtime.history.manualOnly == true) { apply(0) }
                     ForEach(DreamHistory.intervals, id: \.self) { n in
-                        DeskMenuAction {
+                        let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
+                        DeskMenuChoice(name, selected: runtime.history.manualOnly != true && runtime.history.minutes == n) {
                             apply(n)
-                        } label: {
-                            let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
-                            if runtime.history.minutes == n {
-                                Label(name, deskIcon: "checkmark")
-                            } else {
-                                Text(name)
-                            }
                         }
                     }
                     DeskMenuSeparator()

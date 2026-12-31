@@ -34,6 +34,13 @@ struct DocumentWindow: Sendable {
         self.count = entire ? 1 : max(0, version.size - 1) / Self.pageSize + 1
     }
 
+    private init(mail: String, version: RemoteFileStat) {
+        self.text = mail
+        self.version = version
+        self.index = 0
+        self.count = 1
+    }
+
     static func load(file: TranscriptFile, root: URL, remote: ChatRemoteContext?,
                      page: Int64, previous: RemoteFileStat?) async throws -> Self {
         let rich = ["md","markdown","html","htm","svg","mmd","mermaid"].contains(file.ext)
@@ -70,6 +77,12 @@ struct DocumentWindow: Sendable {
             }
             let info = try statNow()
             guard previous?.matches(info) != false else { throw RemoteMediaError.fileChangedDuringRead }
+            if file.ext == "eml" {
+                guard info.size <= 16 << 20, let data = try handle.read(upToCount: Int(info.size)),
+                      data.count == info.size, info.matches(try statNow()), file.regular(in: root) == url
+                else { throw RemoteMediaError.fileChangedDuringRead }
+                return try Self(mail: MaterialDocument.read(data, ext: "eml"), version: info)
+            }
             let span = try bounds(info.size, page:page, rich:rich)
             try handle.seek(toOffset:UInt64(span.lowerBound))
             let bytes = span.isEmpty ? Data() : try handle.read(upToCount:span.count) ?? Data()

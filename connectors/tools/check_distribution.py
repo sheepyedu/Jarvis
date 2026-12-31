@@ -47,7 +47,10 @@ EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
 
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
-    required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    removed = {"dreamhost", "dreaming", "dreamlite", "memorax-dreaming", "ResearchLibrary.swift"}
+    if any(path.name in removed for path in root.rglob("*")):
+        raise ValueError("Retired research host found in the application bundle")
+    required = {"JarvisID/connector_sources.py"}
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
                      "Connector/modules/jarvis_connectors/x/legacy_origin.txt",
                      "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",

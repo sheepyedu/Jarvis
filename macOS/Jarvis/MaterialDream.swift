@@ -1,13 +1,21 @@
-import AppKit
-import PDFKit
+import Foundation
 
-/// Only scheduled delta passes and local citation lookups read imported copies.
+/// Only explicitly selected V4 passes and approved citation lookups read imported copies.
 /// The collection is independent of connector lookback and the initial sync.
 enum MaterialDream {
     static let source = "materials"
 
     static func reference(_ file: MaterialStore.DreamFile) -> String {
-        DreamInputs.reference(source, file.record.id.uuidString)
+        reference(file.record)
+    }
+
+    static func reference(_ record: MaterialRecord, version: String? = nil) -> String {
+        DreamInputs.reference(source, "v2/" + record.id.uuidString + "/" + (version ?? record.version))
+    }
+
+    static func references(_ record: MaterialRecord) -> Set<String> {
+        Set(record.priorVersions.map { reference(record, version: $0) })
+            .union([reference(record), DreamInputs.reference(source, record.id.uuidString)])
     }
 
     static func pending(in store: MaterialStore, before end: Date, history: DreamHistory) async throws -> [DreamEvidence] {
@@ -15,7 +23,7 @@ enum MaterialDream {
     }
 
     static func supports(_ record: MaterialRecord) -> Bool {
-        ["txt", "md", "markdown", "csv", "tsv", "docx", "pdf"].contains(record.fileURL.pathExtension.lowercased())
+        record.size > 0 && record.size <= 128 << 20 && MaterialDocument.extensions.contains(record.fileURL.pathExtension.lowercased())
     }
 
     static func scan(in store: MaterialStore, before end: Date, history: DreamHistory) async throws
@@ -27,6 +35,7 @@ enum MaterialDream {
             try Task.checkCancellation()
             let ref = reference(file)
             guard history.seen[ref]?.at != file.changedAt, history.heldRefs?.contains(ref) != true,
+                  !history.isSuspended(ref), !(history.repairQueue ?? []).contains(ref),
                   supports(file.record) else { continue }
             if let row = await evidence(file, store: store) { rows.append(row) }
             else { unreadable[ref] = file.changedAt }
@@ -39,30 +48,19 @@ enum MaterialDream {
         guard supports(file.record),
               let data = try? await store.dreamData(file) else { return nil }
         return autoreleasepool {
-            let body: String?
-            switch ext {
-            case "docx":
-                body = try? NSAttributedString(data: data, options: [
-                    .documentType: NSAttributedString.DocumentType.officeOpenXML
-                ], documentAttributes: nil).string
-            case "pdf":
-                guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.allowsCopying else { return nil }
-                body = pdf.string
-            default:
-                body = String(data: data, encoding: .utf8)
-            }
-            guard let body, !body.contains("\0"), let text = excerpt(body) else { return nil }
+            guard let text = try? MaterialDocument.read(data, ext: ext) else { return nil }
             return DreamEvidence(ref: reference(file), source: source, date: file.changedAt,
                                  title: MemoryTools.excerpt(String(file.record.name.prefix(200))), text: text, mine: nil)
         }
     }
 
     static func excerpt(_ body: String) -> String? {
-        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        let clipped = text.prefix(1601).count > 1600
-        let sample = clipped ? String(text.prefix(800)) + " [中间省略] " + String(text.suffix(800)) : text
-        let safe = MemoryTools.excerpt(sample)
-        guard !safe.isEmpty, safe != "[redacted]" else { return nil }
-        return clipped ? safe + " [节选]" : safe
+        var visible = false
+        let lines = body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
+            let safe = MemoryTools.materialLine(String(line))
+            if safe != "[redacted]" && safe.contains(where: { !$0.isWhitespace }) { visible = true }
+            return safe
+        }
+        return visible ? lines.joined(separator: "\n") : nil
     }
 }

@@ -43,7 +43,7 @@ struct TopicActions {
     static func draft(_ type: MemoryCategory, state: Int? = nil, linkedTo origin: MemoryRecord? = nil) -> MemoryRecord
     {
         MemoryRecord(
-            title: "", body: "", category: type, isPrivate: origin?.isPrivate == true,
+            title: "", body: "", category: type, isPrivate: type == .life || origin?.isPrivate == true,
             state: state ?? (type == .tasks ? 1 : 0), links: origin.map { [$0.id] } ?? [],
             occurred: type == .life ? Date() : nil)
     }
@@ -59,13 +59,13 @@ extension MemoryRecord {
     var topicInk: Color {
         switch (category, topicFilterState) {
         case (.projects, 0): .indigo
-        case (.projects, 1): .blue
-        case (.projects, 2): .orange
-        case (.tasks, 3): .pink
-        case (.projects, 3), (.tasks, 4): .green
+        case (.projects, 1): MemoryPalette.project
+        case (.projects, 2): MemoryPalette.task
+        case (.tasks, 3): MemoryPalette.person
+        case (.projects, 3), (.tasks, 4): MemoryPalette.knowledge
         case (.projects, 4), (.tasks, 5): .secondary
-        case (.tasks, 2): .blue
-        default: category.illustrationTint
+        case (.tasks, 2): MemoryPalette.project
+        default: category.memoryTint
         }
     }
 
@@ -111,7 +111,7 @@ struct TopicStateMenu: View {
         }
         .deskFont(.system(size: 11.5, weight: .medium))
         .padding(.horizontal, 9).frame(height: 23)
-        .background(row.topicInk.opacity(0.12), in: Capsule())
+        .background(row.topicInk.opacity(0.11), in: .rect(cornerRadius: 6))
         .fixedSize()
     }
 
@@ -209,16 +209,28 @@ struct TopicChatButton: View {
     let preview: Bool
 
     var body: some View {
+        let blockedPrivate = row.isPrivate && app.effectiveHomeAccess != .full
+        let disabled = preview || blockedPrivate
         let label =
             row.category == .projects
             ? app.t("带此项目与 Jarvis 对话", "Discuss this project with Jarvis")
             : app.t("带此任务与 Jarvis 对话", "Discuss this task with Jarvis")
         Button {
+            let wasChosen = app.chosen.contains(row.id)
             app.openTopicChat(row)
+            if !preview && !wasChosen && app.chosen.contains(row.id) {
+                app.assistantLibrary?.recordChatAttach(row.id)
+            }
         } label: {
             Image(deskIcon: "paperplane.fill")
-        }.deskBarControl().disabled(preview)
-        .help(preview ? app.t("示例资料不能发送", "Sample data cannot be sent") : label)
+        }.deskBarControl().disabled(disabled)
+        .help(
+            preview
+                ? app.t("示例资料不能发送", "Sample data cannot be sent")
+                : blockedPrivate
+                    ? app.t("私密内容需开启完全访问后才能附加到对话", "Enable Full Access to attach private items to chat")
+                    : label
+        )
         .accessibilityLabel(label + " · " + row.title)
         .accessibilityIdentifier("topic.chat." + row.id.uuidString)
     }
@@ -231,7 +243,7 @@ struct TopicSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(MemoryPanel(radius: 17, selected: hovered, color: color.opacity(0.56)))
+            .modifier(MemoryPanel(selected: hovered, color: color.opacity(0.56)))
             .onHover { hovered = $0 }
             .animation(reduced ? nil : .easeOut(duration: 0.14), value: hovered)
     }
@@ -339,7 +351,7 @@ private struct ProjectShelf: View {
                             Text(app.t(revealInactive ? "收起" : "展开", revealInactive ? "Collapse" : "Show"))
                                 .deskFont(.callout).foregroundStyle(.secondary)
                             Image(deskIcon: revealInactive ? "chevron.up" : "chevron.down")
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .deskFont(.caption.weight(.medium)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 14).frame(height: 42)
                         .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
@@ -447,7 +459,7 @@ private struct ProjectCard: View {
                                     .stroke(fill.tint.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
                                 VStack(spacing: 2) {
-                                    Image(deskIcon: fill.symbol).font(.caption.weight(.semibold)).foregroundStyle(
+                                    Image(deskIcon: fill.symbol).deskFont(.caption.weight(.semibold)).foregroundStyle(
                                         fill.tint)
                                     Text("\(tasks.done)/\(tasks.total)").monospacedDigit()
                                         .deskFont(.system(size: 12, weight: .semibold, design: .rounded))
@@ -457,7 +469,7 @@ private struct ProjectCard: View {
                             .frame(width: 53, height: 53)
                             .help(app.t("关联任务完成数，已排除取消项", "Completed linked tasks, excluding cancellations"))
                         } else {
-                            Image(deskIcon: row.projectSymbol).font(.title2)
+                            Image(deskIcon: row.projectSymbol).deskFont(.title2)
                                 .foregroundStyle(color.gradient).frame(width: 51, height: 51)
                                 .background(color.opacity(0.09), in: Circle())
                         }
@@ -547,14 +559,15 @@ struct TaskBoard: View {
     private var revealing: Bool {
         expanded || (highlighted != nil && sections.lanes[2].contains { $0.id == highlighted })
     }
-    private var colors: [Color] { [.orange, .blue, .green] }
+    @State private var stacked = false
+    private var colors: [Color] { [MemoryPalette.task, MemoryPalette.project, MemoryPalette.knowledge] }
     private func heading(_ lane: Int) -> some View {
         let titles = [app.t("待开始", "Backlog"), app.t("推进中", "In progress"), app.t("已结束", "Closed")]
         let items = sections.lanes[lane]
         return HStack(spacing: 7) {
             Circle().fill(colors[lane]).frame(width: 8, height: 8)
             Text(titles[lane]).deskFont(.headline)
-            Text(String(items.count)).foregroundStyle(.secondary).monospacedDigit()
+            Text(String(items.count)).deskFont(.memoryNumber(12)).foregroundStyle(MemoryPalette.muted)
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
                 Button {
@@ -623,9 +636,11 @@ struct TaskBoard: View {
                     if sections.extra>0 {more}
                 }
             } else {
-                HStack(alignment:.top,spacing:12) {
-                    ForEach(lanes,id:\.self) { lane in
-                        LazyVStack(alignment:.leading,spacing:9) {
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                     : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
+                    ForEach(lanes, id: \.self) { lane in
+                        LazyVStack(alignment: .leading, spacing: 9) {
                             heading(lane)
                             if sections.lanes[lane].isEmpty {
                                 Text(app.t("暂无任务","No tasks")).deskFont(.callout).foregroundStyle(.secondary)
@@ -633,17 +648,19 @@ struct TaskBoard: View {
                             }
                             ForEach(sections.lanes[lane].prefix(heights[lane])) { row in card(row) }
                             if lane==2 && sections.extra>0 {more}
-                        }.padding(.horizontal,9).frame(maxWidth:.infinity,alignment:.top)
+                        }
+                        .padding(10).frame(maxWidth: .infinity, alignment: .top)
+                        .background(stacked ? MemoryPalette.soft : .clear, in: .rect(cornerRadius: 14))
                     }
                 }
             }
         }
-        .padding(.vertical, 9)
+        .onGeometryChange(for: Bool.self) { $0.size.width < CGFloat(lanes.count) * 236 } action: { stacked = $0 }
         .background {
-            if !compact {
+            if !compact && !stacked {
                 HStack(spacing: 12) {
                     ForEach(lanes, id: \.self) { lane in
-                        RoundedRectangle(cornerRadius: 18).fill(colors[lane].opacity(0.05))
+                        RoundedRectangle(cornerRadius: 14).fill(MemoryPalette.soft)
                     }
                 }
             }
@@ -658,23 +675,30 @@ private struct TaskCard: View {
     let row: MemoryRecord
     let projects: [MemoryRecord]
     let actions: TopicActions
+    @State private var hovered = false
 
     var body: some View {
         let closed = row.state == 4 || row.state == 5
         let paired = app.desk.taskPairs?.first(where:{ $0.task == row.id })?.todo
         let task = row.privateReminder ?? app.desk.todos.first(where:{ $0.id == paired })
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 5) {
-                TaskProjectLabel(projects: projects, open: actions.open)
-                Spacer(minLength: 1)
-                TopicRankBadge(rank: row.topicRank)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    TaskProjectLabel(projects: projects, open: actions.open)
+                    Spacer(minLength: 1)
+                    TopicRankBadge(rank: row.topicRank)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    TaskProjectLabel(projects: projects, open: actions.open)
+                    TopicRankBadge(rank: row.topicRank)
+                }
             }
             HStack(alignment: .top, spacing: 8) {
                 Button {
                     store.chooseTopicState(closed ? 1 : 4, for: row)
                 } label: {
                     Image(deskIcon: closed ? (row.state == 4 ? "checkmark.circle.fill" : "xmark.circle") : "circle")
-                        .font(.system(size: 17)).foregroundStyle(closed ? row.topicInk : .secondary)
+                        .deskFont(.system(size: 17)).foregroundStyle(closed ? row.topicInk : .secondary)
                         .frame(width: 18, height: 19)
                 }
                 .deskButtonCursors(.plain).disabled(actions.preview)
@@ -713,8 +737,11 @@ private struct TaskCard: View {
                 TopicChatButton(row: row, preview: actions.preview)
             }
         }.padding(13)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07)).allowsHitTesting(false))
+            .background(MemoryPalette.paper, in: .rect(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11)
+                .strokeBorder(hovered ? MemoryPalette.project.opacity(0.52) : MemoryPalette.line)
+                .allowsHitTesting(false))
+            .onHover { hovered = $0 }
     }
 
     private func attribute(_ text: String, _ icon: String) -> some View {

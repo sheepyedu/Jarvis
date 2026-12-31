@@ -55,11 +55,12 @@ configs=[]
 targets=[]
 for mode in ['Debug','Release']:
     configs.append(obj(mode,'XCBuildConfiguration',buildSettings=dict(SDKROOT='macosx',GCC_GENERATE_DEBUGGING_SYMBOLS='YES' if mode=='Debug' else 'NO',SWIFT_SERIALIZE_DEBUGGING_OPTIONS='NO',SUPPORTED_PLATFORMS='macosx',MACOSX_DEPLOYMENT_TARGET='26.0',SWIFT_VERSION='5.0',ALWAYS_SEARCH_USER_PATHS='NO',CLANG_ENABLE_MODULES='YES',SWIFT_OPTIMIZATION_LEVEL='-Onone' if mode=='Debug' else '-O',SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG' if mode=='Debug' else '',ONLY_ACTIVE_ARCH='YES' if mode=='Debug' else 'NO'),name=mode))
-    targets.append(obj('Jarvis '+mode,'XCBuildConfiguration',buildSettings=dict(PRODUCT_NAME='Jarvis',PRODUCT_BUNDLE_IDENTIFIER='local.jarvis.desktop',INFOPLIST_FILE='Info.plist',GENERATE_INFOPLIST_FILE='YES',INFOPLIST_KEY_CFBundleIconFile='Jarvis.icns',INFOPLIST_KEY_CFBundleDisplayName='Jarvis',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.productivity',INFOPLIST_KEY_NSHumanReadableCopyright='Jarvis',CODE_SIGN_IDENTITY='-',CODE_SIGN_ENTITLEMENTS='Jarvis.entitlements',CODE_SIGN_INJECT_BASE_ENTITLEMENTS='NO',ENABLE_HARDENED_RUNTIME='YES',MARKETING_VERSION='1.03',CURRENT_PROJECT_VERSION='72',OTHER_LDFLAGS=['$(JARVIS_ZSTD_LIBRARY)','-Wl,-needed_framework,AVKit'],SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) JARVIS_ZSTD',ENABLE_APP_SANDBOX='NO'),name=mode))
+    targets.append(obj('Jarvis '+mode,'XCBuildConfiguration',buildSettings=dict(PRODUCT_NAME='Jarvis',PRODUCT_BUNDLE_IDENTIFIER='local.jarvis.desktop',INFOPLIST_FILE='Info.plist',GENERATE_INFOPLIST_FILE='YES',INFOPLIST_KEY_CFBundleIconFile='Jarvis.icns',INFOPLIST_KEY_CFBundleDisplayName='Jarvis',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.productivity',INFOPLIST_KEY_NSHumanReadableCopyright='Jarvis',CODE_SIGN_IDENTITY='-',CODE_SIGN_ENTITLEMENTS='Jarvis.entitlements',CODE_SIGN_INJECT_BASE_ENTITLEMENTS='NO',ENABLE_HARDENED_RUNTIME='YES',MARKETING_VERSION='1.07',CURRENT_PROJECT_VERSION='76',OTHER_LDFLAGS=['$(JARVIS_ZSTD_LIBRARY)','-Wl,-needed_framework,AVKit'],SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) JARVIS_ZSTD',ENABLE_APP_SANDBOX='NO'),name=mode))
     # Keep the tracked project independent of the machine's signed build configuration.
     objects[targets[-1]]['buildSettings'].update(
         JARVIS_ZSTD_LIBRARY='/opt/homebrew/opt/zstd/lib/libzstd.a',
-        JARVIS_FINANCE_CLIENT_ID='', JARVIS_FINANCE_CALLBACK_PATH='')
+        JARVIS_FINANCE_CLIENT_ID='memorax-work-macos' if mode == 'Debug' else '',
+        JARVIS_FINANCE_CALLBACK_PATH='/work/callback' if mode == 'Debug' else '')
     if mode == 'Debug':
         # Keep native AVKit linked to the executable inspected by build.sh.
         objects[targets[-1]]['buildSettings']['ENABLE_DEBUG_DYLIB'] = 'NO'

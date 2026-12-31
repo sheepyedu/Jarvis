@@ -1,5 +1,34 @@
 import Foundation
 
+/// Only pass the visible summary fields to the reader. Full results,
+/// directory metadata and execution context stay in the native panel.
+struct ReaderAgent: Equatable, Sendable {
+    let id: UUID
+    let provider: String
+    let summary: String
+    let preview: String?
+    let phase: WorkJournal.Phase
+    let status: String
+    let started: Date
+    let elapsed: String?
+
+    init(_ run: AgentLaunch, en: Bool, preview: String? = nil) {
+        id = run.id
+        provider = run.agent?.title ?? run.provider
+        summary = run.summaryLine
+        self.preview = run.status == .running ? preview : nil
+        phase = switch run.status {
+        case .running: .running
+        case .succeeded: .done
+        case .cancelled: .stopped
+        case .failed: .failed
+        }
+        status = run.statusTitle(en)
+        started = run.started
+        elapsed = run.elapsedText
+    }
+}
+
 /// Only the same public summaries and filtered step details as ChatActivityView
 /// enter the reader. Native actions resolve images and team members by ID.
 enum ReaderActivity {
@@ -178,6 +207,49 @@ enum ReaderActivity {
         """
     }
 
+    static func agents(_ runs: [ReaderAgent], en: Bool, summarizing: Bool) -> String {
+        let active = runs.filter { $0.phase == .running }.count
+        let count = active > 0 ? "\(active)/\(runs.count) \(en ? "running" : "执行中")" : "\(runs.count)"
+        var info = "<span>\(count)</span>"
+        if summarizing && active == 0 {
+            info += indicator(.running) + "<span>\(en ? "Summarizing results…" : "正在汇总结果…")</span>"
+        }
+        var rows = ""
+        if runs.isEmpty && summarizing {
+            rows = "<div>\(en ? "Waiting for background agents to report back…" : "正在等待后台智能体回报结果…")</div>"
+        }
+        for run in runs {
+            let id = run.id.uuidString
+            let hint = run.preview.map { "<small>\(escape($0))</small>" } ?? ""
+            let clock: String
+            var stop = ""
+            if run.phase == .running {
+                clock = #"<time data-start="\#(run.started.timeIntervalSince1970)" lang="\#(en ? "en" : "zh")"></time>"#
+                let label = en ? "Stop agent" : "停止智能体"
+                stop = #"<button type="button" data-action="stopAgent" data-value="\#(id)" aria-label="\#(label)" data-tooltip>\#(icon(.circleStop))</button>"#
+            } else {
+                clock = run.elapsed.map { "<time>\(escape($0))</time>" } ?? ""
+            }
+            rows += """
+            <div class="ra-agent" data-key="run-\(id)">
+              <button type="button" data-action="agent" data-value="\(id)">
+                \(indicator(run.phase))<span class="ra-provider">\(escape(run.provider))</span>
+                <span class="ra-assignment"><span>\(escape(run.summary))</span>\(hint)</span>
+                <span>\(escape(run.status))</span>\(clock)\(icon(.chevronRight))
+              </button>\(stop)
+            </div>
+            """
+        }
+        return """
+        <div class="ra-team ra-agents" data-key="background-agents">
+          <details open data-key="agent-runs">
+            <summary>\(icon(.chevronRight))\(icon(.sparkles))\(en ? "Background agents" : "后台智能体")\(info)</summary>
+            \(rows)
+          </details>
+        </div>
+        """
+    }
+
     private static func icon(_ glyph: ReaderIcon) -> String {
         let style = glyph == .chevronRight ? "ra-icon ra-arrow" : "ra-icon"
         return #"<svg class="\#(style)" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\#(glyph.reference)</svg>"#
@@ -257,6 +329,17 @@ enum ReaderActivity {
     .ra-team summary{color:var(--fg);font-weight:600;padding-right:65px}
     .ra-team summary span{color:var(--muted);font-weight:400}
     .ra-team details button{margin-top:7px}
+    .ra-agents summary{padding-right:0;flex-wrap:wrap}
+    .ra-agent{display:flex;align-items:center;gap:7px}
+    .ra-agent button{min-height:26px;white-space:nowrap}
+    .ra-agent [data-action=agent]{flex:1;min-width:0;text-align:left}
+    .ra-agent [data-action=stopAgent]{width:26px;justify-content:center;border-radius:7px}
+    .ra-agent [data-action=stopAgent]:hover{background:var(--soft)}
+    .ra-provider{padding:2px 7px;border-radius:10px;background:var(--soft);color:var(--fg)}
+    .ra-assignment{flex:1;min-width:0}
+    .ra-assignment>*{display:block;overflow:hidden;text-overflow:ellipsis}
+    .ra-assignment span{color:var(--fg)}
+    .ra-assignment small{font-size:11px}
     .ra-member{width:100%;min-height:24px;text-align:left;white-space:nowrap}
     .ra-member span:not(.ra-indicator){overflow:hidden;text-overflow:ellipsis}
     .ra-member .ra-indicator+span{color:var(--fg);max-width:145px;font-weight:500}
@@ -269,7 +352,7 @@ enum ReaderActivity {
       // No native update is necessary merely to advance a running duration.
       let timer;
       const refreshActivity = root => {
-        const clocks = root.querySelectorAll('.ra-group time[data-start]');
+        const clocks = root.querySelectorAll('.ra-group time[data-start],.ra-agent time[data-start]');
         if (!clocks.length) return;
         const now = Date.now()/1000;
         for (const clock of clocks) {

@@ -38,7 +38,7 @@ extension ChatLog {
 }
 
 struct ConversationSettingsDetail: View {
-    @ObservedObject var work: WorkSession
+    @ObservedObject var work: HomeComposer
     let en: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

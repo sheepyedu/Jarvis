@@ -74,7 +74,7 @@ enum Delta {
 enum Harness {
 """
         + dream[
-            dream.index("    private static func folder(") : dream.index(
+            dream.index("    static func folder(") : dream.index(
                 "    private static let stagedName"
             )
         ]

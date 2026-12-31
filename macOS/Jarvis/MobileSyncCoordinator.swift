@@ -430,7 +430,7 @@ struct MobileSyncDelta {
     func handle(_ request: MobileJSON, device: MobilePairedDevice, sid: String, now: Date = Date()) async throws -> MobileJSON {
         guard !device.revoked else { throw MobileError.revoked }
         guard let op = request.mobileString("op"), let body = request["body"] as? MobileJSON else { throw MobileError.malformed }
-        guard !op.hasPrefix("work.") else { throw MobileError.unsupported }
+        guard op == "work.list" || !op.hasPrefix("work.") else { throw MobileError.unsupported }
         try refresh()
         let session = device.id + "/" + sid
         let opID = request.mobileString("op_id") ?? body.mobileString("op_id")
@@ -498,6 +498,8 @@ struct MobileSyncDelta {
                 result = try dream(op, body, now: now)
             case "review.get":
                 result = try review(body)
+            case "work.list":
+                result = ["work_sessions": [MobileJSON]()]
             case "push.test":
                 guard let sendPush else { throw MobileError.unavailable }
                 result = try await sendPush(device.id)

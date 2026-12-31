@@ -5,7 +5,7 @@ import Foundation
 /// by the host, never by a model argument. Dreaming uses snapshot IDs and evidence.
 enum JarvisMCP {
     typealias Object = [String: Any]
-    // Home, Work and Dreaming build *authorized* definitions before serializing.
+    // Home, background agents, and Dreaming build *authorized* definitions before serializing.
     // Never combine capabilities from unrelated endpoints.
     enum Transport { case mcp, dynamic }
     static func publish(_ tools: [Object], as transport: Transport = .mcp) -> [Object] {
@@ -55,13 +55,15 @@ enum JarvisMCP {
         switch name {
         case "memory_create":
             accepted = [
-                "title", "category", "body", "fields", "peopleGroup", "projectType", "state", "importance", "taskDomain",
-                "memoryDomain", "due", "isPrivate",
+                "title", "category", "body", "fields", "peopleGroup", "projectType", "projectCategoryID",
+                "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
+                "state", "importance", "taskDomain", "memoryDomain", "due", "isPrivate",
             ]
         case "memory_update":
             accepted = [
-                "body", "appendBody", "fields", "peopleGroup", "projectType", "state", "importance", "taskDomain", "memoryDomain",
-                "due", "isPrivate", "frozen",
+                "body", "appendBody", "fields", "peopleGroup", "projectType", "projectCategoryID",
+                "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
+                "state", "importance", "taskDomain", "memoryDomain", "due", "isPrivate", "frozen",
             ]
         case "todo_create": accepted = ["text", "priority", "taskDomain", "due"]
         default: accepted = ["text", "priority", "taskDomain", "due", "done"]
@@ -202,9 +204,26 @@ enum JarvisMCP {
         for key in ["offset", "limit", "text_offset"] {
             guard let raw = a[key] else { continue }
             guard let n = raw as? Int, CFGetTypeID(raw as CFTypeRef) != CFBooleanGetTypeID(),
-                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...1_000_000).contains(n))
+                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...Int(Int32.max)).contains(n))
             else { throw DreamInspector.Rejection("\(key): for a single id omit offset and use next_text_offset as text_offset.") }
             if key != "text_offset" { a[key] = nil }
+        }
+        if let rawLine = a["start_line"] {
+            guard let n = rawLine as? Int, CFGetTypeID(rawLine as CFTypeRef) != CFBooleanGetTypeID(), n >= 1 else {
+                throw DreamInspector.Rejection("start_line: use a 1-based positive line number.")
+            }
+        }
+        if let rawCap = a["max_chars"] {
+            guard let n = rawCap as? Int, CFGetTypeID(rawCap as CFTypeRef) != CFBooleanGetTypeID(),
+                  (400...DreamV4Index.maxEvidenceWindowChars).contains(n)
+            else {
+                throw DreamInspector.Rejection("max_chars: use an integer between 400 and \(DreamV4Index.maxEvidenceWindowChars).")
+            }
+        }
+        if let rawNum = a["numbered"] {
+            guard rawNum is Bool, CFGetTypeID(rawNum as CFTypeRef) == CFBooleanGetTypeID() else {
+                throw DreamInspector.Rejection("numbered: use a boolean.")
+            }
         }
         return a
     }
@@ -216,7 +235,7 @@ enum JarvisMCP {
         else {
             throw DreamInspector.Rejection("ids: supply a nonempty list of event IDs or refs.")
         }
-        if let field = Set(args.keys).subtracting(["ids", "offset", "limit", "text_offset"]).sorted().first {
+        if let field = Set(args.keys).subtracting(["ids", "offset", "limit", "text_offset", "max_chars", "numbered"]).sorted().first {
             throw DreamInspector.Rejection("ids: omit \(field) when reading a list. Use id for an individual event.")
         }
         func number(_ field: String, _ fallback: Int) throws -> Int {
@@ -293,15 +312,45 @@ struct DreamActions {
         }
         let schema = JarvisMCP.action(name, requireEvidence: JarvisMCP.needsEvidence(contract.stage))
         let fields = schema["properties"] as! Object
+        // Normalize harmless empty optional entries before field validation so fast models aren't blocked by blanks.
+        var normalizedArgs = args
+        if var fdict = normalizedArgs["fields"] as? [String: Any] {
+            for (k, v) in fdict {
+                if let s = v as? String, s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    fdict.removeValue(forKey: k)
+                }
+            }
+            normalizedArgs["fields"] = fdict.isEmpty ? nil : fdict
+        }
+        if let arr = normalizedArgs["derivedFrom"] as? [Any], arr.isEmpty { normalizedArgs["derivedFrom"] = nil }
+        if let arr = normalizedArgs["evidenceQuotes"] as? [Any], arr.isEmpty { normalizedArgs["evidenceQuotes"] = nil }
+        if let profile = normalizedArgs["projectProfile"] as? Object, profile.isEmpty { normalizedArgs["projectProfile"] = nil }
+        let args = normalizedArgs
+
         for key in schema["required"] as! [String] where args[key] == nil {
             throw Reject("\(name).\(key): field required.")
         }
         for (field, value) in args {
             guard let spec = fields[field] as? Object else {
-                throw Reject("\(name).\(field): unsupported field. Check tools/list.")
+                throw Reject("\(name).\(field): unsupported field. Allowed keys: \(fields.keys.sorted().joined(separator: ", ")).")
             }
             if field == "evidence" { continue }
             do { try AssistantEdits.validate([field: value], JarvisMCP.shape([field: spec], [])) } catch {
+                if field == "fields" {
+                    throw Reject("\(name).fields: must be an object with string keys \"0\"..\"5\" and non-empty string values (<=4000 chars). Omit unknown keys.")
+                }
+                if field == "evidenceQuotes" {
+                    throw Reject("\(name).evidenceQuotes: each item requires {source, title, quote (<=400 chars)} with optional location/ref/id only.")
+                }
+                if field == "projectProfile" {
+                    throw Reject("\(name).projectProfile: allowed keys are summary (<=200 chars), background (<=4000), productTech (<=100 chars), marketCompetition (<=4000), keyQuestions ([{question, suggestedAction?, source?}]).")
+                }
+                if field == "investmentStage" {
+                    throw Reject("\(name).investmentStage: must be one of \(InvestmentStage.allCases.map(\.rawValue).joined(separator: ", ")).")
+                }
+                if field == "epistemicKind" {
+                    throw Reject("\(name).epistemicKind: must be one of fact, inference, preference, opinion.")
+                }
                 throw Reject("\(name).\(field): invalid type, length or value. Check tools/list.")
             }
         }
@@ -337,6 +386,35 @@ struct DreamActions {
                     throw Reject("importance: tasks or knowledge only.")
                 }
                 if args["projectType"] != nil && domain != "projects" { throw Reject("projectType: projects only.") }
+                if args["projectCategoryID"] != nil && domain != "projects" {
+                    throw Reject("projectCategoryID: projects only.")
+                }
+                if args["investmentStage"] != nil && domain != "projects" {
+                    throw Reject("investmentStage: projects only.")
+                }
+                if args["projectProfile"] != nil && domain != "projects" {
+                    throw Reject("projectProfile: projects only.")
+                }
+                if args["sector"] != nil && !["projects", "knowledge"].contains(domain) {
+                    throw Reject("sector: projects or knowledge only.")
+                }
+                if let sector = args["sector"] as? String,
+                   !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    _ = try DreamV4Guards.validateSubSector(sector, existingSectors: contract.existingSectors ?? [])
+                }
+                if let ek = args["epistemicKind"] as? String, MemoryEpistemicKind.parse(ek) == .fact, evidence.isEmpty {
+                    throw Reject("epistemicKind: fact requires verified evidence IDs.")
+                }
+                if let profile = args["projectProfile"] as? Object {
+                    if let summary = profile["summary"] as? String,
+                       summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                        throw Reject("projectProfile.summary: exceeds \(DreamV4Guards.maxProjectSummaryChars) characters.")
+                    }
+                    if let tech = profile["productTech"] as? String,
+                       tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                        throw Reject("projectProfile.productTech: exceeds \(DreamV4Guards.maxProductTechChars) characters.")
+                    }
+                }
                 if args["peopleGroup"] != nil && domain != "people" { throw Reject("peopleGroup: people only.") }
                 if (args["due"] != nil || args["taskDomain"] != nil) && domain != "tasks" {
                     throw Reject("due / taskDomain: tasks only.")
@@ -356,13 +434,65 @@ struct DreamActions {
         } else {
             var value = args
             value["evidence"] = nil
-            if name == "memory_create",
-                (value["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            {
-                throw Reject("memory_create.body: supply a factual description.")
+            if name == "memory_create" {
+                let domain = value["category"] as? String ?? ""
+                if (value["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw Reject("memory_create.title: supply a non-empty title.")
+                }
+                if (value["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw Reject("memory_create.body: supply a factual description.")
+                }
+                if value["importance"] != nil && !["tasks", "knowledge"].contains(domain) {
+                    throw Reject("memory_create.importance: tasks or knowledge only; omit importance for \(domain).")
+                }
+                if value["peopleGroup"] != nil && domain != "people" {
+                    throw Reject("memory_create.peopleGroup: people only; omit for \(domain).")
+                }
+                if value["projectType"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectType: projects only; omit for \(domain).")
+                }
+                if value["projectCategoryID"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectCategoryID: projects only; omit for \(domain).")
+                }
+                if value["investmentStage"] != nil && domain != "projects" {
+                    throw Reject("memory_create.investmentStage: projects only; omit for \(domain).")
+                }
+                if value["projectProfile"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectProfile: projects only; omit for \(domain).")
+                }
+                if (value["due"] != nil || value["taskDomain"] != nil) && domain != "tasks" {
+                    throw Reject("memory_create.due/taskDomain: tasks only; omit for \(domain).")
+                }
+                if value["due"] != nil && (value["fields"] as? [String: String])?["3"] != nil {
+                    throw Reject("memory_create.due: do not set both due and fields[\"3\"].")
+                }
+                if value["sector"] != nil && !["projects", "knowledge"].contains(domain) {
+                    throw Reject("memory_create.sector: projects or knowledge only; omit for \(domain).")
+                }
+                if let state = value["state"] as? Int, let cat = MemoryCategory(rawValue: domain),
+                   !cat.states.indices.contains(state) {
+                    throw Reject("memory_create.state: must be 0...\(cat.states.count - 1) for \(domain).")
+                }
+                if let sector = value["sector"] as? String,
+                   !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    _ = try DreamV4Guards.validateSubSector(sector, existingSectors: contract.existingSectors ?? [])
+                }
+                if let ek = value["epistemicKind"] as? String, MemoryEpistemicKind.parse(ek) == .fact, evidence.isEmpty {
+                    throw Reject("epistemicKind: fact requires verified evidence IDs.")
+                }
+                if let profile = value["projectProfile"] as? Object {
+                    if let summary = profile["summary"] as? String,
+                       summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                        throw Reject("projectProfile.summary: exceeds \(DreamV4Guards.maxProjectSummaryChars) characters.")
+                    }
+                    if let tech = profile["productTech"] as? String,
+                       tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                        throw Reject("projectProfile.productTech: exceeds \(DreamV4Guards.maxProductTechChars) characters.")
+                    }
+                }
             }
             do { try AssistantEdits.validateCreation(name: name, args: value) } catch {
-                throw Reject("\(name): verify category-specific fields, dates and nonempty text.")
+                throw Reject("\(name): validation failed (\(error)). Check category-specific fields, ISO dates (YYYY-MM-DD), and non-empty text.")
             }
         }
         let id = key(name, args)

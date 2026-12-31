@@ -99,16 +99,18 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             message(state)
                 .deskFont(.system(size: 14)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-            #if DEBUG && JARVIS_FINANCE_WORK_TEST
-            Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
-                .deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            #if DEBUG
+            if FinanceConfig.current?.isTrial == true {
+                Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
+                    .deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            }
             #endif
             control(state).padding(.top, 20)
             if state.canEnterGuest {
                 if session.signInAvailable {
                     guestButton(state)
-                        .buttonStyle(.link).padding(.top, 14)
+                        .deskButtonCursors(.link).padding(.top, 14)
                 }
                 Text(app.t("游客与登录账号共用本机数据", "Guests and signed-in accounts share data on this Mac."))
                     .deskFont(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -117,7 +119,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
                 Button(app.t("取消登录", "Cancel sign-in")) {
                     if session.state == state { session.cancel() }
                 }
-                .buttonStyle(.link).keyboardShortcut(.cancelAction)
+                .deskButtonCursors(.link).keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("finance.cancel").padding(.top, 14)
             }
         }

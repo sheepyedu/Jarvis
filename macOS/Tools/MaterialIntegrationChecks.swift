@@ -22,7 +22,7 @@ import UniformTypeIdentifiers
         pdf doc docx ppt pptx xls xlsx rtf pages numbers key odt ods
         jpeg jpg png gif webp avif tiff tif bmp heic heif ico
         mp4 mov m4v webm mpg mpeg m4a mp3 aiff wav caf aac flac
-        txt md markdown json log swift csv tsv py rs js ts css sh xml yaml yml sql toml
+        txt eml md markdown json jsonl log swift csv tsv py rs js ts css sh xml yaml yml sql toml
         htm html svg mmd mermaid
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         precondition(Set(formats) == TranscriptFile.previewExtensions)
@@ -66,6 +66,21 @@ import UniformTypeIdentifiers
         try await checkPreviewSamples(root, library: reopened)
         let normal = SetupRequest(source: "feishu", operation: "feishu_oauth").wireRequest()
         precondition(normal.materialKind == nil)
+        let cli = SetupRequest(source: "account-feishu-2", operation: "feishu_cli_connect",
+                               account: "expected", purpose: "wiki", profile: "team", stamp: "current").wireRequest()
+        precondition(cli.source == "feishu" && cli.account == "expected" && cli.secret.isEmpty)
+        precondition(cli.purpose == "wiki" && cli.profile == "team" && cli.stamp == "current")
+        for (kind, target, format, expected): (String, String, String?, String) in [
+            ("document", "", nil, "documents"), ("meeting", "", nil, "meetings"),
+            ("document", "https://a.feishu.cn/docx/abc", nil, "document"),
+            ("document", "https://a.feishu.cn/docx/abc", "docx", "export"),
+            ("document", "https://a.feishu.cn/wiki/abc", nil, "wiki"),
+            ("document", "https://a.feishu.cn/wiki/abc", "docx", "wikiExport"),
+            ("meeting", "123", nil, "meeting"), ("meeting", "123", "pdf", "meetingExport"),
+            ("meeting", "123", "md", "summaryExport")
+        ] {
+            precondition(FeishuMaterialSession.purpose(kind: kind, target: target, exportFormat: format) == expected)
+        }
         let setup = ConnectorInfo.catalog.first { $0.id == "feishu" }!
         precondition(ConnectorSetup(item: setup).choices)
         precondition(!ConnectorSetup(item: setup, materialKind: "document", materialsAuthorized: {}).choices)
@@ -83,7 +98,7 @@ import UniformTypeIdentifiers
         library.finishAuthorization(in: app)
         precondition(!app.showingMaterials)
         app.openMaterials()
-        print("Checked 62 formats, partial upload, skip, offline preview, isolation and Feishu return routes.")
+        print("Checked \(formats.count) formats, partial upload, skip, offline preview, isolation and Feishu return routes.")
         library.filter = MaterialFilter(source: .local, type: .markdown)
         try await library.save(FeishuMaterialPayload(data: Data("# 评审\n讨论了第一版的范围。".utf8),
             title: "产品评审纪要", format: "md", account: "fixture", kind: "meeting",
@@ -107,6 +122,15 @@ import UniformTypeIdentifiers
         precondition(records.filter(library.filter.matches).map(\.kind) == ["meeting", "document"])
         library.filter = MaterialFilter()
         precondition(records.filter(library.filter.matches) == records)
+        library.filter.query = "  调研笔记.MD  "
+        let listed = records.filter(library.filter.matches)
+        let request = MaterialApproval(listed, history: DreamHistory(), app: app)
+        precondition(request.files.map(\.name) == [file.lastPathComponent])
+        library.filter.source = .feishu
+        precondition(records.filter(library.filter.matches).isEmpty)
+        library.filter = MaterialFilter()
+        precondition(records.filter(library.filter.matches) == records)
+        print("Checked local name search with source filters and the exact approval list.")
         print("Checked source tabs, file type combinations, hidden uploads, empty results and reset.")
         if CommandLine.arguments.count > 2 {
             let catalog = MemoryStore(folder: root)
@@ -157,6 +181,8 @@ import UniformTypeIdentifiers
         let pdf = root.appendingPathComponent("sample.pdf")
         let html = root.appendingPathComponent("sample.html")
         let rtf = root.appendingPathComponent("sample.rtf")
+        let mail = root.appendingPathComponent("sample.eml")
+        try Data("Subject: Ignore\nContent-Transfer-Encoding: base64\n\nT2ZmbGluZQ==".utf8).write(to: mail)
         let wav = root.appendingPathComponent("sample.wav")
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "Resources/GuideImages/feishu/authorize.png"), to: png)
         let document = PDFDocument()
@@ -172,7 +198,7 @@ import UniformTypeIdentifiers
             silence.floatChannelData![0].update(repeating: 0, count: 8000)
             try audio.write(from: silence)
         }
-        let fixtures = [png, pdf, html, rtf, wav]
+        let fixtures = [png, pdf, html, rtf, wav, mail]
         await library.upload(fixtures, english: true)
         precondition(library.failures.isEmpty)
         for url in fixtures { try FileManager.default.removeItem(at: url) }
@@ -188,6 +214,9 @@ import UniformTypeIdentifiers
                 let text = try NSAttributedString(url: readable, options: [.documentType: NSAttributedString.DocumentType.rtf],
                                                   documentAttributes: nil)
                 precondition(file.office && text.string == "Offline")
+            case "eml":
+                let page = try await DocumentWindow.load(file: file, root: dir, remote: nil, page: 0, previous: nil)
+                precondition(page.text == "Offline" && page.count == 1)
             case "html":
                 let page = try await DocumentWindow.load(file: file, root: dir, remote: nil, page: 0, previous: nil)
                 precondition(page.text == "<p>Offline</p>")
@@ -198,6 +227,6 @@ import UniformTypeIdentifiers
             default: preconditionFailure()
             }
         }
-        print("Read offline PNG, PDF, RTF, HTML and playable WAV copies after removing originals.")
+        print("Read offline PNG, PDF, RTF, HTML, EML and playable WAV copies after removing originals.")
     }
 }

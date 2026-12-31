@@ -98,7 +98,7 @@ enum DSHRuntime {
 
             """
             if driver.dshNoLocalTools {
-                // Home selected/memory access is narrower than read-only Work.
+                // Home selected/memory access is narrower than read-only agent runs.
                 // Explicitly remove the local tool front-ends from this ACP turn.
                 for id in ["tool-bash","tool-pwsh","tool-jobs","tool-fs","tool-fs-search",
                            "tool-web","tool-subagent","tool-subagent-control","tool-subagent-fork",
@@ -107,7 +107,7 @@ enum DSHRuntime {
                     rules += "- id: "+id+"\n  disabled: true\n"
                 }
             }
-            if driver.desktopMode == nil && driver.goalRequest == nil {
+            if driver.goalRequest == nil {
                 rules += "- id: session-persistence-jsonl\n  config:\n    root: " + path + "\n"
             }
             try rules.write(to:patch,atomically:true,encoding:.utf8)
@@ -325,43 +325,47 @@ enum DSHHistory {
         throw WorkIssue.failed
         #endif
     }
-    static func read(_ row:DesktopRecord) throws -> (lines:[WorkLine],mode:String?,model:String?) {
-        guard row.provider == .dsh, let file=try files()[row.native] else{throw WorkIssue.failed}
-        let content=try bytes(file)
-        var lines=[WorkLine](), mode:String?, model:String?
-        var matched=false
-        for packet in content.split(separator:10) {
+    static func sessionMetadata(sessionID: String, folder: URL) throws -> (mode: String?, model: String?) {
+        guard let file = try files()[sessionID] else { throw WorkIssue.failed }
+        let content = try bytes(file)
+        var mode: String?
+        var model: String?
+        var matched = false
+        for packet in content.split(separator: 10) {
             try Task.checkCancellation()
-            guard let event=WorkBridge.dict(Data(packet)),let type=event["type"] as? String else {throw WorkIssue.failed}
-            if type=="session" {
-                guard let folder=event["cwd"] as? String, folder.hasPrefix("/"),
-                      WorkChildIsolation.canonical(URL(fileURLWithPath:folder)) == WorkChildIsolation.canonical(row.folder),
-                      event["id"] as? String==row.native else{throw WorkIssue.authorization}
-                matched=true; continue
+            guard let event = WorkBridge.dict(Data(packet)), let type = event["type"] as? String else {
+                throw WorkIssue.failed
             }
-            guard let data=event["data"] as? Obj else{continue}
-            if type=="sandbox/mode" {mode=data["mode"] as? String}
-            if type=="model/selection" || (type=="request/context" && model==nil),
-               let provider=data["provider"] as? String,let name=data["model"] as? String,
-               !provider.contains("/"), WorkOptions.valid(provider), WorkOptions.valid(name) {
-                model=provider+"/"+name
+            if type == "session" {
+                guard let cwd = event["cwd"] as? String, cwd.hasPrefix("/"),
+                    WorkChildIsolation.canonical(URL(fileURLWithPath: cwd)) == WorkChildIsolation.canonical(folder),
+                    event["id"] as? String == sessionID
+                else { throw WorkIssue.authorization }
+                matched = true
+                continue
             }
-            let mine = type=="user/message"
-            guard mine || type=="assistant/message",let message = mine ? data : data["message"] as? Obj else{continue}
-            let source=(message["source"] as? Obj)?["kind"] as? String
-            if mine && source != "user" {continue}
-            let text=(message["content"] as? [Obj] ?? []).filter{$0["type"] as? String=="text"}.compactMap{$0["text"] as? String}.joined(separator:"\n")
-            if !text.isEmpty {lines.append(.init(sentAt:DesktopCatalog.date(event["time"]),mine:mine,text:DesktopCatalog.clean(text)))}
+            guard let data = event["data"] as? Obj else { continue }
+            if type == "sandbox/mode" { mode = data["mode"] as? String }
+            if type == "model/selection" || (type == "request/context" && model == nil),
+                let provider = data["provider"] as? String, let name = data["model"] as? String,
+                !provider.contains("/"), WorkOptions.valid(provider), WorkOptions.valid(name)
+            {
+                model = provider + "/" + name
+            }
         }
-        guard matched else {throw WorkIssue.authorization}
-        return (lines,mode,model)
+        guard matched else { throw WorkIssue.authorization }
+        return (mode, model)
     }
-    static func lines(_ row:DesktopRecord) throws -> [WorkLine] {try read(row).lines}
-    @discardableResult static func validateResume(_ row:DesktopRecord,access:WorkAccess) async throws -> String? {
-        let value=try await Task.detached(priority:.userInitiated){try read(row)}.value
+
+    @discardableResult static func validateResume(sessionID: String, folder: URL, access: WorkAccess) async throws
+        -> String?
+    {
+        let value = try await Task.detached(priority: .userInitiated) {
+            try sessionMetadata(sessionID: sessionID, folder: folder)
+        }.value
         // DSH restores the session's own policy. Do not label a previously
         // writable session as read-only just because an environment flag changed.
-        guard value.mode==DSHRuntime.permission(access) else {throw WorkIssue.dshPermission}
+        guard value.mode == DSHRuntime.permission(access) else { throw WorkIssue.dshPermission }
         return value.model
     }
 }

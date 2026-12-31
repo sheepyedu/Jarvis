@@ -453,7 +453,7 @@ def build(root):
     sources = sorted(str(p) for p in app.parent.glob("*.swift") if p != app)
     program = re.sub(r"@main struct JarvisDesktop .*?^}", "", app.read_text(), count=1, flags=re.M | re.S)
     binary = root / "media-check"
-    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "JARVIS_ASSISTANT_FIXTURE", "-D", "JARVIS_WORK_TEST",
+    subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-D", "JARVIS_ASSISTANT_FIXTURE",
                     "-D", "JARVIS_MEMORY_TEST", "-whole-module-optimization", "-Onone", "-swift-version", "5",
                     "-sdk", str(sdk), "-target", os.uname().machine + "-apple-macos26.0", *sources, "-", "-o", str(binary)],
                    input=program + "\n" + SWIFT, text=True, check=True, cwd=ROOT, env=dict(os.environ, DEVELOPER_DIR=developer))

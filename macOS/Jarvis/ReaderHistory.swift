@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 /// The reader owns the scrolling viewport. Compose, search, confirmation,
 /// file permissions and all actions which change app state stay native.
@@ -22,6 +23,9 @@ struct ReaderHistory: View {
     @State private var destination: URL?
     @State private var preview: Preview?
     @State private var team: Team?
+    @State private var inspectingAgent: AgentLaunch?
+    @State private var agentNotes = [UUID: String]()
+    @ObservedObject var hub: AgentHub
     @Binding var failed: Bool
 
     private struct Preview: Identifiable {
@@ -50,9 +54,31 @@ struct ReaderHistory: View {
         }
     }
 
+    private func updateAgentNotes() {
+        var notes = [UUID: String]()
+        if front, let chat {
+            for run in hub.activeRuns(for: chat) {
+                notes[run.id] = hub.live.preview(for: run.id)
+            }
+        }
+        if notes != agentNotes { agentNotes = notes }
+    }
+
     private func page(_ entries: [Entry], offset: Int) -> ReaderPage {
         let en = app.english
-        var rows = entries[offset...].map(ReaderRow.init)
+        let receipts = chat.map { hub.runs(for: $0) } ?? []
+        let runs = Dictionary(uniqueKeysWithValues: receipts.map { ($0.id, $0) })
+        var rows = entries[offset...].map { entry in
+            var row = ReaderRow(entry)
+            if !entry.user, let ids = entry.agentReceipts {
+                var seen = Set<UUID>()
+                row.agents = ids.compactMap { id in
+                    guard seen.insert(id).inserted, let run = runs[id] else { return nil }
+                    return ReaderAgent(run, en: en)
+                }
+            }
+            return row
+        }
         var turns = Set<String>()
         for index in rows.indices where !turns.insert(rows[index].turn).inserted {
             rows[index].turn = rows[index].id
@@ -77,10 +103,23 @@ struct ReaderHistory: View {
             row.waiting = true
             rows.append(row)
         }
+        if let chat {
+            let active = app.activeDisplayAgentRuns(for: chat)
+            let summarizing = app.isWaitingForAgentSynthesis(chat: chat)
+            if !active.isEmpty || summarizing {
+                // This row is independent of the live Markdown parser. Agent
+                // updates cannot invalidate streamed text or its selection.
+                var row = ReaderRow(id: "agents", text: "")
+                row.live = false
+                row.agents = active.map { ReaderAgent($0, en: en, preview: agentNotes[$0.id]) }
+                row.summarizing = summarizing
+                rows.append(row)
+            }
+        }
         let family = "\(english.rawValue)-latin, \(chinese.rawValue)-cjk, -apple-system, sans-serif"
         let style = ReaderSettings(en: en, dark: scheme == .dark,
             points: ChatTypography.sizes.contains(size) ? size : ChatTypography.defaultSize,
-            family: family, root: app.transcriptFolder, projects: WorkHistory.shared.chatProjects)
+            family: family, root: app.transcriptFolder, projects: [app.transcriptFolder].compactMap { $0 })
         return ReaderPage(session: session, settings: style, rows: rows, offset: offset,
             highlight: key(match), jump: match == nil ? nil : jump?.id, fraction: jump?.y ?? 0.5, bottom: bottom)
     }
@@ -114,6 +153,12 @@ struct ReaderHistory: View {
             destination = nil
             preview = nil
             team = nil
+            inspectingAgent = nil
+            updateAgentNotes()
+        }
+        .onChange(of: front, initial: true) { _, _ in updateAgentNotes() }
+        .onReceive(hub.live.objectWillChange.throttle(for: .milliseconds(160), scheduler: RunLoop.main, latest: true)) { _ in
+            updateAgentNotes()
         }
         .task(id: unread) {
             guard let unread, let route else { return }
@@ -127,6 +172,9 @@ struct ReaderHistory: View {
         }
         .deskSheet(item: $preview) { value in
             WorkPreviewSheet(html: value.source, english: app.english, diagram: value.diagram)
+        }
+        .deskSheet(item: $inspectingAgent) { run in
+            AgentRunDetailPanel(run: run, hub: hub, en: app.english)
         }
         .deskSheet(item: $team) { value in
             let running = value.turn != nil && live?.activity.id == value.turn && !voice
@@ -162,6 +210,19 @@ struct ReaderHistory: View {
         guard front else { return }
         let value = event.value
         let entry = UUID(uuidString: event.id).flatMap { id in entries.first { $0.id == id } }
+        if event.action == "agent" || event.action == "stopAgent" {
+            guard let chat, let id = UUID(uuidString: value),
+                  let run = hub.launches.first(where: { $0.id == id }), run.matches(app.home, chat: chat)
+            else { return }
+            if event.id == "agents" {
+                guard app.activeDisplayAgentRuns(for: chat).contains(where: { $0.id == id }) else { return }
+            } else {
+                guard let entry, !entry.user, entry.agentReceipts?.contains(id) == true else { return }
+            }
+            if event.action == "agent" { inspectingAgent = run }
+            else if run.status == .running { hub.cancel(id: id) }
+            return
+        }
         let streaming = event.id == "live" && (voice || waiting)
         guard entry != nil || streaming else { return }
         switch event.action {
@@ -191,7 +252,7 @@ struct ReaderHistory: View {
         case "file", "image", "generated", "save", "reveal", "path":
             guard let root = app.transcriptFolder else { return }
             let scope = streaming ? entries.last?.scope : entry?.scope
-            let projects = scope == HomeAccess.full.rawValue ? WorkHistory.shared.chatProjects : []
+            let projects = scope == HomeAccess.full.rawValue ? [root] : []
             if event.action == "generated" {
                 let activity = streaming ? live?.activity : entry?.activity
                 if let path = activity?.steps.first(where: { $0.id == value })?.generatedImage,

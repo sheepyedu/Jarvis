@@ -15,6 +15,25 @@ concurrency:
 
 jobs:
   regression:
+    # sssn-tech's private Mac reports "Oddot / personal Mac" on the PR head
+    # after verifying the exact local commit. Never attach it to this public repo.
+    # The separate push check for edits to this file or ./check stays available
+    # unless the same contributor marks a duplicate branch push with [local ci].
+    # workflow_dispatch always runs the hosted matrix.
+    if: >-
+      ${{
+        !(github.event_name == 'pull_request' &&
+          github.repository_id == '1508310734' &&
+          github.event.pull_request.user.id == 95859645 &&
+          (github.event.pull_request.head.repo.id == 1508310734 ||
+           github.event.pull_request.head.repo.id == 1509804674)) &&
+        !(github.event_name == 'push' &&
+          (github.repository_id == '1508310734' || github.repository_id == '1509804674') &&
+          github.actor_id == '95859645' &&
+          github.ref_type == 'branch' &&
+          github.ref_name != github.event.repository.default_branch &&
+          contains(github.event.head_commit.message, '[local ci]'))
+      }}
     name: Jarvis / ${{ matrix.suite }}
     runs-on: macos-26
     timeout-minutes: 35

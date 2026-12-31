@@ -48,7 +48,7 @@ All endpoints return JSON (`Content-Type: application/json`):
 - `POST /v1/sandbox/clock` — body: `{"offsetSec": float}` OR `{"iso": "2026-12-27T22:00:00+08:00"}` OR `{"advanceSec": float}` OR `{"reset": true}` -> updates virtual clock, returns `{"clockIso": "...", "clockOffsetSec": ...}`.
 - `GET /v1/sandbox/notifications` -> `{"deliveryCount": 1, "delivered": [{"id": "...", "title": "...", "body": "...", "at": "...", "userInfo": {...}}], "lastCheck": "..."}`
 - `POST /v1/sandbox/notifications/click` — body: `{"id": "..."}` -> simulates user clicking delivered notification (triggers `DreamNotifications.shared.open(...)`), returns `{"ok": true}`.
-- `POST /v1/sandbox/navigate` — body: `{"section": "jarvis|work|connectors|memory", "mode": "chat|todos|review|dream", "showSettings": bool, "newChat": bool, "hudVisible": bool}` -> navigates real SwiftUI state on `@MainActor`, returns updated state.
+- `POST /v1/sandbox/navigate` — body: `{"section": "jarvis|connectors|memory", "mode": "chat|todos|review|dream", "showSettings": bool, "newChat": bool, "hudVisible": bool}` -> navigates real SwiftUI state on `@MainActor`, returns updated state.
 - `POST /v1/sandbox/chat/send` — body: `{"text": "...", "newChat": bool}` -> populates draft and submits via `app.send(...)` (or returns error if busy).
 - `POST /v1/sandbox/chat/cancel` with `{}` cancels the selected pending Home chat only. An idle, mismatched or voice-owned chat returns 409.
 - `POST /v1/sandbox/voice/event` — body: `{"action": "start|stop|bargeIn|toggleMute|injectFixture", "event": {...}}` -> drives `app.voice` cleanly for E2E voice testing.

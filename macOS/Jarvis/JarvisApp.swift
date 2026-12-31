@@ -7,8 +7,6 @@ import SwiftUI
         SandboxRuntime.requireIsolatedHome()
         #endif
         // A child spawned by Codex must not open a second window or start any sync work.
-        JarvisRuntimeCLI.runIfRequested()
-        WorkPeerMCP.runIfRequested()
         ConnectorRuntime.runIfRequested()
         AppUpdater.runIfRequested()
         DreamHarness.runIfRequested()
@@ -177,6 +175,7 @@ enum DeskInsets {
     static let side: CGFloat = 20
     static let header: CGFloat = 52
     static let chatHeader: CGFloat = 40
+    static let memoryTop: CGFloat = 18
     // Reserve the window controls before the toggle when the rail is hidden.
     static let trafficGap: CGFloat = 84
     static let bottom: CGFloat = 14
@@ -252,7 +251,10 @@ struct DeskSurface: View {
             let currentWidth = min(max(204, railWidth), railLimit(bounds.size.width))
             let panel = DeskSurfaceStyle.outline(expansion: expansion)
             let chat = app.section == .jarvis && app.mode == .chat && !app.firstRunning && app.hasConversationContent
-            let headerHeight = chat ? DeskInsets.chatHeader : DeskInsets.header
+            // The memory board owns search and title. Keep the shared bar for the
+            // collapsed sidebar toolbar and the back button of a pinned topic.
+            let memoryHeader = app.section == .memory && !app.firstRunning && app.focusedTopic == nil && !collapsed
+            let headerHeight = memoryHeader ? DeskInsets.memoryTop : (chat ? DeskInsets.chatHeader : DeskInsets.header)
             ZStack {
                 DeskBackground()
                 DeskSplitLayout(expansion: expansion, railWidth: currentWidth, headerHeight: headerHeight) {
@@ -282,8 +284,8 @@ struct DeskSurface: View {
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
                             // A recent visual board may stay warm only while the user
-                            // reads a chat. Never keep it through onboarding, Work,
-                            // or switching to another section. Shortcuts keep their own layout.
+                            // reads a chat. Never keep it through onboarding or switching
+                            // to another section. Shortcuts keep their own layout.
                             let retainBoard = hasBoard && app.section == .jarvis && !app.firstRunning
                                 && app.mode == .chat && app.chatID != nil
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
@@ -335,7 +337,7 @@ struct DeskSurface: View {
                             .opacity(expansion).allowsHitTesting(false)
                     }
                     RailToolbar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning)
-                    TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning)
+                    TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning && !memoryHeader)
                         .frame(height: headerHeight)
                         .deskMeasure(chat ? "对话顶栏" : "顶部栏", .region)
                 }
@@ -435,7 +437,7 @@ struct TopBar: View {
                     Label { Text(verbatim: folder.name) } icon: { FolderGlyph(name: folder.symbol) }
                         .deskFont(.headline).lineLimit(1)
                         .deskMeasure("文件夹标题", .label)
-                } else if app.section != .jarvis {
+                } else if app.section != .jarvis && app.section != .memory {
                     Text(app.section.title(app.english)).deskFont(.system(size: 18, weight: .semibold))
                         .deskMeasure("栏目标题", .label)
                 }

@@ -127,12 +127,12 @@ PAGES = {
         "在「日历」里，确认事件所在的账号已同步到 Mac。回到 Jarvis 重新读取范围，查看同名日历旁边的账号。|In Calendar, check that the account containing the event has synced to your Mac. Reload the choices in Jarvis and compare accounts beside duplicate calendar names.",
     ),
     "feishu": page(
-        "从「资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。以下聊天设置仅用于同步消息。|In Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. The chat setup below applies only to message sync.",
+        "从「记忆 → 资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。使用「飞书 CLI」时，登录并核对账号，点「完成配置」即可。只有同步聊天才需要点「选择同步会话」，勾选后点「保存并同步」。以下步骤适用于浏览器授权。|In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. For Feishu CLI, sign in, verify the account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.",
         [
             at("飞书开放平台网页上", "On the Feishu Open Platform", "用工作账号登录「开发者后台」，新建或打开「企业自建应用」。按下方「需要的权限」申请并发布版本。|sign in to the developer console with your work account and open or create an enterprise custom app. Request the permissions below and publish a version."),
             at("飞书应用的「安全设置 → 重定向 URL」", "In the app’s Security Settings → Redirect URLs", "添加 `http://127.0.0.1:56330/feishu/callback` 并保存。|add `http://127.0.0.1:56330/feishu/callback` and save."),
             at("飞书应用的「凭证与基础信息」页", "On the app’s Credentials & Basic Info page", "复制以 `cli_` 开头的 App ID 和 App Secret。|copy the App ID beginning with `cli_` and the App Secret."),
-            app("打开「连接器 → 飞书 → 设置连接」，默认在「浏览器授权（推荐）」页填入 App ID 与 App Secret。|open Connectors → Feishu → Set up. Under Browser OAuth (recommended), paste the App ID and App Secret."),
+            app("打开「连接器 → 飞书 → 设置连接」，选择「浏览器授权」，填入 App ID 与 App Secret。|open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret."),
             app("点「在浏览器授权飞书」，在弹出的飞书网页核对权限并同意授权。授权成功后凭据会加密存入本机钥匙串并自动续期。|click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically."),
             app("点「读取范围」。核对账号和组织后，搜索群名或联系人并勾选想整理的对话。遇到同名群，先核对会话标识。|click Load choices, verify your account and organization, search for groups or people and select conversations."),
             SCOPE,
@@ -142,8 +142,8 @@ PAGES = {
             at("飞书应用的「权限管理」页", "On the app’s Permissions page", "若只从「资料」导入，无需聊天权限或选择会话。请开通 `offline_access`、`docx:document:readonly`、`docs:permission.member:auth` 和 `docs:document:export`。文档另需 `search:docs:read`、`wiki:node:retrieve`。会议另需 `vc:meeting.search:read`、`vc:meeting.meetingevent:read`、`vc:note:read`、`vc:record:readonly` 和 `minutes:minutes.artifacts:read`。|for Materials, skip chat permissions and selection. Enable `offline_access`, `docx:document:readonly`, `docs:permission.member:auth` and `docs:document:export`. For documents add `search:docs:read` and `wiki:node:retrieve`. For meetings add `vc:meeting.search:read`, `vc:meeting.meetingevent:read`, `vc:note:read`, `vc:record:readonly` and `minutes:minutes.artifacts:read`."),
             at("飞书应用的「版本管理与发布」页", "On the Feishu version and release page", "创建版本，确认可用范围包含自己的账号，提交发布。若组织要求审批，等管理员批准后再授权。|create a version, include your account in its availability range and submit it for release."),
         ],
-        "只同步你勾选且当前账号可见的聊天。「浏览器授权」会通过 refresh_token 自动续期（若在飞书侧撤销授权，重新授权即可）；临时令牌和已有 CLI 仍保留为备选方式。|Syncs only the selected chats visible to your account. Browser OAuth renews automatically via refresh_token (reauthorize if revoked in Feishu); temporary tokens and existing CLI logins remain available as fallbacks.",
-        "在 Jarvis 里，若授权被拒或报令牌错误，请检查飞书后台是否已添加 `http://127.0.0.1:56330/feishu/callback` 并开通 `offline_access`。若会话缺失，请核对应用发布状态。|In Jarvis, if OAuth fails, confirm `http://127.0.0.1:56330/feishu/callback` and `offline_access` are configured in Feishu. Check release status for missing chats.",
+        "在「飞书 CLI」中选择配置并核对账号。首次使用时在浏览器配置应用并授权。导入只申请当前步骤需要的权限，不读取聊天。补充授权会更新全局配置，Jarvis 会一并请求已有权限。断开连接仅解除本机绑定，保留全局登录和已导入的资料。|In Feishu CLI, select a profile and verify the account. Complete any setup and authorization in your browser. Imports request access by step and do not read chats. Granting more access updates the global profile and requests its existing permissions again. Disconnecting keeps the global login and imported files.",
+        "若提示权限不足，请确认飞书应用已开通并发布对应权限，然后重新授权。只有使用「浏览器授权」时才需要配置回调地址和 offline_access。授权后回到资料预览，再确认导入。|If access is missing, enable and publish the required permissions in Feishu, then authorize again. Only Browser OAuth needs the redirect URL and offline_access setup. Review the preview and confirm the import after authorization.",
     ),
     "github": page(
         "把指定 GitHub 仓库的提交、议题、拉取请求和评审记录带进复盘。默认使用 Fine-grained 访问令牌即可直接连接。|Bring commits, issues, pull requests and reviews from chosen GitHub repositories into your reviews using a Fine-grained personal access token.",

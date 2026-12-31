@@ -69,9 +69,11 @@ struct TimelineEvent: Identifiable {
         if let stamp = history.seen[ref], stamp.source == MaterialDream.source {
             guard app.homeAccess == .full,
                   let file = try await app.materials.store.dreamFiles().first(where: { MaterialDream.reference($0) == ref }),
-                  file.changedAt == stamp.at,
+                  MaterialDream.approved(file, history: history),
                   let row = await MaterialDream.evidence(file, store: app.materials.store),
-                  DreamStamp.signature(row) == stamp.signature, app.homeAccess == .full
+                  DreamStamp.signature(row) == stamp.signature, app.homeAccess == .full,
+                  app.materials.store.current([file.record]),
+                  MaterialDream.approved(file, history: try DreamHistory.read(app.home))
             else { throw MemoryTools.Issue.unavailable }
             return row
         }
@@ -296,7 +298,7 @@ struct DreamTimeline: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
                 .padding(15).modifier(MemoryPanel(radius: 15)).contentShape(Rectangle())
-            }.buttonStyle(.plain).padding(.bottom, 12)
+            }.deskButtonCursors(.plain).padding(.bottom, 12)
         }.fixedSize(horizontal: false, vertical: true)
     }
 
@@ -376,7 +378,9 @@ struct TimelineEvidence: View {
                                 if item.mine == true { Text(app.t("· 我", "· Me")) }
                             }.foregroundStyle(.secondary)
                             if !item.title.isEmpty { Text(item.displayTitle(app.english)).fontWeight(.medium) }
-                            if !item.text.isEmpty { Text(item.displayDetail(app.english)).lineSpacing(4) }
+                            if item.source == MaterialDream.source {
+                                MaterialPages(row: item).id(item.ref)
+                            } else if !item.text.isEmpty { Text(item.displayDetail(app.english)).lineSpacing(4) }
                         } else if failed == ref {
                             Text(app.t("未找到原始记录，请检查来源是否仍已连接。", "Record unavailable. Check the source connection."))
                                 .foregroundStyle(.secondary)

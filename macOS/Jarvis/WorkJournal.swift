@@ -1,7 +1,7 @@
 import Foundation
 
 // Native Swift port of Orca's collab receiver merge, late child ownership and transcript groups.
-// See Resources/Orca-LICENSE.txt and Work.md. Never display hidden reasoning or raw tool payloads.
+// See Resources/Orca-LICENSE.txt. Never display hidden reasoning or raw tool payloads.
 struct WorkJournal: Codable, Equatable, Sendable {
     enum Phase: String, Codable, Sendable {
         case running, done, failed, stopped, unknown
@@ -403,6 +403,27 @@ struct WorkJournal: Codable, Equatable, Sendable {
                 }
             }
         }
+    }
+}
+
+extension WorkJournal {
+    // The primary task may contain the assembled Home prompt. It is neither
+    // a child message nor part of the conversation's execution transcript.
+    var homeActivity: WorkJournal? {
+        guard !children.isEmpty else { return nil }
+        var copy = WorkJournal(primary?.name ?? "Jarvis")
+        copy.identify(root)
+        copy.members[0].phase = primary?.phase ?? .unknown
+        copy.members[0].started = primary?.started ?? copy.members[0].started
+        copy.members[0].finished = primary?.finished
+        copy.members[0].model = primary?.model ?? ""
+        for step in activity?.steps ?? [] {
+            let title = step.kind == .tool ? step.text : step.kind.rawValue
+            copy.members[0].record(title, step.detail ?? step.text, step.state, id: step.id)
+        }
+        copy.tokens = tokens
+        copy.members += children
+        return copy
     }
 }
 

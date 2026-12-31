@@ -294,6 +294,9 @@ private struct MobileCheckFailure: Error { let reason: String }
         let restarted = MobileSyncCoordinator(root: root, backend: backend)
         let result = try await restarted.handle(["op": "todo.create", "op_id": create, "body": ["text": "One"]], device: device, sid: "second")
         try check(result.mobileBool("deduped") == true && result.mobileString("todo_id") == id && backend.desk.todos.count == 1, "receipt replay survives coordinator restart")
+        let workList = try await restarted.handle(["op": "work.list", "op_id": UUID().uuidString, "body": MobileJSON()],
+                                                  device: device, sid: "second")
+        try check((workList["work_sessions"] as? [MobileJSON])?.isEmpty == true, "work.list returns empty work_sessions for older phone clients")
         for op in ["work.launch", "work.stream", "work.stop", "work.steer", "work.answer_gate"] {
             do {
                 _ = try await restarted.handle(["op": op, "op_id": UUID().uuidString, "body": MobileJSON()],

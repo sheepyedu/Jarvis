@@ -28,7 +28,7 @@ struct TaskProjectLabel: View {
                     open(parent)
                 } label: {
                     Label(parent.title, deskIcon: "folder.fill").lineLimit(1).truncationMode(.middle)
-                }.buttonStyle(.plain).foregroundStyle(parent.topicInk).help(parent.title)
+                }.deskButtonCursors(.plain).foregroundStyle(parent.topicInk).help(parent.title)
             } else {
                 Label(app.t("独立任务", "Standalone"), deskIcon: "square.dashed").lineLimit(1).foregroundStyle(
                     .secondary)
@@ -87,7 +87,7 @@ struct ProjectChildren: View {
                 }
                 if !preview {
                     Button(action: add) { Label(app.t("新建子任务", "Add subtask"), deskIcon: "plus") }
-                        .buttonStyle(.borderless).accessibilityIdentifier("project.addTask")
+                        .buttonStyle(DeskActionStyle()).accessibilityIdentifier("project.addTask")
                 }
             }
             if all.isEmpty {
@@ -104,9 +104,9 @@ struct ProjectChildren: View {
                             Text(task.title).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer()
                             MemoryChip(title: task.topicStatus(app.english), color: task.topicInk)
-                            Image(deskIcon: "arrow.up.right").foregroundStyle(.tertiary).font(.caption)
+                            Image(deskIcon: "arrow.up.right").foregroundStyle(.tertiary).deskFont(.caption)
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(app.t("在任务中打开", "Open in Tasks")).accessibilityIdentifier(
+                    }.deskButtonCursors(.plain).help(app.t("在任务中打开", "Open in Tasks")).accessibilityIdentifier(
                         "project.task." + task.id.uuidString)
                 }
             }
@@ -116,7 +116,6 @@ struct ProjectChildren: View {
 
 struct TaskAreaBoards: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     let rows: [MemoryRecord]
     let library: [MemoryRecord]
     let actions: TopicActions
@@ -134,7 +133,7 @@ struct TaskAreaBoards: View {
             }
             ForEach(TopicArea.allCases, id: \.self) { area in
                 if let list = groups[area] {
-                    let color: Color = area == .life ? .pink : area == .work ? .indigo : .secondary
+                    let color: Color = area == .life ? MemoryPalette.person : area == .work ? MemoryPalette.project : .secondary
                     let scoped = TopicActions(
                         preview: actions.preview, open: actions.open,
                         add: { row in
@@ -150,31 +149,23 @@ struct TaskAreaBoards: View {
                         HStack(spacing: 8) {
                             Image(deskIcon: area.icon).foregroundStyle(color)
                             Text(area.label(app.english)).deskFont(.system(size: 16, weight: .semibold))
-                            Text("\(list.count)").deskFont(.callout).monospacedDigit().foregroundStyle(.secondary)
+                            Text("\(list.count)").deskFont(.memoryNumber(12)).foregroundStyle(MemoryPalette.muted)
                             Spacer()
                             if !actions.preview {
                                 Button {
                                     scoped.add(TopicActions.draft(.tasks))
                                 } label: {
-                                    Image(deskIcon: "plus.circle").font(.title3)
+                                    Image(deskIcon: "plus.circle").deskFont(.title3)
                                 }
                     .buttonStyle(DeskActionStyle(iconSize: 30)).foregroundStyle(color).accessibilityLabel(
                                     app.t("新增任务", "New task"))
                             }
-                        }.padding(.horizontal, 8)
+                        }.padding(.horizontal, 3)
                         TaskBoard(
                             sections: TaskSections(list, focused: filtered || searching), index: index,
                             actions: scoped, filtered: filtered, compact: compact, area: area,
                             highlighted: highlighted)
-                    }.padding(11)
-                        .background(
-                            color.opacity(area == .life ? (scheme == .dark ? 0.105 : 0.065) : 0.025),
-                            in: .rect(cornerRadius: 21)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 21).strokeBorder(
-                                color.opacity(area == .life ? 0.13 : 0.07)
-                            ).allowsHitTesting(false))
+                    }
                 }
             }
         }

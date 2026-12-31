@@ -24,6 +24,9 @@ struct RemoteSettingsView: View {
                     Label(app.t("添加服务器","Add server"),deskIcon:"plus")
                 }.buttonStyle(.deskPrimary)
             }
+            Text(app.t("SSH 服务器用于远程 Codex 同步与手机端中继部署。本机登录凭据与记忆仅留在 Mac 本地。",
+                       "SSH hosts are used for Remote Codex sync and Mobile Relay deployment. Local logins and memory stay on this Mac."))
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let issue = store.problem ?? (problem.isEmpty ? nil : problem) {
                 Text(issue).deskFont(.caption).foregroundStyle(.red).textSelection(.enabled)
             }
@@ -31,8 +34,8 @@ struct RemoteSettingsView: View {
                 LazyVStack(spacing:12) {
                     if store.profiles.isEmpty {
                         ContentUnavailableView(app.t("还未添加服务器","No remote servers"),deskIcon:"server.rack",
-                            description:Text(app.t("选择 SSH 配置或手动添加。连接不会传输本机登录凭据或记忆。",
-                                                   "Import an SSH host or add one manually. Local logins and memory stay on this Mac.")))
+                            description:Text(app.t("导入 ~/.ssh/config 或手动添加 SSH 主机，用于远程 Codex 同步与手机端中继部署。",
+                                                   "Import ~/.ssh/config or add an SSH host for Remote Codex sync and Mobile Relay deployment.")))
                             .frame(height:280)
                     }
                     ForEach(store.profiles) { host in
@@ -61,7 +64,7 @@ struct RemoteSettingsView: View {
                         importing = false
                     } label: {
                         HStack { Text(item.label); Spacer(); Text(item.endpoint).foregroundStyle(.secondary) }
-                    }.buttonStyle(.plain)
+                    }.deskButtonCursors(.plain)
                 }.deskNativeScrollBar()
                 Button(app.t("取消","Cancel")) { importing = false }.keyboardShortcut(.cancelAction)
             }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 478, height: 378)
@@ -91,8 +94,8 @@ struct RemoteProfileEditor: View {
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             SheetHeading(app.t("远程服务器", "Remote server"), "server.rack", tone: .indigo,
-                         detail: app.t("仅保存密钥文件路径。主机身份由 SSH 核验。",
-                                       "Only the key path is saved. SSH verifies the host."))
+                         detail: app.t("用于远程 Codex 同步与手机端中继部署。仅保存密钥文件路径，主机身份由 SSH 核验。",
+                                       "Used for Remote Codex sync and Mobile Relay deployment. Only the key path is saved; SSH verifies the host."))
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Form {
@@ -107,7 +110,6 @@ struct RemoteProfileEditor: View {
                             TextField("IdentityFile", text: $host.identityFile, prompt: Text("~/.ssh/id_ed25519"))
                             TextField("ProxyJump", text: $host.proxyJump)
                         }.disabled(pinned)
-                        TextField(app.t("工作目录", "Workspace"), text: $host.defaultWorkDir)
                         TextField("CODEX_HOME", text: $host.codexDataDir)
                     }.formStyle(.columns).textFieldStyle(.roundedBorder).sheetInset()
                     Toggle(isOn: $host.sshEnabled) {
@@ -136,7 +138,6 @@ struct RemoteProfileEditor: View {
                     var edited = host
                     if var current = RemoteHostStore.shared.profile(host.id), current.connectionKey == host.connectionKey {
                         current.label = host.label
-                        current.defaultWorkDir = host.defaultWorkDir
                         current.codexDataDir = host.codexDataDir
                         current.sshEnabled = host.sshEnabled
                         edited = current
@@ -239,15 +240,15 @@ private struct RemoteServerCard: View {
                     }
                 }
             }
-            HStack {
-                ForEach(WorkAgent.remoteCases) { provider in
-                    let status = host.detectedAgents[provider]
-                    Text(provider.title + (status?.installed == true ? " ✓" : " ○"))
-                        .padding(.horizontal,6).padding(.vertical,3).background(.quaternary,in:Capsule())
-                        .help([status?.version,status?.path,status?.login].compactMap{$0}.joined(separator:" · "))
+            HStack(spacing: 8) {
+                Label(host.resolvedCodexHome ?? host.codexDataDir, deskIcon: "folder")
+                    .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                if host.syncRemoteCodex {
+                    Text(app.t("远程 Codex", "Remote Codex"))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.quaternary, in: Capsule())
                 }
                 Spacer()
-                Label(app.t("本机记忆：始终关闭","Local memory always off"),deskIcon:"lock.shield")
             }.deskFont(.caption).foregroundStyle(.secondary)
             banner
             if !stopped && state.phase != .reconnecting {
@@ -265,6 +266,6 @@ private struct RemoteServerCard: View {
         .deskAlert(app.t("移除服务器？","Remove server?"),isPresented:$removing) {
             DeskAlertButton(app.t("取消","Cancel"),role:.cancel) {}
             DeskAlertButton(app.t("移除","Remove"),role:.destructive) { RemoteHostStore.shared.remove(host.id) }
-        } message:{ Text(app.t("将断开本机连接。远端进程可能仍在运行。","Disconnects this Mac. Remote processes may continue running.")) }
+        } message:{ Text(app.t("将断开本机 SSH 连接，不影响远端主机上的文件或已部署的中继服务。","Disconnects this Mac’s SSH session without changing files or deployed relays on the remote host.")) }
     }
 }

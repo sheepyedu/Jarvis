@@ -16,15 +16,15 @@ cp Jarvis/*.swift Tools/DSHChecks.swift "$dir/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$dir/src/JarvisApp.swift"
 zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
 [[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
-xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_WORK_TEST -D JARVIS_ZSTD -whole-module-optimization -Onone -num-threads 4 -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/src/"*.swift "$zstd" -o "$dir/check"
+xcrun swiftc -parse-as-library -D JARVIS_MEMORY_TEST -D JARVIS_ZSTD -whole-module-optimization -Onone -num-threads 4 -swift-version 5 -target "$(uname -m)-apple-macos26.0" "$dir/src/"*.swift "$zstd" -o "$dir/check"
 if [[ -n "${JARVIS_DSH_COPY:-}" ]]; then cp "$dir/check" "$JARVIS_DSH_COPY"; fi
 export DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 if [[ ${1:-all} == all ]]; then
-  set -- errors catalog invalid chat limited steer desktop timer goal cancel
+  set -- errors catalog invalid limited steer
 fi
 for sample in "$@"; do
   case "$sample" in
-    errors|catalog|invalid|chat|reject|limited|steer|desktop|timer|goal|cancel) ;;
+    errors|catalog|invalid|limited|steer) ;;
     *) echo "Unknown DSH case" >&2; exit 2 ;;
   esac
   run="$(mktemp -d "$dir/$sample.XXXXXXXX")"

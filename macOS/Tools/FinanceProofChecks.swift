@@ -74,7 +74,7 @@ enum FinanceProofChecks {
         }
         print("PASS Finance detached DPoP vectors (6), generated proofs (6), target and nonce validation")
 
-        #if DEBUG && JARVIS_FINANCE_WORK_TEST
+        #if DEBUG
         let trial = FinanceTrialKeys()
         let ref = UUID().uuidString
         trial.put(Data([1]), ref: ref)

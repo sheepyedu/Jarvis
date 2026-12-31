@@ -135,7 +135,7 @@ struct TranscriptText: NSViewRepresentable {
         let remote = env.chatRemoteContext
         let projects = env.chatProjectRoots
         let open = env.openURL
-        let mediaRoot = remote.map { WorkSession.remoteMarker($0.serverID, $0.workspacePath) } ?? root
+        let mediaRoot = remote.map { StableDigest.remoteMarker($0.serverID, $0.workspacePath) } ?? root
         let options = TextOptions(points: points, typeface: env.deskTypeface,
                                   font: env.font ?? .system(size: points), limit: env.lineLimit,
                                   alignment: env.multilineTextAlignment, supportsFiles: mediaRoot != nil)

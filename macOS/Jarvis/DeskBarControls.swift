@@ -101,7 +101,7 @@ struct DeskPageTabs<Value: Hashable>: View {
     }
 }
 
-private struct PageTabStyle: ButtonStyle {
+struct PageTabStyle: ButtonStyle {
     let selected: Bool
     @State private var hovered = false
     @Environment(\.isEnabled) private var enabled

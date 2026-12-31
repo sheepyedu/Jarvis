@@ -1,37 +1,5 @@
 import SwiftUI
 
-/// Only successful console responses reach this component. Process events,
-/// commands and user text remain verbatim.
-struct WorkConsoleReply: View {
-    let source: String
-    let english: Bool
-    @State private var original = false
-    @Environment(\.chatFontSize) private var chatSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 10) {
-                Label(english ? "Reply" : "答复", deskIcon: "text.bubble").deskFont(.callout.weight(.medium))
-                Spacer()
-                DeskPageTabs(english ? "Reply format" : "显示方式", selection: $original, [
-                    .init(false, english ? "Rendered" : "渲染"),
-                    .init(true, english ? "Source" : "原文")
-                ]).layoutPriority(1)
-                WorkCopy(text: source, title: english ? "Copy response" : "复制答复")
-            }
-            if original {
-                TranscriptProse(value: AttributedString(source), size: chatSize, fallback: 0)
-                    .font(.system(size: chatSize ?? 13, design: .monospaced))
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                WorkReply(source: source, english: english).equatable().id(source)
-            }
-        }
-        .padding(14)
-        .background(.primary.opacity(0.035), in: .rect(cornerRadius: 14))
-    }
-}
-
 struct TranscriptFormattingKey: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }

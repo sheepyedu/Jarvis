@@ -10,8 +10,6 @@ out="${1:-$PWD/.build/sheets}"
 mkdir -p "$area"/{src,home,tmp,project} "$out"
 cp Jarvis/*.swift Tools/SheetChecks.swift "$area/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$area/src/JarvisApp.swift"
-# Keep the machine label in screenshots synthetic too.
-sed -i '' 's/Host.current().localizedName ?? "Mac"/"Demo Mac"/g' "$area/src/WorkView.swift"
 xcrun swiftc -parse-as-library -swift-version 5 -D JARVIS_ASSISTANT_FIXTURE -D JARVIS_MEMORY_TEST \
     -whole-module-optimization -num-threads 4 -Onone -target "$(uname -m)-apple-macos26.0" \
     "$area/src/"*.swift -o "$area/check"

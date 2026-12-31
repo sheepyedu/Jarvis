@@ -6,6 +6,8 @@ struct PeopleView: View {
     var resetSearch: () -> Void = {}
     var standaloneSearch: Binding<String>?
     var managedVisibility = false
+    var privateOnly = false
+    @State private var project = TaskMembership.unchanged
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -96,8 +98,10 @@ struct PeopleView: View {
         preview ? MemoryPreview.records(app.english) : store.records
     }
     private var matchesByGroup: [PeopleGroup: [MemoryRecord]] {
+        let index = project == .unchanged ? nil : TopicIndex(records)
+        let refinement = TopicRefinement(project: project)
         let matches = records.filter {
-            $0.category == .people
+            $0.category == .people && (!privateOnly || $0.isPrivate) && refinement.includes($0, index: index)
                 && (query.isEmpty || $0.searchText(app.english).localizedCaseInsensitiveContains(query))
         }
         return Dictionary(grouping: matches, by: \.circle)
@@ -112,6 +116,39 @@ struct PeopleView: View {
             return $0.row.id.uuidString < $1.row.id.uuidString
         }.map(\.row)
     }
+    private var projectFilter: some View {
+        let projects = records.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes)
+        let label: String = {
+            switch project {
+            case .unchanged: return app.t("关联项目", "Project")
+            case .independent: return app.t("未关联项目", "No project")
+            case .project(let id): return projects.first { $0.id == id }?.title ?? app.t("关联项目", "Project")
+            }
+        }()
+        return DeskMenu(indicator: true) {
+            DeskMenuChoice(app.t("全部", "All"), selected: project == .unchanged) { project = .unchanged }
+            DeskMenuChoice(app.t("未关联项目", "No linked project"), selected: project == .independent) {
+                project = .independent
+            }
+            ForEach(projects) { row in
+                DeskMenuChoice(row.title, selected: project == .project(row.id)) { project = .project(row.id) }
+            }
+        } label: {
+            Label(label, deskIcon: "folder").lineLimit(1)
+        }
+        .frame(minWidth: 78, idealWidth: 105, maxWidth: 145)
+        .help(label)
+        .accessibilityIdentifier("people.byProject")
+        .onChange(of: projects.map(\.id)) { _, ids in
+            if case .project(let id) = project, !ids.contains(id) { project = .unchanged }
+        }
+        .onChange(of: project) { _, _ in
+            selected = nil
+            let groups = matchesByGroup
+            if groups[group] == nil, let first = PeopleGroup.allCases.first(where: { groups[$0] != nil }) { group = first }
+        }
+    }
+
     private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
         return HStack(spacing: 10) {
             DeskPageTabs(app.t("人物分组", "People group"), selection: $group, PeopleGroup.allCases.map { value in
@@ -131,6 +168,7 @@ struct PeopleView: View {
                 }
             }
             Spacer(minLength: 2)
+            projectFilter
             if let standaloneSearch {
                 MemorySearch(text: standaloneSearch, hint: app.t("搜索人物", "Search people"))
                     .frame(minWidth: 135, idealWidth: 210, maxWidth: 250)
@@ -177,11 +215,11 @@ struct PeopleView: View {
         } label: {
             HStack(spacing: 6) {
                 Text(app.t("示例", "Sample"))
-                Image(deskIcon: "xmark").font(.caption2.weight(.semibold))
+                Image(deskIcon: "xmark").deskFont(.caption2.weight(.semibold))
             }.deskFont(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).frame(height: 27)
 
-        }.buttonStyle(.plain)
+        }.deskButtonCursors(.plain)
             .help(app.t("关闭虚构示例，查看个人资料", "Exit sample and show your own data"))
             .accessibilityLabel(app.t("退出示例", "Exit sample"))
     }
@@ -189,7 +227,7 @@ struct PeopleView: View {
     private var empty: some View {
         VStack(spacing: 15) {
             Image(deskIcon: "person.2")
-                .font(.system(size: 27, weight: .regular))
+                .deskFont(.system(size: 27, weight: .regular))
                 .frame(width: 68, height: 68).background(.primary.opacity(0.055), in: Circle())
             Text(app.t("还没有" + group.name(false), "No " + group.name(true).lowercased() + " yet")).deskFont(
                 .title3.weight(.semibold))
@@ -216,11 +254,11 @@ struct PeopleView: View {
         let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
             toolbar(matches)
-            if people.isEmpty && !query.isEmpty {
+            if people.isEmpty && (!query.isEmpty || project != .unchanged) {
                 ContentUnavailableView {
                     Label(app.t("没有找到匹配的人物", "No matching people"), deskIcon: "magnifyingglass")
                 } description: {
-                    Text(app.t("请换个关键词，或清除搜索。", "Try a different name or clear the search."))
+                    Text(app.t("请更换关键词或关联项目筛选。", "Try a different name or project filter."))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if people.isEmpty {
@@ -366,17 +404,17 @@ struct PeopleView: View {
                             }
                             Spacer()
                             if person.isPrivate {
-                                Image(deskIcon: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                                Image(deskIcon: "lock.fill").deskFont(.caption).foregroundStyle(.secondary)
                             }
                             ActivityTag(activity: person.activity(counts, sample: preview))
-                            Text(person.formattedDate(app.english)).deskFont(.subheadline).foregroundStyle(.secondary)
+                            Text(person.formattedDate(app.english)).deskFont(.system(size: 12).monospacedDigit()).foregroundStyle(MemoryPalette.muted)
                             Image(deskIcon: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
                         }.padding(13).contentShape(Rectangle())
                             .background(
                                 chosen ? Color.primary.opacity(0.055) : .clear, in: RoundedRectangle(cornerRadius: 16)
                             )
-                            .modifier(MemoryPanel(radius: 16, selected: chosen, color: Color.secondary.opacity(0.4)))
-                    }.buttonStyle(.plain)
+                            .modifier(MemoryPanel(selected: chosen, color: MemoryPalette.person))
+                    }.deskButtonCursors(.plain)
                         .modifier(PersonActions(row: person, preview: preview))
                 }
             }.padding(3).padding(.leading, extraLeading)
@@ -463,7 +501,7 @@ private struct PeopleProfile: View {
                                     Spacer()
                                     Image(deskIcon: "chevron.right").imageScale(.small).foregroundStyle(.tertiary)
                                 }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                            }.deskButtonCursors(.plain)
                         }
                     }
                 }.padding(.horizontal, 2)
@@ -474,7 +512,7 @@ private struct PeopleProfile: View {
                 Text(app.t("查看详情", "View details")).frame(maxWidth: .infinity)
             }.buttonStyle(QuietPill()).controlSize(.large)
         }
-        .padding(18).modifier(MemoryPanel(radius: 24))
+        .padding(18).modifier(MemoryPanel(radius: 16))
     }
 }
 
@@ -499,19 +537,19 @@ struct PersonRemoval: ViewModifier {
     let row: MemoryRecord
     @Binding var confirm: Bool
     func body(content: Content) -> some View {
-        content.deskAlert(app.t("删除「\(row.title)」？", "Delete “\(row.title)”?"),isPresented:$confirm) {
+        content.deskAlert(app.t("将「\(row.title)」移入归档库？", "Archive “\(row.title)”?"),isPresented:$confirm) {
             DeskAlertButton(app.t("取消","Cancel"),role:.cancel) {}
-            DeskAlertButton(app.t("确认删除","Confirm deletion"),role:.destructive) {
-                guard store.removePerson(row) else {
+            DeskAlertButton(app.t("移入归档库","Archive"),role:.destructive) {
+                guard store.archive(row, app: app) else {
                     app.flash(app.t("人物已变更或无法保存，请核对后重试。","This person changed or could not be removed. Review and retry."))
                     return
                 }
                 hideSample = true
-                app.flash(app.t("已删除人物","Person deleted"))
+                app.flash(app.t("已移入归档库","Moved to Archive"))
             }
         } message: {
-            Text(app.t("将删除这张人物卡及其关联。其他记忆、原始聊天和通讯录联系人会保留。",
-                       "The profile and its links will be removed. Other memories, original chats and contacts will be kept."))
+            Text(app.t("人物卡与关联可在归档库中恢复。原始聊天和通讯录联系人会保留。",
+                       "Restore this profile and its links from Archive. Original chats and contacts are unchanged."))
         }
     }
 }
@@ -530,7 +568,7 @@ struct PersonActions: ViewModifier {
                 DeskMenuAction(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil") {
                     edit = true
                 }
-                DeskMenuAction(app.t("删除人物", "Delete person"), deskIcon: "trash", role: .destructive) {
+                DeskMenuAction(app.t("移入归档库", "Archive"), deskIcon: "archivebox", role: .destructive) {
                     confirmRemoval = true
                 }
             }.deskSheet(isPresented: $edit) { PersonNameEditor(row: row) }
@@ -550,9 +588,9 @@ private struct PersonEditActions: View {
                 Label(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil")
             }.buttonStyle(QuietPill(compact:true)).deskFont(.caption)
             Button(role: .destructive) { confirmRemoval = true } label: {
-                Image(deskIcon: "trash").foregroundStyle(.red)
-            }.deskBarControl().help(app.t("删除人物","Delete person"))
-                .accessibilityLabel(app.t("删除人物","Delete person"))
+                Image(deskIcon: "archivebox").foregroundStyle(.red)
+            }.deskBarControl().help(app.t("移入归档库", "Archive"))
+                .accessibilityLabel(app.t("移入归档库", "Archive"))
         }.deskSheet(isPresented: $edit) { PersonNameEditor(row: row) }
          .modifier(PersonRemoval(row:row,confirm:$confirmRemoval))
     }

@@ -95,4 +95,6 @@ def run():
 
 if __name__ == "__main__":
     run()
-    runpy.run_path(str(Path(__file__).with_name("check-voice-gate.py")), run_name="__main__")
+    gate = Path(__file__).with_name("check-voice-gate.py")
+    if gate.is_file():
+        runpy.run_path(str(gate), run_name="__main__")

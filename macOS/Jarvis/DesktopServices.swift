@@ -45,8 +45,9 @@ import Combine
         #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
         _ = ConnectorFilterManager.shared
         #if !JARVIS_SANDBOX
-        RemoteRuntimeClient.shared.restoreOnLaunch()
-        SharedDirectory.shared.resume()
+        if RemoteHostStore.shared.profiles.contains(where: \.sshEnabled) {
+            RemoteRuntimeClient.shared.restoreOnLaunch()
+        }
         DreamClock.shared.bind(app: app, memories: memories)
         JarvisWatchSync.shared.bind(app: app, memories: memories)
         MobileGateway.shared.bind(app: app, memories: memories)
@@ -55,8 +56,6 @@ import Combine
         #endif
         session.restore()
         jobs.append(Task {
-            #if !JARVIS_SANDBOX
-            #endif
             let hub = ConnectorHub.shared
             hub.refresh()
             // Check saved onboarding status without navigating or displaying any panels.
@@ -89,6 +88,10 @@ import Combine
     }
 
     private static func lockDesktop(_ app: JarvisStore) {
+        app.voice.cancel()
+        app.voice.agentCallbacks.cancelAll()
+        if app.pending != nil { app.cancel() }
+        app.agentHub.cancelAll()
         ChatPreviewWindows.shared.closeAll()
         // Keep shared files, but never resume an old Feishu authorization on the next sign-in.
         app.materials.pending = nil

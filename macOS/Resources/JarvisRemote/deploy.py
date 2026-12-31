@@ -21,7 +21,7 @@ from pathlib import Path
 
 VERSION = "1.02"
 DAEMON = "jarvis_remote_daemon.py"
-FILES = (DAEMON, "peer_mcp.py", "deploy.py", "codex_reader.py")
+FILES = (DAEMON, "deploy.py", "codex_reader.py")
 
 
 def bundle():

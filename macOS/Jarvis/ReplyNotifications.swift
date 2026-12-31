@@ -89,6 +89,7 @@ struct ReplyDestination: Codable, Hashable {
         save()
     }
     func latest(_ target: ReplyDestination) -> UUID? { latestUnread[target] }
+    func unread(home: UUID) -> Bool { latestUnread[.home(home)] != nil }
     func unread(home: UUID?, work: UUID?) -> Bool {
         if let home { return latestUnread[.home(home)] != nil }
         if let work { return unreadWork.contains(work) }
@@ -99,10 +100,9 @@ struct ReplyDestination: Codable, Hashable {
 struct ReplyDot: View {
     @ObservedObject private var inbox = ReplyInbox.shared
     @EnvironmentObject private var app: JarvisStore
-    var home: UUID? = nil
-    var work: UUID? = nil
+    let home: UUID
     var body: some View {
-        if inbox.unread(home: home, work: work) {
+        if inbox.unread(home: home) {
             Circle().fill(.blue).frame(width: 8, height: 8)
                 .accessibilityLabel(app.t("有未读回复", "Unread reply"))
         }

@@ -363,5 +363,46 @@ import WebKit
                 last.querySelector('.message-plain').textContent === '请解释这两段代码';
             """)
         }
+
+        var run = AgentLaunch(id: UUID(), parent: UUID(), chat: UUID(), profile: "fixture",
+                              question: UUID(), round: 1, request: nil, signature: "test",
+                              provider: WorkAgent.codex.rawValue, directory: URL(fileURLWithPath: "/tmp"),
+                              level: "read", text: "核对资料")
+        var agentRow = ReaderRow(id: "agents", text: "")
+        agentRow.live = false
+        agentRow.agents = [ReaderAgent(run, en: false, preview: "检查 <img>")]
+        b.session = "agents"
+        b.rows = [ReaderRow(id: "live", text: "正在处理"), agentRow]
+        model.page = b
+        try await waitFor("running agent has a separate, escaped progress card") {
+            try await js("""
+            const card = last?.querySelector('.ra-agents');
+            return card?.textContent.includes('检查 <img>') && !card.querySelector('img') &&
+                !!card.querySelector('[data-action=agent]') && !!card.querySelector('[data-action=stopAgent]');
+            """)
+        }
+        guard try await js("""
+        for (const action of ['agent', 'stopAgent']) {
+            const button = last.querySelector('[data-action='+action+']');
+            if (button.closest('article')?.dataset.id !== 'agents' ||
+                button.dataset.value !== '\(run.id.uuidString)') return false;
+            button.click();
+        }
+        return true;
+        """) else { throw Failure(issue: "agent actions must identify the run and its row") }
+        run.status = .succeeded
+        run.finished = Date()
+        agentRow.agents = [ReaderAgent(run, en: false)]
+        agentRow.summarizing = true
+        model.page.rows[1] = agentRow
+        try await waitFor("finished agent keeps details and drops its stop action during synthesis") {
+            try await js("""
+            return last?.textContent.includes('正在汇总结果') && !!last.querySelector('[data-action=agent]') &&
+                !last.querySelector('[data-action=stopAgent]') && !last.textContent.includes('检查 <img>');
+            """)
+        }
+        guard !model.events.contains(where: { $0.action == "agent" || $0.action == "stopAgent" }) else {
+            throw Failure(issue: "untrusted clicks must not trigger agent actions")
+        }
     }
 }

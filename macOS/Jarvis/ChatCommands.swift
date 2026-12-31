@@ -26,48 +26,14 @@ struct ChatCommand: Identifiable, Hashable {
             ][hint] ?? hint : hint
         return "/" + id + (hint.isEmpty ? "" : "  <\(suffix)>")
     }
-    // Orca distinguishes composer actions from terminal-only commands.
-    // Cross-checked with the installed Codex 0.179.0 picker and Claude's catalog.
-    static func terminalCommands(_ agent: WorkAgent) -> [Self] {
-        guard !agent.usesACP else { return [] }
-        var names = [("config", "配置客户端", "Open client settings")]
-        if agent == .codex {
-            names += [
-                ("keymap", "设置终端快捷键", "Remap shortcuts"),
-                ("vim", "切换 Vim 模式", "Toggle Vim mode"),
-                ("ide", "选择编辑器上下文", "Choose IDE context"),
-                ("experimental", "管理实验功能", "Manage experimental features"),
-                ("hooks", "查看生命周期钩子", "View lifecycle hooks"),
-                ("presets", "选择预设", "Choose a preset"),
-                ("theme", "选择高亮主题", "Select a color theme"),
-                ("title", "设置终端标题", "Set the terminal title"),
-                ("statusline", "配置底部状态栏", "Configure the status line"),
-                ("export", "导出终端会话", "Export a terminal conversation"),
-                ("import", "导入客户端设置", "Import settings"),
-                ("warnings", "查看警告", "Inspect warnings"),
-                ("worktree", "管理工作树", "Manage worktrees"),
-                ("voice", "语音选项", "Voice options"),
-                ("feedback", "打开反馈表单", "Open feedback"),
-                ("rename", "命名终端会话", "Name a terminal session"),
-                ("approve", "查看待审批项", "Review pending approvals"),
-                ("app", "查看客户端打开选项", "Review client hand-off"),
-                ("daemon", "后台服务选项", "Background service options"),
-                ("rc", "远程控制选项", "Remote control options"),
-                ("tui", "终端界面选项", "Terminal interface settings"),
-                ("cd", "切换终端目录", "Change terminal folder"),
-            ]
-        }
-        return names.map { ChatCommand($0.0, "交互终端 · " + $0.1, "Interactive CLI · " + $0.2, "terminal.fill") }
-    }
-
     /// AGY interprets a whitespace-delimited slash word anywhere in the input.
-    /// Escape copied context and attachments using the Orca ACP dialect convention.
+    /// Escape copied context and attachments using the ACP dialect convention.
     static func literalACP(_ text: String) -> String {
         text.replacingOccurrences(of: #"(^|[\s\u0085])/(?=[^\s\u0085/]+(?![^\s\u0085]))"#,
                                  with: "$1/\u{200b}", options: .regularExpression)
     }
 
-    static func palette(home: Bool, agent: WorkAgent) -> [Self] {
+    static func palette(home: Bool = true, agent: WorkAgent) -> [Self] {
         var rows: [Self] = [
             .init("side", "在独立分支中提问，保留当前对话", "Ask a question in a separate branch", "arrow.triangle.branch", "问题"),
             .init(
@@ -127,8 +93,11 @@ struct ChatCommand: Identifiable, Hashable {
         ]
         return rows
     }
+    static let retired: Set<String> = [
+        "work", "agents", "agent", "team", "subagents", "board", "bulletin", "orca", "terminal", "desktop", "raw", "diff",
+    ]
     static let aliases = [
-        "bulletin":"board", "team":"agents", "sessions": "resume", "status": "context", "agent": "agents", "subagents": "agents", "memories": "memory",
+        "sessions": "resume", "status": "context", "memories": "memory",
         "files": "attach", "provider": "model", "reasoning": "effort", "access": "permissions", "fast": "speed",
         "models": "model", "mcps": "mcp", "branch": "fork",
     ]
@@ -143,7 +112,7 @@ struct ChatCommand: Identifiable, Hashable {
             }
             var rows = [Self]()
             var used = Set(palette(home: true, agent: agent).map(\.id))
-            used.formUnion(["work", "agents", "board", "orca", "terminal", "desktop"])
+            used.formUnion(Self.retired)
             for root in [folder, WorkBridge.home].compactMap({ $0 }) {
                 for path in paths {
                     let url = agent == .dsh && root == WorkBridge.home
@@ -209,47 +178,24 @@ struct ChatCommand: Identifiable, Hashable {
         case "goal":
             return (english ? "Work toward the following goal and verify the result.\n" : "请围绕以下目标执行，并核对验收结果。\n")
                 + argument
-        case "init":
-            return english
-                ? "Read this workspace and draft project instructions for review, without overwriting files."
-                : "阅读当前工作区并起草项目说明供我审核，不覆盖任何文件。"
-        case "review":
-            return
-                (english
-                ? "Review the changes here. List issues and tests in priority order. Do not edit files.\n"
-                : "请审查工作区改动，按优先级说明问题与测试，不修改文件。\n") + argument
         default: return nil
         }
     }
 }
 
 enum ChatPanel: String, Identifiable {
-    case models, usage, mcp, skills, context, resume, permissions, help, diff
+    case models, usage, mcp, skills, context, resume, help
     var id: String { rawValue }
 }
 
-extension WorkSession {
+extension HomeComposer {
     var catalog: [ChatCommand] {
-        var used=Set<String>()
-        let current=providerFolder==folder && providerCatalogAgent==agent ? providerCatalog : []
-        let localSkills = remoteServerID == nil ? installedSkills : []
-        return (ChatCommand.palette(home:homeEditor,agent:agent)+current+localSkills)
-            .filter{used.insert($0.id.lowercased()).inserted}
+        var used = Set<String>()
+        let current = providerFolder == folder && providerCatalogAgent == agent ? providerCatalog : []
+        return (ChatCommand.palette(agent: agent) + current + installedSkills)
+            .filter { used.insert($0.id.lowercased()).inserted }
     }
     var skillCatalog: [ChatCommand] { catalog.filter(\.skill) }
-    func branch(into destination: WorkSession) {
-        destination.changeMemory(memoryScope)
-        destination.toolsEnabled = toolsEnabled
-        destination.lines = lines
-        destination.output = output
-        destination.journals = journals
-        if !lines.isEmpty {
-            destination.bindConfiguration(configuration ?? ConversationConfiguration(agent, options))
-        } else {
-            destination.options = options
-        }
-        destination.copyContext(from: self)
-    }
 }
 
 extension JarvisStore {

@@ -32,7 +32,6 @@ from urllib.parse import parse_qsl, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import peer_mcp
 
 try:
     import codex_reader
@@ -604,7 +603,7 @@ def agent_models(data):
         child.wait()
 
 
-def agent_command(name, peer, model=None, effort=None):
+def agent_command(name, model=None, effort=None):
     cmd = COMMANDS[name].copy()
     env = environment()
     if model is not None:
@@ -615,44 +614,13 @@ def agent_command(name, peer, model=None, effort=None):
         if name != "claude" or effort not in ("low", "medium", "high", "xhigh", "max"):
             raise ValueError("invalid_effort")
         cmd += ["--effort", effort]
-    if peer is not None:
-        if set(peer) != {"bridge_url", "token", "group_id", "jarvis_session_id"}:
-            raise ValueError("invalid_peer")
-        env.update(
-            zip(
-                peer_mcp.ENV_KEYS,
-                [
-                    peer[k]
-                    for k in ("bridge_url", "token", "group_id", "jarvis_session_id")
-                ],
-            )
-        )
-        peer_mcp.scope(env)
-        args = ["-I", "-B", str(HERE / "peer_mcp.py")]
-        if name == "codex":
-            for key, value in (
-                ("command", sys.executable),
-                ("args", args),
-                ("env_vars", list(peer_mcp.ENV_KEYS)),
-            ):
-                cmd += [
-                    "-c",
-                    "mcp_servers.jarvis_peer." + key + "=" + json.dumps(value),
-                ]
-        elif name == "claude":
-            spec = {"command": sys.executable, "args": args}
-            cmd += [
-                "--strict-mcp-config",
-                "--mcp-config",
-                json.dumps({"mcpServers": {"jarvis_peer": spec}}),
-            ]
     return cmd, env
 
 
 def launch_child(config):
     cwd = config["cwd"]
     if config["kind"] == "agent":
-        cmd, env = agent_command(config["agent"], config.get("peer"), config.get("model"), config.get("effort"))
+        cmd, env = agent_command(config["agent"], config.get("model"), config.get("effort"))
         proc = subprocess.Popen(
             cmd,
             cwd=cwd,
@@ -756,21 +724,7 @@ def run_owner(state, sid):
                                 "session/load",
                                 "session/resume",
                             ):
-                                servers = []
-                                if config.get("peer"):
-                                    servers.append(
-                                        {
-                                            "name": "jarvis_peer",
-                                            "command": sys.executable,
-                                            "args": [
-                                                "-I",
-                                                "-B",
-                                                str(HERE / "peer_mcp.py"),
-                                            ],
-                                            "env": [],
-                                        }
-                                    )
-                                packet.setdefault("params", {})["mcpServers"] = servers
+                                packet.setdefault("params", {})["mcpServers"] = []
                                 raw = json.dumps(packet).encode() + b"\n"
                         outgoing += raw
                 except OSError:
@@ -866,7 +820,7 @@ def get_session(db, kind, sid):
 
 def launch(db, state, kind, data):
     allowed = {"operation_id", "cwd"} | (
-        {"agent", "peer", "model", "effort"} if kind == "agent" else {"rows", "cols"}
+        {"agent", "model", "effort"} if kind == "agent" else {"rows", "cols"}
     )
     if set(data) - allowed:
         raise ValueError("unknown_launch_field")
@@ -885,7 +839,7 @@ def launch(db, state, kind, data):
         config = dict(data, kind=kind, cwd=str(directory(data.get("cwd", "~"))))
         if kind == "agent":
             config.setdefault("agent", "codex")
-            agent_command(config["agent"], config.get("peer"), config.get("model"), config.get("effort"))
+            agent_command(config["agent"], config.get("model"), config.get("effort"))
         else:
             size(config)
         sid = uuid.uuid4().hex
@@ -1454,7 +1408,6 @@ def main():
                 "agent",
                 "pty",
                 "codex",
-                "peer",
                 "fs",
                 "sse",
                 "fs.chunk",

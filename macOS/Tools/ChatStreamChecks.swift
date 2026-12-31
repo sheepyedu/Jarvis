@@ -27,7 +27,7 @@ import SwiftUI
     static func wait(_ ms: Int = 140) async throws { try await Task.sleep(for: .milliseconds(ms)) }
     static func agyLaunchChecks() throws {
         let rpc = WorkRPC(agent: .antigravity, options: .standard(.antigravity), prompt: "public fixture")
-        rpc.remoteOpen(replay: true, continuation: "parent")
+        rpc.accept(["id": 2, "result": ["sessionId": "parent"]])
         func update(_ event: WorkBridge.Dict) {
             rpc.accept(["method": "session/update", "params": ["sessionId": "parent", "update": event]])
         }

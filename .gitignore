@@ -51,3 +51,11 @@ auth.json
 ios/Tools/NavigationUITests/results/
 watchOS/Signing.xcconfig
 watchOS/Signing.local.xcconfig
+
+# Local discussion material stays outside the public release.
+/bulletin_board.md
+/.bulletin_posts/
+
+# Private benchmark inputs, credentials, publications and judge responses.
+/.race_ref/
+/.race_audits/
