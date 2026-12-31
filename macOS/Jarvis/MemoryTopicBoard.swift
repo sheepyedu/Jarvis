@@ -205,7 +205,6 @@ struct TopicFlags: View {
 /// This action only prepares a Home draft. The user still chooses what to ask and when to send it.
 struct TopicChatButton: View {
     @EnvironmentObject private var app: JarvisStore
-    @State private var hovered = false
     let row: MemoryRecord
     let preview: Bool
 
@@ -218,14 +217,7 @@ struct TopicChatButton: View {
             app.openTopicChat(row)
         } label: {
             Image(deskIcon: "paperplane.fill")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(hovered ? Color.white : app.accent)
-                .frame(width: 25, height: 25)
-                .background(app.accent.opacity(hovered ? 1 : 0.11), in: Circle())
-                .frame(width: 28, height: 28).contentShape(Rectangle())
-        }
-        .deskButtonCursors(.plain).disabled(preview)
-        .onHover { hovered = $0 && !preview }
+        }.deskBarControl().disabled(preview)
         .help(preview ? app.t("示例资料不能发送", "Sample data cannot be sent") : label)
         .accessibilityLabel(label + " · " + row.title)
         .accessibilityIdentifier("topic.chat." + row.id.uuidString)
@@ -570,8 +562,8 @@ struct TaskBoard: View {
                     draft.taskDomain = area.stored
                     actions.add(draft)
                 } label: {
-                    Image(deskIcon: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
-                }.deskButtonCursors(.plain).help(app.t("添加任务", "Add task"))
+                    Image(deskIcon: "plus").frame(width: 22, height: 22)
+                }.buttonStyle(DeskActionStyle(subdued: true)).help(app.t("添加任务", "Add task"))
             } else if lane == 2 && expanded && sections.extra > 0 {
                 Button {
                     expanded = false

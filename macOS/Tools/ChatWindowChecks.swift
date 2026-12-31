@@ -181,6 +181,16 @@ import SwiftUI
         try check(
             test.draft == "draft-A" && test.chatInput.files == [file] && test.chatInput.agent == .antigravity,
             "restore drafts")
+        test.quoteCode("print(42)", language: "python")
+        let quotedDraft = test.draft
+        test.openChat()
+        try check(test.composer.isEmpty, "quotes stay with the selected chat")
+        test.openChat(previous)
+        try check(test.draft == quotedDraft && test.composer.text == "draft-A" &&
+                  test.composer.references.first?.language == "python" && test.chatInput.files == [file],
+                  "restore quoted code separately from the native input")
+        test.composer.references.removeAll()
+        try check(test.draft == "draft-A", "remove a quote without editing the text")
         let board = NSPasteboard.general
         let saved = (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
             let clone = NSPasteboardItem()

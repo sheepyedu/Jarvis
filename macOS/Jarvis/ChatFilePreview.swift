@@ -49,6 +49,7 @@ struct ChatFilePreview: View {
     let en: Bool
     var remote: ChatRemoteContext? = nil
     var materialName: String?
+    var openWith: (() -> Void)?
     var dismiss: () -> Void = {}
     @State private var remoteImage:Data?
     @State private var remoteMarkdown:ChatRemoteContext?
@@ -65,10 +66,24 @@ struct ChatFilePreview: View {
     var body: some View {
         VStack(spacing:10) {
             HStack {
-                Label(materialName ?? (file.path as NSString).lastPathComponent,deskIcon:file.icon).lineLimit(1)
+                Label {
+                    Text(verbatim: materialName ?? (file.path as NSString).lastPathComponent)
+                        .lineLimit(1).truncationMode(.middle)
+                } icon: {
+                    if openWith != nil {
+                        let style = MaterialFileType(extension: file.ext).styles
+                        Image(deskIcon: style.icon).foregroundStyle(style.color)
+                    } else {
+                        Image(deskIcon: file.icon)
+                    }
+                }
                 Spacer()
+                if let openWith {
+                    Button(en ? "Open With…" : "打开方式…", action: openWith)
+                        .fixedSize().accessibilityIdentifier("composer.attachment.openWith")
+                }
                 if materialName == nil { FileActions(file:file,root:root,en:en,toolbar:true,remote:remote) }
-                Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(en ? "Close" : "关闭") { dismiss() }
             }
             Group {
                 if let officeURL { ChatOfficePreview(url:officeURL) }
@@ -100,7 +115,9 @@ struct ChatFilePreview: View {
             }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
             if html != nil && !file.plain { Text(WorkPreview.note(en)).deskFont(.caption).foregroundStyle(.secondary) }
         }
-        .padding(16).frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
+        .padding([.horizontal, .bottom], materialName == nil ? 16 : DeskSurfaceStyle.contentInset)
+        .padding(.top, DeskSurfaceStyle.closeInset)
+        .frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
         .task(id: documentPage) {
             if usesText {
                 let index = documentPage
@@ -345,6 +362,7 @@ private struct ChatOfficePreview: NSViewRepresentable {
         window.delegate=self
         let preview = ChatFilePreview(file: file, root: root, en: en, remote: remote,
                                       dismiss: { [weak window] in window?.close() })
+            .deskPanelCloseLayer()
             .deskPanelHost()
             .deskTypography()
         let host = NSHostingView(rootView: preview)
@@ -376,7 +394,7 @@ struct FileActions:View {
     var body:some View {
         ViewThatFits(in:.horizontal) {
             if toolbar {actions.labelStyle(.titleAndIcon)}
-            actions.labelStyle(.iconOnly)
+            actions.labelStyle(.iconOnly).deskBarControl()
         }
         .deskFont(toolbar ? .body : .callout)
         .deskAlert(en ? "Could not access the file. Check its location and permissions." : "无法操作文件，请检查文件位置和读写权限。",isPresented:$error) {

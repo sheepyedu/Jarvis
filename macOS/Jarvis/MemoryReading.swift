@@ -175,8 +175,7 @@ struct LifeJournal: View {
                         month = months[target]
                     } label: {
                         Image(deskIcon: step < 0 ? "chevron.left" : "chevron.right")
-                            .frame(width: 19, height: 21).contentShape(Rectangle())
-                    }.deskButtonCursors(.plain).disabled(!months.indices.contains(target))
+        }.deskBarControl(side: 22).disabled(!months.indices.contains(target))
                         .help(
                             step < 0
                                 ? app.t("上一个有记录的月份", "Previous month with entries")

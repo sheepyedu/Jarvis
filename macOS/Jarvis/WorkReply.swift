@@ -13,10 +13,10 @@ struct WorkConsoleReply: View {
             HStack(spacing: 10) {
                 Label(english ? "Reply" : "答复", deskIcon: "text.bubble").deskFont(.callout.weight(.medium))
                 Spacer()
-                Picker(english ? "Reply format" : "显示方式", selection: $original) {
-                    Text(english ? "Rendered" : "渲染").tag(false)
-                    Text(english ? "Source" : "原文").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: english ? 156 : 116)
+                DeskPageTabs(english ? "Reply format" : "显示方式", selection: $original, [
+                    .init(false, english ? "Rendered" : "渲染"),
+                    .init(true, english ? "Source" : "原文")
+                ]).layoutPriority(1)
                 WorkCopy(text: source, title: english ? "Copy response" : "复制答复")
             }
             if original {

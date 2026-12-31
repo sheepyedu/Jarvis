@@ -287,7 +287,7 @@ struct MobileSettingsView: View {
                     Button(app.t("保存连接", "Save connection")) {
                         save { try store.configure(relayURL: address, accessToken: token) }
                         rotate()
-                    }.buttonStyle(.borderedProminent).disabled(deploying)
+                    }.buttonStyle(.deskPrimary).disabled(deploying)
                 }
                 if !availableHosts.isEmpty {
                     Divider()

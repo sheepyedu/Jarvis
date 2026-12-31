@@ -200,10 +200,10 @@ struct DreamTimeline: View {
         let all = app.t("全部来源", "All sources")
         let title = selected.map { TimelineEvent.source($0, app.english) } ?? all
         return HStack(spacing: 11) {
-            Picker(app.t("时间线", "Timeline"), selection: $raw) {
-                Text(app.t("整理事件", "Highlights")).tag(false)
-                Text(app.t("原始记录", "Source records")).tag(true)
-            }.deskPageTabs().labelsHidden().frame(width: app.english ? 216 : 166)
+            DeskPageTabs(app.t("时间线", "Timeline"), selection: $raw, [
+                .init(false, app.t("整理事件", "Highlights")),
+                .init(true, app.t("原始记录", "Source records"))
+            ]).layoutPriority(1)
             Text(String(count)).monospacedDigit().foregroundStyle(.secondary)
             Spacer(minLength: 0)
             MemorySearch(text: $query, hint: app.t("搜索当天内容", "Search this day"))
@@ -218,13 +218,8 @@ struct DreamTimeline: View {
             }.frame(maxWidth: 132).disabled(sources.isEmpty)
                 .accessibilityLabel(app.t("来源", "Source")).accessibilityValue(title)
             if raw {
-                Button {
-                    reload += 1
-                } label: {
-                    Image(deskIcon: "arrow.clockwise")
-                }
-                .buttonStyle(.plain).help(app.t("重新读取当天记录", "Reload this day"))
-                .disabled(app.homeAccess != .full)
+                ToolGlyph("arrow.clockwise", app.t("重新读取当天记录", "Reload this day")) { reload += 1 }
+                    .disabled(app.homeAccess != .full)
             }
         }
     }
@@ -348,12 +343,7 @@ struct TimelineEvidence: View {
             HStack {
                 Text(app.t("事件与来源", "Event and sources")).deskFont(.title3.weight(.semibold))
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(deskIcon: "xmark")
-                }
-                .buttonStyle(.glass).keyboardShortcut(.cancelAction).accessibilityLabel(app.t("关闭", "Close"))
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -370,19 +360,11 @@ struct TimelineEvidence: View {
                                 .deskFont(.headline)
                             Spacer()
                             if event.refs.count > 1 {
-                                Button {
-                                    page -= 1
-                                } label: {
-                                    Image(deskIcon: "chevron.left")
-                                }
-                                .disabled(page == 0).accessibilityLabel(app.t("上一条", "Previous"))
+                                ToolGlyph("chevron.left", app.t("上一条", "Previous")) { page -= 1 }
+                                    .disabled(page == 0)
                                 Text("\(page + 1) / \(event.refs.count)").monospacedDigit()
-                                Button {
-                                    page += 1
-                                } label: {
-                                    Image(deskIcon: "chevron.right")
-                                }
-                                .disabled(page + 1 == event.refs.count).accessibilityLabel(app.t("下一条", "Next"))
+                                ToolGlyph("chevron.right", app.t("下一条", "Next")) { page += 1 }
+                                    .disabled(page + 1 == event.refs.count)
                             }
                         }
                         if app.homeAccess != .full {
@@ -406,7 +388,7 @@ struct TimelineEvidence: View {
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
             }
         }
-        .padding(22).sheetBounds(width: 540, height: 430).sheetTint(.indigo)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 540, height: 430)
         .task(id: ref) {
             guard let ref, app.homeAccess == .full, event.raw == nil, cached[ref] == nil else { return }
             failed = nil

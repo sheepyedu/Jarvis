@@ -129,7 +129,7 @@ struct AutoArchiveSheet: View {
             HStack {
                 SheetHeading(app.t("自动归档", "Auto-archive") + "  \(rows.count)", "checkmark.seal", tone: .indigo)
                 Spacer()
-                Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             Text(app.t("Jarvis 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
                        "Review work Jarvis thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
@@ -144,17 +144,17 @@ struct AutoArchiveSheet: View {
                     LazyVStack(spacing: 10) {
                         ForEach(rows) { entry in suggestion(entry) }
                     }.padding(.trailing, 3)
-                }.deskScrollGutters(24)
+                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             }
             if let issue { Text(issue).deskFont(.callout).foregroundStyle(.orange) }
             HStack {
                 Text(app.t("同一件事只计一次", "Linked items count once")).deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(app.t("全部确认完成", "Confirm all") + "  \(rows.count)") { resolve(rows, completed: true) }
-                    .buttonStyle(.borderedProminent).disabled(rows.isEmpty)
+                    .buttonStyle(.deskPrimary).disabled(rows.isEmpty)
                     .accessibilityIdentifier("archive.acceptAll")
             }
-        }.padding(24).sheetBounds(width: 590, height: 520).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 520)
     }
     private func suggestion(_ entry: ArchiveSuggestion) -> some View {
         let candidate = entry.proposal

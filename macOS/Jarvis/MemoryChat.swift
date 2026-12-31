@@ -236,6 +236,7 @@ private struct MemoryChatPanel: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var session: MemoryChatSession
     let enlarged: Bool
+    private var horizontalInset: CGFloat { enlarged ? DeskSurfaceStyle.contentInset : 15 }
     @State private var large = false
     @State private var clear = false
     @State private var remembered: MemoryRecord?
@@ -252,7 +253,6 @@ private struct MemoryChatPanel: View {
     }
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         VStack(alignment: .leading, spacing: 11) {
             header.tourTarget(.memoryChat, when:!enlarged)
             if enlarged || session.expanded && (!rows.isEmpty || session.busy) {
@@ -264,18 +264,21 @@ private struct MemoryChatPanel: View {
             if access != .selected { composer.id(access).tourTarget(.memoryEdit, when:!enlarged) }
         }
         .onAppear {if !enlarged {session.refreshSuggestion()}}
-        .padding(.horizontal, enlarged ? 22 : 15).padding(.vertical, enlarged ? 20 : 13)
-        .background(
-            LinearGradient(
-                colors: [app.accent.opacity(0.07), .purple.opacity(0.035)], startPoint: .topLeading,
-                endPoint: .bottomTrailing),
-            in: shape
-        )
-        .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
-        .overlay(shape.stroke(app.accent.opacity(0.12)))
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, enlarged ? DeskSurfaceStyle.contentInset : 13)
+        .background {
+            if !enlarged {
+                let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+                shape.fill(LinearGradient(
+                    colors: [app.accent.opacity(0.07), .purple.opacity(0.035)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
+                    .overlay(shape.stroke(app.accent.opacity(0.12)))
+            }
+        }
         .deskSheet(isPresented: $large) {
             MemoryChatPanel(session: session, enlarged: true).frame(
-                minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565).sheetTint(app.accent)
+                minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565)
         }
         .deskAlert(t("清空本模式的记忆对话？", "Clear this memory chat?"), isPresented: $clear) {
             DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
@@ -343,7 +346,7 @@ private struct MemoryChatPanel: View {
                 optionsMenu
             }
             if enlarged {
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
         }.foregroundStyle(.secondary)
     }
@@ -397,16 +400,17 @@ private struct MemoryChatPanel: View {
                     session.cancel()
                 } label: {
                     Image(deskIcon: "stop.fill").frame(width: 30, height: 30)
-                }.buttonStyle(DeskActionStyle()).background(.quaternary, in: Circle()).deskTooltip(t("停止", "Stop"))
+                        .background(.quaternary, in: DeskActionStyle.iconShape)
+                }.buttonStyle(DeskActionStyle()).deskTooltip(t("停止", "Stop"))
             } else {
                 if !draft.wrappedValue.isEmpty {
                     Button {
                         draft.wrappedValue = ""
                         focus = true
-                    } label: {
-                        Image(deskIcon: "xmark.circle.fill").foregroundStyle(.tertiary).frame(height: 30)
-                    }
-                    .buttonStyle(DeskActionStyle()).deskTooltip(t("清空输入", "Clear input"))
+                    } label: { Image(deskIcon: "xmark") }
+                    .deskBarControl()
+                    .accessibilityLabel(t("清空输入", "Clear input"))
+                    .deskTooltip(t("清空输入", "Clear input"))
                 }
                 Button {
                     remembered = .remember(instruction)
@@ -427,7 +431,7 @@ private struct MemoryChatPanel: View {
                 } label: {
                     Image(deskIcon: "arrow.up").font(.system(size: 15, weight: .bold))
                         .frame(width: 30, height: 30).foregroundStyle(.white).background(
-                            app.accent.gradient, in: Circle())
+                            app.accent.gradient, in: DeskActionStyle.iconShape)
                 }.buttonStyle(DeskActionStyle()).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
@@ -513,7 +517,7 @@ private struct MemoryChatPanel: View {
                 }.modifier(ChatTypography()).padding(.trailing, 8).padding(.vertical, 4)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .deskScrollGutters(enlarged ? 22 : 15)
+            .deskScrollGutters(horizontalInset)
             .modifier(
                 WorkScrollFollow(
                     proxy: proxy, target: "memory-tail",

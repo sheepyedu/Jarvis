@@ -201,7 +201,7 @@ struct WeeklyHistory: View {
                 Text(app.t("周报历史", "Weekly reports")).deskFont(.title2.bold())
                 Spacer()
                 Text(app.t("每周日 22:00 自动生成", "Sundays at 22:00")).foregroundStyle(.secondary)
-                Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             Divider()
             if weeks.isEmpty {
@@ -241,7 +241,7 @@ struct WeeklyHistory: View {
                     }
                 }
             }
-        }.padding(22).frame(width: 820, height: 540).sheetTint(.indigo).onAppear { reload() }
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 820, height: 540).onAppear { reload() }
             .onChange(of: book.pages.keys.filter { $0.kind == .weekly }.count) { _, _ in reload() }
     }
 }

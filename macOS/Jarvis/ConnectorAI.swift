@@ -192,7 +192,7 @@ struct ConnectorAIView: View {
             HStack {
                 SheetHeading(t("智能体接入","Agent setup"), "sparkles", tone: .indigo)
                 Spacer()
-                Button(t("完成","Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
             DeskScrollView {
             VStack(alignment:.leading,spacing:14) {
@@ -266,11 +266,11 @@ struct ConnectorAIView: View {
                         key = ""
                         dismiss()
                     } catch { status = t("钥匙串写入失败", "Keychain write failed") }
-                }.buttonStyle(.borderedProminent).disabled(!tested || !approved)
+                }.buttonStyle(.deskPrimary).disabled(!tested || !approved)
             }
             }.padding(.trailing,8)
-            }.deskScrollGutters(24)
-        }.padding(24).sheetBounds(width: 590, height: 598).sheetTint(.indigo).disabled(busy).interactiveDismissDisabled(busy)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 598).disabled(busy).interactiveDismissDisabled(busy)
             .onChange(of: [url, model, key]) { _, _ in
                 tested = false
                 approved = false

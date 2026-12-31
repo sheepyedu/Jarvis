@@ -39,9 +39,9 @@ private struct TodoWorkspace: View {
             HStack(spacing: 8) {
                 filters
                 Button { help.toggle() } label: {
-                    Image(deskIcon:"questionmark.circle").foregroundStyle(.secondary)
+                    Image(deskIcon:"questionmark.circle")
                         .deskMeasure("待办说明图标", .glyph)
-                }.deskButtonCursors(.plain).accessibilityLabel(app.t("待办说明","About to-dos"))
+                }.deskBarControl(selected: help).accessibilityLabel(app.t("待办说明","About to-dos"))
                  .deskPopover(isPresented:$help) { TodoGuideHelp() }
             }.briefingColumn()
             if filter==3 { ScheduleRows(planner:planner) } else if items.isEmpty {
@@ -114,12 +114,12 @@ private struct TodoWorkspace: View {
 
     private var filters: some View {
         HStack {
-            Picker(app.t("筛选", "Filter"), selection: $filter) {
-                Text(app.t("未完成", "Open") + "  \(active.count)").tag(0)
-                Text(app.t("今天与逾期", "Today & overdue") + "  \(today.count)").tag(1)
-                Text(app.t("已完成", "Done") + "  \(finished.count)").tag(2)
-                Text(app.t("定时任务","Scheduled")+"  \(planner.jobs.filter { $0.work == nil }.count)").tag(3)
-            }.labelsHidden().deskPageTabs().controlSize(.large).tourTarget(.scheduled).fixedSize(horizontal:true,vertical:false)
+            DeskPageTabs(app.t("筛选", "Filter"), selection: $filter, [
+                .init(0, app.t("未完成", "Open") + "  \(active.count)"),
+                .init(1, app.t("今天与逾期", "Today & overdue") + "  \(today.count)"),
+                .init(2, app.t("已完成", "Done") + "  \(finished.count)"),
+                .init(3, app.t("定时任务", "Scheduled") + "  \(planner.jobs.filter { $0.work == nil }.count)")
+            ]).tourTarget(.scheduled).layoutPriority(1)
                 .deskMeasure("待办分页", .control)
             Spacer()
             if filter != 3 && !items.isEmpty {
@@ -205,13 +205,12 @@ private struct TodoWorkspace: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.deskButtonCursors(.plain)
             Button { app.sendToJarvis(item) } label: {
-                Image(deskIcon:"paperplane.fill").font(.system(size:14)).foregroundStyle(.blue)
-                    .frame(width:29,height:29).background(.blue.opacity(0.10),in:Circle())
-            }.deskButtonCursors(.plain).disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
+                Image(deskIcon: "paperplane.fill")
+            }.deskBarControl().disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
                 .accessibilityLabel(app.t("发送给 Jarvis","Send to Jarvis"))
                 .help(app.t("把这条待办附加到 Jarvis 输入框，编辑后再发送。","Attach this to-do to your Jarvis draft. Send when ready."))
-            DeskMenu {
+            DeskMenu(bar: true) {
                 DeskMenuAction(app.t("编辑", "Edit")) { app.editTodo = item }
                 DeskMenuAction(app.t("在任务中查看", "Open in Tasks")) {
                     app.syncTasks()
@@ -221,7 +220,7 @@ private struct TodoWorkspace: View {
                 }
                 if item.privateTaskID == nil { DeskMenuAction(app.t("删除", "Delete"), role: .destructive) { deleting = item } }
             } label: {
-                Image(deskIcon: "ellipsis").font(.title3)
+                Image(deskIcon: "ellipsis")
             }.fixedSize().deskTooltip(app.t("待办操作", "To-do actions"))
         }.padding(.horizontal, 17).padding(.vertical, 13)
     }
@@ -317,10 +316,10 @@ struct TodoEditor: View {
                     #if JARVIS_TODO_WINDOW_TEST
                     .windowTarget("save")
                     #endif
-                    .keyboardShortcut(.defaultAction).deskButtonCursors(.borderedProminent).disabled(!valid)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.deskPrimary).disabled(!valid)
             }.sheetControls()
         }
-        .padding(22).sheetBounds(width: 488, height: 424).sheetTint(tint)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 488, height: 424)
         .onAppear { writing = true }
     }
 }

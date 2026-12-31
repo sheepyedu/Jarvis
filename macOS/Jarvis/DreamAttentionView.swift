@@ -160,7 +160,7 @@ struct DreamAttentionDetail: View {
                         Text(note.text).textSelection(.enabled)
                     }
                 }.padding(.trailing, 7)
-            }.deskScrollGutters(22)
-        }.padding(22).sheetBounds(width: 510, height: 460).sheetTint(.indigo)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 510, height: 460)
     }
 }

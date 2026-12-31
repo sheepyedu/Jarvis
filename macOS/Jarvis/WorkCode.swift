@@ -97,9 +97,9 @@ struct WorkCopy: View {
             copied = board.setString(text, forType: .string)
         } label: {
             Image(deskIcon: copied ? "checkmark" : "doc.on.doc")
-                .frame(width: 22, height: 21).contentShape(Rectangle())
+                .frame(width: 22, height: 21)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DeskActionStyle())
         .foregroundStyle(copied ? Color.green : Color.secondary)
         .help(title)
         .accessibilityLabel(title)
@@ -190,17 +190,17 @@ struct WorkCodePanel: View {
             Button { wrapped.toggle() } label: {
                 Image(deskIcon:"return").frame(width:20,height:20)
                     .foregroundStyle(wrapped ? Color.accentColor : Color.secondary)
-            }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+            }.buttonStyle(DeskActionStyle()).help(label).accessibilityLabel(label)
             DeskMenu {
                 if let quote {
-                    DeskMenuAction(english ? "Quote code in draft" : "引用代码到草稿") { quote(snippet.code) }
+                    DeskMenuAction(english ? "Quote code in draft" : "引用代码到草稿") { quote(snippet) }
                     DeskMenuSeparator()
                 }
                 DeskMenuAction(english ? "Larger text" : "增大字号") { customSize = min(23, textSize + 2) }.disabled(textSize >= 23)
                 DeskMenuAction(english ? "Smaller text" : "减小字号") { customSize = max(11, textSize - 2) }.disabled(textSize <= 11)
                 DeskMenuAction(english ? "Reset text size" : "恢复默认字号") { customSize = nil }.disabled(customSize == nil)
             } label: {
-                Image(deskIcon:"ellipsis.circle")
+                Image(deskIcon:"ellipsis.circle").frame(width:20,height:20)
             }.fixedSize()
                 .accessibilityLabel(english ? "Code actions" : "代码操作")
                 .accessibilityIdentifier("chat.code.actions")
@@ -244,8 +244,8 @@ struct WorkCodePanel: View {
                         enlarged = true
                     } label: {
                         Image(deskIcon: "arrow.up.left.and.arrow.down.right")
-                            .frame(width: 20, height: 20).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(english ? "Large preview" : "放大预览")
+                            .frame(width: 20, height: 20)
+                    }.buttonStyle(DeskActionStyle(subdued: true)).help(english ? "Large preview" : "放大预览")
                 }
                 if !streaming && !(preview && supportsPreview) { sourceControls }
                 WorkCopy(text: raw, title: english ? "Copy code" : "复制代码")

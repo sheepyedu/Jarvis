@@ -156,13 +156,7 @@ struct WorkLoginView: View {
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
-                Button {
-                    dismiss()
-                } label: {
-                    Image(deskIcon: "xmark").frame(width: 19, height: 21)
-                }
-                .deskButtonCursors(.glass).buttonBorderShape(.circle).keyboardShortcut(.cancelAction)
-                .accessibilityLabel(app.t("关闭", "Close"))
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             HStack {
                 Label(
@@ -203,7 +197,7 @@ struct WorkLoginView: View {
                                 }
                             }
                         }.padding(.trailing,8)
-                    }.deskScrollGutters(26).frame(maxHeight:300).scrollBounceBehavior(.basedOnSize)
+                    }.deskScrollGutters(DeskSurfaceStyle.contentInset).frame(maxHeight:300).scrollBounceBehavior(.basedOnSize)
                 }
                 if account.credits != nil || account.unlimited {
                     LabeledContent(
@@ -235,17 +229,17 @@ struct WorkLoginView: View {
                     Task { await refresh() }
                 } label: {
                     Label(app.t("刷新", "Refresh"), deskIcon: "arrow.clockwise")
-                }.disabled(busy).deskButtonCursors(.glass)
+                }.buttonStyle(QuietPill(compact: true)).disabled(busy)
                 Spacer()
                 Button(agent == .dsh ? app.t("打开 DSH", "Open DSH") : snapshot?.signedIn == true ? app.t("重新登录", "Sign in again") : app.t("登录", "Sign in")) {
                     do {
                         try WorkTerminal.open(agent, directory: WorkBridge.home, login: true)
                         didOpen = true
                     } catch { message = true }
-                }.deskButtonCursors(.glassProminent).tint(app.accent)
+                }.buttonStyle(QuietPill(compact: true))
                     .disabled(WorkBridge.resolve(agent.command) == nil)
             }
-        }.padding(26).frame(width: 420).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 420)
             .task { await refresh() }
     }
     private var status: String {

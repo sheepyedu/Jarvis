@@ -133,7 +133,7 @@ private final class DeskGuides: NSView {
     private weak var trackingWindow: NSWindow?
     private var pointer: CGPoint?
     private var parent = false
-    private var locked: Namespace.ID?
+    private var locked: Reading?
     private let scarlet = NSColor(srgbRed: 1, green: 0.175, blue: 0.255, alpha: 1)
     private let tagRed = NSColor(srgbRed: 0.865, green: 0.075, blue: 0.185, alpha: 1)
     override var isFlipped: Bool { true }
@@ -222,7 +222,8 @@ private final class DeskGuides: NSView {
         }
         let at = event.type == .flagsChanged ? w.mouseLocationOutsideOfEventStream : event.locationInWindow
         let p = convert(at, from: nil)
-        if event.modifierFlags.contains(.option), bounds.contains(p) {
+        if event.modifierFlags.contains(.option),
+           event.modifierFlags.isDisjoint(with: [.command, .control]), bounds.contains(p) {
             let pin = event.type == .leftMouseDown
             inspect(p, parent: event.modifierFlags.contains(.shift), pin: pin)
             if pin { return nil }
@@ -239,8 +240,12 @@ private final class DeskGuides: NSView {
         pointer = point
         self.parent = parent
         if pin {
-            let id = MeasureMap(boxes: boxes, bounds: bounds).hit(point, up: parent)?.id
-            locked = locked == id ? nil : id
+            let map = MeasureMap(boxes: boxes, bounds: bounds)
+            if let target = map.hit(point, up: parent), target.id != locked?.target.id {
+                locked = map.reading(target, at: point, from: locked?.target)
+            } else {
+                locked = nil
+            }
         }
         needsDisplay = true
     }
@@ -270,7 +275,13 @@ private final class DeskGuides: NSView {
         c.setShouldAntialias(true)
         let boxes = self.boxes
         let map = MeasureMap(boxes: boxes, bounds: bounds)
-        let active = pointer.flatMap { map.hit($0, up: parent) }
+        // Hover can temporarily compare a second element without replacing
+        // the pinned labels when Option is released or a screenshot takes focus.
+        locked = locked.flatMap { map.refresh($0) }
+        var active = locked
+        if let pointer, let target = map.hit(pointer, up: parent), target.id != locked?.target.id {
+            active = map.reading(target, at: pointer, from: locked?.target)
+        }
         for box in boxes where !box.visible.isEmpty {
             c.saveGState()
             c.clip(to: box.clip)
@@ -283,28 +294,25 @@ private final class DeskGuides: NSView {
             c.stroke(box.frame.insetBy(dx: pixel * 0.5, dy: pixel * 0.5))
             c.restoreGState()
         }
-        let pinned = locked.flatMap { key in boxes.first { $0.id == key } }
-        if pinned == nil { locked = nil }
-        if let pinned {
+        if let pinned = active?.reference {
             c.saveGState()
             c.setLineDash(phase: 0, lengths: [4, 2])
             c.setStrokeColor(scarlet.cgColor)
             c.setLineWidth(1.5)
             c.stroke(pinned.visible)
             c.restoreGState()
-            if active?.id != pinned.id {
-                tag("固定 · \(pinned.title)", x: pinned.visible.midX, y: pinned.visible.maxY + 12)
-            }
+            tag("固定 · \(pinned.title)", x: pinned.visible.midX, y: pinned.visible.maxY + 12)
         }
-        if let b = active {
+        if let active {
+            let b = active.target
             let r = b.frame
             c.setFillColor(scarlet.withAlphaComponent(0.2).cgColor)
             c.fill(b.visible)
             c.setStrokeColor(scarlet.cgColor)
             c.setLineWidth(1.5)
             c.stroke(b.visible)
-            let reference = pinned?.id != b.id ? pinned : nil
-            let gaps = reference.map { map.compare($0, b) } ?? map.neighbors(of: b)
+            let reference = active.reference
+            let gaps = active.gaps
             if let pin = reference {
                 c.saveGState()
                 c.setLineDash(phase: 0, lengths: [3, 3])
@@ -323,16 +331,17 @@ private final class DeskGuides: NSView {
                 c.restoreGState()
             }
             for g in gaps where g.length > 0.01 { dimension(g, around: b.visible, in: c) }
-            let name = "\(b.title)   \(pointText(r.width)) × \(pointText(r.height)) pt"
+            let prefix = b.id == locked?.target.id ? "固定 · " : ""
+            let name = "\(prefix)\(b.title)   \(pointText(r.width)) × \(pointText(r.height)) pt"
             let summary = reference.map { pin in
                 "与 \(pin.title)  "
                     + gaps.map { ($0.axis == .x ? "横 " : "纵 ") + pointText($0.length) }.joined(separator: "   ")
             } ?? zip(["左", "右", "上", "下"], gaps).map { $0.0 + " " + pointText($0.1.length) }.joined(separator: "   ")
-            let p = pointer ?? CGPoint(x: r.midX, y: r.midY)
+            let p = active.point
             let tx = p.x > bounds.width - 248 ? p.x - 122 : p.x + 122
             let ty = p.y > bounds.height - 85 ? p.y - 62 : p.y + 42
             tag(name + "\n" + summary, x: tx, y: ty, info: true)
-        } else if pinned == nil, bounds.width > 480, bounds.height > 300 {
+        } else if bounds.width > 480, bounds.height > 300 {
             tag("8 pt 栅格    ⌥ 查看间距    ⇧⌥ 查看上层    ⌥ 点击固定    Esc 取消固定",
                 x: bounds.midX, y: 24, info: true)
         }
@@ -340,6 +349,8 @@ private final class DeskGuides: NSView {
     }
 
     private func dimension(_ g: Gap, around target: CGRect, in c: CGContext) {
+        // Drawing a tag's white text can change the stroke for the next gap.
+        c.setStrokeColor(scarlet.cgColor)
         c.setLineWidth(1)
         func point(_ axis: CGFloat, _ offset: CGFloat) -> CGPoint {
             g.axis == .x ? CGPoint(x: axis, y: g.position + offset) : CGPoint(x: g.position + offset, y: axis)
@@ -413,10 +424,33 @@ private struct Gap: Equatable {
     var middle: CGFloat { (start + end) / 2 }
 }
 
+private struct Reading {
+    let target: Box
+    let reference: Box?
+    let point: CGPoint
+    let gaps: [Gap]
+}
+
 /// All coordinates here are logical points in a top-left, flipped content view.
 private struct MeasureMap {
     var boxes: [Box]
     var bounds: CGRect
+
+    func reading(_ target: Box, at point: CGPoint, from reference: Box?) -> Reading {
+        Reading(target: target, reference: reference, point: point,
+                gaps: reference.map { compare($0, target) } ?? neighbors(of: target))
+    }
+
+    // Keep the exact numbers even if hover-only neighbors appear or disappear.
+    // Re-anchor on a layout change and drop a pin whose target left the viewport.
+    func refresh(_ pin: Reading) -> Reading? {
+        guard let target = boxes.first(where: { $0.id == pin.target.id }) else { return nil }
+        let reference = pin.reference.flatMap { previous in boxes.first { $0.id == previous.id } }
+        if target == pin.target && reference == pin.reference { return pin }
+        let point = CGPoint(x: pin.point.x + target.frame.minX - pin.target.frame.minX,
+                            y: pin.point.y + target.frame.minY - pin.target.frame.minY)
+        return reading(target, at: point, from: reference)
+    }
 
     func hit(_ point: CGPoint, up: Bool = false) -> Box? {
         let hits = boxes.filter { $0.visible.contains(point) }.sorted {

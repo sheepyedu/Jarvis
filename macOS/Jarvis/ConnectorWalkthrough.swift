@@ -132,7 +132,7 @@ struct GuideImageSheet: View {
             HStack {
                 Text(figure.title(english)).deskFont(.headline)
                 Spacer()
-                Button(english ? "Done":"完成"){dismiss()}.keyboardShortcut(.cancelAction)
+                DeskPanelClose(english ? "Close" : "关闭") { dismiss() }
             }
             if let img = figure.picture {
                 Image(nsImage:img).resizable().scaledToFit()
@@ -140,7 +140,7 @@ struct GuideImageSheet: View {
                     .clipShape(.rect(cornerRadius:figure.dialog ? min(img.size.width,408)*0.12 : 0,style:.circular))
                     .frame(maxWidth:.infinity).clipShape(.rect(cornerRadius:10))
             }
-        }.padding(20).frame(width:figure.dialog ? 466 : 720)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width:figure.dialog ? 466 : 720)
     }
 }
 

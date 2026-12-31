@@ -20,6 +20,7 @@ struct ReaderPage: Equatable, Sendable {
     var jump: UUID?
     var fraction: CGFloat
     var bottom: Int
+    var quotePreview = false
 }
 
 /// Swift serializes only changed messages. Each coordinator has a single
@@ -37,7 +38,8 @@ private actor ReaderParser {
         let options = page.settings
         var changed = [String: String]()
         var old = [String: ReaderRow]()
-        if let previous, page.session == previous.session, options.en == previous.settings.en,
+        if let previous, page.session == previous.session, page.quotePreview == previous.quotePreview,
+           options.en == previous.settings.en,
            options.root == previous.settings.root, options.projects == previous.settings.projects {
             for row in previous.rows { old[row.turn] = row }
         } else {
@@ -47,6 +49,10 @@ private actor ReaderParser {
         for row in page.rows {
             if Task.isCancelled { break }
             guard old[row.turn] != row else { continue }
+            if page.quotePreview {
+                changed[row.turn] = ReaderHTML.quotedMarkdown(row.text, en: options.en)
+                continue
+            }
             if row.live && !row.user && turn != row.turn {
                 turn = row.turn
                 stream = StreamingMarkdown()
@@ -69,6 +75,7 @@ struct ReaderEvent {
     let action: String
     let id: String
     let value: String
+    var language = ""
 }
 
 struct ReaderSurface: NSViewRepresentable {
@@ -229,7 +236,8 @@ struct ReaderSurface: NSViewRepresentable {
                         "family":settings.family, "order":order, "html":changes, "offset":page.offset,
                         "prepend":page.offset < (old?.offset ?? 0), "styleChanged":old?.settings != settings,
                         "highlight":page.highlight, "jump":page.jump?.uuidString ?? "", "y":Double(page.fraction),
-                        "bottom":old?.session == page.session && old?.bottom != page.bottom
+                        "bottom":old?.session == page.session && old?.bottom != page.bottom,
+                        "quotePreview":page.quotePreview
                     ]
                     let success = await withCheckedContinuation { continuation in
                         view.callAsyncJavaScript("return globalThis.transcript.apply(payload)",
@@ -271,7 +279,7 @@ struct ReaderSurface: NSViewRepresentable {
                     thumbnail(file, in: file.base(root, projects: projects), session: session, turn: row.turn, key: value)
                 }
             } else if active || action == "edge" || action == "earlier" {
-                receive?(.init(action: action, id: id, value: value))
+                receive?(.init(action: action, id: id, value: value, language: data["language"] ?? ""))
             }
         }
 

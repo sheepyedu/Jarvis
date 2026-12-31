@@ -143,7 +143,7 @@ struct WeComLoginSheet: View {
                 .deskFont(.callout).multilineTextAlignment(.center)
             Text(english ? "Keep the QR code private. Never send it to someone else." : "二维码仅供本人使用，请勿转发。")
                 .deskFont(.caption).foregroundStyle(.secondary)
-        }.padding(22).frame(width: 410).sheetTint(.teal)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 410)
         .task(id: attempt) {
             qr = nil
             status = ""

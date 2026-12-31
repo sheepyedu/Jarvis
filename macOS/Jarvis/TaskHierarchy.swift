@@ -158,7 +158,7 @@ struct TaskAreaBoards: View {
                                 } label: {
                                     Image(deskIcon: "plus.circle").font(.title3)
                                 }
-                                .buttonStyle(.plain).foregroundStyle(color).accessibilityLabel(
+                    .buttonStyle(DeskActionStyle(iconSize: 30)).foregroundStyle(color).accessibilityLabel(
                                     app.t("新增任务", "New task"))
                             }
                         }.padding(.horizontal, 8)

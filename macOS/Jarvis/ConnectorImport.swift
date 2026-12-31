@@ -305,11 +305,10 @@ struct LocalConnectorPanel: View {
             if item.connected {
                 TimingControl(hub:hub,item:item).padding(12).background(.quaternary.opacity(0.5),in:RoundedRectangle(cornerRadius:12))
             }
-            Picker("", selection: $tab) {
-                Text(app.t("用户指南", "User guide")).tag(0)
-                Text("Agent").tag(1)
-                if item.enabled { Text(app.t("本机记录", "Records")).tag(2) }
-            }.deskPageTabs().labelsHidden()
+            DeskPageTabs(app.t("连接器内容", "Connector content"), selection: $tab, [
+                .init(0, app.t("用户指南", "User guide")),
+                .init(1, "Agent")
+            ] + (item.enabled ? [.init(2, app.t("本机记录", "Records"))] : []))
             if let path = source.sourcePath {
                 Label(
                     URL(fileURLWithPath: path).lastPathComponent + "  ·  " + (source.synced?.formatted() ?? "—"),
@@ -337,7 +336,7 @@ struct LocalConnectorPanel: View {
                             }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                }.deskScrollGutters(24)
+                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             }
             if let failure { Text(failure.message(app.english)).foregroundStyle(.orange) }
             Divider()
@@ -362,7 +361,7 @@ struct LocalConnectorPanel: View {
                     }
                 }
             }
-        }.padding(24).sheetBounds(width: 600, height: 486).sheetTint(.teal)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 600, height: 486)
             .deskAlert(app.t("移除这个连接器？", "Remove this connector?"), isPresented: $removing) {
                 DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
                 DeskAlertButton(app.t("移除", "Remove"), role: .destructive) {

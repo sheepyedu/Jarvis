@@ -148,8 +148,7 @@ struct WorkModelMenu: View {
                 let tiers = work.currentModel?.tiers ?? []
                 let title = selectedTier?.name ?? (pick.tier.isEmpty ? (en ? "Standard" : "标准") : pick.tier)
                 let icon = Image(deskIcon: fast ? "bolt.fill" : "gauge.with.dots.needle.50percent")
-                    .foregroundStyle(fast ? Color.orange : Color.secondary).frame(width: 26, height: 28).contentShape(
-                        Rectangle())
+                    .foregroundStyle(fast ? Color.orange : Color.secondary)
                 Group {
                     if let only = tiers.first, tiers.count == 1, ["fast", "priority"].contains(only.id.lowercased()) {
                         Button {
@@ -157,13 +156,13 @@ struct WorkModelMenu: View {
                         } label: {
                             icon
                         }
-                        .buttonStyle(DeskActionStyle())
+                        .deskBarControl()
                         .deskTooltip(
                             fast
                                 ? (en ? "Switch to standard" : "恢复标准速度")
                                 : (en ? "Use Fast · May use more quota" : "开启快速模式，可能消耗更多用量"))
                     } else if !tiers.isEmpty {
-                        DeskMenu {
+                        DeskMenu(bar: true) {
                             DeskMenuAction {
                                 work.options.tier = ""
                             } label: {
@@ -184,7 +183,7 @@ struct WorkModelMenu: View {
                             work.panel = .models
                         } label: {
                             icon
-                        }.buttonStyle(DeskActionStyle()).deskTooltip(en ? "Choose model and speed" : "选择模型和速度")
+                        }.deskBarControl().deskTooltip(en ? "Choose model and speed" : "选择模型和速度")
                     }
                 }.accessibilityIdentifier("chat.speed").accessibilityLabel(en ? "Speed" : "速度").accessibilityValue(
                     title)
@@ -194,7 +193,6 @@ struct WorkModelMenu: View {
 }
 
 struct ChatModelPicker: View {
-    @Environment(\.colorScheme) private var scheme
     private struct Refresh: Equatable { let scope:WorkCatalogScope; let revision:Int }
     @ObservedObject var work: WorkSession
     @Binding var editor: String
@@ -224,12 +222,10 @@ struct ChatModelPicker: View {
                 Text(t("聊天模型", "Chat model")).deskFont(.headline)
                 Spacer()
                 if work.loadingModels { ProgressView().controlSize(.mini) }
-                Button {
+                DeskBarButton("arrow.clockwise", t("刷新模型", "Refresh models")) {
                     refresh += 1
-                } label: {
-                    Image(deskIcon: "arrow.clockwise")
-                }.buttonStyle(.borderless).deskHandCursor().help(t("刷新模型", "Refresh models"))
-                Button(t("完成", "Done")) { work.panel = nil }.keyboardShortcut(.cancelAction)
+                }
+                DeskPanelClose(t("关闭", "Close")) { work.panel = nil }
             }
             HStack(spacing: 5) {
                 ForEach(work.remoteServerID == nil ? WorkAgent.allCases : WorkAgent.remoteCases) { a in
@@ -310,7 +306,7 @@ struct ChatModelPicker: View {
                         .buttonStyle(.borderless).deskHandCursor().padding(6)
                     }
                 }
-            }.deskScrollGutters(16)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
                 .frame(height: min(156, CGFloat(max(1, work.availableModels.count)) * 31))
                 .scrollBounceBehavior(.basedOnSize)
             if let problem=work.catalogFailure {
@@ -372,7 +368,7 @@ struct ChatModelPicker: View {
                         .buttonStyle(.borderless).deskHandCursor()
                 } else { Text(verbatim:work.hostLabel).deskFont(.caption).foregroundStyle(.secondary) }
             }
-        }.padding(16).frame(width: 486).background(DeskPalette.content(scheme))
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 486)
             .task(id: Refresh(scope:work.modelScope,revision:refresh)) { await work.refreshModels(work.agent) }
     }
 }

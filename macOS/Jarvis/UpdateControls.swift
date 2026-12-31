@@ -180,17 +180,17 @@ struct UpdateControls: View {
                 Button(inSettings ? t("关闭设置并重试安装", "Close Settings and retry") : t("重试安装", "Retry installation")) {
                     dismiss()
                     updater.closeForUpdate()
-                }.deskButtonCursors(.borderedProminent)
+                }.buttonStyle(.deskPrimary)
             case .available:
                 Button(t("下载并更新", "Download update")) { updater.download() }
-                    .deskButtonCursors(.borderedProminent)
+                    .buttonStyle(.deskPrimary)
                 Button(t("重新检查", "Check again")) { updater.check() }
             case .checking, .downloading, .installing:
                 EmptyView()
             case .idle, .current, .failed:
                 Button(state == .failed ? t("重新检查", "Check again") : t("检查更新", "Check for updates")) {
                     updater.check()
-                }.deskButtonCursors(.borderedProminent)
+                }.buttonStyle(.deskPrimary)
             }
         }
     }

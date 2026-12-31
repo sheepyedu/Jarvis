@@ -217,11 +217,11 @@ struct FeishuMaterialImport: View {
                 }
                 if let preview {
                     Button(t("确认导入", "Confirm import")) { run(export: true) { try await export(preview) } }
-                        .buttonStyle(.borderedProminent).disabled(busy || needsAccess)
+                        .buttonStyle(.deskPrimary).disabled(busy || needsAccess)
                 }
             }
         }
-        .padding(22).sheetBounds(width: 690, height: 560).sheetTint(.blue)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 690, height: 560)
         .interactiveDismissDisabled(exporting)
         .onAppear { run { try await resume() } }
         .onDisappear { operation?.cancel() }

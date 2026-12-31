@@ -398,7 +398,7 @@ struct ConnectorSetup: View {
                 }
                 HStack {
                     Button(t("在浏览器授权飞书", "Authorize in browser")) { perform("feishu_oauth") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.deskPrimary)
                         .disabled((account.isEmpty || secret.isEmpty) &&
                                   !(materialsAuthorized != nil && usesToken && account.isEmpty && secret.isEmpty))
                     Link(t("打开飞书开放平台", "Open Feishu Console"), destination: URL(string: "https://open.feishu.cn/app")!)
@@ -466,7 +466,7 @@ struct ConnectorSetup: View {
                     .deskFont(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button(t("验证并保存", "Verify & save")) { perform("gmail_app") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.deskPrimary)
                         .disabled(account.isEmpty || secret.isEmpty)
                     Link(t("生成 Google 应用专用密码", "Create Google app password"), destination: URL(string: "https://myaccount.google.com/apppasswords")!)
                 }
@@ -502,7 +502,7 @@ struct ConnectorSetup: View {
                             Button(t("恢复默认","Use default")) {path=RecordingFolder.standard(id)?.path ?? ""}
                         }
                         Spacer()
-                        Button(t("同步此目录", "Sync this folder")) {path=location.url.path;ask("folder")}.buttonStyle(.borderedProminent)
+                        Button(t("同步此目录", "Sync this folder")) {path=location.url.path;ask("folder")}.buttonStyle(.deskPrimary)
                     }
                 } else {Button(t("修改目录","Change folder")){pick("folder")}}
             }
@@ -514,7 +514,7 @@ struct ConnectorSetup: View {
             Text(t("连接后先同步，再检查钥匙串能否静默读取。检查通过后仍需核对下次自动同步时间。","After connecting, sync first and check silent Keychain access. Verify the next automatic sync separately.")).deskFont(.callout).foregroundStyle(.secondary)
             Divider()
             HStack {
-                Button(t("同步", "Sync")) { ask("sync") }.buttonStyle(.borderedProminent)
+                Button(t("同步", "Sync")) { ask("sync") }.buttonStyle(.deskPrimary)
                     .disabled(editingHub.busyID != nil || (!item.connected && !connectedThisVisit && item.lastSync == nil))
                 Button(t("检查后台授权", "Check background access")) { perform("check") }
                     .disabled(!item.connected && !connectedThisVisit && item.lastSync == nil)
@@ -609,7 +609,7 @@ struct ConnectorSetup: View {
                         selection
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
-            }.deskScrollGutters(24).disabled(busy)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset).disabled(busy)
             if busy {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -640,13 +640,13 @@ struct ConnectorSetup: View {
                             ? t("保存计划", "Save schedule")
                             : id == "x" ? t("导入并同步", "Import & sync") : t("保存并同步", "Save & sync")
                     ) { ask("apply") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.deskPrimary)
                     .disabled(
                         editingHub.busyID != nil || result == nil || (selected.isEmpty && id != "jarvis")
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
             }.disabled(busy)
-        }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(.teal).controlSize(.regular).textFieldStyle(.roundedBorder)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 580, height: 500).controlSize(.regular).textFieldStyle(.roundedBorder)
             .interactiveDismissDisabled(busy)
             .onAppear {
                 guard !attemptedDefaults else { return }

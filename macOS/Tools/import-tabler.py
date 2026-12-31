@@ -61,7 +61,9 @@ def main(archive):
         raise ValueError("Unexpected glyph scale")
     glyphs, cmap = font.getGlyphSet(), font.getBestCmap()
     source = (ROOT / "Jarvis/DeskIcons.swift").read_text()
-    names = set(re.findall(r'^\s*"[^"]+": "([\w-]+)",', source, re.M))
+    # Only the retained variants and filled state markers still use Tabler.
+    tabler = source.split("static let retained:", 1)[1].split("\n}", 1)[0]
+    names = set(re.findall(r'^        "[^"]+": \(?"([\w-]+)",', tabler, re.M))
     if not names:
         raise ValueError("No Tabler icons referenced")
     symbols = {}

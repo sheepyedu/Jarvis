@@ -227,7 +227,7 @@ struct PeopleImport: View {
             }
             if !enabled {
                 ContentUnavailableView(
-                    app.t("请先在连接器中启用飞书", "Enable Feishu in Connectors first"), deskIcon: "cable.connector")
+                    app.t("请先在连接器中启用飞书", "Enable Feishu in Connectors first"), deskIcon: SectionID.connectors.icon)
             } else if failed {
                 ContentUnavailableView(
                     app.t("无法读取联系人", "Unable to read contacts"),
@@ -266,11 +266,11 @@ struct PeopleImport: View {
                             }.disabled(imported)
                         }
                     }.padding(6)
-                }.deskScrollGutters(24)
+                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             }
             HStack {
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
                 Button(app.t("导入 \(selected.count) 人", "Import \(selected.count)")) {
                     guard enabled else { return }
                     let contacts = available.filter { selected.contains($0.id) }.map { item in
@@ -281,7 +281,7 @@ struct PeopleImport: View {
                     if store.insertContacts(contacts) { dismiss() }
                 }.buttonStyle(QuietPill()).disabled(selected.isEmpty || !enabled)
             }.controlSize(.large)
-        }.padding(24).frame(width: 505, height: 510)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 505, height: 510)
             .task(id: sourceID) {
                 selected.removeAll()
                 rows = []

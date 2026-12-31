@@ -38,7 +38,7 @@ struct ExtraSourcePanel:View {
                 if item.connected {
                     Toggle(t("用于 Jarvis","Use in Jarvis"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
                 }
-                Button(t("关闭","Close")){dismiss()}.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
             if source.thirdParty {SourceWarning()}
             DeskScrollView {
@@ -66,7 +66,7 @@ struct ExtraSourcePanel:View {
                         ConnectorGuide(text:guide,raw:false,source:source.id)
                     } else {Text(item.scope(app.english))}
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,8)
-            }.deskScrollGutters(23)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             Divider()
             if !result.isEmpty {
                 DeskScrollView { Text(result).deskFont(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
@@ -95,9 +95,9 @@ struct ExtraSourcePanel:View {
                             }
                         }
                     }
-                }.buttonStyle(.borderedProminent).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
+                }.buttonStyle(.deskPrimary).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
             }.sheetControls()
-        }.padding(23).sheetBounds(width: 650, height: 645).sheetTint(app.accent)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 645)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
                 if source.id=="wecom" {
@@ -196,7 +196,7 @@ struct ExtraSourcePanel:View {
                     TextField(t("输入城市名（如 北京、上海、San Francisco）","City name (e.g. Beijing, Tokyo, San Francisco)"),text:$scope)
                     HStack(spacing:8){
                         ForEach(["北京","上海","深圳","杭州","San Francisco"],id:\.self){ city in
-                            Button(city){scope=city}.buttonStyle(.bordered).controlSize(.small)
+                            Button(city){scope=city}.buttonStyle(QuietPill(compact: true))
                         }
                     }
                     Text(t("直接通过 Open-Meteo 获取实时天气与未来 3 日预报，输入城市名即可使用。","Fetches current conditions and a 3-day forecast via Open-Meteo—just enter a city name.")).deskFont(.caption).foregroundStyle(.secondary)
@@ -267,7 +267,7 @@ struct ExtraSourcePanel:View {
                         } else {
                             result = t("尚未找到 ~/.local/share/jarvis-wechat-bridge/messages.jsonl。请先下载完整工具包并依次双击「1-安装环境.command」「2-提取微信密钥.command」「3-开启自动同步.command」。", "Bridge file not found at ~/.local/share/jarvis-wechat-bridge/messages.jsonl. Download the full kit and double-click the 1/2/3 .command launchers first.")
                         }
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(QuietPill(compact: true))
                     Button(t("选择导出文件", "Choose export")) {
                         let p = NSOpenPanel()
                         p.allowedContentTypes = ["csv", "json", "jsonl", "ndjson"].compactMap { UTType(filenameExtension: $0) }

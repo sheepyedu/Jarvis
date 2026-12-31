@@ -205,19 +205,15 @@ struct ConnectorsView: View {
             narrowToolbar
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            Picker(app.t("连接状态", "Connection state"), selection: $group) {
-                ForEach(ConnectorGroup.allCases, id: \.self) { option in
-                    let count = hub.items.filter { $0.group == option }.count + (option == .active ? 1:0)
-                    if option == .imports || option == .filter {
-                        Text(option.title(app.english)).tag(option)
-                    } else {
-                        Text("\(option.title(app.english))  \(count)").tag(option)
-                    }
-                }
-            }
-            .labelsHidden().deskPageTabs().fixedSize()
+            DeskPageTabs(app.t("连接状态", "Connection state"), selection: $group, ConnectorGroup.allCases.map { option in
+                let title = option.title(app.english)
+                if option == .imports || option == .filter { return .init(option, title) }
+                let count = hub.items.filter { $0.group == option }.count + (option == .active ? 1 : 0)
+                return .init(option, "\(title)  \(count)")
+            })
             .tourTarget(.available)
             .deskMeasure("连接器分页", .control)
+            .layoutPriority(1)
             .onChange(of: group) { _, group in
                 query = ""
                 if group == .available && app.tour.step == .available { app.tour.move(.codex) }
@@ -232,8 +228,8 @@ struct ConnectorsView: View {
                         Button {
                             query = ""
                         } label: {
-                            Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.deskButtonCursors(.plain).help(app.t("清空", "Clear"))
+                            Image(deskIcon: "xmark.circle.fill").frame(width: 20, height: 20)
+                        }.buttonStyle(DeskActionStyle(subdued: true)).help(app.t("清空", "Clear"))
                     }
                 }.padding(.horizontal, 12).frame(
                     minWidth: 126, idealWidth: 190, maxWidth: narrowToolbar ? .infinity : 208
@@ -259,10 +255,10 @@ struct ConnectorsView: View {
                 Button {
                     hub.refresh()
                 } label: {
-                    Image(deskIcon: "arrow.clockwise").frame(width: 22, height: 22)
+                    Image(deskIcon: "arrow.clockwise")
                         .symbolEffect(.rotate, options: .repeating, isActive: hub.refreshing && !reduceMotion)
                         .deskMeasure("刷新图标", .glyph)
-                }.deskButtonCursors(.borderless).buttonBorderShape(.circle).disabled(hub.refreshing)
+                }.deskBarControl().disabled(hub.refreshing)
                     .help(app.t("刷新本机连接状态，不触发同步", "Refresh local status without syncing"))
             }
         }
@@ -597,7 +593,7 @@ private struct ConnectorLine: View {
                 Image(deskIcon: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(hovered ? .secondary : .tertiary)
                     .frame(width: 24, height: 48).contentShape(Rectangle())
-            }.deskButtonCursors(.plain).accessibilityHidden(true)
+            }.buttonStyle(DeskActionStyle(subdued: true)).accessibilityHidden(true)
         }
         .padding(.trailing, 18)
         .background(.primary.opacity(hovered ? 0.043 : 0))
@@ -871,7 +867,7 @@ struct ConnectorPanel: View {
         } else if id == "jarvis" {
             if ConnectorInfo.helperInstalled {
                 if hub.members.contains(where: \.legacySchedule) {
-                    Button(app.t("迁移旧任务", "Migrate jobs")) { confirm = true }.buttonStyle(.glassProminent)
+                    Button(app.t("迁移旧任务", "Migrate jobs")) { confirm = true }.buttonStyle(QuietPill(compact: true))
                 }
                 Button(app.t("完全磁盘访问", "Full Disk Access")) {
                     if let url = URL(
@@ -879,11 +875,11 @@ struct ConnectorPanel: View {
                     {
                         NSWorkspace.shared.open(url)
                     }
-                }.buttonStyle(.glass)
+                }.buttonStyle(QuietPill(compact: true))
             } else {
                 Button(app.t("打开安装位置", "Open install folder")) {
                     NSWorkspace.shared.open(ConnectorInfo.helper.deletingLastPathComponent())
-                }.buttonStyle(.glassProminent)
+                }.buttonStyle(QuietPill(compact: true))
             }
         } else if id == "calendar" && !calendarGranted {
             Button(app.t("日历授权", "Allow Calendar")) {
@@ -901,7 +897,7 @@ struct ConnectorPanel: View {
                     }
                     calendarGranted = EKEventStore.authorizationStatus(for: .event) == .fullAccess
                 }
-            }.buttonStyle(.glassProminent)
+            }.buttonStyle(QuietPill(compact: true))
         } else if id == "wechat" {
             if item.selected {
                 Button(app.t("检查归档", "Check archive")) { chooseFile() }.buttonStyle(QuietPill(compact: true))
@@ -917,9 +913,9 @@ struct ConnectorPanel: View {
             }
         } else if id == "eml" && item.selected {
             Button(app.t("导入 EML", "Import EML")) { chooseFile() }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(QuietPill(compact: true))
         } else if id == "imap" && !item.connected {
-            Button(app.t("连接邮箱", "Connect mailbox")) { register = true }.buttonStyle(.glassProminent)
+            Button(app.t("连接邮箱", "Connect mailbox")) { register = true }.buttonStyle(QuietPill(compact: true))
         } else if operation != nil && item.selected {
             if id=="tencent-meeting" || (id=="zoom" && item.zoomDays==nil) {
                 Button(item.connected ? app.t("立即同步","Sync now"):app.t("连接并同步","Connect and sync")) {
@@ -930,7 +926,7 @@ struct ConnectorPanel: View {
                     confirm = true
                 }.buttonStyle(ConnectorPrimary()).tourTarget(.connect, .refresh)
             } else {
-                Button(app.t("立即同步","Sync now")) { confirm = true }.buttonStyle(.glassProminent)
+                Button(app.t("立即同步","Sync now")) { confirm = true }.buttonStyle(QuietPill(compact: true))
             }
         }
     }
@@ -1057,18 +1053,14 @@ struct ConnectorPanel: View {
 
     private var guideToolbar: some View {
         HStack {
-            Picker("", selection: $agent) {
-                Text(app.t("用户指南", "User guide")).tag(false)
-                Text("Agent").tag(true)
-            }.labelsHidden().deskPageTabs().frame(width: 210)
-                .accessibilityLabel(app.t("阅读模式", "Audience"))
+            DeskPageTabs(app.t("阅读模式", "Audience"), selection: $agent, [
+                .init(false, app.t("用户指南", "User guide")),
+                .init(true, "Agent")
+            ])
             Spacer()
-            Button {
-                raw.toggle()
-            } label: {
-                Image(deskIcon: raw ? "doc.richtext" : "chevron.left.forwardslash.chevron.right")
-            }.buttonStyle(QuietPill(compact: true)).help(
-                raw ? app.t("预览", "Preview") : app.t("查看 Markdown 源文件", "Show Markdown source"))
+            ToolGlyph(raw ? "doc.richtext" : "chevron.left.forwardslash.chevron.right",
+                      raw ? app.t("预览", "Preview") : app.t("查看 Markdown 源文件", "Show Markdown source"),
+                      selected: raw) { raw.toggle() }
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(guide, forType: .string)
@@ -1109,7 +1101,7 @@ struct ConnectorPanel: View {
                     .padding(.horizontal, 4)
                     .padding(.bottom, guideAnchor == .connect || guideAnchor == .refresh || guideAnchor == .connected ? 200 : 0)
             }
-            .padding(.horizontal, 24).padding(.vertical, 18)
+            .padding(.horizontal, DeskSurfaceStyle.contentInset).padding(.vertical, 18)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -1127,7 +1119,7 @@ struct ConnectorPanel: View {
                     Button(id == "jarvis" ? app.t("后台同步", "Background sync") : app.t("设置连接", "Set up")) {
                         configuring = true
                     }
-                    .buttonStyle(.borderedProminent).disabled(hub.busyID == instanceID)
+                    .buttonStyle(.deskPrimary).disabled(hub.busyID == instanceID)
                 }
                 operationButton.disabled(hub.busyID != nil)
             }
@@ -1138,14 +1130,14 @@ struct ConnectorPanel: View {
         VStack(spacing: 0) {
             header
                 .tourTarget(.connect,.refresh,when:id == "codex" && (!item.selected || item.paused || hub.busyID == instanceID))
-                .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 16)
+                .padding([.horizontal, .top], DeskSurfaceStyle.contentInset).padding(.bottom, 16)
             Divider()
             content
             Divider()
             footer
                 .frame(minHeight: 32)
-                .padding(.horizontal, 24).padding(.vertical, 16)
-        }.sheetBounds(width: 720, height: 660).sheetTint(.teal)
+                .padding(.horizontal, DeskSurfaceStyle.contentInset).padding(.vertical, 16)
+        }.sheetBounds(width: 720, height: 660)
             .tint(app.accent)
             .onExitCommand { dismiss() }
             .onReceive(app.tour.$step) { step in
@@ -1230,7 +1222,7 @@ private struct GuideCommand: View {
                 }
             } label: {
                 Image(deskIcon: copied ? "checkmark" : "doc.on.doc")
-            }.buttonStyle(.borderless).accessibilityLabel(JarvisLanguage.text("复制命令", "Copy command"))
+            }.deskBarControl().accessibilityLabel(JarvisLanguage.text("复制命令", "Copy command"))
         }.padding(12).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 11))
     }
 }
@@ -1403,21 +1395,21 @@ struct ConnectorIMAP: View {
             }
             HStack {
                 Spacer()
-                Button(t("取消","Cancel")) { form.clearSecret(); dismiss() }.buttonStyle(.glass)
+                Button(t("取消","Cancel")) { form.clearSecret(); dismiss() }.buttonStyle(QuietPill(compact: true))
                 if let route=form.browserRoute {
                     Button(route == .gmail ? t("打开 Gmail 设置","Open Gmail setup") : t("打开本地邮件","Open Mail Files")) {
                         form.clearSecret()
                         alternative=ConnectorInfo.catalog.first { $0.id == (route == .gmail ? "gmail" : "eml") }
-                    }.buttonStyle(.glassProminent).accessibilityIdentifier("imap.alternative")
+                    }.buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("imap.alternative")
                 } else {
                     Button(t("连接并读取","Connect and read")) {
                         guard let value=form.review else {return}
                         review=value
                         confirming=true
-                    }.buttonStyle(.glassProminent).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
+                    }.buttonStyle(QuietPill(compact: true)).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
                 }
             }
-        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(24).frame(width:420).sheetTint(.teal)
+        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(DeskSurfaceStyle.contentInset).frame(width:420)
             .deskAlert(t("确认邮箱和收件服务器","Confirm account and server"),isPresented:$confirming,presenting:review) { value in
                 DeskAlertButton(t("返回核对","Go back"),role:.cancel) { review=nil }
                 DeskAlertButton(t("确认连接","Confirm connection")) {

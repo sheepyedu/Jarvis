@@ -8,7 +8,7 @@ struct WorkBubble: View {
     var fork:(()->Void)?
     var showFooter=false
     var folder: URL? = nil
-    var quote: ((String) -> Void)? = nil
+    var quote: ((String, String?) -> Void)? = nil
     var body: some View {
         VStack(alignment:row.mine && row.peer == nil ? .trailing:.leading,spacing:6) {
         if let peer = row.peer {
@@ -35,7 +35,9 @@ struct WorkBubble: View {
                         if fork==nil && !showFooter {WorkCopy(text: row.text, title: app.t("复制完整回复", "Copy full response"))}
                     }
                     WorkReply(source: row.text, english: app.english).equatable().id(row.id)
-                        .environment(\.transcriptQuote,quote)
+                        .environment(\.transcriptQuote, quote.map { action in
+                            { snippet in action(snippet.code, snippet.language) }
+                        })
                         .environment(\.chatMediaRoot,folder)
                     if let folder, row.text.contains("](") || row.text.contains("`") || row.text.contains("/") {
                         TranscriptFiles(source:row.text,root:folder,english:app.english)
@@ -47,13 +49,14 @@ struct WorkBubble: View {
             HStack(spacing:11) {
                 WorkCopy(text:row.text,title:app.t("复制","Copy"))
                 if let quote {
-                    Button { quote(row.text) } label: { Image(deskIcon:"arrowshape.turn.up.left") }
-                        .buttonStyle(.plain)
+                    Button { quote(row.text, nil) } label: { Image(deskIcon:"arrowshape.turn.up.left").frame(width:22,height:21) }
+                        .buttonStyle(DeskActionStyle(subdued: true))
                         .help(app.t("引用到草稿","Quote in draft"))
                         .accessibilityLabel(app.t("引用到草稿","Quote in draft"))
                 }
                 if let fork {
-                    Button(action:fork){Image(deskIcon:"arrow.triangle.branch")}.buttonStyle(.plain)
+                    Button(action:fork){Image(deskIcon:"arrow.triangle.branch").frame(width:22,height:21)}
+                        .buttonStyle(DeskActionStyle(subdued: true))
                         .help(app.t("从这里创建分支","Fork from here"))
                         .accessibilityLabel(app.t("从这里创建分支","Fork from here"))
                 }
@@ -118,7 +121,8 @@ struct WorkOrcaPanel: View {
                         error = ""
                     } label: {
                         Image(deskIcon: "chevron.left")
-                    }.disabled(work.sending)
+                    }.deskBarControl().disabled(work.sending)
+                        .accessibilityLabel(t("返回会话列表", "Back to sessions"))
                 }
                 Text(selected?.title ?? "Orca").deskFont(.title3.weight(.semibold)).lineLimit(1)
                 Spacer()
@@ -127,10 +131,10 @@ struct WorkOrcaPanel: View {
                     DeskPicker("", selection: $host) {
                         ForEach(hosts) { endpoint in Text(endpoint.name).tag(endpoint) }
                     }.labelsHidden().frame(maxWidth: 182)
-                    Picker("", selection: $launch) {
-                        Text(t("会话", "Sessions")).tag(false)
-                        Text(t("新建", "New")).tag(true)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 144)
+                    DeskPageTabs(t("Orca 会话", "Orca sessions"), selection: $launch, [
+                        .init(false, t("会话", "Sessions")),
+                        .init(true, t("新建", "New"))
+                    ]).layoutPriority(1)
                 } else {
                     Label(host.name, deskIcon: "server.rack").foregroundStyle(.secondary)
                 }
@@ -138,12 +142,13 @@ struct WorkOrcaPanel: View {
                     revision += 1
                 } label: {
                     Image(deskIcon: "arrow.clockwise")
-                }.disabled(loading || work.sending)
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                }.deskBarControl().disabled(loading || work.sending)
+                    .accessibilityLabel(t("刷新", "Refresh"))
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
             if !error.isEmpty { Text(error).deskFont(.callout).foregroundStyle(.orange).textSelection(.enabled) }
             if let selected { conversation(selected) } else if launch { launchView } else { browse }
-        }.padding(21).sheetBounds(width: 732, height: 552).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 732, height: 552)
             .task { if let list = try? await WorkBridge.environments() { hosts = list } }
             .task(id: host.id + "|" + String(launch) + "|" + String(revision) + "|" + (selected?.id ?? "")) {
                 loading = true
@@ -255,7 +260,7 @@ struct WorkOrcaPanel: View {
                     } catch { self.error = t("未确认启动，请刷新后核对。", "Launch not confirmed. Refresh to check.") }
                     loading = false
                 }
-            }.buttonStyle(.glassProminent).disabled(tree.isEmpty || loading)
+            }.buttonStyle(QuietPill(compact: true)).disabled(tree.isEmpty || loading)
             Spacer()
         }.frame(maxWidth: .infinity)
     }

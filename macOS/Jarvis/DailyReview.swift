@@ -167,7 +167,7 @@ struct DailyReview: View {
             }
             Divider()
             HStack {
-                Label(app.t("更新记忆", "Memories updated"), deskIcon: "square.stack.3d.up").foregroundStyle(
+                Label(app.t("更新记忆", "Memories updated"), deskIcon: SectionID.memory.icon).foregroundStyle(
                     .secondary)
                 Spacer()
                 Text("\(newCount)").deskFont(.system(size: 15, weight: .medium, design: .rounded))

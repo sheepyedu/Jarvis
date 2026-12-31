@@ -112,13 +112,13 @@ private struct DeskAlertPanel<Message: View>: View {
                 ForEach(choices.indices, id: \.self) { index in
                     let choice = choices[index]
                     Button(choice.title, role: choice.role) { resolve(choice) }
+                        .buttonStyle(QuietPill(compact: true, prominent: choice.isDefault))
                         .keyboardShortcut(choice.role == .cancel ? .cancelAction : choice.isDefault ? .defaultAction : nil)
                         .disabled(choice.disabled || resolved)
                 }
             }
-            .controlSize(.large).deskButtonCursors(.bordered)
         }
-        .padding(20).frame(width: 436)
+        .padding(DeskSurfaceStyle.contentInset).frame(width: 436)
         .onExitCommand { resolve(actions.first { $0.role == .cancel }) }
     }
 }

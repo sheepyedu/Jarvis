@@ -222,7 +222,8 @@ struct ShareDefinition:View {
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
             HStack {Text(app.t("分享连接器","Share connector")).deskFont(.title2.bold());ThirdPartyMark();Spacer()
-                Button(app.t("关闭","Close")){dismiss()}}
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
+            }
             if let url=ExchangePackage.shareURL(for:item.id) {
                 ShareLink(item:url) {
                     Label(app.t("分享目录中的完整包","Share the kit from the directory"),deskIcon:"link")
@@ -254,9 +255,9 @@ struct ShareDefinition:View {
                             status=app.t("已提交 · ","Submitted · ")+ticket;consent=false;direct=false
                         }catch{status=app.t("未提交，请检查敏感信息、字数或网络。","Check for sensitive text, length or connection issues.")}
                     }
-                }.buttonStyle(.borderedProminent).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
+                }.buttonStyle(.deskPrimary).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
             }
-        }.padding(24).frame(width:530).sheetTint(.teal).onAppear{
+        }.padding(DeskSurfaceStyle.contentInset).frame(width:530).onAppear{
             name=String((item.title(app.english)+(item.local == nil ? app.t(" · 快照"," · Snapshot"):"")).prefix(50))
             scope=item.scope(app.english)
             guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 Jarvis 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in Jarvis and sync.")

@@ -11,11 +11,11 @@ struct ImportManual: View {
                 Image(deskIcon: "book.pages").foregroundStyle(app.accent)
                 Text(t("连接器指南", "Connector guide")).deskFont(.headline)
                 Spacer()
-                Picker("", selection: $page) {
-                    Text(t("如何导入", "Import")).tag(0)
-                    Text(t("编写规范", "Specification")).tag(1)
-                    Text(t("示例", "Example")).tag(2)
-                }.deskPageTabs().labelsHidden().fixedSize()
+                DeskPageTabs(t("连接器指南", "Connector guide"), selection: $page, [
+                    .init(0, t("如何导入", "Import")),
+                    .init(1, t("编写规范", "Specification")),
+                    .init(2, t("示例", "Example"))
+                ])
             }
             Divider()
             Group {

@@ -197,12 +197,14 @@ struct WorkPreviewSheet: View {
             HStack(spacing: 14) {
                 Label(diagram ? "Mermaid" : (english ? "HTML preview" : "HTML 预览"), deskIcon: diagram ? "point.3.connected.trianglepath.dotted" : "globe").deskFont(.headline)
                 Spacer()
-                Picker("", selection: $narrow) {
-                    Image(deskIcon: "display").tag(false).accessibilityLabel(english ? "Wide" : "桌面宽度")
-                    Image(deskIcon: "iphone").tag(true).accessibilityLabel(english ? "Narrow" : "手机宽度")
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 86)
+                DeskBarGroup {
+                    DeskBarButton("display", english ? "Wide" : "桌面宽度", selected: !narrow) { narrow = false }
+                    DeskBarButton("iphone", english ? "Narrow" : "手机宽度", selected: narrow) { narrow = true }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(english ? "Preview width" : "预览宽度")
                 WorkCopy(text: html, title: english ? "Copy source" : "复制源码")
-                Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(english ? "Close" : "关闭") { dismiss() }
             }
             Group {
                 if diagram {ChatDiagram(source:html,en:english,large:true)}
@@ -213,6 +215,6 @@ struct WorkPreviewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.11)))
             Text(WorkPreview.note(english)).deskFont(.caption).foregroundStyle(.secondary)
         }
-        .padding(18).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
+        .padding(DeskSurfaceStyle.contentInset).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
     }
 }

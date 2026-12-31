@@ -18,6 +18,28 @@ import SwiftUI
         precondition(TranscriptQuote.draft(draft,replyingTo:"  ",by:"You",english:true) == draft)
         print("PASS quote, nesting, line endings, Unicode limit, command as quoted text, draft preserved")
 
+        let code = "    let fence = \"\u{60}\u{60}\u{60}\"\r\n\r\n" + String(repeating: "// 测试 👩‍🔬\n", count: 100)
+        let reference = TranscriptQuote.Reference.code(code, language: "swift", by: "Jarvis", english: false)
+        let python = TranscriptQuote.Reference.code("print(42)", language: "python", by: "Jarvis", english: true)
+        var composer = TranscriptQuote.Draft(draft)
+        composer.references = [reference, python]
+        let restored = TranscriptQuote.Draft(composer.message)
+        precondition(restored.text == draft && restored.references.map(\.language) == ["swift", "python"])
+        precondition(restored.references.first?.markdown == reference.markdown && reference.lineCount == 102)
+        precondition(restored.message == composer.message && restored.byteCount == composer.message.utf8.count)
+        let program = WorkMarkdown(reference.markdown)
+        guard program.blocks.count == 1, case .snippet(let snippet) = program.blocks[0].content else {
+            preconditionFailure("A code quote must render as one fenced block")
+        }
+        precondition(snippet.language == "swift" && snippet.code == code.replacingOccurrences(of: "\r\n", with: "\n"))
+        composer.references.removeFirst()
+        precondition(composer.text == draft && !composer.message.contains("fence"))
+        composer.text = ""
+        precondition(!composer.isEmpty && TranscriptQuote.Draft(composer.message).text.isEmpty)
+        composer.append(restored.message)
+        precondition(composer.references.count == 3 && composer.text == draft)
+        print("PASS long code, indentation, nested fence, multiple references, removal and retry")
+
         let plain = "页面 https://example.org/page 和 \u{60}https://example.org/script\u{60} [拒绝](file:///tmp/test) https://user:password@example.org"
         guard case .prose(let body,_) = WorkMarkdown(plain).blocks.first?.content else { preconditionFailure() }
         precondition(body.runs.compactMap(\.link).map(\.absoluteString) == ["https://example.org/page"])
@@ -88,6 +110,16 @@ import SwiftUI
         try Data().write(to:other)
         try fs.createSymbolicLink(at:base.appendingPathComponent("link.swift"),withDestinationURL:other)
         try fs.createSymbolicLink(at:base.appendingPathComponent("dir"),withDestinationURL:neighbor)
+        let selectedFile = base.appendingPathComponent("季度报告 #1 100%.pdf")
+        try Data().write(to: selectedFile)
+        try Data().write(to: neighbor.appendingPathComponent(selectedFile.lastPathComponent))
+        let attachment = TranscriptFile.attachment(selectedFile)
+        precondition(attachment.regular(in: base) == selectedFile.resolvingSymlinksInPath())
+        precondition(attachment.regular(in: neighbor) == nil)
+        precondition(TranscriptFile.attachment(base.appendingPathComponent("link.swift")).resolve(in: base) == nil)
+        precondition(MaterialFileType(extension: attachment.ext) == .pdf && attachment.previewable)
+        precondition(!TranscriptFile.attachment(base.appendingPathComponent("demo.zip")).previewable)
+        print("PASS composer attachments keep literal names, scope and preview types")
         let md = "[文件](示例%20文档.swift#L7) \u{60}示例 文档.swift:42:5\u{60} [位置](<示例 文档.swift>) [重复](示例%20文档.swift#L7)"
         let paths = TranscriptFile.candidates(in:md)
         precondition(TranscriptFile.candidates(in:"文件 ./src/module.swift:18:2。").first?.path == "src/module.swift")

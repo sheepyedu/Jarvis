@@ -114,13 +114,10 @@ struct PeopleView: View {
     }
     private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
         return HStack(spacing: 10) {
-            Picker(app.t("人物分组", "People group"), selection: $group) {
-                ForEach(PeopleGroup.allCases) { value in
-                    Text("\(value.name(app.english))  \(matches[value]?.count ?? 0)")
-                        .monospacedDigit().tag(value)
-                }
-            }
-            .deskPageTabs().labelsHidden().fixedSize()
+            DeskPageTabs(app.t("人物分组", "People group"), selection: $group, PeopleGroup.allCases.map { value in
+                .init(value, "\(value.name(app.english))  \(matches[value]?.count ?? 0)")
+            })
+            .layoutPriority(1)
             .accessibilityIdentifier("people.group")
             if !preview, standaloneSearch == nil {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
@@ -405,11 +402,7 @@ private struct PeopleProfile: View {
                     MemoryAvatar(row: item, size: 60, tint: PeopleInk.graphite).padding(.top, 4)
                         .frame(maxWidth: .infinity)
                         .overlay(alignment: .topTrailing) {
-                            Button(action: close) {
-                                Image(deskIcon: "xmark").frame(width: 22, height: 22)
-                                    .background(.primary.opacity(0.06), in: Circle())
-                            }
-                            .buttonStyle(.plain).help(app.t("收起详情", "Close details"))
+                            ToolGlyph("xmark", app.t("收起详情", "Close details"), action: close)
                         }
                     Text(item.personName).deskFont(.system(size: 19, weight: .semibold)).multilineTextAlignment(.center)
                     if !item.personSubtitle.isEmpty && item.personSubtitle != item.fields["0"] {
@@ -451,9 +444,7 @@ private struct PeopleProfile: View {
                         Text(String(related.count)).foregroundStyle(.secondary)
                         Spacer()
                         if !preview {
-                            Button(action: add) { Image(deskIcon: "plus").frame(width: 22, height: 22) }
-                                .buttonStyle(.plain).foregroundStyle(app.accent).help(
-                                    app.t("关联新记忆", "Add linked memory"))
+                            ToolGlyph("plus", app.t("关联新记忆", "Add linked memory"), action: add)
                         }
                     }.padding(.top, 9)
                     if related.isEmpty {
@@ -559,9 +550,8 @@ private struct PersonEditActions: View {
                 Label(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil")
             }.buttonStyle(QuietPill(compact:true)).deskFont(.caption)
             Button(role: .destructive) { confirmRemoval = true } label: {
-                Image(deskIcon:"trash").foregroundStyle(.red).frame(width:26,height:26)
-                    .background(.red.opacity(0.08),in:Circle())
-            }.buttonStyle(.plain).help(app.t("删除人物","Delete person"))
+                Image(deskIcon: "trash").foregroundStyle(.red)
+            }.deskBarControl().help(app.t("删除人物","Delete person"))
                 .accessibilityLabel(app.t("删除人物","Delete person"))
         }.deskSheet(isPresented: $edit) { PersonNameEditor(row: row) }
          .modifier(PersonRemoval(row:row,confirm:$confirmRemoval))
@@ -617,6 +607,6 @@ struct PersonNameEditor: View {
                 }.keyboardShortcut(.defaultAction)
                     .disabled(value.isEmpty || value.count > 120 || (value == row.title && group == row.circle))
             }
-        }.padding(24).frame(width: 380)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 380)
     }
 }

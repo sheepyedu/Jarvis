@@ -392,8 +392,8 @@ struct RecentUpdateList: View {
                                         Button {
                                             use(item)
                                         } label: {
-                                            Image(deskIcon: "plus").frame(width: 23, height: 23)
-                                        }.buttonStyle(.glass).buttonBorderShape(.circle)
+                                            Image(deskIcon: "plus")
+                                        }.deskBarControl()
                                             .help(english ? "Add this summary to the draft" : "添加这条摘要到草稿")
                                             .accessibilityLabel(
                                                 (english ? "Add to draft · " : "添加至草稿 · ") + item.name(english))
@@ -407,7 +407,7 @@ struct RecentUpdateList: View {
                                 .id(item.id)
                             }
                         }
-                    }.deskScrollGutters(24)
+                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
                         .onAppear { if let first { reader.scrollTo(first, anchor: .center) } }
                 }
             }

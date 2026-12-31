@@ -30,12 +30,12 @@ extension View {
     }
 
     func deskSheet<Panel: View>(
-        isPresented: Binding<Bool>, dismissOnBackdrop: Bool = false, onDismiss: (() -> Void)? = nil,
+        isPresented: Binding<Bool>, fitsOwner: Bool = false, dismissOnBackdrop: Bool = false, onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Panel
     ) -> some View {
         background {
             if isPresented.wrappedValue {
-                DeskPanelAnchor(edge: nil, dismissOnBackdrop: dismissOnBackdrop, content: content(), close: {
+                DeskPanelAnchor(edge: nil, fitsOwner: fitsOwner, dismissOnBackdrop: dismissOnBackdrop, content: content(), close: {
                     if isPresented.wrappedValue { isPresented.wrappedValue = false }
                 }, didClose: onDismiss)
                 .transition(.identity)
@@ -88,8 +88,62 @@ extension View {
 /// The desktop and its child panels use the same contour. Draw the two
 /// hairlines inward so the panel's size and click targets never change.
 enum DeskSurfaceStyle {
+    static let radius: CGFloat = 15
+    static let contentInset: CGFloat = 20
+    static let closeInset: CGFloat = 12
+    static let shadowRadius: CGFloat = 14
+    static let shadowOffset: CGFloat = 4
+
     static func outline(expansion: CGFloat = 1, inset: CGFloat = 0) -> RoundedRectangle {
-        RoundedRectangle(cornerRadius: max(0, 15 * expansion - inset), style: .continuous)
+        RoundedRectangle(cornerRadius: max(0, radius * expansion - inset), style: .continuous)
+    }
+}
+
+/// Reserve the button's space in the header, but let the panel position it.
+/// A tall icon, wrapped subtitle or scrolling form must not move the close target.
+struct DeskPanelClose: View {
+    private let title: String
+    private let shortcut: KeyboardShortcut?
+    private let action: () -> Void
+
+    init(_ title: String, shortcut: KeyboardShortcut? = .cancelAction, action: @escaping () -> Void) {
+        self.title = title
+        self.shortcut = shortcut
+        self.action = action
+    }
+
+    var body: some View {
+        Color.clear.frame(width: ToolGlyph.side, height: ToolGlyph.side)
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .preference(key: PanelCloseKey.self, value: self)
+    }
+
+    fileprivate var button: some View {
+        ToolGlyph("xmark", title, action: action)
+            .accessibilityIdentifier("desk.panel.close")
+            .keyboardShortcut(shortcut)
+            .onExitCommand(perform: shortcut == .defaultAction ? action : nil)
+    }
+}
+
+private struct PanelCloseKey: PreferenceKey {
+    static var defaultValue: DeskPanelClose? { nil }
+    static func reduce(value: inout DeskPanelClose?, nextValue: () -> DeskPanelClose?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension View {
+    func deskPanelCloseLayer() -> some View {
+        overlayPreferenceValue(PanelCloseKey.self) { close in
+            if let close {
+                close.button
+                    .padding([.top, .trailing], DeskSurfaceStyle.closeInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+        }
+        // The UI Kit's example panel owns its close action independently.
+        .transformPreference(PanelCloseKey.self) { $0 = nil }
     }
 }
 
@@ -108,6 +162,7 @@ struct DeskPanelCard<Content: View>: View {
             // One opaque backing clipped with the content. A second material
             // under the opaque preferences page showed through at the corners.
             .background(DeskPalette.content(scheme))
+            .deskPanelCloseLayer()
             .deskMeasurementLayer()
             .clipShape(shape)
             .overlay {
@@ -117,7 +172,8 @@ struct DeskPanelCard<Content: View>: View {
                 }.allowsHitTesting(false)
             }
             .contentShape(shape)
-            .shadow(color: Color.black.opacity(dark ? 0.19 : 0.09), radius: 14, y: 4)
+            .shadow(color: Color.black.opacity(dark ? 0.19 : 0.09),
+                    radius: DeskSurfaceStyle.shadowRadius, y: DeskSurfaceStyle.shadowOffset)
     }
 }
 
@@ -299,10 +355,7 @@ private struct DeskPanelLayer: View {
                 DeskMenuSurface(anchor: anchor, content: content)
             } else {
                 DeskPanelPlacement(anchor: anchor, edge: edge) {
-                    DeskPanelCard {
-                        DeskScrollView([.horizontal, .vertical]) { content.fixedSize() }
-                            .scrollBounceBehavior(.basedOnSize)
-                    }
+                    DeskPanelCard { content }
                     .overlay { DeskBackdrop(dimming: dimming, card: true) }
                     .animation(reduced ? nil : .timingCurve(0.2, 0.65, 0.3, 1, duration: 0.22)) { layer in
                         layer.scaleEffect(visible ? 1 : 0.965, anchor: .center)
@@ -348,6 +401,7 @@ extension NSWindow {
 
 private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
     let edge: Edge?
+    var fitsOwner = false
     var dismissOnBackdrop = false
     let content: Panel
     let close: () -> Void
@@ -366,13 +420,22 @@ private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
         // hosting roots. Reset local list/button styling at the panel boundary.
         let environment = context.environment
         let root = content
-            .lineLimit(nil).deskButtonCursors().controlSize(.regular)
+            .lineLimit(nil).buttonStyle(QuietPill(compact: true)).controlSize(.regular)
             .environment(\.deskDismiss, DeskDismiss { [weak view] in view?.requestClose() })
             .environment(\.deskDimming, view.dimming)
             .environment(\.isEnabled, true)
             .environment(\.self, environment)
         view.menuPoint = menuPoint
-        view.update(content: AnyView(root), edge: edge, dismissOnBackdrop: dismissOnBackdrop,
+        // Split panels adapt to the available width and scroll only their detail
+        // column. Keep an outer viewport only for fixed, potentially oversized forms.
+        let body: AnyView
+        if isMenu || fitsOwner {
+            body = AnyView(root)
+        } else {
+            body = AnyView(DeskScrollView([.horizontal, .vertical]) { root.fixedSize() }
+                .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical]))
+        }
+        view.update(content: body, edge: edge, dismissOnBackdrop: dismissOnBackdrop,
                     close: close, didClose: didClose, isMenu: isMenu, scheme: scheme)
     }
 

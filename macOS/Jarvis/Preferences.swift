@@ -102,7 +102,7 @@ struct PreferencePane: View {
                         .padding(.leading, compact ? 7 : 6)
                 }
             }
-            .sheetBounds(width: 820, height: 598)
+            .frame(minWidth: 0, idealWidth: 820, maxWidth: 820, minHeight: 0, idealHeight: 598, maxHeight: 598)
             .background(DeskPalette.shell(scheme))
             #endif
         }
@@ -128,7 +128,7 @@ struct PreferencePane: View {
                 if !query.isEmpty {
                     Button { query = ""; searching = true } label: {
                         Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                            .frame(width: 24, height: 24)
                     }.buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(app.t("清除搜索", "Clear search"))
                 }
             }
@@ -188,12 +188,7 @@ struct PreferencePane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
-                Button { dismiss() } label: {
-                    Image(deskIcon: "xmark").font(.system(size: 13, weight: .medium))
-                        .frame(width: 28, height: 28).contentShape(Rectangle())
-                }
-                .buttonStyle(DeskActionStyle(subdued: true))
-                .accessibilityLabel(app.t("关闭", "Close"))
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
             .padding(.leading, 18).padding(.trailing, 11).frame(height: 52)
             pageContent
@@ -330,7 +325,7 @@ struct PreferencePane: View {
                         Text(verbatim: email).foregroundStyle(.secondary).deskSelectableText()
                             .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
                         Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
-                            .deskButtonCursors(.bordered).foregroundStyle(.red).accessibilityIdentifier("finance.logout")
+                            .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.logout")
                             .deskAlert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
                                 DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
                                 DeskAlertButton(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
@@ -344,10 +339,10 @@ struct PreferencePane: View {
                         HStack {
                             if let signIn = finance.signIn {
                                 Button(app.t("登录 MemoraX", "Sign in to MemoraX")) { signIn() }
-                                    .deskButtonCursors(.borderedProminent).accessibilityIdentifier("finance.signIn")
+                                    .buttonStyle(.deskPrimary).accessibilityIdentifier("finance.signIn")
                             }
                             Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
-                                .deskButtonCursors(.bordered).accessibilityIdentifier("finance.exitGuest")
+                                .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.exitGuest")
                         }
                     }
                 }.sheetInset()
@@ -361,8 +356,8 @@ struct PreferencePane: View {
                     Text(app.codexSetupStatus).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(app.t("智能体接入", "Agent setup")) { ai = true }.deskButtonCursors(.bordered)
-                Button(app.t("账户与额度", "Account & usage")) { account = true }.deskButtonCursors(.bordered)
+                Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(QuietPill(compact: true))
+                Button(app.t("账户与额度", "Account & usage")) { account = true }.buttonStyle(QuietPill(compact: true))
             }.sheetInset()
         }
     }
@@ -525,102 +520,5 @@ private struct IdentityCard: View {
                     startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 19)
             )
             .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(.primary.opacity(0.08)))
-    }
-}
-
-struct QuickSearch: View {
-    @EnvironmentObject var app: JarvisStore
-    @EnvironmentObject var memory: MemoryStore
-    @Environment(\.dismiss) var dismiss
-    @FocusState var focus: Bool
-    @State var query = ""
-    private var matches: [MemoryRecord] {
-        let visible = memory.records.filter { !$0.isPrivate && !$0.isFrozen }
-        if query.isEmpty { return Array(visible.sorted { $0.updated > $1.updated }.prefix(5)) }
-        return visible.filter { match($0.searchText(app.english)) }
-    }
-    func match(_ s: String) -> Bool { query.isEmpty || s.localizedCaseInsensitiveContains(query) }
-    var body: some View {
-        let matches = self.matches
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                HStack {
-                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(app.t("搜索页面、对话、待办与记忆", "Search pages, chats, to-dos and memories"), text: $query)
-                        .textFieldStyle(.plain).deskFont(.title3).focused($focus)
-                    if !query.isEmpty {
-                        Button { query = ""; focus = true } label: {
-                            Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.deskButtonCursors(.plain).accessibilityLabel(app.t("清除搜索", "Clear search"))
-                    }
-                }.deskSearchRegion()
-                Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-            }.sheetInset(10)
-            DeskScrollView {
-                LazyVStack(alignment: .leading, spacing: 4) {
-                    if query.isEmpty {
-                        Text(app.t("功能入口", "Shortcuts")).deskFont(.headline).padding(.leading, 10)
-                    }
-                    ForEach(SidebarLink.core) { link in
-                        if match(link.name(true) + link.name(false) + (link == .page(.jarvis) ? "Jarvis" : "")) {
-                            result(link.symbol, link.name(app.english), app.t("页面", "Page")) { app.navigate(link) }
-                        }
-                    }
-                    ForEach(MemoryCategory.allCases) { type in
-                        if match(type.name(true) + type.name(false) + (type == .people ? "人脉Network" : "")) {
-                            result(type.icon, type.name(app.english), app.t("记忆", "Memory")) {
-                                app.navigate(.topic(type))
-                            }
-                        }
-                    }
-                    if match("资料 Materials") {
-                        result("folder", app.t("资料", "Materials"), app.t("记忆", "Memory")) { app.openMaterials() }
-                    }
-                    if match("编辑侧边栏Edit sidebar") {
-                        result("sidebar.left", app.t("编辑侧边栏", "Edit sidebar"), app.t("设置", "Settings")) {
-                            app.searchDestination = .sidebar
-                        }
-                    }
-                    if query.isEmpty {
-                        Divider()
-                        Text(app.t("最近记忆", "Recent memories")).deskFont(.headline).padding(.leading, 10)
-                        if matches.isEmpty { Text(app.t("暂无记忆", "No recent memories")).foregroundStyle(.secondary).padding(10) }
-                    } else {
-                        ForEach((app.recentChats + app.archivedChats).filter { chat in
-                            match(chat.title) || chat.entries.contains { match($0.text) }
-                        }) { chat in
-                            result(chat.archived ? "archivebox" : chat.pinned ? "pin.fill" : "bubble.left", chat.title,
-                                   chat.archived ? app.t("已归档", "Archived") : app.t("聊天", "Chat")) { app.openChat(chat.id) }
-                        }
-                        ForEach(app.desk.todos.filter { match($0.text) }) { item in
-                            result("checkmark.circle", item.text, app.t("待办", "To-do")) {
-                                app.searchDestination = .todo(item.id)
-                            }
-                        }
-                    }
-                    ForEach(matches) { r in
-                        result(r.category.icon, r.title, r.category.name(app.english)) { app.searchDestination = .memory(r.id) }
-                    }
-                    if !query.isEmpty {
-                        result("sparkles", app.t("问 Jarvis · ", "Ask Jarvis · ") + query, "Jarvis") { app.ask(query) }
-                    }
-                }
-            }.deskScrollGutters(16)
-        }.padding(16).sheetBounds(width: 575, height: 440).sheetTint(app.accent).onAppear { focus = true }
-    }
-    private func result(_ icon: String, _ title: String, _ category: String, action: @escaping () -> Void)
-        -> some View
-    {
-        Button {
-            action()
-            dismiss()
-        } label: {
-            HStack(spacing: 12) {
-                Image(deskIcon: icon).foregroundStyle(app.accent).frame(width: 20)
-                Text(title).lineLimit(1)
-                Spacer()
-                Text(category).deskFont(.caption).foregroundStyle(.secondary)
-            }.padding(10).background(.primary.opacity(0.037), in: RoundedRectangle(cornerRadius: 10))
-        }.deskButtonCursors(.plain)
     }
 }

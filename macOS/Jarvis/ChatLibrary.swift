@@ -234,9 +234,8 @@ private struct LibraryAccessory: ViewModifier {
             if let pinnedChat {
                 let hint = app.t("取消置顶", "Unpin")
                 Button(action: unpin) {
-                    Image(deskIcon: "pin.fill").font(.system(size: 13))
+                    RailGlyph(symbol: "pin.fill", size: 14)
                         .frame(width: 24, height: RailLayout.row)
-                        .contentShape(Rectangle())
                 }
                 .buttonStyle(DeskActionStyle(tintOnly: true))
                 .focused($pinFocused)
@@ -316,7 +315,7 @@ struct ChatLibraryView: View {
             DeskMenu(tintOnly: true) {
                 actions(chat)
             } label: {
-                Image(deskIcon: "ellipsis").frame(width: 32, height: RailLayout.row)
+                RailGlyph(symbol: "ellipsis", size: 14).frame(width: 32, height: RailLayout.row)
                     .contentShape(Rectangle())
             }
             .fixedSize()
@@ -392,11 +391,14 @@ struct ChatLibraryView: View {
                 openFolders.insert(folder.id)
                 app.startNewChat(in: folder.id)
             } label: {
-                Image(deskIcon: "plus").font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(width: 32, height: RailLayout.row).contentShape(Rectangle())
+                RailGlyph(symbol: "plus.bubble", size: 15)
+                    .frame(width: 32, height: RailLayout.row)
             }
+            .buttonStyle(DeskActionStyle(tintOnly: true))
+            .deskMeasure("图标按钮", .control)
             .deskTooltip(t("在文件夹中新建对话", "New chat in folder"))
             .accessibilityLabel(t("在文件夹中新建对话", "New chat in folder"))
+            .accessibilityIdentifier("rail.folder.newChat." + folder.id.uuidString)
             .modifier(LibraryAccessory())
         }
         .deskButtonCursors(.plain)
@@ -415,10 +417,9 @@ struct ChatLibraryView: View {
             HStack(spacing: 0) {
                 groupTitle(t("文件夹", "Folders"), showing: $showFolders)
                 Button { nameFolder() } label: {
-                    Image(deskIcon: "plus").font(.system(size: 12)).foregroundStyle(.secondary)
-                        .frame(width: 32, height: 27).contentShape(Rectangle())
+                    Image(deskIcon: "plus")
                 }
-                .deskButtonCursors(.plain)
+                .deskBarControl(side: 26).frame(width: 32, height: 27)
                 .accessibilityLabel(t("新建文件夹", "New folder"))
                 .accessibilityIdentifier("rail.newFolder")
                 .deskTooltip(t("新建文件夹", "New folder"))
@@ -470,7 +471,8 @@ struct ChatLibraryView: View {
                 ForEach(app.unsentChats) { draft in
                     Button { app.resumeUnsentChat(draft.id) } label: {
                         HStack(spacing: RailLayout.gap) {
-                            Text(draft.input.text.isEmpty ? t("未发送草稿", "Unsent draft") : draft.input.text).lineLimit(1)
+                            let summary = TranscriptQuote.Draft(draft.input.text).summary(english: app.english)
+                            Text(verbatim: summary.isEmpty ? t("未发送草稿", "Unsent draft") : summary).lineLimit(1)
                             Spacer(minLength: 0)
                             Text(t("草稿", "Draft")).deskFont(.caption).foregroundStyle(.secondary)
                         }

@@ -73,6 +73,7 @@ struct WorkRemoteDirectorySheet: View {
             SheetHeading(work.hostLabel, "server.rack", tone: .indigo).lineLimit(2)
             HStack {
                 Button { browse(((listing?.path ?? "/") as NSString).deletingLastPathComponent) } label: { Image(deskIcon:"arrow.up") }
+                    .deskBarControl()
                     .accessibilityLabel(app.t("上一级目录", "Parent directory"))
                 TextField(app.t("远端绝对路径","Remote absolute path"),text:$entry).onSubmit { browse(entry) }
                 Button(app.t("前往","Go")) { browse(entry) }
@@ -88,9 +89,9 @@ struct WorkRemoteDirectorySheet: View {
                 Button(app.t("取消","Cancel")) { ticket = UUID(); dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button(app.t("选择目录","Select folder")) { browse(entry,choose:true) }
-                    .disabled(!RemoteServerProfile.validPath(entry) || busy).buttonStyle(.borderedProminent)
+                    .disabled(!RemoteServerProfile.validPath(entry) || busy).buttonStyle(.deskPrimary)
             }
-        }.padding(20).sheetBounds(width: 500, height: 410).sheetTint(.indigo).onAppear { browse(work.remoteDirectory ?? "~") }
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 500, height: 410).onAppear { browse(work.remoteDirectory ?? "~") }
     }
 }
 
@@ -147,8 +148,8 @@ struct RemoteTeamMemberSheet: View {
                             dismiss()
                         } catch { issue = error.localizedDescription }
                     }
-                }.buttonStyle(.borderedProminent).disabled(hosts.isEmpty || !RemoteServerProfile.validPath(directory))
+                }.buttonStyle(.deskPrimary).disabled(hosts.isEmpty || !RemoteServerProfile.validPath(directory))
             }
-        }.disabled(busy).interactiveDismissDisabled(busy).padding(22).frame(width:425).sheetTint(.indigo).onAppear { server = hosts.first?.id ?? "" }
+        }.disabled(busy).interactiveDismissDisabled(busy).padding(DeskSurfaceStyle.contentInset).frame(width:425).onAppear { server = hosts.first?.id ?? "" }
     }
 }

@@ -89,7 +89,7 @@ struct DeskToastCard: View {
             }
             Button(action: close) {
                 Image(deskIcon: "xmark").font(.system(size: 11, weight: .medium))
-                    .frame(width: 24, height: 26).contentShape(Rectangle())
+                    .frame(width: 24, height: 26)
             }
             .buttonStyle(DeskActionStyle(subdued: true))
             .accessibilityLabel(app.t("关闭", "Close"))

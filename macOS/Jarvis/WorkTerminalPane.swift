@@ -506,7 +506,7 @@ private struct TerminalSshReconnectOverlay: View {
                     Spacer()
                     Button(tty.reconnectGaveUp ? (en ? "Reconnect" : "重新连接") : (en ? "Reconnect now" : "立即重连")) {
                         tty.reconnectNow()
-                    }.buttonStyle(.borderedProminent)
+                    }.buttonStyle(.deskPrimary)
                 }
             }
         }.padding(18).frame(maxWidth:370)
@@ -552,9 +552,12 @@ struct TerminalSurface<Log:View>:View {
             Text(query.isEmpty ? "" : tty.match).deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary)
             Toggle("Aa",isOn:$exact).help(en ? "Match case":"区分大小写").onChange(of:exact){_,_ in find(typing:true)}
             Toggle(".*",isOn:$regex).help(en ? "Regular expression":"正则表达式").onChange(of:regex){_,_ in find(typing:true)}
-            Button {find(true)} label:{Image(deskIcon:"chevron.up")}.help(en ? "Previous":"上一个")
-            Button {find()} label:{Image(deskIcon:"chevron.down")}.help(en ? "Next":"下一个")
-            Button {closeSearch()} label:{Image(deskIcon:"xmark")}.help(en ? "Close":"关闭")
+            Button {find(true)} label:{Image(deskIcon:"chevron.up").frame(width:22,height:22)}
+                .buttonStyle(DeskActionStyle(subdued: true)).help(en ? "Previous":"上一个")
+            Button {find()} label:{Image(deskIcon:"chevron.down").frame(width:22,height:22)}
+                .buttonStyle(DeskActionStyle(subdued: true)).help(en ? "Next":"下一个")
+            Button {closeSearch()} label:{Image(deskIcon:"xmark").frame(width:22,height:22)}
+                .buttonStyle(DeskActionStyle(subdued: true)).help(en ? "Close":"关闭")
         }.toggleStyle(.button).controlSize(.small).padding(7)
             .background(.quaternary,in:.rect(cornerRadius:8)).onAppear {DispatchQueue.main.async {if searching {focused=true}}}
             .deskSearchRegion()
@@ -562,10 +565,10 @@ struct TerminalSurface<Log:View>:View {
     var body:some View {
         VStack(spacing:8) {
             HStack(spacing:10) {
-                Picker("",selection:$tty.showing){
-                    Text(en ? "Session log":"执行记录").tag(false)
-                    Text(en ? "Interactive CLI":"交互终端").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                DeskPageTabs(en ? "Terminal view" : "终端视图", selection: $tty.showing, [
+                    .init(false, en ? "Session log" : "执行记录"),
+                    .init(true, en ? "Interactive CLI" : "交互终端")
+                ]).layoutPriority(1)
                 if tty.running {
                     Circle().fill(tty.canInput ? Color.green : Color.orange).frame(width:6,height:6)
                     Text(verbatim:tty.label).deskFont(.caption).lineLimit(1)
@@ -573,12 +576,13 @@ struct TerminalSurface<Log:View>:View {
                 Spacer()
                 if tty.showing {
                     Button {openSearch()} label:{Image(deskIcon:"magnifyingglass")}
+                        .deskBarControl()
                         .keyboardShortcut(tabs.current === work ? KeyboardShortcut("f",modifiers:.command):nil).help(en ? "Find in terminal":"查找终端内容")
                     if tty.running {
                         Button(en ? "End process":"结束进程"){tty.stop()}
                     } else {
                         Button(tty.needsReconnect ? (en ? "Reconnect":"重新连接") : work.remoteServerID != nil ? (en ? "Start shell":"启动终端") : (en ? "Launch \(work.agent.title)" : "启动 \(work.agent.title)")){tty.start(work)}
-                            .buttonStyle(.borderedProminent).disabled(work.active)
+                            .buttonStyle(.deskPrimary).disabled(work.active)
                     }
                 }
             }

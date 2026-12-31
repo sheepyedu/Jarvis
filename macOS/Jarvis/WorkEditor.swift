@@ -5,7 +5,6 @@ import SwiftUI
 @MainActor final class WorkTextView: NSTextView {
     static let minimumDraftHeight: CGFloat = 36
     private static let maximumDraftHeight: CGFloat = 142
-    static let draftGutter: CGFloat = 14
     // A click can move the insertion point without starting a text edit.
     // Read the final responder after AppKit finishes handing focus over.
     var focusChanged: ((Bool) -> Void)?
@@ -290,7 +289,7 @@ private struct WorkEditorField: NSViewRepresentable {
         v.isVerticallyResizable = true
         v.isHorizontallyResizable = false
         v.autoresizingMask = [.width]
-        v.textContainerInset = NSSize(width: WorkTextView.draftGutter, height: 5)
+        v.textContainerInset = NSSize(width: ComposerGeometry.contentInset, height: 5)
         v.textContainer?.widthTracksTextView = true
         v.textContainer?.lineFragmentPadding = 0
         v.delegate = context.coordinator
@@ -381,6 +380,8 @@ private struct WorkEditorField: NSViewRepresentable {
 struct WorkEditor: View {
     @ObservedObject var work: WorkSession
     @Binding var text: String
+    @Binding var references: [TranscriptQuote.Reference]
+    let memoryIDs: [UUID]
     @Binding var focused: Bool
     let en: Bool
     let submit: () -> Void
@@ -396,10 +397,13 @@ struct WorkEditor: View {
     let prompt: String?
     init(
         work: WorkSession, text: Binding<String>, focused: Binding<Bool>, en: Bool, submit: @escaping () -> Void,
-        alternate: @escaping () -> Void, prompt: String? = nil
+        alternate: @escaping () -> Void, prompt: String? = nil,
+        references: Binding<[TranscriptQuote.Reference]> = .constant([]), memoryIDs: [UUID] = []
     ) {
         self.work = work
         _text = text
+        _references = references
+        self.memoryIDs = memoryIDs
         _focused = focused
         self.en = en
         self.submit = submit
@@ -460,28 +464,27 @@ struct WorkEditor: View {
         work.requestFocus()
         if !fill { submit() }
     }
+    private var hasAttachments: Bool { !memoryIDs.isEmpty || !work.files.isEmpty || !references.isEmpty }
     private var visibleRows: Int {
         let height = NSApp.keyWindow?.contentView?.bounds.height ?? 680
-        let budget = work.homeEditor ? height * 0.63 - 153 : height - 315
-        let rows = Int((budget - (work.files.isEmpty ? 0 : 61)) / 48)
+        let budget = work.homeEditor ? height * 0.63 - 163 : height - 325
+        let rows = Int((budget - (hasAttachments ? ComposerAttachments.height + 7 : 0)) / 48)
         return min(max(commands.count, 1), max(2, min(5, rows)))
     }
     private var menu: some View {
         let rows = commands
+        let group = Binding(get: { category }, set: { tab in
+            category = tab
+            choice = 0
+            work.requestFocus()
+        })
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                ForEach(0..<3, id: \.self) { tab in
-                    let name = [en ? "Commands" : "命令", "Jarvis", en ? "Skills" : "技能"][tab]
-                    Button {
-                        category = tab
-                        choice = 0
-                        work.requestFocus()
-                    } label: {
-                        Text(name).deskFont(.callout.weight(.medium)).padding(.horizontal, 7).frame(height: 22)
-                            .background(.primary.opacity(category == tab ? 0.08 : 0), in: .rect(cornerRadius: 7))
-                    }.buttonStyle(.plain).deskHandCursor().foregroundStyle(category == tab ? Color.primary : .secondary)
-                        .accessibilityIdentifier("chat.group." + String(tab))
-                }
+                DeskPageTabs(en ? "Command group" : "命令分组", selection: group, [
+                    .init(0, en ? "Commands" : "命令", identifier: "chat.group.0"),
+                    .init(1, "Jarvis", identifier: "chat.group.1"),
+                    .init(2, en ? "Skills" : "技能", identifier: "chat.group.2")
+                ]).layoutPriority(1)
                 Spacer()
                 Text(en ? "↑↓  Select   ⇥  Complete" : "↑↓  选择    ⇥  补全").deskFont(.caption).foregroundStyle(.secondary)
             }
@@ -533,7 +536,7 @@ struct WorkEditor: View {
     }
 
     private func keyboard(_ key: UInt16) -> Bool {
-        if word.isEmpty || dismissed, work.files.isEmpty, [125, 126].contains(key), text.isEmpty || recalled >= 0 {
+        if word.isEmpty || dismissed, work.files.isEmpty, references.isEmpty, [125, 126].contains(key), text.isEmpty || recalled >= 0 {
             let history = work.lines.reversed().filter { $0.mine && $0.peer == nil }.map(\.text)
             guard !history.isEmpty else { return false }
             if recalled < 0 { heldDraft = text }
@@ -570,10 +573,9 @@ struct WorkEditor: View {
                     Text(en ? "Reading attachments…" : "正在载入附件…").deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
-            if !work.files.isEmpty {
-                DeskScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) { ForEach(work.files, id: \.self) { file in chip(file) } }
-                }
+            if hasAttachments {
+                ComposerAttachments(references: $references, english: en, memoryIDs: memoryIDs, files: work.files,
+                                    pasted: work.temporaryFiles, removeFile: { work.removeFiles([$0]) })
             }
             if !dismissed && word.hasPrefix("@") && !matches.isEmpty {
                 ScrollViewReader { proxy in
@@ -607,12 +609,13 @@ struct WorkEditor: View {
                 )
                 // Extend the viewport into both existing margins. The matching
                 // text inset keeps wrapping and the placeholder in place.
-                .padding(.horizontal, -WorkTextView.draftGutter)
+                .padding(.horizontal, -ComposerGeometry.contentInset)
             }
         }
         .overlay(alignment: .topLeading) {
             if !dismissed && (!commands.isEmpty || word == "/") {
-                menu.fixedSize(horizontal: false, vertical: true).offset(y: -CGFloat(visibleRows) * 48 - 71)
+                menu.fixedSize(horizontal: false, vertical: true)
+                    .alignmentGuide(.top) { $0[.bottom] + 26 }
             }
         }.zIndex(2)
         .onChange(of: text) { _, value in if value.isEmpty { recalled = -1 } }
@@ -628,57 +631,5 @@ struct WorkEditor: View {
             let files = await WorkWorkspace.files(root, filter: filter)
             if !Task.isCancelled { matches = files }
         }
-    }
-    private func chip(_ file: URL) -> some View {
-        let image =
-            ["jpg", "jpeg", "png", "webp", "gif"].contains(file.pathExtension.lowercased()) && !file.hasDirectoryPath
-        let pasted = work.temporaryFiles.contains(file)
-        return HStack(spacing: 6) {
-            if image {
-                WorkThumbnail(file: file).id(file)
-            } else {
-                Image(deskIcon: file.hasDirectoryPath ? "folder" : "doc").foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(pasted ? (en ? "Screenshot" : "粘贴的图片") : file.lastPathComponent)
-                    .lineLimit(1).truncationMode(.middle).frame(maxWidth: 135, alignment: .leading)
-                Text(
-                    image
-                        ? (en ? "Image input" : "图片输入")
-                        : WorkFiles.canInline(file) ? (en ? "Text input" : "文本输入") : (en ? "Path reference" : "路径引用")
-                ).deskFont(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Button {
-                work.removeFiles([file])
-            } label: {
-                Image(deskIcon: "xmark.circle.fill")
-            }
-            .buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(en ? "Remove" : "移除")
-        }.deskFont(.callout).padding(7).background(.primary.opacity(0.055), in: .rect(cornerRadius: 10)).help(file.path)
-    }
-}
-
-private struct WorkThumbnail: View {
-    let file: URL
-    @State private var thumb: NSImage?
-    var body: some View {
-        Group {
-            if let thumb { Image(nsImage: thumb).resizable().scaledToFill() } else { Image(deskIcon: "photo") }
-        }.frame(width: 36, height: 34).clipShape(.rect(cornerRadius: 5))
-            .task(id: file) {
-                let url = file
-                let cg = await Task.detached(priority: .utility) { () -> CGImage? in
-                    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-                    return CGImageSourceCreateThumbnailAtIndex(
-                        source, 0,
-                        [
-                            kCGImageSourceCreateThumbnailFromImageAlways: true,
-                            kCGImageSourceCreateThumbnailWithTransform: true,
-                            kCGImageSourceThumbnailMaxPixelSize: 100,
-                        ] as CFDictionary)
-                }.value
-                if let cg { thumb = NSImage(cgImage: cg, size: .zero) }
-            }
     }
 }

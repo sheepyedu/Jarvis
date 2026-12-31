@@ -86,11 +86,11 @@ extension AttributedString {
 }
 
 private struct TranscriptQuoteKey: EnvironmentKey {
-    static let defaultValue: ((String) -> Void)? = nil
+    static let defaultValue: ((WorkMarkdown.Snippet) -> Void)? = nil
 }
 
 extension EnvironmentValues {
-    var transcriptQuote: ((String) -> Void)? {
+    var transcriptQuote: ((WorkMarkdown.Snippet) -> Void)? {
         get { self[TranscriptQuoteKey.self] }
         set { self[TranscriptQuoteKey.self] = newValue }
     }
@@ -98,26 +98,32 @@ extension EnvironmentValues {
 
 struct TranscriptUserText: View {
     let text: String
+    var body: some View {
+        let message = TranscriptQuote.Draft(text)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(message.references.enumerated()), id: \.offset) { _, reference in
+                TranscriptReference(reference: reference)
+            }
+            if !message.text.isEmpty { TranscriptPlainText(text: message.text) }
+        }
+    }
+}
+
+private struct TranscriptReference: View {
+    let reference: TranscriptQuote.Reference
     @State private var expanded = false
     var body: some View {
-        if let reply = TranscriptQuote.split(text) {
-            VStack(alignment:.leading,spacing:6) {
-                Button { expanded.toggle() } label: {
-                    Label {
-                        Text(verbatim:reply.header).lineLimit(1)
-                    } icon: {
-                        Image(deskIcon:expanded ? "chevron.down" : "arrowshape.turn.up.left")
-                    }
-                }.buttonStyle(.plain).deskFont(.caption.weight(.medium))
-                TranscriptPlainText(text:reply.excerpt, secondary: true)
-                    .lineLimit(expanded ? nil : 2)
-                    .padding(.leading,9)
-                    .overlay(alignment:.leading) { Capsule().fill(.secondary.opacity(0.38)).frame(width:3).allowsHitTesting(false) }
-                if !reply.rest.isEmpty { TranscriptPlainText(text:reply.rest) }
+        Button { expanded.toggle() } label: {
+            Label {
+                Text(verbatim: reference.header).lineLimit(1)
+            } icon: {
+                Image(deskIcon: expanded ? "chevron.down" : "arrowshape.turn.up.left")
             }
-        } else {
-            TranscriptPlainText(text:text)
-        }
+        }.buttonStyle(.plain).deskFont(.caption.weight(.medium))
+        TranscriptPlainText(text: reference.markdown, secondary: true)
+            .lineLimit(expanded ? nil : 2)
+            .padding(.leading, 9)
+            .overlay(alignment: .leading) { Capsule().fill(.secondary.opacity(0.38)).frame(width: 3).allowsHitTesting(false) }
     }
 }
 

@@ -175,14 +175,10 @@ struct ReaderHistory: View {
             } else { app.flash(app.t("无法保存", "Could not save"), kind: .warning) }
         case "edit":
             guard let entry, entry.failure != nil else { return }
-            app.draft = app.draft.isEmpty ? entry.text : app.draft + "\n" + entry.text
-            app.composing = true
-            app.chatInput.requestFocus()
+            app.editAgain(entry.text)
         case "account": app.chatInput.panel = .usage
         case "quote":
-            app.draft = TranscriptQuote.draft(app.draft, replyingTo: value, by: "Jarvis", english: app.english)
-            app.composing = true
-            app.chatInput.requestFocus()
+            app.quoteCode(value, language: event.language)
         case "preview", "diagram":
             guard !streaming, value.utf8.count <= WorkMarkdown.maximumBytes else { return }
             preview = Preview(source: value, diagram: event.action == "diagram")

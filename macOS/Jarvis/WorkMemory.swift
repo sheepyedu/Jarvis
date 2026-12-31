@@ -227,7 +227,7 @@ struct WorkMemoryMenu: View {
             Text(en ? "Changing scope clears model context" : "切换范围后不再回填原对话")
         } label: {
             HStack(spacing: 5) {
-                Image(deskIcon: "brain")
+                Image(deskIcon: SectionID.memory.icon)
                 if !compact {
                     Text(
                         (en ? "Memory · " : "记忆 · ")

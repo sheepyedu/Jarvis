@@ -129,7 +129,7 @@ struct JarvisActivityHistory: View {
                 Prism().frame(width: 29, height: 29)
                 Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).deskFont(.title2.bold())
                 Spacer()
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
             Text(
                 t(
@@ -172,7 +172,7 @@ struct JarvisActivityHistory: View {
                                 Divider()
                             }
                         }.padding(.trailing, 8)
-                    }.deskScrollGutters(22)
+                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
                 }
             } else if problem {
                 ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), deskIcon: "exclamationmark.triangle")
@@ -180,7 +180,7 @@ struct JarvisActivityHistory: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(22).sheetBounds(width: 650, height: 515).sheetTint(app.accent)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 515)
             .task {
                 let root = app.home.deletingLastPathComponent()
                 let end = Date()

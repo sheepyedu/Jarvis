@@ -130,7 +130,7 @@ struct AgentQuestionOverlay: View {
                         Label(
                             row.provider.title + app.t(" 等待回答", " needs input") + " · \(inbox.queue.count)",
                             deskIcon: "questionmark.bubble.fill")
-                    }.buttonStyle(.borderedProminent).padding()
+                    }.buttonStyle(.deskPrimary).padding()
                     Spacer()
                 }
             }
@@ -194,7 +194,7 @@ struct AgentQuestionCard: View {
                 DeskScrollView {
                     questions.padding(4).fixedSize(horizontal:false,vertical:true)
                         .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
-                }.deskScrollGutters(22)
+                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
                     .frame(height:min(340,questionHeight)).scrollBounceBehavior(.basedOnSize)
                     .onChange(of: target) { _, id in if let id { scroll.scrollTo(id, anchor: .center) } }
                     .onAppear { editing = row.nextUnanswered(after: nil) }
@@ -223,11 +223,11 @@ struct AgentQuestionCard: View {
                             ? t("下一题", "Next question") : t("提交回答", "Submit answers")
                 ) { advance(editing) }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.deskPrimary).controlSize(.large)
                 .disabled(row.questions.count == 1 && row.nextUnanswered(after: editing) != nil)
                 .accessibilityIdentifier("agent.question.submit")
             }
-        }.disabled(row.sending).padding(22).frame(width: 530)
+        }.disabled(row.sending).padding(DeskSurfaceStyle.contentInset).frame(width: 530)
     }
     private var questions: some View {
         VStack(alignment: .leading, spacing: 18) {

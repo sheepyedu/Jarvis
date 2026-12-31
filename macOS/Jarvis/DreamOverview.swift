@@ -232,7 +232,7 @@ struct DreamOverview: View {
             if let review = snapshot.review {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Label(t("每日复盘", "Daily review"), deskIcon: "sun.horizon").deskFont(.headline)
+                        Label(t("每日复盘", "Daily review"), deskIcon: DeskMode.review.icon).deskFont(.headline)
                         Spacer()
                         Button(t("阅读全文", "Read more"), action: openReview).buttonStyle(.borderless)
                     }

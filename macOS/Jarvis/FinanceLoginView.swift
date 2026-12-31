@@ -161,7 +161,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
         switch state {
         case .failed(.configuration, _):
             guestButton(state)
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                .buttonStyle(.deskPrimary).controlSize(.large).keyboardShortcut(.defaultAction)
         case .signedOut, .failed:
             Button { session.performLoginAction(for: state) } label: {
                 Text(actionLabel(state)).deskFont(.system(size: 15, weight: .semibold))

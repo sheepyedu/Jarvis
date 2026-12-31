@@ -338,10 +338,10 @@ struct ScheduleEditor: View {
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save"), action: save)
                     .disabled(validation != nil || job.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.deskPrimary)
             }.sheetControls()
         }
-        .padding(22).sheetBounds(width: 536, height: 586).sheetTint(.indigo)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 536, height: 586)
         .onAppear { editing = job.prompt.isEmpty }
         .onChange(of: job) { _, _ in failure = nil }
     }
@@ -388,6 +388,7 @@ struct ScheduleRows:View {
                                 else {
                                     Button(app.t("编辑","Edit")){planner.draft=job}
                                     Button {removing=job} label:{Image(deskIcon:"trash")}
+                    .deskBarControl(side: 24).accessibilityLabel(app.t("删除","Delete"))
                                 }
                             }
                             Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).deskFont(.caption).foregroundStyle(.secondary)

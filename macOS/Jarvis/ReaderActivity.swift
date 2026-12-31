@@ -44,19 +44,19 @@ enum ReaderActivity {
         if step.state == .failed {
             label = en ? "Image generation failed" : "图片生成失败"
         } else if step.generatedImage != nil {
-            return #"<button type="button" class="ra-image" data-action="generated" data-value="\#(escape(step.id))">\#(icon(.photo))\#(en ? "View image" : "查看生成的图片")</button>"#
+            return #"<button type="button" class="ra-image" data-action="generated" data-value="\#(escape(step.id))">\#(icon(.image))\#(en ? "View image" : "查看生成的图片")</button>"#
         } else if step.state == .running {
             label = en ? "Generating image…" : "正在生成图片…"
         } else {
             label = en ? "No local image returned" : "客户端未返回本地图片"
         }
-        return #"<div class="ra-status">\#(icon(.photo))\#(label)</div>"#
+        return #"<div class="ra-status">\#(icon(.image))\#(label)</div>"#
     }
 
     private static func disclosure(_ group: ActivitySummary, key: String) -> String {
         let activity = group.value
         let en = group.en
-        let glyph: Icon = group.running ? .spark : (group.compact ? .terminal : .clock)
+        let glyph: ReaderIcon = group.running ? .sparkles : (group.compact ? .squareTerminal : .history)
         var info = ""
         if group.running {
             info = #"<time data-start="\#(activity.started.timeIntervalSince1970)" lang="\#(en ? "en" : "zh")"></time>"#
@@ -97,7 +97,7 @@ enum ReaderActivity {
         return """
         <div data-key="\(escape(key))">
         <details class="ra-group" data-key="\(escape(key))-details">
-          <summary>\(icon(glyph))<span>\(label)</span>\(info)\(icon(.chevron))</summary>
+          <summary>\(icon(glyph))<span>\(label)</span>\(info)\(icon(.chevronRight))</summary>
           <div class="ra-timeline" role="region" aria-label="\(label)" tabindex="0">\(rows)</div>
         </details>\(note)
         </div>
@@ -111,9 +111,9 @@ enum ReaderActivity {
         case .tool:
             glyph = indicator(step.state)
             state = "<small>\(escape(step.state.title(group.en)))</small>"
-        case .summary: glyph = icon(.spark)
+        case .summary: glyph = icon(.sparkles)
         case .plan: glyph = icon(.list)
-        case .update: glyph = icon(.message)
+        case .update: glyph = icon(.messageSquare)
         }
         let detail = step.detail.map { Self.detail(group.detail($0, for: step), en: group.en, id: step.id) } ?? ""
         let content = step.kind == .tool ? "" : markdown(step, en: group.en)
@@ -141,7 +141,7 @@ enum ReaderActivity {
         }.joined(separator: "\n")
         return """
         <details class="ra-detail" data-key="detail-\(escape(id))">
-          <summary>\(icon(.chevron))<span>\(escape(preview))</span><span>\(en ? "Execution details" : "执行详情")</span></summary>
+          <summary>\(icon(.chevronRight))<span>\(escape(preview))</span><span>\(en ? "Execution details" : "执行详情")</span></summary>
           <button type="button" data-action="copy" data-value="\(escape(text))">\(icon(.copy))\(en ? "Copy details" : "复制详情")</button>
           <pre>\(contents)</pre>
         </details>
@@ -159,18 +159,18 @@ enum ReaderActivity {
             rows = #"<button type="button" data-action="team" data-value="\#(root)">\#(en ? "All \(children.count) agents" : "查看全部 \(children.count) 个智能体")</button>"#
         }
         for member in children.prefix(5) {
-            let nested = member.parent == journal.root ? "" : icon(.nested)
+            let nested = member.parent == journal.root ? "" : icon(.cornerDownRight)
             rows += """
             <button type="button" class="ra-member" data-action="team" data-value="\(escape(member.id))">
             \(nested)\(indicator(member.phase))<span>\(escape(member.title))</span><span>\(escape(member.note))</span>
-            <span>\(escape(member.phase.title(en)))</span>\(icon(.chevron))
+            <span>\(escape(member.phase.title(en)))</span>\(icon(.chevronRight))
             </button>
             """
         }
         return """
         <div class="ra-team" data-key="team">
           <details open data-key="agents">
-            <summary>\(icon(.chevron))\(icon(.users))\(en ? "Agents" : "智能体协作")<span>\(count)</span></summary>
+            <summary>\(icon(.chevronRight))\(icon(.users))\(en ? "Agents" : "智能体协作")<span>\(count)</span></summary>
             \(rows)
           </details>
           <div>\(tokens)<button type="button" data-action="team" data-value="\(root)">\(en ? "Activity" : "执行记录")</button></div>
@@ -178,37 +178,19 @@ enum ReaderActivity {
         """
     }
 
-    private enum Icon: String {
-        case terminal = "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2zM7 9l3 3-3 3m6 0h4"
-        case clock = "M12 3a9 9 0 1 1-9 9m0-8v5h5M12 7v5l3 2"
-        case spark = "M10 4q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8zm8-2v6m-3-3h6"
-        case list = "M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11"
-        case message = "M6 4h12q3 0 3 3v8q0 3-3 3H9l-5 3v-4q-1-1-1-2V7q0-3 3-3z"
-        case copy = "M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2zm-6 8q-1-1-1-2V5q0-2 2-2h9q2 0 2 2"
-        case photo = "M6 4h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V7q0-3 3-3zM8 9h.1M3 16l5-4 3 3 5-5 5 5"
-        case users = "M3 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0m12-4q5 4 0 8m1 4q3 1 3 5"
-        case nested = "M5 4v8q0 3 3 3h11m-5-5 5 5-5 5"
-        case chevron = "M9 6l6 6-6 6"
-        case check = "M7.5 12l3 3 6-6"
-        case failed = "M12 6v7m0 4v.1"
-        case stopped = "M8 8h8v8H8z"
-        case running = "M12 3a9 9 0 1 1-9 9"
-        case unknown = "M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.1"
-    }
-
-    private static func icon(_ glyph: Icon) -> String {
-        let style = glyph == .chevron ? "ra-icon ra-arrow" : "ra-icon"
-        return #"<svg class="\#(style)" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="\#(glyph.rawValue)"/></svg>"#
+    private static func icon(_ glyph: ReaderIcon) -> String {
+        let style = glyph == .chevronRight ? "ra-icon ra-arrow" : "ra-icon"
+        return #"<svg class="\#(style)" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\#(glyph.reference)</svg>"#
     }
 
     private static func indicator(_ phase: WorkJournal.Phase) -> String {
-        let glyph: Icon
+        let glyph: ReaderIcon
         switch phase {
         case .done: glyph = .check
-        case .running: glyph = .running
-        case .stopped: glyph = .stopped
-        case .failed: glyph = .failed
-        case .unknown: glyph = .unknown
+        case .running: glyph = .loaderCircle
+        case .stopped: glyph = .circleStop
+        case .failed: glyph = .circleAlert
+        case .unknown: glyph = .circleHelp
         }
         return #"<span class="ra-indicator ra-\#(phase.rawValue)">\#(icon(glyph))</span>"#
     }
@@ -245,12 +227,13 @@ enum ReaderActivity {
     .ra-status small{font-size:11px}
     .ra-indicator{
         display:inline-flex;align-items:center;justify-content:center;flex:none;
-        width:12px;height:12px;margin-inline:1px;color:var(--muted);border-radius:50%;box-shadow:inset 0 0 0 1.2px
+        width:12px;height:12px;margin-inline:1px;color:var(--muted);border-radius:50%
     }
-    .ra-indicator>.ra-icon{width:100%;height:100%;stroke-width:2.5}
-    .ra-done{background:#34c759;color:white;box-shadow:none}
+    .ra-indicator>.ra-icon{width:100%;height:100%}
+    .ra-done{background:#34c759;color:white}
+    .ra-done>.ra-icon{width:72%;height:72%;stroke-width:3}
     .ra-failed{color:#f08a26}
-    .ra-running{color:var(--accent);box-shadow:none;animation:ra-spin 1.5s linear infinite}
+    .ra-running{color:var(--accent);animation:ra-spin 1.5s linear infinite}
     @keyframes ra-spin{to{transform:rotate(360deg)}}
     @media(prefers-reduced-motion:reduce){.ra-running{animation:none}.ra-arrow{transition:none}}
     .ra-row>.markdown,.ra-detail{margin:5px 0 0 20px}

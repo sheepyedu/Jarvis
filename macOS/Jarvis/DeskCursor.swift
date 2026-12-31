@@ -34,7 +34,7 @@ extension View {
         textSelection(.enabled).deskTextCursor()
     }
 
-    func deskButtonCursors(_ style: some PrimitiveButtonStyle = .automatic) -> some View {
+    func deskButtonCursors(_ style: some PrimitiveButtonStyle) -> some View {
         buttonStyle(DeskCursorButtonStyle(base: style))
     }
 }

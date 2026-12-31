@@ -124,7 +124,8 @@ struct WorkDiscoveryRows: View {
                     Task { await refresh() }
                 } label: {
                     Image(deskIcon: "arrow.clockwise")
-                }.buttonStyle(.borderless).disabled(discovery.checking)
+                }.deskBarControl().disabled(discovery.checking)
+                    .accessibilityLabel(app.t("刷新", "Refresh"))
             }
             ForEach(WorkAgent.allCases) { agent in
                 let fallback = agent == .codex && !ConnectorAI.enabled ? app.account : nil

@@ -147,12 +147,12 @@ struct SystemPermissionsSheet: View {
             HStack {
                 SheetHeading(app.t("系统权限", "System permissions"), "lock.shield", tone: app.accent)
                 Spacer()
-                Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
-            PermissionChecklist(status: status, scrollGutters: 24)
+            PermissionChecklist(status: status, scrollGutters: DeskSurfaceStyle.contentInset + 2)
                 .padding(2).frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(22).sheetBounds(width: 562, height: 546).sheetTint(app.accent)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 562, height: 546)
     }
 }
 
@@ -301,7 +301,7 @@ struct PermissionChecklist: View {
                     .deskFont(.callout).fixedSize(horizontal:false,vertical:true)
                 Button { NSWorkspace.shared.activateFileViewerSelecting([applicationURL]) } label:{
                     Image(deskIcon:"folder")
-                }.help(t("在访达中显示当前安装","Show this installation in Finder"))
+                }.deskBarControl(side: 24).help(t("在访达中显示当前安装","Show this installation in Finder"))
             }
         }
         #endif

@@ -253,10 +253,10 @@ struct TranscriptFindPanel: ViewModifier {
                     .deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                 Divider().frame(height:15)
                 Button { step(-1) } label: { Image(deskIcon:"chevron.up") }
-                    .disabled(cursor.active == nil).help(english ? "Previous · ⇧⌘G" : "上一处 · ⇧⌘G")
+                    .deskBarControl(side: 24).disabled(cursor.active == nil).help(english ? "Previous · ⇧⌘G" : "上一处 · ⇧⌘G")
                 Button { step(1) } label: { Image(deskIcon:"chevron.down") }
-                    .disabled(cursor.active == nil).help(english ? "Next · ⌘G" : "下一处 · ⌘G")
-                Button(action:close) { Image(deskIcon:"xmark") }.help(english ? "Close · Esc" : "关闭 · Esc")
+                    .deskBarControl(side: 24).disabled(cursor.active == nil).help(english ? "Next · ⌘G" : "下一处 · ⌘G")
+                Button(action:close) { Image(deskIcon:"xmark") }.deskBarControl(side: 24).help(english ? "Close · Esc" : "关闭 · Esc")
             }
             .deskSearchRegion()
             if let hit = cursor.active, displayed.indices.contains(hit.source) {

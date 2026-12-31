@@ -3,7 +3,7 @@ import SwiftUI
 /// Only the structure comes from these templates. Markdown, including any
 /// raw tags, stays text. Navigation and file access are handled by the app.
 enum ReaderMarkdown {
-    static func render(_ blocks: [WorkMarkdown.Block], en: Bool, streaming: Bool) -> String {
+    static func render(_ blocks: [WorkMarkdown.Block], en: Bool, streaming: Bool, quoted: Bool = false) -> String {
         var output = ""
         for block in blocks {
             if Task.isCancelled { return "" }
@@ -13,17 +13,17 @@ enum ReaderMarkdown {
             case .prose(let value, let level):
                 if (1...6).contains(level) {
                     kind = "md-h\(level)"
-                    body = "<h\(level) class=\"md-heading\">\(inline(value))</h\(level)>"
+                    body = "<h\(level) class=\"md-heading\">\(inline(value, quoted: quoted))</h\(level)>"
                 } else {
                     kind = "md-text"
-                    body = "<p class=\"md-paragraph\">\(inline(value))</p>"
+                    body = "<p class=\"md-paragraph\">\(inline(value, quoted: quoted))</p>"
                 }
             case .snippet(let snippet):
                 kind = "md-code"
-                body = ReaderCode.render(snippet, en: en, streaming: streaming)
+                body = ReaderCode.render(snippet, en: en, streaming: streaming, quoted: quoted)
             case .table(let table):
                 kind = "md-grid"
-                body = renderTable(table, en: en)
+                body = renderTable(table, en: en, quoted: quoted)
             case .literal(let source):
                 kind = "md-source"
                 body = sourcePages(source, en: en)
@@ -57,7 +57,7 @@ enum ReaderMarkdown {
         return output
     }
 
-    private static func inline(_ value: AttributedString) -> String {
+    private static func inline(_ value: AttributedString, quoted: Bool) -> String {
         // InlineMath owns the private attribute that distinguishes math from
         // escaped dollar signs and inline code. Keep one segment per run.
         let math = InlineMath.contains(value) ? InlineMath.parts(value) : []
@@ -75,6 +75,9 @@ enum ReaderMarkdown {
             if intent.contains(.stronglyEmphasized) { text = "<strong>\(text)</strong>" }
             if intent.contains(.emphasized) { text = "<em>\(text)</em>" }
             if run.swiftUI.strikethroughStyle != nil { text = "<del>\(text)</del>" }
+            // Quoted text keeps its formatting, but never inherits the
+            // original message's file, thumbnail or navigation actions.
+            if quoted { result += text; continue }
             if let source = run[ChatImageSource.self] {
                 if let file = TranscriptFile.parse(source), file.previewable {
                     text = link("image", source, text)
@@ -96,7 +99,7 @@ enum ReaderMarkdown {
         return "<a class=\"\(style)\" role=\"link\" tabindex=\"0\" data-action=\"\(action)\" data-value=\"\(ReaderHTML.escape(value))\">\(body)</a>"
     }
 
-    private static func renderTable(_ table: WorkMarkdown.Table, en: Bool) -> String {
+    private static func renderTable(_ table: WorkMarkdown.Table, en: Bool, quoted: Bool) -> String {
         guard let header = table.rows.first, !header.isEmpty else { return "" }
         let aligns = table.alignments.map { alignment -> String in
             switch alignment {
@@ -111,7 +114,7 @@ enum ReaderMarkdown {
             var line = "<tr>"
             for (column, cell) in cells.enumerated() {
                 let align = aligns.indices.contains(column) ? aligns[column] : ""
-                line += "<\(tag)\(scope)\(align)>\(inline(cell))</\(tag)>"
+                line += "<\(tag)\(scope)\(align)>\(inline(cell, quoted: quoted))</\(tag)>"
             }
             return line + "</tr>"
         }

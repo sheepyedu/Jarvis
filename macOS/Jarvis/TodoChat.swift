@@ -45,7 +45,7 @@ struct TodoAssistantPanel:View {
         TodoChatCard(planner:planner,large:false)
             .deskSheet(isPresented:$planner.largeChat) {
                 TodoChatCard(planner:planner,large:true)
-                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565).sheetTint(.indigo)
+                    .frame(minWidth:620,idealWidth:810,minHeight:440,idealHeight:565)
                     .deskSheet(item:$planner.draft) { job in ScheduleEditor(planner:planner,job:job) }
             }
     }
@@ -57,6 +57,7 @@ struct TodoChatCard:View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var planner:TodoPlanner
     let large:Bool
+    private var horizontalInset: CGFloat { large ? DeskSurfaceStyle.contentInset : 15 }
     @FocusState private var focus:Bool
     @State private var deleting=false
     private var opened:Bool {large || planner.expanded}
@@ -64,7 +65,6 @@ struct TodoChatCard:View {
     private var blank:Bool {planner.input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private func t(_ zh:String,_ en:String)->String {app.t(zh,en)}
     var body:some View {
-        let shape=RoundedRectangle(cornerRadius:opened ? 19:16,style:.continuous)
         VStack(alignment:.leading,spacing:10) {
             if opened {
                 header
@@ -93,10 +93,18 @@ struct TodoChatCard:View {
             }
             if planner.issue {Text(t("定时任务存储异常，未能保存。","Could not save scheduled tasks.")).foregroundStyle(.orange)}
         }
-        .padding(.horizontal,large ? 22:15).padding(.vertical,large ? 20:opened ? 13:10)
-        .background(LinearGradient(colors:[.teal.opacity(0.08),app.accent.opacity(0.09),.purple.opacity(0.075)],startPoint:.leading,endPoint:.trailing),in:shape)
-        .background(Color.white.opacity(scheme == .dark ? 0.035:0.7),in:shape)
-        .overlay(shape.stroke(app.accent.opacity(0.12)))
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, large ? DeskSurfaceStyle.contentInset : (opened ? 13 : 10))
+        .background {
+            if !large {
+                let shape = RoundedRectangle(cornerRadius: opened ? 19 : 16, style: .continuous)
+                shape.fill(LinearGradient(
+                    colors: [.teal.opacity(0.08), app.accent.opacity(0.09), .purple.opacity(0.075)],
+                    startPoint: .leading, endPoint: .trailing))
+                    .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.7), in: shape)
+                    .overlay(shape.stroke(app.accent.opacity(0.12)))
+            }
+        }
         .animation(reduce ? nil:.easeInOut(duration:0.18),value:opened)
         .onAppear {if large {focus=true}}
         .deskAlert(t("删除这段待办对话？","Delete this chat?"),isPresented:$deleting) {
@@ -119,16 +127,20 @@ struct TodoChatCard:View {
                 Text(verbatim:chat.title).lineLimit(1).deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength:0)
-            if !large {AutoArchiveButton().tourTarget(.archive)}
-            Button {
-                focus=false
-                if large {planner.largeChat=false} else {planner.expanded=false}
-            } label:{
-                Label(large ? t("完成","Done"):t("收起","Collapse"),deskIcon:large ? "checkmark":"chevron.up")
-            }.deskButtonCursors(.plain).foregroundStyle(.secondary).fixedSize()
             if large {
                 historyMenu
+                DeskPanelClose(t("关闭", "Close"), shortcut: nil) {
+                    focus = false
+                    planner.largeChat = false
+                }
             } else {
+                AutoArchiveButton().tourTarget(.archive)
+                Button {
+                    focus = false
+                    planner.expanded = false
+                } label: {
+                    Label(t("收起", "Collapse"), deskIcon: "chevron.up")
+                }.deskButtonCursors(.plain).foregroundStyle(.secondary).fixedSize()
                 DeskBarGroup {
                     historyMenu
                     DeskBarButton("arrow.up.left.and.arrow.down.right", t("放大对话", "Expand chat")) {
@@ -170,13 +182,13 @@ struct TodoChatCard:View {
                 .chatReturn(enabled:!planner.composing && !blank) {submit()}.accessibilityIdentifier("todo.chat.input")
             if planner.composing {
                 Button {planner.stopChat()} label:{
-                    Image(deskIcon:"stop.fill").frame(width:30,height:30).background(.quaternary,in:Circle())
-                }.deskButtonCursors(.plain).deskTooltip(t("停止","Stop"))
+                    Image(deskIcon:"stop.fill").frame(width:30,height:30).background(.quaternary,in:DeskActionStyle.iconShape)
+                }.buttonStyle(DeskActionStyle()).deskTooltip(t("停止","Stop"))
             } else if opened || !blank {
                 Button {submit()} label:{
                     Image(deskIcon:"arrow.up").font(.system(size:15,weight:.bold)).foregroundStyle(.white)
-                        .frame(width:30,height:30).background(blank ? Color.secondary.opacity(0.22):app.accent,in:Circle())
-                }.deskButtonCursors(.plain).disabled(blank).deskTooltip(t("发送给 Jarvis","Ask Jarvis"), keys: ["↩"])
+                        .frame(width:30,height:30).background(blank ? Color.secondary.opacity(0.22):app.accent,in:DeskActionStyle.iconShape)
+                }.buttonStyle(DeskActionStyle()).disabled(blank).deskTooltip(t("发送给 Jarvis","Ask Jarvis"), keys: ["↩"])
             }
         }
         .padding(.leading,opened ? 13:5).padding(.trailing,opened ? 6:2).padding(.vertical,4)
@@ -203,7 +215,7 @@ struct TodoChatCard:View {
                     }
                     Color.clear.frame(height:1).id("todo-tail")
                 }.modifier(ChatTypography()).padding(.trailing,8)
-            }.deskScrollGutters(large ? 22 : 15).scrollBounceBehavior(.basedOnSize)
+            }.deskScrollGutters(horizontalInset).scrollBounceBehavior(.basedOnSize)
             .onChange(of:turns.last?.id,initial:true){_,_ in proxy.scrollTo("todo-tail",anchor:.bottom)}
             .onChange(of:planner.asking){_,_ in proxy.scrollTo("todo-tail",anchor:.bottom)}
         }

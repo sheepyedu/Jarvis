@@ -281,10 +281,8 @@ struct VoiceSettingsView: View {
                         Label(app.t("一键下载安装", "Download & Install"), deskIcon: "arrow.down.circle")
                             .deskFont(.callout.weight(.medium)).foregroundStyle(.primary)
                             .padding(.horizontal, 12).frame(height: 30)
-                            .background {
-                                Capsule().fill(app.accent.opacity(0.18))
-                                    .glassEffect(.regular.tint(app.accent.opacity(0.14)).interactive(), in: Capsule())
-                            }.contentShape(Capsule())
+                            .background(app.accent.opacity(0.18), in: Capsule())
+                            .contentShape(Capsule())
                     }.deskButtonCursors(.plain)
                 }
             }

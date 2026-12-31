@@ -42,7 +42,7 @@ struct SharingGuide: View {
                     t("在 Work 的 /mcp 中启用协作工具。智能体可以列出公告板、分页读取、按版本更新或追加内容，再确认已读。遇到同时编辑，请刷新后核对差异。",
                       "Enable collaboration tools under /mcp. Agents can list boards, read pages, revise or append content and acknowledge changes. Refresh and compare if edits overlap."))
                 Text("doc_list   doc_read   doc_update   doc_ack").font(.caption.monospaced()).foregroundStyle(.secondary)
-            }.padding(20)
-        }.sheetBounds(width: 470, height: 465).sheetTint(.indigo)
+            }.padding(DeskSurfaceStyle.contentInset)
+        }.sheetBounds(width: 470, height: 465)
     }
 }

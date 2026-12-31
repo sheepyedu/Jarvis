@@ -195,9 +195,9 @@ private struct BriefingPreview: View {
                 Button(app.t("确认并发送", "Confirm and send")) {
                     dismiss()
                     BriefingStore.shared.start(request)
-                }.deskButtonCursors(.borderedProminent)
+                }.buttonStyle(.deskPrimary)
             }
-        }.padding(24).sheetBounds(width: 560, height: 506).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 560, height: 506)
     }
 }
 

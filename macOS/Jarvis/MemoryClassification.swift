@@ -246,7 +246,7 @@ struct TopicRefinementBar: View {
     }
     private var clear: some View {
         Button { selection = TopicRefinement() } label: { Image(deskIcon: "xmark.circle") }
-            .buttonStyle(.plain).help(app.t("清除筛选", "Clear filters"))
+            .deskBarControl(side: 24).help(app.t("清除筛选", "Clear filters"))
     }
     private var ranks: some View {
         HStack(spacing: 1) {

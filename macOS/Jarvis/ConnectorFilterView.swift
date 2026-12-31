@@ -27,11 +27,10 @@ struct ConnectorHookView: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                Picker("Hook", selection: $session.showTests) {
-                    Text(app.t("隐私过滤", "Privacy filter")).tag(false)
-                    Text(app.t("Hook 测试", "Hook tests")).tag(true)
-                }
-                .deskPageTabs().labelsHidden().fixedSize()
+                DeskPageTabs("Hook", selection: $session.showTests, [
+                    .init(false, app.t("隐私过滤", "Privacy filter")),
+                    .init(true, app.t("Hook 测试", "Hook tests"))
+                ])
                 .accessibilityIdentifier("connectors.hook.tabs")
                 Spacer(minLength: 2)
                 if !session.points.isEmpty {
@@ -147,7 +146,7 @@ private struct HookTestView: View {
             row([.homeToolStarted, .homeToolFinished], "wrench.and.screwdriver", app.t("首页工具", "Home tools"),
                 app.t("观察首页动态工具的调用和返回。", "Observe calls and returns for dynamic Home tools."))
             Divider()
-            row([.memoryChanged], "square.stack.3d.up", app.t("记忆变化", "Memory changes"),
+            row([.memoryChanged], SectionID.memory.icon, app.t("记忆变化", "Memory changes"),
                 app.t("检测活跃的非私密记忆变化。连续更新可能合并。", "Detect changes in active, non-private memories. Rapid updates may be grouped."))
             Divider()
             row([.dreamBeforePass, .dreamAfterCommit], "moon.stars", "Dreaming",

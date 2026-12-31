@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Local to chat folders. Other controls continue to use the desktop's Tabler set.
+/// Chat folders store Kubai template names, including aliases from the earlier picker.
 struct FolderGlyph: View {
     let name: String
     var size: CGFloat = 16
@@ -16,11 +16,12 @@ struct FolderGlyph: View {
     private var image: Image {
         let key = Self.aliases[name] ?? name
         if let asset = NSImage(named: "kubai-" + key) { return Image(nsImage: asset) }
+        if DeskSymbols.kubai[name] != nil { return Image(deskIcon: name) }
         // Retain older, discontinued choices when opening an existing folder.
         if let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil) {
             return Image(nsImage: symbol)
         }
-        return Image(systemName: "folder")
+        return Image(deskIcon: "folder")
     }
 
     var body: some View {
@@ -115,7 +116,7 @@ struct ChatFolderEditor: View {
         }
         .padding(12).frame(width: 420)
         .overlay(alignment: .topTrailing) {
-            ToolGlyph("xmark", app.t("关闭", "Close")) { dismiss() }.padding(10)
+            DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
         }
         .task {
             await Task.yield()

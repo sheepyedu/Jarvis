@@ -110,8 +110,8 @@ struct WorkRunPanel: View {
                 Label(en ? "Activity" : "执行记录", deskIcon: "point.3.connected.trianglepath.dotted").deskFont(
                     .title3.weight(.semibold))
                 Spacer()
-                Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
-            }.padding(16)
+                DeskPanelClose(en ? "Close" : "关闭") { dismiss() }
+            }.padding(DeskSurfaceStyle.contentInset)
             Divider()
             HStack(spacing: 0) {
                 DeskScrollView {
@@ -145,7 +145,7 @@ struct WorkRunPanel: View {
                 Divider()
                 if let member = current { detail(member).id(member.id) }
             }
-        }.frame(width: 786, height: 530).sheetTint(.indigo)
+        }.frame(width: 786, height: 530)
     }
     private func detail(_ item: WorkJournal.Member) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -224,7 +224,7 @@ struct WorkRunPanel: View {
                 }
                 if !notice.isEmpty { Text(notice).foregroundStyle(.secondary).deskFont(.caption) }
             }
-        }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.padding(DeskSurfaceStyle.contentInset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func send(_ item: WorkJournal.Member, _ driver: WorkRPC) {
         guard !draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return }

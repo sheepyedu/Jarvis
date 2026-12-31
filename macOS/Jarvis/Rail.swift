@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The rail supplies the only outer inset. Padding and indentation belong inside
-// labels, so the hit areas and hover surfaces end on the same two edges.
+// DeskInsets.outer aligns the rail with the main panel. Keep label padding
+// inside each row so hover surfaces and hit areas share the same edges.
 enum RailLayout {
     static let inset: CGFloat = 10
     static let headingTop: CGFloat = 32
@@ -20,37 +20,37 @@ extension EnvironmentValues {
 
 private struct RailSurface: ViewModifier {
     let selected: Bool
-    let raised: Bool
+    let profile: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered = false
 
     private var fill: Color {
-        if scheme == .dark {
-            return .white.opacity(selected ? 0.075 : raised ? 0.045 : 0)
+        if profile {
+            return hovered || selected ? .white.opacity(scheme == .dark ? 0.075 : 0.62) : .clear
         }
-        return .white.opacity(selected ? 0.96 : raised ? 0.72 : 0)
+        return selected ? .white.opacity(scheme == .dark ? 0.075 : 0.96) : .clear
     }
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: raised ? 10 : 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: profile ? 10 : 8, style: .continuous)
         content
             .environment(\.railRowHovered, hovered)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background {
                 shape.fill(fill)
-                    .overlay(shape.fill(.primary.opacity(hovered ? 0.045 : 0)))
-                    .overlay(shape.strokeBorder(.primary.opacity(selected ? 0.065 : 0), lineWidth: 0.5))
-                    .animation(reduced ? nil : .easeOut(duration: 0.1), value: hovered)
+                    .overlay(shape.fill(.primary.opacity(hovered && !profile ? 0.045 : 0)))
+                    .overlay(shape.strokeBorder(.primary.opacity(selected && !profile ? 0.065 : 0), lineWidth: 0.5))
+                    .animation(reduced ? nil : .easeOut(duration: 0.1), value: hovered || (profile && selected))
             }
             .onHover { hovered = $0 }
     }
 }
 
 extension View {
-    func railSurface(selected: Bool = false, raised: Bool = false) -> some View {
-        modifier(RailSurface(selected: selected, raised: raised))
+    func railSurface(selected: Bool = false, profile: Bool = false) -> some View {
+        modifier(RailSurface(selected: selected, profile: profile))
     }
 }
 
@@ -75,13 +75,18 @@ struct DeskPanelSidebarRow: View {
     let title: String
     let icon: String
     let selected: Bool
+    var rail = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: RailLayout.gap) {
-                Image(deskIcon: icon).font(.system(size: 14)).frame(width: RailLayout.icon)
-                    .foregroundStyle(.primary.opacity(selected ? 0.94 : 0.69))
+                Group {
+                    if rail { RailGlyph(symbol: icon) }
+                    else { Image(deskIcon: icon).font(.system(size: 14)) }
+                }
+                .frame(width: RailLayout.icon)
+                .foregroundStyle(.primary.opacity(selected ? 0.94 : 0.69))
                 Text(title).deskFont(.system(size: 13, weight: selected ? .medium : .regular))
                     .lineLimit(1)
             }
@@ -98,7 +103,7 @@ struct RailToggle: View {
 
     var body: some View {
         let hint = app.collapsed ? app.t("显示侧边栏", "Show sidebar") : app.t("收起侧边栏", "Hide sidebar")
-        ToolGlyph("sidebar.left", hint, keys: ["⌃", "⌘", "S"]) { app.collapsed.toggle() }
+        ToolGlyph("sidebar.left", hint, keys: ["⌃", "⌘", "S"], rail: true) { app.collapsed.toggle() }
             .accessibilityIdentifier(app.collapsed ? "rail.expand" : "rail.collapse")
     }
 }
@@ -108,14 +113,14 @@ struct RailToolbar: View {
     @EnvironmentObject private var app: JarvisStore
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: DeskActionStyle.iconGap) {
             RailToggle()
-            ToolGlyph("magnifyingglass", app.t("全局搜索", "Search everywhere"), keys: ["⌘", "F"]) {
+            ToolGlyph("magnifyingglass", app.t("全局搜索", "Search everywhere"), keys: ["⌘", "F"], rail: true) {
                 app.showSearch = true
             }
             .accessibilityIdentifier(app.collapsed ? "toolbar.search" : "rail.search")
             if !app.firstRunning && (app.section != .jarvis || app.mode != .chat || app.hasConversationContent) {
-                ToolGlyph(SidebarLink.page(.jarvis).symbol, app.t("新建对话", "New chat"), keys: ["⌘", "N"]) {
+                ToolGlyph(SidebarLink.page(.jarvis).symbol, app.t("新建对话", "New chat"), keys: ["⌘", "N"], rail: true) {
                     app.startNewChat()
                 }
                 .accessibilityIdentifier("toolbar.newChat")
@@ -123,6 +128,35 @@ struct RailToolbar: View {
         }
         .fixedSize()
         .deskMeasure("侧栏工具栏", .region)
+    }
+}
+
+// A partially clipped row can leave just one pixel of its highlight across
+// the rail. Soften only the edges with more content, inside the thumb's inset.
+private struct RailScrollEdges: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @State private var clipped: Edge.Set = []
+
+    func body(content: Content) -> some View {
+        let fade = DeskPalette.shell(scheme).frame(height: 4)
+            .mask(LinearGradient(colors: [.black, .clear],
+                                 startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: .bottom))
+        content
+            .onScrollGeometryChange(for: Edge.Set.self) { geometry in
+                var edges: Edge.Set = []
+                if geometry.visibleRect.minY > 0 { edges.insert(.top) }
+                if geometry.visibleRect.maxY < geometry.contentSize.height { edges.insert(.bottom) }
+                return edges
+            } action: { _, edges in clipped = edges }
+            .overlay {
+                VStack(spacing: 0) {
+                    if clipped.contains(.top) { fade }
+                    Spacer(minLength: 0)
+                    if clipped.contains(.bottom) { fade.scaleEffect(y: -1) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
     }
 }
 
@@ -152,7 +186,7 @@ struct Rail: View {
             app.navigate(page)
         } label: {
             HStack(spacing: RailLayout.gap) {
-                Image(deskIcon: page.symbol).font(.system(size: 14))
+                RailGlyph(symbol: page.symbol)
                     .deskMeasure("导航图标", .glyph)
                     .frame(width: RailLayout.icon)
                     .foregroundStyle(page.tint ?? Color.primary.opacity(selected ? 0.94 : 0.69))
@@ -198,11 +232,10 @@ struct Rail: View {
                 }.frame(maxWidth: .infinity).padding(.bottom, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
-            // Keep the eight-point resize handle outside the thumb.
-            .contentMargins(.leading, RailLayout.inset, for: .scrollContent)
-            .contentMargins(.trailing, RailLayout.inset - 8, for: .scrollContent)
-            .padding(.leading, -RailLayout.inset)
-            .padding(.trailing, 8 - RailLayout.inset)
+            .modifier(RailScrollEdges())
+            // The trailing margin belongs to the resize handle, outside the thumb.
+            .contentMargins(.leading, DeskInsets.outer, for: .scrollContent)
+            .padding(.leading, -DeskInsets.outer)
             .frame(maxHeight: .infinity)
             RailProfile(
                 updateAvailable: updater.state == .available,
@@ -210,7 +243,7 @@ struct Rail: View {
             )
             .padding(.top, 8)
         }
-        .padding(.horizontal, RailLayout.inset).padding(.bottom, 9)
+        .padding([.horizontal, .bottom], DeskInsets.outer)
         .deskAlert(
             app.t("删除这段对话？", "Delete this chat?"),
             isPresented: Binding(get: { delete != nil }, set: { if !$0 { delete = nil } })
@@ -218,6 +251,17 @@ struct Rail: View {
             DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
             DeskAlertButton(app.t("删除", "Delete"), role: .destructive) { if let delete { app.removeChat(delete) } }
         }
+    }
+}
+
+// Keep the same surface while the pointer passes from the card to its menu.
+private struct RailProfileStyle: ButtonStyle {
+    let menuPresented: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .railSurface(selected: menuPresented || configuration.isPressed, profile: true)
+            .deskHandCursor()
     }
 }
 
@@ -272,10 +316,9 @@ struct RailProfile: View {
             }
             .padding(.horizontal, RailLayout.inset)
             .frame(height: 38)
-            .railSurface(selected: showingProfileMenu, raised: true)
             .deskMeasure("个人卡片", .control)
         }
-        .deskButtonCursors(.plain)
+        .buttonStyle(RailProfileStyle(menuPresented: showingProfileMenu))
         .accessibilityHint(app.t("打开个人菜单", "Open profile menu"))
         .accessibilityIdentifier("rail.profileMenu")
         .deskRowMenu(isPresented: $showingProfileMenu) {
@@ -333,7 +376,7 @@ struct RailProfile: View {
                 .disabled(true)
         }
         .deskSheet(isPresented: $showingPermissions) { SystemPermissionsSheet() }
-        .deskSheet(isPresented: $showingShortcuts) { DeskShortcuts() }
-        .deskSheet(isPresented: $showingKit) { DeskKitGallery() }
+        .deskSheet(isPresented: $showingShortcuts, fitsOwner: true) { DeskShortcuts() }
+        .deskSheet(isPresented: $showingKit, fitsOwner: true) { DeskKitGallery() }
     }
 }

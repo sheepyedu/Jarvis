@@ -23,37 +23,28 @@ struct MemoryDetail: View {
                 Label(app.t("这条记忆已不在当前记忆库中", "This memory is no longer available"), deskIcon: "archivebox")
             } actions: {
                 Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
-            }.sheetBounds(width: 515, height: 535).sheetTint(app.accent)
+            }.sheetBounds(width: 515, height: 535)
         }
     }
     private func detail(_ item: MemoryRecord) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 if !path.isEmpty {
-                    Button {
-                        _ = path.popLast()
-                    } label: {
-                        Image(deskIcon: "chevron.left")
-                    }.deskButtonCursors(.glass)
+                    ToolGlyph("chevron.left", app.t("返回", "Back")) { _ = path.popLast() }
                 }
                 Text(item.category.name(app.english)).foregroundStyle(.secondary)
                 if preview { MemoryChip(title: app.t("示例", "Sample"), color: .orange) }
                 Spacer()
                 if !preview {
-                    Button {
+                    ToolGlyph(item.pinned ? "pin.fill" : "pin",
+                              item.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), selected: item.pinned) {
                         var draft = item
                         draft.pinned.toggle()
                         store.save(draft)
-                    } label: {
-                        Image(deskIcon: item.pinned ? "pin.fill" : "pin")
-                    }.deskButtonCursors(.glass)
-                    Button(app.t("编辑", "Edit")) { editing = item }.deskButtonCursors(.glass)
+                    }
+                    Button(app.t("编辑", "Edit")) { editing = item }.buttonStyle(QuietPill(compact: true))
                 }
-                Button {
-                    dismiss()
-                } label: {
-                    Image(deskIcon: "xmark")
-                }.deskButtonCursors(.glass).keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -190,7 +181,7 @@ struct MemoryDetail: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-            }.deskScrollGutters(24)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             if !preview {
                 HStack {
                     Button(role: .destructive) {
@@ -219,7 +210,7 @@ struct MemoryDetail: View {
                                 summarizing = item
                             } label: {
                                 Label(app.t("AI 整理", "Summarize"), deskIcon: "text.badge.star")
-                            }.deskButtonCursors(.glass)
+                            }.buttonStyle(QuietPill(compact: true))
                         }
                         Button {
                             let current = item
@@ -235,7 +226,7 @@ struct MemoryDetail: View {
                 }
             }
         }
-        .padding(24).sheetBounds(width: 515, height: 535).sheetTint(app.accent)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 515, height: 535)
         .deskSheet(item: $summarizing) { person in PeopleSummary(personID: person.id) }
         .deskSheet(item: $editing) { record in MemoryEditor(initial: record, editingExisting: true) { _ in } }
         .deskSheet(item: $linkedDraft) { record in MemoryEditor(initial: record, fixedTopic: true) { _ in } }
@@ -373,18 +364,17 @@ struct MemoryEditor: View {
                     exists ? app.t("编辑记忆", "Edit Memory") : forcePeople ? app.t("添加人物", "New Person") : app.t("新建记忆", "New Memory"),
                     draft.category.icon, tone: draft.category.illustrationTint)
                 Spacer()
-                Button {
+                ToolGlyph(draft.pinned ? "pin.fill" : "pin",
+                          draft.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), selected: draft.pinned) {
                     draft.pinned.toggle()
-                } label: {
-                    Image(deskIcon: draft.pinned ? "pin.fill" : "pin")
-                }.deskButtonCursors(.bordered)
-                    .accessibilityLabel(app.t("置顶", "Pin")).accessibilityAddTraits(draft.pinned ? .isSelected : [])
-                    .help(app.t("置顶", "Pin"))
+                }
                 Button {
                     draft.isPrivate.toggle()
                 } label: {
                     Label(app.t("私密", "Private"), deskIcon: draft.isPrivate ? "lock.fill" : "lock.open")
-                }.deskButtonCursors(.bordered).labelStyle(.titleAndIcon).accessibilityAddTraits(draft.isPrivate ? .isSelected : []).foregroundStyle(draft.isPrivate ? app.accent : .secondary)
+                }.buttonStyle(QuietPill(compact: true, selected: draft.isPrivate))
+                    .labelStyle(.titleAndIcon)
+                    .accessibilityAddTraits(draft.isPrivate ? .isSelected : [])
                     .help(
                         app.t(
                             "私密内容不进入建议。完全访问模式可按需检索。", "Hidden from suggestions. Full access can retrieve this entry.")
@@ -514,7 +504,7 @@ struct MemoryEditor: View {
                         }
                     }.sheetInset()
                 }.padding(5)
-            }.deskScrollGutters(22)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             HStack {
                 if conflict {
                     Text(app.t("记忆已变更或移除，请重新打开。", "Memory changed or removed. Reopen to edit."))
@@ -523,7 +513,7 @@ struct MemoryEditor: View {
                     Text(app.t("未保存，请检查文件权限。", "Could not save. Check permissions.")).foregroundStyle(.red)
                 }
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.deskButtonCursors(.bordered).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
                 Button(app.t("保存", "Save")) {
                     guard !conflict else { return }
                     draft.occurred = dateEnabled ? date : nil
@@ -534,13 +524,13 @@ struct MemoryEditor: View {
                         failed = true
                     }
                 }
-                .deskButtonCursors(.borderedProminent)
+                .buttonStyle(.deskPrimary)
                 .disabled(
                     conflict || photoLoading || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
                 .keyboardShortcut(.defaultAction)
             }.controlSize(.large)
-        }.padding(22).sheetBounds(width: 542, height: 624).sheetTint(draft.category.illustrationTint)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 542, height: 624)
             .onAppear { focused = true }
     }
 }
@@ -677,7 +667,7 @@ private struct PeopleSummary: View {
                 Button(app.t("取消", "Cancel")) {
                     running?.cancel()
                     dismiss()
-                }.keyboardShortcut(.cancelAction).deskButtonCursors(.bordered)
+                }.keyboardShortcut(.cancelAction).buttonStyle(QuietPill(compact: true))
                 if approvedPrompt == nil {
                     Button(app.t("确认并发送", "Confirm and send")) { submit() }.keyboardShortcut(.defaultAction)
                         .buttonStyle(QuietPill())
@@ -699,7 +689,7 @@ private struct PeopleSummary: View {
                         .disabled(response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.controlSize(.large)
-        }.padding(24).sheetBounds(width: 510, height: 490).sheetTint(app.accent)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 510, height: 490)
             .onDisappear { running?.cancel() }
     }
     private func submit() {

@@ -64,7 +64,7 @@ enum TourStep: String, CaseIterable {
     func copy(_ en: Bool) -> (String, String, String) {
         switch self {
         case .available:
-            ("square.grid.2x2", en ? "Choose a source" : "从「可使用」开始",
+            (SectionID.connectors.icon, en ? "Choose a source" : "从「可使用」开始",
              en ? "Available lists sources you can add. Follow along or just choose Next. The tour never connects an account for you." : "在这里找想要连接的应用。可以跟着操作，也可以只点下一步。指引不会替你连接。")
         case .codex:
             ("cursorarrow.click", en ? "Try Codex" : "以 Codex 为例",
@@ -88,7 +88,7 @@ enum TourStep: String, CaseIterable {
             ("bubble.left.and.text.bubble.right", en ? "Chat with Jarvis" : "和 Jarvis 聊聊",
              en ? "Click the input and ask “What needs my attention today?” Press Return to send. Jarvis uses the sources you allow." : "点输入框，试着问「我今天有哪些事需要跟进？」按回车发送，Jarvis 会结合已授权的资料回答。")
         case .todos:
-            ("checkmark.circle", en ? "Find your to-dos" : "把事情放进待办",
+            (DeskMode.tasks.icon, en ? "Find your to-dos" : "把事情放进待办",
              en ? "Open To-do to check deadlines and scheduled tasks. Next takes you there without sending anything." : "在「待办」里集中查看要做的事、截止日期和定时任务。下一步会带你过去。")
         case .addTodo:
             ("plus", en ? "Add a to-do" : "新建一条待办",
@@ -103,7 +103,7 @@ enum TourStep: String, CaseIterable {
             ("checkmark.seal", en ? "Review completed work" : "核对自动归档",
              en ? "Review items Jarvis thinks are done. Confirm completion or keep an item open if it still needs work." : "这里列出 Jarvis 认为可能已经完成的事项。核对后可以确认完成，也可以选择「仍需跟进」。")
         case .daily:
-            ("sun.horizon", en ? "Review a day" : "查看日报",
+            (DeskMode.review.icon, en ? "Review a day" : "查看日报",
              en ? "In Review, choose a date and ask Jarvis for a daily report based on your activity and notes." : "在「复盘」选择日期，查看当天活动和手记。点「交给 Jarvis 复盘」可以生成这一天的日报。")
         case .weekly:
             ("calendar", en ? "Look back at the week" : "回看一周进展",

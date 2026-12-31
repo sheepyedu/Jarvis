@@ -371,7 +371,7 @@ struct WeChatSearch: View {
                             focused = true
                         } label: {
                             Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.buttonStyle(.plain).accessibilityLabel(app.t("清空搜索", "Clear search"))
+                    }.deskBarControl(side: 24).accessibilityLabel(app.t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 13).frame(height: 36)
                     .background(.quaternary.opacity(0.54), in: Capsule())
@@ -396,7 +396,7 @@ struct WeChatSearch: View {
                 Button(app.t("完成", "Done")) { dismiss() }.buttonStyle(QuietPill(compact: true))
                     .keyboardShortcut(.cancelAction)
             }
-        }.padding(24).frame(width: 590, height: 510).tint(app.accent)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 590, height: 510).tint(app.accent)
             .onAppear {
                 focused = matches == nil
                 if matches == nil, hub.items.first(where: { $0.id == "wechat" })?.issue == true { cached = true }
@@ -438,7 +438,7 @@ struct WeChatSearch: View {
                         result(matches[index])
                     }
                 }.padding(.trailing, 8).textSelection(.enabled).privacySensitive()
-            }.deskScrollGutters(24)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
         } else if matches != nil {
             placeholder("magnifyingglass", app.t("未找到匹配消息，试试更短的关键词。", "No matches. Try a shorter keyword."))
         } else if !query.isEmpty && term == nil {

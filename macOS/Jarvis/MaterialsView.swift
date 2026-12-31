@@ -121,7 +121,9 @@ enum MaterialFileType: CaseIterable {
             else if TranscriptFile.audioExtensions.contains(key) { self = .audio }
             else if TranscriptFile.videoExtensions.contains(key) { self = .video }
             else if TranscriptFile.officeExtensions.contains(key) { self = .document }
-            else { self = .code }
+            else if TranscriptFile.plainExtensions.contains(key) ||
+                    UTType(filenameExtension: key)?.conforms(to: .sourceCode) == true { self = .code }
+            else { self = .document }
         }
     }
 
@@ -177,9 +179,11 @@ private struct MaterialToolbar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            tab(.all, en ? "All" : "全部")
-            tab(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane")
-            tab(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up")
+            DeskPageTabs(en ? "Source" : "资料来源", selection: $filter.source, [
+                .init(.all, en ? "All" : "全部", identifier: "materials.source.all"),
+                .init(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane", identifier: "materials.source.feishu"),
+                .init(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up", identifier: "materials.source.local")
+            ])
             Spacer(minLength: 8)
             DeskMenu {
                 DeskMenuChoice(en ? "All types" : "全部类型", selected: filter.type == nil) { filter.type = nil }
@@ -201,8 +205,8 @@ private struct MaterialToolbar: View {
             .accessibilityIdentifier("materials.filter")
             if filter.type != nil {
                 Button { filter.type = nil } label: {
-                    Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 20, height: 32)
-                }.deskTooltip(en ? "Clear file type" : "清除文件类型筛选")
+                    Image(deskIcon: "xmark.circle.fill")
+                }.deskBarControl(side: 24).deskTooltip(en ? "Clear file type" : "清除文件类型筛选")
             }
             DeskBarGroup {
                 layout(false, "list.bullet", en ? "List view" : "列表视图")
@@ -212,33 +216,9 @@ private struct MaterialToolbar: View {
         .deskButtonCursors(.plain).lineLimit(1)
     }
 
-    private func tab(_ source: MaterialFilter.Source, _ name: String, icon: String? = nil) -> some View {
-        let selected = filter.source == source
-        return Button { filter.source = source } label: {
-            HStack(spacing: 6) {
-                if let icon { Image(deskIcon: icon) }
-                Text(name)
-            }.fontWeight(.medium).padding(.horizontal, 10).frame(height: 32)
-        }.buttonStyle(MaterialOptionStyle(selected: selected))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("materials.source.\(source)")
-    }
-
     private func layout(_ isGrid: Bool, _ icon: String, _ name: String) -> some View {
         DeskBarButton(icon, name, selected: grid == isGrid) { grid = isGrid }
             .accessibilityIdentifier(isGrid ? "materials.grid" : "materials.list")
-    }
-}
-
-private struct MaterialOptionStyle: ButtonStyle {
-    let selected: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.13 : selected ? 0.075 : 0),
-                        in: .rect(cornerRadius: 9))
-            .contentShape(Rectangle())
-            .deskHandCursor()
     }
 }
 
@@ -370,7 +350,7 @@ struct MaterialsView: View {
                     }
                 }.fixedSize()
                     .accessibilityIdentifier("materials.feishu")
-                Button(action: chooseFiles) {
+                Button { library.chooseFiles(english: en) } label: {
                     Label(app.t("本地上传", "Upload files"), deskIcon: "square.and.arrow.up")
                 }.buttonStyle(ConnectorPrimary()).accessibilityIdentifier("materials.upload")
             }.disabled(library.progress != nil)
@@ -400,7 +380,7 @@ struct MaterialsView: View {
                     }
                     Button { library.notice = ""; library.failures = [] } label: {
                         Image(deskIcon: "xmark").accessibilityLabel(app.t("关闭", "Close"))
-                    }.deskButtonCursors(.plain)
+                    }.deskBarControl(side: 24)
                 }.deskFont(.callout)
             }
             memoryProgress
@@ -459,7 +439,7 @@ struct MaterialsView: View {
                 Text(app.t("导入失败", "Import failed")).deskFont(.title2)
                 DeskScrollView { Text(verbatim: library.failures.joined(separator: "\n")).deskSelectableText() }
                 Button(app.t("关闭", "Close")) { errorsVisible = false }.keyboardShortcut(.cancelAction)
-            }.padding(24).sheetBounds(width: 520, height: 300)
+            }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 520, height: 300)
         }
         .deskSheet(item: $importing, onDismiss: {
             if library.pending != nil { app.navigate(.page(.connectors)) }
@@ -510,17 +490,21 @@ struct MaterialsView: View {
             Image(deskIcon: "chevron.right").foregroundStyle(.tertiary).opacity(record == nil ? 0 : 1)
         }.lineLimit(1)
     }
+}
 
-    private func chooseFiles() {
+extension MaterialLibrary {
+    func chooseFiles(english: Bool) {
+        guard progress == nil, ChatPreviewWindows.shared.canPresent() else { return }
         let panel = NSOpenPanel()
-        panel.title = app.t("本地上传", "Upload files")
+        panel.title = english ? "Upload files" : "本地上传"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = TranscriptFile.previewExtensions.compactMap { UTType(filenameExtension: $0) }
-        panel.message = app.t("文件保存到本机，同路径重传会覆盖已变化的内容。启用 Dreaming 后，支持的文档正文或节选将由当前模型整理为记忆。",
-                              "Files are copied locally. Re-upload to replace changed content. When Dreaming is enabled, the current model processes supported text or excerpts for memory.")
+        panel.message = english
+            ? "Files are copied locally. Re-upload to replace changed content. When Dreaming is enabled, the current model processes supported text or excerpts for memory."
+            : "文件保存到本机，同路径重传会覆盖已变化的内容。启用 Dreaming 后，支持的文档正文或节选将由当前模型整理为记忆。"
         ChatPreviewWindows.shared.chooseFiles(panel) { urls in
-            Task { await library.upload(urls, english: en) }
+            Task { await self.upload(urls, english: english) }
         }
     }
 }

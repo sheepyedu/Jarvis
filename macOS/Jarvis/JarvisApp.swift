@@ -214,7 +214,7 @@ struct DeskSplitLayout: Layout {
         let size = toolbar.sizeThatFits(.unspecified)
         // Right-align the whole group in the rail and clear the traffic lights
         // when collapsed. Both endpoints use the same measured buttons.
-        let openX = railWidth - RailLayout.inset - RailLayout.headingTrailing - size.width
+        let openX = railWidth - DeskInsets.outer - RailLayout.headingTrailing - size.width
         let openY = RailLayout.headingTop + RailLayout.headingHeight / 2
         let closedX = DeskInsets.side + DeskInsets.trafficGap
         let closedY = headerHeight / 2
@@ -262,7 +262,7 @@ struct DeskSurface: View {
                         .deskMeasure("侧边栏", .region)
                         .deskMeasureVisible(expansion > 0)
                         .overlay(alignment: .trailing) {
-                            Color.clear.frame(width: 8).contentShape(Rectangle())
+                            Color.clear.frame(width: DeskInsets.outer).contentShape(Rectangle())
                                 .pointerStyle(.columnResize)
                                 .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                                     .onChanged { item in
@@ -363,7 +363,7 @@ struct DeskSurface: View {
         .onChange(of: app.homeAccess) { _,_ in transcripts.clear() }
         .onChange(of: app.chatID) { _,id in if id == nil { transcripts.clear() } }
         .tint(app.accent)
-        .deskButtonCursors()
+        .buttonStyle(QuietPill(compact: true))
         .modifier(TourLayer(app, space:app.tourSpace, ready:app.firstDream != nil))
         .overlay(alignment: .bottomTrailing) { DeskToasts() }
         .ignoresSafeArea(.container, edges: .top)
@@ -391,11 +391,11 @@ struct RootDesk: View {
             DeskAlertButton(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
         .deskSheet(isPresented: $app.editSidebar) { SidebarEditor(layout: app.sidebar) }
-        .deskSheet(isPresented: $app.showSettings) { PreferencePane() }
+        .deskSheet(isPresented: $app.showSettings, fitsOwner: true) { PreferencePane() }
         .deskSheet(isPresented: $app.showLogin, onDismiss: { Task { await app.loadAccount() } }) {
             WorkLoginView(agent: .codex)
         }
-        .sheet(isPresented: $app.showSearch, onDismiss: { app.finishSearch() }) { QuickSearch() }
+        .deskSheet(isPresented: $app.showSearch, fitsOwner: true, onDismiss: { app.finishSearch() }) { QuickSearch() }
         .deskSheet(item: $app.editTodo) { item in TodoEditor(item: item) }
         .deskPanelHost()
         #if !JARVIS_SANDBOX
@@ -404,31 +404,6 @@ struct RootDesk: View {
         .onChange(of: app.firstRunning) { _, active in
             if !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
-    }
-}
-
-struct ToolGlyph: View {
-    static let side: CGFloat = 30
-    let icon: String
-    let hint: String
-    let keys: [String]
-    var action: () -> Void
-    init(_ icon: String, _ hint: String, keys: [String] = [], action: @escaping () -> Void) {
-        self.icon = icon
-        self.hint = hint
-        self.keys = keys
-        self.action = action
-    }
-    var body: some View {
-        Button(action: action) {
-            Image(deskIcon: icon).font(.system(size: 15, weight: .medium))
-                .deskMeasure("按钮图标", .glyph)
-                .frame(width: Self.side, height: Self.side)
-        }
-        .buttonStyle(DeskActionStyle(subdued: true))
-        .deskMeasure("图标按钮", .control)
-        .deskTooltip(icon == "xmark" ? "" : hint, keys: keys)
-        .accessibilityLabel(hint)
     }
 }
 

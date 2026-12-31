@@ -45,7 +45,7 @@ struct ConversationSettingsDetail: View {
             HStack {
                 Label(en ? "Conversation settings" : "本次对话配置", deskIcon: "lock.fill").deskFont(.headline)
                 Spacer()
-                Button(en ? "Done" : "完成") { work.panel = nil }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(en ? "Close" : "关闭") { work.panel = nil }
             }
             Divider()
             HStack(spacing: 8) {
@@ -73,6 +73,6 @@ struct ConversationSettingsDetail: View {
                     : "首条消息发出后，此对话的客户端、模型、思考强度和速度已锁定。新建对话可以重新选择。"
             )
             .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(20).frame(width: 390)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 390)
     }
 }

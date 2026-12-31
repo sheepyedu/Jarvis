@@ -93,12 +93,12 @@ struct DreamDesk: View {
                     HStack {
                         SheetHeading(t("回放档案", "Replay archive"), "archivebox", tone: .indigo)
                         Spacer()
-                        Button(t("完成", "Done")) { showArchive = false }.keyboardShortcut(.defaultAction)
+                        DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { showArchive = false }
                     }
                     DeskScrollView {
                         testPanel(test)
-                    }.deskScrollGutters(22)
-                }.padding(22).sheetBounds(width: 690, height: 420).sheetTint(.indigo)
+                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 690, height: 420)
             }
         }
         .deskSheet(isPresented: $comparison) {
@@ -275,12 +275,12 @@ struct DreamDesk: View {
 
     private var navigation: some View {
         HStack(spacing: 10) {
-            Picker("", selection: $page) {
-                Text(t("概览", "Overview")).tag(0)
-                Text(t("时间线", "Timeline")).tag(1)
-                Text(t("消息", "Inbox") + (unread > 0 ? " · \(unread)" : "")).tag(2)
-                Text(t("运行记录", "History")).tag(3)
-            }.labelsHidden().deskPageTabs().frame(minWidth: 300, idealWidth: 360, maxWidth: 395)
+            DeskPageTabs(t("整理分页", "Review pages"), selection: $page, [
+                .init(0, t("概览", "Overview")),
+                .init(1, t("时间线", "Timeline")),
+                .init(2, t("消息", "Inbox") + (unread > 0 ? " · \(unread)" : "")),
+                .init(3, t("运行记录", "History"))
+            ]).layoutPriority(1)
                 .deskMeasure("整理分页", .control)
             Spacer(minLength: 0)
             if page < 2 {
@@ -347,7 +347,7 @@ struct DreamDesk: View {
                         HStack {
                             if resuming {
                                 Button(t("检查并继续", "Check & resume")) { startNow() }
-                                    .disabled(blocked).deskButtonCursors(.borderedProminent)
+                                    .disabled(blocked).buttonStyle(.deskPrimary)
                             }
                             Button(t("整理设置", "Dream settings")) { setup = true }
                         }
@@ -482,7 +482,7 @@ struct DreamDesk: View {
                 Button(t("发送给 Jarvis", "Reply to Jarvis")) {sendReply(msg)}
                     .keyboardShortcut(.defaultAction).disabled(!canReply)
             }
-        }.padding(26).frame(width: 480).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 480)
     }
     private var audit: some View {
         DeskScrollView {

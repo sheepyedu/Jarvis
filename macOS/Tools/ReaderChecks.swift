@@ -140,6 +140,17 @@ import WebKit
         return buttons.length === 6 && labels.every(Boolean) && new Set(labels).size === 6 &&
                buttons.every(b => b.hasAttribute('data-tooltip') && !b.hasAttribute('title'));
         """) else { throw Failure(issue: "distinct code and message tooltips without native duplicates") }
+        try await waitFor("Kubai footer actions use the correct glyphs in reading order") {
+            try await js("""
+            const paths = el => [...el.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ');
+            const actions = [...last.querySelectorAll('footer button')];
+            return ['copy','bookmark','file-plus'].every((id, i) => {
+                const glyph = document.getElementById('kubai-' + id);
+                return glyph && paths(glyph) && paths(actions[i]) === paths(glyph) &&
+                       actions[i].dataset.action === ['message','memory','task'][i];
+            });
+            """)
+        }
         guard try await js("""
         return [...last.querySelectorAll('footer button,.rc-actions > button')].every(button => {
             const box = button.getBoundingClientRect(), face = button.querySelector('.press-face');
@@ -322,6 +333,34 @@ import WebKit
             return list.childElementCount === 20 && atEnd &&
                 last.querySelector('.reader-code[data-lang=""] .hljs-keyword')?.textContent === 'def' &&
                 !list.firstElementChild.querySelector('.hljs-keyword');
+            """)
+        }
+
+        let long = TranscriptQuote.Reference.code(String(repeating: "def f(x): return x + 1\n", count: 48),
+                                                   language: "python", by: "Jarvis", english: false)
+        b.session = "quote-preview"
+        b.quotePreview = true
+        b.rows = [ReaderRow(id: "quote", text: long.markdown)]
+        model.page = b
+        try await waitFor("quote starts at top and supports highlighting, copy and display options") {
+            try await js("""
+            const block = last?.querySelector('.reader-code[data-lang=python]');
+            return !!block?.querySelector('.hljs-keyword') && v.scrollTop === 0 &&
+                !!block.querySelector('[data-code-action=copy]') && !!block.querySelector('[data-code-action=more]') &&
+                !block.querySelector('[data-code-action=quote]') && !last.querySelector('footer');
+            """)
+        }
+        b.session = "sent-quotes"
+        b.quotePreview = false
+        var sent = TranscriptQuote.Draft("请解释这两段代码")
+        sent.references = [long, .code("<script>alert(1)</script>", language: "html", by: "Jarvis", english: false)]
+        b.rows = [ReaderRow(Entry(user: true, text: sent.message))]
+        model.page = b
+        try await waitFor("multiple quoted blocks stay separate from the typed message") {
+            try await js("""
+            return last?.querySelectorAll('details.quoted:not([open]) .reader-code').length === 2 &&
+                !last.querySelector('script, [data-code-action=preview]:not([hidden]), [data-code-action=quote]') &&
+                last.querySelector('.message-plain').textContent === '请解释这两段代码';
             """)
         }
     }

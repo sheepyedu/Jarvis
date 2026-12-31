@@ -4,6 +4,48 @@ import WebKit
 
 /// Only render synthetic data in an offscreen window. Exercise production views, including native controls.
 @main @MainActor enum SheetChecks {
+    static func searchChecks(_ home: URL) {
+        let state = JarvisStore(dataFolder: home)
+        let chats = (0..<7).map { index in
+            ChatLog(entries: [Entry(user: true, text: "Title \(index)"),
+                              Entry(user: false, text: "Message \(index)", time: Date(timeIntervalSince1970: Double(index)))],
+                    archivedAt: index == 6 ? .now : nil)
+        }
+        let todo = JournalTodo(text: "Message 3")
+        state.adoptDreamDesk(PersonalDesk(chats: chats, todos: [todo]))
+        let visible = MemoryRecord(title: "Message 3", body: "", category: .projects)
+        let records = [visible, MemoryRecord(title: "Message 3", body: "", category: .knowledge, isPrivate: true),
+                       MemoryRecord(title: "Message 3", body: "", category: .knowledge, frozenAt: .now)]
+        func results(_ text: String, _ scope: QuickSearchQuery.Scope = .all) -> [QuickSearchQuery.Row] {
+            QuickSearchQuery(text: text, scope: scope).rows(in: state, memories: records)
+        }
+        let initial = results("  ").map(\.id)
+        precondition(initial == [.link(.page(.jarvis)), .importMaterials] + chats[1...5].reversed().map { .chat($0.id) })
+        precondition(results("message  3").map(\.id) == [.todo(todo.id), .memory(visible.id), .chat(chats[3].id)])
+        precondition(results("Message 6", .chats).first?.detail == "Message 6")
+        precondition(results("", .memories).map(\.id) == [.memory(visible.id)])
+        precondition(results("Messages", .todos).isEmpty)
+        precondition(results("Materials", .pages).map(\.id) == [.materials])
+
+        // Exercise the handoff without presenting a file chooser or reading a real file.
+        let windows = ChatPreviewWindows.shared
+        let canPresent = windows.canPresent
+        defer { windows.canPresent = canPresent }
+        windows.canPresent = { false }
+        state.showSettings = true
+        state.searchDestination = .importMaterials
+        state.finishSearch()
+        precondition(!state.showingMaterials && state.searchDestination == nil)
+        state.showSettings = false
+        state.searchDestination = .importMaterials
+        state.finishSearch()
+        precondition(state.showingMaterials && state.searchDestination == nil)
+        state.searchDestination = .link(.page(.jarvis))
+        state.finishSearch()
+        precondition(state.section == .jarvis && state.mode == .chat && state.chatID == nil)
+        print("PASS global search shortcuts, filters, archive, privacy and guarded local import")
+    }
+
     static func sidebarChecks(_ home: URL) throws {
         let state = JarvisStore(dataFolder: home)
         let root = home.appendingPathComponent("work-history-v1")
@@ -351,6 +393,39 @@ import WebKit
         print("PASS conversation and draft edge hit testing, overlay width and drag")
     }
 
+    /// Check the presented panel, since rendering the gallery in isolation
+    /// cannot reveal a second scroll view enclosing both columns.
+    static func galleryChecks(_ state: JarvisStore, _ memory: MemoryStore) async throws {
+        let box = NSRect(x: 0, y: 0, width: 1024, height: 680)
+        let win = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.alphaValue = 0
+        let host = NSHostingView(rootView: Color.clear
+            .deskSheet(isPresented: .constant(true), fitsOwner: true) { DeskKitGallery() }
+            .deskPanelHost().environmentObject(state).environmentObject(memory))
+        host.sizingOptions = []
+        host.frame = box
+        win.contentView = host
+        defer { win.contentView = nil; win.close() }
+        func scrollViews(_ view: NSView) -> [NSScrollView] {
+            if let viewport = view as? NSScrollView { return [viewport] }
+            return view.subviews.flatMap(scrollViews)
+        }
+        for size in [box.size, NSSize(width: 560, height: 480), box.size] {
+            win.setContentSize(size)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(250))
+            guard let panel = win.presentedDeskPanel?.contentView else { preconditionFailure("Missing gallery") }
+            panel.layoutSubtreeIfNeeded()
+            let list = scrollViews(panel)
+            precondition(list.count == 1 && !list[0].hasHorizontalScroller)
+            let clip = list[0].contentView
+            precondition(abs(clip.bounds.minX) < 0.5 && clip.documentRect.width <= clip.bounds.width + 0.5)
+            precondition(clip.bounds.width < size.width)
+        }
+        print("PASS gallery keeps a single vertical detail viewport at regular and compact sizes")
+    }
+
     static func main() async throws {
         let system = NSApplication.shared
         system.setActivationPolicy(.prohibited)
@@ -366,11 +441,13 @@ import WebKit
         try await composerChecks()
         try await chatScrollChecks(home.appendingPathComponent("chat-scroll"))
         try sidebarChecks(home.appendingPathComponent("sidebar"))
+        searchChecks(home.appendingPathComponent("search"))
         try await routeChecks(home.appendingPathComponent("routes"))
         let state = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: folder.appendingPathComponent("memory"))
         state.assistantLibrary = memory
         state.account = WorkAccount(signedIn: true)
+        try await galleryChecks(state, memory)
         let planner = TodoPlanner(home: state.home)
         for port in ["", "0", "65536", "22a", " 22", "+22", "-1", "2.2"] {
             precondition(RemoteProfileEditor.parsedPort(port) == nil)
@@ -422,7 +499,10 @@ import WebKit
                 let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 system.appearance = appearance
                 func render<V: View>(_ id: String, _ content: V) async throws {
-                    let view = NSHostingView(rootView: content.environmentObject(state).environmentObject(memory)
+                    let view = NSHostingView(rootView: Group {
+                        if id == "remember-input" || id == "folded" { content }
+                        else { DeskPanelCard { content } }
+                    }.environmentObject(state).environmentObject(memory)
                         .environment(\.locale, Locale(identifier: en ? "en_US" : "zh_CN"))
                         .environment(\.colorScheme, dark ? .dark : .light))
                     let size = view.fittingSize
@@ -466,6 +546,7 @@ import WebKit
                 try await render("wecom", ExtraSourcePanel(source: ExtraSource.native.first { $0.id == "wecom" }!))
                 try await render("archive", AutoArchiveSheet())
                 try await render("search", QuickSearch())
+                try await render("shortcuts", DeskShortcuts())
             }
         }
     }

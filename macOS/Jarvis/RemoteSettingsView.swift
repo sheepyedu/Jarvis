@@ -22,7 +22,7 @@ struct RemoteSettingsView: View {
                 Spacer()
                 Button { editor = .init(id:UUID().uuidString) } label: {
                     Label(app.t("添加服务器","Add server"),deskIcon:"plus")
-                }.buttonStyle(.borderedProminent)
+                }.buttonStyle(.deskPrimary)
             }
             if let issue = store.problem ?? (problem.isEmpty ? nil : problem) {
                 Text(issue).deskFont(.caption).foregroundStyle(.red).textSelection(.enabled)
@@ -64,7 +64,7 @@ struct RemoteSettingsView: View {
                     }.buttonStyle(.plain)
                 }.deskNativeScrollBar()
                 Button(app.t("取消","Cancel")) { importing = false }.keyboardShortcut(.cancelAction)
-            }.padding(20).sheetBounds(width: 478, height: 378).sheetTint(.indigo)
+            }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 478, height: 378)
         }
     }
 }
@@ -124,7 +124,7 @@ struct RemoteProfileEditor: View {
                         SheetNote(app.t("请检查 SSH 字段，目录需以 ~ 或 / 开头。", "Check the SSH fields and use paths starting with ~ or /."), warning: true)
                     }
                 }.padding(2)
-            }.deskScrollGutters(22)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             if failed {
                 SheetNote(app.t("未能保存，请检查配置及本地写入权限。", "Couldn’t save. Check the configuration and local write access."), warning: true)
             }
@@ -145,9 +145,9 @@ struct RemoteProfileEditor: View {
                         if !edited.sshEnabled { RemoteRuntimeClient.shared.disconnect(edited.id) }
                         dismiss()
                     } else { failed = true }
-                }.buttonStyle(.borderedProminent).disabled(!host.valid).keyboardShortcut(.defaultAction)
+                }.buttonStyle(.deskPrimary).disabled(!host.valid).keyboardShortcut(.defaultAction)
             }.sheetControls()
-        }.padding(22).sheetBounds(width: 522, height: 558).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 522, height: 558)
             .onChange(of: host) { _, _ in failed = false }
     }
 }
@@ -226,9 +226,10 @@ private struct RemoteServerCard: View {
                 Text(host.endpoint).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if busy || state.phase == .connecting { ProgressView().controlSize(.small) }
-                Button(action:edit) { Image(deskIcon:"pencil") }.buttonStyle(.plain).disabled(busy)
+                Button(action:edit) { Image(deskIcon:"pencil") }.deskBarControl(side: 24).disabled(busy)
+                    .accessibilityLabel(app.t("编辑","Edit"))
                 Button(role:.destructive) { removing = true } label: { Image(deskIcon:"trash") }
-                    .buttonStyle(.plain).help(app.t("移除","Remove"))
+                    .deskBarControl(side: 24).help(app.t("移除","Remove"))
             }
             if let pin = host.hostKeyFingerprint {
                 HStack {
@@ -251,7 +252,7 @@ private struct RemoteServerCard: View {
             banner
             if !stopped && state.phase != .reconnecting {
                 Button(app.t("测试连接","Test connection"),action:test)
-                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .buttonStyle(.deskPrimary).controlSize(.small)
                     .disabled(!host.sshEnabled || busy || state.phase == .connecting)
             }
         }.padding(14).background(.quaternary.opacity(0.55),in:.rect(cornerRadius:13))

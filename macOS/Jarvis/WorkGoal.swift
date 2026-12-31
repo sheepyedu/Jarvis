@@ -93,11 +93,13 @@ struct WorkGoalBar:View {
             if goal.status != "complete" {
                 Button { work.startGoal(running ? "pause":"resume",english:en) } label:{
                     Image(deskIcon:running ? "pause.fill":"play.fill")
-                }.help(running ? (work.agent == .dsh ? (en ? "Pause now":"立即暂停") : (en ? "Pause after this turn":"本轮后暂停")) : (en ? "Resume":"继续"))
+                }.deskBarControl()
+                .help(running ? (work.agent == .dsh ? (en ? "Pause now":"立即暂停") : (en ? "Pause after this turn":"本轮后暂停")) : (en ? "Resume":"继续"))
                 .disabled(work.active && (!running || goal.status != "active"))
             }
             Button {work.startGoal("clear",english:en)} label:{Image(deskIcon:"xmark")}
+                .deskBarControl()
                 .help(en ? "Clear goal":"移除目标").disabled(work.active && !running)
-        }.buttonStyle(.borderless).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
+        }.padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
     }
 }

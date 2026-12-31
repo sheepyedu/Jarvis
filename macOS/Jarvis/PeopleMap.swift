@@ -353,15 +353,7 @@ struct PeopleMap: View {
     }
 
     private var legend: some View {
-        Button {
-            help = true
-        } label: {
-            Image(deskIcon: "info.circle").font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.secondary).frame(width: 27, height: 27)
-                .background(.thinMaterial, in: Circle())
-        }.buttonStyle(.plain)
-            .help(app.t("联系频率", "Contact frequency"))
-            .accessibilityLabel(app.t("联系频率", "Contact frequency"))
+        DeskBarButton("info.circle", app.t("联系频率", "Contact frequency"), selected: help) { help = true }
             .deskPopover(isPresented: $help) {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(app.t("联系频率", "Contact frequency")).deskFont(.headline)
@@ -388,26 +380,21 @@ struct PeopleMap: View {
         let limit = PeopleZoom.levels[step]
         let count = min(rows.count, limit)
         return HStack(spacing: 3) {
-            Button { setStep(step - 1) } label: {
-                Image(deskIcon: "minus").frame(width: 26, height: 26)
-            }
-            .disabled(step == 0).help(app.t("缩小，显示更多人", "Zoom out to see more people"))
-            .accessibilityIdentifier("people.zoom.out")
+            DeskBarButton("minus", app.t("缩小，显示更多人", "Zoom out to see more people")) { setStep(step - 1) }
+                .disabled(step == 0)
+                .accessibilityIdentifier("people.zoom.out")
             Button { setStep(PeopleZoom.defaultStep) } label: {
                 Label(app.t("\(count) 人", "\(count)"), deskIcon: "person.2")
                     .monospacedDigit().padding(.horizontal, 4).frame(height: 26)
             }
             .help(app.t("显示前 \(limit) 人，点此恢复默认 50 人", "Top \(limit) contacts. Click to reset to 50."))
             .accessibilityIdentifier("people.zoom.reset")
-            Button { setStep(step + 1) } label: {
-                Image(deskIcon: "plus").frame(width: 26, height: 26)
-            }
-            .disabled(step == PeopleZoom.levels.count - 1).help(app.t("放大，聚焦常联系人", "Zoom in on frequent contacts"))
-            .accessibilityIdentifier("people.zoom.in")
+            DeskBarButton("plus", app.t("放大，聚焦常联系人", "Zoom in on frequent contacts")) { setStep(step + 1) }
+                .disabled(step == PeopleZoom.levels.count - 1)
+                .accessibilityIdentifier("people.zoom.in")
         }
         .deskFont(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-        .buttonStyle(.plain).padding(3).background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.06)))
+        .buttonStyle(.plain)
     }
     private func setStep(_ next: Int) {
         guard PeopleZoom.levels.indices.contains(next) else { return }

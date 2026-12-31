@@ -50,7 +50,7 @@ struct WorkerDecisionCard: View {
                     .deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(english ? "Deny" : "拒绝") { respond(false) }
-                Button(english ? "Allow once" : "允许一次") { respond(true) }.buttonStyle(.borderedProminent)
+                Button(english ? "Allow once" : "允许一次") { respond(true) }.buttonStyle(.deskPrimary)
             }
         }
         .padding(13)

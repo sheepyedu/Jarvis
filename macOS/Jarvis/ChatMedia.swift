@@ -413,8 +413,10 @@ struct ChatMediaPlayer:View {
                     }
                     HStack {
                         Button {zoom=max(1,zoom/1.5)} label:{Image(deskIcon:"minus.magnifyingglass")}
+                            .deskBarControl().accessibilityLabel(en ? "Zoom out" : "缩小")
                         Button(en ? "Fit":"适应窗口"){zoom=1}
                         Button {zoom=min(12,zoom*1.5)} label:{Image(deskIcon:"plus.magnifyingglass")}
+                            .deskBarControl().accessibilityLabel(en ? "Zoom in" : "放大")
                         if gif != nil {
                             Button(playing ? (en ? "Pause" : "暂停") : (en ? "Play" : "播放")) { playing.toggle() }
                         }

@@ -19,10 +19,11 @@ enum SidebarLink: Hashable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .todos: DeskMode.tasks.icon
-        case .review: DeskMode.review.icon
+        case .todos: "list.bullet.rectangle"
+        case .review: "sun.horizon"
         case .page(.jarvis): "square.and.pencil"
-        case .page(let page): page.icon
+        case .page(.memory): SectionID.memory.icon
+        case .page(.connectors): "point.topleft.down.to.point.bottomright.curvepath"
         case .topic(let type): type.icon
         }
     }
@@ -172,7 +173,7 @@ struct SidebarEditor: View {
                         section(app.t("可添加", "Available"), links: draft.hidden).padding(.top, 6)
                     }
                 }.padding(.trailing, 4)
-            }.deskScrollGutters(22)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
             HStack(spacing: 10) {
                 Button(app.t("恢复默认", "Restore defaults")) { draft = SidebarLayout() }
                     .deskButtonCursors(.plain).foregroundStyle(.secondary).disabled(draft == SidebarLayout())
@@ -185,7 +186,7 @@ struct SidebarEditor: View {
                 }
                 .buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction)
             }
-        }.padding(22).sheetBounds(width: 448, height: 555).sheetTint(app.accent)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 448, height: 555)
             .animation(reduce ? nil : .smooth(duration: 0.18), value: draft)
     }
 
@@ -219,8 +220,7 @@ struct SidebarEditor: View {
                         draft.move(link, to: index + step)
                     } label: {
                         Image(deskIcon: up ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 11, weight: .semibold)).frame(width: 20, height: 25).contentShape(
-                                Rectangle())
+                            .font(.system(size: 11, weight: .semibold)).frame(width: 20, height: 25)
                     }.buttonStyle(DeskActionStyle(subdued: true))
                         .disabled(!draft.visible.indices.contains(index + step))
                         .accessibilityLabel(
@@ -237,7 +237,7 @@ struct SidebarEditor: View {
                     Image(deskIcon: index == nil ? "plus.circle.fill" : "minus.circle")
                         .font(.system(size: 16)).frame(width: 22, height: 29)
                         .foregroundStyle(index == nil ? (link.tint ?? app.accent) : .secondary)
-                }.deskButtonCursors(.plain)
+            }.buttonStyle(DeskActionStyle())
                     .accessibilityLabel(
                         index == nil ? app.t("添加\(label)", "Add \(label)") : app.t("移除\(label)", "Hide \(label)"))
             }

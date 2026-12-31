@@ -3,6 +3,8 @@ import SwiftUI
 
 enum DeskMenuMetrics {
     static let width: CGFloat = 220
+    static let radius: CGFloat = 14
+    static let rowHeight: CGFloat = 32
     static let inset: CGFloat = 6
     static let overlap: CGFloat = 4
     static let margin: CGFloat = 8
@@ -164,6 +166,7 @@ private final class DeskMenuTargetView: NSView {
 /// Dropdowns and context menus share their actions, appearance and navigation.
 struct DeskMenu<Trigger: View, Items: View>: View {
     private let bar: Bool
+    private let circle: Bool
     private let indicator: Bool
     private let tintOnly: Bool
     private let items: Items
@@ -171,9 +174,10 @@ struct DeskMenu<Trigger: View, Items: View>: View {
     @Environment(\.deskMenuNavigation) private var parent
     @State private var open = false
 
-    init(bar: Bool = false, indicator: Bool = false, tintOnly: Bool = false, @ViewBuilder content: () -> Items,
+    init(bar: Bool = false, circle: Bool = false, indicator: Bool = false, tintOnly: Bool = false, @ViewBuilder content: () -> Items,
          @ViewBuilder label: () -> Trigger) {
         self.bar = bar
+        self.circle = circle
         self.indicator = indicator
         self.tintOnly = tintOnly
         self.items = content()
@@ -198,7 +202,11 @@ struct DeskMenu<Trigger: View, Items: View>: View {
     }
 
     @ViewBuilder private var trigger: some View {
-        if bar {
+        if circle {
+            Button { open.toggle() } label: { label }
+                .buttonStyle(DeskCircleStyle(subdued: true, selected: open))
+                .accessibilityAddTraits(open ? .isSelected : [])
+        } else if bar {
             Button { open.toggle() } label: { label }
                 .deskBarControl(selected: open)
         } else {
@@ -208,7 +216,7 @@ struct DeskMenu<Trigger: View, Items: View>: View {
                     if indicator {
                         Image(deskIcon: "chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
-                }.contentShape(Rectangle())
+                }
             }.buttonStyle(DeskActionStyle(selected: open, tintOnly: tintOnly))
         }
     }
@@ -335,6 +343,7 @@ private struct DeskMenuScrollTarget: PreferenceKey {
 private struct DeskMenuList<Items: View>: View {
     var parent: DeskMenuNavigation?
     var width = DeskMenuMetrics.width
+    var inline = false
     @ViewBuilder let items: Items
     @State private var navigation = DeskMenuNavigation()
     @State private var ids: [UUID] = []
@@ -348,12 +357,12 @@ private struct DeskMenuList<Items: View>: View {
             .labelStyle(DeskMenuLabelStyle())
             .environment(\.deskMenuNavigation, navigation)
             .padding(DeskMenuMetrics.inset).frame(width: width)
-            .focusable().focusEffectDisabled().focused($focused)
-            .onAppear { focused = true }
+            .focusable(!inline).focusEffectDisabled().focused($focused)
+            .onAppear { if !inline { focused = true } }
             .onPreferenceChange(DeskMenuIDs.self) { ids = $0 }
             .preference(key: DeskMenuScrollTarget.self, value: keyboardTarget)
             .onChange(of: navigation.expanded) { _, value in
-                if value == nil { focused = true }
+                if !inline && value == nil { focused = true }
             }
             .onKeyPress(.upArrow) { move(-1) }
             .onKeyPress(.downArrow) { move(1) }
@@ -457,7 +466,7 @@ struct DeskMenuAction<Title: View>: View {
                 .lineLimit(1).truncationMode(.tail)
                 .foregroundStyle(role == .destructive ? Color.red : Color.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8).frame(height: 32)
+                .padding(.horizontal, 8).frame(height: DeskMenuMetrics.rowHeight)
                 .deskMeasure("菜单项", .control)
                 .background(Color.primary.opacity(highlighted ? (scheme == .dark ? 0.09 : 0.06) : 0),
                             in: .rect(cornerRadius: 8))
@@ -540,11 +549,38 @@ struct DeskMenuSurface: View {
     }
 }
 
+/// Reuse the menu's items and surface without taking focus or closing the surrounding panel.
+struct DeskInlineMenu<Items: View>: View {
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        DeskMenuList(inline: true) { items }
+            .environment(\.deskDismiss, DeskDismiss {})
+            .modifier(DeskMenuChrome())
+    }
+}
+
+private struct DeskMenuChrome: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DeskMenuMetrics.radius, style: .continuous)
+        content
+            .background(scheme == .dark ? Color(red: 37/255, green: 38/255, blue: 42/255) : Color.white)
+            .deskMeasurementLayer()
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.12 : 0.095), lineWidth: 1)
+                .allowsHitTesting(false))
+            .contentShape(shape)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0.024), radius: 2, y: 1)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.19 : 0.055), radius: 8, y: 4)
+    }
+}
+
 private struct DeskMenuColumn: View {
     let anchor: CGRect
     let content: AnyView
     let parent: DeskMenuNavigation?
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var appeared = false
 
@@ -557,11 +593,10 @@ private struct DeskMenuColumn: View {
             let above = !child && anchor.midY > proxy.size.height / 2
             let origin = UnitPoint(x: right ? 1 : 0, y: above ? 1 : 0)
             let visible = appeared || reduced
-            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
             DeskPanelPlacement(anchor: anchor, edge: child ? .leading : .top, isMenu: true) {
                 ScrollViewReader { reader in
                     DeskScrollView([.horizontal, .vertical]) { content.fixedSize() }
-                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
                         .onPreferenceChange(DeskMenuScrollTarget.self) { id in
                             if let id { reader.scrollTo(id) }
                         }
@@ -573,14 +608,7 @@ private struct DeskMenuColumn: View {
                     .onHover { inside in
                         if inside { parent?.enteredChild() }
                     }
-                    .background(scheme == .dark ? Color(red: 37/255, green: 38/255, blue: 42/255) : Color.white)
-                    .deskMeasurementLayer()
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.12 : 0.095), lineWidth: 1)
-                        .allowsHitTesting(false))
-                    .contentShape(shape)
-                    .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0.024), radius: 2, y: 1)
-                    .shadow(color: .black.opacity(scheme == .dark ? 0.19 : 0.055), radius: 8, y: 4)
+                    .modifier(DeskMenuChrome())
                     .animation(reduced ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.15)) { layer in
                         layer.scaleEffect(visible ? 1 : 0.965, anchor: origin).opacity(visible ? 1 : 0)
                     }

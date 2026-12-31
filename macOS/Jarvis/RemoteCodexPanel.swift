@@ -87,7 +87,7 @@ struct RemoteCodexConnectorCard: View {
                             }.controlSize(.small).disabled(!profile.sshEnabled || hub.busyID != nil)
                             Button(t("同步", "Sync")) {
                                 runServerAction(profile, probe: false)
-                            }.controlSize(.small).buttonStyle(.borderedProminent)
+                            }.controlSize(.small).buttonStyle(.deskPrimary)
                                 .disabled(!profile.sshEnabled || hub.busyID != nil)
                         }
                     }

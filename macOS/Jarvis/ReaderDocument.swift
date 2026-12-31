@@ -17,6 +17,7 @@ enum ReaderDocument {
     :root {
         --fg:#262626; --muted:#797979; --line:rgba(0,0,0,.095);
         --soft:rgba(0,0,0,.045); --surface:#fff; --accent:#0676db;
+        --action-side:30px; --action-radius:8px;
         color-scheme:light; font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;
     }
     :root.dark {
@@ -36,6 +37,8 @@ enum ReaderDocument {
     #viewport {position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;outline:none;overscroll-behavior:none}
     #viewport::-webkit-scrollbar {display:none}
     #feed {margin:auto;padding:14px 0 39px;width:min(732px,max(1px,100% - 92px))}
+    .quote-preview #feed {width:calc(100% - 40px);padding:0 0 20px}
+    .quote-preview #end {display:none}
     #entries>article {display:flex;flex-direction:column;align-items:stretch;gap:7px;position:relative}
     #entries>article+article {margin-top:22px}
     #entries>article[data-match] {outline:1px solid #f59e0b;outline-offset:3px;border-radius:12px;background:#f59e0b14}
@@ -45,6 +48,7 @@ enum ReaderDocument {
     .message-plain,.quoted>div {white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
     .quoted {padding-bottom:5px}
     .quoted>summary {font-size:12px;color:var(--muted)}
+    .quoted>.markdown {margin-top:6px}
     .quoted>div {border-left:3px solid var(--line);padding-left:9px;margin-top:6px;color:var(--muted)}
     .foldable,.message-plain {max-height:7.5em;overflow:hidden}
     [data-expanded] :is(.foldable,.message-plain),[data-match] :is(.foldable,.message-plain) {max-height:none;overflow:visible}
@@ -53,40 +57,38 @@ enum ReaderDocument {
     article>footer,.issue,.meta {display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11px}
     article>footer {font-size:10.5px;min-height:26px}
     article>footer time {opacity:.74}
-    article>footer button {display:grid;place-items:center;width:28px;height:28px;border-radius:8px}
-    article>footer button:hover {color:var(--fg)}
-    :is(article>footer,.rc-actions)>button>svg {display:block;pointer-events:none}
+    button.reader-action {
+        display:grid;place-items:center;flex:none;width:var(--action-side);height:var(--action-side);
+        appearance:none;border-radius:var(--action-radius);color:var(--muted)
+    }
+    button.reader-action:enabled:is(:hover,:active,[aria-expanded=true]) {color:var(--fg)}
+    button.reader-action>svg {display:block;pointer-events:none}
     .press-face {transform-box:fill-box;transform-origin:center;transition:opacity .16s ease,transform .16s ease}
-    .press-face rect {fill:transparent;transition:fill .11s ease}
-    button:is(:hover,:active,[aria-expanded=true]) .press-face rect {fill:var(--soft)}
+    .press-face>rect {fill:var(--fg);fill-opacity:0;transition:fill-opacity .11s ease}
+    button:enabled:is(:hover,[aria-expanded=true]) .press-face>rect {fill-opacity:.07}
+    button:enabled:active .press-face>rect {fill-opacity:.14}
     button:enabled:active .press-face {opacity:.7}
     @media (prefers-reduced-motion:no-preference) {
         button:enabled:active .press-face {transform:scale(.92)}
-    }
-    .chip button:hover {color:var(--fg);background:var(--soft)}
-    .chip button,#end {
-        transition:background-color .11s ease,opacity .16s ease,scale .16s ease;
-    }
-    :is(.chip button,#end):enabled:active {
-        opacity:.7;scale:.92;
     }
     .issue,.working {font-size:13px}
     .issue button,.chip {color:var(--accent)}
     .working:before {content:"";width:9px;height:9px;border:2px solid var(--line);border-top-color:var(--muted);border-radius:100%;animation:spin .8s linear infinite}
     @keyframes spin {to{transform:rotate(360deg)}}
-    .files,.chip,.chip button,.md-image,.ra-image {display:flex;align-items:center;gap:6px}
+    .files,.chip,.chip [data-action=file],.md-image,.ra-image {display:flex;align-items:center;gap:6px}
     .files {overflow:auto;padding:2px 0}
-    .chip {background:var(--soft);border-radius:9px;flex:none;padding:4px 6px;font-size:12px}
-    .chip button {padding:3px;border-radius:4px}
+    .chip {background:var(--soft);border-radius:10px;flex:none;gap:2px;padding:2px;font-size:12px}
+    .chip [data-action=file] {padding:3px 6px;border-radius:6px;transition:background-color .11s ease,opacity .16s ease,scale .16s ease}
+    .chip [data-action=file]:hover {color:var(--fg);background:var(--soft)}
+    .chip [data-action=file]:enabled:active {opacity:.7;scale:.92}
     .chip span {max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .md-image,.ra-image {flex-wrap:wrap;max-width:100%;text-align:left}
     .reader-thumb {display:block;max-width:min(100%,560px);max-height:360px;border-radius:12px;object-fit:contain}
     button.reader-thumb {font-size:12px;color:var(--muted);padding:5px 9px;background:var(--soft)}
     #older {display:block;margin:0 auto 18px;color:var(--muted);font-size:12px}
     #older:hover {color:var(--fg)}
-    #end {position:fixed;left:50%;bottom:34px;transform:translateX(-50%);display:grid;place-items:center;
-        width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);box-shadow:0 2px 6px #0001;z-index:5}
-    #end:hover {background:color-mix(in srgb, var(--surface), var(--fg) 6%)}
+    /* The floating button needs an opaque backing over the scrolling text. */
+    #end {position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:5;background:var(--surface);color:var(--fg)}
     #rail {position:fixed;inset:0 0 0 auto;width:12px;z-index:8;touch-action:none;opacity:0;transition:opacity .15s}
     #rail:hover,#rail.show,#rail:active {opacity:1;cursor:grab}
     #rail:active {cursor:grabbing}
@@ -102,9 +104,9 @@ enum ReaderDocument {
     \#(ReaderCode.css)
     \#(ReaderActivity.css)
     </style></head>
-    <body><div id="viewport" tabindex="0"><main id="feed">
+    <body>\#(ReaderIcon.definitions)<div id="viewport" tabindex="0"><main id="feed">
     <button id="older" hidden></button><div id="entries"></div></main></div>
-    <button id="end" hidden>\#(ReaderHTML.icon("down"))</button>
+    <button id="end" class="reader-action" hidden>\#(ReaderHTML.actionIcon(.arrowDown))</button>
     <div id="rail" hidden><div id="thumb"></div></div>
     <div id="reader-tip" hidden aria-hidden="true"></div>
     </body></html>
@@ -119,9 +121,9 @@ enum ReaderDocument {
     const hooks = [], afterPatch = fn => hooks.push(fn);
     let session = '', en = false, following = true, requesting = false, moving = 0;
     let lastEdge, fade, grab, lastJump, highlight;
-    const post = (action, element, value = '') => {
+    const post = (action, element, value = '', language = '') => {
         const id = element?.closest('article[data-id]')?.dataset.id || '';
-        window.webkit.messageHandlers.reader.postMessage({session,id,action,value:String(value)});
+        window.webkit.messageHandlers.reader.postMessage({session,id,action,value:String(value),language});
     };
     \#(ReaderMarkdown.js)
     \#(ReaderCode.js)
@@ -366,12 +368,14 @@ enum ReaderDocument {
         if (reset) {
             session=payload.session;
             cancel(); getSelection().removeAllRanges(); entries.replaceChildren();
-            following=true; lastEdge=undefined; lastJump=null; highlight=null; requesting=false;
+            following=!payload.quotePreview; lastEdge=undefined; lastJump=null; highlight=null; requesting=false;
+            if (payload.quotePreview) viewport.scrollTop=0;
         }
         const mark = !reset && !following && payload.prepend ? anchor() : null;
         en = payload.en;
         document.documentElement.lang = en ? 'en' : 'zh-CN';
         document.documentElement.classList.toggle('dark',payload.dark);
+        document.documentElement.classList.toggle('quote-preview',payload.quotePreview);
         document.documentElement.style.fontSize = payload.points+'px';
         document.documentElement.style.fontFamily = payload.family;
         end.title = en ? 'Back to bottom' : '回到底部';

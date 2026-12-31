@@ -287,7 +287,11 @@ final class WorkSession: ObservableObject {
         }
     }
     func attach(_ urls: [URL]) {
-        for url in urls where url.isFileURL && !files.contains(url) {
+        for input in urls where input.isFileURL {
+            // Pasted or dropped file URLs may omit a directory's trailing slash.
+            let url = !input.hasDirectoryPath && (try? input.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                ? input.appendingPathComponent("", isDirectory: true) : input
+            guard !files.contains(url) else { continue }
             guard files.count < 32 else {
                 error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
                 return

@@ -95,7 +95,7 @@ struct SharedWorkspacePanel: View {
             HStack {
                 SheetHeading(t("公告板", "Bulletin board"), "rectangle.3.group.bubble.left.fill", tone: app.accent)
                 Button { showGuide.toggle() } label:{Image(deskIcon:"info.circle")}
-                    .buttonStyle(.borderless).help(t("共享原理、权限与跨设备协作","Sharing, roles and cross-device collaboration"))
+                    .deskBarControl(selected: showGuide).help(t("共享原理、权限与跨设备协作","Sharing, roles and cross-device collaboration"))
                     .deskPopover(isPresented:$showGuide) {
                         VStack(alignment:.leading,spacing:12) {
                             Label(t("组内共享公告板", "Group boards"),deskIcon:"person.2").deskFont(.headline)
@@ -119,16 +119,16 @@ struct SharedWorkspacePanel: View {
                         }
                     } label: {
                         Image(deskIcon: "arrow.clockwise")
-                    }
+                    }.deskBarControl().accessibilityLabel(t("刷新","Refresh"))
                 }
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
             if work.sharing {
-                Picker("", selection: $page) {
-                    Text(t("公告板", "Boards")).tag(0)
-                    Text(t("任务与回执", "Tasks & receipts")).tag(1)
-                    Text(t("身份与设备", "Identity & devices")).tag(2)
-                }.pickerStyle(.segmented).labelsHidden()
+                DeskPageTabs(t("协作页面", "Workspace pages"), selection: $page, [
+                    .init(0, t("公告板", "Boards")),
+                    .init(1, t("任务与回执", "Tasks & receipts")),
+                    .init(2, t("身份与设备", "Identity & devices"))
+                ])
                 if page == 0 { documents } else if page == 1 { dispatches } else { settings }
             } else if busy {
                 Spacer()
@@ -139,7 +139,7 @@ struct SharedWorkspacePanel: View {
             }
             if !notice.isEmpty { Text(notice).deskFont(.callout).foregroundStyle(.orange).textSelection(.enabled) }
         }
-        .padding(22).frame(width: 820, height: 605).sheetTint(app.accent).disabled(busy)
+        .padding(DeskSurfaceStyle.contentInset).frame(width: 820, height: 605).disabled(busy)
         .onChange(of: work.documentUnread) { _, _ in
             guard work.sharing, !busy, !offline, page == 0 else { return }
             perform { try await reload() }
@@ -221,7 +221,7 @@ struct SharedWorkspacePanel: View {
                         clearEdit()
                         try await reload()
                     }
-                }.buttonStyle(.borderedProminent).disabled(
+                }.buttonStyle(.deskPrimary).disabled(
                     shareName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || shareBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -241,7 +241,7 @@ struct SharedWorkspacePanel: View {
                     try await reload()
                 }
             }
-        }.padding(24).sheetBounds(width: 490, height: 460).sheetTint(app.accent)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 490, height: 460)
     }
     private var settings: some View {
         DeskScrollView {
@@ -581,7 +581,7 @@ struct SharedWorkspacePanel: View {
                         }
                         try await reload()
                     }
-                }.buttonStyle(.borderedProminent).disabled(bodyDraft.isEmpty)
+                }.buttonStyle(.deskPrimary).disabled(bodyDraft.isEmpty)
             }
         }
     }
@@ -725,7 +725,7 @@ struct SharedWorkspacePanel: View {
                             note = ""
                             try await reload()
                         }
-                    }.buttonStyle(.borderedProminent).disabled(
+                    }.buttonStyle(.deskPrimary).disabled(
                         !runOwner || !dependencies.isEmpty || !decision.isEmpty || note.isEmpty || recipient.isEmpty
                             || !replying.isEmpty)
                 }
@@ -800,7 +800,7 @@ struct SharedWorkspacePanel: View {
                         }.padding(12).background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
                     }
                 }
-            }.deskScrollGutters(22)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
         }
     }
     private func workItem(_ item: Object) -> some View {

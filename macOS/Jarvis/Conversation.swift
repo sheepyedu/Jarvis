@@ -25,11 +25,12 @@ extension JarvisStore {
     }
 }
 
-private enum ComposerGeometry {
+enum ComposerGeometry {
     static let columnWidth: CGFloat = 760
     static let columnMargin = DeskInsets.side + 12
     static let horizontalInset: CGFloat = 6
     static let topInset: CGFloat = 6
+    static let contentInset: CGFloat = 10
     static let radius: CGFloat = 19
     // Extend the viewport past the curved shoulder, independent of draft height.
     static let overlap = topInset + radius
@@ -94,7 +95,8 @@ struct Conversation: View {
     var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
     private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
     private var hasDraft: Bool {
-        !app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty
+        !app.composer.references.isEmpty || !input.files.isEmpty
+            || !app.composer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     private var voiceVisible: Bool { app.voice.active || app.voice.phase != .idle }
     private var voiceHere: Bool { app.voice.active && app.voice.activeChatID == app.chatID }
@@ -103,9 +105,7 @@ struct Conversation: View {
         app.voice.toggle(app: app, memory: memory)
     }
     var ready: Bool {
-        input.pendingTransfers == 0
-            && (!app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty)
-            && (!busy || app.canQueue)
+        input.pendingTransfers == 0 && hasDraft && (!busy || app.canQueue)
     }
     var body: some View {
         Group {
@@ -158,7 +158,7 @@ struct Conversation: View {
         // entire scrollbar before compensating for the panel's side padding.
         .chatDrop(input)
         .padding(.horizontal, -DeskInsets.side)
-        .chatDialogs(input, editor: $app.draft)
+        .chatDialogs(input, editor: $app.composer.text)
         .onChange(of: input.files) { _, files in if !files.isEmpty && isLanding { app.composing = true } }
         .animation(reduce ? nil : .easeOut(duration: 0.22), value: isLanding)
         .deskSheet(
@@ -167,8 +167,8 @@ struct Conversation: View {
                 if app.composing || !isLanding { focus = true }
             }
         ) { route in ContextPicker(updates: route.updates) }
-        .onChange(of: app.draft) { previous, newValue in
-            if previous.isEmpty && !newValue.isEmpty {
+        .onChange(of: app.composer.isEmpty) { _, empty in
+            if !empty {
                 if isLanding { app.composing = true }
                 focus = true
             }
@@ -294,16 +294,17 @@ struct Conversation: View {
     private var idlePrompt: some View {
         let dark = scheme == .dark
         let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
+        let label = app.composer.isEmpty ? hint : app.composer.summary(english: app.english)
         return HStack(spacing: 10) {
             Button(action: begin) {
                 HStack(spacing: 11) {
-                    Image(deskIcon: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
+                    Image(deskIcon: app.composer.isEmpty ? "sparkles" : "square.and.pencil")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(.secondary)
                         .deskMeasure("输入框图标", .glyph)
-                    Text(app.draft.isEmpty ? hint : app.draft)
+                    Text(verbatim: label)
                         .modifier(ChatTypography(input: true))
-                        .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
+                        .foregroundStyle(.primary.opacity(app.composer.isEmpty ? 0.68 : 0.94))
                         .lineLimit(1).truncationMode(.tail)
                         .deskMeasure("输入框提示", .label)
                     Spacer(minLength: 8)
@@ -318,7 +319,7 @@ struct Conversation: View {
             .buttonStyle(.plain).deskHandCursor()
             .accessibilityLabel(app.t("展开输入框", "Expand composer"))
             .keyboardShortcut(app.section != .jarvis || app.activeChat == nil ? nil : KeyboardShortcut("l", modifiers: .command))
-            .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
+            .accessibilityValue(label)
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
                 .deskMeasure("语音输入", .control)
                 .disabled(busyHere).padding(.trailing, 10)
@@ -335,7 +336,7 @@ struct Conversation: View {
     private var suggestions: some View {
         HStack(spacing: 10) {
             quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
-            quick("sun.horizon", app.t("回顾今天", "Review today")) { app.mode = .review }
+            quick(DeskMode.review.icon, app.t("回顾今天", "Review today")) { app.mode = .review }
         }
     }
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -347,47 +348,15 @@ struct Conversation: View {
         }.buttonStyle(QuietPill())
     }
 
-    @ViewBuilder var tokens: some View {
-        if !app.chosen.isEmpty {
-            let available = attached
-            DeskScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(app.chosen, id: \.self) { id in
-                        let row = available.first { $0.id == id }
-                        let unavailable =
-                            memory.records.contains { $0.id == id && $0.isPrivate }
-                            ? app.t("私密条目需完全访问", "Private item requires full access")
-                            : app.t("记忆已不可用", "Memory unavailable")
-                        Button {
-                            app.chosen.removeAll { $0 == id }
-                        } label: {
-                            HStack {
-                                Image(deskIcon: row?.category.icon ?? "exclamationmark.triangle")
-                                if row?.isPrivate == true { Image(deskIcon: "lock.fill") }
-                                Text(verbatim: row?.title ?? unavailable).lineLimit(1).frame(maxWidth: 184)
-                                Image(deskIcon: "xmark")
-                            }
-                            .deskFont(.callout).padding(.horizontal, 10).padding(.vertical, 5)
-                            .background((row == nil ? Color.orange : app.accent).opacity(0.12), in: Capsule())
-                        }.buttonStyle(DeskActionStyle()).help(row.map(JarvisStore.context) ?? unavailable)
-                            .accessibilityLabel(
-                                app.t("移除附件", "Remove attachment") + " · " + (row?.title ?? unavailable)
-                            )
-                            .accessibilityIdentifier("chat.memory." + id.uuidString)
-                    }
-                }
-            }
-        }
-    }
     var actions: some View {
         HStack(spacing: 9) {
-            DeskMenu {
+            DeskMenu(circle: true) {
                 DeskMenuAction(app.t("添加文件或图片…", "Add files or images…"), deskIcon: "paperclip") {
                     input.chooseFiles(false)
                 }
                 DeskMenuAction(app.t("添加文件夹…", "Add folder…"), deskIcon: "folder") { input.chooseFiles(true) }
                 DeskMenuSeparator()
-                DeskMenuAction(app.t("选择记忆", "Attach memories"), deskIcon: "square.stack.3d.up") {
+                DeskMenuAction(app.t("选择记忆", "Attach memories"), deskIcon: SectionID.memory.icon) {
                     picker = ContextRoute(updates: false)
                 }
                 DeskMenuAction(app.t("已接入的来源", "Connected sources"), deskIcon: "square.grid.2x2") {
@@ -395,10 +364,10 @@ struct Conversation: View {
                 }
                 DeskMenuAction(app.t("转为待办", "Create a to-do"), deskIcon: "checkmark.circle") { app.tasks(app.draft) }
             } label: {
-                Image(deskIcon: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
-                    .background(.primary.opacity(0.05), in: Circle())
+                Image(deskIcon: "plus").font(.system(size: 16, weight: .medium))
             }
             .fixedSize()
+            .accessibilityLabel(app.t("更多操作", "More actions"))
             .deskMeasure("添加附件", .control)
             .deskTooltip(app.t("更多操作", "More actions"))
             Spacer(minLength: 1)
@@ -423,16 +392,15 @@ struct Conversation: View {
                 if ready {
                     Button { submit() } label: {
                         Label(app.t("排队","Queue"),deskIcon:"text.append")
-                            .padding(.horizontal, 6).frame(height: 30)
+                            .padding(.horizontal, 6).frame(height: DeskCapsuleStyle.minHeight)
                     }.buttonStyle(DeskActionStyle())
                 }
                 Button {
                     app.cancel()
                 } label: {
-                    Image(deskIcon: "stop.fill").frame(width: 34, height: 34).background(
-                        .primary.opacity(0.12), in: Circle())
+                    Image(deskIcon: "stop.fill")
                 }
-                .buttonStyle(DeskActionStyle()).deskTooltip(app.t("停止", "Stop"))
+                .buttonStyle(DeskCircleStyle(fill: .primary.opacity(0.12))).deskTooltip(app.t("停止", "Stop"))
                 .deskMeasure("停止生成", .control)
             } else {
                 VoiceComposerActionButton(ready: ready, routing: false, busy: busyHere || input.pendingTransfers > 0,
@@ -457,7 +425,6 @@ struct Conversation: View {
         let shape = RoundedRectangle(cornerRadius: ComposerGeometry.radius, style: .continuous)
         return VStack(alignment: .leading, spacing: 7) {
             if !app.upNext.isEmpty { HomeQueue() }
-            tokens
             if let error = input.error {
                 HStack {
                     Text(verbatim: error).deskFont(.caption).foregroundStyle(.orange)
@@ -471,18 +438,19 @@ struct Conversation: View {
                 }
             }
             WorkEditor(
-                work: input, text: $app.draft, focused: $focus, en: app.english, submit: submit, alternate: submit,
-                prompt: composerPrompt
+                work: input, text: $app.composer.text, focused: $focus, en: app.english, submit: submit, alternate: submit,
+                prompt: composerPrompt, references: $app.composer.references, memoryIDs: app.chosen
             )
             .modifier(ChatTypography(input: true))
             .deskMeasure("文字输入区", .region)
-            .environment(\.homeEditorParked, app.section != .jarvis).id(input.address).padding(.horizontal, 6).padding(.trailing, isLanding ? 27 : 0).zIndex(6)
+            .environment(\.homeEditorParked, app.section != .jarvis).id(input.address)
+            .padding(.trailing, isLanding ? 27 : 0).zIndex(6)
             actions
-        }.padding(.horizontal, 12).padding(.vertical, 10)
+        }.padding(ComposerGeometry.contentInset)
             .overlay(alignment: .topTrailing) {
                 if isLanding {
                     ToolGlyph("chevron.down", app.t("收起输入框", "Collapse composer"), keys: ["Esc"], action: fold)
-                        .foregroundStyle(.secondary).padding(.trailing, 9).padding(.top, 8)
+                        .foregroundStyle(.secondary).padding([.top, .trailing], ComposerGeometry.contentInset)
                 }
             }
             .background(scheme == .dark ? Color(red: 0.123, green: 0.128, blue: 0.136) : Color.white, in: shape)
@@ -549,7 +517,7 @@ struct Conversation: View {
                 showScope = true
                 return
             case "folder":
-                input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.draft)
+                input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.composer.text)
                 return
             case "mention":
                 app.draft = "@" + rest
@@ -690,12 +658,9 @@ private struct HomeTranscript: View {
                         }
                     }
                     ForEach(entries[offset...]) { item in
-                        ChatEntryView(item: item,quote:{ text in
+                        ChatEntryView(item: item, quote: { snippet in
                             guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
-                            let author = item.user ? app.t("我","You") : "Jarvis"
-                            app.draft = TranscriptQuote.draft(app.draft,replyingTo:text,by:author,english:app.english)
-                            app.composing = true
-                            app.chatInput.requestFocus()
+                            app.quoteCode(snippet.code, language: snippet.language)
                         }).findRow(.message(item.id))
                             .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
@@ -855,7 +820,7 @@ extension Entry {
 
 struct ChatEntryView: View {
     let item: Entry
-    var quote: ((String) -> Void)? = nil
+    var quote: ((WorkMarkdown.Snippet) -> Void)? = nil
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
     private var author: String {
@@ -904,9 +869,7 @@ struct ChatEntryView: View {
                     Label(issue.message(app.english),deskIcon:"exclamationmark.circle")
                         .fixedSize(horizontal:false,vertical:true)
                     Button(app.t("重新编辑", "Edit again")) {
-                        app.draft = app.draft.isEmpty ? item.text : app.draft + "\n" + item.text
-                        app.composing = true
-                        app.chatInput.requestFocus()
+                        app.editAgain(item.text)
                     }
                     if issue == .authorization {
                         Button(app.t("账户", "Account")) { app.chatInput.panel = .usage }
@@ -933,7 +896,7 @@ struct ChatEntryView: View {
                         .background(.primary.opacity(0.06), in: Capsule())
                 }
                 if item.contextCount > 0 {
-                    Label(String(item.contextCount), deskIcon: "square.stack.3d.up").deskFont(.caption)
+                    Label(String(item.contextCount), deskIcon: SectionID.memory.icon).deskFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 ToolGlyph("doc.on.doc", app.t("复制", "Copy")) {
@@ -948,7 +911,7 @@ struct ChatEntryView: View {
                         app.flash(app.t("无法保存", "Could not save"), kind: .warning)
                     }
                 }
-                ToolGlyph("checkmark.circle", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                ToolGlyph("text.badge.plus", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
             }
             .deskMeasure("消息操作栏", .region)
         }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
@@ -987,13 +950,13 @@ struct ContextPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                Image(deskIcon: "square.stack.3d.up").font(.title3).foregroundStyle(.secondary)
+                Image(deskIcon: SectionID.memory.icon).font(.title3).foregroundStyle(.secondary)
                 Text(app.t("记忆", "Memory")).deskFont(.title2.bold())
                 Spacer()
-                Picker("", selection: $updates) {
-                    Text(app.t("选择记忆", "Attach")).tag(false)
-                    Text(app.t("已接入", "Apps") + "  \(hub.homeOrbit.count)").tag(true)
-                }.deskPageTabs().labelsHidden().frame(width: 226)
+                DeskPageTabs(app.t("记忆来源", "Memory source"), selection: $updates, [
+                    .init(false, app.t("选择记忆", "Attach")),
+                    .init(true, app.t("已接入", "Apps") + "  \(hub.homeOrbit.count)")
+                ])
             }
             if updates {
                 RecentUpdateList(first: nil, english: app.english, use: append)
@@ -1007,7 +970,7 @@ struct ContextPicker: View {
                     .deskSearchRegion()
                 if rows.isEmpty {
                     ContentUnavailableView(
-                        app.t("没有可选记忆", "No matching memories"), deskIcon: "square.stack.3d.up",
+                        app.t("没有可选记忆", "No matching memories"), deskIcon: SectionID.memory.icon,
                         description: Text(app.t("在记忆板块添加一条非私密记忆。", "Add a non-private memory in Memory.")))
                 } else {
                     DeskScrollView {
@@ -1035,7 +998,7 @@ struct ContextPicker: View {
                                 }.buttonStyle(.plain).deskHandCursor()
                             }
                         }
-                    }.deskScrollGutters(24)
+                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
                 }
             }
             HStack {
@@ -1050,7 +1013,7 @@ struct ContextPicker: View {
                     dismiss()
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).sheetBounds(width: 540, height: 490).sheetTint(app.accent).onAppear { picks = app.chosen }
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 540, height: 490).onAppear { picks = app.chosen }
     }
 }
 
@@ -1112,20 +1075,5 @@ private struct HomeAccessPicker: View {
             .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
         }.padding(12).frame(width: 352)
-    }
-}
-
-/// Neutral shortcuts, independent of the system control tint.
-struct QuietPill: ButtonStyle {
-    var compact = false
-    @Environment(\.colorScheme) private var scheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        let label = configuration.label.padding(.horizontal, compact ? 11 : 15)
-            .frame(height: compact ? 30 : 34)
-            .foregroundStyle(Color.primary.opacity(0.86))
-            .background(.primary.opacity(scheme == .dark ? 0.025 : 0.009), in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.115)))
-        return DeskActionStyle().apply(to: label, pressed: configuration.isPressed)
     }
 }

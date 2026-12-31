@@ -109,7 +109,7 @@ struct DreamWelcomeCard: View {
     }
     private var start: some View {
         Button(app.t("开始首次追溯", "Start review")) { onStart(days) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).fixedSize()
+            .buttonStyle(.deskPrimary).controlSize(.large).fixedSize()
             .accessibilityIdentifier("dream.start")
     }
 }

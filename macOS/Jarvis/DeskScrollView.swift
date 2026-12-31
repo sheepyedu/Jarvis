@@ -80,7 +80,8 @@ private class DeskThumb: NSView {
         guard extent.overflows, track > 4 else { ink.isHidden = true; return }
         ink.isHidden = false
         let expanded = hovering || grab != nil
-        let width: CGFloat = expanded ? 8 : 3
+        let thickness = vertical ? bounds.width : bounds.height
+        let width: CGFloat = expanded ? min(8, max(3, thickness - 4)) : 3
         length = min(track - 4, max(24, track * extent.viewport / extent.total))
         travel = track - length
         start = 4 + travel * min(1, max(0, extent.offset / extent.distance))
@@ -233,7 +234,9 @@ final class DeskEditorScrollView: NSScrollView {
         super.layout()
         guard thumb.superview != nil else { return }
         let clip = contentView.frame
-        let width = min(DeskThumb.hitWidth, clip.width)
+        // Keep clicks on the last character in the text view, even in a narrow gutter.
+        let gutter = (documentView as? NSTextView)?.textContainerInset.width ?? DeskThumb.hitWidth
+        let width = min(DeskThumb.hitWidth, gutter, clip.width)
         thumb.frame = CGRect(x: clip.maxX - width, y: clip.minY, width: width, height: clip.height)
     }
 

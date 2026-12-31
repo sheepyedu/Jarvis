@@ -7,8 +7,8 @@ enum SectionID: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .jarvis: "sparkles"
-        case .memory: "square.stack.3d.up"
-        case .connectors: "square.grid.2x2"
+        case .memory: "books.vertical"
+        case .connectors: "puzzlepiece.extension"
         }
     }
     func title(_ en: Bool) -> String {
@@ -34,8 +34,8 @@ enum DeskMode: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .chat: "bubble.left"
-        case .tasks: "checkmark.circle"
-        case .review: "sun.horizon"
+        case .tasks: "checklist.unchecked"
+        case .review: "clock.arrow.circlepath"
         case .dream: "moon.stars"
         }
     }
@@ -307,7 +307,7 @@ struct DeskNotice: Identifiable {
         var section: SectionID = .jarvis
         var mode: DeskMode = .chat
         var chatID: UUID?
-        var draft = ""
+        var composer = TranscriptQuote.Draft()
         var composing = false
         var chosen: [UUID] = []
         var parked: [UUID: PendingInput] = [:]
@@ -323,13 +323,24 @@ struct DeskNotice: Identifiable {
     @Published var showSettings = false
     @Published var showSearch = false
     // A new sheet can only be presented after search has finished dismissing.
-    enum SearchDestination { case sidebar, todo(UUID), memory(UUID) }
+    enum SearchDestination: Hashable {
+        case link(SidebarLink), materials, importMaterials, sidebar
+        case chat(UUID), todo(UUID), memory(UUID)
+    }
     @Published var searchMemoryID: UUID?
     var searchDestination: SearchDestination?
     func finishSearch() {
         defer { searchDestination = nil }
         guard !showSearch, !firstRunning, !showSettings, firstPanel == nil, editTodo == nil, !editSidebar else { return }
         switch searchDestination {
+        case .link(let link): navigate(link)
+        case .materials: openMaterials()
+        case .importMaterials:
+            openMaterials()
+            materials.chooseFiles(english: english)
+        case .chat(let id):
+            guard desk.chats.contains(where: { $0.id == id }) else { return }
+            openChat(id)
         case .sidebar: editSidebar = true
         case .memory(let id):
             guard let row = assistantLibrary?.records.first(where: { $0.id == id && !$0.isPrivate && !$0.isFrozen }) else {
@@ -379,9 +390,24 @@ struct DeskNotice: Identifiable {
         get { sidebarState.composing }
         set { sidebarState.composing = newValue }
     }
+    var composer: TranscriptQuote.Draft {
+        get { sidebarState.composer }
+        set { sidebarState.composer = newValue }
+    }
     var draft: String {
-        get { sidebarState.draft }
-        set { sidebarState.draft = newValue }
+        get { composer.message }
+        set { composer = TranscriptQuote.Draft(newValue) }
+    }
+    func quoteCode(_ source: String, language: String) {
+        guard !source.isEmpty else { return }
+        composer.references.append(.code(source, language: language, by: "Jarvis", english: english))
+        composing = true
+        chatInput.requestFocus()
+    }
+    func editAgain(_ message: String) {
+        composer.append(message)
+        composing = true
+        chatInput.requestFocus()
     }
     var chosen: [UUID] {
         get { sidebarState.chosen }
@@ -484,7 +510,7 @@ struct DeskNotice: Identifiable {
     }
     var canQueue: Bool {
         pending == chatID && pending != nil && upNext.count < 24 && chatInput.pendingTransfers == 0
-            && draft.utf8.count <= 512000
+            && composer.byteCount <= 512000
     }
     @discardableResult func enqueueHome() -> Bool {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -388,6 +388,10 @@ struct DesktopAwareDrop: ViewModifier {
         set { if !opening && (selected.isEmpty || target != nil) { drafts[draftID] = newValue } }
     }
     var message: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var composerDraft: TranscriptQuote.Draft {
+        get { TranscriptQuote.Draft(draft) }
+        set { draft = newValue.message }
+    }
     var canSend: Bool {
         let fresh = selected.isEmpty && !lostTarget && !locked && state != .loading &&
             (agent != nil || OrcaConsent.allowed)
@@ -796,7 +800,7 @@ struct DesktopWorkView: View {
                     Spacer()
                     Button(t("取消","Cancel")){session.showingDSHChoice=false}.keyboardShortcut(.cancelAction)
                 }
-            }.padding(20).frame(width:500)
+            }.padding(DeskSurfaceStyle.contentInset).frame(width:500)
         }
         .task(id:session.key) { await session.reload() }
         .task(id:(session.target?.id ?? "") + "|" + String(session.revision)) { await session.readHistory() }
@@ -872,7 +876,7 @@ struct DesktopWorkView: View {
                 Button { session.revision += 1 } label: {
                     if session.state == .loading { ProgressView().controlSize(.small) }
                     else { Image(deskIcon:"arrow.clockwise") }
-                }.buttonStyle(.borderless).help(t("刷新可用会话","Refresh conversations"))
+                }.deskBarControl().help(t("刷新可用会话","Refresh conversations"))
                 .accessibilityLabel(t("刷新可用会话","Refresh conversations"))
             }.disabled(session.locked).padding(.horizontal,14).frame(height:43)
              .background(.primary.opacity(0.045),in:.rect(cornerRadius:13))
@@ -906,7 +910,8 @@ struct DesktopWorkView: View {
                     case .ambiguous: Text(t("请只保留一个目标应用主窗口。","Keep one main window of the target app open."))
                     default: Text(t("请在原窗口显示新会话，检查工作目录后重试。","Show a new chat in the current window and check the working folder."))
                     }
-                    Button { session.openingError = nil } label: { Image(deskIcon:"xmark") }.buttonStyle(.plain)
+                    Button { session.openingError = nil } label: { Image(deskIcon:"xmark").frame(width:22,height:22) }
+                        .buttonStyle(DeskActionStyle()).accessibilityLabel(t("关闭", "Close"))
                 }.deskFont(.callout).foregroundStyle(.orange)
             }
             if session.historyFailed == session.selected {
@@ -1043,9 +1048,11 @@ struct DesktopWorkView: View {
                                 Button(t("立即引导","Steer now")) { session.steer(card) }
                             }
                             if session.guiding == card.id { ProgressView().controlSize(.small) }
-                            Button { session.remove(card,edit:true) } label: { Image(deskIcon:"pencil") }
+                            Button { session.remove(card,edit:true) } label: { Image(deskIcon:"pencil").frame(width:22,height:22) }
+                              .buttonStyle(DeskActionStyle(subdued: true))
                               .disabled(!session.draft.isEmpty || session.guiding == card.id).help(t("编辑","Edit"))
-                            Button { session.remove(card) } label: { Image(deskIcon:"xmark") }
+                            Button { session.remove(card) } label: { Image(deskIcon:"xmark").frame(width:22,height:22) }
+                              .buttonStyle(DeskActionStyle(subdued: true))
                               .disabled(session.guiding == card.id).help(t("移除","Remove"))
                         }.frame(height:22)
                     }
@@ -1129,11 +1136,15 @@ struct DesktopWorkView: View {
         }.frame(maxWidth:.infinity).multilineTextAlignment(.center)
     }
 
-    private func quoteAction(_ target:NativeDestinations.Entry, mine:Bool) -> (String) -> Void {
-        { text in
+    private func quoteAction(_ target:NativeDestinations.Entry, mine:Bool) -> (String, String?) -> Void {
+        { text, language in
             guard session.selected == target.id, !session.opening, !session.lostTarget else { return }
             let author = mine ? t("我","You") : target.provider.title
-            session.draft = TranscriptQuote.draft(session.draft,replyingTo:text,by:author,english:app.english)
+            if let language {
+                session.composerDraft.references.append(.code(text, language: language, by: author, english: app.english))
+            } else {
+                session.draft = TranscriptQuote.draft(session.draft, replyingTo: text, by: author, english: app.english)
+            }
             focused = true
         }
     }
@@ -1296,8 +1307,12 @@ struct DesktopWorkView: View {
     }
     private var composer: some View {
         VStack(alignment:.leading,spacing:10) {
+            if !session.composerDraft.references.isEmpty {
+                ComposerAttachments(references: $session.composerDraft.references, english: app.english)
+                    .disabled(session.opening || session.lostTarget)
+            }
             TextField(session.selected.isEmpty ? t("输入第一条消息…","Write your first message…") : t("继续聊天…","Continue the conversation…"),
-                      text: $session.draft,axis:.vertical)
+                      text: $session.composerDraft.text,axis:.vertical)
                 .modifier(ChatTypography(input: true)).textFieldStyle(.plain).lineLimit(2...7).focused($focused)
                 .disabled(session.opening || session.lostTarget)
                 .chatReturn(enabled:session.canSend) { if session.canSend {session.send()} }
@@ -1309,6 +1324,7 @@ struct DesktopWorkView: View {
                     dialog.allowsMultipleSelection=false
                     if dialog.runModal() == .OK,let file=dialog.url {fileError = !session.insertTextFile(file)}
                 } label: { Image(deskIcon:"plus") }
+                .deskBarControl()
                 .help(t("将文本文件的内容插入草稿，可在发送前检查","Insert text file contents into this draft for review"))
                 .accessibilityLabel(t("插入文本文件","Insert text file")).disabled(session.opening)
                 if let provider=session.agent,session.nativeProtocol {
@@ -1321,7 +1337,7 @@ struct DesktopWorkView: View {
                 } else {
                     Label(t("客户端权限","Client permissions"),deskIcon:"lock.shield")
                 }
-                Label(t("记忆未共享","Memory off"),deskIcon:"brain")
+                Label(t("记忆未共享","Memory off"),deskIcon: SectionID.memory.icon)
                 Spacer(minLength:3)
                 if session.agent==nil && session.selected.isEmpty && session.workspace != nil { Text(session.orcaProvider.title) }
                 if session.agent == .dsh, session.target?.channel?.record != nil {
@@ -1340,8 +1356,8 @@ struct DesktopWorkView: View {
             } label: {
                 Image(deskIcon:(session.busy || session.guiding != nil) ? "stop.fill" : "arrow.up")
                     .font(.system(size:15,weight:.semibold)).foregroundStyle(.white)
-                    .frame(width:34,height:34).background(session.locked || session.canSend ? app.accent : Color.gray.opacity(0.5),in:Circle())
-            }.buttonStyle(.plain).disabled(session.opening || session.busyElsewhere || (!session.locked && !session.canSend))
+                    .frame(width:34,height:34).background(session.locked || session.canSend ? app.accent : Color.gray.opacity(0.5),in:DeskActionStyle.iconShape)
+            }.buttonStyle(DeskActionStyle()).disabled(session.opening || session.busyElsewhere || (!session.locked && !session.canSend))
             .accessibilityLabel(session.locked ? t("停止等待","Stop waiting") : t("发送到桌面会话","Send to desktop conversation"))
             }.deskFont(.callout).foregroundStyle(.secondary).buttonStyle(.plain)
         }

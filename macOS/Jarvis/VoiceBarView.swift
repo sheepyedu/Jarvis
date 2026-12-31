@@ -35,13 +35,10 @@ struct VoiceComposerActionButton: View {
                 .font(.system(size: voice && active ? 14 : 17, weight: .semibold))
                 .contentTransition(reduce ? .identity : .symbolEffect(.replace))
                 .foregroundStyle(symbolColor)
-                .frame(width: 34, height: 34)
-                .background(fill, in: Circle())
-                .contentShape(Circle())
-                .scaleEffect(!reduce && enabled && hovering ? 1.04 : 1)
         }
-        .buttonStyle(.plain).deskHandCursor().disabled(!enabled)
-        .accessibilityLabel(title).help(title)
+        .buttonStyle(DeskCircleStyle(fill: fill)).disabled(!enabled)
+        .accessibilityLabel(title).deskTooltip(title)
+        .contentShape(.interaction, Circle())
         .onHover { hovering = $0 }
         .animation(reduce ? nil : .smooth(duration: 0.16), value: symbol)
         .animation(reduce ? nil : .smooth(duration: 0.18), value: hovering)
@@ -169,31 +166,28 @@ struct VoiceRibbonBar: View {
             if failed, let onRetry {
                 Button(action: onRetry) {
                     Image(deskIcon: "arrow.clockwise").frame(width: 30, height: 30)
-                        .background(.primary.opacity(0.06), in: Circle())
-                }.help(app.t("重试", "Retry")).accessibilityLabel(app.t("重试", "Retry"))
+                }.deskTooltip(app.t("重试", "Retry")).accessibilityLabel(app.t("重试", "Retry"))
             } else {
                 Button(action: { voice.toggleMute() }) {
                     Image(deskIcon: voice.muted ? "mic.slash.fill" : "mic.fill")
                         .contentTransition(reduce ? .identity : .symbolEffect(.replace))
                         .foregroundStyle(voice.muted ? Color.orange : Color.primary)
                         .frame(width: 30, height: 30)
-                        .background(.primary.opacity(0.06), in: Circle())
                 }
-                .accessibilityLabel(mute).help(mute).disabled(failed)
+                .accessibilityLabel(mute).deskTooltip(mute).disabled(failed)
             }
             if voice.phase == .speaking {
                 Button(action: { voice.bargeIn() }) {
-                    Image(deskIcon: "hand.raised.fill").frame(width: 36, height: 30)
-                        .background(.primary.opacity(0.06), in: Capsule())
+                    Image(deskIcon: "hand.raised.fill").frame(width: 30, height: 30)
                 }
-                .accessibilityLabel(interrupt).help(interrupt)
+                .accessibilityLabel(interrupt).deskTooltip(interrupt)
                 .transition(reduce ? .identity : .scale.combined(with: .opacity))
             }
             Button(action: close) {
                 Image(deskIcon: failed ? "xmark" : "phone.down.fill").foregroundStyle(.red)
-                    .frame(width: 40, height: 30)
-                    .background(.red.opacity(0.12), in: Capsule())
-            }.accessibilityLabel(end).help(end)
+                    .frame(width: 30, height: 30)
+                    .background(.red.opacity(0.12), in: DeskActionStyle.iconShape)
+            }.accessibilityLabel(end).deskTooltip(end)
         }
         .buttonStyle(DeskActionStyle()).deskFont(.system(size: 14, weight: .semibold)).fixedSize()
         .animation(reduce ? nil : .smooth(duration: 0.2), value: voice.phase == .speaking)

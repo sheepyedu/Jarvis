@@ -59,18 +59,18 @@ struct DreamArchiveReader: View {
                         .deskFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.defaultAction)
-            }.padding(20)
+                DeskPanelClose(english ? "Close" : "关闭", shortcut: .defaultAction) { dismiss() }
+            }.padding(DeskSurfaceStyle.contentInset)
             Divider()
             DeskScrollView {
                 if let document {
-                    WorkReply(source: document, english: english).equatable().padding(24)
+                    WorkReply(source: document, english: english).equatable().padding(DeskSurfaceStyle.contentInset)
                 } else {
                     ProgressView().padding()
                 }
             }
         }
-        .sheetBounds(width: 680, height: 510).sheetTint(.indigo)
+        .sheetBounds(width: 680, height: 510)
         .task {
             document = (try? doc.read(home, day: day)) ?? (english ? "This snapshot is unavailable." : "无法读取此快照。")
         }

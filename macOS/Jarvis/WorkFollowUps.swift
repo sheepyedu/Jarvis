@@ -160,7 +160,8 @@ struct HomeQueue: View {
                 VStack(spacing:7) {
                     ForEach(app.upNext) { card in
                         HStack {
-                            Text(verbatim:card.text).lineLimit(1).help(card.text)
+                            let summary = TranscriptQuote.Draft(card.text).summary(english: app.english)
+                            Text(verbatim: summary).lineLimit(1).help(summary)
                             if !card.files.isEmpty || !card.memories.isEmpty {
                                 Label(String(card.files.count + card.memories.count),deskIcon:"paperclip")
                             }
@@ -172,10 +173,14 @@ struct HomeQueue: View {
                                     Label(app.t("引导当前轮","Steer now"),deskIcon:"arrow.turn.down.right")
                                 }
                             }
-                            Button { app.dequeueHome(card,edit:true) } label: { Image(deskIcon:"pencil") }
-                                .disabled(card.guiding || !app.draft.isEmpty || !app.chosen.isEmpty || !app.chatInput.files.isEmpty)
+                            Button { app.dequeueHome(card, edit: true) } label: {
+                                Image(deskIcon: "pencil").frame(width: 22, height: 22)
+                            }.buttonStyle(DeskActionStyle(subdued: true))
+                                .disabled(card.guiding || !app.composer.isEmpty || !app.chosen.isEmpty || !app.chatInput.files.isEmpty)
                                 .help(app.t("编辑","Edit"))
-                            Button { app.dequeueHome(card) } label: { Image(deskIcon:"xmark") }
+                            Button { app.dequeueHome(card) } label: {
+                                Image(deskIcon: "xmark").frame(width: 22, height: 22)
+                            }.buttonStyle(DeskActionStyle(subdued: true))
                                 .disabled(card.guiding).help(app.t("移除","Remove"))
                         }.frame(height:23)
                     }
@@ -249,9 +254,9 @@ struct WorkQueue: View {
                             if work.reviseCard(item.id, text: proposed) { editing = nil }
                             else { revisionFailed = true }
                         }.disabled(proposed.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || proposed.utf8.count > 512000)
-                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                            .buttonStyle(.deskPrimary).keyboardShortcut(.defaultAction)
                     }.sheetControls()
-                }.padding(20).frame(width: 440).sheetTint(.indigo)
+                }.padding(DeskSurfaceStyle.contentInset).frame(width: 440)
             }
     }
     private func row(_ card: WorkFollowUp) -> some View {
@@ -290,7 +295,8 @@ struct WorkQueue: View {
                     revisionFailed = false
                     proposed = card.text
                     editing = card
-                } label: { Image(deskIcon: "pencil") }.help(t("编辑并保留排队位置", "Edit in place"))
+                } label: { Image(deskIcon: "pencil").frame(width: 24, height: 24) }
+                    .buttonStyle(DeskActionStyle(subdued: true)).help(t("编辑并保留排队位置", "Edit in place"))
                 DeskMenu {
                     if let i = work.followUps.firstIndex(where: { $0.id == card.id }) {
                         if i > 0 {
@@ -307,11 +313,13 @@ struct WorkQueue: View {
                         work.attach(card.files)
                         focus = true
                     }.disabled(!draft.isEmpty || !work.files.isEmpty)
-                } label: {Image(deskIcon: "ellipsis")}.fixedSize().deskTooltip(t("更多操作", "More actions"))
+                } label: { Image(deskIcon: "ellipsis").frame(width: 24, height: 24) }
+                    .fixedSize().deskTooltip(t("更多操作", "More actions"))
                 Button {
                     work.discardCard(card)
                     focus = true
-                } label: { Image(deskIcon: "xmark") }.help(t("移除", "Remove"))
+                } label: { Image(deskIcon: "xmark").frame(width: 24, height: 24) }
+                    .buttonStyle(DeskActionStyle(subdued: true)).help(t("移除", "Remove"))
             }
         }.buttonStyle(.plain).deskFont(.callout).frame(height: 27)
             .contentShape(Rectangle())
@@ -432,47 +440,11 @@ struct WorkScrollFollow: ViewModifier {
             .overlay(alignment: .bottom) {
                 if !pinned && !atEnd {
                     let hint = en ? "Back to bottom" : "回到底部"
-                    Button(action: returnToBottom) {
-                        Image(deskIcon: "arrow.down")
-                    }
-                    .buttonStyle(ReturnButtonStyle())
-                    .tint(.primary)
-                    .focusEffectDisabled()
-                    .accessibilityLabel(hint)
-                    .accessibilityIdentifier("chat.scrollToBottom")
-                    .help(hint)
-                    .padding(.bottom, 8)
+                    ToolGlyph("arrow.down", hint, action: returnToBottom)
+                        .background(.background, in: DeskActionStyle.iconShape)
+                        .accessibilityIdentifier("chat.scrollToBottom")
+                        .padding(.bottom, 8)
                 }
             }
-    }
-
-    private struct ReturnButtonStyle: ButtonStyle {
-        @Environment(\.colorScheme) private var scheme
-        @Environment(\.colorSchemeContrast) private var contrast
-        @Environment(\.isFocused) private var focused
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @State private var hovering = false
-
-        func makeBody(configuration: Configuration) -> some View {
-            let dark = scheme == .dark
-            let pressed = configuration.isPressed
-            let shade = dark ? (pressed ? 0.34 : hovering ? 0.28 : 0.21)
-                             : (pressed ? 0.81 : hovering ? 0.88 : 0.94)
-            let ink = Color(white: dark ? 0.94 : 0.16)
-            let outline = focused ? 0.95 : contrast == .increased ? 0.5 : 0.12
-            configuration.label
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(ink)
-                .frame(width: 32, height: 32)
-                .background(Color(white: shade), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(ink.opacity(outline), lineWidth: focused ? 2 : 1)
-                }
-                .scaleEffect(reduceMotion ? 1 : pressed ? 0.94 : hovering ? 1.06 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: hovering)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: pressed)
-                .contentShape(Circle())
-                .onHover { hovering = $0 }
-        }
     }
 }

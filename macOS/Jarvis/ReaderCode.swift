@@ -3,16 +3,17 @@ import Foundation
 /// Each code block owns its paging and display state in the shared reader.
 /// Neither syntax highlighting nor previews execute code in the transcript.
 enum ReaderCode {
-    static func render(_ snippet: WorkMarkdown.Snippet, en: Bool, streaming: Bool) -> String {
+    static func render(_ snippet: WorkMarkdown.Snippet, en: Bool, streaming: Bool, quoted: Bool = false) -> String {
         let raw = snippet.code
         // Preserve CRLF through the HTML parser for copy and quote actions.
         let source = (ReaderHTML.escape(raw) as NSString).replacingOccurrences(of: "\r", with: "&#13;")
         let language = ReaderHTML.escape(snippet.language)
-        let preview = snippet.supportsPreview && !streaming ? (snippet.diagram ? "diagram" : "preview") : ""
+        let preview = snippet.supportsPreview && !streaming && !quoted ? (snippet.diagram ? "diagram" : "preview") : ""
+        let reply = quoted ? "" : #"<button class="reader-action" data-code-action="quote">\#(ReaderHTML.actionIcon(.reply))</button>"#
         let unfinished = !snippet.closed && (snippet.html || snippet.diagram)
         let display = raw.last?.isNewline == true ? String(raw.dropLast()) : raw
         let lines = display.split(maxSplits: 24, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        let fold = (!streaming || raw.utf8.count > 32768) && lines.count > 24
+        let fold = !quoted && (!streaming || raw.utf8.count > 32768) && lines.count > 24
         // CodeSlice respects grapheme boundaries. Only the visible page will
         // be tokenized. The DOM indexes its text in UTF-16 code units.
         var pages = ["0:1"]
@@ -33,16 +34,16 @@ enum ReaderCode {
             data-preview="\(preview)" data-unfinished="\(unfinished)" data-streaming="\(streaming && !snippet.closed)">
             <div class="rc-body">
             <div class="rc-actions" role="group">
-              <button data-code-action="quote">\(ReaderHTML.actionIcon("quote"))</button>
-              <button data-code-action="copy">\(ReaderHTML.actionIcon("copy"))\(ReaderHTML.actionIcon("check"))</button>
-              <button data-code-action="more" aria-expanded="false">\(ReaderHTML.actionIcon("options"))</button>
+              \(reply)
+              <button class="reader-action" data-code-action="copy">\(ReaderHTML.actionIcon(.copy))\(ReaderHTML.actionIcon(.check))</button>
+              <button class="reader-action" data-code-action="more" aria-expanded="false">\(ReaderHTML.actionIcon(.sliders))</button>
               <div class="rc-menu" hidden>
                 <button data-code-action="wrap" role="switch" aria-checked="false"></button>
                 <button data-code-action="numbers" role="switch" aria-checked="true"></button>
                 <div class="rc-size">
-                  <button data-code-action="smaller">−</button>
+                  <button class="reader-action" data-code-action="smaller">\(ReaderHTML.actionIcon(.minus))</button>
                   <button data-code-action="reset"></button>
-                  <button data-code-action="larger">+</button>
+                  <button class="reader-action" data-code-action="larger">\(ReaderHTML.actionIcon(.plus))</button>
                 </div>
               </div>
             </div>
@@ -50,7 +51,11 @@ enum ReaderCode {
             <pre><code></code></pre>
             <div class="rc-foot" hidden>
               <button data-code-action="fold"></button>
-              <span class="rc-pages"><button data-code-action="prev">‹</button><span></span><button data-code-action="next">›</button></span>
+              <span class="rc-pages">
+                <button class="reader-action" data-code-action="prev">\(ReaderHTML.actionIcon(.chevronLeft))</button>
+                <span></span>
+                <button class="reader-action" data-code-action="next">\(ReaderHTML.actionIcon(.chevronRight))</button>
+              </span>
             </div>
             </div>
             </section>
@@ -59,13 +64,15 @@ enum ReaderCode {
 
     static let css = #"""
     .reader-code {
-        --rc-radius:14px; --rc-inset:5px; --rc-tools-width:98px;
+        --rc-radius:14px; --rc-inset:5px;
+        --rc-tools-width:calc(3 * var(--action-side) + 8px); --rc-tools-height:calc(var(--action-side) + 8px);
         --rc-key:#b51220; --rc-type:#1453ae; --rc-function:#b94300; --rc-string:#7040d7; --rc-comment:#66716c;
         min-width:0; max-width:100%; position:relative; cursor:text;
     }
     :root.dark .reader-code {
         --rc-key:#ff8b91; --rc-type:#8cbdff; --rc-function:#ffb476; --rc-string:#c8aaff; --rc-comment:#a4b5b0;
     }
+    :is(.quote-preview,.quoted) .reader-code {--rc-tools-width:calc(2 * var(--action-side) + 8px)}
     .rc-body {border:1px solid var(--line); border-radius:var(--rc-radius); background:var(--surface); min-width:0}
     .reader-code .rc-body pre {
         overflow-x:auto; margin:0; padding:11px 14px 0; border:0; border-radius:calc(var(--rc-radius) - 1px); background:none;
@@ -81,7 +88,7 @@ enum ReaderCode {
     /* Reserve the toolbar corner even before hover. An unwrapped line that
        doesn't fit starts below it. The rest of the block gets the full width. */
     .rc-info[hidden]+pre code::before {
-        content:""; float:right; width:var(--rc-tools-width); height:32px; pointer-events:none;
+        content:""; float:right; width:var(--rc-tools-width); height:calc(var(--rc-tools-height) - 4px); pointer-events:none;
     }
     .reader-code .rc-body:not(.wrap) pre {padding-right:0}
     .rc-body:not(.wrap) .rc-line {white-space:pre; display:inline-block; padding-right:14px}
@@ -114,22 +121,19 @@ enum ReaderCode {
         width:var(--rc-tools-width); display:flex; align-items:center; z-index:5;
         opacity:0; pointer-events:none; transition:opacity .12s ease;
     }
-    .rc-info,.rc-info[hidden]+pre {min-height:calc(36px + 2 * var(--rc-inset) - 2px)}
+    .rc-info,.rc-info[hidden]+pre {min-height:calc(var(--rc-tools-height) + 2 * var(--rc-inset) - 2px)}
     .reader-code:hover .rc-actions,.rc-actions:has(:focus-visible),.rc-actions:has([aria-expanded=true]) {
         opacity:1; pointer-events:auto;
     }
     .reader-code:has([aria-expanded=true]) {z-index:10}
-    .rc-actions svg {stroke-width:1.7}
     .reader-code [hidden],.rc-actions [data-code-action=copy]:not(.rc-copied) svg + svg,
     .rc-actions .rc-copied svg:first-child {display:none}
     .rc-actions .rc-copied svg {color:#2bb75b}
-    .reader-code button {
+    .reader-code button:not(.reader-action) {
         display:flex; align-items:center; justify-content:center; color:inherit; background:none;
         border:0; border-radius:7px; height:28px; padding:0 8px; font:inherit; cursor:pointer; white-space:nowrap;
     }
-    .rc-actions > button {width:30px; padding:0}
-    .reader-code button:not(:disabled):hover,.reader-code button[aria-expanded=true] {color:var(--fg)}
-    .reader-code button:not(.rc-actions > button):enabled:hover {background:var(--soft)}
+    .reader-code button:not(.reader-action):enabled:hover {color:var(--fg);background:var(--soft)}
     .reader-code button:disabled {opacity:.42;cursor:default}
     .reader-code button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
     .rc-menu {
@@ -149,7 +153,6 @@ enum ReaderCode {
     }
     .rc-size,.rc-info,.rc-foot,.rc-pages {display:flex; align-items:center; gap:4px}
     .rc-size {border-top:1px solid var(--line);padding-top:5px;margin-top:4px;justify-content:space-between}
-    .rc-size button:not([data-code-action=reset]),.rc-pages button {width:30px; font-size:17px}
     .rc-foot,.rc-info {padding:4px 6px; font-size:12px}
     .rc-info {padding-inline:12px calc(var(--rc-tools-width) + 12px); justify-content:space-between; border-bottom:1px solid var(--line)}
     .rc-foot {border-top:1px solid var(--line);flex-wrap:wrap}
@@ -384,6 +387,7 @@ enum ReaderCode {
             if (state.en !== en) {
                 for (const [name,label] of Object.entries(labels)) {
                     const button = get(name);
+                    if (!button) continue;
                     button.setAttribute('aria-label',label);
                     if (button.matches('.rc-actions > button')) button.setAttribute('data-tooltip','');
                     else button.title = label;
@@ -461,7 +465,7 @@ enum ReaderCode {
                 if (!event.isTrusted) return;
                 hide();
                 const kind = action === 'preview' ? code.dataset.preview : action;
-                if (kind) post(kind,button,code.dataset.source);
+                if (kind) post(kind,button,code.dataset.source,code.dataset.lang);
                 if (action === 'copy') {
                     button.classList.add('rc-copied');
                     clearTimeout(state.copyTimer);

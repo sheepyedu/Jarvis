@@ -115,8 +115,7 @@ struct DreamComparison: View {
                 Spacer()
                 Label(t("本机只读快照", "Read-only local snapshot"), deskIcon: "lock")
                     .deskFont(.callout).foregroundStyle(.secondary)
-                Button(t("完成", "Done")) { dismiss() }
-                    .buttonStyle(QuietPill(compact: true)).keyboardShortcut(.defaultAction)
+                DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
             if let data {
                 DreamComparisonPanel(data: data, english: english)
@@ -130,7 +129,7 @@ struct DreamComparison: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(22).frame(width: 824, height: 566).sheetTint(.indigo)
+        .padding(DeskSurfaceStyle.contentInset).frame(width: 824, height: 566)
         .task(id: url) {
             let file = url
             data = nil
@@ -286,7 +285,7 @@ struct DreamComparisonPanel: View {
                         } label: {
                             Image(deskIcon: "xmark.circle.fill")
                         }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .deskBarControl(side: 24)
                         .accessibilityLabel(t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 11).frame(width: 205, height: 30).background(

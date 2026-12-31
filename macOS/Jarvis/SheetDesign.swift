@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Shared chrome for task-oriented sheets. Keep the system window, focus
-/// ring, keyboard traversal and destructive alerts in AppKit's control.
+/// DeskPanelCard owns the background and outline. Sheets lay out their own content.
 struct SheetHeading: View {
     let title: String
     let symbol: String
@@ -40,27 +39,6 @@ struct SheetHeading: View {
     }
 }
 
-private struct SheetTint: ViewModifier {
-    let tone: Color
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
-    func body(content: Content) -> some View {
-        content.background {
-            ZStack {
-                DeskPalette.content(scheme)
-                if !opaque && contrast != .increased {
-                    RadialGradient(colors: [tone.opacity(scheme == .dark ? 0.105 : 0.075), .clear],
-                                   center: .topLeading, startRadius: 12, endRadius: 330)
-                }
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 private struct SheetInset: ViewModifier {
     let inset: CGFloat
     @Environment(\.colorScheme) private var scheme
@@ -75,12 +53,10 @@ private struct SheetInset: ViewModifier {
 }
 
 extension View {
-    func sheetTint(_ color: Color = .accentColor) -> some View { modifier(SheetTint(tone: color)) }
-
     func sheetInset(_ inset: CGFloat = 14) -> some View { modifier(SheetInset(inset: inset)) }
 
     func sheetControls() -> some View {
-        self.controlSize(.large).buttonStyle(.bordered)
+        self.buttonStyle(QuietPill(compact: true))
     }
 
     /// Leave the system menu bar and window controls visible on short displays.

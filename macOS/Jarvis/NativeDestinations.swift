@@ -1201,7 +1201,7 @@ struct NativeTargetPicker: View {
             HStack {
                 Text(app.t("桌面会话直投", "Desktop conversations")).deskFont(.title3.bold())
                 Spacer()
-                Button(app.t("完成", "Done")) { dismiss() }
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
             Text(
                 app.t(
@@ -1266,7 +1266,7 @@ struct NativeTargetPicker: View {
                 }
             }
             Spacer()
-        }.padding(22).sheetBounds(width: 540, height: 410).sheetTint(.indigo)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 540, height: 410)
     }
 }
 

@@ -87,7 +87,7 @@ private struct ChatToolSheet: View {
                 Text("/" + panel.rawValue).deskFont(.title3.weight(.semibold))
                 Text(work.agent.title).foregroundStyle(.secondary)
                 Spacer()
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
             Divider()
             DeskScrollView {
@@ -192,8 +192,8 @@ private struct ChatToolSheet: View {
                     default: EmptyView()
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
-            }.deskScrollGutters(20)
-        }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
+            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 484, height: 420)
             .task {
             guard panel == .diff, let folder = work.folder else { return }
             guard work.remoteServerID == nil else {

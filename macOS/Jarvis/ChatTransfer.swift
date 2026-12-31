@@ -247,10 +247,10 @@ struct ChatLandingKeys: NSViewRepresentable {
                     let input = app.chatInput
                     if !ChatTransfer.paste(.general, files: input.intake, image: input.loadImage) {
                         guard let text = NSPasteboard.general.string(forType: .string) else { return event }
-                        app.draft += text
+                        app.composer.text += text
                     }
                 } else if flags.isEmpty && event.characters == "/" {
-                    app.draft += "/"
+                    app.composer.text += "/"
                 } else {
                     return event
                 }

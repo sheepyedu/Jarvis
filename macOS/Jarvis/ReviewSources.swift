@@ -90,10 +90,10 @@ struct ReviewSourcesSheet: View {
                 Button(app.t("完成", "Done")) {
                     save(selection)
                     dismiss()
-                }.deskButtonCursors(.borderedProminent).keyboardShortcut(.defaultAction)
+                }.buttonStyle(.deskPrimary).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22).sheetBounds(width: 676, height: 524).sheetTint(.indigo)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 676, height: 524)
     }
 
     @ViewBuilder

@@ -157,10 +157,10 @@ struct RecordingFolderPreview:View {
                     NSWorkspace.shared.activateFileViewerSelecting(snapshot.skipped)
                 }.buttonStyle(.link)
             }
-            Button {nonce+=1} label:{Image(deskIcon:"arrow.clockwise")}.buttonStyle(.borderless)
+                Button {nonce+=1} label:{Image(deskIcon:"arrow.clockwise")}.deskBarControl(side: 24)
                 .help(app.t("重新检查目录","Check folder again"))
             Button {NSWorkspace.shared.activateFileViewerSelecting([location.url])} label:{Image(deskIcon:"folder.badge.gearshape")}
-                .buttonStyle(.borderless).help(app.t("在访达中显示","Show in Finder"))
+                    .deskBarControl(side: 24).help(app.t("在访达中显示","Show in Finder"))
                 .disabled(inventory?.unreadable != false)
         }.deskFont(.caption)
         .onChange(of:phase){ _,phase in if phase == .active {nonce+=1} }

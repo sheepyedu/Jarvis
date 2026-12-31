@@ -12,9 +12,9 @@ struct MemorySearch: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(deskIcon: "xmark.circle.fill").frame(width: 20, height: 20)
                 }
-                .deskButtonCursors(.plain)
+                .buttonStyle(DeskActionStyle(subdued: true))
                 .accessibilityLabel(JarvisLanguage.text("清除搜索", "Clear search"))
             }
         }
@@ -189,7 +189,7 @@ struct MemoryView: View {
                     let front = active && board == current
                     VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
                         MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
-                            .deskButtonCursors()
+                            .buttonStyle(QuietPill(compact: true))
                             .deskMeasurementLayer(embedded: true)
                             .deskTypography()
                             .environment(\.deskDimming, dimming)
@@ -216,6 +216,9 @@ struct MemoryView: View {
         }
         .onChange(of: active) { _, shown in
             if !shown { sample = false }
+        }
+        .onChange(of: app.showingMaterials) { _, shown in
+            if shown { sample = false }
         }
         .onChange(of: current, initial: true) { _, next in
             if let next {
@@ -412,14 +415,12 @@ private struct MemoryPage: View {
             } else {
                 toolbar(results).deskMeasure("记忆工具栏", .region).padding(.horizontal, 1)
                 if board == .projects {
-                    Picker(app.t("项目类型", "Project type"), selection: $refinement.projectType) {
-                        Text(app.t("全部", "All")).tag(ProjectType?.none)
-                        ForEach(ProjectType.allCases, id: \.self) { type in
-                            Text(type.label(app.english)).tag(Optional(type))
-                        }
-                    }
-                    .deskPageTabs().frame(maxWidth: 390)
+                    DeskPageTabs(app.t("项目类型", "Project type"), selection: $refinement.projectType,
+                                 [.init(nil, app.t("全部", "All"))] + ProjectType.allCases.map { type in
+                                     .init(type, type.label(app.english))
+                                 })
                     .deskMeasure("项目分类分页", .control)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let board, ranked, !results.isEmpty || refinement.active {
                     TopicRefinementBar(type: board, selection: $refinement,
@@ -584,8 +585,8 @@ private struct MemoryPage: View {
                     Button {
                         reset()
                     } label: {
-                        Image(deskIcon: "xmark.circle.fill")
-                    }.deskButtonCursors(.plain).foregroundStyle(.secondary)
+                        Image(deskIcon: "xmark.circle.fill").frame(width: 20, height: 20)
+                    }.buttonStyle(DeskActionStyle(subdued: true))
                         .accessibilityLabel(app.t("清除分类", "Clear category"))
                 }
             }
@@ -724,43 +725,28 @@ private struct TopicFilters: View {
             if type == .projects && index == 4 { return english ? "Inactive" : "归档与搁置" }
             return english ? states[index].1 : states[index].0
         }
-        let count: (Int?) -> Int = { i in i.map { counts[$0] ?? 0 } ?? results.count }
+        let label: (Int?) -> String = { state in
+            let count = state.map { counts[$0] ?? 0 } ?? results.count
+            return title(state) + "  " + String(count)
+        }
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 3) {
-                ForEach(choices, id: \.self) { state in
-                    let current = state == selection
-                    Button {
-                        selection = state
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(title(state)).deskFont(.system(size: 13, weight: current ? .semibold : .regular))
-                            Text(String(count(state))).deskFont(.caption).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 11).frame(height: 29)
-                        .foregroundStyle(current ? Color.primary : Color.secondary)
-                        .background(type.illustrationTint.opacity(current ? 0.16 : 0), in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .deskButtonCursors(.plain)
-                    .accessibilityAddTraits(current ? .isSelected : [])
-                }
-            }
-            .padding(3).background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.06))).fixedSize()
+            DeskPageTabs(english ? "Status" : "状态", selection: $selection, choices.map { state in
+                .init(state, label(state), identifier: title(state))
+            }).fixedSize()
             DeskMenu(indicator: true) {
                 ForEach(choices, id: \.self) { state in
                     DeskMenuAction {
                         selection = state
                     } label: {
-                        let name = title(state) + "  " + String(count(state))
+                        let name = label(state)
                         if state == selection { Label(name, deskIcon: "checkmark") } else { Text(name) }
                     }
                 }
             } label: {
-                Text(title(selection) + "  " + String(count(selection)))
+                Text(label(selection))
             }.fixedSize()
-                .padding(.horizontal, 11).frame(height: 30)
-                .background(type.illustrationTint.opacity(0.13), in: Capsule())
+                .padding(.horizontal, 10).frame(height: 32)
+                .background(.primary.opacity(0.075), in: .rect(cornerRadius: 9))
         }
     }
 }
@@ -1027,8 +1013,7 @@ private struct CategoryTile: View {
                         .foregroundStyle(pinned ? .white : tone)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 20, height: 20)
-                        .background(tone.opacity(pinned ? 1 : pinOver ? 0.26 : 0.135), in: Circle())
-                        .scaleEffect(pinOver && !reduce ? 1.12 : 1)
+                        .background(tone.opacity(pinned ? 1 : pinOver ? 0.26 : 0.135), in: DeskActionStyle.iconShape)
                     Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
                 }.frame(height: 25).padding(.horizontal, 13).padding(.bottom, 5).contentShape(Rectangle())
             }.deskButtonCursors(.plain)

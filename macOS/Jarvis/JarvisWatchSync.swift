@@ -656,22 +656,19 @@ struct WatchSyncSettingsCard: View {
                             app.flash(app.t("已更新 Jarvis Pulse 待办快照", "Updated Jarvis Pulse to-do snapshot"))
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(QuietPill(compact: true))
 
                     Button(app.t("容器设置", "Container")) {
                         containerDraft = watch.config.containerID
                         editingContainer = true
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(QuietPill(compact: true))
 
                     Button(app.t("在访达中打开", "Show in Finder")) {
                         try? FileManager.default.createDirectory(at: watch.documentsURL, withIntermediateDirectories: true)
                         NSWorkspace.shared.activateFileViewerSelecting([watch.documentsURL])
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(QuietPill(compact: true))
                 }
 
                 if let err = watch.lastError {

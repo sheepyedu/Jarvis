@@ -117,7 +117,7 @@ struct FirstDreamPanel: View {
                     Divider()
                 }
             }
-        }.deskScrollGutters(26).frame(height: min(265, CGFloat(selected.count) * 46))
+        }.deskScrollGutters(DeskSurfaceStyle.contentInset).frame(height: min(265, CGFloat(selected.count) * 46))
         if selected.isEmpty { Text(t("先接入并同步希望整理的来源。", "Connect and sync the sources you want to include.")) }
         if !missing.isEmpty && !checking && !hub.refreshing {
             Text(t("授权后，请在标为橙色的连接器中点「立即同步」，再回来刷新检查。",
@@ -152,7 +152,7 @@ struct FirstDreamPanel: View {
             Button(t("确认资料范围", "Confirm sources")) {
                 guard ready else { return }
                 _ = app.confirmFirstScope(DreamingEngine.shared.loadSources())
-            }.disabled(!ready).buttonStyle(.borderedProminent)
+            }.disabled(!ready).buttonStyle(.deskPrimary)
         }
     }
     @ViewBuilder private var confirmation: some View {
@@ -186,7 +186,7 @@ struct FirstDreamPanel: View {
             Button(t("开始首次 Dream", "Start First Dream")) {
                 guard ready, app.chooseFirstDream(DreamSetup.defaultDays) else { return }
                 DreamRuntime.shared.tick(app: app, memories: library, manual: true)
-            }.disabled(!ready).buttonStyle(.borderedProminent)
+            }.disabled(!ready).buttonStyle(.deskPrimary)
         }
     }
     var body: some View {
@@ -214,15 +214,15 @@ struct FirstDreamPanel: View {
             }
             switch stage {
             case .permissions:
-                PermissionChecklist(applicationURL: applicationURL, scrollGutters: 26)
+                PermissionChecklist(applicationURL: applicationURL, scrollGutters: DeskSurfaceStyle.contentInset)
                 HStack {
                     Spacer()
-                    Button(t("前往连接器", "Go to Connectors")) { connections() }.buttonStyle(.borderedProminent)
+                    Button(t("前往连接器", "Go to Connectors")) { connections() }.buttonStyle(.deskPrimary)
                 }
             case .sources: sources
             case .confirm: confirmation
             }
-        }.frame(width: 510, alignment: .leading).padding(26).sheetTint(app.accent)
+        }.frame(width: 510, alignment: .leading).padding(DeskSurfaceStyle.contentInset)
             .task(id: refreshID) { await refresh() }
             .onChange(of: stage) { _, _ in refreshID = UUID() }
             .onChange(of: permissions.complete, initial: true) { _, complete in

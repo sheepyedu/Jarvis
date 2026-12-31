@@ -41,8 +41,8 @@ struct WorkPeerMessage: View {
                       deskIcon: waiting ? "clock" : "point.3.connected.trianglepath.dotted")
                     .foregroundStyle(.indigo).fixedSize()
                 if let discard {
-                    Button(action: discard) { Image(deskIcon: "xmark.circle") }
-                        .buttonStyle(.borderless).help(app.t("取消排队", "Cancel queued message"))
+                    Button(action: discard) { Image(deskIcon: "xmark.circle").frame(width:22,height:22) }
+                        .buttonStyle(DeskActionStyle(subdued: true)).help(app.t("取消排队", "Cancel queued message"))
                 }
             }.deskFont(.callout)
             Text(verbatim: text).textSelection(.enabled).lineLimit(expanded ? nil : 4)
@@ -136,8 +136,8 @@ struct WorkTeamPanel: View {
                 Spacer()
                 Button(t("桌面会话", "Desktop chats")) { native = true }
                 Button("Orca") { showOrca = true }
-                Button(t("完成", "Done")) { dismiss() }
-                    .keyboardShortcut(outbox.destination==nil && !renaming ? .defaultAction:.cancelAction)
+                DeskPanelClose(t("关闭", "Close"),
+                               shortcut: outbox.destination == nil && !renaming ? .defaultAction : .cancelAction) { dismiss() }
             }
             Text(t("连接后，组内智能体可以互相发消息、查看工作进展、共同编辑各自的公告板。新消息会直接进入对话，忙碌时排队。请只加入你信任的会话。", "Group members can message each other, check progress and edit each other's boards. Messages appear in chat and wait their turn when busy. Only add trusted sessions."))
                 .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -168,7 +168,8 @@ struct WorkTeamPanel: View {
                     Text(t("发给", "To")).foregroundStyle(.secondary)
                     Text(work.links[destination] ?? t("会话已断开", "Chat disconnected")).fontWeight(.medium).lineLimit(1)
                     Spacer()
-                    Button { outbox.select(nil) } label: { Image(deskIcon: "xmark") }.buttonStyle(.plain)
+                    Button { outbox.select(nil) } label: { Image(deskIcon: "xmark").frame(width:22,height:22) }
+                        .buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(t("关闭", "Close"))
                 }
                 HStack {
                     TextField(t("把任务发给这个会话", "Send a task to this chat"), text: $outbox.message, axis: .vertical)
@@ -179,7 +180,7 @@ struct WorkTeamPanel: View {
                 }
             }
             if !outbox.receipt.isEmpty { Text(outbox.receipt).deskFont(.callout).foregroundStyle(.secondary) }
-        }.padding(22).sheetBounds(width: 650, height: 500).sheetTint(.indigo).onExitCommand {dismiss()}
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 500).onExitCommand {dismiss()}
             .onChange(of: work.links) { _, links in
                 if let route = outbox.destination, links[route] == nil { outbox.disconnected(unavailable) }
             }
@@ -220,11 +221,11 @@ struct WorkTeamPanel: View {
                         Text(String(chats.count)).foregroundStyle(.secondary)
                     }
                 }.buttonStyle(.plain)
-                Button { editingOther=group; otherName=group.name } label:{Image(deskIcon:"pencil")}
-                    .buttonStyle(.borderless).help(t("重命名协作组","Rename group"))
+                Button { editingOther=group; otherName=group.name } label:{Image(deskIcon:"pencil").frame(width:22,height:22)}
+                    .buttonStyle(DeskActionStyle(subdued: true)).help(t("重命名协作组","Rename group"))
                 Spacer()
                 if let first = chats.first, !work.groupConflict(with:first) {
-                    Button(t("合并组","Merge group")) { work.connect(first) }.buttonStyle(.borderedProminent)
+                    Button(t("合并组","Merge group")) { work.connect(first) }.buttonStyle(.deskPrimary)
                 } else { Text(t("协作授权或公告板不同","Separate board or permissions")).deskFont(.caption) }
             }
             if !folded {
@@ -249,7 +250,8 @@ struct WorkTeamPanel: View {
                         Button {
                             newName = group.name
                             renaming = true
-                        } label: { Image(deskIcon: "pencil") }.buttonStyle(.plain)
+                        } label: { Image(deskIcon: "pencil").frame(width:22,height:22) }
+                            .buttonStyle(DeskActionStyle(subdued: true))
                             .help(t("重命名协作组", "Rename group"))
                     }
                 }
@@ -303,10 +305,12 @@ struct WorkTeamPanel: View {
                     if editingMember == other.address {
                         TextField(t("成员名称","Display name"),text:$editedName).frame(maxWidth:130)
                             .onSubmit { other.renameMember(editedName); editingMember = nil }
-                        Button { other.renameMember(editedName); editingMember = nil } label: { Image(deskIcon:"checkmark") }
+                        Button { other.renameMember(editedName); editingMember = nil } label: { Image(deskIcon:"checkmark").frame(width:22,height:22) }
+                            .buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(t("保存", "Save"))
                     } else {
                         Text(other.displayName.isEmpty ? other.agent.title : other.displayName).fontWeight(.medium).lineLimit(1)
-                        Button { editingMember = other.address; editedName = other.teamName } label: { Image(deskIcon:"pencil") }.buttonStyle(.plain)
+                        Button { editingMember = other.address; editedName = other.teamName } label: { Image(deskIcon:"pencil").frame(width:22,height:22) }
+                            .buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(t("重命名成员", "Rename member"))
                     }
                     Text(other.hostLabel).lineLimit(1).deskFont(.caption).foregroundStyle(.indigo)
                     Text(other.memoryScope.mode == .off ? t("无记忆","No memory") : other.memoryScope.mode.title(app.english) + t("记忆"," memory"))
@@ -340,7 +344,7 @@ struct WorkTeamPanel: View {
                 } else {
                     Button(other.localGroup.count > 1 ? t("合并组", "Merge group") : t("加入", "Add")) {
                         work.connect(other)
-                    }.buttonStyle(.borderedProminent)
+                    }.buttonStyle(.deskPrimary)
                 }
             }
         }
@@ -436,7 +440,8 @@ private struct BoundTeamRows: View {
                         Button(app.t("保存","Save")) { Task { await update("team.member.rename",member:row.id) } }
                     } else {
                         Text(row.name).lineLimit(1)
-                        Button { editing = row.id; name = row.name } label: { Image(deskIcon:"pencil") }.buttonStyle(.plain)
+                        Button { editing = row.id; name = row.name } label: { Image(deskIcon:"pencil").frame(width:22,height:22) }
+                            .buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(app.t("重命名成员", "Rename member"))
                     }
                     Text((row.kind == "orca" ? "Orca" : "Desktop") + app.t(" · 无记忆"," · No memory"))
                         .foregroundStyle(.secondary).deskFont(.caption)
