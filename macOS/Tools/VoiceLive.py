@@ -174,9 +174,9 @@ async def native_web_after_hangup():
     proc = await launch(ROOT / "rt/venv/bin/python", "codex_webrtc.py")
     try:
         prompt = ("You are Jarvis. Speak briefly in Mandarin. Use built-in web search yourself for "
-                  "current news and facts. Default to NO Work. Reserve Work for explicit delegation or "
-                  "complex parallel execution. Do not invent results.")
-        tool = dict(name="work_send", description="Dispatch an isolated Work task.",
+                  "current news and facts. Handle ordinary lookups and simple tasks directly. Reserve "
+                  "agent_spawn for genuinely complex, multi-step or parallel tasks. Do not invent results.")
+        tool = dict(name="agent_spawn", description="Spawn a local background agent for complex, multi-step or parallel tasks.",
                     inputSchema=dict(type="object", properties={"task": {"type": "string"}}, required=["task"]))
         await send(proc, "start", binary=CODEX, model="gpt-6.3-astra", voice="marin", allowWeb=True,
                    tools=[tool], prompt=prompt, instructions=prompt, history=[])
@@ -195,7 +195,7 @@ async def native_web_after_hangup():
             method = event["method"]
             item = event["params"].get("item", {})
             if method == "item/tool/call":
-                raise AssertionError("ordinary voice lookup tried to dispatch Work")
+                raise AssertionError("ordinary voice lookup tried to spawn a background agent")
             if item.get("type") == "webSearch":
                 if method == "item/started":
                     if not searches:

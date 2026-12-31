@@ -68,7 +68,7 @@ enum ChatTransfer {
     }
 }
 
-// Share one decoder across every Home/Work editor. A burst of TIFFs may be
+// Share one decoder across editor imports. A burst of TIFFs may be
 // small on the pasteboard yet occupy hundreds of MB per decoded bitmap.
 @MainActor private enum ChatImageQueue {
     static let countLimit = 32
@@ -76,8 +76,8 @@ enum ChatTransfer {
     private static var reserved = 0
     private static var jobs: [() async -> Void] = []
 
-    static func submit(to editor: WorkSession, bytes: Int = 0,
-                       operation: @escaping @MainActor (WorkSession) async -> Void) {
+    static func submit(to editor: HomeComposer, bytes: Int = 0,
+                       operation: @escaping @MainActor (HomeComposer) async -> Void) {
         guard editor.files.count + editor.pendingTransfers < countLimit, jobs.count < countLimit,
               bytes <= 24 * 1024 * 1024, bytes <= byteLimit - reserved else {
             editor.error = JarvisLanguage.text("附件数量或大小超限，请分批添加", "Too many or oversized attachments. Add in smaller batches.")
@@ -131,7 +131,7 @@ enum ChatTransfer {
     }
 }
 
-@MainActor extension WorkSession {
+@MainActor extension HomeComposer {
     private static func convertImage(_ url: URL) -> Bool {
         !url.hasDirectoryPath && ["heic", "heif", "tif", "tiff", "bmp"].contains(url.pathExtension.lowercased())
     }
@@ -197,14 +197,14 @@ enum ChatTransfer {
 }
 
 struct ChatDropZone: ViewModifier {
-    @ObservedObject var work: WorkSession
+    @ObservedObject var work: HomeComposer
     @EnvironmentObject var app: JarvisStore
     @State private var targeted = false
     func body(content: Content) -> some View {
         content.contentShape(Rectangle())
             .onDrop(of: [UTType.fileURL, UTType.image], isTargeted: $targeted) { providers in
-                guard !app.firstRunning else {return false}
-                if work.homeEditor { app.composing = true }
+                guard !app.firstRunning else { return false }
+                app.composing = true
                 return work.dropped(providers)
             }.overlay {
                 if targeted {

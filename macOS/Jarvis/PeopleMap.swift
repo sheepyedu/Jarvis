@@ -398,7 +398,7 @@ struct PeopleMap: View {
             .accessibilityIdentifier("people.zoom.out")
             Button { setStep(PeopleZoom.defaultStep) } label: {
                 Label(app.t("\(count) 人", "\(count)"), systemImage: "person.2")
-                    .monospacedDigit().padding(.horizontal, 4).frame(height: 26)
+                    .font(.memoryNumber(12)).padding(.horizontal, 4).frame(height: 26)
             }
             .help(app.t("显示前 \(limit) 人，点此恢复默认 50 人", "Top \(limit) contacts. Click to reset to 50."))
             .accessibilityIdentifier("people.zoom.reset")
@@ -409,8 +409,8 @@ struct PeopleMap: View {
             .accessibilityIdentifier("people.zoom.in")
         }
         .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-        .buttonStyle(.plain).padding(3).background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.06)))
+        .buttonStyle(.plain).padding(3).background(MemoryPalette.paper, in: .rect(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(MemoryPalette.line))
     }
     private func setStep(_ next: Int) {
         guard PeopleZoom.levels.indices.contains(next) else { return }
@@ -518,8 +518,8 @@ private struct PeopleFace: View, Equatable {
     let dark, chosen, raised: Bool
 
     var body: some View {
-        let top = dark ? Color(red: 0.26, green: 0.27, blue: 0.31) : Color.white
-        let bottom = dark ? Color(red: 0.16, green: 0.16, blue: 0.19) : Color(red: 0.92, green: 0.93, blue: 0.97)
+        let top = MemoryPalette.paper
+        let bottom = MemoryPalette.soft
         let rim: [Color] = [
             .white.opacity(0.88), PeopleInk.sky.opacity(0.36), PeopleInk.graphite.opacity(0.25),
             PeopleInk.iris.opacity(0.60), .white.opacity(0.7),
@@ -529,12 +529,12 @@ private struct PeopleFace: View, Equatable {
             .opacity(dark ? 0.91 : 0.94)
             .frame(width: d, height: d)
             .shadow(color: .black.opacity(dark ? 0.22 : 0.08), radius: 8, y: 4)
-            .shadow(color: PeopleInk.iris.opacity(chosen ? 0.30 : raised ? 0.20 : 0.04), radius: chosen ? 16 : 9)
+            .shadow(color: MemoryPalette.person.opacity(chosen ? 0.24 : raised ? 0.17 : 0.04), radius: chosen ? 16 : 9)
             .overlay { PersonNameLabel(row: row, diameter: d) }
             .overlay {
                 Circle().strokeBorder(
                     AngularGradient(
-                        colors: chosen || raised ? [PeopleInk.sky, PeopleInk.iris, PeopleInk.sky] : rim,
+                        colors: chosen || raised ? [MemoryPalette.project, MemoryPalette.person, MemoryPalette.project] : rim,
                         center: .center, angle: .degrees(-120)),
                     lineWidth: chosen ? 1.85 : raised ? 1.45 : 1.05
                 )

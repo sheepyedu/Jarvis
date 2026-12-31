@@ -29,12 +29,13 @@ if [[ -n "${JARVIS_SIGNING_XCCONFIG:-}" ]]; then
   options+=(-xcconfig "$JARVIS_SIGNING_XCCONFIG" CODE_SIGN_STYLE=Manual
            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES "CODE_SIGN_ENTITLEMENTS=$signed_entitlements")
 fi
-if [[ -z "${ZSTD_LIBRARY:-}" ]]; then
+ZSTD_LIBRARY="${ZSTD_LIBRARY:-${JARVIS_ZSTD_LIBRARY:-}}"
+if [[ -z "$ZSTD_LIBRARY" ]]; then
   ZSTD_LIBRARY=/opt/homebrew/opt/zstd/lib/libzstd.a
   [[ -f "$ZSTD_LIBRARY" ]] || ZSTD_LIBRARY=/usr/local/opt/zstd/lib/libzstd.a
 fi
 if [[ "$ZSTD_LIBRARY" != /* || ! -f "$ZSTD_LIBRARY" ]]; then
-  echo 'Install zstd (brew install zstd) or set ZSTD_LIBRARY to the absolute path to libzstd.a' >&2
+  echo 'Install zstd (brew install zstd) or set ZSTD_LIBRARY or JARVIS_ZSTD_LIBRARY to the absolute path to libzstd.a' >&2
   exit 1
 fi
 options+=("JARVIS_ZSTD_LIBRARY=$ZSTD_LIBRARY")

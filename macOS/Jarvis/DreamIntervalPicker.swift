@@ -28,12 +28,13 @@ struct DreamIntervalPicker: View {
                 Label(app.t("整理间隔", "Check interval"), systemImage: "timer")
                 Spacer()
                 Menu(runtime.history.intervalLabel(app.english)) {
+                    Button(app.t("仅手动整理（关闭自动整理）", "Manual only (turn off auto-organize)")) { apply(0) }
                     ForEach(DreamHistory.intervals, id: \.self) { n in
                         Button {
                             apply(n)
                         } label: {
                             let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
-                            if runtime.history.minutes == n {
+                            if runtime.history.manualOnly != true && runtime.history.minutes == n {
                                 Label(name, systemImage: "checkmark")
                             } else {
                                 Text(name)

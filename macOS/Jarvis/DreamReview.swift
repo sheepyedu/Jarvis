@@ -129,6 +129,10 @@ struct DreamAudit: Codable, Sendable {
     var calls = [String: Int]()
     var readEvents = [String]()
     var inspectedCards:[String]?
+    var exposedRanges: [String: [[Int]]]? = nil
+    var batchExposedRefs: [String]? = nil
+    var exposedLineRanges: [String: [[Int]]]? = nil
+    var idToRef: [String: String]? = nil
 }
 
 /// Evidence is scoped to the current immutable corpus. No path or command is accepted by a tool.
@@ -139,10 +143,16 @@ struct DreamInspector {
     private let deltaMode: Bool
     private let deltaRefs: Set<String>
     private let cardVersions: [String: String]
+    private let priorCoverage: [String: [[Int]]]
+    private let existingSectors: [String]
     private var read = Set<String>()
     private var cards = Set<String>()
     private var events = Set<String>()
     private var offsets = [String: Int]()
+    private var exposedRanges = [String: [[Int]]]()
+    private var exposedLineRanges = [String: [[Int]]]()
+    private var batchExposedRefs = Set<String>()
+    private var idToRef = [String: String]()
     private var evidenceByRecord = [String: Set<String>]()
     private var calls = [String: Int]()
     private var rejected = [String]()
@@ -205,10 +215,22 @@ struct DreamInspector {
     }
 
     init(stage: DreamStage?, corpus: [DreamRow], reviewIDs: Set<String> = [], deltaMode: Bool,
-         deltaRefs: Set<String> = [], verifiedCardVersions: [String: String] = [:]) {
+         deltaRefs: Set<String> = [], verifiedCardVersions: [String: String] = [:],
+         priorCoverage: [String: [[Int]]] = [:], existingSectors: [String] = []) {
         self.stage = stage
         self.deltaMode = deltaMode
         self.deltaRefs = deltaRefs
+        self.priorCoverage = priorCoverage
+        self.existingSectors = existingSectors
+        for (ref, spans) in priorCoverage where !spans.isEmpty {
+            let merged = DreamHistory.mergeIntervals(spans)
+            if !merged.isEmpty {
+                // A previous wave guides pagination but cannot prove a read in this one.
+                if let first = merged.first, first[0] == 0 {
+                    offsets[ref] = max(offsets[ref] ?? 0, first[1])
+                }
+            }
+        }
         if deltaMode {
             let inventory = corpus.filter { $0.collection == "memory" || $0.collection == "todo" }
             let duplicates = Self.duplicateCandidates(inventory)
@@ -252,6 +274,22 @@ struct DreamInspector {
         read.formUnion(prior.read.filter{required.contains($0)})
         calls=prior.calls
         rejected=prior.rejected
+        if let ranges = prior.exposedRanges {
+            for (ref, spans) in ranges {
+                exposedRanges[ref] = DreamHistory.mergeIntervals((exposedRanges[ref] ?? []) + spans)
+            }
+        }
+        if let lineRanges = prior.exposedLineRanges {
+            for (ref, spans) in lineRanges {
+                exposedLineRanges[ref] = DreamHistory.mergeIntervals((exposedLineRanges[ref] ?? []) + spans)
+            }
+        }
+        if let refs = prior.batchExposedRefs {
+            batchExposedRefs.formUnion(refs)
+        }
+        if let mapping = prior.idToRef {
+            idToRef.merge(mapping) { _, new in new }
+        }
     }
     mutating func observe(_ method: String, args: Object, result: Object) {
         calls[method, default: 0] += 1
@@ -271,15 +309,39 @@ struct DreamInspector {
                     missing: (result["unavailable"] as? [String])?.count ?? 0,
                     elapsed: Date().timeIntervalSince(started), repeatOf: prior, priorResults: previouslyRead))
         }
+        let isEvidenceTool = method == "timeline_search" || method == "timeline_context" || method == "evidence_get"
         for row in results {
             guard let id = row["id"] as? String else { continue }
-            if (args["text_offset"] as? Int ?? 0) <= (offsets[id] ?? 0) {
+            var priorPrefixEnd = 0
+            if isEvidenceTool {
+                let ref = (row["ref"] as? String) ?? id
+                priorPrefixEnd = (exposedRanges[ref]?.first.flatMap { $0[0] == 0 ? $0[1] : nil }) ?? 0
+                idToRef[id] = ref
+                batchExposedRefs.insert(ref)
+                if let cs = row["covered_start"] as? Int, let ce = row["covered_end"] as? Int, ce > cs {
+                    exposedRanges[ref] = DreamHistory.mergeIntervals((exposedRanges[ref] ?? []) + [[cs, ce]])
+                } else if let text = row["text"] as? String {
+                    let start = args["text_offset"] as? Int ?? 0
+                    let end = start + text.count
+                    if end > start {
+                        exposedRanges[ref] = DreamHistory.mergeIntervals((exposedRanges[ref] ?? []) + [[start, end]])
+                    }
+                }
+                if let sl = row["start_line"] as? Int, let el = row["end_line"] as? Int, el >= sl, sl >= 1 {
+                    exposedLineRanges[ref] = DreamHistory.mergeIntervals((exposedLineRanges[ref] ?? []) + [[sl, el + 1]])
+                }
+            }
+            let reqOff = args["text_offset"] as? Int ?? 0
+            let refKey = (row["ref"] as? String) ?? id
+            let allowedStart = max(offsets[id] ?? 0, offsets[refKey] ?? 0, priorPrefixEnd)
+            if reqOff <= allowedStart {
                 if let next = row["next_text_offset"] as? Int {
                     offsets[id] = max(offsets[id] ?? 0, next)
+                    if isEvidenceTool { offsets[refKey] = max(offsets[refKey] ?? 0, next) }
                 } else {
                     read.insert(id)
                     if method=="memory_lookup" || method=="memory_review" || method=="todo_lookup" {cards.insert(id)}
-                    if method == "timeline_search" || method == "timeline_context" || method == "evidence_get", let ref = row["ref"] as? String {
+                    if isEvidenceTool, let ref = row["ref"] as? String {
                         events.insert(ref)
                     }
                 }
@@ -293,7 +355,12 @@ struct DreamInspector {
             versions: deltaMode ? cardVersions.filter { cards.contains($0.key) } : nil,
             steps: steps, required: required.sorted(), read: required.intersection(read).sorted(),
             evidenced: proved.sorted(),
-            rejected: rejected, calls: calls, readEvents: events.sorted(),inspectedCards:cards.isEmpty ? nil:cards.sorted())
+            rejected: rejected, calls: calls, readEvents: events.sorted(),
+            inspectedCards: cards.isEmpty ? nil : cards.sorted(),
+            exposedRanges: exposedRanges.isEmpty ? nil : exposedRanges,
+            batchExposedRefs: batchExposedRefs.isEmpty ? nil : batchExposedRefs.sorted(),
+            exposedLineRanges: exposedLineRanges.isEmpty ? nil : exposedLineRanges,
+            idToRef: idToRef.isEmpty ? nil : idToRef)
     }
     struct Rejection: Error {
         let message: String
@@ -309,7 +376,7 @@ struct DreamInspector {
         }
         let rows = Dictionary(uniqueKeysWithValues: corpus.filter { $0.collection != "event" }.map { ($0.id, $0) })
         if deltaMode {
-            if !deltaRefs.isEmpty && events.isDisjoint(with: deltaRefs) {
+            if !deltaRefs.isEmpty && events.union(batchExposedRefs).isDisjoint(with: deltaRefs) {
                 throw Rejection("Verify a current delta event with timeline_search or evidence_get. Complete long text before submitting.")
             }
         } else if stage?.consolidates == true || stage == .audit {
@@ -395,6 +462,183 @@ struct DreamInspector {
                 throw Rejection(
                     "Before creating, inspect probable matches via memory_lookup or todo_lookup: "
                         + unreviewed.map(\.id).sorted().prefix(3).joined(separator: ","))
+            }
+        }
+
+        // V4.0 Guardrails: Gate A exposed citations, fact vs inference, fine-grained sub-sectors, char budgets.
+        var docTexts = [String: String]()
+        var effectiveExposed = exposedRanges
+        for row in corpus where row.collection == "event" {
+            docTexts[row.id] = row.body
+            if let ref = row.ref {
+                docTexts[ref] = row.body
+                if let spans = exposedRanges[ref] {
+                    effectiveExposed[row.id] = DreamHistory.mergeIntervals((effectiveExposed[row.id] ?? []) + spans)
+                }
+            }
+        }
+        for (shortID, ref) in idToRef {
+            if let spans = exposedRanges[ref] {
+                effectiveExposed[shortID] = DreamHistory.mergeIntervals((effectiveExposed[shortID] ?? []) + spans)
+            }
+        }
+
+        func isRefExposed(_ key: String) -> Bool {
+            let resolved = idToRef[key] ?? key
+            return events.contains(resolved) || events.contains(key)
+                || batchExposedRefs.contains(resolved) || batchExposedRefs.contains(key)
+                || !(effectiveExposed[resolved]?.isEmpty ?? true)
+                || !(effectiveExposed[key]?.isEmpty ?? true)
+        }
+
+        func checkCitations(body: String, quotes: [Object]?) throws {
+            var allSpans = DreamV4Guards.parseCitationSpans(body)
+            let quoteList = quotes ?? []
+            var quoteRefs = [String]()
+            for q in quoteList {
+                guard let rawRef = (q["ref"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !rawRef.isEmpty
+                else { continue }
+                quoteRefs.append(rawRef)
+                if let loc = (q["location"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !loc.isEmpty {
+                    if loc.hasPrefix("L") {
+                        allSpans.append((ref: rawRef, spans: DreamV4Guards.parseLineSpec(loc)))
+                    } else {
+                        allSpans.append(contentsOf: DreamV4Guards.parseCitationSpans(loc))
+                    }
+                }
+            }
+            guard !allSpans.isEmpty || !quoteRefs.isEmpty else { return }
+
+            for rawRef in quoteRefs where !isRefExposed(rawRef) {
+                throw Rejection(
+                    "\(rawRef) is missing exposed evidence at start_line=1, offset=0. Read it with evidence_get(id: \"\(rawRef)\", start_line: 1) before citing in evidenceQuotes."
+                )
+            }
+
+            if let gap = DreamV4Guards.verifyExposedCitations(
+                body: body,
+                evidenceQuotes: quotes,
+                exposedRanges: effectiveExposed,
+                docTexts: docTexts
+            ) {
+                throw Rejection(
+                    "\(gap.ref) is missing exposed evidence at start_line=\(gap.missingLine), offset=\(gap.missingOffset). Read it with evidence_get(id: \"\(gap.ref)\", start_line: \(gap.missingLine)) before citing."
+                )
+            }
+
+            // For deltaMode where full doc text lives in SQLite (not corpus), also verify line-span coverage directly
+            // for BOTH inline body/profile citations AND evidenceQuotes location line specs.
+            for (rawRef, lineSpans) in allSpans {
+                let ref = idToRef[rawRef] ?? rawRef
+                guard docTexts[rawRef] == nil && docTexts[ref] == nil else { continue }
+                guard let lineSpans, !lineSpans.isEmpty else {
+                    throw Rejection("\(rawRef) has an invalid line citation span. Read it with evidence_get(id: \"\(rawRef)\", start_line: 1) before citing.")
+                }
+                if let coveredLines = exposedLineRanges[ref], !coveredLines.isEmpty {
+                    for (first, last) in lineSpans {
+                        var cursor = first
+                        for interval in coveredLines {
+                            if interval[0] > cursor { break }
+                            cursor = max(cursor, interval[1])
+                            if cursor > last { break }
+                        }
+                        if cursor <= last {
+                            let hintOffset = exposedRanges[ref]?.last?.last ?? 0
+                            throw Rejection(
+                                "\(rawRef) is missing exposed evidence at start_line=\(cursor), offset=\(hintOffset). Read it with evidence_get(id: \"\(rawRef)\", start_line: \(cursor)) before citing."
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        func checkMemoryPayload(_ obj: Object, evidence: [String], label: String) throws {
+            if let sector = obj["sector"] as? String, !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                _ = try DreamV4Guards.validateSubSector(sector, existingSectors: existingSectors)
+            }
+            if let rawKind = obj["epistemicKind"] as? String {
+                guard let kind = MemoryEpistemicKind.parse(rawKind) else {
+                    throw Rejection("\(label).epistemicKind: use fact, inference, preference, or opinion.")
+                }
+                if kind == .fact {
+                    guard !evidence.isEmpty else {
+                        throw Rejection("\(label).evidence: epistemicKind=fact requires non-empty verified exposed evidence.")
+                    }
+                    if let unexposed = evidence.first(where: { !isRefExposed($0) }) {
+                        throw Rejection(
+                            "\(label).evidence: \(unexposed) has not been read in this window. Call evidence_get(id: \"\(unexposed)\", start_line: 1) before saving a fact."
+                        )
+                    }
+                }
+            }
+            var textPieces = [obj["body"] as? String ?? "", obj["appendBody"] as? String ?? ""]
+            if let profile = obj["projectProfile"] as? Object {
+                if let summary = profile["summary"] as? String {
+                    textPieces.append(summary)
+                    if summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                        throw Rejection(
+                            "projectProfile.summary: exceeds \(DreamV4Guards.maxProjectSummaryChars) characters. Shorten concisely."
+                        )
+                    }
+                }
+                if let bg = profile["background"] as? String { textPieces.append(bg) }
+                if let tech = profile["productTech"] as? String {
+                    textPieces.append(tech)
+                    if tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                        throw Rejection(
+                            "projectProfile.productTech: exceeds \(DreamV4Guards.maxProductTechChars) characters. Shorten concisely."
+                        )
+                    }
+                }
+                if let market = profile["marketCompetition"] as? String { textPieces.append(market) }
+                for q in profile["keyQuestions"] as? [Object] ?? [] {
+                    if let qt = q["question"] as? String { textPieces.append(qt) }
+                }
+            }
+            try checkCitations(body: textPieces.joined(separator: "\n"), quotes: obj["evidenceQuotes"] as? [Object])
+        }
+
+        for (i, edit) in (args["edits"] as? [Object] ?? []).enumerated() {
+            if let obj = edit["arguments"] as? Object, edit["tool"] as? String == "memory_create" {
+                try checkMemoryPayload(obj, evidence: edit["evidence"] as? [String] ?? [], label: "edits[\(i)]")
+            }
+        }
+        for (i, patch) in (args["patches"] as? [Object] ?? []).enumerated() {
+            try checkMemoryPayload(patch, evidence: patch["evidence"] as? [String] ?? [], label: "patches[\(i)]")
+        }
+        if let daily = args["dailyDigest"] as? Object,
+           let summary = daily["summary"] as? String,
+           summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxDailyDigestChars {
+            throw Rejection(
+                "dailyDigest.summary: exceeds \(DreamV4Guards.maxDailyDigestChars) characters. Omit absent topics instead of padding."
+            )
+        }
+        if let weekly = args["weeklyDigest"] as? Object,
+           let summary = weekly["summary"] as? String,
+           summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxWeeklyDigestChars {
+            throw Rejection(
+                "weeklyDigest.summary: exceeds \(DreamV4Guards.maxWeeklyDigestChars) characters. Shorten concisely."
+            )
+        }
+        for (i, item) in (args["sectorOverviews"] as? [Object] ?? []).enumerated() {
+            if let sector = item["sector"] as? String {
+                _ = try DreamV4Guards.validateSubSector(sector, existingSectors: existingSectors)
+            }
+            if let overview = item["overview"] as? String {
+                if overview.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxSectorOverviewChars {
+                    throw Rejection(
+                        "sectorOverviews[\(i)].overview: exceeds \(DreamV4Guards.maxSectorOverviewChars) characters. Shorten concisely."
+                    )
+                }
+                try checkCitations(body: overview, quotes: nil)
+            }
+            if let ev = item["evidence"] as? [String], !ev.isEmpty,
+               let unexposed = ev.first(where: { !isRefExposed($0) }) {
+                throw Rejection(
+                    "sectorOverviews[\(i)].evidence: \(unexposed) has not been read in this window. Call evidence_get(id: \"\(unexposed)\", start_line: 1) before citing."
+                )
             }
         }
     }

@@ -1,5 +1,6 @@
 """Build a relocatable Apple Silicon macOS app from the locked virtual environment."""
 
+import ast
 import hashlib
 import shutil
 import subprocess
@@ -40,6 +41,41 @@ RUNTIME = [
 ]
 
 
+def relocate_sysconfig(data: str, base: Path) -> str:
+    """Relocate both a live uv installation and a copied managed interpreter."""
+    token = "__JARVIS_RUNTIME_PREFIX__"
+    if token in data:
+        raise ValueError("prefix_collision")
+    # uv may already have patched build_time_vars at its original installation
+    # site. Parse the generated dictionary as data, without importing a module.
+    assignments = [
+        node for node in ast.parse(data).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "build_time_vars" for t in node.targets)
+    ]
+    if len(assignments) != 1:
+        raise ValueError("invalid_sysconfig")
+    config = ast.literal_eval(assignments[0].value)
+    prefixes = {str(base), str(base.resolve())}
+    # The interpreter build directory can be a vendor temp path unrelated
+    # to either installation prefix. These fields are never used to build
+    # extensions in the desktop runtime, but still travel in its stdlib.
+    for name in ("prefix", "exec_prefix", "abs_builddir", "abs_srcdir"):
+        prefix = config.get(name)
+        if prefix and Path(prefix).is_absolute() and prefix != "/":
+            prefixes.add(prefix)
+    for prefix in sorted(prefixes, key=len, reverse=True):
+        data = data.replace(prefix, token)
+    if str(Path.home()) in data or "/Users/" in data or "/private/var/folders/" in data:
+        raise ValueError("unmapped_build_path")
+    return (
+        data
+        + "\nimport sys as _sys\n"
+        + 'build_time_vars = {k: v.replace("__JARVIS_RUNTIME_PREFIX__", _sys.base_prefix) '
+        + 'if isinstance(v, str) else v for k, v in build_time_vars.items()}\n'
+    )
+
+
 def copy_runtime(resources):
     if sys.version_info[:2] != (3, 12) or sys.platform != "darwin":
         raise RuntimeError("build_with_standalone_python_312_on_mac")
@@ -68,19 +104,7 @@ def copy_runtime(resources):
     # uv rewrites installation prefixes inside the generated sysconfig module.
     # Resolve at runtime in the relocated interpreter, never against the build host.
     for path in (py / "lib/python3.12").glob("_sysconfigdata*.py"):
-        data = path.read_text()
-        token = "__JARVIS_RUNTIME_PREFIX__"
-        if token in data:
-            raise ValueError("prefix_collision")
-        data = data.replace(str(Path(sys.base_prefix).resolve()), token).replace(
-            sys.base_prefix, token
-        )
-        if str(Path.home()) in data:
-            raise ValueError("unmapped_build_path")
-        path.write_text(
-            data
-            + '\nimport sys as _sys\nbuild_time_vars = {k: v.replace("__JARVIS_RUNTIME_PREFIX__", _sys.base_prefix) if isinstance(v, str) else v for k, v in build_time_vars.items()}\n'
-        )
+        path.write_text(relocate_sysconfig(path.read_text(), Path(sys.base_prefix)))
     dest = resources / "dependencies"
     for name in RUNTIME:
         dist = metadata.distribution(name)

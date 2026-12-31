@@ -36,6 +36,12 @@ import Foundation
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(
             to: app.appendingPathComponent("Contents/Info.plist"))
         try ReleasePublisher.publicBytes(key).write(to: publicFile)
+        for name in ["JarvisDSH/terminal.py", "JarvisRemote/deploy.py", "JarvisVoice/local_voice.py",
+                     "Math/diagram.js", "JarvisRelay/server.mjs"] {
+            let file = resources.appendingPathComponent(name)
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("fixture".utf8).write(to: file)
+        }
         try fm.copyItem(
             at: URL(fileURLWithPath: CommandLine.arguments[0]),
             to: app.appendingPathComponent("Contents/MacOS/Jarvis"))
@@ -48,6 +54,17 @@ import Foundation
         try expect(try fm.contentsOfDirectory(atPath: expanded.path) == ["Jarvis.app"], "zip root")
         _ = try ReleasePublisher.inspect(
             expanded.appendingPathComponent("Jarvis.app"), resources: resources, key: publicKey)
+        let extracted = expanded.appendingPathComponent("Jarvis.app")
+        let helpers = extracted.appendingPathComponent("Contents/Resources/JarvisRemote")
+        for name in ["unlisted.py", "deploy.py"] {
+            let file = helpers.appendingPathComponent(name)
+            try Data("unexpected".utf8).write(to: file)
+            do {
+                _ = try ReleasePublisher.inspect(extracted, resources: resources, key: publicKey)
+                throw Problem.failed("accepted unexpected helper content")
+            } catch ReleasePublisher.Failure.personalData {}
+            try fm.removeItem(at: file)
+        }
         let unknown = resources.appendingPathComponent("private.sqlite3")
         try Data([1]).write(to: unknown)
         try reject("private file") { _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey) }

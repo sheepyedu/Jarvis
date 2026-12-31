@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only explicit goal requests require durable threads. Scoped chats stay ephemeral.
-/// Use the same scoped MCP definitions and authority gates, including callbacks.
+/// Use the same scoped MCP definitions and authority gates, including agent callbacks.
 struct ChatHost: Sendable {
     typealias Object = WorkBridge.Dict
     let isolated: Bool
@@ -9,16 +9,15 @@ struct ChatHost: Sendable {
     var observesHomeTools = false
     var provider: String
     let heading: String
-    let teamEnabled: Bool
-    let scheduleSave:(@MainActor @Sendable (TodoSchedule)->Bool)?
-    let en:Bool
-    let goalMode:Bool
+    let scheduleSave: (@MainActor @Sendable (TodoSchedule) -> Bool)?
+    let en: Bool
+    let goalMode: Bool
+
     init(_ client: HomeChat) throws {
-        isolated = client.access != .full || client.memoryOnly
-        teamEnabled = client.team != nil
-        en=client.languageEnglish
+        isolated = client.access != .full || client.memoryOnly || client.agentFeedback != nil
+        en = client.languageEnglish
         goalMode = !isolated && (client.goalScope != nil || client.goalRequest != nil)
-        scheduleSave = isolated ? nil:client.scheduleSave
+        scheduleSave = isolated ? nil : client.scheduleSave
         provider = ConnectorAI.enabled ? "jarvis_api" : (client.useEnvironment ? "jarvis_work" : "openai")
         heading = client.memoryOnly ? "Jarvis Memory" : "Jarvis Home"
         if client.access == .selected {
@@ -39,9 +38,12 @@ struct ChatHost: Sendable {
             root: root, includePrivate: flags.contains("--include-private"), sources: Set(sources))
         if server.includePrivate, let id = client.channelID { server.channel = AssistantChannel(root: root, id: id) }
         server.memoryOnly = client.memoryOnly
+        server.callbackOnly = client.agentFeedback != nil
+        server.statusOnly = client.agentClosed
         if server.callbackOnly && server.channel == nil { throw WorkIssue.authorization }
         tools = server
     }
+
     func thread(_ options: WorkOptions, directory: URL, inherited: Object) -> Object {
         var thread: Object = [
             "model": options.model, "modelProvider": provider, "ephemeral": !goalMode, "allowProviderModelFallback": false,
@@ -53,18 +55,15 @@ struct ChatHost: Sendable {
             """,
         ]
         if goalMode {
-            thread["developerInstructions"]=(thread["developerInstructions"] as? String ?? "")+" For the requested Goal use native goal tools. Use a clear verifiable objective. Report only actual goal status."
+            thread["developerInstructions"] = (thread["developerInstructions"] as? String ?? "")
+                + " For the requested Goal use native goal tools. Use a clear verifiable objective. Report only actual goal status."
         }
         if scheduleSave != nil {
-            var definitions=thread["dynamicTools"] as? [Object] ?? []
-            definitions.append(HomeSchedule.tool)
-            thread["dynamicTools"]=definitions
-            thread["developerInstructions"]=(thread["developerInstructions"] as? String ?? "")+" For user-requested reminders and scheduled tasks in Jarvis, use jarvis_schedule only. Do not use external automations, OS schedulers or genui. Clarify missing details. Wait for the user's save confirmation and report only the receipt. Never retry after a refusal."
-        }
-        if teamEnabled && !isolated {
             var definitions = thread["dynamicTools"] as? [Object] ?? []
-            definitions.append(WorkRPC.teamTool)
+            definitions.append(HomeSchedule.tool)
             thread["dynamicTools"] = definitions
+            thread["developerInstructions"] = (thread["developerInstructions"] as? String ?? "")
+                + " For user-requested reminders and scheduled tasks in Jarvis, use jarvis_schedule only. Do not use external automations, OS schedulers or genui. Clarify missing details. Wait for the user's save confirmation and report only the receipt. Never retry after a refusal."
         }
         if !options.tier.isEmpty { thread["serviceTier"] = options.tier }
         if isolated {
@@ -81,6 +80,7 @@ struct ChatHost: Sendable {
         }
         return thread
     }
+
     func invoke(_ name: String, _ args: Object) -> (String, Bool) {
         guard let tools, let request = try? JSONSerialization.data(withJSONObject: args),
             request.count <= (tools.channel == nil ? 65536 : 524288)
@@ -98,8 +98,9 @@ struct ChatHost: Sendable {
         var success = false
         defer {
             if let call, let finishTest, hooks.testID(for: .homeToolFinished) == finishTest {
-                hooks.notify(point: .homeToolFinished, payload: .init(source: "home",
-                    metadata: ["id": call, "success": String(success)]))
+                hooks.notify(
+                    point: .homeToolFinished,
+                    payload: .init(source: "home", metadata: ["id": call, "success": String(success)]))
             }
         }
         let response = tools.invoke(["name": name, "arguments": args])

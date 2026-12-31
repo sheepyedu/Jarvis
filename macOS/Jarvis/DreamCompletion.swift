@@ -26,6 +26,10 @@ struct DreamCompletion {
         var softDeadlineSeconds: Int? = nil
         var deltaRefs: [String]? = nil
         var verifiedCardVersions: [String: String]? = nil
+        var priorCoverage: [String: [[Int]]]? = nil
+        var repairQueue: [String]? = nil
+        var existingSectors: [String]? = nil
+        var customCategories: [ProjectCategory]? = nil
     }
     struct Receipt: Codable {
         let key: String
@@ -163,6 +167,50 @@ struct DreamCompletion {
         let verdict:Object=["type":"string","enum":["same","separate","conflict"]]
         let reviews=list(["left":string,"right":string,"verdict":verdict,"reason":string,"deferredReason":string],
                          ["left","right","verdict","reason"], "For identical projects or tasks also send merges. If unsafe, state a specific deferredReason.")
+        let dailyKeyEvents = list(
+            [
+                "title": string,
+                "detail": string,
+                "projectTitle": string,
+                "epistemicKind": ["type": "string", "enum": MemoryEpistemicKind.allCases.map(\.rawValue)] as Object,
+                "evidence": JarvisMCP.evidence,
+            ],
+            ["title", "detail"],
+            "Structured key events for today's overview."
+        )
+        let dailyDigest: Object = [
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": [
+                "summary": ["type": "string", "minLength": 1, "maxLength": DreamV4Guards.maxDailyDigestChars] as Object,
+                "highlightedProjects": ["type": "array", "items": string] as Object,
+                "keyEvents": dailyKeyEvents,
+            ] as Object,
+            "required": ["summary"],
+            "description": "Concise daily overview <= 300 chars; omit absent sections, never pad.",
+        ]
+        let sectorOverviews = list(
+            [
+                "sector": ["type": "string", "minLength": 1, "maxLength": 80] as Object,
+                "overview": ["type": "string", "minLength": 1, "maxLength": DreamV4Guards.maxSectorOverviewChars] as Object,
+                "evidence": JarvisMCP.evidence,
+            ],
+            ["sector", "overview"],
+            "Fine-grained industry sub-sector syntheses (<= 200 chars each, never broad umbrellas)."
+        )
+        let weeklyDigest: Object = [
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": [
+                "weekStart": string,
+                "weekEnd": string,
+                "summary": ["type": "string", "minLength": 1, "maxLength": DreamV4Guards.maxWeeklyDigestChars] as Object,
+                "followUps": ["type": "array", "items": string] as Object,
+                "newMemoryCount": ["type": "integer", "minimum": 0] as Object,
+            ] as Object,
+            "required": ["weekStart", "weekEnd", "summary"],
+            "description": "Concise weekly synthesis <= 300 chars with follow-up items.",
+        ]
         var fields: Object =
             c.kind == .report
             ? ["body": summary]
@@ -174,6 +222,9 @@ struct DreamCompletion {
                                   "todo":string,"evidence":JarvisMCP.evidence] as Object,"required":["title","text","kind"]] as Object,
                 "relations": ["type": "array", "items": ["type": "array", "items": ["type": "string"]] as Object]
                     as Object,
+                "dailyDigest": dailyDigest,
+                "sectorOverviews": sectorOverviews,
+                "weeklyDigest": weeklyDigest,
             ]
         if let plan=c.plan {
             fields=["summary":summary,"moments":moments,"relations":fields["relations"]!,"patches":patches]
@@ -208,7 +259,8 @@ struct DreamCompletion {
         }
         guard
             Set(args.keys).isSubset(of: [
-                "summary", "moments", "edits", "patches", "relations", "message", "merges", "deletions", "todoPlan", "identityReview",
+                "summary", "moments", "edits", "patches", "relations", "message", "merges", "deletions", "todoPlan",
+                "identityReview", "dailyDigest", "sectorOverviews", "weeklyDigest",
             ]),
             let edits = args["edits"] as? [Object]
         else { throw invalid }
@@ -264,13 +316,169 @@ struct DreamCompletion {
             guard let msg = message as? Object else { throw invalid }
             try check(msg, false)
         }
+        if let rawDaily = args["dailyDigest"], !(rawDaily is NSNull) {
+            guard let daily = rawDaily as? Object,
+                  Set(daily.keys).isSubset(of: ["summary", "highlightedProjects", "keyEvents"]),
+                  let summary = daily["summary"] as? String
+            else { throw invalid }
+            let trimmed = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.count <= DreamV4Guards.maxDailyDigestChars else { throw invalid }
+            if let hp = daily["highlightedProjects"], !(hp is [String]) { throw invalid }
+            if let rawEvents = daily["keyEvents"] {
+                guard let keyEvents = rawEvents as? [Object] else { throw invalid }
+                for ev in keyEvents {
+                    guard Set(ev.keys).isSubset(of: ["title", "detail", "projectTitle", "epistemicKind", "evidence"]),
+                          let t = ev["title"] as? String, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          let d = ev["detail"] as? String, !d.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    else { throw invalid }
+                    if let pt = ev["projectTitle"], !(pt is String) { throw invalid }
+                    if let ek = ev["epistemicKind"] {
+                        guard let str = ek as? String, MemoryEpistemicKind.parse(str) != nil else { throw invalid }
+                    }
+                    if ev["evidence"] != nil { try check(ev, false) }
+                }
+            }
+        }
+        if let rawSectors = args["sectorOverviews"] {
+            guard let overviews = rawSectors as? [Object] else { throw invalid }
+            for item in overviews {
+                guard Set(item.keys).isSubset(of: ["sector", "overview", "evidence"]),
+                      let sector = item["sector"] as? String,
+                      let overview = item["overview"] as? String
+                else { throw invalid }
+                let trimmedSector = sector.trimmingCharacters(in: .whitespacesAndNewlines)
+                let trimmedOverview = overview.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmedSector.isEmpty, !DreamV4Guards.isBroadUmbrellaSector(trimmedSector),
+                      !trimmedOverview.isEmpty, trimmedOverview.count <= DreamV4Guards.maxSectorOverviewChars
+                else { throw invalid }
+                if item["evidence"] != nil { try check(item, false) }
+            }
+        }
+        if let rawWeekly = args["weeklyDigest"], !(rawWeekly is NSNull) {
+            guard let weekly = rawWeekly as? Object,
+                  Set(weekly.keys).isSubset(of: ["weekStart", "weekEnd", "summary", "followUps", "newMemoryCount"]),
+                  let weekStart = weekly["weekStart"] as? String,
+                  let weekEnd = weekly["weekEnd"] as? String,
+                  let summary = weekly["summary"] as? String
+            else { throw invalid }
+            let dayFmt = DateFormatter()
+            dayFmt.locale = Locale(identifier: "en_US_POSIX")
+            dayFmt.calendar = Calendar(identifier: .gregorian)
+            dayFmt.timeZone = .current
+            dayFmt.dateFormat = "yyyy-MM-dd"
+            dayFmt.isLenient = false
+            guard weekStart.wholeMatch(of: #/[0-9]{4}-[0-9]{2}-[0-9]{2}/#) != nil,
+                  weekEnd.wholeMatch(of: #/[0-9]{4}-[0-9]{2}-[0-9]{2}/#) != nil,
+                  let dStart = dayFmt.date(from: weekStart), dayFmt.string(from: dStart) == weekStart,
+                  let dEnd = dayFmt.date(from: weekEnd), dayFmt.string(from: dEnd) == weekEnd,
+                  dStart <= dEnd
+            else { throw invalid }
+            let trimmed = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.count <= DreamV4Guards.maxWeeklyDigestChars else { throw invalid }
+            if let followUps = weekly["followUps"], !(followUps is [String]) { throw invalid }
+            if let rawCount = weekly["newMemoryCount"] {
+                guard let n = rawCount as? Int, CFGetTypeID(rawCount as CFTypeRef) != CFBooleanGetTypeID(), n >= 0
+                else { throw invalid }
+            }
+        }
     }
+    /// Field-level diagnostic validator invoked during live MCP submission before `validate`.
+    /// Surfaces exact key/index errors as `DreamInspector.Rejection` instead of opaque `invalid_receipt`.
+    static func explainValidation(_ args: Object, kind: Kind, corpus: [DreamRow]) throws {
+        typealias Reject = DreamInspector.Rejection
+        let keyName = kind == .report ? "body" : "summary"
+        guard let text = args[keyName] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw Reject("\(keyName): provide a non-empty \(keyName) (1–5000 chars).")
+        }
+        guard text.count <= 5000 else {
+            throw Reject("\(keyName): exceeds 5000 chars (got \(text.count)). Shorten concisely.")
+        }
+        if kind == .report {
+            let extra = Set(args.keys).subtracting(["body"]).sorted()
+            if !extra.isEmpty { throw Reject("body: unsupported extra keys \(extra.joined(separator: ", ")).") }
+            return
+        }
+        let allowedTop: Set<String> = [
+            "summary", "moments", "edits", "patches", "relations", "message", "merges", "deletions", "todoPlan",
+            "identityReview", "dailyDigest", "sectorOverviews", "weeklyDigest",
+        ]
+        let extraTop = Set(args.keys).subtracting(allowedTop).sorted()
+        if !extraTop.isEmpty {
+            throw Reject("dream_complete: unsupported top-level key(s): \(extraTop.joined(separator: ", ")).")
+        }
+        if let rawDaily = args["dailyDigest"], !(rawDaily is NSNull) {
+            guard let daily = rawDaily as? Object else { throw Reject("dailyDigest: must be an object or null.") }
+            let extraDaily = Set(daily.keys).subtracting(["summary", "highlightedProjects", "keyEvents"]).sorted()
+            if !extraDaily.isEmpty {
+                throw Reject("dailyDigest: unsupported key(s) \(extraDaily.joined(separator: ", ")). Allowed: summary, highlightedProjects, keyEvents.")
+            }
+            guard let s = daily["summary"] as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw Reject("dailyDigest.summary: required non-empty string (<= \(DreamV4Guards.maxDailyDigestChars) chars).")
+            }
+            if s.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxDailyDigestChars {
+                throw Reject("dailyDigest.summary: exceeds \(DreamV4Guards.maxDailyDigestChars) chars (got \(s.trimmingCharacters(in: .whitespacesAndNewlines).count)).")
+            }
+            if let hp = daily["highlightedProjects"], !(hp is [String]) {
+                throw Reject("dailyDigest.highlightedProjects: must be an array of project title strings.")
+            }
+            if let rawEvents = daily["keyEvents"] {
+                guard let keyEvents = rawEvents as? [Object] else {
+                    throw Reject("dailyDigest.keyEvents: must be an array of objects.")
+                }
+                for (i, ev) in keyEvents.enumerated() {
+                    let extraEv = Set(ev.keys).subtracting(["title", "detail", "projectTitle", "epistemicKind", "evidence"]).sorted()
+                    if !extraEv.isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)]: unsupported key(s) \(extraEv.joined(separator: ", ")). Allowed: title, detail, projectTitle, epistemicKind, evidence.")
+                    }
+                    if (ev["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)].title: required non-empty string.")
+                    }
+                    if (ev["detail"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        throw Reject("dailyDigest.keyEvents[\(i)].detail: required non-empty string.")
+                    }
+                    if let ek = ev["epistemicKind"], !(ek is String && MemoryEpistemicKind.parse(ek as! String) != nil) {
+                        throw Reject("dailyDigest.keyEvents[\(i)].epistemicKind: must be fact, inference, preference, or opinion.")
+                    }
+                }
+            }
+        }
+        if let rawSectors = args["sectorOverviews"] {
+            guard let overviews = rawSectors as? [Object] else {
+                throw Reject("sectorOverviews: must be an array of {sector, overview, evidence?}.")
+            }
+            for (i, item) in overviews.enumerated() {
+                let extraSec = Set(item.keys).subtracting(["sector", "overview", "evidence"]).sorted()
+                if !extraSec.isEmpty {
+                    throw Reject("sectorOverviews[\(i)]: unsupported key(s) \(extraSec.joined(separator: ", ")). Allowed: sector, overview, evidence.")
+                }
+                guard let sec = item["sector"] as? String, !sec.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw Reject("sectorOverviews[\(i)].sector: required non-empty sub-sector string.")
+                }
+                if DreamV4Guards.isBroadUmbrellaSector(sec) {
+                    throw Reject("sectorOverviews[\(i)].sector: '\(sec)' is too broad; use a fine-grained sub-sector.")
+                }
+                guard let ov = item["overview"] as? String, !ov.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw Reject("sectorOverviews[\(i)].overview: required non-empty string (<= \(DreamV4Guards.maxSectorOverviewChars) chars).")
+                }
+                if ov.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxSectorOverviewChars {
+                    throw Reject("sectorOverviews[\(i)].overview: exceeds \(DreamV4Guards.maxSectorOverviewChars) chars (got \(ov.trimmingCharacters(in: .whitespacesAndNewlines).count)).")
+                }
+            }
+        }
+        if let links = args["relations"] {
+            guard let pairs = links as? [[String]], pairs.allSatisfy({ $0.count == 2 }) else {
+                throw Reject("relations: must be an array of 2-element string pairs [[titleA, titleB], ...].")
+            }
+        }
+    }
+
     static func submit(_ parameters: Object, to folder: URL, contract: Contract, corpus: [DreamRow]) throws -> Object
     {
         guard let args = parameters["arguments"] as? Object else { throw Problem.invalid_receipt }
         if contract.kind == .organize {
             try JarvisMCP.explainInvalidFields(args, stage:contract.stage, corpus:corpus)
         }
+        try explainValidation(args, kind: contract.kind, corpus: corpus)
         try validate(args, kind: contract.kind, corpus: corpus)
         let encoded = try JSONSerialization.data(
             withJSONObject: args, options: [.sortedKeys, .withoutEscapingSlashes])
@@ -320,7 +528,10 @@ struct DreamCompletion {
         _ prompt: String, corpus: [DreamRow], bindings: [String] = [], through: Date? = nil,
         deepReview: Bool = false, stage: DreamStage? = nil, discovery: FirstDreamRound? = nil,
         deltaMode: Bool? = nil, softDeadlineSeconds: Int? = nil, deltaRefs: [String]? = nil,
-        verifiedCardVersions: [String: String]? = nil, deltaIndex: DreamDeltaIndex? = nil, allowed: () -> Bool,
+        verifiedCardVersions: [String: String]? = nil, deltaIndex: DreamDeltaIndex? = nil,
+        priorCoverage: [String: [[Int]]]? = nil, repairQueue: [String]? = nil,
+        existingSectors: [String]? = nil, customCategories: [ProjectCategory]? = nil,
+        allowed: () -> Bool,
         validate: (String, DreamTrace) throws -> T
     ) async throws -> T {
         let fd = try lockTicket()
@@ -333,6 +544,12 @@ struct DreamCompletion {
             context += try DreamHarness.data(deltaMode)
             context += try DreamHarness.data(deltaRefs)
             context += try DreamHarness.data(verifiedCardVersions)
+        }
+        if priorCoverage != nil || repairQueue != nil || existingSectors != nil || customCategories != nil {
+            context += try DreamHarness.data(priorCoverage)
+            context += try DreamHarness.data(repairQueue)
+            context += try DreamHarness.data(existingSectors)
+            context += try DreamHarness.data(customCategories)
         }
         if let digest = deltaIndex?.digest { context += try DreamHarness.data(digest) }
         let fingerprint = Self.digest(context)
@@ -389,6 +606,10 @@ struct DreamCompletion {
             contract.softDeadlineSeconds = softDeadlineSeconds
             contract.deltaRefs = deltaRefs
             contract.verifiedCardVersions = verifiedCardVersions
+            contract.priorCoverage = priorCoverage
+            contract.repairQueue = repairQueue
+            contract.existingSectors = existingSectors
+            contract.customCategories = customCategories
             if let writer=discovery?.writer {
                 contract.plan?.written=writer.catalog.map(\.id)
                 contract.plan?.batches=writer.batches.count

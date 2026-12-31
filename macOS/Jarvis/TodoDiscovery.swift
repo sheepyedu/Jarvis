@@ -16,7 +16,7 @@ struct TodoInsight: Codable, Sendable, Equatable {
     let source: String
     let reason: String
 }
-struct TodoResult: Codable, Identifiable {
+struct TodoResult: Codable, Identifiable, Equatable {
     let id: String
     let date: Date
     let text: String
@@ -50,7 +50,7 @@ extension TrackingPolicy {
         if sources.remove(Self.legacyMail) != nil && sources.isEmpty { enabled = false }
     }
 }
-struct TrackingLedger: Codable {
+struct TrackingLedger: Codable, Equatable {
     var policy = TrackingPolicy()
     var checked: Date?
     var processed: [String] = []
@@ -294,7 +294,7 @@ extension JarvisStore {
             // are kept in the UI for editing, but must never become background input.
             let chats: [ChatLog] =
                 policy.sources.contains("jarvis")
-                ? app.desk.chats.map { chat in
+                ? app.desk.chats.filter { $0.materialRefs?.isEmpty != false }.map { chat in
                     var shared = chat
                     shared.entries = zip(chat.entries, chat.entries.dropFirst()).compactMap { current, next in
                         current.user && !next.user ? current : nil
@@ -303,11 +303,12 @@ extension JarvisStore {
                 } : []
             let tasks =
                 policy.sources.contains("tasks")
-                ? memory.records.filter { $0.category == .tasks && !$0.isPrivate } : []
+                ? memory.modelRecords.filter { $0.category == .tasks && !$0.isPrivate } : []
             let finished =
                 policy.sources.contains("done")
                 ? app.desk.todos.compactMap { todo -> TodoFact? in
-                    guard let t = todo.finished, calendar.isDate(t, inSameDayAs: now), t <= now else { return nil }
+                    guard todo.proofs?.contains(where: { $0.appID == MaterialDream.source }) != true,
+                          let t = todo.finished, calendar.isDate(t, inSameDayAs: now), t <= now else { return nil }
                     return TodoDiscovery.completion(todo)
                 }.sorted { $0.date > $1.date } : []
             lastAttempt = now
@@ -358,7 +359,7 @@ extension JarvisStore {
                         guard chats.allSatisfy({ ids.contains($0.id) }) else { return false }
                     }
                     if needed.contains("tasks") {
-                        let shared = memory.records.filter { $0.category == .tasks && !$0.isPrivate }
+                        let shared = memory.modelRecords.filter { $0.category == .tasks && !$0.isPrivate }
                         guard tasks == shared else { return false }
                     }
                     let enabled = Set(ConnectorHub.shared.items.filter { $0.enabled && !$0.issue }.map(\.id))
@@ -366,7 +367,10 @@ extension JarvisStore {
                 }
                 guard allowed() else { return }
                 do {
-                    let open = Array(app.desk.todos.filter { $0.privateTaskID == nil && $0.finished == nil && $0.proposedCompletion == nil }.prefix(160))
+                    let open = Array(app.desk.todos.filter {
+                        $0.privateTaskID == nil && $0.finished == nil && $0.proposedCompletion == nil
+                            && $0.proofs?.contains(where: { $0.appID == MaterialDream.source }) != true
+                    }.prefix(160))
                     let prompt = try TodoDiscovery.prompt(all, now: now, english: app.english, open:open)
                     let reply = try await answer(prompt)
                     guard allowed() else { return }

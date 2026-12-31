@@ -57,7 +57,7 @@ def build(directory):
     shutil.copytree(ROOT / "Jarvis", swift)
     ui = (swift / "JarvisApp.swift").read_text()
     root = directory / "Root.swift"
-    root.write_text(ui[:ui.index("@main struct JarvisDesktop")] + ui[ui.index("private struct DesktopUI"):])
+    root.write_text(ui[:ui.index("@main struct JarvisDesktop")] + ui[ui.index("struct DeskWindowBounds"):])
     exe = directory / "server"
     subprocess.run(
         [

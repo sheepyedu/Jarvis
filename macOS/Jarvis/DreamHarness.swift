@@ -69,12 +69,21 @@ enum DreamHarness {
     static func json<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try data(value), as: UTF8.self)
     }
-    private static func folder(_ id: UUID) -> URL {
+    // Foundation can ignore an explicitly isolated TMPDIR on macOS. Use
+    // the same absolute base in the desktop and its stdio child.
+    static var scratch: URL {
+        if let path = ProcessInfo.processInfo.environment["TMPDIR"], path.hasPrefix("/") {
+            return URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+        }
+        return FileManager.default.temporaryDirectory
+    }
+
+    static func folder(_ id: UUID) -> URL {
         #if JARVIS_SANDBOX
         SandboxRuntime.scratchDirectory.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
         #else
-        FileManager.default.temporaryDirectory.appendingPathComponent(
+        scratch.appendingPathComponent(
             "Jarvis-Dream-" + id.uuidString, isDirectory: true)
         #endif
     }
@@ -126,7 +135,9 @@ enum DreamHarness {
         var state = try copy.call("dream_changes", args: [:], contract: contract, corpus: [])
         var compact = audit
         compact.steps = nil
-        let read = Set(compact.readEvents)
+        var read = Set(compact.readEvents)
+        if let batch = compact.batchExposedRefs { read.formUnion(batch) }
+        if let ranges = compact.exposedRanges { read.formUnion(ranges.keys) }
         state["audit"] = try JSONSerialization.jsonObject(with: data(compact))
         state["exposed"] = exposed.filter { read.contains($0.value) }
         state["key"] = contract.key
@@ -144,7 +155,10 @@ enum DreamHarness {
               let ids = state["exposed"] as? [String: String], let pending = state["pending"] as? [Object]
         else { throw DreamCompletion.Problem.invalid_receipt }
         let log = try JSONDecoder().decode(DreamAudit.self, from: JSONSerialization.data(withJSONObject: audit))
-        let snapshot = corpus + references(ids, read: Set(log.readEvents))
+        var authorized = Set(log.readEvents)
+        if let batch = log.batchExposedRefs { authorized.formUnion(batch) }
+        if let ranges = log.exposedRanges { authorized.formUnion(ranges.keys) }
+        let snapshot = corpus + references(ids, read: authorized)
         for item in pending {
             guard let name = item["tool"] as? String, JarvisMCP.writes.contains(name),
                   let args = item["arguments"] as? Object else { throw DreamCompletion.Problem.invalid_receipt }
@@ -230,7 +244,10 @@ enum DreamHarness {
         let required=Set(plan?.review==true ? plan!.written:[])
         var inspector = DreamInspector(stage: contract?.stage, corpus: corpus, reviewIDs: required,
             deltaMode: delta, deltaRefs: Set(contract?.deltaRefs ?? []),
-            verifiedCardVersions: contract?.verifiedCardVersions ?? [:])
+            verifiedCardVersions: contract?.verifiedCardVersions ?? [:],
+            priorCoverage: contract?.priorCoverage ?? [:],
+            existingSectors: contract?.existingSectors ?? [])
+        var waveCovered: [String: [[Int]]] = contract?.priorCoverage ?? [:]
         let stagedURL = path.appendingPathComponent(stagedName)
         if delta, let contract {
             exposed = [:]
@@ -238,6 +255,11 @@ enum DreamHarness {
                 do {
                     try restoreActions(stagedURL, contract: contract, corpus: corpus,
                                        changes: &changes, inspector: &inspector, exposed: &exposed)
+                    if let restoredRanges = inspector.receipt.exposedRanges {
+                        for (ref, spans) in restoredRanges {
+                            waveCovered[ref] = DreamHistory.mergeIntervals((waveCovered[ref] ?? []) + spans)
+                        }
+                    }
                 } catch { exit(65) }
             }
         } else if let prior=contract?.prior {inspector.restore(prior)}
@@ -284,7 +306,10 @@ enum DreamHarness {
                             }
                             var snapshot=corpus
                             if indexed || delta {
-                                var read = Set(inspector.receipt.readEvents)
+                                let rec = inspector.receipt
+                                var read = Set(rec.readEvents)
+                                if let batch = rec.batchExposedRefs { read.formUnion(batch) }
+                                if let ranges = rec.exposedRanges { read.formUnion(ranges.keys) }
                                 if indexed { read.formUnion(contract.inherited?.values.map { $0 } ?? []) }
                                 snapshot += references(exposed, read: read)
                             }
@@ -401,19 +426,51 @@ enum DreamHarness {
                                 try inspector.validate(submission["arguments"] as? Object ?? [:],corpus:corpus)
                                 try data(inspector.receipt).write(to:path.appendingPathComponent("audit.json"),options:.atomic)
                             }
-                            var fetched = Set(inspector.receipt.readEvents)
+                            let rec = inspector.receipt
+                            var fetched = Set(rec.readEvents)
+                            if let batch = rec.batchExposedRefs { fetched.formUnion(batch) }
+                            if let ranges = rec.exposedRanges { fetched.formUnion(ranges.keys) }
                             if !delta { fetched.formUnion(contract.inherited?.values.map { $0 } ?? []) }
                             value = try DreamCompletion.submit(submission, to: path, contract: contract,
                                 corpus: corpus + references(exposed, read: fetched))
                         } else {
                             let args = (p["arguments"] as? Object ?? [:]).filter { !($0.value is NSNull) }
+                            var effectiveArgs = args
                             let method = name=="evidence_get" && indexed && (args["radius"] != nil || args["scope"] != nil) ? "timeline_context":name
                             if delta && DreamDeltaReader.toolNames.contains(method) {
                                 let file = path.resolvingSymlinksInPath().appendingPathComponent(DreamDeltaIndex.filename)
-                                value = try DreamDeltaReader.query(file: file, method: method, args: args)
-                                if method != "timeline_overview" {
+                                if method == "evidence_get",
+                                   effectiveArgs["text_offset"] == nil,
+                                   effectiveArgs["start_line"] == nil,
+                                   effectiveArgs["ids"] == nil,
+                                   let targetID = effectiveArgs["id"] as? String,
+                                   let meta = DreamDeltaReader.lookupMeta(file: file, id: targetID),
+                                   let prior = waveCovered[meta.ref], !prior.isEmpty,
+                                   let gap = DreamHistory.firstUncoveredOffset(spans: prior, totalLength: meta.totalChars),
+                                   gap > 0 {
+                                    effectiveArgs["text_offset"] = gap
+                                }
+                                if method == "linked_sources", let memIDs = effectiveArgs["memory_ids"] as? [String], !memIDs.isEmpty {
+                                    let memMap = Dictionary(uniqueKeysWithValues: corpus.filter { $0.collection != "event" }.map { ($0.id, $0) })
+                                    let resolvedTexts = memIDs.compactMap { mid -> String? in
+                                        guard let row = memMap[mid] else { return nil }
+                                        return String((row.label + "\n" + row.body).prefix(1800))
+                                    }
+                                    let existingQueries = effectiveArgs["queries"] as? [String] ?? []
+                                    let mergedQueries = existingQueries + resolvedTexts
+                                    if !mergedQueries.isEmpty {
+                                        effectiveArgs["queries"] = Array(mergedQueries.prefix(32))
+                                    }
+                                }
+                                value = try DreamDeltaReader.query(file: file, method: method, args: effectiveArgs)
+                                if !["timeline_overview", "anomaly_scan", "linked_sources", "source_catalog"].contains(method) {
                                     for row in value["items"] as? [Object] ?? [] {
-                                        if let id = row["id"] as? String, let ref = row["ref"] as? String { exposed[id] = ref }
+                                        if let id = row["id"] as? String, let ref = row["ref"] as? String {
+                                            exposed[id] = ref
+                                            if let cs = row["covered_start"] as? Int, let ce = row["covered_end"] as? Int, ce > cs {
+                                                waveCovered[ref] = DreamHistory.mergeIntervals((waveCovered[ref] ?? []) + [[cs, ce]])
+                                            }
+                                        }
                                     }
                                 }
                             } else if indexed && ["timeline_search","timeline_context","timeline_overview","evidence_get"].contains(method) {
@@ -435,7 +492,7 @@ enum DreamHarness {
                             } else {
                                 value = try search(corpus, p)
                             }
-                            inspector.observe(p["name"] as? String ?? "",args:p["arguments"] as? Object ?? [:],result:value)
+                            inspector.observe(p["name"] as? String ?? "", args: effectiveArgs, result: value)
                             if (indexed || delta) && name=="timeline_search",let last=inspector.lastStep {
                                 if last.returned==0 {
                                     value["hint"]="No matches. Try fewer filters or queries with synonyms. Use timeline_overview for valid sources and topics."
@@ -500,9 +557,12 @@ enum DreamHarness {
             detail.removeFirst(op.count + 1)
         }
         let valid = ["title","body","appendBody","category","evidence","state","fields","isPrivate","due",
-                     "importance","taskDomain","memoryDomain","peopleGroup", "projectType","summary","decisions","items",
+                     "importance","taskDomain","memoryDomain","peopleGroup","projectType","projectCategoryID",
+                     "sector","investmentStage","epistemicKind","derivedFrom","evidenceQuotes","projectProfile",
+                     "dailyDigest","sectorOverviews","weeklyDigest","summary","decisions","items",
                      "moments","edits","patches","id","ids","read","frozen","done","text","completionReason",
-                     "offset","limit","text_offset","links","evidence_missing","evidence_unknown","evidence_unread"]
+                     "offset","limit","text_offset","start_line","max_chars","links","evidence_missing",
+                     "evidence_unknown","evidence_unread"]
         if let field = valid.first(where: { detail.hasPrefix($0+":") || detail.hasPrefix($0+"[") }) { return field }
         if detail.hasPrefix("Review can only") { return "protected_change" }
         if detail.hasPrefix("This record is frozen") { return "frozen_record" }
@@ -515,7 +575,13 @@ enum DreamHarness {
     static func tip(_ tool:String,args:Object,live:Bool)->String {
         switch tool {
         case "evidence_get":
-            return "Use id for one event, or ids for multiple events, following next_offset with the same ids. For a continuation use id and text_offset only. For neighbors use id and radius (1–12)."
+            return "Use id for one event, or ids for multiple events, following next_offset with the same ids. For a continuation use id and text_offset or 1-based start_line. For neighbors use id and radius (1–12)."
+        case "anomaly_scan":
+            return "Pass optional id or ids (or omit to scan top >12K docs), scope=delta|all, max_windows (1-8), limit (1-12)."
+        case "linked_sources":
+            return "Pass queries (text phrases) and/or memory_ids, optional exclude_ids, limit (1-8)."
+        case "source_catalog":
+            return "Pass optional bucket (all|compact|structured|large|dup_reps), source, offset (>=0), limit (1-48). Then inspect relevant IDs with evidence_get."
         case "timeline_search","timeline_overview":
             if args["sample"] as? Bool==true {return "Sample spans the selection. Omit offset and text_offset, or turn off sample for pagination."}
             return "Use a positive limit, offset ≥ 0 and YYYY-MM-DD dates. Use a group ID such as g1 for topic. Use timeline_search for multiple queries."
@@ -672,8 +738,10 @@ enum DreamHarness {
         let id = UUID()
         let fm = FileManager.default
         let dir = folder(id)
+        try Task.checkCancellation()
+        let marker = try MaterialScratch.remember(id, kind: .harness, home: deltaIndex?.materialHome)
         try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: dir) }
+        defer { MaterialScratch.remove(dir, marker: marker) }
         var progress: DeltaProgress?
         defer {
             if let progress, let carryFile, let snapshot = progress.read() {
@@ -745,6 +813,7 @@ enum DreamHarness {
             if let activity=discovery?.activity {await activity.begin(dir.appendingPathComponent("audit.json"),attempt:contract?.attempt ?? 1,prior:carry?.audit)}
             // Delta deadlines are advisory. Explicit cancellation still stops the child.
             let timeout: Double? = delta ? nil : (discovery == nil ? 780 : 2400)
+            try Task.checkCancellation()
             payload = try await withTaskCancellationHandler(operation:{try await WorkBridge.invoke("codex", args, at: dir, input: prompt + "\n",
                 timeout:timeout,assistantProvider:true,compactToolLog:delta || discovery != nil)},onCancel:{watcher?.cancel()})
         } catch WorkIssue.contentRestricted { throw WorkIssue.contentRestricted } catch WorkIssue.authorization {
@@ -776,7 +845,7 @@ enum DreamHarness {
         for line in payload.split(separator: 10) {
             guard let event = WorkBridge.dict(Data(line)) else { continue }
             if event["type"] as? String == "item.completed", let item = event["item"] as? Object,
-                let tool = item["tool"] as? String, names.contains(tool) || JarvisMCP.writes.contains(tool) || tool=="dream_changes" || FirstDreamReader.names.contains(tool) || FirstDreamStaging.names.contains(tool) || FirstDreamReviewPlan.names.contains(tool) || tool == DreamCompletion.name,
+                let tool = item["tool"] as? String, names.contains(tool) || DreamDeltaReader.toolNames.contains(tool) || JarvisMCP.writes.contains(tool) || tool=="dream_changes" || FirstDreamReader.names.contains(tool) || FirstDreamStaging.names.contains(tool) || FirstDreamReviewPlan.names.contains(tool) || tool == DreamCompletion.name,
                 item["status"] as? String != "failed"
             {
                 trace.tools.append(tool)

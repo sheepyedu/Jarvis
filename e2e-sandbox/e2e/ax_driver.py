@@ -159,9 +159,16 @@ def _ax_windows(pid):
         windows = attribute(app, b"AXWindows")
         if not windows:
             return None
+        elements = [cf.CFArrayGetValueAtIndex(windows, i) for i in range(cf.CFArrayGetCount(windows))]
+        # Headless windows may be omitted from AXWindows while still being
+        # the launched process's AXMainWindow. Read the same native AX title.
+        if not elements:
+            main = attribute(app, b"AXMainWindow")
+            if main:
+                elements.append(main)
         titles = []
-        for i in range(cf.CFArrayGetCount(windows)):
-            title = attribute(cf.CFArrayGetValueAtIndex(windows, i), b"AXTitle")
+        for element in elements:
+            title = attribute(element, b"AXTitle")
             buf = ctypes.create_string_buffer(2048)
             if title and cf.CFStringGetCString(title, buf, len(buf), utf8):
                 titles.append(buf.value.decode(errors="replace"))

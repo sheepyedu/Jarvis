@@ -16,7 +16,7 @@ import Foundation
             app.send(records: [])
             precondition(app.draft == original && app.pending == nil && app.chatInput.error != nil)
         }
-        precondition(app.desk.dispatchReceipts?.isEmpty != false)
+        precondition(app.desk.agentRuns?.isEmpty != false && app.agentHub.launches.isEmpty)
         print("PASS retired commands do not dispatch or forward text")
     }
 }

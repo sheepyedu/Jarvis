@@ -163,6 +163,15 @@ struct BriefingRequest: Identifiable {
         } catch { issues[key] = .write }
     }
 
+    func invalidateForRevocation(home: URL) {
+        for key in Set(pages.keys).union(running.keys)
+        where key.url.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == home.standardizedFileURL.path {
+            cancel(key)
+            pages[key] = nil
+            issues[key] = nil
+        }
+    }
+
     func cancel(_ key: BriefingKey) {
         running[key] = nil
         jobs.removeValue(forKey: key)?.cancel()

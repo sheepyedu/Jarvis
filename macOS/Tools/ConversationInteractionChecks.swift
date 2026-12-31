@@ -21,7 +21,6 @@ import SwiftUI
         app.english = false
         app.homeAccess = .full
         app.chatInput.toolsEnabled = true
-        WorkHistory.shared.load(desktop)
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         let editor = WorkTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 54))
         editor.hint = "Message"

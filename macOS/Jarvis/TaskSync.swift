@@ -237,6 +237,8 @@ enum TaskSync {
         row.taskDomain = todo.taskDomain
         row.deadline = todo.due
         row.dreamManaged = todo.dreamManaged
+        let refs = (todo.proofs ?? []).filter { $0.appID == MaterialDream.source }.map(\.id)
+        if !refs.isEmpty { row.exposedSources = refs }
         return row
     }
     // Private tasks are projected only for the local UI. No copy in the shareable desk.
@@ -405,6 +407,12 @@ enum TaskSync {
             }
             var row = rows[ri]
             if row.isFrozen || row.isPrivate {
+                // Keep a native reminder paired but dormant. Otherwise reconciliation
+                // immediately creates another active card for the archived task.
+                if row.isFrozen && !row.isPrivate && pair.fromTodo && todoIndex[pair.todo] != nil {
+                    pairs.append(pair)
+                    usedTodos.insert(pair.todo)
+                }
                 if !pair.fromTodo { removedTodos.insert(pair.todo) }
                 usedRows.insert(row.id)
                 continue
@@ -499,7 +507,7 @@ enum TaskSync {
         let counts = Dictionary(grouping: desk.todos.filter { !usedTodos.contains($0.id) }, by: {actionKey($0.text)})
         for i in desk.todos.indices where !usedTodos.contains(desk.todos[i].id) {
             var todo = desk.todos[i]
-            guard !todo.text.isEmpty else { continue }
+            guard !todo.text.isEmpty, todo.suppressMemoryMirror != true else { continue }
             let match = candidates[actionKey(todo.text)] ?? []
             if match.count == 1, counts[actionKey(todo.text)]?.count == 1, let j = match.first,
                 !usedRows.contains(rows[j].id), (rows[j].state >= 4) == (todo.finished != nil),

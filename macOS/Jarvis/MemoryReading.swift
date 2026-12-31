@@ -5,10 +5,10 @@ struct KnowledgeShelf: View {
     let rows: [MemoryRecord]
     let index: TopicIndex
     let actions: TopicActions
-    private let accent = MemoryCategory.knowledge.illustrationTint
+    private let accent = MemoryPalette.knowledge
 
     var body: some View {
-        LazyVStack(spacing: 13) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
             ForEach(rows) { row in
                 note(row, links: index[row])
             }
@@ -23,15 +23,16 @@ struct KnowledgeShelf: View {
                 TopicRankBadge(rank: row.topicRank)
                 TopicFlags(row: row)
                 Spacer()
-                Text(row.formattedDate(app.english)).font(.caption).foregroundStyle(.secondary)
+                Text(row.formattedDate(app.english)).font(.system(size: 12).monospacedDigit()).foregroundStyle(MemoryPalette.muted)
             }
             Button {
                 actions.open(row)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(row.title).font(.system(size: 17, weight: .semibold)).lineLimit(2)
+                    Text(row.title).font(.system(size: 16, weight: .semibold)).lineLimit(2).help(row.title)
                     if !row.body.isEmpty {
-                        Text(row.readingBody).lineLimit(4).lineSpacing(4)
+                        Text(row.readingBody).font(.system(size: 13.5)).foregroundStyle(MemoryPalette.muted)
+                            .lineLimit(4).lineSpacing(4)
                     } else if let scope = row.topicField(0) {
                         Text(scope).lineLimit(2)
                     }
@@ -52,6 +53,7 @@ struct KnowledgeShelf: View {
                 .multilineTextAlignment(.leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
             if !row.source.isEmpty || !links.isEmpty {
+                Spacer(minLength: 2)
                 Divider()
                 HStack {
                     if !row.source.isEmpty {
@@ -76,7 +78,7 @@ struct KnowledgeShelf: View {
                     }
                 }.font(.callout).foregroundStyle(.secondary)
             }
-        }.padding(17).modifier(TopicSurface(color: accent))
+        }.padding(16).frame(maxHeight: .infinity, alignment: .top).modifier(TopicSurface(color: accent))
     }
 }
 

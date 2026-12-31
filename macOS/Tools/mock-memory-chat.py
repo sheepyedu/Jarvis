@@ -19,7 +19,13 @@ assert args[0] == "exec" and "--ignore-user-config" in args and args[-1] == "-"
 assert "--ephemeral" in args and args[args.index("--sandbox") + 1] == "read-only"
 assert "features.shell_tool=false" in args and 'web_search="disabled"' in args
 assert args[args.index("--model") + 1] == "gpt-6.3-astra" and 'model_reasoning_effort="high"' in args
-assert "HOME_SENTINEL" not in prompt and "work_send" not in prompt and "database_search" not in prompt
+assert (
+    "HOME_SENTINEL" not in prompt
+    and "work_send" not in prompt
+    and "agent_spawn" not in prompt
+    and "agent_status" not in prompt
+    and "database_search" not in prompt
+)
 
 
 def setting(name):
@@ -38,7 +44,12 @@ def result(text):
 server = setting("args")
 root = Path(next(x.split("=", 1)[1] for x in server if x.startswith("--memory-root=")))
 assert "MemoryChatTest-" in root.name and "--memory-only" in server
-assert "--work-callback" not in server and "--sources=" in server
+assert (
+    "--agent-callback" not in server
+    and "--agent-final" not in server
+    and "--agent-memory-channel" not in server
+    and "--sources=" in server
+)
 full = "--include-private" in server
 reads = {"memory_get", "memory_catalog", "memory_search", "memory_related"}
 writes = {"memory_create", "memory_update", "memory_delete", "memory_merge"}
@@ -77,7 +88,16 @@ def call(name, failure=False, **params):
 try:
     tools = {tool["name"] for tool in rpc("tools/list")["tools"]}
     assert tools == (reads | writes if full else reads)
-    for forbidden in ["database_search", "work_send", "desktop_search", "dream_first", "file_search", "todo_create"]:
+    for forbidden in [
+        "database_search",
+        "work_send",
+        "agent_spawn",
+        "agent_status",
+        "desktop_search",
+        "dream_first",
+        "file_search",
+        "todo_create",
+    ]:
         assert call(forbidden, failure=True).get("error")
     cat = call("memory_catalog")
     assert "desktop" not in cat and "database_sources" not in cat

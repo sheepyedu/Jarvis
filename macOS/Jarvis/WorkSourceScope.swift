@@ -12,7 +12,7 @@ struct WorkSourceScope: Equatable, Sendable {
 
     // Ignore only recognized rolling cache windows in Dreaming. A changed account,
     // include/exclude set, custom date range or provider setting still revokes a run.
-    // Work grants keep their original exact snapshot semantics.
+    // Background agent memory grants keep their original exact snapshot semantics.
     static func dreamOptions(_ config:[String:Any], source:String) -> [String:Any] {
         var visible=config
         if ["tencent-meeting","zoom"].contains(source) {
@@ -51,7 +51,7 @@ struct WorkSourceScope: Equatable, Sendable {
         var result = [String: Self]()
         for slot in selected.compactMap(ConnectorAccount.init) where slot.readable(root) {
             guard let base = snapshot([slot.provider], root: slot.directory(root), dreaming: dreaming)[slot.provider] else { continue }
-            result[slot.id] = Self(signature: WorkLaunch.digest([slot.id, base.signature]), account: base.account,
+            result[slot.id] = Self(signature: StableDigest.hash([slot.id, base.signature]), account: base.account,
                                    count: base.count, all: base.all, exclusions: base.exclusions, kinds: base.kinds)
         }
         for source in authorized {
@@ -90,8 +90,8 @@ struct WorkSourceScope: Equatable, Sendable {
             let dynamic =
                 config["all"] as? Bool == true || config["scope"] as? String == "all"
                 || (chosen as? [String]) == ["*"]
-            let fingerprint = WorkLaunch.digest([source, account, stable.base64EncodedString()])
-            let publicID = account.isEmpty ? "" : String(WorkLaunch.digest([source, account]).prefix(6))
+            let fingerprint = StableDigest.hash([source, account, stable.base64EncodedString()])
+            let publicID = account.isEmpty ? "" : String(StableDigest.hash([source, account]).prefix(6))
             result[source] = Self(
                 signature: fingerprint, account: publicID, count: chosen?.count, all: dynamic,
                 exclusions: (config["exclude"] as? [Any])?.count ?? 0, kinds: kinds)

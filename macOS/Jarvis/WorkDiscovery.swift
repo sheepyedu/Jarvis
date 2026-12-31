@@ -84,7 +84,7 @@ enum WorkLoginScope {
     }
     func adopt(_ account: WorkAccount, _ agent: WorkAgent, defaults: UserDefaults = .standard) {
         accounts[agent] = account
-        let key = "jarvis.work.options." + agent.rawValue
+        let key = "jarvis.home.options." + agent.rawValue
         if defaults.object(forKey: key) == nil, let choice = account.preferred {
             defaults.set(try? JSONEncoder().encode(choice), forKey: key)
         }

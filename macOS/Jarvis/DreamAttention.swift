@@ -121,6 +121,7 @@ extension DreamHistory {
     var minutes:Int {min(1440,max(1,intervalMinutes ?? 120))}
     var period: TimeInterval {Double(minutes)*60}
     func intervalLabel(_ english: Bool)->String {
+        if manualOnly == true { return english ? "Manual only" : "仅手动整理" }
         if minutes%60==0 {
             let n=minutes/60
             return english ? (n==1 ? "Every hour":"Every \(n) hours") : "每 \(n) 小时"
@@ -141,7 +142,7 @@ extension DreamHistory {
         return cutoff(at: instant, calendar: calendar).addingTimeInterval(period)
     }
     var nextTrigger: Date? {
-        guard let cursor else { return nil }
+        guard manualOnly != true, let cursor else { return nil }
         if let anchor = manualAnchor, cursor < anchor { return anchor.addingTimeInterval(period) }
         return following(cursor)
     }

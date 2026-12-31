@@ -7,8 +7,6 @@ import SwiftUI
         SandboxRuntime.requireIsolatedHome()
         #endif
         // A child spawned by Codex must not open a second window or start any sync work.
-        JarvisRuntimeCLI.runIfRequested()
-        WorkPeerMCP.runIfRequested()
         ConnectorRuntime.runIfRequested()
         AppUpdater.runIfRequested()
         DreamHarness.runIfRequested()
@@ -220,13 +218,19 @@ struct DeskSurface: View {
                             .frame(width: app.collapsed ? 0 : currentWidth, alignment: .trailing)
                             .opacity(app.collapsed ? 0 : 1)
                     VStack(spacing: 0) {
-                        TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        // Memory owns its title and search. Keep title-bar controls for a
+                        // collapsed sidebar and for a pinned topic's back navigation.
+                        if app.section == .memory && !app.firstRunning && app.focusedTopic == nil && !app.collapsed {
+                            Color.clear.frame(height: 18)
+                        } else {
+                            TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        }
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
                             // A recent visual board may stay warm only while the user
-                            // reads a chat. Never keep it through onboarding, Work,
-                            // or switching to another section. Shortcuts keep their own layout.
+                            // reads a chat. Never keep it through onboarding or switching
+                            // to another section. Shortcuts keep their own layout.
                             let retainBoard = hasBoard && app.section == .jarvis && !app.firstRunning
                                 && app.mode == .chat && app.chatID != nil
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
@@ -407,7 +411,7 @@ struct TopBar: View {
                 } else if app.section == .jarvis, let folderID = app.draftFolderID,
                           let folder = app.desk.chatFolders?.first(where: { $0.id == folderID }) {
                     Label(folder.name, systemImage: "folder").font(.headline).lineLimit(1)
-                } else if app.section != .jarvis {
+                } else if app.section != .jarvis && app.section != .memory {
                     Text(app.section.title(app.english)).font(.system(size: 18, weight: .semibold))
                 }
                 Spacer()

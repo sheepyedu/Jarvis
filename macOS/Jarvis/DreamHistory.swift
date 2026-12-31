@@ -115,6 +115,8 @@ struct DreamHistory: Codable {
     var seen = [String: DreamStamp]()
     var cursor: Date?
     var manualAnchor: Date?
+    var manualOnly: Bool?
+    var lastLocalOrganize: Date?
     var intervalMinutes: Int?
     var softDeadlineMinutes: Int?
     var verifiedCards: [String: String]?
@@ -185,6 +187,195 @@ struct DreamHistory: Codable {
     var retry: DreamRetry?
     var pendingCount: Int?
     var indexedCount: Int?
+    /// Multi-wave covered character spans per source ref: ref -> [[start, end], ...].
+    var coveredSpans: [String: [[Int]]]? = nil
+    /// Surviving co-exposed source refs queued for collateral repair after source revocation (V4.0 repair_queue).
+    var repairQueue: [String]? = nil
+    // Only opaque version-bound references survive revocation. A provider
+    // refusal (heldRefs) is neither a tombstone nor permission to retry.
+    var revokedRefs: Set<String>? = nil
+    var materialLengths: [String: Int]? = nil
+
+    static func bare(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.wholeMatch(of: #/(?:[a-z0-9-]+#)?[0-9a-f]{24}/#) != nil else { return nil }
+        return String(value.suffix(24))
+    }
+
+    var blockedRefs: Set<String> {
+        (heldRefs ?? []).union(suspendedRefs ?? []).union(revokedRefs ?? []).union(repairQueue ?? [])
+    }
+
+    /// Imported content stays outside generic model inputs, even after
+    /// study. A deliberate lookup uses blocksRead plus the bound revision.
+    var materialSources: Set<String> {
+        var refs = Set(materialLengths?.keys.map { $0 } ?? [])
+        for (ref, stamp) in seen where stamp.source == MaterialDream.source { refs.insert(ref) }
+        return refs
+    }
+
+    var automaticExclusions: Set<String> { blockedRefs.union(materialSources) }
+
+    func blocksRead(_ ref: String) -> Bool {
+        revokedRefs?.contains(ref) == true || heldRefs?.contains(ref) == true ||
+            isSuspended(ref) || repairQueue?.contains(ref) == true
+    }
+    /// Temporarily suspended source refs (reversible hide, V4.0 suspend_source).
+    var suspendedRefs: Set<String>? = nil
+    /// Daily digests ("今日综述") keyed by local "yyyy-MM-dd".
+    var dailyDigests: [String: DailyMemoryDigest]? = nil
+    /// Weekly digests ("周报历史") keyed by Monday "yyyy-MM-dd".
+    var weeklyDigests: [String: WeeklyMemoryDigest]? = nil
+    /// Fine-grained industry sub-sector syntheses ("行业综述") keyed by sector name.
+    var sectorOverviews: [String: IndustrySector]? = nil
+    /// Monotonic mutation counter for Dreaming V4.0 runtime guard checks.
+    var mutationVersion: Int? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case firstBatches, entries, messages, seen, cursor, manualAnchor, manualOnly, lastLocalOrganize
+        case intervalMinutes, softDeadlineMinutes, verifiedCards, reviewCoverage
+        case backgroundQueue, backgroundRuns, lastScanStartPending, lastScanEndPending
+        case deltaModeEnabled, attentionCursor, attention, initialStart
+        case recordingRevision, lastScan, scanCounts, scanMissing, dailyRevisions
+        case nextDaily, pendingDays, pendingRecordings, pendingWeeks, heldRefs
+        case feedback, lastError, retry, pendingCount, indexedCount
+        case coveredSpans, repairQueue, suspendedRefs, dailyDigests, weeklyDigests
+        case sectorOverviews, mutationVersion, revokedRefs, materialLengths
+    }
+
+    static func mergeIntervals(_ spans: [[Int]]) -> [[Int]] {
+        let valid: [(Int, Int)] = spans.compactMap { span in
+            guard span.count == 2 else { return nil }
+            let start = max(0, span[0])
+            let end = span[1]
+            guard end > start else { return nil }
+            return (start, end)
+        }
+        guard !valid.isEmpty else { return [] }
+        let sorted = valid.sorted { lhs, rhs in
+            lhs.0 == rhs.0 ? lhs.1 < rhs.1 : lhs.0 < rhs.0
+        }
+        var merged: [[Int]] = [[sorted[0].0, sorted[0].1]]
+        for (start, end) in sorted.dropFirst() {
+            let lastIndex = merged.count - 1
+            if start <= merged[lastIndex][1] {
+                if end > merged[lastIndex][1] {
+                    merged[lastIndex][1] = end
+                }
+            } else {
+                merged.append([start, end])
+            }
+        }
+        return merged
+    }
+
+    static func firstUncoveredOffset(spans: [[Int]], totalLength: Int) -> Int? {
+        guard totalLength > 0 else { return nil }
+        let merged = mergeIntervals(spans)
+        var cursor = 0
+        for interval in merged {
+            let start = interval[0]
+            let end = interval[1]
+            if start > cursor {
+                return cursor < totalLength ? cursor : nil
+            }
+            if end > cursor {
+                cursor = end
+            }
+            if cursor >= totalLength {
+                return nil
+            }
+        }
+        return cursor < totalLength ? cursor : nil
+    }
+
+    mutating func recordCoverage(ref: String, spans: [[Int]]) {
+        let trimmed = ref.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let merged = Self.mergeIntervals((coveredSpans?[trimmed] ?? []) + spans)
+        guard !merged.isEmpty else { return }
+        if coveredSpans == nil { coveredSpans = [:] }
+        coveredSpans?[trimmed] = merged
+    }
+
+    func coveredIntervals(for ref: String) -> [[Int]] {
+        let trimmed = ref.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return Self.mergeIntervals(coveredSpans?[trimmed] ?? [])
+    }
+
+    @discardableResult
+    mutating func bumpMutationVersion() -> Int {
+        let next = (mutationVersion ?? 0) + 1
+        mutationVersion = next
+        return next
+    }
+
+    mutating func enqueueRepair(_ refs: [String]) {
+        var queue = repairQueue ?? []
+        var existing = Set(queue)
+        var changed = false
+        for raw in refs {
+            let ref = Self.bare(raw) ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !ref.isEmpty, existing.insert(ref).inserted else { continue }
+            queue.append(ref)
+            changed = true
+        }
+        if changed || (repairQueue == nil && !queue.isEmpty) {
+            repairQueue = queue
+        }
+    }
+
+    mutating func clearRepair(_ refs: Set<String>) {
+        let normalized = Set(refs.map { Self.bare($0) ?? $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        guard !normalized.isEmpty, var queue = repairQueue else { return }
+        queue.removeAll { normalized.contains($0) }
+        repairQueue = queue
+    }
+
+    mutating func setSuspended(_ ref: String, suspended: Bool) {
+        let trimmed = ref.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if suspended {
+            if suspendedRefs == nil { suspendedRefs = [] }
+            suspendedRefs?.insert(trimmed)
+        } else {
+            suspendedRefs?.remove(trimmed)
+        }
+    }
+
+    func isSuspended(_ ref: String) -> Bool {
+        let trimmed = ref.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return suspendedRefs?.contains(trimmed) == true
+    }
+
+    mutating func upsertDailyDigest(_ digest: DailyMemoryDigest) {
+        let key = digest.day.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var copy = digest
+        copy.day = key
+        if dailyDigests == nil { dailyDigests = [:] }
+        dailyDigests?[key] = copy
+    }
+
+    mutating func upsertWeeklyDigest(_ digest: WeeklyMemoryDigest) {
+        let key = digest.weekStart.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var copy = digest
+        copy.weekStart = key
+        if weeklyDigests == nil { weeklyDigests = [:] }
+        weeklyDigests?[key] = copy
+    }
+
+    mutating func upsertSectorOverview(_ sector: IndustrySector) {
+        let key = sector.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var copy = sector
+        copy.name = key
+        if sectorOverviews == nil { sectorOverviews = [:] }
+        sectorOverviews?[key] = copy
+    }
     static func file(_ home: URL) -> URL {
         home.deletingLastPathComponent().appendingPathComponent("dreaming/history-v1.json")
     }
@@ -202,6 +393,10 @@ struct DreamHistory: Codable {
     }
     func save(_ home: URL) throws {
         guard !DreamTransaction.hasPending(home: home) else { throw DreamTransaction.Failure.pending }
+        // A suspended task must never overwrite a newer local revocation.
+        let saved = try Self.read(home)
+        guard (saved.mutationVersion ?? 0) <= (mutationVersion ?? 0),
+              (saved.revokedRefs ?? []).isSubset(of: revokedRefs ?? []) else { throw DreamTransaction.Failure.conflict }
         let url = Self.file(home)
         let dir = url.deletingLastPathComponent()
         let fm = FileManager.default
@@ -239,6 +434,56 @@ struct DreamHistory: Codable {
             })
         else { return false }
         return last.finalPage != false
+    }
+}
+
+extension DreamHistory {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        firstBatches = try c.decodeIfPresent([FirstBatchReceipt].self, forKey: .firstBatches)
+        entries = try c.decodeIfPresent([DreamEntry].self, forKey: .entries) ?? []
+        messages = try c.decodeIfPresent([DreamMessage].self, forKey: .messages) ?? []
+        seen = try c.decodeIfPresent([String: DreamStamp].self, forKey: .seen) ?? [:]
+        cursor = try c.decodeIfPresent(Date.self, forKey: .cursor)
+        manualOnly = try c.decodeIfPresent(Bool.self, forKey: .manualOnly)
+        lastLocalOrganize = try c.decodeIfPresent(Date.self, forKey: .lastLocalOrganize)
+        manualAnchor = try c.decodeIfPresent(Date.self, forKey: .manualAnchor)
+        intervalMinutes = try c.decodeIfPresent(Int.self, forKey: .intervalMinutes)
+        softDeadlineMinutes = try c.decodeIfPresent(Int.self, forKey: .softDeadlineMinutes)
+        verifiedCards = try c.decodeIfPresent([String: String].self, forKey: .verifiedCards)
+        reviewCoverage = try c.decodeIfPresent([String: DailyReviewCoverage].self, forKey: .reviewCoverage)
+        backgroundQueue = try c.decodeIfPresent([DreamDeferredItem].self, forKey: .backgroundQueue)
+        backgroundRuns = try c.decodeIfPresent([Date].self, forKey: .backgroundRuns)
+        lastScanStartPending = try c.decodeIfPresent(Int.self, forKey: .lastScanStartPending)
+        lastScanEndPending = try c.decodeIfPresent(Int.self, forKey: .lastScanEndPending)
+        deltaModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .deltaModeEnabled)
+        attentionCursor = try c.decodeIfPresent(UUID.self, forKey: .attentionCursor)
+        attention = try c.decodeIfPresent([DreamAttention].self, forKey: .attention)
+        initialStart = try c.decodeIfPresent(Date.self, forKey: .initialStart)
+        recordingRevision = try c.decodeIfPresent(String.self, forKey: .recordingRevision)
+        lastScan = try c.decodeIfPresent(Date.self, forKey: .lastScan)
+        scanCounts = try c.decodeIfPresent([String: Int].self, forKey: .scanCounts) ?? [:]
+        scanMissing = try c.decodeIfPresent([String].self, forKey: .scanMissing) ?? []
+        dailyRevisions = try c.decodeIfPresent([String: UUID].self, forKey: .dailyRevisions) ?? [:]
+        nextDaily = try c.decodeIfPresent(Date.self, forKey: .nextDaily)
+        pendingDays = try c.decodeIfPresent(Set<Date>.self, forKey: .pendingDays)
+        pendingRecordings = try c.decodeIfPresent([Date: RecordingWork].self, forKey: .pendingRecordings)
+        pendingWeeks = try c.decodeIfPresent(Set<Date>.self, forKey: .pendingWeeks)
+        heldRefs = try c.decodeIfPresent(Set<String>.self, forKey: .heldRefs)
+        feedback = try c.decodeIfPresent([String: String].self, forKey: .feedback) ?? [:]
+        lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
+        retry = try c.decodeIfPresent(DreamRetry.self, forKey: .retry)
+        pendingCount = try c.decodeIfPresent(Int.self, forKey: .pendingCount)
+        indexedCount = try c.decodeIfPresent(Int.self, forKey: .indexedCount)
+        coveredSpans = try c.decodeIfPresent([String: [[Int]]].self, forKey: .coveredSpans)
+        repairQueue = try c.decodeIfPresent([String].self, forKey: .repairQueue)?.map { Self.bare($0) ?? $0 }
+        revokedRefs = try c.decodeIfPresent(Set<String>.self, forKey: .revokedRefs)
+        materialLengths = try c.decodeIfPresent([String: Int].self, forKey: .materialLengths)
+        suspendedRefs = try c.decodeIfPresent(Set<String>.self, forKey: .suspendedRefs)
+        dailyDigests = try c.decodeIfPresent([String: DailyMemoryDigest].self, forKey: .dailyDigests)
+        weeklyDigests = try c.decodeIfPresent([String: WeeklyMemoryDigest].self, forKey: .weeklyDigests)
+        sectorOverviews = try c.decodeIfPresent([String: IndustrySector].self, forKey: .sectorOverviews)
+        mutationVersion = try c.decodeIfPresent(Int.self, forKey: .mutationVersion)
     }
 }
 

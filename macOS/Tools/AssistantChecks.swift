@@ -24,6 +24,7 @@ import Foundation
             try await ChannelChecks.run(root: root)
             try await NotificationChecks.run(root: root)
             try await QuestionChecks.run(root: root)
+            try await agentDispatchFlow(root: root)
             return
         }
         try MultiAccountChecks.run(root: root)
@@ -98,7 +99,6 @@ import Foundation
         try DreamInputChecks.run(root: root)
         try EditChecks.run(root: root)
         try SetupChecks.changes(root)
-        try await WorkScopeChecks.run(root: root)
         try await ConsolidationChecks.run(root: root)
         try TransactionChecks.run(root: root)
         try await NotificationChecks.run(root: root)
@@ -317,6 +317,7 @@ import Foundation
             let prompt = try client.prompt(question: "hello", history: [], attachments: [], english: false)
             precondition(prompt.contains("PAGE_ONE") == (scope == .full))
             precondition(!prompt.contains("work_send"))
+            precondition(prompt.contains("agent_spawn") == (scope == .full))
             precondition(args.joined().contains("--assistant-channel") == (scope == .full))
             precondition(JarvisModel.options.allSatisfy(args.contains))
         }
@@ -346,4 +347,61 @@ import Foundation
         let result = try engine.command("dream_status", args: [:], app: app, memories: library)
         precondition(result["status"] as? String == "failed" && library.records.isEmpty)
     }
+
+    #if JARVIS_ASSISTANT_FIXTURE
+    @MainActor static func agentDispatchFlow(root: URL) async throws {
+        let fm = FileManager.default
+        let area = root.appendingPathComponent("flow-e2e", isDirectory: true)
+        let desk = area.appendingPathComponent("desktop", isDirectory: true)
+        let memDir = area.appendingPathComponent("memory", isDirectory: true)
+        let workspace = area.appendingPathComponent("Workspace", isDirectory: true)
+        for dir in [desk, memDir, workspace] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        let app = JarvisStore(dataFolder: desk)
+        let memory = MemoryStore(folder: memDir)
+        app.assistantLibrary = memory
+        app.homeAccess = .full
+        app.account = WorkAccount(signedIn: true)
+        app.chatInput.folder = workspace
+        app.chatInput.agent = .codex
+
+        func waitIdle(_ label: String) async throws {
+            for _ in 0..<600 {
+                if app.pending == nil && !app.agentHub.busy { return }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            preconditionFailure("timeout: \(label)")
+        }
+
+        // 1. Multi-round JarvisStore.send -> Round 1 (Codex + Claude) -> Round 2 callback (Antigravity) -> Round 3 synthesis.
+        app.draft = "FLOW_TEST"
+        app.send(records: memory.records)
+        guard let chatID = app.chatID else { preconditionFailure("missing chatID") }
+        try await waitIdle("multi-round FLOW_TEST")
+        guard let thread = app.desk.chats.first(where: { $0.id == chatID }) else { preconditionFailure("missing chat") }
+        let replies = thread.entries.filter { !$0.user }
+        precondition(replies.map(\.text) == ["FIRST_DISPATCH", "SECOND_DISPATCH", "CHAIN_DONE"], "unexpected replies: \(replies.map(\.text))")
+        let attached = replies.flatMap { $0.agentReceipts ?? [] }
+        let runs = app.agentHub.runs(for: chatID)
+        precondition(runs.count == 3 && runs.allSatisfy { $0.status == .succeeded })
+        precondition(attached.count == 3 && Set(attached) == Set(runs.map(\.id)), "each ticket ID attaches once without duplicates")
+        precondition(app.activeDisplayAgentRuns(for: chatID).isEmpty && !app.isWaitingForAgentSynthesis(chat: chatID))
+        precondition(Set((app.desk.agentRuns ?? []).filter { $0.chat == chatID }.map(\.id)) == Set(runs.map(\.id)))
+
+        // 2. Authorization failure triggers denyContinuation and still attaches the failed receipt to the refusal Entry.
+        app.openChat()
+        app.draft = "FLOW_TEST_AUTH"
+        app.send(records: memory.records)
+        guard let authChatID = app.chatID else { preconditionFailure("missing auth chatID") }
+        try await waitIdle("FLOW_TEST_AUTH denyContinuation")
+        guard let authThread = app.desk.chats.first(where: { $0.id == authChatID }) else { preconditionFailure("missing auth chat") }
+        let authRuns = app.agentHub.runs(for: authChatID)
+        precondition(authRuns.count == 1 && authRuns[0].status == .failed && authRuns[0].failure == "authorization")
+        let authReplies = authThread.entries.filter { !$0.user }
+        precondition(authReplies.count == 2 && authReplies.last?.agentReceipts == [authRuns[0].id],
+                     "denyContinuation entry attaches failed agent receipt")
+        print("PASS end-to-end JarvisStore.send multi-round AgentChain callbacks, zero duplicate receipts and denyContinuation receipts")
+    }
+    #endif
 }

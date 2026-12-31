@@ -188,9 +188,23 @@ extension MemoryTools {
         pattern:
             #"验证码|校验码|授权码|密码|口令|密钥|敏感内容已隐藏|verification code|\botp\b|pass(word|code|phrase)|bearer\s+\S|private key|(?:token|secret|authorization|api.?key)\s*[:=]|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[\w-]{8,}"#,
         options: [.caseInsensitive])
+    // Start an address only at the beginning of its local part. Without the
+    // boundary, ICU rescans every suffix of a long unbroken line with no @.
     private static let identifier = try! NSRegularExpression(
-        pattern: #"(?:https?://|www\.|file:|mailto:)\S+|[\w+.-]+@[\w.-]+\.\w+|\b[a-z0-9_-]{32,}\b"#,
+        pattern: #"(?:https?://|www\.|file:|mailto:)\S+|(?<![\w+.-])[\w+.-]++@[\w.-]+\.\w+|\b[a-z0-9_-]{32,}\b"#,
         options: [.caseInsensitive])
+
+    /// Preserve row/column structure. Hide the entire affected line, but
+    /// retain its line number and every unrelated line in the same document.
+    static func materialLine(_ text: String) -> String {
+        let scan = text.precomposedStringWithCompatibilityMapping.unicodeScalars
+            .filter { $0.properties.generalCategory != .format }
+        let value = String(scan)
+        if sensitive.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil {
+            return "[redacted]"
+        }
+        return identifier.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…")
+    }
 
     static func excerpt(_ text: String) -> String {
         let cleaned = text.precomposedStringWithCompatibilityMapping.unicodeScalars

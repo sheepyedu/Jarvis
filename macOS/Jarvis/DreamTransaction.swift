@@ -2,7 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// A synchronous main-actor transaction. Only these three fixed paths participate.
+/// A synchronous main-actor transaction. Paths are fixed by the intent version, never caller supplied.
 /// The immutable intent is published after the staged files have reached disk.
 /// Recovery rolls forward and never invokes the model or repeats the edit body.
 @MainActor
@@ -12,11 +12,17 @@ enum DreamTransaction {
     }
 
     private static let files = ["memory/library-v1.json", "desktop/desk-v1.json", "dreaming/history-v1.json"]
+    private static func pathsForCommit(includingAssets: Bool, material: Bool) -> [String] {
+        files + (includingAssets ? ["memory/assets-v1.json"] : []) + (material ? ["Materials/index-v1.json"] : [])
+    }
+
     private struct Intent: Codable {
         let version: Int
         let ticket: UUID
         let before: [String?]
         let after: [String?]
+        var materialFolder: UUID?
+        var purgeReports: Bool?
     }
 
     private struct Paths {
@@ -46,14 +52,24 @@ enum DreamTransaction {
     }
 
     static func recover(home: URL) throws {
-        guard hasPending(home: home) else { return }
+        // A crash between retiring the intent and removing its old files
+        // may leave an unreferenced shadow. Sweep under the same writer lock.
+        let journal = home.deletingLastPathComponent().appendingPathComponent("dreaming")
+        guard FileManager.default.fileExists(atPath: journal.path) || hasPending(home: home) else { return }
         let paths = try Paths(home: home)
         try locked(paths) {
-            guard let bytes = try read(paths.intent, limit: 4096) else { return }
-            guard bytes.count <= 4096, let intent = try? JSONDecoder().decode(Intent.self, from: bytes),
-                intent.version == 1, intent.before.count == files.count, intent.after.count == files.count
-            else { throw Failure.damaged }
-            try finish(paths, intent)
+            if let bytes = try read(paths.intent, limit: 4096) {
+                guard bytes.count <= 4096, let intent = try? JSONDecoder().decode(Intent.self, from: bytes),
+                      ((intent.version == 1 || intent.version == 3) && intent.materialFolder == nil && intent.purgeReports == nil) || intent.version == 2
+                else { throw Failure.damaged }
+                try finish(paths, intent)
+            }
+            try MaterialScratch.recover(home: home, revoking: false)
+            for name in try FileManager.default.contentsOfDirectory(atPath: paths.journal.path)
+            where name.hasPrefix(".transaction-") && UUID(uuidString: String(name.dropFirst(13))) != nil {
+                let orphan = paths.journal.appendingPathComponent(name)
+                if try ownedDirectory(orphan) { try FileManager.default.removeItem(at: orphan) }
+            }
         }
     }
 
@@ -100,11 +116,54 @@ enum DreamTransaction {
         }
     }
 
+    /// Model access may already be disabled. The disk snapshot, not a view
+    /// model's cached copy, is authoritative for the local-only operation.
+    static func revoke(app: JarvisStore, library: MemoryStore, refs: Set<String>,
+                       material: (UUID, Data)? = nil) throws -> DreamRevocation.Result {
+        try commitLocal(app: app, library: library, requiresModelAccess: false, revoking: true,
+                        material: material) { shadow, store in
+            try DreamRevocation.scrub(refs, app: shadow, library: store)
+        }
+    }
+
+    // v3 includes assets but has no revocation side effects (v2 only).
+    // Changes to queue, classifications and source cursor publish together.
+    static func editLibrary<T>(app: JarvisStore, library: MemoryStore,
+                               body: (JarvisStore, MemoryStore) throws -> T) throws -> T {
+        try commitLocal(app: app, library: library, requiresModelAccess: false, editingAssets: true) { shadow, store in
+            let value = try body(shadow, store)
+            if !FileManager.default.fileExists(atPath: DreamHistory.file(shadow.home).path) {
+                try DreamHistory().save(shadow.home)
+            }
+            return value
+        }
+    }
+
+    static func deleteArchived(_ expected: MemoryRecord, app: JarvisStore, library: MemoryStore) throws {
+        try editLibrary(app: app, library: library) { shadow, store in
+            guard store.permanentlyRemoveArchived(expected) else { throw Failure.conflict }
+            if expected.category == .tasks {
+                var desk = shadow.desk
+                let native = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && $0.fromTodo }.map(\.todo))
+                for i in desk.todos.indices where native.contains(desk.todos[i].id) {
+                    desk.todos[i].suppressMemoryMirror = true
+                }
+                let generated = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && !$0.fromTodo }.map(\.todo))
+                desk.todos.removeAll { generated.contains($0.id) }
+                desk.removePlanReferences(to: generated)
+                desk.taskPairs?.removeAll { $0.task == expected.id }
+                shadow.desk = desk
+            }
+        }
+    }
+
     private static func commitLocal<T>(
         app: JarvisStore, library: MemoryStore, requiresModelAccess: Bool,
+        revoking: Bool = false, editingAssets: Bool = false, material: (UUID, Data)? = nil,
         body: (JarvisStore, MemoryStore) throws -> T
     ) throws -> T {
         let paths = try Paths(home: app.home)
+        let files = pathsForCommit(includingAssets: revoking || editingAssets, material: material != nil)
         guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
         guard library.references(paths.root.appendingPathComponent(files[0])) else { throw Failure.conflict }
         return try locked(paths) {
@@ -130,6 +189,11 @@ enum DreamTransaction {
             guard !stagedApp.storageProblem, !stagedLibrary.error, (try? DreamHistory.read(desk)) != nil else {
                 throw Failure.damaged
             }
+            if let (_, data) = material {
+                let index = shadow.appendingPathComponent("Materials/index-v1.json")
+                guard unlink(index.path) == 0 else { throw Failure.storage }
+                try write(data, to: index)
+            }
             let value = try body(stagedApp, stagedLibrary)
             try Task.checkCancellation()
             guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
@@ -146,9 +210,10 @@ enum DreamTransaction {
             }
             guard after[2] != nil else { throw Failure.damaged }
             guard library.matchesSavedLibrary(), AssistantEdits.matchesSavedDesk(app),
-                try fingerprints(paths.root) == before
+                try fingerprints(paths.root, files) == before
             else { throw Failure.conflict }
-            let intent = Intent(version: 1, ticket: ticket, before: before, after: after)
+            let intent = Intent(version: revoking ? 2 : (editingAssets ? 3 : 1), ticket: ticket, before: before, after: after,
+                                materialFolder: material?.0, purgeReports: (value as? DreamRevocation.Result)?.purgeReports)
             let pending = shadow.appendingPathComponent("intent")
             try write(try JSONEncoder().encode(intent), to: pending)
             try syncDirectory(shadow)
@@ -159,6 +224,13 @@ enum DreamTransaction {
             try finish(paths, intent)
             if before[0] != after[0] { library.adopt(stagedLibrary.allRecords) }
             if before[1] != after[1] { app.adoptDreamDesk(stagedApp.desk) }
+            if revoking || editingAssets {
+                library.adoptAssets(stagedLibrary.assets)
+                if intent.purgeReports == true {
+                    app.loadedMemoryChat?.invalidateForRevocation()
+                    BriefingStore.shared.invalidateForRevocation(home: app.home)
+                }
+            }
             return value
         }
     }
@@ -169,6 +241,8 @@ enum DreamTransaction {
     #endif
 
     private static func finish(_ paths: Paths, _ intent: Intent) throws {
+        let files = pathsForCommit(includingAssets: intent.version == 2 || intent.version == 3, material: intent.materialFolder != nil)
+        guard intent.before.count == files.count, intent.after.count == files.count else { throw Failure.damaged }
         let shadow = paths.copy(intent.ticket)
         guard try ownedDirectory(shadow) else { throw Failure.damaged }
         var pending = [Int]()
@@ -216,10 +290,33 @@ enum DreamTransaction {
                 if interruptAfterFile == i { throw Failure.storage }
             #endif
         }
-        guard try fingerprints(paths.root) == intent.after else { throw Failure.conflict }
+        guard try fingerprints(paths.root, files) == intent.after else { throw Failure.conflict }
+        if intent.version == 2 {
+            try MaterialScratch.recover(home: paths.root.appendingPathComponent("desktop"), revoking: true)
+            // Idempotent cleanup runs while the durable journal still blocks
+            // readers. Any failed unlink is retried at the next launch.
+            var purge = ["dreaming/tickets", "dreaming/manifest-v1.sqlite3",
+                         "dreaming/manifest-v1.sqlite3-wal", "dreaming/manifest-v1.sqlite3-shm",
+                         "dreaming/manifest-v1.sqlite3-journal"]
+            if let folder = intent.materialFolder { purge.append("Materials/" + folder.uuidString) }
+            if intent.purgeReports == true {
+                purge += ["desktop/briefings-v1", "desktop/memory-chat-v1.json"]
+            }
+            for relative in purge {
+                let url = paths.root.appendingPathComponent(relative)
+                var info = stat()
+                if lstat(url.path, &info) != 0 {
+                    guard errno == ENOENT else { throw Failure.storage }
+                    continue
+                }
+                guard url.resolvingSymlinksInPath().path == url.path else { throw Failure.conflict }
+                try FileManager.default.removeItem(at: url)
+                try syncDirectory(url.deletingLastPathComponent())
+            }
+        }
         guard unlink(paths.intent.path) == 0 else { throw Failure.storage }
         try syncDirectory(paths.journal)
-        try? FileManager.default.removeItem(at: shadow)
+        try FileManager.default.removeItem(at: shadow)
     }
 
     private static func validate(_ index: Int, _ data: Data?) throws {
@@ -235,12 +332,16 @@ enum DreamTransaction {
                 Set(desk.todos.map(\.id)).count == desk.todos.count,
                 Set(desk.chats.map(\.id)).count == desk.chats.count
             else { throw Failure.damaged }
+        case 3:
+            guard (try? decoder.decode(MemoryAssetsSnapshot.self, from: data)) != nil else { throw Failure.damaged }
+        case 4:
+            guard MaterialStore.validIndex(data) else { throw Failure.damaged }
         default:
             guard (try? decoder.decode(DreamHistory.self, from: data)) != nil else { throw Failure.damaged }
         }
     }
 
-    private static func fingerprints(_ root: URL) throws -> [String?] {
+    private static func fingerprints(_ root: URL, _ files: [String]) throws -> [String?] {
         try files.map { try read(root.appendingPathComponent($0)).map(digest) }
     }
     private static func digest(_ data: Data) -> String {

@@ -11,8 +11,6 @@ Jarvis 自有代码采用 [MIT 许可证](LICENSE)。第三方组件保留各自
 | Pele | Diagram rendering · 流程图渲染 | [MIT and bundled notices](macOS/Resources/Math/Pele-LICENSE.txt) |
 | DOMPurify | Diagram sanitization · 图表内容净化 | [Apache 2.0](macOS/Resources/Math/DOMPurify-LICENSE.txt) |
 | Zstandard | Linked compression library · 压缩库 | [BSD, Meta Platforms, Inc. and affiliates](macOS/Resources/Zstandard-License.txt) |
-| xterm.js | Terminal rendering · 终端渲染 | [MIT, xterm.js](macOS/Resources/Terminal/xterm-LICENSE.txt) |
-| xterm.js add-ons | Terminal extensions · 终端扩展 | [Fit](macOS/Resources/Terminal/fit-LICENSE.txt) · [Search](macOS/Resources/Terminal/search-LICENSE.txt) · [Unicode 11](macOS/Resources/Terminal/unicode11-LICENSE.txt) · [Web links](macOS/Resources/Terminal/web-links-LICENSE.txt) |
 | [WeCom CLI 1.3.6](https://www.npmjs.com/package/@wecom/cli-darwin-arm64/v/1.3.6) | Official macOS arm64 helper for authorized WeCom reads · 企业微信授权读取工具 | [MIT, © 2026 WeCom](connectors/jarvis_connectors/wecom/vendor/LICENSE) |
 | Python 3.12 | Embedded interpreter · 内嵌解释器 | See `Contents/Resources/Connector/python/lib/python3.12/LICENSE.txt` in Jarvis.app |
 | Python distributions | Runtime adapters · 连接器运行依赖 | [Dependency lock](connectors/uv.lock) · [Runtime selection](connectors/jarvis_connectors/jarvis/pack.py) |

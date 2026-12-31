@@ -120,6 +120,14 @@ import SwiftUI
             expanded = false
         } catch { issue = .invalid }
     }
+    func invalidateForRevocation() {
+        cancel()
+        previous = nil
+        history = [:]
+        edits = [:]
+        issue = nil
+    }
+
     func cancel() {
         guard let active = question else { return }
         job?.cancel()
@@ -233,7 +241,6 @@ private struct MemoryChatPanel: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject var session: MemoryChatSession
     let enlarged: Bool
     @State private var large = false
@@ -252,7 +259,7 @@ private struct MemoryChatPanel: View {
     }
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(alignment: .leading, spacing: 11) {
             header.tourTarget(.memoryChat, when:!enlarged)
             if enlarged || session.expanded && (!rows.isEmpty || session.busy) {
@@ -265,14 +272,8 @@ private struct MemoryChatPanel: View {
         }
         .onAppear {if !enlarged {session.refreshSuggestion()}}
         .padding(.horizontal, enlarged ? 22 : 15).padding(.vertical, enlarged ? 20 : 13)
-        .background(
-            LinearGradient(
-                colors: [app.accent.opacity(0.07), .purple.opacity(0.035)], startPoint: .topLeading,
-                endPoint: .bottomTrailing),
-            in: shape
-        )
-        .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
-        .overlay(shape.stroke(app.accent.opacity(0.12)))
+        .background(MemoryPalette.soft, in: shape)
+        .overlay(shape.strokeBorder(MemoryPalette.line))
         .sheet(isPresented: $large) {
             MemoryChatPanel(session: session, enlarged: true).frame(
                 minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565).sheetTint(app.accent)
@@ -424,8 +425,8 @@ private struct MemoryChatPanel: View {
                     submit()
                 } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30).foregroundStyle(.white).background(
-                            app.accent.gradient, in: Circle())
+                        .frame(width: 30, height: 30).foregroundStyle(MemoryPalette.paper).background(
+                            MemoryPalette.project, in: Circle())
                 }.buttonStyle(.plain).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
@@ -433,7 +434,7 @@ private struct MemoryChatPanel: View {
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
-        .background(.background.opacity(0.85), in: .rect(cornerRadius: 14))
+        .background(MemoryPalette.paper, in: .rect(cornerRadius: 10))
     }
     private func submit() {
         session.send(app: app, memory: memory)

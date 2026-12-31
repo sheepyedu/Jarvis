@@ -61,10 +61,22 @@ struct SandboxPermissionToggle: View {
     @ObservedObject private var runtime = SandboxRuntime.shared
 
     var body: some View {
-        Toggle(title, isOn: Binding(get: { runtime.permissions[key] == true },
-            set: { value in Task { await runtime.setPermissions([key: value]) } }))
-            .labelsHidden().toggleStyle(.switch).fixedSize().accessibilityLabel(title)
-            .accessibilityIdentifier("sandbox.sheet.permission." + key)
+        let allowed = runtime.permissions[key] == true
+        // Offscreen NSSwitch animations can stay on the previous frame in a
+        // hidden window. Show the simulator's actual value and replace the
+        // native switch when it changes, including changes via the control API.
+        HStack(spacing: 8) {
+            if key != "microphone" { // Voice settings already display this state.
+                Text(allowed ? JarvisLanguage.text("已允许", "Allowed") : JarvisLanguage.text("未允许", "Denied"))
+                    .font(.caption.weight(.medium)).foregroundStyle(allowed ? Color.secondary : .orange)
+                    .fixedSize().accessibilityHidden(true)
+            }
+            Toggle(title, isOn: Binding(get: { runtime.permissions[key] == true },
+                set: { value in Task { await runtime.setPermissions([key: value]) } }))
+                .labelsHidden().toggleStyle(.switch).fixedSize().accessibilityLabel(title)
+                .accessibilityIdentifier("sandbox.sheet.permission." + key)
+                .id(allowed)
+        }
     }
 }
 
@@ -318,7 +330,9 @@ struct VirtualNotice: Identifiable {
         guard app.chatID == nil || app.pending != app.chatID, !app.voice.finishingInChat else {
             throw ControlError("Chat busy", 409)
         }
-        app.navigate(.page(.jarvis))
+        // Sidebar's Jarvis action now starts a new chat. Regranting voice
+        // must resume the selected chat just like the production controller.
+        app.section = .jarvis
         app.mode = .chat
         do { try app.voice.openFixture(app: app, memory: memories, engine: engine) }
         catch { app.voice.cancel(); throw error }

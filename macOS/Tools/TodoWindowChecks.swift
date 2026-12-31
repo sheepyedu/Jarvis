@@ -43,6 +43,58 @@ extension View {
         }
     }
 
+    struct ApprovalFixture: View {
+        let request: MaterialApproval
+        let confirmed: () -> Void
+        var removing = false
+        @State private var showing = false
+        var body: some View {
+            Button("Analyze") { showing = true }.windowTarget("material-open")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .sheet(isPresented: $showing) {
+                    if removing {
+                        MaterialRemovalSheet(record: request.files[0], confirm: confirmed)
+                    } else {
+                        MaterialApprovalSheet(request: request, confirm: confirmed)
+                    }
+                }
+        }
+    }
+
+    static func checkMaterialButtons(in window: NSWindow, app: JarvisStore) async throws {
+        let item = MaterialRecord(id: UUID(), name: "Quarterly statement.md", kind: "local",
+                                  updatedAt: Date(), size: 1024, fileURL: app.home.appendingPathComponent("test.md"))
+        var history = DreamHistory()
+        history.enqueueRepair([MaterialDream.reference(item)])
+        var count = 0
+        for action in ["material-defer", "material-once"] {
+            let request = MaterialApproval([item], history: history, app: app)
+            guard request.repairs.count == 1 else { throw Failure.failed("missing affected revision") }
+            let fixture = ApprovalFixture(request: request) { count += 1 }
+            window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
+            try await click("material-open", in: window)
+            try await wait("approval sheet") { window.attachedSheet != nil }
+            guard let sheet = window.attachedSheet, count == 0 else { throw Failure.failed("premature approval") }
+            try await click(action, in: sheet)
+            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
+            guard count == (action == "material-once" ? 1 : 0) else { throw Failure.failed("approval action count") }
+        }
+        var removals = 0
+        for action in ["removal-cancel", "removal-confirm"] {
+            let request = MaterialApproval([item], history: history, app: app)
+            let fixture = ApprovalFixture(request: request, confirmed: { removals += 1 }, removing: true)
+            window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
+            try await click("material-open", in: window)
+            try await wait("removal sheet") { window.attachedSheet != nil }
+            guard let sheet = window.attachedSheet, removals == 0 else { throw Failure.failed("premature removal") }
+            try await click(action, in: sheet)
+            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
+            guard removals == (action == "removal-confirm" ? 1 : 0) else { throw Failure.failed("removal action count") }
+        }
+        print("PASS real removal sheet cancels without deleting and confirms once")
+        print("PASS real material approval sheet defers without sending and confirms once")
+    }
+
     static func main() {
         let fm = FileManager.default
         let home = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
@@ -122,13 +174,28 @@ extension View {
             let button = target(id, content), button.window === window else { throw Failure.failed(id) }
         let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         guard content.bounds.contains(content.convert(point, from: nil)) else { throw Failure.failed(id) }
-        // Local queue only. No global pointer, keyboard, clipboard or accessibility access.
+        if id == "removal-confirm" {
+            // Inactive sheets reject destructive mouse events. Keep that role
+            // intact and press the real enabled button through local AppKit
+            // accessibility. Query only this process to mount SwiftUI's AX tree.
+            var role: CFTypeRef?
+            let ownApp = AXUIElementCreateApplication(getpid())
+            guard AXUIElementCopyAttributeValue(ownApp, kAXRoleAttribute as CFString, &role) == .success,
+                  let hit = content.accessibilityHitTest(window.convertPoint(toScreen: point)) as AnyObject?,
+                  hit.accessibilityIdentifier?() == "materials.confirmRemoval",
+                  hit.accessibilityRole?() == .button, hit.isAccessibilityEnabled?() == true,
+                  hit.accessibilityPerformPress?() == true
+            else { throw Failure.failed("removal button accessibility press") }
+            return
+        }
+        // The inactive application queue can discard synthetic events while
+        // locked. Dispatch both halves locally to the real window for hit testing.
         for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard let event = NSEvent.mouseEvent(
                 with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
             ), event.window === window else { throw Failure.failed(id) }
-            NSApp.postEvent(event, atStart: false)
+            window.sendEvent(event)
         }
     }
 
@@ -200,6 +267,7 @@ extension View {
             }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
+            try await checkMaterialButtons(in: window, app: app)
         default: throw Failure.failed("phase")
         }
         guard !NSApp.isActive, !app.storageProblem, !memory.error else { throw Failure.failed(phase) }
