@@ -34,6 +34,20 @@ struct TaskPair: Codable, Equatable {
     }
 }
 
+extension PersonalDesk {
+    /// Detach by identity. A task owns generated reminders, but a native
+    /// reminder must outlive its card without immediately creating it again.
+    mutating func detachTasks(_ ids: Set<UUID>) {
+        let pairs = (taskPairs ?? []).filter { ids.contains($0.task) }
+        let native = Set(pairs.filter(\.fromTodo).map(\.todo))
+        let generated = Set(pairs.filter { !$0.fromTodo }.map(\.todo))
+        for i in todos.indices where native.contains(todos[i].id) { todos[i].suppressMemoryMirror = true }
+        todos.removeAll { generated.contains($0.id) }
+        removePlanReferences(to: generated)
+        taskPairs?.removeAll { ids.contains($0.task) }
+    }
+}
+
 extension MemoryRecord {
     var taskDeadline: Date? {
         guard category == .tasks else { return nil }
@@ -359,15 +373,20 @@ enum TaskSync {
 
     /// A pending project cannot be accepted after new work was linked.
     /// Drop the outdated suggestion even if the user closes that work later.
-    static func clearObsoleteSuggestions(_ rows: inout [MemoryRecord]) -> Bool {
+    static func clearObsoleteSuggestions(_ rows: inout [MemoryRecord], openWorkIn graph: [MemoryRecord]? = nil) -> Bool {
         guard rows.contains(where: { $0.finishProposal != nil }) else { return false }
-        let open = rows.filter { $0.category == .tasks && !$0.isFrozen && $0.state < 4 }
-        let tasks = Set(open.map(\.id)), parents = Set(open.flatMap(\.links))
+        let records = graph ?? rows
+        let open = records.filter { $0.category == .tasks && !$0.isFrozen && $0.state < 4 }
+        let tasks = Set(open.map(\.id))
+        var parents = Set(open.flatMap(\.links))
+        for row in records where row.category == .projects && !tasks.isDisjoint(with: row.links) {
+            parents.insert(row.id)
+        }
         var changed = false
         for i in rows.indices where !rows[i].isFrozen && rows[i].finishProposal != nil {
             let row = rows[i]
             if (row.category == .tasks && row.state >= 4)
-                || (row.category == .projects && (row.state >= 3 || parents.contains(row.id) || !tasks.isDisjoint(with: row.links))) {
+                || (row.category == .projects && (row.state >= 3 || parents.contains(row.id))) {
                 rows[i].finishProposal = nil
                 changed = true
             }

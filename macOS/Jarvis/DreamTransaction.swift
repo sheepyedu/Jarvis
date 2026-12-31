@@ -144,14 +144,7 @@ enum DreamTransaction {
             guard store.permanentlyRemoveArchived(expected) else { throw Failure.conflict }
             if expected.category == .tasks {
                 var desk = shadow.desk
-                let native = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && $0.fromTodo }.map(\.todo))
-                for i in desk.todos.indices where native.contains(desk.todos[i].id) {
-                    desk.todos[i].suppressMemoryMirror = true
-                }
-                let generated = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && !$0.fromTodo }.map(\.todo))
-                desk.todos.removeAll { generated.contains($0.id) }
-                desk.removePlanReferences(to: generated)
-                desk.taskPairs?.removeAll { $0.task == expected.id }
+                desk.detachTasks([expected.id])
                 shadow.desk = desk
             }
         }
