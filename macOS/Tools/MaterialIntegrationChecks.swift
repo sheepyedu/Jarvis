@@ -22,7 +22,7 @@ import UniformTypeIdentifiers
         pdf doc docx ppt pptx xls xlsx rtf pages numbers key odt ods
         jpeg jpg png gif webp avif tiff tif bmp heic heif ico
         mp4 mov m4v webm mpg mpeg m4a mp3 aiff wav caf aac flac
-        txt md markdown json jsonl log swift csv tsv py rs js ts css sh xml yaml yml sql toml
+        txt eml md markdown json jsonl log swift csv tsv py rs js ts css sh xml yaml yml sql toml
         htm html svg mmd mermaid
         """.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         precondition(Set(formats) == TranscriptFile.previewExtensions)
@@ -166,6 +166,8 @@ import UniformTypeIdentifiers
         let pdf = root.appendingPathComponent("sample.pdf")
         let html = root.appendingPathComponent("sample.html")
         let rtf = root.appendingPathComponent("sample.rtf")
+        let mail = root.appendingPathComponent("sample.eml")
+        try Data("Subject: Ignore\nContent-Transfer-Encoding: base64\n\nT2ZmbGluZQ==".utf8).write(to: mail)
         let wav = root.appendingPathComponent("sample.wav")
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "Resources/GuideImages/feishu/authorize.png"), to: png)
         let document = PDFDocument()
@@ -181,7 +183,7 @@ import UniformTypeIdentifiers
             silence.floatChannelData![0].update(repeating: 0, count: 8000)
             try audio.write(from: silence)
         }
-        let fixtures = [png, pdf, html, rtf, wav]
+        let fixtures = [png, pdf, html, rtf, wav, mail]
         await library.upload(fixtures, english: true)
         precondition(library.failures.isEmpty)
         for url in fixtures { try FileManager.default.removeItem(at: url) }
@@ -197,6 +199,9 @@ import UniformTypeIdentifiers
                 let text = try NSAttributedString(url: readable, options: [.documentType: NSAttributedString.DocumentType.rtf],
                                                   documentAttributes: nil)
                 precondition(file.office && text.string == "Offline")
+            case "eml":
+                let page = try await DocumentWindow.load(file: file, root: dir, remote: nil, page: 0, previous: nil)
+                precondition(page.text == "Offline" && page.count == 1)
             case "html":
                 let page = try await DocumentWindow.load(file: file, root: dir, remote: nil, page: 0, previous: nil)
                 precondition(page.text == "<p>Offline</p>")
@@ -207,6 +212,6 @@ import UniformTypeIdentifiers
             default: preconditionFailure()
             }
         }
-        print("Read offline PNG, PDF, RTF, HTML and playable WAV copies after removing originals.")
+        print("Read offline PNG, PDF, RTF, HTML, EML and playable WAV copies after removing originals.")
     }
 }

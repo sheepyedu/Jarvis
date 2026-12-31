@@ -121,7 +121,7 @@ enum MaterialFileType: CaseIterable {
         case "ppt", "pptx", "key": self = .presentation
         case "xls", "xlsx", "numbers", "ods", "csv", "tsv": self = .spreadsheet
         case "pdf": self = .pdf
-        case "txt", "log": self = .text
+        case "txt", "log", "eml": self = .text
         case "json": self = .json
         case "mmd", "mermaid": self = .diagram
         case "svg": self = .image

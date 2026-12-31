@@ -239,7 +239,7 @@ enum DreamV4Index {
     // MARK: - 1. FTS5 Tokenizer & Query Builder
 
     /// 1. Exact numeric/decimal/percent/ratio + CJK bigram + ASCII FTS5 tokenizer.
-    static func tokenizeFTS(_ text: String) -> String {
+    static func tokenizeFTS(_ text: String, includeValueAliases: Bool = true) -> String {
         let norm = normalizeNFKCLower(text)
         guard !norm.isEmpty else { return "" }
         let ns = norm as NSString
@@ -261,7 +261,7 @@ enum DreamV4Index {
                 out.append(seg)
             }
         }
-        out.append(contentsOf: valueTokens(norm))
+        if includeValueAliases { out.append(contentsOf: valueTokens(norm)) }
         return out.joined(separator: " ")
     }
 

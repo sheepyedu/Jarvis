@@ -24,8 +24,15 @@ enum MaterialSegments {
     }
 
     static func add(_ row: DreamEvidence, to db: OpaquePointer) throws {
+        // A large document contains thousands of overlapping chunks. Flush
+        // FTS once per document rather than committing every individual chunk.
+        let ownsTransaction = sqlite3_get_autocommit(db) != 0
+        if ownsTransaction, sqlite3_exec(db, "BEGIN", nil, nil, nil) != SQLITE_OK { throw MemoryTools.Issue.unavailable }
         var stmt: OpaquePointer?
-        defer { sqlite3_finalize(stmt) }
+        defer {
+            sqlite3_finalize(stmt)
+            if ownsTransaction && sqlite3_get_autocommit(db) == 0 { sqlite3_exec(db, "ROLLBACK", nil, nil, nil) }
+        }
         guard sqlite3_prepare_v2(db, "INSERT INTO material_segments VALUES(?,?,?,?,?)", -1, &stmt, nil) == SQLITE_OK
         else { throw MemoryTools.Issue.unavailable }
         let copy = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -46,6 +53,7 @@ enum MaterialSegments {
             cursor = row.text.index(cursor, offsetBy: step)
             offset += step
         }
+        if ownsTransaction, sqlite3_exec(db, "COMMIT", nil, nil, nil) != SQLITE_OK { throw MemoryTools.Issue.unavailable }
     }
 
     private static func identifiers(_ query: String) -> [String] {
@@ -100,21 +108,7 @@ enum MaterialSegments {
         guard count > 0 else { return [] }
         var result = [Hit]()
         var seen = Set<String>()
-        if queries.count == 1, let query = queries.first {
-            let ids = identifiers(query)
-            if !ids.isEmpty { return try byIdentifier(ids, query: query, db: db, eligible: eligible, count: count) }
-        }
-        let strict = queries.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
-        let relaxed = queries.map(DreamV4Index.ftsQueryRelaxed).filter { !$0.isEmpty }
-        let quoted = queries.flatMap { query in
-            query.matches(of: #/[“「『"]([^”」』"\n]{3,120})[”」』"]/#).compactMap { match -> String? in
-                let terms = DreamV4Index.ftsTerms(String(match.1))
-                return terms.isEmpty ? nil : "\"" + terms.joined(separator: " ") + "\""
-            }
-        }
-        let stages = [quoted, strict, relaxed]
-        for parts in stages where !parts.isEmpty {
-            let expr = parts.map { "(\($0))" }.joined(separator: " OR ")
+        func appendHits(_ expr: String) throws {
             let sql = """
                 SELECT ref,lo,hi FROM material_segments WHERE material_segments MATCH ?
                 ORDER BY bm25(material_segments,0,0,0,2,1), rowid
@@ -132,8 +126,39 @@ enum MaterialSegments {
                 let ref = String(cString: raw)
                 guard eligible?.contains(ref) != false, seen.insert(ref).inserted else { continue }
                 result.append(Hit(ref: ref, start: Int(sqlite3_column_int64(stmt, 1)), end: Int(sqlite3_column_int64(stmt, 2))))
-                if result.count == count { return result }
+                if result.count == count { return }
             }
+        }
+        if queries.count == 1, let query = queries.first {
+            // Preserve repetition and order for an explicitly quoted passage.
+            // Value aliases are indexed after the entire chunk, never inline.
+            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if (5...122).contains(trimmed.count),
+               let first = trimmed.first, let last = trimmed.last,
+               ["“”", "「」", "『』", "\"\""].contains(String([first, last])) {
+                let literal = String(trimmed.dropFirst().dropLast())
+                let terms = DreamV4Index.tokenizeFTS(literal, includeValueAliases: false)
+                if terms.contains(" ") {
+                    try appendHits("tokens : \"" + terms + "\"")
+                    if !result.isEmpty { return result }
+                }
+            }
+            let ids = identifiers(query)
+            if !ids.isEmpty { return try byIdentifier(ids, query: query, db: db, eligible: eligible, count: count) }
+        }
+        let strict = queries.map(DreamV4Index.ftsQuery).filter { !$0.isEmpty }
+        let relaxed = queries.map(DreamV4Index.ftsQueryRelaxed).filter { !$0.isEmpty }
+        let quoted = queries.flatMap { query in
+            query.matches(of: #/[“「『"]([^”」』"\n]{3,120})[”」』"]/#).compactMap { match -> String? in
+                let terms = DreamV4Index.ftsTerms(String(match.1))
+                return terms.isEmpty ? nil : "\"" + terms.joined(separator: " ") + "\""
+            }
+        }
+        let stages = [quoted, strict, relaxed]
+        for parts in stages where !parts.isEmpty {
+            let expr = parts.map { "(\($0))" }.joined(separator: " OR ")
+            try appendHits(expr)
+            if result.count == count { return result }
         }
         return result
     }

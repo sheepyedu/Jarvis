@@ -114,7 +114,7 @@ actor MaterialStore {
     func dreamData(_ file: DreamFile) throws -> Data {
         let record = file.record
         try withIndex { _, index in
-            guard index.values.contains(where: { $0.record(in: root) == record && $0.digest == file.digest })
+            guard index.values.contains(where: { $0.id == record.id && $0.digest == file.digest && $0.record(in: root) == record })
             else { throw Failure.changedDuringRead }
         }
         guard record.size > 0, record.size <= 128 * 1024 * 1024 else { throw Failure.invalidSource }

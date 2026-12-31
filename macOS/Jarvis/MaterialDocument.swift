@@ -1,6 +1,7 @@
 import AppKit
 import PDFKit
 import zlib
+import libxml2
 
 /// Extract from the verified copy in memory. No Office automation, formula
 /// evaluation, linked resources, HTML rendering or files unpacked to disk.
@@ -9,7 +10,7 @@ enum MaterialDocument {
 
     static let extensions: Set<String> = [
         "txt", "md", "markdown", "csv", "tsv", "json", "jsonl", "html", "htm", "xml", "yaml", "yml", "log",
-        "docx", "xlsx", "pptx", "pdf", "rtf"
+        "docx", "xlsx", "pptx", "pdf", "rtf", "eml"
     ]
 
     static func read(_ data: Data, ext: String) throws -> String {
@@ -17,13 +18,17 @@ enum MaterialDocument {
         guard data.count <= 128 << 20 else { throw Problem.tooLarge }
         let body: String
         switch ext {
+        case "eml":
+            body = try mailBody(data)
         case "pdf":
             guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.allowsCopying else { throw Problem.noText }
             var pages = [String]()
             var any = false
             for index in 0..<pdf.pageCount {
                 try Task.checkCancellation()
-                let text = pdf.page(at: index)?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                // PDFKit can emit zero glyphs inside otherwise valid text. Strip them
+                // before line screening so they cannot split a sensitive marker.
+                let text = pdf.page(at: index)?.string?.replacingOccurrences(of: "\0", with: "").trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 if !text.isEmpty { any = true }
                 pages.append("[Page \(index + 1)]\n" + (text.isEmpty ? "[no extractable text]" : text))
             }
@@ -32,10 +37,7 @@ enum MaterialDocument {
         case "htm", "html":
             guard let raw = String(data: data, encoding: .utf8), !raw.contains("<!ENTITY"),
                   !raw.contains("\0") else { throw Problem.malformed }
-            let doc = try XMLDocument(xmlString: raw, options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever])
-            let nodes = try doc.nodes(forXPath: "//text()[not(ancestor::script or ancestor::style or ancestor::noscript or ancestor::head)]")
-            body = nodes.compactMap(\.stringValue).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }.joined(separator: "\n")
+            body = try visibleHTML(data)
         case "rtf":
             guard let value = NSAttributedString(rtf: data, documentAttributes: nil) else { throw Problem.malformed }
             body = value.string
@@ -48,6 +50,106 @@ enum MaterialDocument {
         }
         guard !body.contains("\0"), let safe = MaterialDream.excerpt(body) else { throw Problem.noText }
         return safe
+    }
+
+    // A clipped export may end mid-tag or mid-attribute. Recover display text
+    // with the system HTML parser; never resolve resources or load a web view.
+    private static func visibleHTML(_ data: Data) throws -> String {
+        let options = HTML_PARSE_RECOVER.rawValue | HTML_PARSE_NONET.rawValue |
+            HTML_PARSE_NOERROR.rawValue | HTML_PARSE_NOWARNING.rawValue
+        guard let doc = data.withUnsafeBytes({ bytes in
+            htmlReadMemory(bytes.bindMemory(to: CChar.self).baseAddress, Int32(bytes.count), nil, "UTF-8", Int32(options))
+        }) else { throw Problem.malformed }
+        defer { xmlFreeDoc(doc) }
+        let hidden: Set<String> = ["head", "script", "style", "noscript", "template", "iframe", "object"]
+        let blocks: Set<String> = ["p", "br", "hr", "div", "section", "article", "blockquote", "pre",
+                                   "tr", "li", "table", "h1", "h2", "h3", "h4", "h5", "h6"]
+        var output = ""
+        func newline() {
+            if !output.isEmpty && !output.hasSuffix("\n") { output.append("\n") }
+        }
+        func visit(_ start: xmlNodePtr?, depth: Int) throws {
+            guard depth <= 256 else { throw Problem.tooLarge }
+            var node = start
+            while let current = node {
+                try Task.checkCancellation()
+                let item = current.pointee
+                node = item.next
+                if item.type == XML_TEXT_NODE, let content = item.content {
+                    output += String(cString: content)
+                } else if item.type == XML_ELEMENT_NODE, let name = item.name {
+                    let tag = String(cString: name).lowercased()
+                    if hidden.contains(tag) { continue }
+                    let block = blocks.contains(tag)
+                    if block { newline() }
+                    try visit(item.children, depth: depth + 1)
+                    if block { newline() }
+                    if tag == "td" || tag == "th" { output.append("\t") }
+                }
+            }
+        }
+        try visit(xmlDocGetRootElement(doc), depth: 0)
+        return output.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // Never use Mail, render remote HTML, or treat headers and attachments as evidence.
+    // Bound recursion and consume only a displayable body, not every MIME alternative.
+    private static func mailBody(_ data: Data, depth: Int = 0) throws -> String {
+        guard depth < 6, data.count <= 16 << 20,
+              let raw = String(data: data, encoding: .utf8) else { throw Problem.unsupported }
+        let text = raw.replacingOccurrences(of: "\r\n", with: "\n")
+        guard let gap = text.range(of: "\n\n"), text[..<gap.lowerBound].utf8.count <= 65536 else { throw Problem.malformed }
+        let header = text[..<gap.lowerBound].replacingOccurrences(of: #"\n[ \t]+"#, with: " ", options: .regularExpression)
+        func field(_ name: String) -> String? {
+            header.split(separator: "\n").first { $0.lowercased().hasPrefix(name + ":") }?
+                .dropFirst(name.count + 1).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let type = field("content-type") ?? "text/plain"
+        guard field("content-disposition")?.lowercased().hasPrefix("attachment") != true else { throw Problem.noText }
+        let body = String(text[gap.upperBound...])
+        if type.lowercased().hasPrefix("multipart/") {
+            guard let match = type.firstMatch(of: #/(?i)boundary\s*=\s*("[^"]+"|[^;\s]+)/#) else { throw Problem.malformed }
+            let token = "--" + match.1.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            guard token.utf8.count <= 76 else { throw Problem.malformed }
+            var start: String.Index?
+            for line in body.split(separator: "\n", omittingEmptySubsequences: false) {
+                if line == token || line == token + "--" {
+                    if let start {
+                        let part = Data(body[start..<line.startIndex].utf8)
+                        if let value = try? mailBody(part, depth: depth + 1), !value.isEmpty { return value }
+                    }
+                    if line.hasSuffix("--") || line.endIndex == body.endIndex { break }
+                    start = body.index(after: line.endIndex)
+                }
+            }
+            throw Problem.noText
+        }
+        let mime = type.lowercased().split(separator: ";").first?.trimmingCharacters(in: .whitespaces)
+        guard mime == "text/plain" || mime == "text/html" else { throw Problem.unsupported }
+        let decoded: String
+        switch field("content-transfer-encoding")?.lowercased() {
+        case "base64":
+            guard let bytes = Data(base64Encoded: body.filter { !$0.isWhitespace }),
+                  let value = String(data: bytes, encoding: .utf8) else { throw Problem.malformed }
+            decoded = value
+        case "quoted-printable":
+            let bytes = Array(body.replacingOccurrences(of: "=\n", with: "").utf8)
+            var output = Data(), i = 0
+            while i < bytes.count {
+                if bytes[i] == 61 {
+                    guard i + 2 < bytes.count,
+                          let byte = UInt8(String(decoding: bytes[i+1...i+2], as: UTF8.self), radix: 16)
+                    else { throw Problem.malformed }
+                    output.append(byte)
+                    i += 3
+                } else { output.append(bytes[i]); i += 1 }
+            }
+            guard let value = String(data: output, encoding: .utf8) else { throw Problem.unsupported }
+            decoded = value
+        case nil, "7bit", "8bit": decoded = body
+        default: throw Problem.unsupported
+        }
+        return mime == "text/html" ? try read(Data(decoded.utf8), ext: "html") : decoded
     }
 }
 
@@ -134,23 +236,34 @@ private struct OfficeParts {
                       link.attr("TargetMode") != "External", let target = link.attr("Target")
                 else { throw Problem.malformed }
                 let path = target.hasPrefix("/") ? String(target.dropFirst()) : "xl/" + target
-                guard path.hasPrefix("xl/worksheets/"), !path.contains("..") else { throw Problem.unsupported }
+                guard !path.contains("..") else { throw Problem.unsupported }
                 let name = sheet.attr("name") ?? path
+                // A workbook can mix data sheets and chart-only sheets. No
+                // external references, formula evaluation or chart rendering.
+                if path.hasPrefix("xl/chartsheets/"), link.attr("Type")?.hasSuffix("/chartsheet") == true,
+                   members[path] != nil {
+                    lines.append("[\(name)] [chart sheet]")
+                    continue
+                }
+                guard path.hasPrefix("xl/worksheets/") else { throw Problem.unsupported }
                 let rows = try xml(path).nodes("row")
                 var populated = false
                 for row in rows {
                     try Task.checkCancellation()
                     var cells = [String]()
-                    for cell in try row.nodes("c") {
+                    // OOXML row/cell/value are immediate children. Avoid rebuilding
+                    // a descendant XPath query for every cell of a large sheet.
+                    for case let cell as XMLElement in row.children ?? [] where cell.localName == "c" {
                         let kind = cell.attr("t")
-                        let raw = try cell.nodes("v").first?.stringValue ?? ""
+                        let children = cell.children ?? []
+                        let raw = children.first { $0.localName == "v" }?.stringValue ?? ""
                         let value: String
                         if kind == "s" {
                             guard let index = Int(raw), strings.indices.contains(index) else { throw Problem.malformed }
                             value = strings[index]
                         } else if kind == "inlineStr" { value = try cell.fragments() }
                         else if kind == "b" { value = raw == "1" ? "TRUE" : "FALSE" }
-                        else if raw.isEmpty, let formula = try cell.nodes("f").first {
+                        else if raw.isEmpty, let formula = children.first(where: { $0.localName == "f" }) {
                             value = "[uncalculated: \(formula.stringValue ?? "")]"
                         } else { value = raw }
                         if !value.isEmpty { cells.append((cell.attr("r") ?? "?") + "=" + value) }
