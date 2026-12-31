@@ -1,6 +1,6 @@
 # Feishu
 
-In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. Choose Feishu CLI to use your global lark-cli. Install it if prompted and click Check again, or follow the Browser OAuth steps below.
+In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. For Feishu CLI, sign in, verify the account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.
 
 ## What to do
 

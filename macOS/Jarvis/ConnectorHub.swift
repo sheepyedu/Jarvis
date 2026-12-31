@@ -81,6 +81,8 @@ struct ConnectorInfo: Identifiable, Sendable {
     var local: LocalConnector?
     var connected = false
     var awaitingSelection = false
+    // A global CLI binding can import files before a chat range exists.
+    var feishuImportOnly = false
     var paused = false
     var issue = false
     var backgroundFailure:String?
@@ -112,7 +114,7 @@ struct ConnectorInfo: Identifiable, Sendable {
     var zoomChat = false
     var tencentActivity = false
     var tencentCalendar = false
-    var enabled: Bool { connected && selected && !paused && (id != "orca" || timing.orcaLink == true) }
+    var enabled: Bool { connected && !feishuImportOnly && selected && !paused && (id != "orca" || timing.orcaLink == true) }
     func title(_ english: Bool) -> String { english ? en : zh }
     func scope(_ english: Bool) -> String { english ? enScope : zhScope }
     init(_ id: String, _ zh: String, _ en: String, _ zhScope: String, _ enScope: String) {
@@ -365,7 +367,18 @@ enum ConnectorBridge {
                 }
                 if id == "feishu" && !exists("use-token") {
                     if exists("cli-disconnected") { item.connected = false }
-                    else if !item.connected && exists("global-cli.json") { item.awaitingSelection = true }
+                    else if !item.connected && exists("global-cli.json") {
+                        let binding = statusFile(base.appendingPathComponent("global-cli.json"))
+                        guard ["app", "user", "profile"].allSatisfy({ (binding[$0] as? String)?.isEmpty == false }) else {
+                            return item
+                        }
+                        item.connected = true
+                        item.feishuImportOnly = true
+                        item.zhScope = "资料导入 · 未开启聊天同步"
+                        item.enScope = "Imports only · Chat sync off"
+                        item.scheduled = false
+                        return item
+                    }
                 }
                 guard item.connected else { return item }
                 let st = statusFile(base.appendingPathComponent(id == "browser" ? "background.json" : "status.json"))
@@ -542,6 +555,10 @@ enum ConnectorBridge {
                 item.timing = rules?[slot.id] ?? ConnectorTiming(enabled: rules != nil)
                 item.selected = item.timing.enabled
                 item.legacySchedule = false
+                if item.feishuImportOnly {
+                    result.append(item)
+                    continue
+                }
                 item.scheduled = slot.batch && scheduled.contains(slot.id) && !item.paused
                 if item.connected, item.intervalMinutes > 0, item.scheduled,
                    let entries = batch["sources"] as? [String: [String: Any]],

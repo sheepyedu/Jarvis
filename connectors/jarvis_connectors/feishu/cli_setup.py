@@ -22,6 +22,7 @@ EXPORT = ("docs:document:export", "docs:permission.member:auth")
 WIKI = ("wiki:node:retrieve",)
 MEETING = ("vc:meeting.meetingevent:read", "vc:note:read", *DOC)
 PURPOSES = {
+    "account": (),
     "chat": SCOPES,
     "documents": ("search:docs:read",),
     "document": DOC,
@@ -180,7 +181,7 @@ def inspect(binary, home, request):
     info = {
         "profiles": list(profiles),
         "profile": profile,
-        "bound": bool(current),
+        "bound": bool(current and current["profile"] == profile),
         "missing": list(required),
     }
     if not profiles and not current:
@@ -190,6 +191,8 @@ def inspect(binary, home, request):
         candidate = base
         while candidate in occupied:
             candidate += "-feishu"
+        if request["purpose"] == "account":
+            info["missing"] = list(DOC)
         return dict(info, state="setup", profile=candidate), set()
     if profile not in profiles:
         return dict(info, state="changed"), set()
@@ -218,6 +221,13 @@ def inspect(binary, home, request):
         and user.get("available")
         and user.get("tokenStatus") not in ("expired", "invalid")
     )
+    if request["purpose"] == "account":
+        # Binding an existing login is independent of chat access. Never call
+        # auth login with an empty scope (the CLI default requests all domains).
+        # Start a fresh login with Docx read only, or renew the existing grants.
+        if not ready and not grants:
+            missing = list(DOC)
+        info["chatMissing"] = [scope for scope in SCOPES if scope not in grants]
     state = ("permission" if missing else "ready") if ready else "login"
     return dict(info, state=state, missing=missing), grants
 

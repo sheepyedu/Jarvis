@@ -43,12 +43,27 @@ import SQLite3
         let slot = ConnectorAccount("account-feishu-2")!
         let directory = slot.directory(isolated).appendingPathComponent("feishu")
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: directory.appendingPathComponent("global-cli.json"))
+        let primary = isolated.appendingPathComponent("feishu")
+        try fm.createDirectory(at: primary, withIntermediateDirectories: true)
+        let cliBinding = Data(#"{"profile":"demo","app":"cli_test","user":"test"}"#.utf8)
+        for folder in [primary, directory] {
+            try cliBinding.write(to: folder.appendingPathComponent("global-cli.json"))
+        }
+        for id in ["feishu", slot.id] {
+            let info = ConnectorBridge.inspect(root: isolated).first { $0.id == id }!
+            precondition(info.connected && info.feishuImportOnly && !info.awaitingSelection && info.group == .connected)
+            precondition(!info.enabled && !info.dreamEnabled && !info.timed && !info.scheduled)
+            precondition(info.lastSync == nil && !info.issue)
+        }
         precondition(!slot.readable(isolated))
         try Data("{}".utf8).write(to: directory.appendingPathComponent("settings.json"))
         precondition(slot.readable(isolated))
+        let feishuWithChats = ConnectorBridge.inspect(root: isolated).first { $0.id == slot.id }!
+        precondition(feishuWithChats.connected && !feishuWithChats.feishuImportOnly && feishuWithChats.enabled)
         try Data().write(to: directory.appendingPathComponent("cli-disconnected"))
         precondition(!slot.readable(isolated))
+        try Data().write(to: primary.appendingPathComponent("cli-disconnected"))
+        precondition(!ConnectorBridge.inspect(root: isolated).contains { $0.provider == "feishu" && $0.connected })
         let hub = ConnectorHub(defaults: defaults, root: root)
         func finish(_ model: ConnectorHub) async throws {
             for _ in 0..<250 {

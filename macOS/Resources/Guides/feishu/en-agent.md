@@ -23,7 +23,7 @@
 
 ## CLI notes
 
-Under Feishu CLI, select a global lark-cli profile. Have the user verify the account and authorize in their browser. Importing materials does not require selecting chats. Disconnecting preserves the global login. Browser OAuth and temporary tokens remain available.
+Under Feishu CLI, select a global lark-cli profile. Have the user verify the account and authorize in their browser. Click “Finish setup” for imports. Click “Choose chats to sync” only to set up chat sync. Disconnecting preserves the global login. Browser OAuth and temporary tokens remain available.
 
 ## Permissions
 

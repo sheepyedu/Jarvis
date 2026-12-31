@@ -127,7 +127,7 @@ PAGES = {
         "在「日历」里，确认事件所在的账号已同步到 Mac。回到 Jarvis 重新读取范围，查看同名日历旁边的账号。|In Calendar, check that the account containing the event has synced to your Mac. Reload the choices in Jarvis and compare accounts beside duplicate calendar names.",
     ),
     "feishu": page(
-        "从「记忆 → 资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。选择「飞书 CLI」可复用本机全局 lark-cli。没有安装时，按界面提示安装后点「重新检测」，也可以改用下方的浏览器授权。|In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. Choose Feishu CLI to use your global lark-cli. Install it if prompted and click Check again, or follow the Browser OAuth steps below.",
+        "从「记忆 → 资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。使用「飞书 CLI」时，登录并核对账号，点「完成配置」即可。只有同步聊天才需要点「选择同步会话」，勾选后点「保存并同步」。以下步骤适用于浏览器授权。|In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. For Feishu CLI, sign in, verify the account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.",
         [
             at("飞书开放平台网页上", "On the Feishu Open Platform", "用工作账号登录「开发者后台」，新建或打开「企业自建应用」。按下方「需要的权限」申请并发布版本。|sign in to the developer console with your work account and open or create an enterprise custom app. Request the permissions below and publish a version."),
             at("飞书应用的「安全设置 → 重定向 URL」", "In the app’s Security Settings → Redirect URLs", "添加 `http://127.0.0.1:56330/feishu/callback` 并保存。|add `http://127.0.0.1:56330/feishu/callback` and save."),

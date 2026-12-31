@@ -171,6 +171,47 @@ def test_failed_switch_keeps_existing_credentials(home, cli, change):
     assert not (home / global_cli.BINDING).exists()
 
 
+def test_finish_setup_does_not_require_or_read_chats(home, cli):
+    cli.grants.clear()
+    status = request(home, cli, "account")
+    assert status["state"] == "ready"
+    assert status["missing"] == [] and set(status["chatMissing"]) == set(setup.SCOPES)
+    bound = request(home, cli, "account", "connect", stamp=status["stamp"])
+    assert bound["state"] == "connected"
+    assert global_cli.binding(home)["user"] == "alice"
+    assert not (home / "settings.json").exists()
+    assert not (home / "messages.sqlite3").exists()
+    assert not cli.events and all("api" not in args for args in cli.calls)
+    assert request(home, cli, "chat")["state"] == "permission"
+    assert request(home, cli, "document")["state"] == "permission"
+
+
+def test_fresh_login_never_requests_chat_by_default(home, cli):
+    cli.uid = None
+    cli.grants.clear()
+    status = request(home, cli, "account")
+    assert status["state"] == "login" and status["missing"] == list(setup.DOC)
+    ready = request(home, cli, "account", "connect", stamp=status["stamp"])
+    assert cli.requested == set(setup.DOC)
+    assert ready["state"] == "ready" and not global_cli.binding(home)
+    request(home, cli, "account", "connect", stamp=ready["stamp"])
+    assert request(home, cli, "account")["bound"]
+    assert not (home / "settings.json").exists()
+
+
+def test_finish_keeps_existing_sync_range(home, cli):
+    settings = home / "settings.json"
+    original = b'{"app":"app","user":"alice","include":["first"],"scope":"selected"}'
+    settings.write_bytes(original)
+    status = request(home, cli, "account")
+    request(home, cli, "account", "connect", stamp=status["stamp"])
+    assert settings.read_bytes() == original
+    assert not cli.events
+    request(home, cli, "chat", "connect", stamp=status["stamp"])
+    assert set(setup.SCOPES) <= cli.requested
+    assert settings.read_bytes() == original
+
+
 def test_scopes_are_action_specific(home, cli):
     assert request(home, cli, "export")["missing"] == ["docs:document:export"]
     assert request(home, cli, "wiki")["missing"] == ["wiki:node:retrieve"]

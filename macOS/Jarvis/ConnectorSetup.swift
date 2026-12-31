@@ -433,15 +433,13 @@ struct ConnectorSetup: View {
                     Link(t("前往服务商", "Open provider"), destination: URL(string: link)!)
                 }
             } else if feishuCLI {
-                FeishuCLISetup(instance: item.id, purpose: cliPurpose ?? "chat", expectedAccount: cliAccount,
+                FeishuCLISetup(instance: item.id, purpose: cliPurpose ?? "account", expectedAccount: cliAccount,
                                usesToken: usesToken, legacy: legacyCLI, connected: {
-                    if let materialsAuthorized {
-                        materialsAuthorized()
-                        dismiss()
-                    } else {
-                        result = nil
-                        perform("inventory")
-                    }
+                    materialsAuthorized?()
+                    dismiss()
+                }, loadChats: {
+                    result = nil
+                    perform("inventory")
                 }, resetSelection: {
                     result = nil
                     selected = []
@@ -639,9 +637,11 @@ struct ConnectorSetup: View {
             }
             Divider()
             HStack {
-                Button(materialsAuthorized == nil ? t("完成", "Done") : t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(materialsAuthorized != nil ? t("取消", "Cancel") : feishuCLI ? t("关闭", "Close") : t("完成", "Done")) {
+                    dismiss()
+                }.keyboardShortcut(.cancelAction)
                 Spacer()
-                if choices {
+                if choices && (!feishuCLI || result != nil) {
                     Button(
                         id == "jarvis"
                             ? t("保存计划", "Save schedule")

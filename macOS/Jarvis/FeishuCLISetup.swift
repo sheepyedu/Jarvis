@@ -7,7 +7,7 @@ import Darwin
 struct FeishuCLIStatus: Decodable {
     let state: String
     let version, name, profile, appID, stamp: String?
-    let profiles, missing: [String]?
+    let profiles, missing, chatMissing: [String]?
     let bound: Bool?
 }
 
@@ -24,6 +24,7 @@ struct FeishuCLISetup: View {
     let usesToken: Bool
     let legacy: Bool
     let connected: () -> Void
+    let loadChats: () -> Void
     let resetSelection: () -> Void
     @State private var info: FeishuCLIStatus?
     @State private var error = ""
@@ -34,7 +35,7 @@ struct FeishuCLISetup: View {
     @State private var confirmDisconnect = false
 
     private func t(_ zh: String, _ en: String) -> String { app.t(zh, en) }
-    private var chat: Bool { purpose == "chat" }
+    private var connectorSetup: Bool { purpose == "account" }
     private var console: URL {
         let base = URL(string: "https://open.feishu.cn/app")!
         guard let id = info?.appID, id.range(of: #"^cli_[a-zA-Z0-9]+$"#, options: .regularExpression) != nil else { return base }
@@ -95,11 +96,27 @@ struct FeishuCLISetup: View {
                     }
                     Button(t("重新检测", "Check again")) { start("status") }
                     if legacy && !hasBinding && !usesToken {
-                        Button(t("沿用原 CLI 配置", "Use previous CLI")) { connected() }
+                        Button(t("沿用原 CLI 配置", "Use previous CLI")) {
+                            if connectorSetup { loadChats() } else { connected() }
+                        }
                     }
                     Spacer()
-                    if chat && hasBinding {
+                    if connectorSetup && hasBinding {
                         Button(t("断开连接", "Disconnect")) { confirmDisconnect = true }.buttonStyle(.link)
+                    }
+                }
+                if connectorSetup, let info, ["ready", "connected"].contains(info.state) {
+                    Divider()
+                    HStack {
+                        Text(t("聊天同步（可选）", "Chat sync (optional)")).font(.headline)
+                        Spacer()
+                        Button(t("选择同步会话", "Choose chats to sync")) {
+                            start("connect", profile: info.profile, forChats: true)
+                        }
+                    }
+                    if let missing = info.chatMissing, !missing.isEmpty {
+                        Text(t("选择会话时需要补充以下权限。", "Choosing chats will request these additional permissions."))
+                        Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).textSelection(.enabled)
                     }
                 }
             }
@@ -125,12 +142,17 @@ struct FeishuCLISetup: View {
             } else if info.bound == true {
                 Label(t("已连接", "Connected"), systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
+            if connectorSetup && ["ready", "connected"].contains(info.state) {
+                Text(t("完成配置后可在「记忆 → 资料」导入文档和会议纪要。已有的聊天同步设置会保留。",
+                       "Finish setup to import documents and meeting notes in Memory → Materials. Existing chat sync settings stay unchanged."))
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let missing = info.missing, !missing.isEmpty {
                 Text(t("本次操作需要以下权限。授权会更新该全局配置，并一并申请已有权限。",
                        "This action needs the permissions below. Authorization updates this CLI profile and requests its existing permissions too."))
                 Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).textSelection(.enabled)
             }
-            if info.appID != nil && error.isEmpty && (info.state == "permission" || !chat) {
+            if info.appID != nil && error.isEmpty && (info.state == "permission" || !connectorSetup) {
                 Link(t("在飞书开放平台检查应用权限", "Check app permissions in Feishu"), destination: console)
                     .font(.callout)
             }
@@ -146,7 +168,7 @@ struct FeishuCLISetup: View {
         case "setup": return t("配置并连接飞书", "Set up Feishu")
         case "login": return t("登录飞书", "Sign in to Feishu")
         case "permission": return t("补充授权并继续", "Grant access and continue")
-        default: return chat ? t("确认账号并读取会话", "Confirm and load chats") : t("确认账号并继续导入", "Confirm and resume import")
+        default: return connectorSetup ? t("完成配置", "Finish setup") : t("确认账号并继续导入", "Confirm and resume import")
         }
     }
 
@@ -181,13 +203,13 @@ struct FeishuCLISetup: View {
         error = "cancelled"
     }
 
-    private func start(_ action: String, profile: String? = nil) {
+    private func start(_ action: String, profile: String? = nil, forChats: Bool = false) {
         guard task == nil else { return }
         error = ""
         phase = ""
         page = nil
         let request = SetupRequest(source: instance, operation: "feishu_cli_" + action,
-            account: expectedAccount, purpose: purpose, profile: profile, stamp: info?.stamp)
+            account: expectedAccount, purpose: forChats ? "chat" : purpose, profile: profile, stamp: info?.stamp)
         if action == "status" { info = nil }
         task = Task { @MainActor in
             defer {
@@ -229,7 +251,7 @@ struct FeishuCLISetup: View {
                         info = status
                         if status.state == "connected" {
                             ConnectorHub.shared.refresh()
-                            connected()
+                            if forChats { loadChats() } else { connected() }
                         } else if status.state == "disconnected" {
                             resetSelection()
                             ConnectorHub.shared.refresh()
