@@ -327,8 +327,8 @@ extension DreamPass {
 /// Only the subgraph changed by the consolidation, after any ordinary patches.
 /// Never overwrite a user edit made after that transaction.
 struct DreamGraphBackup: Codable {
-    let original: [MemoryRecord]
-    let expected: [String:String]
+    private(set) var original: [MemoryRecord]
+    private(set) var expected: [String:String]
     init(before:[MemoryRecord],after:[MemoryRecord]) {
         let now=Dictionary(uniqueKeysWithValues:after.map { ($0.id,$0) })
         let changed=before.filter { now[$0.id] != $0 }
@@ -338,6 +338,23 @@ struct DreamGraphBackup: Codable {
             return (record.id.uuidString,AssistantEdits.revision(row))
         })
     }
+
+    /// Finalize inside the transaction, after task reconciliation. Never expand
+    /// the undo graph to include new tasks or accept an unowned revision.
+    mutating func finalize(after rows: [MemoryRecord], owned: [UUID: String]) {
+        let indices = Dictionary(uniqueKeysWithValues: original.indices.map { (original[$0].id, $0) })
+        for row in rows {
+            guard let index = indices[row.id], let prior = expected[row.id.uuidString],
+                  owned[row.id] == prior else { continue }
+            let final = AssistantEdits.revision(row)
+            guard final != prior else { continue }
+            expected[row.id.uuidString] = final
+            // Undo restores the old edges, not a completion suggestion invalidated
+            // by a new task that will survive undo (even if later completed).
+            if row.finishProposal == nil { original[index].finishProposal = nil }
+        }
+    }
+
     @MainActor static func restore(_ key:UUID,app:JarvisStore,library:MemoryStore) throws {
         try DreamTransaction.commit(app:app,library:library) { desk,store in
             var history=try DreamHistory.read(desk.home)

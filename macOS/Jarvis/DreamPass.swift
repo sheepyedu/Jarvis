@@ -790,6 +790,7 @@ extension DreamPass {
                     if current.materialLengths == nil { current.materialLengths = [:] }
                     for row in page { current.materialLengths?[row.ref] = row.text.count }
                 }
+                receipt.graphBackup?.finalize(after: store.allRecords, owned: committed.owned)
                 if receipt.held != nil { current.hold(rows) }
                 let suppressed = page.filter(current.held)
                 let withheld = suppressed.count
@@ -895,6 +896,34 @@ extension DreamPass {
         return output
     }
 
+    /// A short ID can also be a literal title. Resolve only when every
+    /// interpretation identifies the same record.
+    private func relationTarget(_ name: String, byName: [String: [MemoryRecord]]) -> UUID? {
+        let reference = records[name]?.id ?? UUID(uuidString: name)
+        guard let titled = byName[name] else { return reference }
+        guard titled.count == 1, reference == nil || reference == titled[0].id else { return nil }
+        return titled[0].id
+    }
+
+    private static func soleProject(in title: String, projects: [MemoryRecord]) -> MemoryRecord? {
+        let mentions = projects.filter { $0.title.count >= 2 && title.contains($0.title) }
+        guard let project = mentions.max(by: { $0.title.count < $1.title.count }) else { return nil }
+        let name = project.title
+        if mentions.count > 1 {
+            // A short name inside a longer one is not a second mention. If it
+            // occurs separately too, ambiguity wins before applying word boundaries.
+            let spans = title.ranges(of: name)
+            for other in mentions where other.id != project.id {
+                guard other.title != name, title.ranges(of: other.title).allSatisfy({ part in
+                    spans.contains { $0.lowerBound <= part.lowerBound && part.upperBound <= $0.upperBound }
+                }) else { return nil }
+            }
+        }
+        let adjacent = name.count < 4 ? #"[\p{L}\p{N}_]"# : "[a-zA-Z0-9_]"
+        let pattern = "(?<!\(adjacent))" + NSRegularExpression.escapedPattern(for: name) + "(?!\(adjacent))"
+        return title.range(of: pattern, options: .regularExpression) == nil ? nil : project
+    }
+
     /// todo_create has no memory ID when the ordinary relations pass runs. Resolve
     /// its project here, in the same transaction, without rewriting existing tasks.
     private func linkNewTodoMirrors(in rows: inout [MemoryRecord], desk: PersonalDesk, draft: Draft,
@@ -924,23 +953,13 @@ extension DreamPass {
             if named.isEmpty {
                 // Exposure to the same batch is not a citation. Short names embedded
                 // in other words ("理想工作温度", "MAIL") are ambiguous even in one file.
-                guard let refs = citations[todo], !refs.isEmpty else { continue }
-                matches = projects.filter {
-                    let name = $0.title
-                    guard name.count >= 2, title.contains(name) else { return false }
-                    let adjacent = name.count < 4 ? #"[\p{L}\p{N}_]"# : "[a-zA-Z0-9_]"
-                    let pattern = "(?<!\(adjacent))" + NSRegularExpression.escapedPattern(for: name) + "(?!\(adjacent))"
-                    return title.range(of: pattern, options: .regularExpression) != nil
-                }
-                guard matches.count == 1, let project = matches.first, project.state < 3,
-                      let evidence = citations[project.id], !refs.isDisjoint(with: evidence),
-                      byName[project.title]?.count == 1 else { continue }
+                guard let project = Self.soleProject(in: title, projects: projects), project.state < 3,
+                      byName[project.title]?.count == 1, let refs = citations[todo],
+                      let evidence = citations[project.id], !refs.isDisjoint(with: evidence) else { continue }
+                matches = [project]
             } else {
-                let explicit = Set(named.compactMap { name -> UUID? in
-                    if let id = records[name]?.id ?? UUID(uuidString: name) { return id }
-                    guard let candidates = byName[name], candidates.count == 1 else { return nil }
-                    return candidates[0].id
-                })
+                guard relationTarget(title, byName: byName) == rows[i].id else { continue }
+                let explicit = Set(named.compactMap { relationTarget($0, byName: byName) })
                 matches = projects.filter { explicit.contains($0.id) }
             }
             for project in matches {
@@ -1267,12 +1286,13 @@ extension DreamPass {
             }
             let byName = Dictionary(grouping: candidates, by: \.title)
             for pair in relations where pair.count == 2 && pair[0] != pair[1] {
-                guard let a = byName[pair[0]], let b = byName[pair[1]], a.count == 1, b.count == 1,
-                    let row = live(a[0].id), !row.links.contains(b[0].id), !b[0].links.contains(row.id)
+                guard let a = byName[pair[0]]?.first, let b = byName[pair[1]]?.first,
+                    relationTarget(pair[0], byName: byName) == a.id, relationTarget(pair[1], byName: byName) == b.id,
+                    let row = live(a.id), !row.links.contains(b.id), !b.links.contains(row.id)
                 else { continue }
                 let args: Object = [
                     "id": row.id.uuidString, "expectedRevision": AssistantEdits.revision(row),
-                    "addLinks": [b[0].id.uuidString],
+                    "addLinks": [b.id.uuidString],
                 ]
                 if try perform("memory_update", args, at: end, beforeRow: row) != nil { entry.linked += 1 }
             }
@@ -1425,8 +1445,8 @@ extension DreamPass {
         }
         // Reduction may also rewrite project links. Only advance revisions we
         // owned before that rewrite, never adopt an intervening user edit.
-        if let backup = entry.graphBackup, entry.newTodoIDs?.isEmpty == false {
-            for row in backup.original where row.category == .projects && owned[row.id] == AssistantEdits.revision(row) {
+        if let backup = entry.graphBackup {
+            for row in backup.original where owned[row.id] == AssistantEdits.revision(row) {
                 owned[row.id] = backup.expected[row.id.uuidString]
             }
         }
