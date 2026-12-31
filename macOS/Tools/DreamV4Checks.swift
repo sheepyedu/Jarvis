@@ -34,6 +34,8 @@ import SQLite3
             try gateEDeepDiscoveryRevocationAndPerformance(root)
             try gateFSearchRankingBucketsAndDiagnostics(root)
             try projectRegressions(root)
+            try existingProjectRelations(root)
+            try projectEvidence(root)
             print("PASS Dreaming V4.0 & Investor Memory Asset Verification Suite (Gates A–F)")
         } catch {
             print("FAIL Dreaming V4.0:", error)
@@ -104,6 +106,106 @@ import SQLite3
         let explicit = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
         try expect(explicit.first?.epistemicKind == .inference, "J52 retain an explicit user label")
         print("PASS J45 project profile changes, J52 optional event kinds, J62 transactional project links")
+    }
+
+    static func existingProjectRelations(_ root: URL) throws {
+        let base = root.appendingPathComponent("existing-projects")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let names = ["未修改", "仅核对", "反向核对", "修改正文", "建议完成", "并发修改", "私密", "冻结", "同名项目", "同名项目", "未关联"]
+        var projects = names.map { MemoryRecord(title: $0, body: "原文", category: .projects, updated: now) }
+        projects[6].isPrivate = true
+        projects[7].frozenAt = now
+        try expect(memory.commitConsolidation(projects), "J62 seed existing projects")
+        let old = JournalTodo(text: "已有待办")
+        app.desk.todos = [old]
+        let event = DreamEvidence(ref: DreamInputs.reference("notes", "review"), source: "notes",
+                                  date: now.addingTimeInterval(-1), title: "项目核对", text: "交付复核", mine: true)
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+                             replay: false, rows: [event], history: DreamHistory(), allowed: { true })
+        func key(_ i: Int) -> String { pass.records.first { $0.value.id == projects[i].id }!.key }
+        let patches: [Object] = [
+            ["id": key(1), "read": true], ["id": key(2), "read": true],
+            ["id": key(3), "read": true, "body": "已修改"], ["id": key(4), "done": true],
+            ["id": key(5), "read": true, "body": "不应覆盖"],
+            ["id": key(8), "read": true], ["id": key(9), "read": true], ["id": key(10), "done": true],
+        ].map { $0.merging(["evidence": ["e1"]]) { value, _ in value } }
+        let tasks = ["复核票据", "核查存货", "确认回款", "访谈采购", "跟进交付", "查验签字", "核对封存", "联系卖方", "核验同名", "核验编号"]
+        var relations = zip(names, tasks).map { [$0, $1] }
+        relations[2].reverse()
+        relations[9][0] = key(9)
+        relations.append([names[0], old.text])
+        let ambiguous = "跟进同名项目合同"
+        var creates: [(String, Object, Date)] = tasks.map { ("todo_create", ["text": $0], now) }
+        creates.append(("todo_create", ["text": ambiguous, "source": DreamPass.provenance([event])], now))
+        let draft = DreamPass.Draft(entry: DreamEntry(stage: .increment, start: pass.start, end: now, replay: false),
+            response: ["relations": relations, "patches": patches], creates: creates, index: ["e1": event])
+        projects[5].body = "用户编辑"
+        try expect(memory.commitConsolidation(projects), "J62 edit while pass in flight")
+        let (_, receipt, _) = try pass.install(draft, all: [event], unavailable: [])
+        let rows = MemoryStore(folder: folder).allRecords
+        for i in tasks.indices {
+            let task = rows.first { $0.category == .tasks && $0.title == tasks[i] }
+            let expected = i < 5 || i == 9 ? [projects[i].id] : []
+            try expect(task?.links == expected, "J62 persisted links for \(names[i])")
+        }
+        for i in 1...4 {
+            let row = rows.first { $0.id == projects[i].id }
+            try expect(row?.reviewedByAgent == event.date && row?.finishProposal == nil,
+                       "J62 preserve review and clear obsolete completion for \(names[i])")
+        }
+        try expect(receipt.linked == 6 && rows.first { $0.id == projects[3].id }?.body == "已修改"
+            && rows.first { $0.id == projects[5].id } == projects[5], "J62 revision ownership")
+        try expect(rows.first { $0.id == projects[10].id }?.finishProposal != nil
+            && rows.first { $0.title == old.text }?.links == [] && rows.first { $0.title == ambiguous }?.links == [],
+            "J62 retain unrelated proposal, skip pre-existing to-do and ambiguous same-source names")
+        print("PASS J62 unchanged, review-only in both orders, body, finish proposal, concurrent edits, privacy, freeze and duplicate names")
+    }
+
+    static func projectEvidence(_ root: URL) throws {
+        let base = root.appendingPathComponent("project-evidence")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let memory = MemoryStore(folder: folder)
+        app.assistantLibrary = memory
+        app.bindTaskSync(memory)
+        let minutes = DreamEvidence(ref: DreamInputs.reference("materials", "minutes"), source: "materials",
+            date: now.addingTimeInterval(-10), title: "B+ 公司纪要", text: "岚栖机器人复核样机，岩序装备确认回款，另有理想项目。", mine: nil)
+        let other = DreamEvidence(ref: DreamInputs.reference("materials", "battery"), source: "materials",
+            date: now.addingTimeInterval(-5), title: "电池测试", text: "确认电池的理想工作温度。", mine: nil)
+        let input = [minutes, other]
+        let pass = DreamPass(app, memory, stage: .increment, start: now.addingTimeInterval(-60), end: now,
+            replay: false, rows: input, history: DreamHistory(), materialScope: Set(input.map(\.ref)), allowed: { true })
+        func project(_ title: String) -> Object {
+            ["tool": "memory_create", "arguments": ["category": "projects", "title": title, "body": "初筛"],
+             "evidence": ["e1"]]
+        }
+        func task(_ text: String, _ key: String = "e1") -> Object {
+            ["tool": "todo_create", "arguments": ["text": text], "evidence": [key]]
+        }
+        let edits = [
+            project("岚栖机器人"), project("岩序装备"), project("理想"),
+            task("复核岚栖机器人样机"), task("跟进岩序装备回款"), task("确认电池的理想工作温度", "e2"),
+            task("复核电池的理想工作温度"), task("确认电池工作温度", "e2"), task("联系岚栖"),
+            task("复核岩序装备参数", "e2"), task("比较岚栖机器人与岩序装备"), task("【理想】复核报价"),
+        ]
+        let response: Object = ["edits": edits, "relations": []]
+        let json = try JSONSerialization.data(withJSONObject: response)
+        let draft = try pass.parse(String(decoding: json, as: UTF8.self), index: ["e1": minutes, "e2": other])
+        let (_, receipt, _) = try pass.install(draft, all: input, unavailable: [])
+        let rows = MemoryStore(folder: folder).allRecords
+        let projects = Dictionary(uniqueKeysWithValues: rows.filter { $0.category == .projects }.map { ($0.title, $0.id) })
+        let expected = ["复核岚栖机器人样机": "岚栖机器人", "跟进岩序装备回款": "岩序装备", "【理想】复核报价": "理想"]
+        let tasks = rows.filter { $0.category == .tasks }
+        try expect(tasks.count == 9 && receipt.linked == 3, "J62 one project per minutes follow-up")
+        for row in tasks {
+            let links = expected[row.title].flatMap { projects[$0] }.map { [$0] } ?? []
+            try expect(row.links == links, "J62 source-specific persisted links for \(row.title)")
+        }
+        print("PASS J62 same minutes, different sources in one batch, ordinary words, short and ambiguous names")
     }
 
     // MARK: - Gate A: Exposure Verification & Epistemic Integrity

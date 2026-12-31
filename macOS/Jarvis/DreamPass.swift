@@ -733,7 +733,8 @@ extension DreamPass {
                 var copy = self
                 copy.app = desk
                 copy.library = store
-                var receipt = try copy.commit(draft, history: &current, assetsLibrary: liveLibrary, parsedSectors: &committedSectors)
+                let committed = try copy.commit(draft, history: &current, assetsLibrary: liveLibrary, parsedSectors: &committedSectors)
+                var receipt = committed.entry
                 #if JARVIS_SANDBOX
                 // Daily/late and review ordering compare this stamp to report generation.
                 receipt.saved = SandboxRuntime.shared.now()
@@ -744,7 +745,8 @@ extension DreamPass {
                     var rows = store.allRecords
                     var snapshot = desk.desk
                     if TaskSync.reconcile(&rows, &snapshot, at: end) {
-                        copy.linkNewTodoMirrors(in: &rows, desk: snapshot, draft: draft, receipt: &receipt)
+                        copy.linkNewTodoMirrors(in: &rows, desk: snapshot, draft: draft, receipt: &receipt,
+                                                owned: committed.owned, citations: committed.citations)
                         guard rows == store.allRecords || store.commitConsolidation(rows) else {
                             throw MemoryTools.Issue.unavailable
                         }
@@ -896,39 +898,50 @@ extension DreamPass {
     /// todo_create has no memory ID when the ordinary relations pass runs. Resolve
     /// its project here, in the same transaction, without rewriting existing tasks.
     private func linkNewTodoMirrors(in rows: inout [MemoryRecord], desk: PersonalDesk, draft: Draft,
-                                    receipt: inout DreamEntry) {
-        guard let added = receipt.newTodoIDs, !added.isEmpty else { return }
-        let mirrors = Set((desk.taskPairs ?? []).filter { $0.createdTask == true && added.contains($0.todo) }.map(\.task))
+                                    receipt: inout DreamEntry, owned: [UUID: String], citations: [UUID: Set<String>]) {
+        guard let ids = receipt.newTodoIDs, !ids.isEmpty else { return }
+        let added = Set(ids)
+        var mirrors = [UUID: UUID]()
+        for pair in desk.taskPairs ?? [] where pair.createdTask == true && added.contains(pair.todo) {
+            mirrors[pair.task] = pair.todo
+        }
         guard !mirrors.isEmpty else { return }
-        let inserted = Set(receipt.inserted)
-        let touched = inserted.union(receipt.updated)
-        let originals = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, $0) })
-        let projects = rows.filter { row in
-            guard row.category == .projects && !row.isFrozen && !row.isPrivate else { return false }
-            if inserted.contains(row.id.uuidString) { return true }
-            guard let original = originals[row.id], !original.isPrivate, !original.isFrozen else { return false }
-            return original == row || touched.contains(row.id.uuidString)
+        let protected = Set(records.values.filter { $0.isPrivate || $0.isFrozen }.map(\.id))
+        let projects = library.allRecords.filter { row in
+            // The display receipt omits review-only writes and finish proposals.
+            // Check the committed version before TaskSync clears obsolete proposals.
+            row.category == .projects && !row.isFrozen && !row.isPrivate && !protected.contains(row.id)
+                && owned[row.id] == AssistantEdits.revision(row)
         }
         let relations = draft.response["relations"] as? [[String]] ?? []
         let byName = Dictionary(grouping: rows, by: \.title)
-        for i in rows.indices where mirrors.contains(rows[i].id) {
+        for i in rows.indices {
+            guard let todo = mirrors[rows[i].id] else { continue }
             let title = rows[i].title
             guard byName[title]?.count == 1 else { continue }
             let named = Set(relations.filter { $0.count == 2 && $0.contains(title) }.flatMap { $0 }).subtracting([title])
             let matches: [MemoryRecord]
             if named.isEmpty {
-                // Only infer an omitted link for a single, unambiguous full project
-                // name touched in this pass. Never use a generic task description.
+                // Exposure to the same batch is not a citation. Short names embedded
+                // in other words ("理想工作温度", "MAIL") are ambiguous even in one file.
+                guard let refs = citations[todo], !refs.isEmpty else { continue }
                 matches = projects.filter {
                     let name = $0.title
                     guard name.count >= 2, title.contains(name) else { return false }
-                    let pattern = "(?<![a-zA-Z0-9])" + NSRegularExpression.escapedPattern(for: name) + "(?![a-zA-Z0-9])"
+                    let adjacent = name.count < 4 ? #"[\p{L}\p{N}_]"# : "[a-zA-Z0-9_]"
+                    let pattern = "(?<!\(adjacent))" + NSRegularExpression.escapedPattern(for: name) + "(?!\(adjacent))"
                     return title.range(of: pattern, options: .regularExpression) != nil
                 }
                 guard matches.count == 1, let project = matches.first, project.state < 3,
-                      touched.contains(project.id.uuidString), byName[project.title]?.count == 1 else { continue }
+                      let evidence = citations[project.id], !refs.isDisjoint(with: evidence),
+                      byName[project.title]?.count == 1 else { continue }
             } else {
-                matches = projects.filter { named.contains($0.title) && byName[$0.title]?.count == 1 }
+                let explicit = Set(named.compactMap { name -> UUID? in
+                    if let id = records[name]?.id ?? UUID(uuidString: name) { return id }
+                    guard let candidates = byName[name], candidates.count == 1 else { return nil }
+                    return candidates[0].id
+                })
+                matches = projects.filter { explicit.contains($0.id) }
             }
             for project in matches {
                 rows[i].links.append(project.id)
@@ -942,11 +955,12 @@ extension DreamPass {
 
     func commit(_ draft: Draft, history: inout DreamHistory) throws -> DreamEntry {
         var sectors = [IndustrySector]()
-        return try commit(draft, history: &history, assetsLibrary: nil, parsedSectors: &sectors)
+        return try commit(draft, history: &history, assetsLibrary: nil, parsedSectors: &sectors).entry
     }
 
     private func commit(_ draft: Draft, history: inout DreamHistory, assetsLibrary: MemoryStore?,
-                        parsedSectors: inout [IndustrySector]) throws -> DreamEntry {
+                        parsedSectors: inout [IndustrySector]) throws
+        -> (entry: DreamEntry, owned: [UUID: String], citations: [UUID: Set<String>]) {
         try Task.checkCancellation()
         guard allowed(), app.homeAccess == .full else { throw MemoryTools.Issue.unavailable }
         let assetStore = assetsLibrary ?? library
@@ -967,8 +981,8 @@ extension DreamPass {
                 return IdentityReview(left:left,right:right,verdict:verdict,reason:String(MemoryTools.excerpt(reason).prefix(380)))
             }
         }
-        let originals = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, AssistantEdits.revision($0)) })
-        var owned = originals
+        var owned = Dictionary(uniqueKeysWithValues: records.values.map { ($0.id, AssistantEdits.revision($0)) })
+        var citations = [UUID: Set<String>]()
         var changeEntries = [UUID: [MemoryChangeEntry]]()
         var exposedTouchedIDs = Set<UUID>()
         func noteChange(_ id: UUID, _ item: MemoryChangeEntry) {
@@ -979,6 +993,15 @@ extension DreamPass {
                 let result = try AssistantEdits.apply(
                     name: name, args: args, app: app, memories: library, dreaming: true, eventTime: at)
                 guard let id = result["id"] as? String, result["changed"] as? Bool == true else { return nil }
+                if let uuid = UUID(uuidString: id), name == "todo_create" || args["category"] as? String == "projects"
+                    || beforeRow?.category == .projects {
+                    // Use this edit's bound provenance, never historical or batch-wide exposure.
+                    if let source = args["source"] as? String {
+                        citations[uuid, default: []].formUnion(JournalTodo.provenanceRefs(source))
+                    } else if materialScope.count == 1 && name.hasSuffix("_create") {
+                        citations[uuid] = materialScope
+                    }
+                }
                 if name == "memory_create" { entry.inserted.append(id) }
                 if name == "memory_update" { entry.updated.append(id) }
                 if name.hasPrefix("memory_"), let uuid = UUID(uuidString: id) {
@@ -1131,6 +1154,7 @@ extension DreamPass {
                 let suggested=patch["done"] as? Bool==true || (args["state"] as? Int ?? 0)>=terminal
                 if tracked,let latest=ev.map(\.date).max(),latest<=end,patch["read"] as? Bool==true || suggested {
                     verified[row.id]=latest
+                    if row.category == .projects { citations[row.id, default: []].formUnion(ev.map(\.ref)) }
                 }
                 if tracked && row.state<terminal && suggested {
                     if row.category == .tasks, todos.values.contains(where:{$0.privateTaskID==row.id}) {
@@ -1183,6 +1207,8 @@ extension DreamPass {
                     if !row.source.contains(added) || row.isFrozen { args["source"] = added }
                 }
                 if try perform("memory_update", args, at: ev.map(\.date).max() ?? end, beforeRow: row) != nil {
+                    // An already-cited source can be absent from the persisted patch.
+                    if row.category == .projects { citations[row.id, default: []].formUnion(ev.map(\.ref)) }
                     if args["frozen"] as? Bool == true { entry.frozen += 1 }
                     if restoring && row.isFrozen { entry.reactivatedIDs = (entry.reactivatedIDs ?? []) + [row.id.uuidString] }
                 }
@@ -1315,6 +1341,7 @@ extension DreamPass {
                    rows[i].category == .projects, !rows[i].isFrozen,
                    !rows[i].isProjectCategoryLocked,
                    rows[i].resolvedProjectCategoryID == ProjectCategory.unclassifiedID,
+                   owned[row.id] == AssistantEdits.revision(row),
                    let matchedID = assetStore.matchCustomProjectCategory(for: rows[i], seeds: categorySeeds),
                    matchedID != ProjectCategory.unclassifiedID
                 {
@@ -1396,6 +1423,13 @@ extension DreamPass {
             let current=Set(library.allRecords.map{$0.id.uuidString})
             entry.inserted.removeAll{!current.contains($0)}
         }
+        // Reduction may also rewrite project links. Only advance revisions we
+        // owned before that rewrite, never adopt an intervening user edit.
+        if let backup = entry.graphBackup, entry.newTodoIDs?.isEmpty == false {
+            for row in backup.original where row.category == .projects && owned[row.id] == AssistantEdits.revision(row) {
+                owned[row.id] = backup.expected[row.id.uuidString]
+            }
+        }
         entry.afterSize=DreamSize(library.allRecords)
         entry.decisions=explain(entry,reviews:reviews)
         entry.updated = Array(Set(entry.updated)).sorted()
@@ -1407,7 +1441,7 @@ extension DreamPass {
             entry.summary = ""
             entry.moments = []
         }
-        return entry
+        return (entry, owned, citations)
     }
 }
 

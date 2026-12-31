@@ -29,24 +29,16 @@ enum MaterialDream {
     /// Run before consent, off the main actor. Only a verified copy with no
     /// extractable text may be skipped. Changed or damaged copies fail closed.
     static func noText(in records: [MaterialRecord], store: MaterialStore) async throws -> [MaterialRecord] {
-        let indexed = try await store.dreamFiles()
-        let files = Dictionary(grouping: indexed, by: \.record)
-        var skipped = [MaterialRecord]()
-        for record in records {
-            try Task.checkCancellation()
-            guard let versions = files[record], versions.count == 1, let file = versions.first else {
-                throw MaterialStore.Failure.changedDuringRead
-            }
-            let data = try await store.dreamData(file)
+        try store.preflight(records) { record, data in
             do {
                 _ = try autoreleasepool {
                     try MaterialDocument.read(data, ext: record.fileURL.pathExtension.lowercased())
                 }
+                return false
             } catch MaterialDocument.Problem.noText {
-                skipped.append(record)
+                return true
             }
         }
-        return skipped
     }
 
     static func scan(in store: MaterialStore, before end: Date, history: DreamHistory) async throws

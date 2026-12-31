@@ -49,6 +49,7 @@ enum TranscriptQuote {
 struct TranscriptFile: Equatable, Identifiable, Sendable {
     let path: String
     let location: String
+    var attachment: Entry.Attachment? = nil
     var id: String { path + location }
 
     static func candidates(in source: String) -> [TranscriptFile] {
@@ -102,6 +103,16 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
         guard root.isFileURL, root.host?.isEmpty != false else { return nil }
         let base = root.standardizedFileURL
         let manager = FileManager.default
+        // A sent file authorizes only the bookmarked original, never its directory.
+        // Revalidate it on every preview read, including when its parent is ~.
+        if let attachment {
+            guard attachment.name == path, let url = attachment.url,
+                  url.deletingLastPathComponent().standardizedFileURL == base,
+                  (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true,
+                  (try? manager.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeRegular
+            else { return nil }
+            return url
+        }
         guard base.pathComponents.count > 2, base.path != manager.homeDirectoryForCurrentUser.standardizedFileURL.path,
               (try? manager.attributesOfItem(atPath:base.path)[.type] as? FileAttributeType) == .typeDirectory,
               (try? base.resourceValues(forKeys:[.volumeIsLocalKey]).volumeIsLocal) == true else { return nil }

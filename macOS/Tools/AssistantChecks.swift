@@ -151,12 +151,12 @@ import Foundation
         }
         guard entries.count == 4, entries[0].attachments == ["对照.csv"],
               entries[2].attachments == ["对照.csv", "对照.csv"],
-              sameFile(entries[0].attachmentURL(at: 0), a),
-              sameFile(entries[2].attachmentURL(at: 0), b),
-              sameFile(entries[2].attachmentURL(at: 1), a) else { throw WorkIssue.failed }
+              sameFile(entries[0].attachment(at: 0)?.url, a),
+              sameFile(entries[2].attachment(at: 0)?.url, b),
+              sameFile(entries[2].attachment(at: 1)?.url, a) else { throw WorkIssue.failed }
         var temporary = Entry(user: true, text: "")
         temporary.setAttachments([a, b], temporary: [a], pastedImage: "粘贴图片")
-        precondition(temporary.attachmentURL(at: 0) == nil && sameFile(temporary.attachmentURL(at: 1), b))
+        precondition(temporary.attachment(at: 0) == nil && sameFile(temporary.attachment(at: 1)?.url, b))
         print("PASS J37 sent attachments survive replies and reload, including duplicate filenames and temporary slots")
     }
 

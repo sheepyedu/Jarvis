@@ -113,17 +113,26 @@ struct Entry: Codable, Identifiable, Equatable {
         }
     }
 
-    func attachmentURL(at index: Int) -> URL? {
+    struct Attachment: Equatable, Sendable {
+        let name: String
+        fileprivate let bookmark: Data
+
+        var url: URL? {
+            var stale = false
+            guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                                     relativeTo: nil, bookmarkDataIsStale: &stale),
+                  !stale, url.isFileURL, url.host?.isEmpty != false, url.lastPathComponent == name else { return nil }
+            return url
+        }
+    }
+
+    func attachment(at index: Int) -> Attachment? {
         // A name alone cannot identify an original. Never search the current chat folder.
-        var stale = false
         guard let attachments, attachments.indices.contains(index),
             let attachmentBookmarks, attachmentBookmarks.count == attachments.count,
-            let bookmark = attachmentBookmarks[index],
-            let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
-                               relativeTo: nil, bookmarkDataIsStale: &stale),
-            !stale, url.isFileURL, url.host?.isEmpty != false, url.lastPathComponent == attachments[index]
+            let bookmark = attachmentBookmarks[index]
         else { return nil }
-        return url
+        return Attachment(name: attachments[index], bookmark: bookmark)
     }
 }
 struct ChatLog: Codable, Identifiable, Equatable {

@@ -31,11 +31,17 @@ extension View {
         ("第二份对照.csv", "项目,月份,现值\n冬桐,11,12"),
     ]
 
+    static func attachmentFiles(_ app: JarvisStore) -> [URL] {
+        let profile = app.home.deletingLastPathComponent()
+        return [profile.appendingPathComponent(attachments[0].0),
+                profile.appendingPathComponent("Documents").appendingPathComponent(attachments[1].0)]
+    }
+
     // Create in the first process. The window test reopens the persisted desk in the third.
     static func seedAttachments(_ app: JarvisStore) throws {
         var chat = ChatLog()
-        for (name, csv) in attachments {
-            let url = app.home.appendingPathComponent(name)
+        for (url, (name, csv)) in zip(attachmentFiles(app), attachments) {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(csv.utf8).write(to: url)
             var question = Entry(user: true, text: "请核对 \(name)")
             question.setAttachments([url], temporary: [], pastedImage: "粘贴图片")
@@ -51,6 +57,14 @@ extension View {
         let questions = chat.entries.filter(\.user)
         guard questions.map(\.attachments) == attachments.map({ [$0.0] }),
               let legacy = other.entries.first else { throw Failure.failed("attachment history") }
+        let files = attachmentFiles(app)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        guard let bookmark = questions[0].attachment(at: 0),
+              TranscriptFile(path: attachments[0].0, location: "").resolve(in: home) == nil,
+              TranscriptFile(path: "ids.json", location: "", attachment: bookmark).resolve(in: home) == nil,
+              TranscriptFile(path: attachments[0].0, location: "", attachment: bookmark)
+                .resolve(in: files[1].deletingLastPathComponent()) == nil
+        else { throw Failure.failed("a single attachment granted directory access") }
         func expectError(_ id: String) async throws {
             app.notify = nil
             try await click(id, in: window)
@@ -76,13 +90,13 @@ extension View {
                 try await wait("preview dismissal") { window.attachedSheet == nil }
             }
         }
-        let original = app.home.appendingPathComponent(attachments[0].0)
+        let original = files[0]
         try FileManager.default.removeItem(at: original)
         try await expectError(first)
         try Data("同名替代文件".utf8).write(to: original)
         try await expectError("clip-\(questions[0].id)-0")
         // Keep the same file identity but make its contents undecodable by the text preview.
-        let handle = try FileHandle(forWritingTo: app.home.appendingPathComponent(attachments[1].0))
+        let handle = try FileHandle(forWritingTo: files[1])
         try handle.write(contentsOf: Data([0xff]))
         try handle.close()
         try await click("name-\(questions[1].id)-0", in: window)
@@ -90,7 +104,7 @@ extension View {
         guard let sheet = window.attachedSheet else { throw Failure.failed("missing error sheet") }
         try await click("preview-close", in: sheet)
         try await wait("error dismissal") { window.attachedSheet == nil }
-        print("PASS J37 two CSV replies, relaunch, chat/page switch, four preview hits, legacy/missing/replaced/invalid errors")
+        print("PASS J37 home and Documents CSVs, single-file scope, relaunch, chat/page switch, four preview hits, legacy/missing/replaced/invalid errors")
     }
 
     // Mount the real desk and editor without starting account discovery, sync

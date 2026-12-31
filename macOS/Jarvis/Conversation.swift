@@ -817,11 +817,11 @@ private struct SentAttachments: View {
     }
 
     private func open(_ index: Int) {
-        guard let url = item.attachmentURL(at: index) else {
+        guard let attachment = item.attachment(at: index), let url = attachment.url else {
             app.flash(app.t("找不到此附件的原件，请重新添加附件。", "Original unavailable. Please attach the file again."))
             return
         }
-        let file = TranscriptFile(path: url.lastPathComponent, location: "")
+        let file = TranscriptFile(path: attachment.name, location: "", attachment: attachment)
         guard file.previewable else {
             app.flash(app.t("暂不支持预览此格式。", "This file format cannot be previewed."))
             return
