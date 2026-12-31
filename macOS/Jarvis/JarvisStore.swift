@@ -256,6 +256,7 @@ struct DeskNotice: Identifiable {
     var demoRuntime: DreamRuntime?
     var isDemo: Bool { demoRuntime != nil }
     var memoryRuntime: DreamRuntime { demoRuntime ?? .shared }
+    var memoryPreferences: UserDefaults { sidebarDefaults ?? .standard }
     // Navigation is read by a handful of views. Keep the will-change events
     // needed by voice, without invalidating every transcript cell, project and
     // person via the store-wide ObservableObject publisher on each click.

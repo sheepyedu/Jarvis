@@ -234,7 +234,7 @@ struct MemoryOverviewView: View {
             Button(app.t("在本机整理", "Organize locally")) {
                 runtime.triggerImmediateOrganize(app: app, memories: store)
             }
-            .buttonStyle(DeskMonochromeStyle())
+            .buttonStyle(.deskPrimary)
             .disabled(store.localWork.isEmpty)
         } else {
             organizeControls(now: now, compact: compact)
@@ -427,8 +427,8 @@ struct MemoryOverviewView: View {
 
     // MARK: - 2. Recent Memories Section (`最近记忆`)
 
-    private func recentMemoriesSection(now: Date, topicIndex: TopicIndex) -> some View {
-        let recent = Array(
+    static func recentMemories(_ records: [MemoryRecord]) -> [MemoryRecord] {
+        Array(
             records.sorted { lhs, rhs in
                 if lhs.effectiveCreatedAt != rhs.effectiveCreatedAt {
                     return lhs.effectiveCreatedAt > rhs.effectiveCreatedAt
@@ -437,6 +437,10 @@ struct MemoryOverviewView: View {
             }
             .prefix(10)
         )
+    }
+
+    private func recentMemoriesSection(now: Date, topicIndex: TopicIndex) -> some View {
+        let recent = Self.recentMemories(records)
         let grouped = groupedByDay(recent)
 
         return VStack(alignment: .leading, spacing: 12) {

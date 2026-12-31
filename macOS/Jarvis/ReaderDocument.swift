@@ -43,9 +43,6 @@ enum ReaderDocument {
     #entries>article+article {margin-top:22px}
     #entries>article[data-match] {outline:1px solid #f59e0b;outline-offset:3px;border-radius:12px;background:#f59e0b14}
     #entries>article.user {align-items:flex-end;width:fit-content;max-width:100%;margin-left:auto}
-    .sent-file {max-width:100%;padding:3px 0}
-    .sent-file span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .sent-file:hover {color:var(--accent)}
     .bubble {max-width:min(580px,100%);padding:11px 16px;border-radius:17px;background:rgba(0,0,0,.058)}
     .dark .bubble {background:rgba(255,255,255,.075)}
     .message-plain,.quoted>div {white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
@@ -86,12 +83,13 @@ enum ReaderDocument {
     /* Match the native loader's three overlapping strokes, 90 ms apart. */
     .kubai-loader-stroke {animation:kubai-pulse 720ms ease-in-out infinite}
     @keyframes kubai-pulse {0%,100%{opacity:1}18.75%,81.25%{opacity:.25}}
-    .files,.chip,.chip [data-action=file],.md-image,.ra-image {display:flex;align-items:center;gap:6px}
+    .files,.chip,.chip :is([data-action=file],[data-action=attachment]),.md-image,.ra-image {display:flex;align-items:center;gap:6px}
     .files {overflow:auto;padding:2px 0}
     .chip {background:var(--soft);border-radius:10px;flex:none;gap:2px;padding:2px;font-size:12px}
-    .chip [data-action=file] {padding:3px 6px;border-radius:6px;transition:background-color .11s ease,opacity .16s ease,scale .16s ease}
-    .chip [data-action=file]:hover {color:var(--fg);background:var(--soft)}
-    .chip [data-action=file]:enabled:active {opacity:.7;scale:.92}
+    .sent-files {flex-wrap:wrap;justify-content:flex-end}
+    .chip :is([data-action=file],[data-action=attachment]) {padding:3px 6px;border-radius:6px;transition:background-color .11s ease,opacity .16s ease,scale .16s ease}
+    .chip :is([data-action=file],[data-action=attachment]):hover {color:var(--fg);background:var(--soft)}
+    .chip :is([data-action=file],[data-action=attachment]):enabled:active {opacity:.7;scale:.92}
     .chip span {max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .md-image,.ra-image {flex-wrap:wrap;max-width:100%;text-align:left}
     .reader-thumb {display:block;max-width:min(100%,560px);max-height:360px;border-radius:12px;object-fit:contain}

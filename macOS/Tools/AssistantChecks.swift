@@ -142,8 +142,10 @@ import Foundation
             app.chatInput.attach(files)
             app.draft = "WORKER_CODEX"
             app.send(records: [])
-            for _ in 0..<300 where app.pending != nil { try await Task.sleep(for: .milliseconds(30)) }
-            guard app.chatInput.files.isEmpty, app.pending == nil, app.failed == nil,
+            for _ in 0..<300 where app.chatInput.pendingTransfers > 0 || app.pending != nil {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            guard app.chatInput.pendingTransfers == 0, app.chatInput.files.isEmpty, app.pending == nil, app.failed == nil,
                   app.activeChat?.entries.last?.text == "HOME_FIXTURE" else { throw WorkIssue.noAnswer }
         }
         let saved = JarvisStore(dataFolder: desktop)

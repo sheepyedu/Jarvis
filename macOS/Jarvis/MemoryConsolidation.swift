@@ -271,10 +271,10 @@ extension DreamPass {
                             guard seenTodos.insert(updated.todo).inserted else { return nil }
                             return updated
                         }
+                        app.desk.taskPairs = pairs
                     } else {
-                        pairs.removeAll { source.contains($0.task) }
+                        app.desk.detachTasks(source)
                     }
-                    app.desk.taskPairs = pairs
                 }
                 let removed = source.map(\.uuidString).sorted()
                 var reasons = entry.reductionReasons ?? [:]
@@ -314,42 +314,65 @@ extension DreamPass {
             }
         }
         if rows != library.allRecords {
-            entry.graphBackup = DreamGraphBackup(before:library.allRecords,after:rows)
             guard library.commitConsolidation(rows) else { throw AssistantEdits.Failure.storage }
         }
     }
 }
 
 
-/// Only the subgraph changed by the consolidation, after any ordinary patches.
+/// Only the subgraph changed by consolidation, after all independent edits and task sync.
 /// Never overwrite a user edit made after that transaction.
 struct DreamGraphBackup: Codable {
-    private(set) var original: [MemoryRecord]
-    private(set) var expected: [String:String]
-    init(before:[MemoryRecord],after:[MemoryRecord]) {
+    let original: [MemoryRecord]
+    let expected: [String:String]
+    // Only reminders/pairs changed by reduction itself. In particular a
+    // reminder that became private before reduction never enters this list.
+    private struct ReminderChange: Codable {
+        let id: UUID
+        let original: JournalTodo?
+        let pair: TaskPair?
+        let expected: String?
+        let expectedPair: TaskPair?
+    }
+    private let reminders: [ReminderChange]?
+
+    init(before:[MemoryRecord],after:[MemoryRecord], beforeDesk: PersonalDesk? = nil, afterDesk: PersonalDesk? = nil) {
         let now=Dictionary(uniqueKeysWithValues:after.map { ($0.id,$0) })
-        let changed=before.filter { now[$0.id] != $0 }
-        original=changed
-        expected=Dictionary(uniqueKeysWithValues:changed.compactMap { record -> (String,String)? in
-            guard let row=now[record.id] else { return nil }
-            return (record.id.uuidString,AssistantEdits.revision(row))
+        let prior=Dictionary(uniqueKeysWithValues:before.map { ($0.id,$0) })
+        original=before.filter { now[$0.id] != $0 }
+        // Includes mirrors generated solely by a graph rewrite.
+        expected=Dictionary(uniqueKeysWithValues:after.compactMap { row -> (String,String)? in
+            guard prior[row.id] != row else { return nil }
+            return (row.id.uuidString,AssistantEdits.revision(row))
         })
+        guard let beforeDesk, let afterDesk,
+              beforeDesk.todos != afterDesk.todos || beforeDesk.taskPairs != afterDesk.taskPairs
+        else { reminders = nil; return }
+        let old = Dictionary(uniqueKeysWithValues: beforeDesk.todos.map { ($0.id, $0) })
+        let new = Dictionary(uniqueKeysWithValues: afterDesk.todos.map { ($0.id, $0) })
+        let pairs = Dictionary((beforeDesk.taskPairs ?? []).map { ($0.todo, $0) }, uniquingKeysWith: { a, _ in a })
+        let current = Dictionary((afterDesk.taskPairs ?? []).map { ($0.todo, $0) }, uniquingKeysWith: { a, _ in a })
+        let ids = Set(old.keys).union(new.keys).union(pairs.keys).union(current.keys)
+        reminders = ids.compactMap { id in
+            guard old[id] != new[id] || pairs[id] != current[id] else { return nil }
+            return ReminderChange(id: id, original: old[id], pair: pairs[id],
+                                  expected: new[id].map(AssistantEdits.revision), expectedPair: current[id])
+        }
     }
 
-    /// Finalize inside the transaction, after task reconciliation. Never expand
-    /// the undo graph to include new tasks or accept an unowned revision.
-    mutating func finalize(after rows: [MemoryRecord], owned: [UUID: String]) {
-        let indices = Dictionary(uniqueKeysWithValues: original.indices.map { (original[$0].id, $0) })
-        for row in rows {
-            guard let index = indices[row.id], let prior = expected[row.id.uuidString],
-                  owned[row.id] == prior else { continue }
-            let final = AssistantEdits.revision(row)
-            guard final != prior else { continue }
-            expected[row.id.uuidString] = final
-            // Undo restores the old edges, not a completion suggestion invalidated
-            // by a new task that will survive undo (even if later completed).
-            if row.finishProposal == nil { original[index].finishProposal = nil }
+    private func restoreReminders(in desk: inout PersonalDesk) throws {
+        guard let reminders, !reminders.isEmpty else { return }
+        let todos = Dictionary(grouping: desk.todos, by: \.id)
+        let pairs = Dictionary(grouping: desk.taskPairs ?? [], by: \.todo)
+        for change in reminders {
+            guard (todos[change.id]?.count ?? 0) <= 1, (pairs[change.id]?.count ?? 0) <= 1,
+                  todos[change.id]?.first.map(AssistantEdits.revision) == change.expected,
+                  pairs[change.id]?.first == change.expectedPair else { throw AssistantEdits.Failure.stale }
         }
+        let affected = Set(reminders.map(\.id))
+        desk.todos.removeAll { affected.contains($0.id) }
+        desk.todos += reminders.compactMap(\.original)
+        desk.taskPairs = (desk.taskPairs ?? []).filter { !affected.contains($0.todo) } + reminders.compactMap(\.pair)
     }
 
     @MainActor static func restore(_ key:UUID,app:JarvisStore,library:MemoryStore) throws {
@@ -360,18 +383,24 @@ struct DreamGraphBackup: Codable {
                   history.entries[idx].restoredAt==nil else { throw AssistantEdits.Failure.stale }
             var rows=store.allRecords
             let revisions=Dictionary(uniqueKeysWithValues:rows.map { ($0.id.uuidString,AssistantEdits.revision($0)) })
-            let restoring=Set(backup.original.map(\.id))
-            let known=Set(rows.map(\.id)).union(restoring)
+            let prior = Set(backup.original.map(\.id))
+            let restoring = prior.union(backup.expected.keys.compactMap(UUID.init(uuidString:)))
+            let known = Set(rows.map(\.id)).subtracting(restoring).union(prior)
+            guard restoring.allSatisfy({ revisions[$0.uuidString] == backup.expected[$0.uuidString] }),
+                  !rows.contains(where: { !restoring.contains($0.id) && !Set($0.links).isSubset(of: known) })
+            else { throw AssistantEdits.Failure.stale }
             for row in backup.original {
-                let id=row.id.uuidString
-                guard revisions[id]==backup.expected[id],Set(row.links).isSubset(of:known),
+                guard Set(row.links).isSubset(of:known),
                       !rows.contains(where: { !restoring.contains($0.id) && $0.category==row.category &&
                             $0.title.localizedCaseInsensitiveCompare(row.title) == .orderedSame })
                 else { throw AssistantEdits.Failure.stale }
             }
+            var view = desk.desk
+            try backup.restoreReminders(in: &view)
             rows.removeAll { restoring.contains($0.id) }
             rows.append(contentsOf:backup.original)
             guard store.commitConsolidation(rows) else { throw AssistantEdits.Failure.storage }
+            if view != desk.desk { desk.desk = view }
             history.entries[idx].restoredAt=Date()
             history.entries[idx].graphBackup=nil
             try history.save(desk.home)

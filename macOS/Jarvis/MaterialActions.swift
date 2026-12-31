@@ -11,6 +11,7 @@ private struct MaterialDecision<Details: View>: View {
     @State private var submitted = false
 
     var body: some View {
+        let height: CGFloat = removing ? 368 : min(532, 312 + CGFloat(fileCount) * 62)
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 let color = removing ? MemoryPalette.danger : MemoryPalette.project
@@ -47,7 +48,8 @@ private struct MaterialDecision<Details: View>: View {
         }
         .font(.system(size: 13)).foregroundStyle(MemoryPalette.ink)
         .padding(DeskSurfaceStyle.contentInset)
-        .sheetBounds(width: 520, height: removing ? 368 : min(532, 312 + CGFloat(fileCount) * 62))
+        .frame(minWidth: 0, idealWidth: 520, maxWidth: 520,
+               minHeight: 0, idealHeight: height, maxHeight: height)
     }
 }
 

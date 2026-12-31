@@ -120,6 +120,14 @@ import SQLite3
         try expect(TaskSync.clearObsoleteSuggestions(&stale) &&
             stale.filter { $0.finishProposal != nil }.map(\.id) == [independent.id], "same rule when clearing proposals")
 
+        // The undo view has the original edges. A project merge can put the
+        // project-to-task edge on a different card in the committed graph.
+        var undoView = [direct, reverse, independent]
+        undoView[0].links = []
+        try expect(TaskSync.clearObsoleteSuggestions(&undoView, openWorkIn: rows) &&
+            undoView.filter { $0.finishProposal != nil }.map(\.id) == [independent.id] &&
+            undoView.allSatisfy { $0.links.isEmpty }, "final graph invalidates both directions without copying links")
+
         rows[3].frozenAt = now
         try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
                    "frozen tasks do not block projects")

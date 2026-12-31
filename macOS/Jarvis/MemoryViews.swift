@@ -287,8 +287,6 @@ private enum OverviewSubpage: Equatable {
 }
 
 struct DemoMemoryPage: View {
-    @EnvironmentObject private var app: JarvisStore
-
     var body: some View {
         MemoryPage(topic: nil, sample: .constant(false), active: true)
             .overlay(alignment: .bottomTrailing) { DeskToasts() }
@@ -413,7 +411,7 @@ private struct MemoryPage: View {
         }
         .deskSheet(isPresented: $app.reportArchive) { WeeklyHistory() }
         .environmentObject(app.memoryRuntime)
-        .sheet(isPresented: $showDemo) { DemoLibrarySheet() }
+        .deskSheet(isPresented: $showDemo, fitsOwner: true) { DemoLibrarySheet() }
         .onChange(of: foreground) { _, active in
             if !active && selectedProject != nil { selectedProject = nil }
         }
@@ -571,7 +569,8 @@ private struct MemoryPage: View {
                         .deskTypography()
                         .environment(\.deskDimming, dimming)
                         .padding(.horizontal, DeskInsets.side)
-                        .environmentObject(app).environmentObject(store)
+                        .environmentObject(app).environmentObject(store).environmentObject(app.memoryRuntime)
+                        .defaultAppStorage(app.memoryPreferences)
                         .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
                         .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
                         .accessibilityHidden(!front)

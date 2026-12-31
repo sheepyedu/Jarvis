@@ -899,43 +899,6 @@ extension Entry {
     }
 }
 
-// Both transcript renderers pass only an entry and a slot. The local
-// bookmark is the sole authority for opening an already-sent file.
-struct SentAttachmentPreview: Identifiable {
-    let id: URL
-    let file: TranscriptFile
-
-    @MainActor init?(_ item: Entry, index: Int, app: JarvisStore) {
-        guard item.user else { return nil }
-        guard let attachment = item.attachment(at: index), let url = attachment.url else {
-            app.flash(app.t("找不到此附件的原件，请重新添加附件。", "Original unavailable. Please attach the file again."))
-            return nil
-        }
-        let file = TranscriptFile(path: attachment.name, location: "", attachment: attachment)
-        guard file.previewable else {
-            app.flash(app.t("暂不支持预览此格式。", "This file format cannot be previewed."))
-            return nil
-        }
-        guard let original = file.regular(in: url.deletingLastPathComponent()),
-              FileManager.default.isReadableFile(atPath: original.path) else {
-            app.flash(app.t("无法读取附件，请检查文件位置和读取权限。", "Check the file location and read permissions."))
-            return nil
-        }
-        self.id = original
-        self.file = file
-    }
-}
-
-extension View {
-    func sentAttachmentPreview(_ preview: Binding<SentAttachmentPreview?>, english: Bool) -> some View {
-        deskSheet(item: preview, fitsOwner: true) { original in
-            ChatFilePreview(file: original.file, root: original.id.deletingLastPathComponent(), en: english,
-                            materialName: original.file.path, dismiss: { preview.wrappedValue = nil })
-                .id(original.id).sheetBounds(width: 980, height: 720)
-        }
-    }
-}
-
 private struct SentAttachments: View {
     let item: Entry
     let labels: [String]
@@ -945,7 +908,7 @@ private struct SentAttachments: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             ForEach(labels.indices, id: \.self) { index in
-                Button { preview = SentAttachmentPreview(item, index: index, app: app) } label: {
+                Button { preview = SentAttachmentPreview(item, at: index, app: app) } label: {
                     HStack(spacing: 5) {
                         Image(deskIcon: "paperclip")
                             #if JARVIS_TODO_WINDOW_TEST
@@ -957,7 +920,7 @@ private struct SentAttachments: View {
                             #endif
                     }.padding(.vertical, 3).contentShape(Rectangle())
                 }
-                .buttonStyle(DeskTextLinkStyle()).deskFont(.caption)
+                .deskButtonCursors(.plain).foregroundStyle(.tint).deskFont(.caption)
                 .help(app.t("预览附件", "Preview attachment") + " · " + labels[index])
             }
         }

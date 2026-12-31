@@ -152,8 +152,8 @@ struct ReaderHistory: View {
         .onChange(of: chat) { _, _ in
             edge = false
             destination = nil
-            attachment = nil
             preview = nil
+            attachment = nil
             team = nil
             inspectingAgent = nil
             updateAgentNotes()
@@ -229,6 +229,9 @@ struct ReaderHistory: View {
         let streaming = event.id == "live" && (voice || waiting)
         guard entry != nil || streaming else { return }
         switch event.action {
+        case "attachment":
+            guard let entry, entry.user, let index = Int(value) else { return }
+            attachment = SentAttachmentPreview(entry, at: index, app: app)
         case "copy": copy(value)
         case "message": if let entry { copy(entry.text) }
         case "task": if let entry { app.tasks(entry.text, origin: entry) }
@@ -243,9 +246,6 @@ struct ReaderHistory: View {
         case "account": app.chatInput.panel = .usage
         case "quote":
             app.quoteCode(value, language: event.language)
-        case "attachment":
-            guard let entry, entry.user, let index = Int(value), entry.attachments?.indices.contains(index) == true else { return }
-            attachment = SentAttachmentPreview(entry, index: index, app: app)
         case "preview", "diagram":
             guard !streaming, value.utf8.count <= WorkMarkdown.maximumBytes else { return }
             preview = Preview(source: value, diagram: event.action == "diagram")

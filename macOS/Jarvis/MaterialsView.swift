@@ -578,7 +578,9 @@ struct MaterialsView: View {
                     .padding(18).background(.regularMaterial, in: .rect(cornerRadius: 12))
             }
         }
-        .deskSheet(item: $removal) { record in
+        // Both decisions scroll their details internally. Keep the actions
+        // outside a second scroll view so they stay reachable by accessibility.
+        .deskSheet(item: $removal, fitsOwner: true) { record in
             MaterialRemovalSheet(record: record) {
                 removing = true
                 Task {
@@ -588,7 +590,7 @@ struct MaterialsView: View {
                 }
             }.environmentObject(app)
         }
-        .deskSheet(item: $approval) { request in
+        .deskSheet(item: $approval, fitsOwner: true) { request in
             MaterialApprovalSheet(request: request) {
                 Task {
                     do {
@@ -696,7 +698,7 @@ struct MaterialsView: View {
 
     @ViewBuilder private func actions(_ record: MaterialRecord) -> some View {
         if status(record) != .preview {
-            DeskMenuAction(app.isDemo ? app.t("检查可读正文", "Check readable text") : app.t("确认提炼或重整…", "Analyze or recheck…"), deskIcon: "sparkles") { request([record]) }
+            DeskMenuAction(app.isDemo ? app.t("检查可读正文", "Check readable text") : app.t("确认提炼或重整…", "Analyze or recheck…"), deskIcon: app.isDemo ? "doc.text.magnifyingglass" : "sparkles") { request([record]) }
                 .disabled(runtime.running != nil).accessibilityIdentifier("materials.study")
         }
         DeskMenuAction(app.t("撤下资料…", "Remove material…"), deskIcon: "trash", role: .destructive) { removal = record }

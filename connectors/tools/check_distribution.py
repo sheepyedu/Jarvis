@@ -298,7 +298,7 @@ def validate_archive(archive):
     for member in archive.infolist():
         # Without the ZIP UTF-8 flag, standard readers decode Chinese titles
         # as CP437. Renaming even one bundled file invalidates the signature.
-        if (member.filename.startswith("Jarvis.app/Contents/Resources/DemoLibrary/")
+        if (member.filename.startswith("MemoraX Work.app/Contents/Resources/DemoLibrary/")
                 and not member.filename.isascii() and not (member.flag_bits & 0x800)):
             raise ValueError("Use UTF-8 ZIP entry names for demo materials")
         path = member.filename.rstrip("/")

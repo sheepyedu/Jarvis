@@ -140,7 +140,7 @@ struct DeskPanelClose: View {
         ToolGlyph("xmark", title, action: action)
             .accessibilityIdentifier("desk.panel.close")
             #if JARVIS_TODO_WINDOW_TEST
-            .windowTarget("desk-close")
+            .windowTarget("panel-close")
             #endif
             .keyboardShortcut(shortcut)
             .onExitCommand(perform: shortcut == .defaultAction ? action : nil)
