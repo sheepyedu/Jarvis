@@ -21,3 +21,11 @@ The frozen run feeds canonical source text directly to the production in-memory 
 | wall_s | Per-group elapsed time including verification, input and indexing |
 
 The public [1.06 audit](../generalization_v106/README.md) reproduces historical scores. Rebuilding historical model runs requires the original tag and dependencies. This regression set was used during development. New generalization claims require a new holdout.
+
+## Local original-file readback
+
+Run `bash benchmarks/swift_v4/pool.sh "$CORPUS"` on macOS with an absolute path to an authorized local input folder. Use a temporary HOME, CFFIXED_USER_HOME and TMPDIR outside the input folder. The wrapper compiles the desktop Swift sources in scratch space. Its test process uses a second temporary profile, denies network access, launches no child processes and permits writes only under its own scratch directory. A normal exit or error removes the disposable library and parser diagnostics. Keep the scratch area private and allow several GiB each for memory and disk.
+
+The test imports all regular files except Finder metadata and skips symbolic links. It verifies copies through the material store, extracts line-screened evidence and builds one in-memory FTS5 index. Every indexed source must pass an exact midpoint window check. Each probe uses a quoted 64-character slice around that midpoint with line breaks replaced by spaces and edge ASCII words stripped. If this leaves no searchable terms it uses the opening 64 characters. Ranking uses the production search function with five results. Metrics count returned sources, original file at ranks one and five, and whether the matched segment contains the original midpoint. The reported repeated probes are identical probe strings, independent of file identity. Probe text, titles and references stay in memory.
+
+A decoded image, a readable PDF with no text layer and a restricted PDF are reported separately from extraction failures. An import discrepancy, unclassified parse failure, window mismatch, index count mismatch or empty search result fails the run. A different file ranked first is recorded as a retrieval miss. The task measures self-retrieval under duplication, separate from the question-based benchmarks above. See the [full local run](../../docs/SWIFT_V4_POOL_REPORT.md).
