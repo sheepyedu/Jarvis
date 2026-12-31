@@ -186,20 +186,28 @@ import UniformTypeIdentifiers
         let untouched = controlStore.records
         let other = JarvisStore(dataFolder: root.appendingPathComponent("control/desktop"))
         other.navigate(.todos)
-        other.draft = "Keep my draft"
-        other.showSettings = true
         let demo = DemoSession(source: source, directory: root)
-        precondition(demo.desk(other) === other)
+        let updater = AppUpdater()
+        updater.start(app: other, demo: demo)
+        precondition(demo.desk(other) === other && updater.waitingReason(other) == nil)
+        other.showSettings = true
         demo.enter(from: other)
         guard case .loading(let cancelled) = demo.state else { preconditionFailure("Demo did not start") }
         let firstLoad = demo.loading
         precondition(!other.showSettings && demo.desk(other) == nil)
+        precondition(updater.waitingReason(other) != nil, "Update must wait while demo loads")
         demo.exit()
+        precondition(updater.waitingReason(other) == nil)
+        other.draft = "Keep my draft"
         demo.enter(from: other)
         await firstLoad?.value
         precondition(!fm.fileExists(atPath: cancelled.root.path))
         await demo.loading?.value
         guard case .active(let sample) = demo.state else { preconditionFailure("Demo not active") }
+        precondition(other.draft == "Keep my draft")
+        other.draft = ""
+        precondition(updater.waitingReason(other) != nil, "Update must wait on the demo desktop")
+        other.draft = "Keep my draft"
         let app = sample.app
         let memory = sample.memory
         let original = memory.records
@@ -313,13 +321,17 @@ import UniformTypeIdentifiers
         demo.exit()
         view.layoutSubtreeIfNeeded()
         precondition(demo.desk(other) === other && other.draft == "Keep my draft" && other.sidebarSelection == .todos)
+        other.draft = ""
+        precondition(updater.waitingReason(other) == nil)
         let failed = DemoSession(source: root.appendingPathComponent("no-bundle"), directory: root)
+        let recoveryUpdater = AppUpdater()
+        recoveryUpdater.start(app: other, demo: failed)
         failed.enter(from: other)
         await failed.loading?.value
         guard case .loadFailed = failed.state else { preconditionFailure("Bad bundle accepted") }
-        precondition(failed.desk(other) == nil)
+        precondition(failed.desk(other) == nil && recoveryUpdater.waitingReason(other) != nil)
         failed.exit()
-        precondition(failed.desk(other) === other)
+        precondition(failed.desk(other) === other && recoveryUpdater.waitingReason(other) == nil)
         let leftovers = try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("Jarvis-Demo-") }
         precondition(leftovers.isEmpty && JarvisStore(dataFolder: other.home).desk.todos.isEmpty)
         precondition(!fm.fileExists(atPath: reset.root.path) && MemoryStore(folder: control).records == untouched)

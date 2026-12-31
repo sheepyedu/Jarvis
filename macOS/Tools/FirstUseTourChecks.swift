@@ -25,7 +25,7 @@ private struct MovingTourTargets: View {
     var body: some View {
         ZStack {
             TourDraftField(fixture: fixture).frame(width: 160, height: 30)
-                .tourTarget(.memoryChat).position(x: 150, y: 84)
+                .tourTarget(.memoryOverview).position(x: 150, y: 84)
             if let x = fixture.primary {
                 Color.indigo.frame(width: 140, height: 28)
                     .tourTarget(.memoryEdit).position(x: x, y: 92)
@@ -70,7 +70,7 @@ private struct MovingTourTargets: View {
         let draft = fixture.draft!
         draft.stringValue = "preserve draft"
         app.tour.begin(.memory)
-        try await check(150, step: .memoryChat)
+        try await check(150, step: .memoryOverview)
         app.tour.move(.memoryEdit)
         try await check(150) // Same physical control, now a fallback.
         fixture.primary = 620
@@ -136,6 +136,9 @@ private struct MovingTourTargets: View {
         precondition(TourSpace(rawValue: "work") == nil)
         precondition(TourSpace.connectors.steps.count == 7 && TourSpace.connectors.steps.last == .connected)
         precondition(TourStep(rawValue: "daily") == nil && TourStep.weekly.space == .memory)
+        setup.set("memoryChat", forKey: "jarvis.tour.memory.v1")
+        precondition(flow.pending(.memory) == .memoryOverview)
+        setup.removeObject(forKey: "jarvis.tour.memory.v1")
         for oldStep in ["daily", "weekly"] {
             setup.set(oldStep, forKey: "jarvis.tour.jarvis.v1")
             precondition(flow.pending(.jarvis) == .dream)

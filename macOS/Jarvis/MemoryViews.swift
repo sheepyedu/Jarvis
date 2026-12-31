@@ -638,6 +638,7 @@ private struct MemoryPage: View {
                     .buttonStyle(.deskPrimary)
                     .fixedSize()
                     .deskMeasure("新建记忆", .control)
+                    .tourTarget(.memoryEdit)
                 }
             }
         }.deskActionGroup()
@@ -704,6 +705,7 @@ private struct MemoryPage: View {
                     clearFilters()
                     category = nil
                 }
+                .tourTarget(.memoryOverview)
 
                 ForEach(categories) { type in
                     let active = category == type

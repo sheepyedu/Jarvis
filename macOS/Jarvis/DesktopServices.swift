@@ -11,7 +11,8 @@ import Combine
     deinit { jobs.forEach { $0.cancel() } }
 
     func start<Model: FinanceLoginModel>(
-        app: JarvisStore, memories: MemoryStore, session: Model, reveal: @escaping () -> Void
+        app: JarvisStore, memories: MemoryStore, session: Model, demo: DemoSession? = nil,
+        reveal: @escaping () -> Void
     ) {
         guard !started else {
             session.checkDeadline()
@@ -40,7 +41,7 @@ import Combine
         #if JARVIS_SANDBOX
         SandboxRuntime.shared.attach(app: app, memories: memories)
         #else
-        AppUpdater.shared.start(app: app)
+        AppUpdater.shared.start(app: app, demo: demo)
         #endif
         #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
         _ = ConnectorFilterManager.shared

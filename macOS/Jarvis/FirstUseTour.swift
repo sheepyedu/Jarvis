@@ -7,7 +7,7 @@ enum TourSpace: String, CaseIterable {
         switch self {
         case .connectors: [.available, .codex, .connect, .manual, .interval, .refresh, .connected]
         case .jarvis: [.chat, .todos, .addTodo, .scheduled, .request, .archive, .dream, .settings]
-        case .memory: [.memoryChat, .memoryEdit, .weekly]
+        case .memory: [.memoryOverview, .memoryEdit, .weekly]
         }
     }
     func name(_ en: Bool) -> String {
@@ -22,7 +22,7 @@ enum TourSpace: String, CaseIterable {
 enum TourStep: String, CaseIterable {
     case available, codex, connect, manual, interval, refresh, connected
     case chat, todos, addTodo, scheduled, request, archive, dream, settings
-    case memoryChat, memoryEdit, weekly
+    case memoryOverview, memoryEdit, weekly
 
     var space: TourSpace { TourSpace.allCases.first { $0.steps.contains(self) }! }
     var panel: Bool { space == .connectors && self != .available && self != .codex }
@@ -36,7 +36,7 @@ enum TourStep: String, CaseIterable {
     }
     var fallback: TourStep? {
         switch self {
-        case .memoryEdit: .memoryChat
+        case .memoryEdit: .memoryOverview
         case .connect, .refresh: .manual
         default: nil
         }
@@ -110,12 +110,12 @@ enum TourStep: String, CaseIterable {
         case .settings:
             ("slider.horizontal.3", en ? "Choose when to organize" : "设置自动整理时间",
              en ? "Open Schedule & notifications to change the automatic interval, pause Dreaming or manage notifications." : "点「整理与通知」，设置自动整理间隔，查看下次运行时间，也可以暂停整理或调整通知。")
-        case .memoryChat:
-            ("sparkles", en ? "Ask about memory" : "和 MemoraX Work 一起检查记忆",
-             en ? "Use the conversation above your cards to find related memories. Try “Which projects might be duplicates?”" : "在记忆卡片上方的对话区，试着问「哪些项目可能重复？」MemoraX Work 可以帮你找出有关联的记录。")
+        case .memoryOverview:
+            ("square.stack.3d.up", en ? "Explore your memories" : "浏览记忆",
+             en ? "Overview shows recent memories and priority to-dos. Use the tabs to explore projects, people, tasks and knowledge." : "在总览里查看最近记忆和重点待办。切换上方标签，查看项目、人物、待办任务和知识。")
         case .memoryEdit:
-            ("square.and.pencil", en ? "Refine your memories" : "让记忆更准确",
-             en ? "Describe a correction or ask for a merge. Include a person or project so MemoraX Work can check the right records." : "说清人物或项目，再补充更正内容。例如「把展览项目的交付日期改到周五」。也可以让 MemoraX Work 帮你整理重复记录。")
+            ("square.and.pencil", en ? "Add or edit a memory" : "补充记忆",
+             en ? "Choose New Memory to record a detail, or open an existing memory to edit it." : "点「新建记忆」记下新信息，也可以打开已有记忆修改内容。")
         }
     }
 }
@@ -272,7 +272,6 @@ struct TourPlacement {
         switch step {
         case .request, .archive: extra = 45
         case .available: extra = size.width < 880 ? 40 : 0
-        case .memoryChat: extra = 50
         default: extra = 0
         }
         let gap: CGFloat = 18 + extra

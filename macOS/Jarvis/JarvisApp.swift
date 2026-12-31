@@ -89,7 +89,7 @@ private struct DesktopUI: App {
             .environment(\.locale, app.locale)
             .preferredColorScheme(app.theme.scheme)
             .onAppear {
-                services.start(app: app, memories: memories, session: session, reveal: reveal)
+                services.start(app: app, memories: memories, session: session, demo: demo, reveal: reveal)
                 #if JARVIS_SANDBOX
                 if SandboxRuntime.headless { return }
                 #endif
