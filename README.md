@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03"><strong>Download 1.03 ↗</strong></a>　·　
-  <a href="#new-in-103">New in 1.03</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07"><strong>Download 1.07 ↗</strong></a>　·　
+  <a href="#macos-107">New in 1.07</a>　·　
   <a href="#why-jarvis">Highlights</a>　·　
   <a href="#connectors">Connectors</a>　·　
   <a href="#native-audio--video">Native Audio</a>　·　
@@ -40,13 +40,15 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 | **AI-prioritized to-dos &amp; inline background Agents** | Orders what matters today, tracks completion proposals, and delegates multi-step research or verification to background agents directly inside Home chat. |
 | **Daily &amp; weekly briefings** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
-## macOS 1.07 · Plan B preview
+## macOS 1.07
 
-[Download the macOS arm64 pre-release](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07-b) · [Verification and release notes](macOS/RELEASE-1.07-B.md)
+[Download for macOS arm64](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07) · [Upgrade notes and checksum](macOS/RELEASE-1.07.md) · [Offline evaluation of 2,476 files](docs/SWIFT_V4_POOL_REPORT.md)
 
-In **Memory → Materials**, import local files or Feishu exports for offline preview. Filter by name, source and format. Use the file menu to approve one revision, or review the listed versions before sending a batch. Home with Full Access can search the originals read during an approved pass. Removing a copy clears dependent memories locally. Rechecking another affected source requires a separate confirmation.
+Open **Memory** to explore the timeline and priority tasks, edit project rules and filter people or knowledge by linked project. Local edits alone are organized on your Mac, on a schedule or on demand. You can also switch to manual only. Deleted memories go to Archive for recovery.
 
-The desktop uses Flow's model path and one Swift memory store. The earlier Python research host and its external sharing interface are retired. [Read the scope, recovery behavior and test results](docs/SWIFT_V4_MERGE.md). The older download links below describe previous releases.
+In **Memory → Materials**, preview local files or Feishu exports offline. Review the exact revisions before approving a model run. With Full Access, Home can search the originals read during that run. Removing a material clears its managed copy and dependent memories, including archived cards. Reprocessing other affected sources requires separate confirmation.
+
+The desktop uses Flow and a single Swift V4 memory store. The old research host, direct Ark integration and research sharing interface are retired. Legacy research files and permissions do not migrate automatically. [See the interface, recovery behavior and validation results](docs/SWIFT_V4_MERGE.md).
 
 ## New in 1.03
 
@@ -171,15 +173,15 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 
 ### 1. Download and move to Applications
 
-Download [**Jarvis-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.03/Jarvis-1.03-72-macOS-arm64.zip) from Releases, unzip it, and drag **`Jarvis.app`** into **Applications** (`/Applications`).
-
-**1.03 (build 72)** · To check the ZIP before extracting it, run this command in your download folder and compare the SHA-256 digest.
+**1.07 (build 76)** requires an Apple Silicon Mac running macOS 26 or later. Save [Jarvis-1.07-76-macOS-arm64.zip](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip) and the [SHA-256 checksum](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip.sha256) in the same folder. Run the following command there.
 
 ```sh
-shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
+shasum -a 256 -c Jarvis-1.07-76-macOS-arm64.zip.sha256
 ```
 
-`09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
+SHA-256 `22701dffb0da5ffd392c6e23817d193e0b626f5e43dd4b9c4959283a206d0e01`
+
+After the check returns `OK`, quit Jarvis, back up your data and move the extracted **`Jarvis.app`** to **Applications**.
 
 ### 2. First launch (unnotarized macOS app)
 
@@ -265,4 +267,4 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>

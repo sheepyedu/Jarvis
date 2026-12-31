@@ -144,11 +144,29 @@ enum ReleasePublisher {
                 "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/Jarvis",
                 "Contents/_CodeSignature/CodeResources",
             ]
+            // Keep the embedded helpers explicit. A new file under an approved
+            // directory must not ship implicitly, even when the app is signed.
+            let bundledFiles = Set([
+                "JarvisDSH/terminal.py",
+                "JarvisRemote/deploy.py", "JarvisRemote/jarvis_remote_daemon.py",
+                "JarvisVoice/codex_webrtc.py", "JarvisVoice/local_voice.py",
+                "JarvisVoice/setup_codex_rt.py", "JarvisVoice/setup_local_voice.py",
+                "Math/DOMPurify-LICENSE.txt", "Math/KaTeX-LICENSE.txt", "Math/Pele-LICENSE.txt",
+                "Math/diagram.js", "Math/katex.min.js",
+                "JarvisRelay/.dockerignore", "JarvisRelay/Caddyfile", "JarvisRelay/Dockerfile",
+                "JarvisRelay/apns.mjs", "JarvisRelay/apple.mjs", "JarvisRelay/deploy-ssh.sh",
+                "JarvisRelay/docker-compose.yml", "JarvisRelay/install-linux.sh",
+                "JarvisRelay/jarvis-relay-https.service", "JarvisRelay/jarvis-relay.service",
+                "JarvisRelay/memory.mjs", "JarvisRelay/protocol.mjs", "JarvisRelay/push.mjs",
+                "JarvisRelay/routing.mjs", "JarvisRelay/server.mjs", "JarvisRelay/websocket.mjs",
+            ].map { "Contents/Resources/" + $0 })
             let directories: Set<String> = [
                 "Contents", "Contents/MacOS", "Contents/_CodeSignature", "Contents/Resources",
                 "Contents/Resources/Guides", "Contents/Resources/JarvisID",
                 "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages",
                 "Contents/Resources/en.lproj", "Contents/Resources/zh-Hans.lproj",
+                "Contents/Resources/JarvisDSH", "Contents/Resources/JarvisRemote",
+                "Contents/Resources/JarvisVoice", "Contents/Resources/JarvisRelay", "Contents/Resources/Math",
             ]
             var total = 0
             let prefix = app.resolvingSymlinksInPath().path + "/"
@@ -181,7 +199,8 @@ enum ReleasePublisher {
                 } else if relative == "Contents/Resources/wechat_local.py" {
                     original = resources.deletingLastPathComponent().deletingLastPathComponent()
                         .appendingPathComponent("connectors/jarvis_connectors/wechat_local.py")
-                } else if relative == "Contents/Resources/Jarvis.icns"
+                } else if bundledFiles.contains(relative)
+                    || relative == "Contents/Resources/Jarvis.icns"
                     || relative == "Contents/Resources/JarvisID/connector_sources.py"
                     || relative.wholeMatch(of: #/Contents\/Resources\/SourceGuides\/[a-z0-9-]+\/(?:en|zh-Hans)-human\.md/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/GuideImages\/[a-z0-9-]+\/(?:[a-z0-9-]+\.png|(?:en|zh-Hans)\.svg)/#) != nil

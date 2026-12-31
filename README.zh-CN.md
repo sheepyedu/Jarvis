@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03"><strong>下载 1.03 ↗</strong></a>　·　
-  <a href="#103-新功能">1.03 新功能</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07"><strong>下载 1.07 ↗</strong></a>　·　
+  <a href="#macos-107">1.07 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
@@ -40,13 +40,15 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **AI 规划待办 + 首页后台智能体** | 自动按轻重缓急排好今日清单、基于证据提议完工，并可在首页对话内直接调用后台智能体并行检索、核验与汇总。 |
 | **每日简报与每周复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
 
-## macOS 1.07 · 方案 B 预发布
+## macOS 1.07
 
-[下载 macOS arm64 预发布包](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07-b) · [校验和试用说明](macOS/RELEASE-1.07-B.md)
+[下载 macOS arm64 正式版](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07) · [升级说明与校验和](macOS/RELEASE-1.07.md) · [2,476 份原件全量报告](docs/SWIFT_V4_POOL_REPORT.md)
 
-在**记忆 → 资料库**导入本地文件或飞书导出件后，可以先离线预览。可按文件名、来源和格式缩小范围，再从单份资料菜单或当前列表确认本轮发送的版本。首页在完整访问模式下可回查获准且读过的版本。撤下副本时会在本机清除关联记忆，连带资料需另行确认才能重整。
+在**记忆**中查看今日综述、跨日时间线和重点待办，编辑项目分类规则，按关联项目筛选人物与知识。只有本地编辑时，定时或手动整理都在本机完成。也可选择「仅手动整理」。删除记忆先移入归档库，可随时恢复。
 
-桌面沿用 Flow 推理通路和 Swift 记忆库。旧 Python 研究宿主及对外共享入口已退出桌面包。[合并范围、撤权恢复和测试结果](docs/SWIFT_V4_MERGE.md)列出了具体边界。下方下载链接对应历史版本。
+在**记忆 → 资料**导入本地文件或飞书导出件后，可离线预览。核对版本后再确认本轮发送。首页开启完整访问后可回查获准且读过的原文。撤下资料会清理本机受管副本和相关记忆，包括已归档的卡片。其他受影响资料需重新确认才能整理。
+
+桌面沿用 Flow 推理通路和 Swift V4 记忆库。旧项目研究宿主、方舟直连和研究共享入口已退役，旧研究文件不会自动迁移或授权。[查看界面、撤权恢复和验证记录](docs/SWIFT_V4_MERGE.md)。
 
 ## 1.03 新功能
 
@@ -171,15 +173,15 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ### 1. 下载并放入「应用程序」
 
-前往 Releases 下载 [**Jarvis-1.03-72-macOS-arm64.zip**](https://github.com/sheepyedu/Jarvis/releases/download/v1.03/Jarvis-1.03-72-macOS-arm64.zip)，解压后将 **`Jarvis.app`** 拖入 **「应用程序」**（`/Applications`）。
-
-**1.03（构建 72）** · 解压前可在下载目录运行以下命令，核对 ZIP 文件的 SHA-256。
+**1.07（构建 76）** 适用于 Apple 芯片 Mac 及 macOS 26 或更新版本。把 [Jarvis-1.07-76-macOS-arm64.zip](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip) 与 [SHA-256 校验文件](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip.sha256) 保存到同一目录，在该目录运行
 
 ```sh
-shasum -a 256 Jarvis-1.03-72-macOS-arm64.zip
+shasum -a 256 -c Jarvis-1.07-76-macOS-arm64.zip.sha256
 ```
 
-`09a4e5f435cf8ab6e494d5b0097a4b106548c2b80d19b8f0764c20b510c2f746`
+SHA-256 `22701dffb0da5ffd392c6e23817d193e0b626f5e43dd4b9c4959283a206d0e01`
+
+确认校验结果为 `OK` 后，退出旧版，备份 Jarvis 数据，再解压并将 **`Jarvis.app`** 放入 **「应用程序」**。
 
 ### 2. 首次打开（未公证应用引导）
 
@@ -265,4 +267,4 @@ CONFIGURATION=Release ./build.sh
 
 Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.03">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>

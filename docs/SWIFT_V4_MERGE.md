@@ -1,5 +1,9 @@
 # macOS 1.07（76）· 方案 B 纯 Swift V4 合并验证
 
+[macOS 1.07 正式版发行说明与校验和](../macOS/RELEASE-1.07.md) · [GitHub Release](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07)
+
+正式版使用 `61b75a1` 的应用源码和锁定依赖。发版提交仅更新说明与独立发布工具的资源检查。对照干净源码和重新打包的依赖，逐文件核对 1,987 个资源。离线检查精确列出随应用提供的终端、远程、语音、数学渲染和中继文件，继续拒绝额外文件、内容差异和符号链接。下文提及的预发布包、早期在线样例及阶段性耗时保留原验证口径。正式版包含 [2,476 份原件全量验证](SWIFT_V4_POOL_REPORT.md)期间完成的修复。
+
 ## 范围
 
 `ef5704c` 使用 Git merge 合并 #50 `b4e7ab0` 和 #51 `3f0c374`，保留 v1.04、v1.05、v1.06 的提交历史。GitHub Actions 路由与 #51 逐字节一致。构建脚本、离线门禁和桌面沙盒都接受静态库路径 `ZSTD_LIBRARY` 和 `JARVIS_ZSTD_LIBRARY`，同时提供时前者优先。
