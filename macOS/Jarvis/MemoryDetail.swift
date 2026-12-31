@@ -281,14 +281,14 @@ struct MemoryDetail: View {
                         !(item.category == .projects && row.category == .tasks
                             || item.category == .tasks && row.category == .projects)
                     }
-                    if !related.isEmpty || (!preview && item.category == .people) {
+                    if !related.isEmpty || !preview {
                         HStack {
                             Text(app.t("关联记忆", "Linked memories")).font(.headline)
                             if !related.isEmpty {
                                 Text("\(related.count)").font(.memoryNumber(12)).foregroundStyle(MemoryPalette.muted)
                             }
                             Spacer()
-                            if !preview && item.category == .people {
+                            if !preview {
                                 Button {
                                     showingLinkPicker = true
                                 } label: {
@@ -336,16 +336,11 @@ struct MemoryDetail: View {
                     Button(role: .destructive) {
                         confirm = true
                     } label: {
-                        Label(app.t("删除", "Delete"), systemImage: "trash")
+                        Label(app.t("删除记忆", "Delete memory"), systemImage: "archivebox")
                     }
                     .buttonStyle(.plain).foregroundStyle(MemoryPalette.danger)
                     Spacer()
                     if item.category != .people {
-                        Button {
-                            showingLinkPicker = true
-                        } label: {
-                            Label(app.t("添加关联", "Add link"), systemImage: "link")
-                        }.buttonStyle(MemoryActionStyle())
                         Menu {
                             ForEach([MemoryCategory.tasks, .knowledge, .projects, .life]) { type in
                                 Button {
@@ -392,38 +387,22 @@ struct MemoryDetail: View {
         .sheet(item: $summarizing) { person in PeopleSummary(personID: person.id) }
         .sheet(item: $editing) { record in MemoryEditor(initial: record, editingExisting: true) { _ in } }
         .sheet(item: $linkedDraft) { record in MemoryEditor(initial: record, fixedTopic: true) { _ in } }
-        .alert(item.category == .people ? app.t("删除「\(item.title)」？","Delete “\(item.title)”?") : app.t("删除这条记忆？", "Delete this memory?"), isPresented: $confirm) {
+        .alert(app.t("将「\(item.title)」移入归档库？", "Archive “\(item.title)”?"), isPresented: $confirm) {
             Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("删除", "Delete"), role: .destructive) {
-                let linked = app.desk.taskPairs?.first { $0.task == item.id }?.todo
-                if item.category == .people {
-                    guard store.removePerson(item) else {
-                        app.flash(app.t("人物已变更或无法保存。","This person changed or could not be removed."))
-                        return
-                    }
-                    UserDefaults.standard.set(true,forKey:"jarvis.people.hideSample")
-                    dismiss()
-                } else if store.remove(item.id) {
-                    if let linked, let todo = app.desk.todos.first(where: { $0.id == linked }) {
-                        app.discardTodo(todo)
-                    }
-                    dismiss()
+            Button(app.t("移入归档库", "Archive"), role: .destructive) {
+                guard store.archive(item, app: app) else {
+                    app.flash(app.t("记忆已变更或无法保存。", "Memory changed or could not be archived."))
+                    return
                 }
+                if item.category == .people {
+                    UserDefaults.standard.set(true, forKey: "jarvis.people.hideSample")
+                }
+                app.flash(app.t("已移入归档库", "Moved to Archive"))
+                dismiss()
             }
         } message: {
-            if let link = app.desk.taskPairs?.first(where: { $0.task == item.id }),
-                app.desk.todos.contains(where: { $0.id == link.todo })
-            {
-                Text(
-                    app.t(
-                        "这项任务及其同步的待办将一并删除，所属项目会保留。",
-                        "The task and its linked to-do will be deleted. Its project will remain."))
-            } else {
-                Text(
-                    app.t(
-                        "关联关系会一并移除，其他记忆与原始资料将保留。",
-                        "Links will be removed. Other memories and source files will stay intact."))
-            }
+            Text(app.t("关联会保留。可在归档库中恢复或彻底删除。原始资料不受影响。",
+                       "Links are kept. Restore or permanently delete it in Archive. Source files are unchanged."))
         }
     }
 }
@@ -799,6 +778,10 @@ struct MemoryEditor: View {
                         if cleanedSector != originalSector || (!exists && !cleanedSector.isEmpty) {
                             draft.selectSector(cleanedSector.isEmpty ? nil : cleanedSector, manual: true)
                         }
+                    }
+                    if !exists && !Set(draft.links).isSubset(of: Set(store.records.map(\.id))) {
+                        failed = true
+                        return
                     }
                     if store.save(draft, assigning: membership) {
                         saved(store.records.first { $0.id == draft.id } ?? draft)

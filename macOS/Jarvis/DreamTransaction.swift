@@ -12,8 +12,8 @@ enum DreamTransaction {
     }
 
     private static let files = ["memory/library-v1.json", "desktop/desk-v1.json", "dreaming/history-v1.json"]
-    private static func pathsForCommit(revocation: Bool, material: Bool) -> [String] {
-        files + (revocation ? ["memory/assets-v1.json"] : []) + (material ? ["Materials/index-v1.json"] : [])
+    private static func pathsForCommit(includingAssets: Bool, material: Bool) -> [String] {
+        files + (includingAssets ? ["memory/assets-v1.json"] : []) + (material ? ["Materials/index-v1.json"] : [])
     }
 
     private struct Intent: Codable {
@@ -60,7 +60,7 @@ enum DreamTransaction {
         try locked(paths) {
             if let bytes = try read(paths.intent, limit: 4096) {
                 guard bytes.count <= 4096, let intent = try? JSONDecoder().decode(Intent.self, from: bytes),
-                      (intent.version == 1 && intent.materialFolder == nil && intent.purgeReports == nil) || intent.version == 2
+                      ((intent.version == 1 || intent.version == 3) && intent.materialFolder == nil && intent.purgeReports == nil) || intent.version == 2
                 else { throw Failure.damaged }
                 try finish(paths, intent)
             }
@@ -126,13 +126,44 @@ enum DreamTransaction {
         }
     }
 
+    // v3 includes assets but has no revocation side effects (v2 only).
+    // Changes to queue, classifications and source cursor publish together.
+    static func editLibrary<T>(app: JarvisStore, library: MemoryStore,
+                               body: (JarvisStore, MemoryStore) throws -> T) throws -> T {
+        try commitLocal(app: app, library: library, requiresModelAccess: false, editingAssets: true) { shadow, store in
+            let value = try body(shadow, store)
+            if !FileManager.default.fileExists(atPath: DreamHistory.file(shadow.home).path) {
+                try DreamHistory().save(shadow.home)
+            }
+            return value
+        }
+    }
+
+    static func deleteArchived(_ expected: MemoryRecord, app: JarvisStore, library: MemoryStore) throws {
+        try editLibrary(app: app, library: library) { shadow, store in
+            guard store.permanentlyRemoveArchived(expected) else { throw Failure.conflict }
+            if expected.category == .tasks {
+                var desk = shadow.desk
+                let native = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && $0.fromTodo }.map(\.todo))
+                for i in desk.todos.indices where native.contains(desk.todos[i].id) {
+                    desk.todos[i].suppressMemoryMirror = true
+                }
+                let generated = Set((desk.taskPairs ?? []).filter { $0.task == expected.id && !$0.fromTodo }.map(\.todo))
+                desk.todos.removeAll { generated.contains($0.id) }
+                desk.removePlanReferences(to: generated)
+                desk.taskPairs?.removeAll { $0.task == expected.id }
+                shadow.desk = desk
+            }
+        }
+    }
+
     private static func commitLocal<T>(
         app: JarvisStore, library: MemoryStore, requiresModelAccess: Bool,
-        revoking: Bool = false, material: (UUID, Data)? = nil,
+        revoking: Bool = false, editingAssets: Bool = false, material: (UUID, Data)? = nil,
         body: (JarvisStore, MemoryStore) throws -> T
     ) throws -> T {
         let paths = try Paths(home: app.home)
-        let files = pathsForCommit(revocation: revoking, material: material != nil)
+        let files = pathsForCommit(includingAssets: revoking || editingAssets, material: material != nil)
         guard !requiresModelAccess || app.homeAccess == .full else { throw Failure.unauthorized }
         guard library.references(paths.root.appendingPathComponent(files[0])) else { throw Failure.conflict }
         return try locked(paths) {
@@ -181,7 +212,7 @@ enum DreamTransaction {
             guard library.matchesSavedLibrary(), AssistantEdits.matchesSavedDesk(app),
                 try fingerprints(paths.root, files) == before
             else { throw Failure.conflict }
-            let intent = Intent(version: revoking ? 2 : 1, ticket: ticket, before: before, after: after,
+            let intent = Intent(version: revoking ? 2 : (editingAssets ? 3 : 1), ticket: ticket, before: before, after: after,
                                 materialFolder: material?.0, purgeReports: (value as? DreamRevocation.Result)?.purgeReports)
             let pending = shadow.appendingPathComponent("intent")
             try write(try JSONEncoder().encode(intent), to: pending)
@@ -193,7 +224,7 @@ enum DreamTransaction {
             try finish(paths, intent)
             if before[0] != after[0] { library.adopt(stagedLibrary.allRecords) }
             if before[1] != after[1] { app.adoptDreamDesk(stagedApp.desk) }
-            if revoking {
+            if revoking || editingAssets {
                 library.adoptAssets(stagedLibrary.assets)
                 if intent.purgeReports == true {
                     app.loadedMemoryChat?.invalidateForRevocation()
@@ -210,7 +241,7 @@ enum DreamTransaction {
     #endif
 
     private static func finish(_ paths: Paths, _ intent: Intent) throws {
-        let files = pathsForCommit(revocation: intent.version == 2, material: intent.materialFolder != nil)
+        let files = pathsForCommit(includingAssets: intent.version == 2 || intent.version == 3, material: intent.materialFolder != nil)
         guard intent.before.count == files.count, intent.after.count == files.count else { throw Failure.damaged }
         let shadow = paths.copy(intent.ticket)
         guard try ownedDirectory(shadow) else { throw Failure.damaged }

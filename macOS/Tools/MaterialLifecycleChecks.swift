@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 extension Dream2Checks {
     static func materialBoundaries(_ root: URL) async throws {
@@ -13,7 +14,7 @@ extension Dream2Checks {
               let slides = scan.rows.first(where: { $0.title == "deck.pptx" })?.text else {
             throw Failure(check: "Office import failed")
         }
-        for part in ["[现金流] A1=Fund🪙\tB1=账面", "A7=0\tB7=39", "C8=FALSE", "[uncalculated: SUM(A:A)]", "[Empty] [no extractable text]"] {
+        for part in ["[现金流] A1=Fund🪙\tB1=账面", "A7=0\tB7=39", "C8=FALSE", "[uncalculated: SUM(A:A)]", "[Chart] [chart sheet]", "[Empty] [no extractable text]"] {
             try expect(sheet.contains(part), "sheet labels, types, formulas and empty sheets: \(part)")
         }
         let pages = slides.split(separator: "\n").filter { !$0.hasPrefix("[slide") }
@@ -30,6 +31,16 @@ extension Dream2Checks {
             inputs.append(DreamEvidence(ref: DreamInputs.reference("materials", key), source: "materials",
                 date: now.addingTimeInterval(Double(inputs.count)), title: "same.txt", text: text, mine: nil))
         }
+        var handle: OpaquePointer?
+        guard sqlite3_open(":memory:", &handle) == SQLITE_OK, let db = handle else { throw Failure(check: "quote db") }
+        defer { sqlite3_close(db) }
+        try MaterialSegments.create(db)
+        add("draft", "NOVA-95844 green gold 33 units green amber extra context")
+        add("final", "NOVA-95844 green green gold 33 units")
+        for row in inputs { try MaterialSegments.add(row, to: db) }
+        let exact = try MaterialSegments.rank(["“NOVA-95844 green green gold 33 units”"], db: db, count: 5)
+        try expect(exact.count == 1 && exact.first?.ref == inputs[1].ref, "quoted order, repetition, ID and number")
+        inputs.removeAll()
         // The oldest of 129 large documents has a tail-only match. Same size,
         // prefix, suffix and midpoint across the corpus, differing at one amount.
         let padding = String(repeating: "条款普通。", count: 13000)
@@ -293,6 +304,23 @@ extension Dream2Checks {
         try expect(independent != nil, "independent card")
         let old = try request([b])
         let before = try DreamHistory.read(home)
+        let historyBytes = try Data(contentsOf: DreamHistory.file(home))
+        let local = LocalMemorySummary.render(library.records, label: "local")
+        try expect(try local?.contains(secret) == true && Data(contentsOf: DreamHistory.file(home)) == historyBytes,
+                   "view-only material fallback")
+        let neighbor = MemoryRecord(title: "Local link", body: "", category: .knowledge)
+        guard let original = library.records.first(where: { $0.title == secret }),
+              library.save(neighbor),
+              library.addLink(between: neighbor.id, and: original.id),
+              library.removeLink(between: neighbor.id, and: original.id),
+              library.addLink(between: neighbor.id, and: original.id),
+              let card = library.records.first(where: { $0.title == secret })
+        else { throw Failure(check: "studied card links") }
+        let queue = library.pendingChanges.filter { $0.recordID == neighbor.id }
+        try expect(!String(decoding: try JSONEncoder().encode(queue), as: UTF8.self).contains(secret),
+                   "link edits cannot copy material titles into an ordinary prompt")
+        try expect(library.archive(card, app: app) && LocalMemorySummary.render(library.records, label: "local")?.contains(secret) != true,
+                   "archive hides a locally summarized material")
         // Stress a repair whose surviving source was previously read end to end.
         let removed = try await runtime.revoke(a, app: app, library: library)
         try expect(removed.enqueuedRepairs == [keys[1]] && runtime.history.coveredIntervals(for: keys[1]).isEmpty,

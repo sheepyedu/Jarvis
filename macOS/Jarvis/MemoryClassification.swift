@@ -83,7 +83,7 @@ struct TopicRefinement: Equatable {
     var projectType: ProjectType?
     var active: Bool { projectType != nil || rank != nil || area != nil || project != .unchanged }
     func includes(_ task: MemoryRecord, index: TopicIndex?) -> Bool {
-        guard task.category == .tasks, let index else { return true }
+        guard [.tasks, .knowledge, .people].contains(task.category), let index else { return true }
         switch project {
         case .unchanged: return true
         case .independent: return !index[task].contains { $0.category == .projects }
@@ -193,12 +193,13 @@ struct TopicRefinementBar: View {
     var count: Int = 0
     private var importance: String { app.t("重要程度", "Importance") }
     private var area: String { app.t("任务类型", "Area") }
-    private var project: String { app.t("项目归属", "Project") }
+    private var project: String { type == .tasks ? app.t("项目归属", "Project") : app.t("关联项目", "Linked project") }
+    private var independent: String { type == .tasks ? app.t("独立任务", "Standalone") : app.t("未关联项目", "No linked project") }
     private var all: String { app.t("全部", "All") }
     private var projectName: String {
         switch selection.project {
         case .unchanged: return project
-        case .independent: return app.t("独立任务", "Standalone")
+        case .independent: return independent
         case .project(let id): return projects.first { $0.id == id }?.title ?? project
         }
     }
@@ -210,8 +211,8 @@ struct TopicRefinementBar: View {
                     Divider().frame(height: 16)
                     areas
                     Divider().frame(height: 16)
-                    projectMenu
                 }
+                projectMenu
             }.fixedSize()
             HStack(spacing: 9) {
                 Menu { rankOptions } label: {
@@ -221,16 +222,16 @@ struct TopicRefinementBar: View {
                     Menu { areaOptions } label: {
                         Label(selection.area?.label(app.english) ?? area, systemImage: "square.grid.2x2")
                     }
-                    projectMenu
                 }
+                projectMenu
                 if selection.active { clear }
             }.fixedSize()
             Menu {
                 Menu(importance) { rankOptions }
                 if type == .tasks {
                     Menu(area) { areaOptions }
-                    Menu(project) { projectOptions }
                 }
+                Menu(project) { projectOptions }
                 if selection.active {
                     Divider()
                     Button(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
@@ -274,7 +275,7 @@ struct TopicRefinementBar: View {
     private var projectMenu: some View {
         Menu { projectOptions } label: {
             Label(projectName, systemImage: "folder").lineLimit(1).truncationMode(.tail)
-        }.frame(maxWidth: 195).accessibilityIdentifier("tasks.byProject").help(projectName)
+        }.frame(maxWidth: 195).accessibilityIdentifier(type.rawValue + ".byProject").help(projectName)
     }
     private var rankOptions: some View {
         Picker(importance, selection: $selection.rank) {
@@ -294,8 +295,8 @@ struct TopicRefinementBar: View {
     }
     private var projectOptions: some View {
         Picker(project, selection: $selection.project) {
-            Text(app.t("全部项目与独立任务", "All projects and standalone tasks")).tag(TaskMembership.unchanged)
-            Text(app.t("独立任务", "Standalone")).tag(TaskMembership.independent)
+            Text(type == .tasks ? app.t("全部项目与独立任务", "All projects and standalone tasks") : all).tag(TaskMembership.unchanged)
+            Text(independent).tag(TaskMembership.independent)
             ForEach(projects) { parent in
                 Text(verbatim: parent.title).tag(TaskMembership.project(parent.id))
             }

@@ -7,6 +7,7 @@ struct MemoryArchiveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
+    @State private var deleting: MemoryRecord?
     @State private var query = ""
     @State private var selectedCategory: MemoryCategory?
 
@@ -154,6 +155,22 @@ struct MemoryArchiveSheet: View {
         .padding(22)
         .sheetBounds(width: 600, height: 520)
         .sheetTint(.secondary)
+        .alert(app.t("彻底删除这条记忆？", "Permanently delete memory?"),
+               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { row in
+            Button(app.t("取消", "Cancel"), role: .cancel) {}
+            Button(app.t("彻底删除", "Delete permanently"), role: .destructive) {
+                do {
+                    try DreamTransaction.deleteArchived(row, app: app, library: store)
+                    app.flash(app.t("记忆已彻底删除", "Memory deleted permanently"))
+                } catch {
+                    app.flash(app.t("记忆已变更或无法删除。", "Memory changed or could not be deleted."))
+                }
+            }
+        } message: { row in
+            Text(app.t("将永久删除「\(row.title)」及其关联，无法恢复。原始资料不受影响。",
+                       "Permanently delete “\(row.title)” and its links. This cannot be undone. Source files are unchanged."))
+        }
     }
 
     private func archiveRow(_ row: MemoryRecord) -> some View {
@@ -203,6 +220,12 @@ struct MemoryArchiveSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            Button(role: .destructive) { deleting = row } label: {
+                Label(app.t("彻底删除", "Delete permanently"), systemImage: "trash")
+                    .labelStyle(.iconOnly).frame(width: 24, height: 24)
+            }
+            .buttonStyle(.borderless)
+            .help(app.t("彻底删除", "Delete permanently"))
             Button {
                 restore(row)
             } label: {
@@ -226,17 +249,11 @@ struct MemoryArchiveSheet: View {
     }
 
     private func restore(_ row: MemoryRecord) {
-        guard !DreamTransaction.hasPending(home: app.home) else {
+        guard row.isFrozen, store.allRecords.contains(row), !DreamTransaction.hasPending(home: app.home) else {
             app.flash(app.t("正在整理中，请稍后再恢复", "Organizing is in progress; try restoring again shortly"))
             return
         }
-        let normalizedTitle = row.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let hasCollision = store.records.contains {
-            $0.id != row.id
-                && $0.category == row.category
-                && $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedTitle
-        }
-        if hasCollision {
+        if store.hasActiveNamesake(row) {
             app.flash(
                 app.t(
                     "活跃库中已存在同名「\(row.title)」，请先重命名或清理后再恢复",
@@ -245,38 +262,10 @@ struct MemoryArchiveSheet: View {
             )
             return
         }
-        let now = Date()
-        var restored = row
-        restored.frozenAt = nil
-        restored.dreamManaged = nil
-        restored.appendChange(
-            MemoryChangeEntry(
-                id: UUID(),
-                at: now,
-                kind: .statusChanged,
-                actor: .user,
-                summary: app.t("从归档库恢复至活跃库", "Restored to active library"),
-                before: app.t("已归档", "Archived"),
-                after: app.t("活跃", "Active"),
-                source: nil
-            )
-        )
-        if store.saveCompleteRecord(restored) {
-            store.enqueuePendingChange(
-                PendingMemoryChange(
-                    id: UUID(),
-                    recordID: restored.id,
-                    title: restored.title,
-                    category: restored.category,
-                    actionKind: .statusUpdated,
-                    at: now,
-                    beforeSummary: app.t("已归档", "Archived"),
-                    afterSummary: app.t("活跃", "Active"),
-                    sourceRef: nil
-                )
-            )
+        do {
+            try store.restoreArchived(row, app: app)
             app.flash(app.t("已恢复「\(row.title)」至活跃库", "Restored “\(row.title)” to active library"))
-        } else {
+        } catch {
             app.flash(app.t("恢复失败，请稍后重试", "Could not restore memory"))
         }
     }

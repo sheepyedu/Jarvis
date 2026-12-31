@@ -19,6 +19,7 @@ struct MemoryProjectsView: View {
     @State private var selectedCategoryID: String? = nil
     @State private var activeSector: String? = nil
     @State private var selectedIDs: Set<UUID> = []
+    @State private var editingCategory: ProjectCategory?
     @State private var showingNewCategory = false
     @State private var createCategoryAndMove = false
     @State private var showingMoveSheet = false
@@ -87,6 +88,11 @@ struct MemoryProjectsView: View {
             selectedCategoryID = nil
             activeSector = nil
             selectedIDs.removeAll()
+        }
+        .sheet(item: $editingCategory) { category in
+            NewProjectCategorySheet(editing: category) { _ in
+                app.flash(app.t("已更新分类规则", "Category rules updated"))
+            }
         }
         .sheet(isPresented: $showingNewCategory, onDismiss: { createCategoryAndMove = false }) {
             NewProjectCategorySheet(
@@ -181,6 +187,13 @@ struct MemoryProjectsView: View {
             Spacer(minLength: 4)
 
             if !preview {
+                if let selected = categories.first(where: { $0.id == selectedCategoryID && !$0.isSystem }) {
+                    Button { editingCategory = selected } label: {
+                        Label(app.t("编辑分类规则", "Edit category rules"), systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(app.t("编辑分类规则", "Edit category rules"))
+                }
                 Button {
                     createCategoryAndMove = false
                     showingNewCategory = true
@@ -215,6 +228,9 @@ struct MemoryProjectsView: View {
         }
         .contextMenu {
             if deletable, let categoryID = id {
+                Button(app.t("编辑分类规则", "Edit category rules")) {
+                    editingCategory = categories.first { $0.id == categoryID }
+                }
                 Button(role: .destructive) {
                     if store.deleteProjectCategory(categoryID), selectedCategoryID == categoryID {
                         selectedCategoryID = nil
@@ -459,6 +475,8 @@ struct MemoryProjectsView: View {
         let sectorOverviewModel =
             runtime.history.sectorOverviews?[sector] ?? store.assets.customSectors[sector]
         let overviewText = sectorOverviewModel?.overview.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let local = overviewText.isEmpty ? LocalMemorySummary.render(sectorProjects + relatedKnowledge,
+            label: app.t("本机摘要", "On this Mac")) : nil
 
         return VStack(alignment: .leading, spacing: 20) {
             // Breadcrumb header
@@ -524,7 +542,7 @@ struct MemoryProjectsView: View {
                     }
                 }
 
-                if overviewText.isEmpty {
+                if overviewText.isEmpty && local == nil {
                     Text(
                         app.t(
                             "暂无行业综述。可先查看下方项目和关联知识。导入资料须在资料库另行确认整理。",
@@ -535,7 +553,7 @@ struct MemoryProjectsView: View {
                     .foregroundStyle(.secondary)
                     .lineSpacing(4)
                 } else {
-                    Text(overviewText)
+                    Text(local ?? overviewText)
                         .font(.system(size: 14.5))
                         .foregroundStyle(.primary.opacity(0.88))
                         .lineSpacing(5)
@@ -1045,6 +1063,7 @@ struct NewProjectCategorySheet: View {
     @EnvironmentObject private var store: MemoryStore
     @Environment(\.dismiss) private var dismiss
 
+    var editing: ProjectCategory?
     var moveCount: Int = 0
     var onCreated: (ProjectCategory) -> Void
 
@@ -1069,14 +1088,14 @@ struct NewProjectCategorySheet: View {
         guard !trimmedName.isEmpty else { return false }
         let key = trimmedName.lowercased()
         return store.projectCategories.contains {
-            $0.name.lowercased() == key || ($0.englishName?.lowercased() == key)
+            $0.id != editing?.id && ($0.name.lowercased() == key || $0.displayName(true).lowercased() == key)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(app.t("新建项目分类", "New Project Category"))
+                Text(editing == nil ? app.t("新建项目分类", "New Project Category") : app.t("编辑分类规则", "Edit category rules"))
                     .font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Button {
@@ -1147,7 +1166,7 @@ struct NewProjectCategorySheet: View {
                     Text(
                         moveCount > 0
                             ? app.t("创建并移入 (\(moveCount))", "Create & Move (\(moveCount))")
-                            : app.t("创建分类", "Create Category")
+                            : (editing == nil ? app.t("创建分类", "Create Category") : app.t("保存规则", "Save rules"))
                     )
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(Color(nsColor: .windowBackgroundColor))
@@ -1165,7 +1184,11 @@ struct NewProjectCategorySheet: View {
         }
         .padding(22)
         .sheetBounds(width: 440, height: 315)
-        .onAppear { nameFocused = true }
+        .onAppear {
+            name = editing?.name ?? ""
+            keywordsText = editing?.keywords.joined(separator: ", ") ?? ""
+            nameFocused = true
+        }
     }
 
     private var canSubmit: Bool {
@@ -1174,11 +1197,11 @@ struct NewProjectCategorySheet: View {
 
     private func submit() {
         guard canSubmit else { return }
-        if let created = store.createProjectCategory(name: trimmedName, keywords: parsedKeywords) {
+        if let created = store.createProjectCategory(name: trimmedName, keywords: parsedKeywords, editing: editing) {
             onCreated(created)
             dismiss()
         } else {
-            errorMessage = app.t("无法创建分类，请检查名称或文件权限。", "Could not create category. Check name or permissions.")
+            errorMessage = app.t("无法保存分类，请检查名称或文件权限。", "Could not save category. Check name or permissions.")
         }
     }
 }

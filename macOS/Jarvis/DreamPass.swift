@@ -1220,7 +1220,10 @@ extension DreamPass {
             if let read = draft.entry.trace.audit?.readEvents, !read.isEmpty { return read }
             return Array(Set(draft.index.values.map(\.ref))).sorted()
         }()
-        let hasCustomCategories = assetStore.projectCategories.contains { !$0.isSystem && !$0.keywords.isEmpty }
+        let hasCustomCategories = assetStore.projectCategories.contains { !$0.isSystem }
+        let categorySeeds = hasCustomCategories ? assetStore.modelRecords.filter {
+            !$0.isPrivate && $0.category == .projects && $0.isProjectCategoryLocked
+        } : []
         if !projections.isEmpty || !verified.isEmpty || !entry.inserted.isEmpty
             || !changeEntries.isEmpty || !exposedTouchedIDs.isEmpty || hasCustomCategories
         {
@@ -1264,7 +1267,7 @@ extension DreamPass {
                    rows[i].category == .projects, !rows[i].isFrozen,
                    !rows[i].isProjectCategoryLocked,
                    rows[i].resolvedProjectCategoryID == ProjectCategory.unclassifiedID,
-                   let matchedID = assetStore.matchCustomProjectCategory(for: rows[i]),
+                   let matchedID = assetStore.matchCustomProjectCategory(for: rows[i], seeds: categorySeeds),
                    matchedID != ProjectCategory.unclassifiedID
                 {
                     rows[i].selectProjectCategory(matchedID, manual: false)

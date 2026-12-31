@@ -6,6 +6,8 @@ struct PeopleView: View {
     var resetSearch: () -> Void = {}
     var standaloneSearch: Binding<String>?
     var managedVisibility = false
+    var privateOnly = false
+    @State private var project = TaskMembership.unchanged
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -96,8 +98,10 @@ struct PeopleView: View {
         preview ? MemoryPreview.records(app.english) : store.records
     }
     private var matchesByGroup: [PeopleGroup: [MemoryRecord]] {
+        let index = project == .unchanged ? nil : TopicIndex(records)
+        let refinement = TopicRefinement(project: project)
         let matches = records.filter {
-            $0.category == .people
+            $0.category == .people && (!privateOnly || $0.isPrivate) && refinement.includes($0, index: index)
                 && (query.isEmpty || $0.searchText(app.english).localizedCaseInsensitiveContains(query))
         }
         return Dictionary(grouping: matches, by: \.circle)
@@ -112,6 +116,37 @@ struct PeopleView: View {
             return $0.row.id.uuidString < $1.row.id.uuidString
         }.map(\.row)
     }
+    private var projectFilter: some View {
+        let projects = records.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes)
+        let label: String = {
+            switch project {
+            case .unchanged: return app.t("关联项目", "Project")
+            case .independent: return app.t("未关联项目", "No project")
+            case .project(let id): return projects.first { $0.id == id }?.title ?? app.t("关联项目", "Project")
+            }
+        }()
+        return Menu {
+            Picker(app.t("关联项目", "Linked project"), selection: $project) {
+                Text(app.t("全部", "All")).tag(TaskMembership.unchanged)
+                Text(app.t("未关联项目", "No linked project")).tag(TaskMembership.independent)
+                ForEach(projects) { row in Text(verbatim: row.title).tag(TaskMembership.project(row.id)) }
+            }
+        } label: {
+            Label(label, systemImage: "folder").lineLimit(1)
+        }
+        .frame(minWidth: 78, idealWidth: 105, maxWidth: 145)
+        .help(label)
+        .accessibilityIdentifier("people.byProject")
+        .onChange(of: projects.map(\.id)) { _, ids in
+            if case .project(let id) = project, !ids.contains(id) { project = .unchanged }
+        }
+        .onChange(of: project) { _, _ in
+            selected = nil
+            let groups = matchesByGroup
+            if groups[group] == nil, let first = PeopleGroup.allCases.first(where: { groups[$0] != nil }) { group = first }
+        }
+    }
+
     private func toolbar(_ matches:[PeopleGroup:[MemoryRecord]])->some View {
         return HStack(spacing: 10) {
             HStack(spacing: 3) {
@@ -137,6 +172,7 @@ struct PeopleView: View {
                 }
             }
             Spacer(minLength: 2)
+            projectFilter
             if let standaloneSearch {
                 MemorySearch(text: standaloneSearch, hint: app.t("搜索人物", "Search people"))
                     .frame(minWidth: 135, idealWidth: 210, maxWidth: 250)
@@ -227,11 +263,11 @@ struct PeopleView: View {
         let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
             toolbar(matches)
-            if people.isEmpty && !query.isEmpty {
+            if people.isEmpty && (!query.isEmpty || project != .unchanged) {
                 ContentUnavailableView {
                     Label(app.t("没有找到匹配的人物", "No matching people"), systemImage: "magnifyingglass")
                 } description: {
-                    Text(app.t("请换个关键词，或清除搜索。", "Try a different name or clear the search."))
+                    Text(app.t("请更换关键词或关联项目筛选。", "Try a different name or project filter."))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if people.isEmpty {
@@ -509,19 +545,19 @@ struct PersonRemoval: ViewModifier {
     let row: MemoryRecord
     @Binding var confirm: Bool
     func body(content: Content) -> some View {
-        content.alert(app.t("删除「\(row.title)」？", "Delete “\(row.title)”?"),isPresented:$confirm) {
+        content.alert(app.t("将「\(row.title)」移入归档库？", "Archive “\(row.title)”?"),isPresented:$confirm) {
             Button(app.t("取消","Cancel"),role:.cancel) {}
-            Button(app.t("确认删除","Confirm deletion"),role:.destructive) {
-                guard store.removePerson(row) else {
+            Button(app.t("移入归档库","Archive"),role:.destructive) {
+                guard store.archive(row, app: app) else {
                     app.flash(app.t("人物已变更或无法保存，请核对后重试。","This person changed or could not be removed. Review and retry."))
                     return
                 }
                 hideSample = true
-                app.flash(app.t("已删除人物","Person deleted"))
+                app.flash(app.t("已移入归档库","Moved to Archive"))
             }
         } message: {
-            Text(app.t("将删除这张人物卡及其关联。其他记忆、原始聊天和通讯录联系人会保留。",
-                       "The profile and its links will be removed. Other memories, original chats and contacts will be kept."))
+            Text(app.t("人物卡与关联可在归档库中恢复。原始聊天和通讯录联系人会保留。",
+                       "Restore this profile and its links from Archive. Original chats and contacts are unchanged."))
         }
     }
 }

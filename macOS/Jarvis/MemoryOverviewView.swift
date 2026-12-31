@@ -27,7 +27,7 @@ struct MemoryOverviewView: View {
     @State private var showPendingDrawer = false
     @State private var expandedPendingIDs: Set<UUID> = []
     @State private var showOrganizeSettings = false
-    @State private var manualOrganizeTriggered = false
+    @State private var confirmOrganize = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -99,13 +99,14 @@ struct MemoryOverviewView: View {
             .padding(.bottom, 12)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { wideLayout = $0 }
-        .onChange(of: runtime.running) { oldValue, newValue in
-            if oldValue != nil, newValue == nil, manualOrganizeTriggered {
-                manualOrganizeTriggered = false
-                if runtime.issue == nil {
-                    app.flash(app.t("记忆整理已完成", "Memory organizing completed"))
-                }
+        .alert(app.t("立即整理记忆？", "Organize memories now?"), isPresented: $confirmOrganize) {
+            Button(app.t("取消", "Cancel"), role: .cancel) {}
+            Button(app.t("立即整理", "Organize Now")) {
+                runtime.triggerImmediateOrganize(app: app, memories: store)
             }
+        } message: {
+            Text(app.t("仅有本地变更时，按分类规则在本机整理。有新来源事件时，使用模型整理已授权内容。导入资料与撤权后的重整仍需另行确认。",
+                       "Local edits alone use on-device rules. New source events use the model with authorized content. Imported files and repairs require separate confirmation."))
         }
         .sheet(isPresented: $showOrganizeSettings) {
             OrganizeSettingsSheet()
@@ -265,7 +266,7 @@ struct MemoryOverviewView: View {
             .accessibilityLabel(app.t("整理设置", "Organize settings"))
 
             Button {
-                triggerImmediateOrganizeAction()
+                confirmOrganize = true
             } label: {
                 HStack(spacing: 6) {
                     if isRunning {
@@ -901,7 +902,7 @@ struct MemoryOverviewView: View {
                 if let record = item.record {
                     onOpenRecord(record)
                 } else {
-                    onJumpToTodos()
+                    app.navigate(.todos)
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
@@ -975,25 +976,6 @@ struct MemoryOverviewView: View {
         }
     }
 
-    private func triggerImmediateOrganizeAction() {
-        guard !preview else { return }
-        if app.pending != nil {
-            app.flash(app.t("当前有对话正在进行，请等待完成后再整理。", "Wait for the active chat turn to finish before organizing."))
-            return
-        }
-        let hadNotice = app.notify
-        runtime.triggerImmediateOrganize(app: app, memories: store)
-        if runtime.running != nil {
-            manualOrganizeTriggered = true
-        } else if app.notify == hadNotice {
-            if runtime.history.cursor == nil {
-                app.flash(app.t("请先在 Dreaming 中完成首次授权设置。", "Complete initial Dreaming setup before organizing."))
-            } else {
-                app.flash(app.t("正在等待连接器同步完成后再整理。", "Waiting for connector sync before organizing."))
-            }
-        }
-    }
-
     private static func deterministicUUID(seed: String) -> UUID {
         let bytes = Array(SHA256.hash(data: Data(seed.utf8)))
         return UUID(uuid: (
@@ -1036,27 +1018,11 @@ struct MemoryOverviewView: View {
         if let text = daySummary.digest?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             return String(text.prefix(300))
         }
-        let today = Calendar.current.startOfDay(for: now)
-        let todayRecords = records.filter { $0.effectiveCreatedAt >= today }
-        if !todayRecords.isEmpty {
-            let projects = todayRecords.filter { $0.category == .projects }.map(\.title)
-            let count = todayRecords.count
-            if !projects.isEmpty {
-                let names = projects.prefix(3).joined(separator: app.english ? ", " : "、")
-                return app.t(
-                    "今天新增或更新了 \(count) 条记忆，涉及 \(names) 等项目。点击「立即整理」可生成完整的今日综述与关键事件提取。",
-                    "\(count) memories recorded today involving \(names). Click Organize Now to generate a full daily synthesis."
-                )
-            }
-            return app.t(
-                "今天新增了 \(count) 条记忆，等待下次自动整理或手动点击「立即整理」生成今日综述。",
-                "\(count) memories added today. Run Organize Now or wait for the next scheduled run for a daily summary."
-            )
-        }
-        return app.t(
-            "今天还没有生成综述。新增记忆或同步连接器后，点击「立即整理」即可自动提炼今日要点。",
-            "No daily summary yet today. Add memories or sync connectors, then click Organize Now to synthesize today's highlights."
-        )
+        let recent = records.filter { Calendar.current.isDate(max($0.effectiveCreatedAt, $0.updated), inSameDayAs: now) }
+        let label = recent.isEmpty ? app.t("最近记忆 · 本机摘要", "Recent memories · On this Mac")
+                                   : app.t("今日记忆 · 本机摘要", "Today · On this Mac")
+        return LocalMemorySummary.render(recent.isEmpty ? records : recent, label: label)
+            ?? app.t("今天暂无记忆。新建记忆或同步来源后，可在这里查看摘要。", "No memories yet. Add a memory or sync a source to see a summary.")
     }
 
     private func linkedSummaryText(_ summary: String, highlighted: [String]) -> AttributedString {
@@ -1219,7 +1185,11 @@ struct MemoryOverviewView: View {
         let allTaskIDs = Set(allTasks.map(\.id))
         let activeTasks = allTasks.filter { $0.state < 4 }
 
+        let native = Dictionary((app.desk.taskPairs ?? []).filter { $0.fromTodo && $0.muted != true }
+            .map { ($0.task, $0) }, uniquingKeysWith: { first, _ in first })
         for task in activeTasks {
+            let nativeReminder = !preview && !privateOnly && native[task.id]?.ownsMirror(task) == true
+                ? app.desk.todos.first { $0.id == native[task.id]?.todo && $0.privateTaskID == nil } : nil
             let projectNames = topicIndex[task]
                 .filter { $0.category == .projects }
                 .map(\.title)
@@ -1232,8 +1202,8 @@ struct MemoryOverviewView: View {
                     due: task.taskDeadline,
                     updatedAt: task.updated,
                     linkedProjectNames: projectNames,
-                    record: task,
-                    deskTodo: nil
+                    record: nativeReminder == nil ? task : nil,
+                    deskTodo: nativeReminder
                 )
             )
         }
@@ -1408,9 +1378,9 @@ private struct OrganizeSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
-    private static let presets = [60, 120, 240, 360, 720, 1440]
+    private static let presets = [0, 60, 120, 240, 360, 720, 1440]
 
-    @State private var selectedMinutes: Int = 360
+    @State private var selectedMinutes: Int = 120
     @State private var saveError = false
 
     private var options: [Int] {
@@ -1489,7 +1459,7 @@ private struct OrganizeSettingsSheet: View {
                 HStack(spacing: 6) {
                     Text(app.t("下次自动整理 ·", "Next auto-organize ·"))
                         .foregroundStyle(.secondary)
-                    Text(runtime.nextAutoOrganizeText(english: app.english))
+                    Text(selectedMinutes == 0 ? app.t("仅手动整理", "Manual only") : runtime.nextAutoOrganizeText(english: app.english))
                         .foregroundStyle(.primary.opacity(0.86))
                 }
             }
@@ -1503,7 +1473,9 @@ private struct OrganizeSettingsSheet: View {
             )
 
             Text(
-                app.t(
+                selectedMinutes == 0
+                    ? app.t("自动整理已关闭。仍可手动整理，导入资料须另行确认。", "Automatic organizing is off. Manual runs remain available. Imported files require separate approval.")
+                    : app.t(
                     "应用运行时会按周期自动检查并整理新增记忆，设置保存在本机。",
                     "Jarvis automatically checks for new memories on this schedule while running. Settings are saved locally."
                 )
@@ -1555,16 +1527,17 @@ private struct OrganizeSettingsSheet: View {
         .padding(22)
         .frame(width: 440, height: 356)
         .onAppear {
-            selectedMinutes = runtime.history.minutes
+            selectedMinutes = runtime.history.manualOnly == true ? 0 : runtime.history.minutes
         }
     }
 
     private func intervalOptionLabel(_ minutes: Int) -> String {
         switch minutes {
+        case 0: return app.t("仅手动整理（关闭自动整理）", "Manual only (turn off auto-organize)")
         case 60: return app.t("每 1 小时", "Every 1 hour")
-        case 120: return app.t("每 2 小时", "Every 2 hours")
+        case 120: return app.t("每 2 小时（默认）", "Every 2 hours (Default)")
         case 240: return app.t("每 4 小时", "Every 4 hours")
-        case 360: return app.t("每 6 小时（默认）", "Every 6 hours (Default)")
+        case 360: return app.t("每 6 小时", "Every 6 hours")
         case 720: return app.t("每 12 小时", "Every 12 hours")
         case 1440: return app.t("每 24 小时", "Every 24 hours")
         default:
@@ -1580,5 +1553,21 @@ private struct OrganizeSettingsSheet: View {
             return f.string(from: date)
         }
         return runtime.lastOrganizedText(english: app.english)
+    }
+}
+
+/// Render from the visible cards on every view update. No disk or prompt cache.
+enum LocalMemorySummary {
+    static func render(_ records: [MemoryRecord], label: String) -> String? {
+        let current = records.filter { !$0.isFrozen && $0.source != "[revoked]" }.sorted { $0.updated > $1.updated }
+        guard !current.isEmpty else { return nil }
+        let lines = current.prefix(3).map { row -> String in
+            let title = String(row.title.prefix(32))
+            let source = row.category == .projects ? row.displayProjectSummary : row.previewText
+            let detail = source.prefix(120).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !detail.isEmpty, detail != row.title else { return title }
+            return title + " · " + detail.prefix(62) + (detail.count > 62 ? "…" : "")
+        }
+        return label + "\n" + lines.joined(separator: "\n")
     }
 }

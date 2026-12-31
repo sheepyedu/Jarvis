@@ -133,6 +133,8 @@ struct JournalTodo: Codable, Identifiable, Equatable {
     var dreamFinished: Date? = nil
     var taskDomain: String? = nil
     var privateTaskID: UUID? = nil
+    // The user permanently deleted the memory mirror, keeping the native reminder.
+    var suppressMemoryMirror: Bool? = nil
     var proposedCompletion: TodoCompletionProposal?
     var plan: TodoPlan?
     var actionGroup: UUID?

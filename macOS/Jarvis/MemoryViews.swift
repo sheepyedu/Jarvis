@@ -370,7 +370,7 @@ private struct MemoryPage: View {
         let key = term
         let category = self.category
         let english = app.english
-        let index = category == .tasks && refinement.project != .unchanged ? TopicIndex(library) : nil
+        let index = ranked && refinement.project != .unchanged ? TopicIndex(library) : nil
         return library.filter {
             ($0.category == category || category == nil)
                 && (key.isEmpty || $0.searchText(english).localizedCaseInsensitiveContains(key))
@@ -398,7 +398,7 @@ private struct MemoryPage: View {
     private func newMemory(categoryID: String? = nil, sector: String? = nil) {
         let type = category ?? .knowledge
         var parent: MemoryRecord?
-        if type == .tasks, case .project(let id) = refinement.project {
+        if ranked, case .project(let id) = refinement.project {
             parent = library.first { $0.id == id && $0.category == .projects }
         }
         var draft = refinement.applying(to: TopicActions.draft(type, state: stateFilter, linkedTo: parent))
@@ -531,7 +531,7 @@ private struct MemoryPage: View {
                     query: term,
                     resetSearch: { search = "" },
                     standaloneSearch: topic == nil ? nil : $search,
-                    managedVisibility: fixedCategory != nil
+                    managedVisibility: fixedCategory != nil, privateOnly: showPrivate
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id("memory-people")
@@ -544,7 +544,7 @@ private struct MemoryPage: View {
                 ScrollView {
                     MemoryProjectsView(
                         items: results,
-                        allLibrary: pool,
+                        allLibrary: showPrivate ? pool.filter(\.isPrivate) : pool,
                         preview: preview,
                         searching: !term.isEmpty,
                         onOpenProject: { openRecord($0) },
@@ -567,7 +567,7 @@ private struct MemoryPage: View {
                 if let board, ranked, !results.isEmpty || refinement.active {
                     TopicRefinementBar(
                         type: board, selection: $refinement,
-                        projects: board == .tasks ? pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes) : [],
+                        projects: pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes),
                         count: matches.count
                     )
                 }
@@ -942,7 +942,7 @@ private struct MemoryPage: View {
                             records: overviewPool,
                             preview: preview,
                             onOpenRecord: openRecord,
-                            onJumpToTodos: { category = .tasks },
+                            onJumpToTodos: { clearFilters(); category = .tasks },
                             onJumpToProjects: { category = .projects },
                             onOpenAllRecent: { overviewSubpage = .allRecent },
                             privateOnly: showPrivate,

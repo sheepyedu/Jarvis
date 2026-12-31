@@ -122,7 +122,7 @@ extension DreamEntry {
     var sandboxTickActive: Bool { task != nil || running != nil || engine.job != nil }
     #endif
     @Published private(set) var manualRequest: Date?
-    var nextTrigger: Date? { history.retry?.next ?? manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
+    var nextTrigger: Date? { history.manualOnly == true ? nil : history.retry?.next ?? manualRequest?.addingTimeInterval(history.period) ?? history.nextTrigger }
     @discardableResult func markRead(_ id: String, app: JarvisStore, dismiss: Bool = false) -> Bool {
         do {
             var current = try DreamHistory.read(app.home)
@@ -156,10 +156,11 @@ extension DreamEntry {
         DreamHistory.file(app.home).deletingLastPathComponent().appendingPathComponent("paused")
     }
     @discardableResult func setInterval(_ minutes:Int,app:JarvisStore)->Bool {
-        guard (1...1440).contains(minutes),task==nil,running==nil,engine.job==nil else{return false}
+        guard (0...1440).contains(minutes),task==nil,materialJob==nil,running==nil,engine.job==nil else{return false}
         do {
             var current=try DreamHistory.read(app.home)
-            current.intervalMinutes=minutes
+            current.manualOnly = minutes == 0
+            if minutes > 0 { current.intervalMinutes=minutes }
             current.manualAnchor=engine.clock()
             try current.save(app.home)
             history=current
@@ -208,7 +209,8 @@ extension DreamEntry {
 
     /// Formatted timestamp helpers & user-triggered immediate organize (V4.0).
     var lastOrganizedDate: Date? {
-        history.entries.lazy.filter { $0.stage != .review }.map(\.saved).max() ?? history.lastScan
+        let remote = history.entries.lazy.filter { $0.stage != .review }.map(\.saved).max() ?? history.lastScan
+        return [remote, history.lastLocalOrganize].compactMap { $0 }.max()
     }
 
     private func formatRelativeDayTime(_ date: Date, english: Bool, now: Date) -> String {
@@ -239,11 +241,67 @@ extension DreamEntry {
 
     func nextAutoOrganizeText(english: Bool, now: Date = Date()) -> String {
         if paused { return english ? "Paused" : "已暂停" }
-        guard let scheduled = nextTrigger else {
-            return english ? "After setup" : "首次整理后排程"
-        }
+        if history.manualOnly == true { return english ? "Manual only" : "仅手动整理" }
+        let scheduled = nextTrigger ?? history.following(now, calendar: cal)
         let target = scheduled > now ? scheduled : history.following(now, calendar: cal)
         return formatRelativeDayTime(target, english: english, now: now)
+    }
+
+    private struct OrganizeSnapshot {
+        let pending, projects: Set<UUID>
+        let seen: [String: DreamStamp]
+        @MainActor init(_ library: MemoryStore, _ history: DreamHistory) {
+            seen = history.seen
+            pending = Set(library.localWork.map(\.id))
+            projects = Set(library.records.filter {
+                $0.category == .projects && !$0.isProjectCategoryLocked &&
+                    $0.resolvedProjectCategoryID == ProjectCategory.unclassifiedID
+            }.map(\.id))
+        }
+        @MainActor func report(_ app: JarvisStore, _ library: MemoryStore, _ history: DreamHistory) {
+            let events = history.seen.count { key, stamp in
+                stamp.source != MaterialDream.source && seen[key]?.signature != stamp.signature
+            }
+            let count = pending.subtracting(library.localWork.map(\.id)).count + events
+            let matches = library.records.filter {
+                projects.contains($0.id) && !$0.isProjectCategoryLocked &&
+                    $0.resolvedProjectCategoryID != ProjectCategory.unclassifiedID
+            }.count
+            app.flash(app.t("已整理 \(count) 项变更，自动归类 \(matches) 个项目",
+                            "Processed \(count) changes. Auto-classified \(matches) projects."))
+        }
+    }
+
+    private func finishLocal(at now: Date, app: JarvisStore, library: MemoryStore, manual: Bool) throws {
+        guard !DreamTransaction.hasPending(home: app.home), !app.storageProblem else { throw DreamTransaction.Failure.storage }
+        history = try DreamTransaction.editLibrary(app: app, library: library) { shadow, store in
+            var saved = try DreamHistory.read(shadow.home)
+            try store.organizeLocal(at: now, english: app.english)
+            saved.lastLocalOrganize = now
+            if manual { saved.manualAnchor = now }
+            try saved.save(shadow.home)
+            return saved
+        }
+    }
+
+    // Before first authorization there is no connector cursor to advance.
+    // Never block local edits on network readiness or an account probe.
+    private func handleOfflineWork(_ app: JarvisStore, _ library: MemoryStore, manual: Bool, now: Date) -> Bool {
+        guard !library.localWork.isEmpty, !retiring, materialJob == nil, task == nil, engine.job == nil,
+              !paused, issue != "history_unreadable", app.pending == nil,
+              manual || (history.manualOnly != true && library.localWork.contains {
+                  history.following($0.at, calendar: cal) <= now
+              }) else { return false }
+        guard app.homeAccess != .full || app.account?.signedIn == false ||
+                (try? engine.selection(app.home).stage) != .authorized else { return false }
+        let snapshot = OrganizeSnapshot(library, history)
+        do {
+            try finishLocal(at: now, app: app, library: library, manual: manual)
+            if manual { snapshot.report(app, library, history) }
+        } catch {
+            if manual { app.flash(app.t("本地整理未完成，请检查存储后重试。", "Could not finish organizing. Check local storage.")) }
+        }
+        return true
     }
 
     func triggerImmediateOrganize(app: JarvisStore, memories: MemoryStore) {
@@ -255,7 +313,7 @@ extension DreamEntry {
             app.flash(app.t("Dreaming 已暂停，请先恢复后再整理。", "Dreaming is paused. Resume it before organizing now."))
             return
         }
-        if task != nil || running != nil || engine.job != nil {
+        if task != nil || running != nil || materialJob != nil || retiring || engine.job != nil {
             app.flash(app.t("正在整理中，请稍候。", "Organizing is already in progress."))
             return
         }
@@ -263,6 +321,7 @@ extension DreamEntry {
             app.flash(app.t("整理记录文件暂时无法读取，请检查本地存储。", "Dream history is unreadable. Check local storage."))
             return
         }
+        if handleOfflineWork(app, memories, manual: true, now: engine.clock()) { return }
         guard app.homeAccess == .full else {
             app.flash(app.t("请先开启完全访问权限后再立即整理。", "Allow Full Access before organizing now."))
             return
@@ -313,6 +372,7 @@ extension DreamEntry {
             lastCatchUp = now
             Task { [weak self] in await self?.deliverPendingNighttimeAttention(at: now, app: app) }
         }
+        if handleOfflineWork(app, memories, manual: manual, now: now) { return }
         let connectorsReady = (ConnectorHub.shared.lastRefresh != nil && !ConnectorHub.shared.refreshing)
             || (allowWithoutConnectorRefresh && history.cursor != nil)
         guard profile == app.home, !paused, !retiring, materialJob == nil, task == nil, engine.job == nil, app.homeAccess == .full,
@@ -333,16 +393,19 @@ extension DreamEntry {
         let requested = manual && wasInitialized && !recovering ? now : nil
         manualRequest = requested
         if manual { running = wasInitialized ? "scan" : "initial" }
+        let snapshot = manual && wasInitialized ? OrganizeSnapshot(memories, history) : nil
         task = Task {
             await DreamResume.$manual.withValue(manual && recovering) {
                 await self.runTick(app: app, memories: memories, manual: manual, requested: requested,
                                    wasInitialized: wasInitialized, recovering: recovering)
             }
+            if !Task.isCancelled && issue == nil && !paused { snapshot?.report(app, memories, history) }
         }
     }
 
     func canStart(at now: Date, manual: Bool) -> Bool {
         if manual { return true }
+        if history.manualOnly == true { return false }
         if let wait = history.retry { return now >= wait.next }
         return now.timeIntervalSince(lastTick) > 50 || (history.nextTrigger.map { $0 <= now && lastTick < $0 } ?? false)
     }
@@ -622,7 +685,27 @@ extension DreamEntry {
             history.isSuspended($0.ref) || history.revokedRefs?.contains($0.ref) == true
                 || history.repairQueue?.contains($0.ref) == true
         }
+        // The activity stream also mirrors edits and generated reminders. They
+        // remain browsable in Jarvis activity but are not new external evidence.
+        let reminders = Set((app.desk.taskPairs ?? []).filter { !$0.fromTodo }.map(\.todo))
+        var localRefs = Set((app.desk.activity ?? []).filter {
+            ($0.area == "memory" && !$0.viaAssistant) || ($0.area == "todo" && reminders.contains($0.target))
+        }.map { DreamInputs.reference("jarvis", "change/" + $0.id.uuidString) })
+        for id in reminders {
+            localRefs.insert(DreamInputs.reference("todos", id.uuidString))
+            localRefs.insert(DreamInputs.reference("todos", id.uuidString + ":done"))
+        }
+        activeBatch.rows.removeAll { localRefs.contains($0.ref) }
         let scanned = activeBatch.rows
+        let boundary = explicitManual || evening || DreamSchedulerPolicy.isLongOffline(cursor: prior, now: now)
+            ? now : max(prior, history.cutoff(at: now))
+        if !library.localWork.isEmpty && !scanned.contains(where: { $0.date < boundary && history.isNew($0) }) {
+            // Preserve all source watermarks and queued daily/weekly work for
+            // their own tick, even if a connector was temporarily unavailable.
+            try check(app, sources)
+            try finishLocal(at: now, app: app, library: library, manual: manual)
+            return
+        }
         try await syncManifest(scanned, phase: "start")
         history.pendingRecordings = recordingWork
         if history.attentionCursor == nil { history.attentionCursor = history.entries.last?.id ?? UUID() }
@@ -875,9 +958,8 @@ extension DreamEntry {
         let coalesceEveningDaily = evening && !longOffline && !history.has(.daily, day: today)
         let changes = fresh.filter { $0.date >= start }
         let eveningFresh = coalesceEveningDaily ? changes : []
-        let hasPendingUserWork = explicitManual && library.pendingChanges.contains { $0.actionKind != .repairNeeded }
-        if !coalesceEveningDaily && (start < cutoff || hasPendingUserWork) {
-            if !changes.isEmpty || hasPendingUserWork {
+        if !coalesceEveningDaily && start < cutoff {
+            if !changes.isEmpty {
                 let late = changes.filter { $0.date < prior }
                 let windowStart = start < cutoff ? start : min(prior, cutoff.addingTimeInterval(-1))
                 try await processDelta(.increment, from: windowStart, to: cutoff, contextRows: activeRows,
@@ -943,10 +1025,10 @@ extension DreamEntry {
             let tailUnprocessed = tail && rows.contains { history.isNew($0) }
             let unpublished = daily.map { $0.saved > (lastReview?.saved ?? .distantPast) } ?? false
             let needsDaily = (daily == nil || daily?.finalPage == false)
-                && (!rows.isEmpty || pending || (day == today && (!eveningFresh.isEmpty || hasPendingUserWork)))
+                && (!rows.isEmpty || pending || (day == today && !eveningFresh.isEmpty))
             if now >= cal.date(bySettingHour: 21, minute: 30, second: 0, of: day)!,
                needsDaily || tailUnprocessed,
-               !unavailable || !rows.isEmpty || (day == today && (!eveningFresh.isEmpty || hasPendingUserWork)) {
+               !unavailable || !rows.isEmpty || (day == today && !eveningFresh.isEmpty) {
                 let dayDeltas = (day == today && coalesceEveningDaily) ? eveningFresh : []
                 let dayLate = (day == today && coalesceEveningDaily) ? eveningFresh.filter { $0.date < prior } : []
                 try await processDelta(.daily, from: day, to: end, contextRows: activeRows,

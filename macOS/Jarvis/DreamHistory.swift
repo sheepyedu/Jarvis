@@ -115,6 +115,8 @@ struct DreamHistory: Codable {
     var seen = [String: DreamStamp]()
     var cursor: Date?
     var manualAnchor: Date?
+    var manualOnly: Bool?
+    var lastLocalOrganize: Date?
     var intervalMinutes: Int?
     var softDeadlineMinutes: Int?
     var verifiedCards: [String: String]?
@@ -230,7 +232,7 @@ struct DreamHistory: Codable {
     var mutationVersion: Int? = nil
 
     enum CodingKeys: String, CodingKey {
-        case firstBatches, entries, messages, seen, cursor, manualAnchor
+        case firstBatches, entries, messages, seen, cursor, manualAnchor, manualOnly, lastLocalOrganize
         case intervalMinutes, softDeadlineMinutes, verifiedCards, reviewCoverage
         case backgroundQueue, backgroundRuns, lastScanStartPending, lastScanEndPending
         case deltaModeEnabled, attentionCursor, attention, initialStart
@@ -443,6 +445,8 @@ extension DreamHistory {
         messages = try c.decodeIfPresent([DreamMessage].self, forKey: .messages) ?? []
         seen = try c.decodeIfPresent([String: DreamStamp].self, forKey: .seen) ?? [:]
         cursor = try c.decodeIfPresent(Date.self, forKey: .cursor)
+        manualOnly = try c.decodeIfPresent(Bool.self, forKey: .manualOnly)
+        lastLocalOrganize = try c.decodeIfPresent(Date.self, forKey: .lastLocalOrganize)
         manualAnchor = try c.decodeIfPresent(Date.self, forKey: .manualAnchor)
         intervalMinutes = try c.decodeIfPresent(Int.self, forKey: .intervalMinutes)
         softDeadlineMinutes = try c.decodeIfPresent(Int.self, forKey: .softDeadlineMinutes)

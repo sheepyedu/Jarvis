@@ -278,22 +278,23 @@ struct MemoryProjectDetailDrawer: View {
             MemoryLinkPickerSheet(source: row)
         }
         .alert(
-            app.t("删除项目「\(row.title)」？", "Delete project “\(row.title)”?"),
+            app.t("将项目「\(row.title)」移入归档库？", "Archive project “\(row.title)”?"),
             isPresented: $confirmDelete
         ) {
             Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("删除", "Delete"), role: .destructive) {
-                if store.remove(row.id) {
+            Button(app.t("移入归档库", "Archive"), role: .destructive) {
+                if store.archive(row, app: app) {
+                    app.flash(app.t("已移入归档库", "Moved to Archive"))
                     onClose()
                 } else {
-                    app.flash(app.t("无法删除此项目，请稍后重试。", "Could not delete this project. Please try again."))
+                    app.flash(app.t("无法归档此项目，请稍后重试。", "Could not archive this project. Please try again."))
                 }
             }
         } message: {
             Text(
                 app.t(
-                    "关联关系会一并移除，其他记忆与原始资料将保留。",
-                    "Links will be removed. Other memories and source files will stay intact."
+                    "关联会保留。可在归档库中恢复或彻底删除。原始资料不受影响。",
+                    "Links are kept. Restore or permanently delete it in Archive. Source files are unchanged."
                 )
             )
         }
@@ -1437,6 +1438,7 @@ struct MemoryLinkPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let source: MemoryRecord
+    @State private var linkedDraft: MemoryRecord?
 
     @State private var query = ""
     @FocusState private var searchFocused: Bool
@@ -1461,9 +1463,21 @@ struct MemoryLinkPickerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(app.t("添加关联记忆", "Link Existing Memory"))
+                Text(app.t("添加关联记忆", "Link a memory"))
                     .font(.system(size: 16, weight: .semibold))
                 Spacer()
+                Menu {
+                    ForEach(categoryOrder) { type in
+                        Button {
+                            linkedDraft = TopicActions.draft(type, linkedTo: source)
+                        } label: {
+                            Label(type.name(app.english), systemImage: type.icon)
+                        }
+                    }
+                } label: {
+                    Label(app.t("新建并关联", "Create and link"), systemImage: "plus")
+                }
+                .fixedSize()
                 Button {
                     dismiss()
                 } label: {
@@ -1558,6 +1572,11 @@ struct MemoryLinkPickerSheet: View {
         }
         .padding(20)
         .sheetBounds(width: 460, height: 470)
+        .sheet(item: $linkedDraft) { record in
+            MemoryEditor(initial: record, fixedTopic: true) { _ in
+                app.flash(app.t("已新建并关联", "Created and linked"))
+            }
+        }
         .onAppear { searchFocused = true }
     }
 }

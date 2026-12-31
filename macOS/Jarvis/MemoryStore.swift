@@ -590,8 +590,67 @@ final class MemoryStore: ObservableObject {
     }
 
     @discardableResult
+    func archive(_ expected: MemoryRecord, app: JarvisStore) -> Bool {
+        do {
+            try DreamTransaction.editLibrary(app: app, library: self) { _, store in
+                guard store.archive(expected) else { throw DreamTransaction.Failure.conflict }
+            }
+            return true
+        } catch { return false }
+    }
+
+    func archive(_ expected: MemoryRecord, at date: Date = Date()) -> Bool {
+        var rows = allRecords
+        guard canWriteAssets, !expected.isFrozen, records.contains(expected),
+              let i = rows.firstIndex(where: { $0.id == expected.id }) else { return false }
+        rows[i].frozenAt = date
+        rows[i].updated = date
+        rows[i].dreamManaged = nil
+        guard commit(rows) else { return false }
+        assets.pendingChanges.removeAll { $0.recordID == expected.id && $0.actionKind != .repairNeeded }
+        return persistAssets()
+    }
+
+    func restoreArchived(_ expected: MemoryRecord, app: JarvisStore) throws {
+        try DreamTransaction.editLibrary(app: app, library: self) { _, store in
+            guard expected.isFrozen, expected.source != "[revoked]", store.allRecords.contains(expected),
+                  !store.hasActiveNamesake(expected) else { throw DreamTransaction.Failure.conflict }
+            var restored = expected
+            restored.frozenAt = nil
+            restored.reminderArchivedInto = nil
+            restored.dreamManaged = nil
+            let before = app.t("已归档", "Archived")
+            let after = app.t("活跃", "Active")
+            let now = Date()
+            restored.appendChange(MemoryChangeEntry(at: now, kind: .statusChanged, actor: .user,
+                summary: app.t("从归档库恢复至活跃库", "Restored to active library"), before: before, after: after))
+            guard store.saveCompleteRecord(restored),
+                  store.enqueuePendingChange(PendingMemoryChange(recordID: restored.id, title: restored.title,
+                    category: restored.category, actionKind: .statusUpdated, at: now, beforeSummary: before,
+                    afterSummary: after)) else { throw DreamTransaction.Failure.storage }
+        }
+    }
+
+    func hasActiveNamesake(_ row: MemoryRecord) -> Bool {
+        let name = row.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return records.contains {
+            $0.id != row.id && $0.category == row.category &&
+                $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name
+        }
+    }
+
+    func permanentlyRemoveArchived(_ expected: MemoryRecord) -> Bool {
+        guard expected.isFrozen, expected.source != "[revoked]", allRecords.contains(expected) else { return false }
+        return removeAndUnlink(expected.id)
+    }
+
+    @discardableResult
     func remove(_ id: UUID) -> Bool {
         guard records.contains(where: { $0.id == id }) else { return false }
+        return removeAndUnlink(id)
+    }
+
+    private func removeAndUnlink(_ id: UUID) -> Bool {
         let kept = allRecords.filter { $0.id != id }.map { old in
             var item = old
             item.links.removeAll { $0 == id }
@@ -603,7 +662,7 @@ final class MemoryStore: ObservableObject {
         if hadPending || hadViews {
             assets.pendingChanges.removeAll { $0.recordID == id }
             assets.usage.viewCountsByRecord.removeValue(forKey: id.uuidString)
-            persistAssets()
+            guard persistAssets() else { return false }
         }
         return true
     }
@@ -850,14 +909,45 @@ final class MemoryStore: ObservableObject {
         persistAssets()
     }
 
+    var localWork: [PendingMemoryChange] { pendingChanges.filter { $0.actionKind != .repairNeeded } }
+
+    /// No model, connector, prompt or digest. Leave consent-dependent repairs alone.
+    func organizeLocal(at now: Date, english: Bool) throws {
+        guard !localWork.isEmpty else { return }
+        guard canWriteAssets, canWrite, !error, matchesSavedLibrary() else { throw DreamTransaction.Failure.storage }
+        var rows = allRecords
+        let seeds = modelRecords.filter { !$0.isPrivate && $0.category == .projects && $0.isProjectCategoryLocked }
+        var changed = false
+        for i in rows.indices where !rows[i].isFrozen && rows[i].category == .projects {
+            guard let category = matchCustomProjectCategory(for: rows[i], seeds: seeds) else { continue }
+            let name = categoryDisplayName(category, english: english)
+            rows[i].selectProjectCategory(category, manual: false)
+            rows[i].updated = now
+            rows[i].appendChange(MemoryChangeEntry(at: now, kind: .reclassified, actor: .dreaming,
+                summary: english ? "Automatically classified as \(name)" : "自动归类至「\(name)」",
+                before: english ? "Unclassified" : "未分类项目", after: name, source: "Jarvis"))
+            changed = true
+        }
+        if changed, !commit(rows) { throw DreamTransaction.Failure.storage }
+        let previous = assets
+        assets.pendingChanges.removeAll { $0.actionKind != .repairNeeded }
+        assets.usage.lastOrganizedAt = now
+        assets.usage.organizeCount += 1
+        guard persistAssets() else {
+            assets = previous
+            throw DreamTransaction.Failure.storage
+        }
+    }
+
     @discardableResult
-    func createProjectCategory(name: String, keywords: [String]) -> ProjectCategory? {
+    func createProjectCategory(name: String, keywords: [String], editing original: ProjectCategory? = nil) -> ProjectCategory? {
         guard canWriteAssets else { return nil }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { return nil }
         let normalizedName = trimmedName.lowercased()
         let existing = projectCategories
-        guard !existing.contains(where: { cat in
+        if let original, original.isSystem || !existing.contains(original) { return nil }
+        guard !existing.filter({ $0.id != original?.id }).contains(where: { cat in
             cat.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedName
                 || cat.displayName(true).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedName
         }) else {
@@ -872,15 +962,24 @@ final class MemoryStore: ObservableObject {
         }
 
         let created = ProjectCategory(
-            id: UUID().uuidString,
+            id: original?.id ?? UUID().uuidString,
             name: trimmedName,
             englishName: nil,
             keywords: cleanedKeywords,
             isSystem: false,
-            createdAt: Date()
+            createdAt: original?.createdAt ?? Date()
         )
         let previous = assets
-        assets.projectCategories = ProjectCategory.normalized(existing + [created])
+        let updated = original == nil ? existing + [created] : existing.map { $0.id == created.id ? created : $0 }
+        assets.projectCategories = ProjectCategory.normalized(updated)
+        if created != original && records.contains(where: {
+            $0.category == .projects && !$0.isProjectCategoryLocked && $0.resolvedProjectCategoryID == ProjectCategory.unclassifiedID
+        }) {
+            let ref = "category/" + created.id
+            assets.pendingChanges.removeAll { $0.sourceRef == ref }
+            assets.pendingChanges.insert(PendingMemoryChange(title: created.name, category: .projects,
+                actionKind: .reclassified, sourceRef: ref), at: 0)
+        }
         guard persistAssets() else {
             assets = previous
             return nil
@@ -954,6 +1053,7 @@ final class MemoryStore: ObservableObject {
 
         let previous = assets
         assets.projectCategories = ProjectCategory.normalized(current.filter { $0.id != id })
+        assets.pendingChanges.removeAll { $0.sourceRef == "category/" + id }
         guard persistAssets() else {
             assets = previous
             return false
@@ -1024,6 +1124,12 @@ final class MemoryStore: ObservableObject {
         return true
     }
 
+    // The other card's log and pending edit can outlive this edge, and may
+    // participate in an unrelated model run. Never copy protected titles there.
+    private static func linkLabel(_ row: MemoryRecord) -> String {
+        row.isPrivate || !row.sourceReferences.isEmpty ? row.category.name(false) : row.title
+    }
+
     @discardableResult
     func addLink(between a: UUID, and b: UUID) -> Bool {
         guard a != b else { return false }
@@ -1037,8 +1143,8 @@ final class MemoryStore: ObservableObject {
         guard needA || needB else { return true }
 
         let now = Date()
-        let titleA = updated[idxA].title
-        let titleB = updated[idxB].title
+        let titleA = Self.linkLabel(updated[idxA])
+        let titleB = Self.linkLabel(updated[idxB])
         if needA {
             updated[idxA].links.append(b)
             updated[idxA].updated = now
@@ -1077,7 +1183,7 @@ final class MemoryStore: ObservableObject {
             enqueuePendingChange(
                 PendingMemoryChange(
                     recordID: a,
-                    title: titleA,
+                    title: updated[idxA].title,
                     category: updated[idxA].category,
                     actionKind: .linked,
                     at: now,
@@ -1101,8 +1207,8 @@ final class MemoryStore: ObservableObject {
         guard hasA || hasB else { return false }
 
         let now = Date()
-        let titleA = updated[idxA].title
-        let titleB = updated[idxB].title
+        let titleA = Self.linkLabel(updated[idxA])
+        let titleB = Self.linkLabel(updated[idxB])
         if hasA {
             updated[idxA].links.removeAll { $0 == b }
             updated[idxA].updated = now
@@ -1141,7 +1247,7 @@ final class MemoryStore: ObservableObject {
             enqueuePendingChange(
                 PendingMemoryChange(
                     recordID: a,
-                    title: titleA,
+                    title: updated[idxA].title,
                     category: updated[idxA].category,
                     actionKind: .linked,
                     at: now,
@@ -1207,7 +1313,8 @@ final class MemoryStore: ObservableObject {
         }
     }
 
-    func enqueuePendingChange(_ change: PendingMemoryChange) {
+    @discardableResult
+    func enqueuePendingChange(_ change: PendingMemoryChange) -> Bool {
         if let recordID = change.recordID,
            let idx = assets.pendingChanges.firstIndex(where: {
                $0.recordID == recordID && $0.actionKind == change.actionKind
@@ -1246,7 +1353,7 @@ final class MemoryStore: ObservableObject {
         if assets.pendingChanges.count > 500 {
             assets.pendingChanges = Array(assets.pendingChanges.prefix(500))
         }
-        persistAssets()
+        return persistAssets()
     }
 
     private static func isASCIIAlphanumeric(_ ch: Character) -> Bool {
@@ -1285,7 +1392,7 @@ final class MemoryStore: ObservableObject {
 
     /// Deterministic PDF p.4 custom category matcher for unclassified projects without manual locks.
     /// Returns matched categoryID only when unambiguous (exactly 1 match); nil on 0 or >=2 (conflict -> keep as-is).
-    func matchCustomProjectCategory(for record: MemoryRecord) -> String? {
+    func matchCustomProjectCategory(for record: MemoryRecord, seeds: [MemoryRecord]? = nil) -> String? {
         guard record.category == .projects,
               !record.isProjectCategoryLocked,
               record.resolvedProjectCategoryID == ProjectCategory.unclassifiedID
@@ -1313,7 +1420,7 @@ final class MemoryStore: ObservableObject {
 
         var manualSectorsByCategory: [String: Set<String>] = [:]
         if recordSector != nil {
-            for existing in records where existing.category == .projects
+            for existing in seeds ?? modelRecords where existing.category == .projects && !existing.isPrivate
                 && existing.id != record.id
                 && existing.isProjectCategoryLocked
             {
