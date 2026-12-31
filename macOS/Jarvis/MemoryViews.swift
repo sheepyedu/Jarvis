@@ -304,7 +304,6 @@ private struct MemoryPage: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
 
     let topic: MemoryCategory?
     let fixedCategory: MemoryCategory?
@@ -360,17 +359,10 @@ private struct MemoryPage: View {
 
     private func openRecord(_ item: MemoryRecord) {
         if item.category == .projects {
-            withAnimation(reduce ? nil : .smooth(duration: 0.24)) {
-                selectedProject = item
-            }
+            selectedProject = item
         } else {
-            selected = item
-        }
-    }
-
-    private func closeProjectDrawer() {
-        withAnimation(reduce ? nil : .smooth(duration: 0.22)) {
             selectedProject = nil
+            selected = item
         }
     }
 
@@ -414,46 +406,22 @@ private struct MemoryPage: View {
                 libraryPage
             }
         }
-        .overlay {
+        // Keep the panel and its window-wide backdrop mounted when following
+        // another project. Only the detail view needs fresh state and scroll position.
+        .deskSheet(isPresented: Binding(
+            get: { selectedProject != nil },
+            set: { if !$0 { selectedProject = nil } }
+        ), fitsOwner: true) {
             if let project = selectedProject {
-                GeometryReader { geo in
-                    ZStack(alignment: .trailing) {
-                        Color.black.opacity(scheme == .dark ? 0.42 : 0.22)
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture { closeProjectDrawer() }
-                            .transition(.opacity)
-
-                        let idealWidth = min(540, max(420, geo.size.width * 0.48))
-                        let clampedWidth = min(idealWidth, max(320, geo.size.width - 24))
-                        DeskPanelCard {
-                            MemoryProjectDetailDrawer(
-                                initial: project,
-                                preview: preview,
-                                onOpenLinked: { linked in
-                                    if linked.category == .projects {
-                                        openRecord(linked)
-                                    } else {
-                                        closeProjectDrawer()
-                                        openRecord(linked)
-                                    }
-                                },
-                                onClose: { closeProjectDrawer() }
-                            )
-                            .id(project.id)
-                            .frame(width: clampedWidth)
-                            .frame(maxHeight: .infinity)
-                        }
-                        .padding(.vertical, 4)
-                        .padding(.trailing, 4)
-                        .transition(reduce ? .opacity : .move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .zIndex(50)
+                MemoryProjectDetailDrawer(
+                    initial: project, preview: preview,
+                    onOpenLinked: openRecord,
+                    onClose: { selectedProject = nil }
+                )
+                .id(project.id)
+                .frame(minWidth: 0, idealWidth: 560, maxWidth: 560,
+                       minHeight: 0, idealHeight: 620, maxHeight: 620)
             }
-        }
-        .onExitCommand {
-            if selectedProject != nil { closeProjectDrawer() }
         }
         .onChange(of: foreground) { _, active in
             if !active && selectedProject != nil { selectedProject = nil }
@@ -464,7 +432,6 @@ private struct MemoryPage: View {
         .onChange(of: app.showingMaterials) { _, showing in
             if showing && selectedProject != nil { selectedProject = nil }
         }
-        .animation(reduce ? nil : .smooth(duration: 0.24), value: selectedProject?.id)
         .task(id: app.searchMemoryID) {
             guard foreground, let id = app.searchMemoryID else { return }
             preview = false

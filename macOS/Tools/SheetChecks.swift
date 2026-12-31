@@ -387,6 +387,11 @@ import WebKit
         print("PASS conversation and draft edge hit testing, overlay width and drag")
     }
 
+    private static func scrollViews(_ view: NSView) -> [NSScrollView] {
+        if let viewport = view as? NSScrollView { return [viewport] }
+        return view.subviews.flatMap(scrollViews)
+    }
+
     /// Check the presented panel, since rendering the gallery in isolation
     /// cannot reveal a second scroll view enclosing both columns.
     static func galleryChecks(_ state: JarvisStore, _ memory: MemoryStore) async throws {
@@ -401,10 +406,6 @@ import WebKit
         host.frame = box
         win.contentView = host
         defer { win.contentView = nil; win.close() }
-        func scrollViews(_ view: NSView) -> [NSScrollView] {
-            if let viewport = view as? NSScrollView { return [viewport] }
-            return view.subviews.flatMap(scrollViews)
-        }
         for size in [box.size, NSSize(width: 560, height: 480), box.size] {
             win.setContentSize(size)
             host.layoutSubtreeIfNeeded()
@@ -420,6 +421,69 @@ import WebKit
         print("PASS gallery keeps a single vertical detail viewport at regular and compact sizes")
     }
 
+    // Use an actual project board. A screenshot of the detail card alone
+    // cannot catch the old page-sized scrim or a second scrolling container.
+    static func projectPanelChecks(_ root: URL) async throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
+        let first = MemoryRecord(title: "展览", body: String(repeating: "说明文字\n", count: 60), category: .projects)
+        let second = MemoryRecord(title: "海报", body: "样稿", category: .projects, links: [first.id])
+        precondition(memory.save(first) && memory.save(second))
+        app.assistantLibrary = memory
+        app.navigate(.topic(.projects))
+        let box = NSRect(x: 0, y: 0, width: 1080, height: 760)
+        let owner = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        owner.isReleasedWhenClosed = false
+        owner.alphaValue = 0
+        let host = NSHostingView(rootView: HStack(spacing: 0) {
+            Color.white.frame(width: 200)
+            MemoryView().padding(.top, 42).background(Color.white)
+        }.deskPanelHost().environmentObject(app).environmentObject(memory))
+        host.sizingOptions = []
+        host.frame = box
+        owner.contentView = host
+        defer { owner.contentView = nil; owner.close() }
+
+        func settle() async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(350))
+            owner.presentedDeskPanel?.contentView?.layoutSubtreeIfNeeded()
+        }
+        func verifyLayout(_ panel: DeskPanelWindow) {
+            precondition(panel.frame == owner.convertToScreen(host.convert(host.bounds, to: nil)))
+            guard let surface = panel.contentView else { preconditionFailure("Missing project surface") }
+            let scrolls = scrollViews(surface)
+            precondition(scrolls.count == 1 && !scrolls[0].hasHorizontalScroller)
+            let rect = scrolls[0].convert(scrolls[0].bounds, to: surface)
+            precondition(abs(rect.midX - surface.bounds.midX) < 1 && surface.bounds.contains(rect))
+        }
+        func brightness(x: CGFloat) -> CGFloat {
+            let rect = CGRect(x: x, y: 10, width: 4, height: 4)
+            let image = host.bitmapImageRepForCachingDisplay(in: rect)!
+            host.cacheDisplay(in: rect, to: image)
+            return image.colorAt(x: 1, y: 1)!.usingColorSpace(.sRGB)!.redComponent
+        }
+        try await settle()
+        let original = brightness(x: 42)
+        app.searchMemoryID = first.id
+        try await settle()
+        guard let panel = owner.presentedDeskPanel else { preconditionFailure("Missing project panel") }
+        verifyLayout(panel)
+        let sidebar = brightness(x: 42)
+        precondition(sidebar < original - 0.05 && abs(sidebar - brightness(x: 550)) < 0.02)
+        app.searchMemoryID = second.id
+        try await settle()
+        precondition(owner.presentedDeskPanel === panel)
+        precondition(memory.usageStats.viewCountsByRecord[second.id.uuidString] == 1)
+        owner.setContentSize(NSSize(width: 900, height: 490))
+        try await settle()
+        verifyLayout(panel)
+        app.openMaterials()
+        try await settle()
+        precondition(owner.presentedDeskPanel == nil && abs(original - brightness(x: 42)) < 0.02)
+        print("PASS project details cover the owner, dim the sidebar, switch in place and release the backdrop")
+    }
+
     static func main() async throws {
         let system = NSApplication.shared
         system.setActivationPolicy(.prohibited)
@@ -430,6 +494,7 @@ import WebKit
         SystemPermissionStatus.shared = SystemPermissionStatus(probe: {
             .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
         })
+        try await projectPanelChecks(home.appendingPathComponent("project-panel"))
         editorChecks()
         try await measureWindowChecks()
         try await composerChecks()
