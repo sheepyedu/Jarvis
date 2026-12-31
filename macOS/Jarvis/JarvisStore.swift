@@ -89,6 +89,9 @@ struct Entry: Codable, Identifiable, Equatable {
     var provider: String? = nil
     var model: String? = nil
     var attachments: [String]? = nil
+    // Local to the desk. Mobile sync and older clients only need the display names.
+    // Keep one slot per attachment, including temporary images that expire after send.
+    var attachmentBookmarks: [Data?]? = nil
     var activity: ChatActivity? = nil
     var agentReceipts: [UUID]? = nil
     var guidance: Bool? = nil
@@ -98,6 +101,30 @@ struct Entry: Codable, Identifiable, Equatable {
     var failure: ChatFailure? = nil
     var voice: Bool? = nil
     var interrupted: Bool? = nil
+
+    mutating func setAttachments(_ files: [URL], temporary: Set<URL>, pastedImage: String) {
+        attachments = files.map { temporary.contains($0) ? pastedImage : $0.lastPathComponent }
+        guard !files.isEmpty else { attachmentBookmarks = nil; return }
+        attachmentBookmarks = files.map { url in
+            guard !temporary.contains(url), url.isFileURL,
+                let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                info.isRegularFile == true, info.isSymbolicLink != true else { return nil }
+            return try? url.bookmarkData(options: .minimalBookmark)
+        }
+    }
+
+    func attachmentURL(at index: Int) -> URL? {
+        // A name alone cannot identify an original. Never search the current chat folder.
+        var stale = false
+        guard let attachments, attachments.indices.contains(index),
+            let attachmentBookmarks, attachmentBookmarks.count == attachments.count,
+            let bookmark = attachmentBookmarks[index],
+            let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                               relativeTo: nil, bookmarkDataIsStale: &stale),
+            !stale, url.isFileURL, url.host?.isEmpty != false, url.lastPathComponent == attachments[index]
+        else { return nil }
+        return url
+    }
 }
 struct ChatLog: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -1132,13 +1159,11 @@ struct PersonalDesk: Codable, Equatable {
                 client.goalScope=scope
             }
         }
-        let question = Entry(
-            user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
-            model: selection.model,
-            attachments: fileURLs.map {
-                chatInput.temporaryFiles.contains($0) ? t("粘贴图片", "Pasted image") : $0.lastPathComponent
-            })
         let temp = chatInput.temporaryFiles.intersection(fileURLs)
+        var question = Entry(
+            user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
+            model: selection.model)
+        question.setAttachments(fileURLs, temporary: temp, pastedImage: t("粘贴图片", "Pasted image"))
         chatInput.temporaryFiles.subtract(temp)
         chatInput.removeFiles(fileURLs, cleanup: false)
         chatInput.error = nil

@@ -26,6 +26,72 @@ extension View {
 @main @MainActor enum TodoWindowChecks {
     enum Failure: Error { case failed(String) }
     static let title = "Synthetic task · 42"
+    static let attachments = [
+        ("投资对照.csv", "项目,原值,现值\n青禾,23,31\n白帆,18,25"),
+        ("第二份对照.csv", "项目,月份,现值\n冬桐,11,12"),
+    ]
+
+    // Create in the first process. The window test reopens the persisted desk in the third.
+    static func seedAttachments(_ app: JarvisStore) throws {
+        var chat = ChatLog()
+        for (name, csv) in attachments {
+            let url = app.home.appendingPathComponent(name)
+            try Data(csv.utf8).write(to: url)
+            var question = Entry(user: true, text: "请核对 \(name)")
+            question.setAttachments([url], temporary: [], pastedImage: "粘贴图片")
+            chat.entries += [question, Entry(user: false, text: "已核对。")]
+        }
+        let legacy = Entry(user: true, text: "旧消息", attachments: [attachments[0].0])
+        app.desk.chats = [chat, ChatLog(entries: [legacy])]
+    }
+
+    static func checkAttachmentButtons(in window: NSWindow, app: JarvisStore) async throws {
+        guard app.desk.chats.count == 2 else { throw Failure.failed("missing saved chats") }
+        let chat = app.desk.chats[0], other = app.desk.chats[1]
+        let questions = chat.entries.filter(\.user)
+        guard questions.map(\.attachments) == attachments.map({ [$0.0] }),
+              let legacy = other.entries.first else { throw Failure.failed("attachment history") }
+        func expectError(_ id: String) async throws {
+            app.notify = nil
+            try await click(id, in: window)
+            try await wait("missing attachment error " + id) { app.notify?.isEmpty == false }
+            guard window.attachedSheet == nil else { throw Failure.failed("opened unrelated file") }
+        }
+        app.openChat(chat.id)
+        let first = "name-\(questions[0].id)-0"
+        try await wait("original chat") { target(first, window.contentView) != nil }
+        app.openChat(other.id)
+        try await expectError("name-\(legacy.id)-0")
+        app.mode = .tasks
+        try await wait("switch page") { target("completed", window.contentView) != nil }
+        app.openChat(chat.id)
+        for (question, sample) in zip(questions, attachments) {
+            for part in ["name", "clip"] {
+                try await click("\(part)-\(question.id)-0", in: window)
+                try await wait("wrong CSV for \(part) \(sample.0)") {
+                    target("preview-content-" + sample.1, window.attachedSheet?.contentView) != nil
+                }
+                guard let sheet = window.attachedSheet else { throw Failure.failed("missing preview sheet") }
+                try await click("preview-close", in: sheet)
+                try await wait("preview dismissal") { window.attachedSheet == nil }
+            }
+        }
+        let original = app.home.appendingPathComponent(attachments[0].0)
+        try FileManager.default.removeItem(at: original)
+        try await expectError(first)
+        try Data("同名替代文件".utf8).write(to: original)
+        try await expectError("clip-\(questions[0].id)-0")
+        // Keep the same file identity but make its contents undecodable by the text preview.
+        let handle = try FileHandle(forWritingTo: app.home.appendingPathComponent(attachments[1].0))
+        try handle.write(contentsOf: Data([0xff]))
+        try handle.close()
+        try await click("name-\(questions[1].id)-0", in: window)
+        try await wait("missing preview failure") { target("preview-failed", window.attachedSheet?.contentView) != nil }
+        guard let sheet = window.attachedSheet else { throw Failure.failed("missing error sheet") }
+        try await click("preview-close", in: sheet)
+        try await wait("error dismissal") { window.attachedSheet == nil }
+        print("PASS J37 two CSV replies, relaunch, chat/page switch, four preview hits, legacy/missing/replaced/invalid errors")
+    }
 
     // Mount the real desk and editor without starting account discovery, sync
     // or notification services. Supply a fixture title in place of typing.
@@ -254,6 +320,7 @@ extension View {
                     && app.desk.taskPairs?.count == 1
             }
             try verify(false, first: true)
+            try seedAttachments(app)
         case "complete":
             try await click("toggle", in: window)
             try await wait("row still open") {
@@ -267,6 +334,7 @@ extension View {
             }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
+            try await checkAttachmentButtons(in: window, app: app)
             try await checkMaterialButtons(in: window, app: app)
         default: throw Failure.failed("phase")
         }

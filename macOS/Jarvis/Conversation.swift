@@ -779,6 +779,62 @@ extension Entry {
     }
 }
 
+private struct SentAttachments: View {
+    let item: Entry
+    let labels: [String]
+    @EnvironmentObject private var app: JarvisStore
+    @State private var preview: Original?
+
+    private struct Original: Identifiable {
+        let id: URL
+        let file: TranscriptFile
+    }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            ForEach(labels.indices, id: \.self) { index in
+                Button { open(index) } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "paperclip")
+                            #if JARVIS_TODO_WINDOW_TEST
+                            .windowTarget("clip-\(item.id)-\(index)")
+                            #endif
+                        Text(verbatim: labels[index]).lineLimit(2).truncationMode(.middle)
+                            #if JARVIS_TODO_WINDOW_TEST
+                            .windowTarget("name-\(item.id)-\(index)")
+                            #endif
+                    }.padding(.vertical, 3).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.tint).font(.caption)
+                .help(app.t("预览附件", "Preview attachment") + " · " + labels[index])
+            }
+        }
+        .sheet(item: $preview) { original in
+            ChatFilePreview(file: original.file, root: original.id.deletingLastPathComponent(), en: app.english,
+                            materialName: original.file.path, dismiss: { preview = nil })
+                .id(original.id).sheetBounds(width: 980, height: 720)
+        }
+    }
+
+    private func open(_ index: Int) {
+        guard let url = item.attachmentURL(at: index) else {
+            app.flash(app.t("找不到此附件的原件，请重新添加附件。", "Original unavailable. Please attach the file again."))
+            return
+        }
+        let file = TranscriptFile(path: url.lastPathComponent, location: "")
+        guard file.previewable else {
+            app.flash(app.t("暂不支持预览此格式。", "This file format cannot be previewed."))
+            return
+        }
+        guard let original = file.regular(in: url.deletingLastPathComponent()),
+              FileManager.default.isReadableFile(atPath: original.path) else {
+            app.flash(app.t("无法读取附件，请检查文件位置和读取权限。", "Check the file location and read permissions."))
+            return
+        }
+        preview = Original(id: original, file: file)
+    }
+}
+
 struct ChatEntryView: View {
     let item: Entry
     var quote: ((String) -> Void)? = nil
@@ -801,8 +857,7 @@ struct ChatEntryView: View {
             }
             if item.user {
                 if let labels = item.attachments, !labels.isEmpty {
-                    Label(labels.joined(separator: "  ·  "), systemImage: "paperclip").lineLimit(2).font(.caption)
-                        .foregroundStyle(.secondary)
+                    SentAttachments(item: item, labels: labels)
                 }
                 FoldableMessage(item: item, english: app.english).id(item.id)
                     .padding(.vertical, 11).padding(.horizontal, 16)

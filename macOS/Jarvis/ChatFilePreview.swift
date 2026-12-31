@@ -68,6 +68,9 @@ struct ChatFilePreview: View {
                 Spacer()
                 if materialName == nil { FileActions(file:file,root:root,en:en,toolbar:true,remote:remote) }
                 Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
+                    #if JARVIS_TODO_WINDOW_TEST
+                    .windowTarget("preview-close")
+                    #endif
             }
             Group {
                 if let officeURL { ChatOfficePreview(url:officeURL) }
@@ -91,10 +94,22 @@ struct ChatFilePreview: View {
                 else if let html {
                     if ["mmd","mermaid"].contains(file.ext) { ChatDiagram(source:html,en:en,large:true) }
                     else if ["md","markdown"].contains(file.ext) { ScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,materialName == nil ? (markdownFolder ?? root) : nil).environment(\.chatProjectRoots,remote == nil && materialName == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
-                    else if file.plain {ScrollView([.horizontal,.vertical]) { Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12) }}
+                    else if file.plain {
+                        ScrollView([.horizontal,.vertical]) {
+                            Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12)
+                                #if JARVIS_TODO_WINDOW_TEST
+                                .windowTarget("preview-content-" + html)
+                                #endif
+                        }
+                    }
                     else {WorkPreview(html:html)}
                 }
-                else if failed { ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",systemImage:"doc.questionmark") }
+                else if failed {
+                    ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",systemImage:"doc.questionmark")
+                        #if JARVIS_TODO_WINDOW_TEST
+                        .windowTarget("preview-failed")
+                        #endif
+                }
                 else { ProgressView() }
             }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
             if html != nil && !file.plain { Text(WorkPreview.note(en)).font(.caption).foregroundStyle(.secondary) }
