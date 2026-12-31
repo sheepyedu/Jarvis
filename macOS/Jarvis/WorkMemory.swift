@@ -188,14 +188,14 @@ struct WorkMemoryMenu: View {
     @State private var choices = [String: WorkSourceScope]()
     var body: some View {
         let scope = work.memoryScope
-        Menu {
+        DeskMenu {
             ForEach(WorkMemoryScope.Mode.allCases, id: \.self) { mode in
                 if mode == .selected {
-                    Menu {
+                    DeskMenu {
                         let enabled = hub.items.filter(\.dreamEnabled)
                         if enabled.isEmpty { Text(en ? "No authorized connectors" : "暂无已授权连接器") }
                         ForEach(enabled) { source in
-                            Toggle(
+                            DeskMenuToggle(
                                 choices[source.id]?.menuTitle(source, en: en)
                                     ?? (source.title(en) + " · " + source.scope(en)),
                                 isOn: Binding(
@@ -206,28 +206,28 @@ struct WorkMemoryMenu: View {
                                         work.changeMemory(.init(mode: next.isEmpty ? .off : .selected, sources: next))
                                     }))
                         }
-                        Divider()
+                        DeskMenuSeparator()
                         Text(en ? "Uses each connector’s configured scope" : "仅读取连接器设置中已选范围")
                     } label: {
-                        Label(mode.title(en), systemImage: scope.mode == mode ? "checkmark" : mode.symbol)
+                        Label(mode.title(en), deskIcon: scope.mode == mode ? "checkmark" : mode.symbol)
                     }
                 } else {
-                    Button {
+                    DeskMenuAction {
                         work.changeMemory(.init(mode: mode))
                     } label: {
-                        Label(mode.title(en), systemImage: scope.mode == mode ? "checkmark" : mode.symbol)
+                        Label(mode.title(en), deskIcon: scope.mode == mode ? "checkmark" : mode.symbol)
                     }
                 }
             }
-            Divider()
-            Button { details=true } label: {
-                Label(en ? "How work memory works" : "工作记忆说明",systemImage:"info.circle")
+            DeskMenuSeparator()
+            DeskMenuAction { details=true } label: {
+                Label(en ? "How work memory works" : "工作记忆说明",deskIcon:"info.circle")
             }.accessibilityIdentifier("work.memory.details")
             Text(en ? "Read only · this conversation" : "仅当前会话 · 只读")
             Text(en ? "Changing scope clears model context" : "切换范围后不再回填原对话")
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "brain")
+                Image(deskIcon: "brain")
                 if !compact {
                     Text(
                         (en ? "Memory · " : "记忆 · ")
@@ -236,10 +236,10 @@ struct WorkMemoryMenu: View {
                     )
                     .lineLimit(1)
                 }
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                Image(deskIcon: "chevron.down").font(.system(size: 9, weight: .semibold))
             }.foregroundStyle(scope.mode == .off ? Color.secondary : Color.accentColor)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .fixedSize()
         .task(
             id: hub.items.filter(\.dreamEnabled).map(\.id).sorted().joined(separator: ",")
                 + String(hub.lastRefresh?.timeIntervalSince1970 ?? 0)
@@ -253,7 +253,7 @@ struct WorkMemoryMenu: View {
         .disabled(work.active || work.sending || work.handling != nil || !work.inbox.isEmpty)
         .help((en ? "Memory access · " : "记忆权限 · ") + scope.mode.title(en))
         .accessibilityLabel((en ? "Memory access · " : "记忆权限 · ") + scope.mode.title(en))
-         .popover(isPresented:$details) { WorkMemoryHelp(scope:scope,en:en) }
+         .deskPopover(isPresented:$details) { WorkMemoryHelp(scope:scope,en:en) }
     }
 }
 
@@ -274,25 +274,25 @@ struct WorkMemoryHelp: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text(en ? "Memory access" : "记忆权限").font(.headline)
+            Text(en ? "Memory access" : "记忆权限").deskFont(.headline)
             Text(en ? "Dreaming classifies memories by topic. You can change a task’s category in Memory." :
                     "Dreaming 根据内容标记记忆归属。任务的工作或生活分类可以在记忆中调整。")
-              .font(.callout).foregroundStyle(.secondary)
+              .deskFont(.callout).foregroundStyle(.secondary)
             ForEach(WorkMemoryScope.Mode.allCases,id:\.self) { choice in
                 HStack(alignment:.top,spacing:10) {
-                    Image(systemName:choice.symbol).frame(width:20).foregroundStyle(choice == scope.mode ? Color.accentColor : .secondary)
+                    Image(deskIcon:choice.symbol).frame(width:20).foregroundStyle(choice == scope.mode ? Color.accentColor : .secondary)
                     VStack(alignment:.leading,spacing:3) {
                         HStack { Text(choice.title(en)).fontWeight(.medium)
-                            if choice == scope.mode {Image(systemName:"checkmark").foregroundStyle(Color.accentColor)}
+                            if choice == scope.mode {Image(deskIcon:"checkmark").foregroundStyle(Color.accentColor)}
                         }
-                        Text(explanation(choice)).font(.callout).foregroundStyle(.secondary)
+                        Text(explanation(choice)).deskFont(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
             Divider()
             Text(en ? "Read only for this chat. Switching scopes stops reusing earlier context. File and terminal access are controlled separately." :
                 "仅当前会话只读。切换范围后不再回填旧上下文。文件和终端权限由访问设置单独控制。")
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
         }.fixedSize(horizontal:false,vertical:true).padding(18).frame(width:345,alignment:.leading)
     }
 }

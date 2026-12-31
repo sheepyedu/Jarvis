@@ -124,7 +124,7 @@ struct RecordingFolderPreview:View {
     @State private var waitingForPermission=false
     var body:some View {
         HStack(spacing:9) {
-            Image(systemName:"folder").foregroundStyle(app.accent)
+            Image(deskIcon:"folder").foregroundStyle(app.accent)
             VStack(alignment:.leading,spacing:4) {
                 HStack {
                     Text(location.custom ? app.t("自定义目录","Custom folder"):app.t("默认目录","Default folder")).fontWeight(.medium)
@@ -157,12 +157,12 @@ struct RecordingFolderPreview:View {
                     NSWorkspace.shared.activateFileViewerSelecting(snapshot.skipped)
                 }.buttonStyle(.link)
             }
-            Button {nonce+=1} label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.borderless)
+            Button {nonce+=1} label:{Image(deskIcon:"arrow.clockwise")}.buttonStyle(.borderless)
                 .help(app.t("重新检查目录","Check folder again"))
-            Button {NSWorkspace.shared.activateFileViewerSelecting([location.url])} label:{Image(systemName:"folder.badge.gearshape")}
+            Button {NSWorkspace.shared.activateFileViewerSelecting([location.url])} label:{Image(deskIcon:"folder.badge.gearshape")}
                 .buttonStyle(.borderless).help(app.t("在访达中显示","Show in Finder"))
                 .disabled(inventory?.unreadable != false)
-        }.font(.caption)
+        }.deskFont(.caption)
         .onChange(of:phase){ _,phase in if phase == .active {nonce+=1} }
         .task(id:[location.url.path,String(nonce),String(refresh?.timeIntervalSince1970 ?? 0)]+skips) {
             inventory=nil

@@ -71,7 +71,7 @@ import Foundation
     let folders = JarvisStore(dataFolder: folderRoot)
     precondition(folders.desk.chatFolders == nil)
     let first = folders.saveChatFolder(name: " One ")!
-    let second = folders.saveChatFolder(name: "Two")!
+    let second = folders.saveChatFolder(name: "Two", icon: "kanban")!
     precondition(folders.saveChatFolder(name: "one") == nil && folders.saveChatFolder(name: " ") == nil)
     folders.startNewChat(in: first)
     let chat = ChatLog(id: folders.chatInput.address, entries: [Entry(user: true, text: "filed chat")])
@@ -82,9 +82,13 @@ import Foundation
     folders.fileChat(.home(chat.id), in: second)
     precondition(folders.saveChatFolder(name: "Two renamed", id: second) == second)
     let reopened = JarvisStore(dataFolder: folderRoot)
+    precondition(reopened.desk.chatFolders?.first?.symbol == "folder")
+    precondition(reopened.desk.chatFolders?.last?.symbol == "kanban")
     precondition(reopened.desk.chatFolders?.first?.members == [.work(chat.id)])
     precondition(reopened.desk.chatFolders?.last?.name == "Two renamed")
     precondition(reopened.desk.chatFolders?.last?.members == [.home(chat.id)])
+    precondition(reopened.saveChatFolder(name: "Two renamed", icon: "folder", id: second) == second)
+    precondition(reopened.desk.chatFolders?.last?.icon == nil)
     reopened.startNewChat(in: second)
     reopened.draft = "draft inside folder"
     reopened.openChat(chat.id)

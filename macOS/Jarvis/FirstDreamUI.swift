@@ -15,11 +15,11 @@ struct FirstDreamButton: View {
             app.returnToFirstDream()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "moon.stars.fill")
-                Text(app.t("首次 Dream", "First Dream")).font(.callout.weight(.semibold))
+                Image(deskIcon: "moon.stars.fill")
+                Text(app.t("首次 Dream", "First Dream")).deskFont(.callout.weight(.semibold))
                 if !compact {
                     Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
+                    Image(deskIcon: "chevron.right").font(.caption)
                 }
             }.foregroundStyle(app.accent).padding(.horizontal, 12).padding(.vertical, 9)
                 .background(app.accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
@@ -87,14 +87,14 @@ struct FirstDreamPanel: View {
         app.navigate(.page(.connectors))
     }
     @ViewBuilder private var sources: some View {
-        Text(t("核对资料范围", "Review your sources")).font(.title2.bold())
+        Text(t("核对资料范围", "Review your sources")).deskFont(.title2.bold())
         Text(
             t(
                 "已选 \(selected.count) 个来源，\(selected.count-missing.count) 个已就绪。还会核对 Jarvis 自身活动和已有记忆。请在连接器中调整「用于 Jarvis」。",
                 "\(selected.count-missing.count) of \(selected.count) sources ready. Includes Jarvis activity and existing memories. Adjust Use in Jarvis in Connectors."
             )
         ).foregroundStyle(.secondary)
-        ScrollView {
+        DeskScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(selected) { source in
                     HStack {
@@ -102,27 +102,27 @@ struct FirstDreamPanel: View {
                         Text(source.title(app.english))
                         Spacer()
                         if FirstDreamReadiness.needsSync(source) {
-                            Label(t("先完成同步", "Sync first"), systemImage: "exclamationmark.triangle")
+                            Label(t("先完成同步", "Sync first"), deskIcon: "exclamationmark.triangle")
                                 .foregroundStyle(.orange)
                                 .help(hub.failureHint(for: source, english: app.english)
                                     ?? t("在连接器中点「立即同步」。", "Use Sync now in Connectors."))
                         } else if source.id==RecordingSync.id {
-                            Label(t("已连接 · 转写可与整理同时进行","Connected · transcription runs alongside Dreaming"),systemImage:"waveform").foregroundStyle(.secondary)
+                            Label(t("已连接 · 转写可与整理同时进行","Connected · transcription runs alongside Dreaming"),deskIcon:"waveform").foregroundStyle(.secondary)
                         } else if let d = source.lastSync {
                             Text(d, style: .date).foregroundStyle(.secondary)
                             Text(d, style: .time).foregroundStyle(.secondary)
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            Image(deskIcon: "checkmark.circle.fill").foregroundStyle(.green)
                         }
                     }.padding(10)
                     Divider()
                 }
             }
-        }.frame(height: min(265, CGFloat(selected.count) * 46))
+        }.deskScrollGutters(26).frame(height: min(265, CGFloat(selected.count) * 46))
         if selected.isEmpty { Text(t("先接入并同步希望整理的来源。", "Connect and sync the sources you want to include.")) }
         if !missing.isEmpty && !checking && !hub.refreshing {
             Text(t("授权后，请在标为橙色的连接器中点「立即同步」，再回来刷新检查。",
                    "After granting access, use Sync now for each source marked in orange, then return and recheck."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if checking || hub.refreshing {
             ProgressView().controlSize(.small)
@@ -156,7 +156,7 @@ struct FirstDreamPanel: View {
         }
     }
     @ViewBuilder private var confirmation: some View {
-        Text(t("开始首次 Dream？", "Start your first Dream?")).font(.title2.bold())
+        Text(t("开始首次 Dream？", "Start your first Dream?")).deskFont(.title2.bold())
         Text(
             t(
                 "Jarvis 会为已授权的全部可用历史建立时间线，标出近 30 天。模型分批写入记忆，暂停后仍保留已写内容。第二轮查重、合并并补正。资料片段会提交给当前配置的模型服务，可能消耗账户用量。",
@@ -166,13 +166,13 @@ struct FirstDreamPanel: View {
         Label(
             t(
                 FirstDreamHelp.estimate(false),
-                FirstDreamHelp.estimate(true)), systemImage: "clock"
+                FirstDreamHelp.estimate(true)), deskIcon: "clock"
         ).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-        Label(t("Jarvis 会停留在首页。仍可使用其他应用。", "Jarvis stays on Home. You can use other apps."), systemImage: "macwindow")
+        Label(t("Jarvis 会停留在首页。仍可使用其他应用。", "Jarvis stays on Home. You can use other apps."), deskIcon: "macwindow")
         Text(
             (ConnectorAI.enabled ? "API" : "Codex") + "  ·  "
                 + selected.map { $0.title(app.english) }.joined(separator: " · ")
-        ).font(.callout).foregroundStyle(.secondary)
+        ).deskFont(.callout).foregroundStyle(.secondary)
         if checking || hub.refreshing {
             ProgressView().controlSize(.small)
         } else if !ready {
@@ -199,10 +199,10 @@ struct FirstDreamPanel: View {
                         : (stage == .sources
                             ? t("首次 Dream · 1 / 2", "First Dream · 1 / 2")
                             : t("首次 Dream · 2 / 2", "First Dream · 2 / 2"))
-                ).font(.headline)
+                ).deskFont(.headline)
                 Spacer()
                 if stage != .permissions {
-                    Button(t("刷新检查", "Recheck"), systemImage: "arrow.clockwise") { refreshID = UUID() }
+                    Button(t("刷新检查", "Recheck"), deskIcon: "arrow.clockwise") { refreshID = UUID() }
                         .buttonStyle(.borderless)
                         .disabled(checking || hub.refreshing || hub.busyID != nil)
                         .accessibilityIdentifier("dream.first.recheck")
@@ -214,7 +214,7 @@ struct FirstDreamPanel: View {
             }
             switch stage {
             case .permissions:
-                PermissionChecklist(applicationURL: applicationURL)
+                PermissionChecklist(applicationURL: applicationURL, scrollGutters: 26)
                 HStack {
                     Spacer()
                     Button(t("前往连接器", "Go to Connectors")) { connections() }.buttonStyle(.borderedProminent)
@@ -269,70 +269,51 @@ struct FirstDreamHelp:View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            Label(english ? "About First Dreaming":"首次 Dreaming 是什么？",systemImage:"moon.stars.fill").font(.headline)
+            Label(english ? "About First Dreaming":"首次 Dreaming 是什么？",deskIcon:"moon.stars.fill").deskFont(.headline)
             Text(english ? "Jarvis indexes your authorized history, highlights the last 30 days, and follows people, projects and events to save memories in batches. It then checks evidence, reviews duplicates and fills gaps.":"Jarvis 会为已授权的历史建立时间线，标出近 30 天，沿人物、项目和事件分批写入记忆。第二轮会回查原文、合并重复项并补正遗漏。")
             Text(english ? "Indexed records are searchable. Retrieved records count unique source excerpts across both rounds and retries. Saved batches survive a pause. Final counts reflect merges.":"已索引是可搜索的记录总量。累计查阅按记录去重，涵盖两轮和重试。已写入的记忆在暂停后仍保留，合并后数量可能减少。")
                 .foregroundStyle(.secondary)
             Divider()
-            Label(Self.estimate(english),systemImage:"bell").font(.callout)
+            Label(Self.estimate(english),deskIcon:"bell").deskFont(.callout)
         }.fixedSize(horizontal:false,vertical:true).padding(18).frame(width:350)
     }
 }
 
 struct FirstDreamCaption: View {
-    @State private var showDetails=false
+    @State private var showDetails = false
     var info: DreamingEngine.FirstProgress?
     let english: Bool
     let paused: Bool
     var toggle: () -> Void
+
+    private var status: String {
+        if paused { return english ? "First review paused" : "首次整理已暂停" }
+        if let progress = info?.discovery { return progress.detail(english) }
+        if let info, info.total > 0, info.processed >= info.total {
+            return info.detail(english) ?? (english ? "Saving memories…" : "正在保存记忆…")
+        }
+        return english ? "Organizing your memories…" : "正在进行首次记忆整理…"
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            if paused {
-                Image(systemName:"pause.circle.fill").foregroundStyle(.purple)
-            } else if let info, info.total > 0, info.discovery == nil {
-                Circle().stroke(.purple.opacity(0.20), lineWidth: 2)
-                    .overlay(
-                        Circle().trim(from: 0, to: CGFloat(min(info.processed, info.total)) / CGFloat(info.total))
-                            .stroke(.purple, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(
-                                .degrees(-90))
-                    )
-                    .frame(width: 14, height: 14)
-                    .accessibilityLabel(english ? "Records reviewed" : "已核对资料")
-                    .accessibilityValue("\(info.processed) / \(info.total)")
-            } else {
-                ProgressView().controlSize(.small)
-            }
-            if let progress = info?.discovery {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(paused ? (english ? "Paused" : "已暂停") : progress.detail(english))
-                        .font(.callout.weight(.semibold))
-                    if progress.indexed > 0 {
-                        Text(progress.counts(english)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                }.fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(paused ? (english ? "Paused" : "已暂停") : (english ? "Initializing Jarvis" : "Jarvis 正在初始化"))
-                    .font(.callout.weight(.medium))
-                if let info, info.total > 0 {
-                    Text(
-                        info.processed >= info.total
-                            ? (info.detail(english) ?? (english ? "Saving memories" : "正在保存记忆"))
-                            : "\(info.processed) / \(info.total)"
-                    ).monospacedDigit().foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            Text(status).deskFont(.title3.weight(.medium))
+            Group {
+                if let progress = info?.discovery {
+                    if progress.indexed > 0 { Text(progress.counts(english)) }
+                } else if let info, info.total > 0 {
+                    Text("\(info.processed) / \(info.total)")
                 }
             }
-            Divider().frame(height: 14)
-            Button {showDetails.toggle()} label:{
-                Image(systemName:"info.circle").font(.system(size:15)).frame(width:22,height:24).contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
-                .accessibilityLabel(english ? "About First Dreaming":"首次 Dreaming 详情")
-                .help(english ? "About First Dreaming":"首次 Dreaming 详情")
-                .popover(isPresented:$showDetails,arrowEdge:.top){FirstDreamHelp(english:english)}
-            Button(paused ? (english ? "Resume" : "继续") : (english ? "Pause" : "暂停"), action: toggle)
-                .buttonStyle(.plain).foregroundStyle(.purple).fixedSize()
+            .deskFont(.callout).monospacedDigit().foregroundStyle(.secondary)
+            HStack(spacing: 18) {
+                Button(english ? "Details" : "详情") { showDetails.toggle() }
+                    .deskPopover(isPresented: $showDetails, arrowEdge: .top) { FirstDreamHelp(english: english) }
+                Button(paused ? (english ? "Resume" : "继续") : (english ? "Pause" : "暂停"), action: toggle)
+            }
+            .buttonStyle(.link).deskFont(.callout).padding(.top, 4)
         }
-        .padding(.horizontal, 20).padding(.vertical, 11)
-        .background(.regularMaterial, in: .rect(cornerRadius: 20))
+        .multilineTextAlignment(.center).padding(.horizontal, 20)
     }
 }
 
@@ -395,7 +376,7 @@ struct FirstDreamRepairCard:View {
     var body:some View {
         if let entry=original,let coverage=entry.discovery {
             HStack(spacing:14) {
-                Image(systemName:"text.badge.plus").font(.title2).foregroundStyle(.orange)
+                Image(deskIcon:"text.badge.plus").font(.title2).foregroundStyle(.orange)
                 VStack(alignment:.leading,spacing:5) {
                     if runtime.supplementing {
                         Text(info?.detail(app.english) ?? app.t("正在补充整理","Supplementing memories")).fontWeight(.semibold)
@@ -423,9 +404,9 @@ struct FirstDreamRepairCard:View {
                     try? await Task.sleep(for:.seconds(1))
                 }
             }
-            .alert(app.t("开始补充整理？","Check for missing memories?"),isPresented:$confirm) {
-                Button(app.t("取消","Cancel"),role:.cancel){}
-                Button(app.t("开始补查","Start")) {runtime.supplement(entry,scope:scope,app:app,library:library)}
+            .deskAlert(app.t("开始补充整理？","Check for missing memories?"),isPresented:$confirm) {
+                DeskAlertButton(app.t("取消","Cancel"),role:.cancel){}
+                DeskAlertButton(app.t("开始补查","Start")) {runtime.supplement(entry,scope:scope,app:app,library:library)}
             } message:{
                 Text(app.t("使用首次整理范围中仍启用的来源和现有记忆，可能向当前模型发送私密资料片段并消耗额度。不可用的来源将跳过。","This uses still-enabled original sources and current memories. Private excerpts may be sent to the selected model and count toward usage. Unavailable sources will be skipped.")+"\n"+scope.sorted().joined(separator:" · "))
             }

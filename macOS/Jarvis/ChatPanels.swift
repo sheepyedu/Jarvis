@@ -50,7 +50,7 @@ private struct ChatDialogs: ViewModifier {
     @ObservedObject var work: WorkSession
     @Binding var editor: String
     func body(content: Content) -> some View {
-        content.sheet(item: $work.panel, onDismiss: { work.requestFocus() }) { panel in
+        content.deskSheet(item: $work.panel, onDismiss: { work.requestFocus() }) { panel in
             switch panel {
             case .models:
                 if work.configurationLocked {
@@ -77,20 +77,20 @@ private struct ChatToolSheet: View {
     @Binding var editor: String
     let panel: ChatPanel
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @State private var changes = ""
     @State private var query = ""
     func t(_ cn: String, _ us: String) -> String { app.t(cn, us) }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("/" + panel.rawValue).font(.title3.weight(.semibold))
+                Text("/" + panel.rawValue).deskFont(.title3.weight(.semibold))
                 Text(work.agent.title).foregroundStyle(.secondary)
                 Spacer()
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
             }
             Divider()
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     switch panel {
                     case .permissions:
@@ -101,11 +101,11 @@ private struct ChatToolSheet: View {
                             } label: {
                                 Label(
                                     level.label(work.agent, english: app.english),
-                                    systemImage: level == work.access ? "checkmark.circle.fill" : "circle")
+                                    deskIcon: level == work.access ? "checkmark.circle.fill" : "circle")
                             }.buttonStyle(.plain).disabled(work.active)
                         }
                     case .context:
-                        Text(work.modelName).font(.headline)
+                        Text(work.modelName).deskFont(.headline)
                         Text(work.folder?.path ?? "—").textSelection(.enabled)
                         Text(t("本次附件", "Attachments") + " · \(work.files.count)")
                         ForEach(work.files, id: \.self) { url in Text(verbatim: url.lastPathComponent) }
@@ -120,7 +120,7 @@ private struct ChatToolSheet: View {
                                isOn: $work.toolsEnabled
                         )
                         .toggleStyle(.switch).disabled(work.active || app.pending != nil)
-                        Text((work.toolsEnabled ? app.homeAccess : .selected).title(app.english)).font(.headline)
+                        Text((work.toolsEnabled ? app.homeAccess : .selected).title(app.english)).deskFont(.headline)
                         if work.toolsEnabled && app.homeAccess != .selected {
                             let tools: [HomeTool] =
                                 [.catalog, .search, .get, .links, .desk, .database]
@@ -131,7 +131,7 @@ private struct ChatToolSheet: View {
                                         .fileSearch, .evidenceSearch,
                                     ] : [])
                             ForEach(tools, id: \.rawValue) { item in
-                                LabeledContent(item.label(app.english), value: item.rawValue).font(.callout)
+                                LabeledContent(item.label(app.english), value: item.rawValue).deskFont(.callout)
                             }
                         } else {
                             Text(
@@ -141,13 +141,14 @@ private struct ChatToolSheet: View {
                         }
                     case .diff:
                         HStack {
-                            Text(t("工作区差异","Workspace diff")).font(.headline)
+                            Text(t("工作区差异","Workspace diff")).deskFont(.headline)
                             Spacer()
                             WorkCopy(text:changes,title:t("复制当前差异预览","Copy diff preview"))
                         }
                         PagedCode(source:changes,language:"diff",english:app.english,textSize:12,wrapped:true)
                     case .resume:
                         TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
+                            .deskSearchRegion()
                         ForEach(
                             app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
                         ) { chat in
@@ -157,7 +158,7 @@ private struct ChatToolSheet: View {
                             } label: {
                                 Label(
                                     chat.title,
-                                    systemImage: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
+                                    deskIcon: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
                                 ).lineLimit(2)
                             }.buttonStyle(.plain)
                         }
@@ -191,7 +192,7 @@ private struct ChatToolSheet: View {
                     default: EmptyView()
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
-            }
+            }.deskScrollGutters(20)
         }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
             .task {
             guard panel == .diff, let folder = work.folder else { return }

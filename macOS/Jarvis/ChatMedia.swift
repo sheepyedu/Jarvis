@@ -48,6 +48,8 @@ extension EnvironmentValues {
 struct ChatRichParagraph:View {
     let value:AttributedString
     let english:Bool
+    @Environment(\.chatFontSize) private var chatSize
+    private var points: CGFloat { chatSize ?? 14 }
     @Environment(\.chatMediaRoot) private var root
     @Environment(\.chatRemoteContext) private var remote
     private var mediaRoot:URL? { remote.map { WorkSession.remoteMarker($0.serverID,$0.workspacePath) } ?? root }
@@ -94,10 +96,11 @@ struct ChatRichParagraph:View {
         let (text,links)=Self.linkedText(value)
         return Group {
             if InlineMath.contains(text) {
-                FormulaParagraph(value:text,size:14,inlineFiles:links.count)
+                FormulaParagraph(value:text,size:Int(points),inlineFiles:links.count)
                     .id(links.map(\.id))
             } else {
-                Text(text).font(.system(size:14)).lineSpacing(4).textSelection(.enabled)
+                TranscriptProse(value: text.sizingInlineCode(chatSize), size: chatSize)
+                    .deskFont(.system(size:points))
                     .fixedSize(horizontal:false,vertical:true)
             }
         }
@@ -118,13 +121,16 @@ struct ChatRichParagraph:View {
                     if let root=mediaRoot,let item=TranscriptFile.parse(path),item.previewable {
                         ChatMediaCard(file:item,root:remote == nil ? item.base(root,projects:projects) : root,english:english,remote:remote)
                     } else if let url=URL(string:path),WorkMarkdown.permitted(url) {
-                        Link(destination:url) { Label(String(part.body.characters),systemImage:"photo") }
+                        Link(destination:url) { Label(String(part.body.characters),deskIcon:"photo") }
                     } else {Text(part.body).foregroundStyle(.secondary)}
                 } else if let root=mediaRoot,part.body.runs.contains(where:{$0[ChatFileSource.self] != nil}) {
                     linked(part.body,root:root)
                 } else if InlineMath.contains(part.body) {
-                    FormulaParagraph(value:part.body,size:14)
-                } else {Text(part.body).font(.system(size:14)).lineSpacing(4).textSelection(.enabled)}
+                    FormulaParagraph(value:part.body,size:Int(points))
+                } else {
+                    TranscriptProse(value: part.body.sizingInlineCode(chatSize), size: chatSize)
+                        .deskFont(.system(size:points))
+                }
             }
         }
     }
@@ -150,18 +156,18 @@ struct GeneratedImageRow:View {
     }
     var body:some View {
         if step.state == .failed {
-            Label(en ? "Image generation failed":"图片生成失败",systemImage:"photo.badge.exclamationmark")
+            Label(en ? "Image generation failed":"图片生成失败",deskIcon:"photo.badge.exclamationmark")
         } else if let remote,let root=mediaRoot,let path=step.generatedImage {
             let file=TranscriptFile(path:path,location:"")
             if file.image,(try? RemoteFilePreviewReader.resolve(context:remote,path:path)) != nil {
                 ChatMediaCard(file:file,root:root,english:en,remote:remote)
-            } else { Label(en ? "Image unavailable":"无法获取图片",systemImage:"photo") }
+            } else { Label(en ? "Image unavailable":"无法获取图片",deskIcon:"photo") }
         } else if remote == nil,let path=step.generatedImage,let root,let (file,base)=Self.reference(path,root:root,projects:projects) {
             ChatMediaCard(file:file,root:base,english:en)
         } else if step.state == .running {
             HStack {ProgressView().controlSize(.small);Text(en ? "Generating image…":"正在生成图片…")}
         } else {
-            Label(en ? "No local image returned":"客户端未返回本地图片",systemImage:"photo")
+            Label(en ? "No local image returned":"客户端未返回本地图片",deskIcon:"photo")
         }
     }
 }
@@ -242,11 +248,11 @@ struct ChatMediaCard:View {
                             Image(decorative:bitmap,scale:1).resizable().scaledToFit()
                         } else {
                             Color.secondary.opacity(0.06)
-                            Image(systemName:missing ? "exclamationmark.triangle":file.icon)
+                            Image(deskIcon:missing ? "exclamationmark.triangle":file.icon)
                                 .font(.title2).foregroundStyle(.secondary)
                         }
                         if file.video && !missing {
-                            Image(systemName:"play.circle.fill").font(.system(size:40)).foregroundStyle(.white)
+                            Image(deskIcon:"play.circle.fill").font(.system(size:40)).foregroundStyle(.white)
                                 .shadow(color:.black.opacity(0.5),radius:6)
                         }
                     }
@@ -259,7 +265,7 @@ struct ChatMediaCard:View {
         }.buttonStyle(.plain).help(english ? "Preview":"预览")
         HStack(spacing:12) {
             Button {ChatPreviewWindows.shared.show(file,in:root,en:english,remote:remote)} label:{
-                Label((file.path as NSString).lastPathComponent,systemImage:file.icon)
+                Label((file.path as NSString).lastPathComponent,deskIcon:file.icon)
                     .font(.callout).lineLimit(1).truncationMode(.middle)
             }
             if missing {
@@ -276,7 +282,7 @@ struct ChatMediaCard:View {
             Text(needsSelection
                  ? (english ? "File moved or outside this workspace. Choose the original to preview it." : "文件可能已移动或在当前工作目录外。请选择原文件预览。")
                  : (english ? "Preview unavailable. Check the connection or wait for the file to finish downloading." : "预览不可用，请检查连接或等待文件下载完成后重试。"))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         }
         .onScrollVisibilityChange(threshold:0.01) {visible=$0}
@@ -399,16 +405,16 @@ struct ChatMediaPlayer:View {
                 VStack {
                     GeometryReader { proxy in
                         let ratio=min(proxy.size.width/max(1,full.size.width),proxy.size.height/max(1,full.size.height))*zoom
-                        ScrollView([.horizontal,.vertical]) {
+                        DeskScrollView([.horizontal,.vertical]) {
                             Image(nsImage:full).resizable()
                                 .frame(width:full.size.width*ratio,height:full.size.height*ratio)
                                 .frame(minWidth:proxy.size.width,minHeight:proxy.size.height)
                         }.defaultScrollAnchor(.center)
                     }
                     HStack {
-                        Button {zoom=max(1,zoom/1.5)} label:{Image(systemName:"minus.magnifyingglass")}
+                        Button {zoom=max(1,zoom/1.5)} label:{Image(deskIcon:"minus.magnifyingglass")}
                         Button(en ? "Fit":"适应窗口"){zoom=1}
-                        Button {zoom=min(12,zoom*1.5)} label:{Image(systemName:"plus.magnifyingglass")}
+                        Button {zoom=min(12,zoom*1.5)} label:{Image(deskIcon:"plus.magnifyingglass")}
                         if gif != nil {
                             Button(playing ? (en ? "Pause" : "暂停") : (en ? "Play" : "播放")) { playing.toggle() }
                         }
@@ -419,12 +425,12 @@ struct ChatMediaPlayer:View {
                     }
                     if stillOnly {
                         Text(en ? "Static GIF preview. Save the original to view the animation." : "此 GIF 仅预览静态帧。可另存原文件查看动画。")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary)
                     }
                 }
             } else if failed {
                 ContentUnavailableView {
-                    Label(en ? "Preview unavailable" : "无法预览此文件", systemImage: "exclamationmark.triangle")
+                    Label(en ? "Preview unavailable" : "无法预览此文件", deskIcon: "exclamationmark.triangle")
                 } description: {
                     Text(en ? "The file may still be downloading, incomplete, or unsupported." : "文件可能还在下载、内容不完整或格式不受支持。")
                 } actions: {

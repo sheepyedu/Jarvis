@@ -18,25 +18,25 @@ struct WorkHostPicker: View {
     }
     var body: some View {
         if work.surface != .desktop {
-            Menu {
-                Button { work.selectHost(nil) } label: {
-                    Label(Host.current().localizedName ?? "Mac",systemImage:work.remoteServerID == nil ? "checkmark" : "desktopcomputer")
+            DeskMenu(indicator: true) {
+                DeskMenuAction { work.selectHost(nil) } label: {
+                    Label(Host.current().localizedName ?? "Mac",deskIcon:work.remoteServerID == nil ? "checkmark" : "desktopcomputer")
                 }
                 ForEach(store.profiles) { host in
-                    Button { work.selectHost(host) } label: {
+                    DeskMenuAction { work.selectHost(host) } label: {
                         Label(host.label + status(host),
-                              systemImage:work.remoteServerID == host.id ? "checkmark":"server.rack")
+                              deskIcon:work.remoteServerID == host.id ? "checkmark":"server.rack")
                     }.disabled(!host.sshEnabled || host.contact == .refused)
                 }
-                Divider()
-                Button { settings(true) } label: { Label(app.t("添加远程服务器","Add remote server"),systemImage:"plus") }
-                Button { settings(false) } label: { Label(app.t("管理服务器","Manage servers"),systemImage:"gearshape") }
+                DeskMenuSeparator()
+                DeskMenuAction { settings(true) } label: { Label(app.t("添加远程服务器","Add remote server"),deskIcon:"plus") }
+                DeskMenuAction { settings(false) } label: { Label(app.t("管理服务器","Manage servers"),deskIcon:"gearshape") }
             } label: {
-                Label(work.hostLabel,systemImage:work.remoteServerID == nil ? "desktopcomputer":"server.rack")
+                Label(work.hostLabel,deskIcon:work.remoteServerID == nil ? "desktopcomputer":"server.rack")
                     .lineLimit(1).truncationMode(.middle)
                     .padding(.horizontal,compact ? 6:0).padding(.vertical,compact ? 3:0)
                     .background(.secondary.opacity(compact ? 0.09:0),in:Capsule())
-            }.menuStyle(.borderlessButton).frame(maxWidth:compact ? 125:185)
+            }.frame(maxWidth:compact ? 125:185)
                 .help(work.hostLabel + " · " + app.t("有内容时会在新标签打开","Existing work stays in its original tab"))
         }
     }
@@ -45,7 +45,7 @@ struct WorkHostPicker: View {
 struct WorkRemoteDirectorySheet: View {
     @ObservedObject var work: WorkSession
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var entry = ""
     @State private var listing: RemoteDirectory?
     @State private var error = ""
@@ -72,18 +72,18 @@ struct WorkRemoteDirectorySheet: View {
         VStack(alignment:.leading,spacing:12) {
             SheetHeading(work.hostLabel, "server.rack", tone: .indigo).lineLimit(2)
             HStack {
-                Button { browse(((listing?.path ?? "/") as NSString).deletingLastPathComponent) } label: { Image(systemName:"arrow.up") }
+                Button { browse(((listing?.path ?? "/") as NSString).deletingLastPathComponent) } label: { Image(deskIcon:"arrow.up") }
                     .accessibilityLabel(app.t("上一级目录", "Parent directory"))
                 TextField(app.t("远端绝对路径","Remote absolute path"),text:$entry).onSubmit { browse(entry) }
                 Button(app.t("前往","Go")) { browse(entry) }
             }
-            if let branch = listing?.branch { Label(branch,systemImage:"arrow.triangle.branch").font(.caption) }
+            if let branch = listing?.branch { Label(branch,deskIcon:"arrow.triangle.branch").deskFont(.caption) }
             List(listing?.children ?? [],id:\.self) { name in
                 Button { browse(((listing?.path ?? "/") as NSString).appendingPathComponent(name)) } label: {
-                    Label(name,systemImage:"folder").frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                    Label(name,deskIcon:"folder").frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-            }.overlay { if busy { ProgressView() } }
-            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.orange) }
+            }.deskNativeScrollBar().overlay { if busy { ProgressView() } }
+            if !error.isEmpty { Text(error).deskFont(.caption).foregroundStyle(.orange) }
             HStack {
                 Button(app.t("取消","Cancel")) { ticket = UUID(); dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
@@ -98,7 +98,7 @@ struct RemoteTeamMemberSheet: View {
     @ObservedObject var work: WorkSession
     @ObservedObject private var store = RemoteHostStore.shared
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var server = ""
     @State private var provider: WorkAgent = .codex
     @State private var directory = ""
@@ -112,16 +112,16 @@ struct RemoteTeamMemberSheet: View {
         VStack(alignment:.leading,spacing:14) {
             SheetHeading(app.t("添加远程成员","Add remote member"), "person.badge.plus", tone: .indigo)
             Form {
-                Picker(app.t("服务器","Server"),selection:$server) {
+                DeskPicker(app.t("服务器","Server"),selection:$server) {
                     ForEach(hosts) { Text($0.label).tag($0.id) }
                 }.onChange(of:server) { _,id in directory = store.profile(id)?.defaultWorkDir ?? "~" }
-                Picker("Agent",selection:$provider) {
+                DeskPicker("Agent",selection:$provider) {
                     ForEach(WorkAgent.remoteCases) { Text($0.title).tag($0) }
                 }
                 TextField(app.t("成员名称","Display name"),text:$name)
                 TextField(app.t("工作目录","Remote workspace"),text:$directory)
             }
-            Label(app.t("本机记忆：始终关闭","Local memory always off"),systemImage:"lock.shield").font(.caption)
+            Label(app.t("本机记忆：始终关闭","Local memory always off"),deskIcon:"lock.shield").deskFont(.caption)
             if hosts.isEmpty { Text(app.t("请先在设置中添加并启用服务器。","Add and enable a server in Settings first.")) }
             if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
             HStack {

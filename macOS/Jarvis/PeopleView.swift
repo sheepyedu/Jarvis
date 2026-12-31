@@ -120,15 +120,15 @@ struct PeopleView: View {
                         .monospacedDigit().tag(value)
                 }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .deskPageTabs().labelsHidden().fixedSize()
             .accessibilityIdentifier("people.group")
             if !preview, standaloneSearch == nil {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .deskFont(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             if preview {
                 if librarySample {
-                    Text(app.t("示例", "Sample")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("示例", "Sample")).deskFont(.caption).foregroundStyle(.secondary)
                 } else {
                     sample
                 }
@@ -138,41 +138,37 @@ struct PeopleView: View {
                 MemorySearch(text: standaloneSearch, hint: app.t("搜索人物", "Search people"))
                     .frame(minWidth: 135, idealWidth: 210, maxWidth: 250)
             }
-            Button {
+            DeskBarButton(graph ? "list.bullet" : "circle.hexagonpath",
+                          graph ? app.t("人物列表", "People list") : app.t("关系图", "Network")) {
                 graph.toggle()
-            } label: {
-                Image(systemName: graph ? "list.bullet" : "circle.hexagonpath").frame(width: 26, height: 28)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
-                .help(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
-                .accessibilityLabel(graph ? app.t("人物列表", "People list") : app.t("关系图", "Network"))
+            }
             if !librarySample {
-                Menu {
-                    Button {
+                DeskMenu(bar: standaloneSearch == nil) {
+                    DeskMenuAction {
                         editing = MemoryRecord(title: "", body: "", category: .people, peopleGroup: group)
                     } label: {
-                        Label(app.t("添加人物", "Add person"), systemImage: "person.badge.plus")
+                        Label(app.t("添加人物", "Add person"), deskIcon: "person.badge.plus")
                     }
-                    Button {
+                    DeskMenuAction {
                         importing = true
                     } label: {
-                        Label(app.t("导入联系人", "Import contacts"), systemImage: "square.and.arrow.down")
+                        Label(app.t("导入联系人", "Import contacts"), deskIcon: "square.and.arrow.down")
                     }
                 } label: {
                     if standaloneSearch != nil {
-                        Label(app.t("添加", "Add"), systemImage: "person.badge.plus")
+                        Label(app.t("添加", "Add"), deskIcon: "person.badge.plus")
                     } else {
-                        Image(systemName: "person.badge.plus").frame(width: 26, height: 28)
+                        Image(deskIcon: "person.badge.plus")
                     }
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                }.fixedSize()
                     .padding(.horizontal, standaloneSearch != nil ? 10 : 0)
-                    .frame(height: standaloneSearch != nil ? 30 : 28)
+                    .frame(height: 30)
                     .overlay {
                         if standaloneSearch != nil {
                             Capsule().strokeBorder(.primary.opacity(0.13)).allowsHitTesting(false)
                         }
                     }
-                    .help(app.t("添加人物或导入联系人", "Add or import people"))
+                    .deskTooltip(app.t("添加人物或导入联系人", "Add or import people"))
                     .accessibilityLabel(app.t("添加人物或导入联系人", "Add or import people"))
             }
         }.padding(.horizontal, 2)
@@ -184,8 +180,8 @@ struct PeopleView: View {
         } label: {
             HStack(spacing: 6) {
                 Text(app.t("示例", "Sample"))
-                Image(systemName: "xmark").font(.caption2.weight(.semibold))
-            }.font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                Image(deskIcon: "xmark").font(.caption2.weight(.semibold))
+            }.deskFont(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).frame(height: 27)
 
         }.buttonStyle(.plain)
@@ -195,10 +191,10 @@ struct PeopleView: View {
 
     private var empty: some View {
         VStack(spacing: 15) {
-            Image(systemName: "person.2")
+            Image(deskIcon: "person.2")
                 .font(.system(size: 27, weight: .regular))
                 .frame(width: 68, height: 68).background(.primary.opacity(0.055), in: Circle())
-            Text(app.t("还没有" + group.name(false), "No " + group.name(true).lowercased() + " yet")).font(
+            Text(app.t("还没有" + group.name(false), "No " + group.name(true).lowercased() + " yet")).deskFont(
                 .title3.weight(.semibold))
             Text(app.t("可以添加人物、导入联系人或编辑现有人物的分组。", "Add a person, import contacts or change someone’s group in Edit."))
                 .foregroundStyle(.secondary)
@@ -225,7 +221,7 @@ struct PeopleView: View {
             toolbar(matches)
             if people.isEmpty && !query.isEmpty {
                 ContentUnavailableView {
-                    Label(app.t("没有找到匹配的人物", "No matching people"), systemImage: "magnifyingglass")
+                    Label(app.t("没有找到匹配的人物", "No matching people"), deskIcon: "magnifyingglass")
                 } description: {
                     Text(app.t("请换个关键词，或清除搜索。", "Try a different name or clear the search."))
                 }
@@ -235,7 +231,8 @@ struct PeopleView: View {
             } else {
                 GeometryReader { proxy in
                     let pane = min(304, max(228, proxy.size.width * 0.305))
-                    let reserved = focused == nil ? 0 : pane + 14
+                    let paneGap: CGFloat = 14
+                    let reserved = focused == nil ? 0 : pane + paneGap
                     ZStack(alignment: .topTrailing) {
                         VStack(spacing: 10) {
                             if graph {
@@ -243,7 +240,7 @@ struct PeopleView: View {
                                     rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview, managedVisibility: managedVisibility
                                 ).id(group)
                             } else {
-                                list(counts,people:people)
+                                list(counts, people: people, trailing: focused == nil ? DeskInsets.side : paneGap)
                             }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
                             .modifier(PeopleRegion(inset: reserved))
@@ -259,7 +256,9 @@ struct PeopleView: View {
                             .transition(reduce ? .identity : .move(edge: .trailing).combined(with: .opacity))
                         }
                     }.frame(width: proxy.size.width, height: proxy.size.height, alignment: .topTrailing)
+                        .padding(.horizontal, DeskInsets.side)
                         .clipped()
+                        .padding(.horizontal, -DeskInsets.side)
                 }
             }
         }
@@ -283,7 +282,7 @@ struct PeopleView: View {
         .animation(reduce ? nil : .smooth(duration: 0.25), value: graph)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
         .animation(reduce ? nil : .smooth(duration: 0.26), value: selected != nil)
-        .sheet(item: $editing) { draft in
+        .deskSheet(item: $editing) { draft in
             MemoryEditor(initial: draft, forcePeople: draft.category == .people) { saved in
                 if saved.category == .people {
                     group = saved.circle
@@ -292,7 +291,7 @@ struct PeopleView: View {
                 }
             }
         }
-        .sheet(
+        .deskSheet(
             item: $detail,
             onDismiss: {
                 if let selected, let person = records.first(where: { $0.id == selected }), person.circle != group {
@@ -300,7 +299,7 @@ struct PeopleView: View {
                 }
             }
         ) { value in MemoryDetail(initial: value, preview: preview) }
-        .sheet(isPresented: $importing) { PeopleImport(group: group) }
+        .deskSheet(isPresented: $importing) { PeopleImport(group: group) }
         .environment(\.peopleCounts, counts)
         .onChange(of: sources) { _, allowed in
             // Also purge while parked behind a chat. Reauthorizing the same
@@ -351,8 +350,10 @@ struct PeopleView: View {
         }
     }
 
-    private func list(_ counts: [String: Int], people:[MemoryRecord]) -> some View {
-        ScrollView {
+    private func list(_ counts: [String: Int], people: [MemoryRecord], trailing: CGFloat) -> some View {
+        // With a profile open, the list ends at the profile rather than under it.
+        let extraLeading = DeskInsets.side - trailing
+        return DeskScrollView {
             LazyVStack(spacing: 7) {
                 ForEach(people) { person in
                     let chosen = selected == person.id
@@ -362,17 +363,17 @@ struct PeopleView: View {
                         HStack(spacing: 12) {
                             MemoryAvatar(row: person, size: 42, tint: PeopleInk.graphite)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(person.personName).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                                Text(person.personName).deskFont(.system(size: 15, weight: .semibold)).lineLimit(1)
                                 Text(person.fields["0"] ?? person.stateName(app.english)).foregroundStyle(.secondary)
                                     .lineLimit(1)
                             }
                             Spacer()
                             if person.isPrivate {
-                                Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                                Image(deskIcon: "lock.fill").font(.caption).foregroundStyle(.secondary)
                             }
                             ActivityTag(activity: person.activity(counts, sample: preview))
-                            Text(person.formattedDate(app.english)).font(.subheadline).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
+                            Text(person.formattedDate(app.english)).deskFont(.subheadline).foregroundStyle(.secondary)
+                            Image(deskIcon: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
                         }.padding(13).contentShape(Rectangle())
                             .background(
                                 chosen ? Color.primary.opacity(0.055) : .clear, in: RoundedRectangle(cornerRadius: 16)
@@ -381,8 +382,10 @@ struct PeopleView: View {
                     }.buttonStyle(.plain)
                         .modifier(PersonActions(row: person, preview: preview))
                 }
-            }.padding(3)
+            }.padding(3).padding(.leading, extraLeading)
         }
+        .deskScrollGutters(trailing)
+        .padding(.leading, -extraLeading)
     }
 }
 
@@ -397,20 +400,20 @@ private struct PeopleProfile: View {
     let add: () -> Void
     var body: some View {
         VStack(spacing: 12) {
-            ScrollView {
+            DeskScrollView {
                 VStack(spacing: 10) {
                     MemoryAvatar(row: item, size: 60, tint: PeopleInk.graphite).padding(.top, 4)
                         .frame(maxWidth: .infinity)
                         .overlay(alignment: .topTrailing) {
                             Button(action: close) {
-                                Image(systemName: "xmark").frame(width: 22, height: 22)
+                                Image(deskIcon: "xmark").frame(width: 22, height: 22)
                                     .background(.primary.opacity(0.06), in: Circle())
                             }
                             .buttonStyle(.plain).help(app.t("收起详情", "Close details"))
                         }
-                    Text(item.personName).font(.system(size: 19, weight: .semibold)).multilineTextAlignment(.center)
+                    Text(item.personName).deskFont(.system(size: 19, weight: .semibold)).multilineTextAlignment(.center)
                     if !item.personSubtitle.isEmpty && item.personSubtitle != item.fields["0"] {
-                        Text(item.personSubtitle).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text(item.personSubtitle).deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     if !preview {
                         PersonEditActions(row: item)
@@ -427,28 +430,28 @@ private struct PeopleProfile: View {
                     Divider().padding(.vertical, 4)
                     let activity = item.activity(counts, sample: preview)
                     HStack {
-                        Text(app.t("联系频率", "Activity")).font(.headline)
+                        Text(app.t("联系频率", "Activity")).deskFont(.headline)
                         Spacer()
                         ActivityTag(activity: activity)
                     }
                     Text(activity.basis(app.english))
-                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .deskFont(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     Divider().padding(.vertical, 4)
                     HStack {
-                        Text(app.t("人物笔记", "Notes")).font(.headline)
+                        Text(app.t("人物笔记", "Notes")).deskFont(.headline)
                         Spacer()
-                        Text(item.formattedDate(app.english)).font(.caption).foregroundStyle(.secondary)
+                        Text(item.formattedDate(app.english)).deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Text(item.body.isEmpty ? app.t("暂无笔记", "No notes yet") : item.body)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(.system(size: 13)).foregroundStyle(.secondary).lineSpacing(4).lineLimit(4)
+                        .deskFont(.system(size: 13)).foregroundStyle(.secondary).lineSpacing(4).lineLimit(4)
                     let related = item.related(in: all)
                     HStack {
-                        Text(app.t("关联记忆", "Linked memories")).font(.headline)
+                        Text(app.t("关联记忆", "Linked memories")).deskFont(.headline)
                         Text(String(related.count)).foregroundStyle(.secondary)
                         Spacer()
                         if !preview {
-                            Button(action: add) { Image(systemName: "plus").frame(width: 22, height: 22) }
+                            Button(action: add) { Image(deskIcon: "plus").frame(width: 22, height: 22) }
                                 .buttonStyle(.plain).foregroundStyle(app.accent).help(
                                     app.t("关联新记忆", "Add linked memory"))
                         }
@@ -467,13 +470,13 @@ private struct PeopleProfile: View {
                                         tint: memory.category == .people ? PeopleInk.graphite : nil)
                                     Text(memory.title).lineLimit(1)
                                     Spacer()
-                                    Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary)
+                                    Image(deskIcon: "chevron.right").imageScale(.small).foregroundStyle(.tertiary)
                                 }.contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }
                     }
                 }.padding(.horizontal, 2)
-            }.scrollIndicators(.hidden)
+            }.deskScrollGutters(18)
             Button {
                 detail(item)
             } label: {
@@ -505,9 +508,9 @@ struct PersonRemoval: ViewModifier {
     let row: MemoryRecord
     @Binding var confirm: Bool
     func body(content: Content) -> some View {
-        content.alert(app.t("删除「\(row.title)」？", "Delete “\(row.title)”?"),isPresented:$confirm) {
-            Button(app.t("取消","Cancel"),role:.cancel) {}
-            Button(app.t("确认删除","Confirm deletion"),role:.destructive) {
+        content.deskAlert(app.t("删除「\(row.title)」？", "Delete “\(row.title)”?"),isPresented:$confirm) {
+            DeskAlertButton(app.t("取消","Cancel"),role:.cancel) {}
+            DeskAlertButton(app.t("确认删除","Confirm deletion"),role:.destructive) {
                 guard store.removePerson(row) else {
                     app.flash(app.t("人物已变更或无法保存，请核对后重试。","This person changed or could not be removed. Review and retry."))
                     return
@@ -532,16 +535,14 @@ struct PersonActions: ViewModifier {
         if preview {
             content
         } else {
-            content.contextMenu {
-                Button {
+            content.deskContextMenu {
+                DeskMenuAction(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil") {
                     edit = true
-                } label: {
-                    Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
                 }
-                Button(role:.destructive) { confirmRemoval = true } label: {
-                    Label(app.t("删除人物","Delete person"),systemImage:"trash")
+                DeskMenuAction(app.t("删除人物", "Delete person"), deskIcon: "trash", role: .destructive) {
+                    confirmRemoval = true
                 }
-            }.sheet(isPresented: $edit) { PersonNameEditor(row: row) }
+            }.deskSheet(isPresented: $edit) { PersonNameEditor(row: row) }
              .modifier(PersonRemoval(row:row,confirm:$confirmRemoval))
         }
     }
@@ -555,14 +556,14 @@ private struct PersonEditActions: View {
     var body: some View {
         HStack(spacing: 8) {
             Button { edit = true } label: {
-                Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
-            }.buttonStyle(QuietPill(compact:true)).font(.caption)
+                Label(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil")
+            }.buttonStyle(QuietPill(compact:true)).deskFont(.caption)
             Button(role: .destructive) { confirmRemoval = true } label: {
-                Image(systemName:"trash").foregroundStyle(.red).frame(width:26,height:26)
+                Image(deskIcon:"trash").foregroundStyle(.red).frame(width:26,height:26)
                     .background(.red.opacity(0.08),in:Circle())
             }.buttonStyle(.plain).help(app.t("删除人物","Delete person"))
                 .accessibilityLabel(app.t("删除人物","Delete person"))
-        }.sheet(isPresented: $edit) { PersonNameEditor(row: row) }
+        }.deskSheet(isPresented: $edit) { PersonNameEditor(row: row) }
          .modifier(PersonRemoval(row:row,confirm:$confirmRemoval))
     }
 }
@@ -571,7 +572,7 @@ struct PersonNameEditor: View {
     let row: MemoryRecord
     @EnvironmentObject private var store: MemoryStore
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var name: String
     @State private var group: PeopleGroup
     @State private var error = false
@@ -583,7 +584,7 @@ struct PersonNameEditor: View {
     var body: some View {
         let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 16) {
-            Label(app.t("重命名与分组", "Rename and group"), systemImage: "person.crop.circle").font(.title3.bold())
+            Label(app.t("重命名与分组", "Rename and group"), deskIcon: "person.crop.circle").deskFont(.title3.bold())
             TextField(app.t("显示名称", "Display name"), text: $name).textFieldStyle(.roundedBorder)
             Picker(app.t("分组", "Group"), selection: $group) {
                 ForEach(PeopleGroup.allCases) { Text($0.name(app.english)).tag($0) }
@@ -594,7 +595,7 @@ struct PersonNameEditor: View {
                     "Only your Jarvis display name changes. Old names stay searchable and contact links are preserved."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if error {
                 Text(app.t("资料已变化或保存失败，请重新打开。", "Record changed or failed to save. Reopen it and retry."))
                     .foregroundStyle(.orange)

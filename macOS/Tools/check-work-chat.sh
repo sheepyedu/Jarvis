@@ -10,6 +10,7 @@ mkdir -p "$dir"/{src,home,project/connectors,project/macOS}
 touch "$dir/project/connectors/CONNECTORS.md"
 ln -s "$PWD/Resources" "$dir/project/macOS/Resources"
 ln -s "$PWD/Resources/Math" "$dir/Math"
+ln -s "$PWD/Resources/Highlight" "$dir/Highlight"
 cp Jarvis/*.swift "$dir/src/"
 sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift > "$dir/src/JarvisApp.swift"
 cp Tools/mock-assistant.py "$dir/mock-assistant"

@@ -58,8 +58,8 @@ struct DreamDesk: View {
     }
     var body: some View {
         VStack(spacing: 17) {
-            workspaceHeader
-            navigation
+            workspaceHeader.deskMeasure("整理概览栏", .region)
+            navigation.deskMeasure("整理工具栏", .region)
             Group {
                 switch page {
                 case 1: DreamTimeline(history: h, day: $day)
@@ -87,7 +87,7 @@ struct DreamDesk: View {
         #endif
         .task(id: app.dreamMessageID) { await route() }
         .onChange(of: day) { _, new in app.dreamDay = new }
-        .sheet(isPresented: $showArchive) {
+        .deskSheet(isPresented: $showArchive) {
             if let test = showcase {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
@@ -95,19 +95,19 @@ struct DreamDesk: View {
                         Spacer()
                         Button(t("完成", "Done")) { showArchive = false }.keyboardShortcut(.defaultAction)
                     }
-                    ScrollView {
+                    DeskScrollView {
                         testPanel(test)
-                    }
+                    }.deskScrollGutters(22)
                 }.padding(22).sheetBounds(width: 690, height: 420).sheetTint(.indigo)
             }
         }
-        .sheet(isPresented: $comparison) {
+        .deskSheet(isPresented: $comparison) {
             if let test = showcase {
                 DreamComparison(home: app.home, day: test.day, english: app.english)
             }
         }
-        .sheet(item: $selectedMessage) { msg in reply(msg) }
-        .sheet(
+        .deskSheet(item: $selectedMessage) { msg in reply(msg) }
+        .deskSheet(
             item: $selectedFocus,
             onDismiss: {
                 if let id = pendingTodo {
@@ -185,7 +185,7 @@ struct DreamDesk: View {
     }
     private var settings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(t("整理与通知", "Schedule & notifications")).font(.headline)
+            Text(t("整理与通知", "Schedule & notifications")).deskFont(.headline)
             DreamIntervalPicker()
             Text(
                 t(
@@ -193,14 +193,14 @@ struct DreamDesk: View {
                     "Only new or revised source data triggers a pass. Consolidate at 21:30, review at 22:00 and reconcile late changes. Sunday and month-end passes revisit older records."
                 )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(
                 t(
                     "完全访问时，会将已启用来源的资料提交给登录的 Codex 处理。",
                     "With full access, selected source material is processed by the signed-in Codex account.")
-            ).font(.caption).fixedSize(horizontal: false, vertical: true)
+            ).deskFont(.caption).fixedSize(horizontal: false, vertical: true)
             if let error = runtime.issue {
-                Text(issueLabel(error)).font(.caption).fixedSize(horizontal: false, vertical: true).foregroundStyle(
+                Text(issueLabel(error)).deskFont(.caption).fixedSize(horizontal: false, vertical: true).foregroundStyle(
                     .orange)
             }
             HStack {
@@ -225,48 +225,52 @@ struct DreamDesk: View {
     }
     private var workspaceHeader: some View {
         HStack(spacing: 10) {
-            Image(systemName: "moon.stars.fill").symbolRenderingMode(.hierarchical)
+            Image(deskIcon: "moon.stars.fill").symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.indigo).font(.system(size: 20))
-            Text("Dreaming").font(.system(size: 22, weight: .semibold, design: .rounded))
+            Text("Dreaming").deskFont(.system(size: 22, weight: .semibold, design: .rounded))
             if runtime.running != nil {
                 ProgressView().controlSize(.small)
             } else if !runtime.paused && (runtime.issue != nil || app.account?.signedIn != true || app.homeAccess != .full) {
-                Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                Image(deskIcon: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                     .accessibilityHidden(true)
             }
-            Text(status).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(status)
+            Text(status).deskFont(.callout).foregroundStyle(.secondary).lineLimit(1).help(status)
             Spacer(minLength: 6)
             DreamStartControl(
                 next: runtime.nextTrigger, disabled: blocked, paused: runtime.paused, running: runtime.running != nil,
                 setup: requiresSetup, start: startNow)
             if let test = showcase {
-                Menu {
-                    Button(t("回放验收与审计", "Replay & audit")) { showArchive = true }
-                    Button(t("定位到回放日", "Go to replay date")) {
-                        day = test.day
-                        page = 0
+                DeskBarGroup {
+                    DeskMenu(bar: true) {
+                        DeskMenuAction(t("回放验收与审计", "Replay & audit")) { showArchive = true }
+                        DeskMenuAction(t("定位到回放日", "Go to replay date")) {
+                            day = test.day
+                            page = 0
+                        }
+                        if FileManager.default.fileExists(
+                            atPath: DreamComparisonData.file(home: app.home, day: test.day).path)
+                        {
+                            DeskMenuAction(t("历史追溯实验对比", "Past experiments")) { comparison = true }
+                        }
+                    } label: {
+                        Image(deskIcon: "archivebox")
                     }
-                    if FileManager.default.fileExists(
-                        atPath: DreamComparisonData.file(home: app.home, day: test.day).path)
-                    {
-                        Button(t("历史追溯实验对比", "Past experiments")) { comparison = true }
-                    }
-                } label: {
-                    Image(systemName: "archivebox").frame(width: 24, height: 24)
+                    .deskTooltip(t("回放档案", "Replay archive"))
+                    settingsButton
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help(t("回放档案", "Replay archive")).accessibilityLabel(t("回放档案", "Replay archive"))
+            } else {
+                settingsButton
             }
-            Button {
-                setup.toggle()
-            } label: {
-                Image(systemName: "slider.horizontal.3").frame(width: 27, height: 26)
-            }
-            .buttonStyle(.borderless)
-            .help(t("整理与通知", "Schedule & notifications"))
-            .accessibilityLabel(t("整理与通知", "Schedule & notifications")).tourTarget(.settings)
-            .popover(isPresented: $setup) { settings }
         }.padding(.horizontal, 3)
+    }
+
+    private var settingsButton: some View {
+        DeskBarButton("slider.horizontal.3", t("整理与通知", "Schedule & notifications"), selected: setup) {
+            setup.toggle()
+        }
+        .tourTarget(.settings)
+        .deskMeasure("整理与通知", .control)
+        .deskPopover(isPresented: $setup) { settings }
     }
 
     private var navigation: some View {
@@ -276,24 +280,21 @@ struct DreamDesk: View {
                 Text(t("时间线", "Timeline")).tag(1)
                 Text(t("消息", "Inbox") + (unread > 0 ? " · \(unread)" : "")).tag(2)
                 Text(t("运行记录", "History")).tag(3)
-            }.labelsHidden().pickerStyle(.segmented).frame(minWidth: 300, idealWidth: 360, maxWidth: 395)
+            }.labelsHidden().deskPageTabs().frame(minWidth: 300, idealWidth: 360, maxWidth: 395)
+                .deskMeasure("整理分页", .control)
             Spacer(minLength: 0)
             if page < 2 {
-                HStack(spacing: 7) {
-                    Button {
-                        move(-1)
-                    } label: {
-                        Image(systemName: "chevron.left").frame(width: 20, height: 20)
-                    }
-                    .accessibilityLabel(t("前一天", "Previous day"))
+                DeskBarGroup {
+                    DeskBarButton("chevron.left", t("前一天", "Previous day")) { move(-1) }
                     Button {
                         showCalendar.toggle()
                     } label: {
                         Label(
-                            Calendar.current.isDateInToday(day) ? t("今天", "Today") : dayTitle, systemImage: "calendar"
+                            Calendar.current.isDateInToday(day) ? t("今天", "Today") : dayTitle, deskIcon: "calendar"
                         )
-                        .lineLimit(1).font(.callout.weight(.medium))
-                    }.popover(isPresented: $showCalendar) {
+                        .lineLimit(1).deskFont(.callout.weight(.medium))
+                        .padding(.horizontal, 5).frame(height: 30).contentShape(Rectangle())
+                    }.buttonStyle(DeskActionStyle(selected: showCalendar)).deskPopover(isPresented: $showCalendar) {
                         VStack {
                             DatePicker("", selection: $day, in: ...Date(), displayedComponents: .date)
                                 .datePickerStyle(.graphical).labelsHidden()
@@ -303,23 +304,20 @@ struct DreamDesk: View {
                             }
                         }.padding().onChange(of: day) { _, _ in showCalendar = false }
                     }
-                    Button {
-                        move(1)
-                    } label: {
-                        Image(systemName: "chevron.right").frame(width: 20, height: 20)
-                    }
-                    .disabled(Calendar.current.isDateInToday(day)).accessibilityLabel(t("后一天", "Next day"))
-                }.buttonStyle(.plain).padding(.horizontal, 8).frame(height: 31)
-                    .background(.quaternary.opacity(0.5), in: Capsule())
-                Button(action: openReview) { Label(t("复盘", "Review"), systemImage: "doc.text") }
+                    DeskBarButton("chevron.right", t("后一天", "Next day")) { move(1) }
+                        .disabled(Calendar.current.isDateInToday(day))
+                }
+                .deskMeasure("整理日期切换", .control)
+                Button(action: openReview) { Label(t("复盘", "Review"), deskIcon: "doc.text") }
                     .buttonStyle(QuietPill(compact: true))
+                    .deskMeasure("复盘入口", .control)
             } else if page == 2 {
-                Text(t("\(unread) 条待回应", "\(unread) unanswered")).font(.callout).foregroundStyle(.secondary)
+                Text(t("\(unread) 条待回应", "\(unread) unanswered")).deskFont(.callout).foregroundStyle(.secondary)
             } else if let scanned = h.lastScan {
                 Text(
                     t("上次检查 ", "Checked ")
                         + scanned.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
-                ).font(.caption).foregroundStyle(.secondary)
+                ).deskFont(.caption).foregroundStyle(.secondary)
             }
         }.frame(minHeight: 32)
     }
@@ -328,7 +326,7 @@ struct DreamDesk: View {
         app.mode = .review
     }
     private var overview: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 DreamFirstProgress()
                 FirstDreamRepairCard(runtime:runtime)
@@ -337,19 +335,19 @@ struct DreamDesk: View {
                 }
                 if let issue = runtime.issue, runtime.running == nil {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label(issueLabel(issue), systemImage: h.retry == nil ? "exclamationmark.circle" : "clock.arrow.circlepath")
+                        Label(issueLabel(issue), deskIcon: h.retry == nil ? "exclamationmark.circle" : "clock.arrow.circlepath")
                             .foregroundStyle(h.retry == nil ? Color.orange : Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if let retry = h.retry {
                             let next = retry.next.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
                             Text(runtime.paused ? t("已暂停，恢复后继续。", "Paused. Resume to continue.") :
                                 t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Jarvis will resume when ready."))
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
                             if resuming {
                                 Button(t("检查并继续", "Check & resume")) { startNow() }
-                                    .disabled(blocked).buttonStyle(.borderedProminent)
+                                    .disabled(blocked).deskButtonCursors(.borderedProminent)
                             }
                             Button(t("整理设置", "Dream settings")) { setup = true }
                         }
@@ -361,13 +359,14 @@ struct DreamDesk: View {
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
                     openReview: openReview, reply: { selectedMessage = $0 }
                 )
+                .deskMeasure("整理概览", .region)
                 .id(day)
             }.padding(.horizontal, 3).padding(.bottom, 18)
-        }.scrollBounceBehavior(.basedOnSize)
+        }.deskScrollGutters().scrollBounceBehavior(.basedOnSize)
     }
     private func testPanel(_ test: DreamShowcase) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(t("回放验收", "Replay results")).font(.headline)
+            Text(t("回放验收", "Replay results")).deskFont(.headline)
             Text(
                 t(
                     "初始七日 \(test.initial) 条，所选日 \(test.following) 条，经过 \(test.windows) 个时段。已回查 \(test.verifiedRefs) 个时间线引用。",
@@ -381,7 +380,7 @@ struct DreamDesk: View {
                     "回放结束时有 \(total) 条记忆、\(test.links) 条关联、\(test.todos) 项待办和 \(test.moments) 个时间线节点。其中仅在本地建索引的原始记录有 \(held) 条。日后补录会更新上方的实时数据。",
                     "At replay end there were \(total) memories, \(test.links) links, \(test.todos) to-dos and \(test.moments) moments. \(held) source events remained local only. Live totals above reflect later arrivals."
                 )
-            ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ).deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if let id = test.chatID {
                     Button(t("查看对话", "View chat")) {
@@ -395,13 +394,13 @@ struct DreamDesk: View {
                         app.openChat(id)
                     }
                 }
-            }.buttonStyle(.borderless)
+            }.deskButtonCursors(.borderless)
             HStack {
                 DreamArchiveButtons(test: test)
             }
             if let sample = test.proactiveExample {
                 DisclosureGroup(t("主动提问测试 · 虚构逾期待办", "Proactive question · synthetic overdue task")) {
-                    Text(sample).font(.callout).lineSpacing(3).textSelection(.enabled)
+                    Text(sample).deskFont(.callout).lineSpacing(3).deskSelectableText()
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 7)
                 }
             }
@@ -409,13 +408,13 @@ struct DreamDesk: View {
             .primary.opacity(0.038), in: .rect(cornerRadius: 16))
     }
     private var inbox: some View {
-        ScrollView {
+        DeskScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 let reports = (h.attention ?? []).filter { $0.visible }
                 ForEach(reports.reversed()) { focus in attentionCard(focus) }
                 if h.messages.isEmpty && reports.isEmpty {
                     ContentUnavailableView(
-                        t("暂无新建议", "Nothing to follow up"), systemImage: "tray",
+                        t("暂无新建议", "Nothing to follow up"), deskIcon: "tray",
                         description: Text(
                             t(
                                 "有明确的下一步或需要你确认时，Jarvis 会在这里留言。",
@@ -424,17 +423,17 @@ struct DreamDesk: View {
                 ForEach(h.messages.reversed()) { msg in
                     VStack(alignment: .leading, spacing: 9) {
                         HStack {
-                            Image(systemName: msg.kind == "question" ? "questionmark.bubble" : "sparkles")
+                            Image(deskIcon: msg.kind == "question" ? "questionmark.bubble" : "sparkles")
                                 .foregroundStyle(.indigo)
-                            Text(msg.title).font(.headline)
-                            if msg.replay { Text(t("回放", "Replay")).font(.caption).foregroundStyle(.secondary) }
+                            Text(msg.title).deskFont(.headline)
+                            if msg.replay { Text(t("回放", "Replay")).deskFont(.caption).foregroundStyle(.secondary) }
                             Spacer()
                             Text(
                                 msg.at.formatted(
                                     Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
-                            ).font(.caption).foregroundStyle(.secondary)
+                            ).deskFont(.caption).foregroundStyle(.secondary)
                         }
-                        Text(msg.text).textSelection(.enabled)
+                        Text(msg.text).deskSelectableText()
                         if msg.resolved == nil {
                             HStack {
                                 Button(t("回复", "Reply")) { selectedMessage = msg }
@@ -444,12 +443,12 @@ struct DreamDesk: View {
                                 Button(t("已阅", "Dismiss")) { runtime.resolve(msg.id, response: nil, app: app) }
                             }
                         } else {
-                            Text(msg.response ?? t("已阅", "Read")).font(.callout).foregroundStyle(.secondary)
+                            Text(msg.response ?? t("已阅", "Read")).deskFont(.callout).foregroundStyle(.secondary)
                         }
                     }.padding(18).background(.primary.opacity(0.043), in: .rect(cornerRadius: 16))
                 }
             }
-        }
+        }.deskScrollGutters()
     }
     private var canReply:Bool {
         !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && app.pending==nil
@@ -470,7 +469,7 @@ struct DreamDesk: View {
     }
     private func reply(_ msg: DreamMessage) -> some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text(msg.title).font(.title2.weight(.medium))
+            Text(msg.title).deskFont(.title2.weight(.medium))
             Text(msg.text).fixedSize(horizontal: false, vertical: true)
             TextField(t("告诉 Jarvis 你的决定", "Your answer"), text: $text, axis: .vertical).lineLimit(3...8)
                 .chatReturn(enabled:canReply) {sendReply(msg)}
@@ -486,11 +485,11 @@ struct DreamDesk: View {
         }.padding(26).frame(width: 480).sheetTint(.indigo)
     }
     private var audit: some View {
-        ScrollView {
+        DeskScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 DreamProgressDetails()
                 if let count = h.indexedCount, let pending = h.pendingCount {
-                    Text(t("本地索引 \(count) 条，等待整理 \(pending) 条", "\(count) indexed events, \(pending) pending")).font(
+                    Text(t("本地索引 \(count) 条，等待整理 \(pending) 条", "\(count) indexed events, \(pending) pending")).deskFont(
                         .callout
                     ).foregroundStyle(.secondary)
                 }
@@ -502,7 +501,7 @@ struct DreamDesk: View {
                 ForEach(h.entries.reversed()) { r in
                     DisclosureGroup {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(r.summary).textSelection(.enabled)
+                            Text(r.summary).deskSelectableText()
                             Text(
                                 r.sources.keys.sorted().map { "\($0) \(r.sources[$0] ?? 0)" }.joined(
                                     separator: "  ·  ")
@@ -524,7 +523,7 @@ struct DreamDesk: View {
                                 let conflicts = reviews.filter { $0.verdict == "conflict" }
                                 DisclosureGroup(t("已核对 \(reviews.count) 组 · \(conflicts.count) 组待核实","Reviewed \(reviews.count) pairs · \(conflicts.count) unresolved")) {
                                     ForEach(Array(Set(conflicts.map(\.reason))).sorted(),id:\.self) { reason in
-                                        Text(verbatim:reason).textSelection(.enabled)
+                                        Text(verbatim:reason).deskSelectableText()
                                     }
                                     if conflicts.isEmpty { Text(t("没有未解决的冲突。","No unresolved conflicts.")) }
                                 }
@@ -532,7 +531,7 @@ struct DreamDesk: View {
                             if let reasons=r.reductionReasons, !reasons.isEmpty {
                                 DisclosureGroup(t("整理依据","Consolidation details")) {
                                     ForEach(Array(Set(reasons.values)).sorted(),id:\.self) { reason in
-                                        Text(verbatim:reason).textSelection(.enabled)
+                                        Text(verbatim:reason).deskSelectableText()
                                     }
                                     if r.graphBackup != nil {
                                         Button(t("撤销本次合并与清理","Undo merges and deletions")) {
@@ -561,11 +560,11 @@ struct DreamDesk: View {
                                     let merged=r.mergedIDs?.count ?? 0
                                     Text(t("疑似重复 \(pairs) 组 · 尚未判定 \(pending) 组 · 已合并 \(merged) 条",
                                            "\(pairs) possible pairs · \(pending) undecided · \(merged) merged"))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .deskFont(.caption).foregroundStyle(.secondary)
                                 }
                                 Text(t("初稿查阅 \(first) 条 · 提出 \(progress.proposed) 项变更 · 复核查阅 \(second) 条（可重复）",
                                        "Draft retrieved \(first) · \(progress.proposed) proposed changes · Review retrieved \(second), including repeats"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .deskFont(.caption).foregroundStyle(.secondary)
                             }
                             if r.trace.tokensIn > 0 {
                                 Text(
@@ -594,6 +593,6 @@ struct DreamDesk: View {
                     }.padding(14).background(.primary.opacity(0.04), in: .rect(cornerRadius: 14))
                 }
             }
-        }
+        }.deskScrollGutters()
     }
 }

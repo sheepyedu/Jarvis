@@ -214,7 +214,7 @@ struct ChatDropZone: ViewModifier {
                                 .indigo, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                         )
                         .overlay {
-                            Label(app.t("松开以添加附件", "Drop to attach"), systemImage: "paperclip").padding(12)
+                            Label(app.t("松开以添加附件", "Drop to attach"), deskIcon: "paperclip").padding(12)
                                 .background(.regularMaterial, in: Capsule())
                         }
                         .allowsHitTesting(false)

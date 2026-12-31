@@ -340,7 +340,7 @@ private struct TourTip: View {
         let shape = RoundedRectangle(cornerRadius:19,style:.continuous)
         return VStack(alignment:.leading,spacing:11) {
             HStack(spacing:8) {
-                Text(step.space.name(app.english)).font(.system(size:11,weight:.semibold))
+                Text(step.space.name(app.english)).deskFont(.system(size:11,weight:.semibold))
                 HStack(spacing:3) {
                     ForEach(steps.indices,id:\.self) { index in
                         Capsule().fill(index < number ? tint : Color.secondary.opacity(0.20))
@@ -348,14 +348,14 @@ private struct TourTip: View {
                     }
                 }.accessibilityHidden(true)
                 Spacer(minLength:0)
-                Text("\(number) / \(steps.count)").font(.system(size:11,weight:.medium,design:.rounded)).monospacedDigit()
+                Text("\(number) / \(steps.count)").deskFont(.system(size:11,weight:.medium,design:.rounded)).monospacedDigit()
             }.foregroundStyle(.secondary)
             HStack(spacing:8) {
-                Image(systemName:words.0).font(.system(size:14,weight:.semibold)).foregroundStyle(tint)
+                Image(deskIcon:words.0).font(.system(size:14,weight:.semibold)).foregroundStyle(tint)
                     .frame(width:27,height:27).background(tint.opacity(0.12),in:RoundedRectangle(cornerRadius:9))
-                Text(words.1).font(.system(size:16,weight:.semibold)).fixedSize(horizontal:false,vertical:true)
+                Text(words.1).deskFont(.system(size:16,weight:.semibold)).fixedSize(horizontal:false,vertical:true)
             }
-            Text(words.2).font(.system(size:13)).lineSpacing(3)
+            Text(words.2).deskFont(.system(size:13)).lineSpacing(3)
                 .fixedSize(horizontal:false,vertical:true).foregroundStyle(.primary.opacity(0.86))
             HStack {
                 Button(app.t("跳过指引","Skip tour")) { app.tour.end(skipped:true) }
@@ -364,8 +364,8 @@ private struct TourTip: View {
                 Button(action:advance) {
                     HStack(spacing:5) {
                         Text(number == steps.count ? app.t("完成","Done") : app.t("下一步","Next"))
-                        Image(systemName:number == steps.count ? "checkmark":"arrow.right").font(.caption.bold())
-                    }.font(.system(size:12,weight:.semibold)).foregroundStyle(.white)
+                        Image(deskIcon:number == steps.count ? "checkmark":"arrow.right").font(.caption.bold())
+                    }.deskFont(.system(size:12,weight:.semibold)).foregroundStyle(.white)
                     .padding(.horizontal,15).frame(height:29)
                     .background(Color(red:0.29,green:0.37,blue:0.85),in:Capsule()).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityIdentifier("tour.next")

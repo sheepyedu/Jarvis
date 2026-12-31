@@ -579,19 +579,19 @@ struct DreamNotificationSettings: View {
                      ? t("通知会显示待办、截止时间和相关建议。锁屏预览由 macOS 控制。",
                          "Shows the task, deadline and relevant advice. macOS controls lock screen previews.")
                      : t("隐藏具体内容，点击通知后在 Jarvis 中查看。", "Open Jarvis from the notification to see details."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
+                    .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
             }
             Text(t("白天（08:00–22:00）正常提醒新建议、待回答问题和重要或临期待办；夜间仅在检测到你正在工作时即时提醒，未发出的夜间提醒会在次日 08:00 后自动补发。每天最多 12 次，至少间隔 30 分钟。",
                    "Delivers new suggestions, questions and priority or upcoming tasks during daytime (08:00–22:00). Nighttime alerts fire while you are actively working; missed overnight alerts catch up after 08:00. Up to 12 daily, at least 30 minutes apart."))
-            .font(.caption).foregroundStyle(.secondary)
+            .deskFont(.caption).foregroundStyle(.secondary)
             if let check = notifications.lastCheck {
                 Text(t("上次检查","Last check") + " · " + check.at.formatted(date:.abbreviated,time:.shortened) +
                      " · " + check.label(english))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
             if notifications.failed {
                 Text(t("无法发送系统通知，消息仍可在 Jarvis 中查看。", "Notifications failed. Messages remain available in Jarvis."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .deskFont(.caption).foregroundStyle(.orange)
             }
         }
         .task { await notifications.refresh() }

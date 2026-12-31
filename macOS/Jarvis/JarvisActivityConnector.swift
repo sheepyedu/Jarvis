@@ -103,22 +103,22 @@ struct JarvisActivityCard: View {
             HStack(spacing: 13) {
                 Prism().frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(t("Jarvis 自身活动", "Jarvis activity")).font(.headline)
+                    Text(t("Jarvis 自身活动", "Jarvis activity")).deskFont(.headline)
                     Text(t("本机对话、记忆和待办变更，随整理自动读取。", "Reads local chats, memory and to-do changes during each pass."))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 5)
-                Text(t("最近活动", "Recent activity")).font(.callout)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                Text(t("最近活动", "Recent activity")).deskFont(.callout)
+                Image(deskIcon: "chevron.right").font(.caption).foregroundStyle(.secondary)
             }.padding(15).background(.indigo.opacity(0.045), in: .rect(cornerRadius: 16)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("connector.activity")
-            .sheet(isPresented: $open) { JarvisActivityHistory() }
+            .deskSheet(isPresented: $open) { JarvisActivityHistory() }
     }
 }
 
 struct JarvisActivityHistory: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var events: [DreamEvidence]?
     @State private var problem = false
     @State private var query = ""
@@ -127,7 +127,7 @@ struct JarvisActivityHistory: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
                 Prism().frame(width: 29, height: 29)
-                Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).font(.title2.bold())
+                Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).deskFont(.title2.bold())
                 Spacer()
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
             }
@@ -137,8 +137,9 @@ struct JarvisActivityHistory: View {
                     "Reads saved records locally. Replies provide context only. Change history starts with this version."
                 )
             )
-            .foregroundStyle(.secondary).font(.callout)
+            .foregroundStyle(.secondary).deskFont(.callout)
             TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.roundedBorder)
+                .deskSearchRegion()
             if let events {
                 let shown = events.filter {
                     query.isEmpty || $0.displayTitle(app.english).localizedStandardContains(query)
@@ -147,21 +148,21 @@ struct JarvisActivityHistory: View {
                 if shown.isEmpty {
                     ContentUnavailableView(
                         query.isEmpty ? t("最近 7 天暂无活动", "No activity in the last 7 days") : t("暂无匹配活动", "No matching activity"),
-                        systemImage: query.isEmpty ? "clock" : "magnifyingglass"
+                        deskIcon: query.isEmpty ? "clock" : "magnifyingglass"
                     )
                     .frame(maxWidth:.infinity, maxHeight:.infinity, alignment:.center)
                 } else {
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(alignment: .leading, spacing: 13) {
                             ForEach(shown, id: \.ref) { event in
                                 HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: event.mine == true ? "person.crop.circle" : "sparkles")
+                                    Image(deskIcon: event.mine == true ? "person.crop.circle" : "sparkles")
                                         .foregroundStyle(.indigo).frame(width: 20)
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack {
-                                            Text(verbatim: event.displayTitle(app.english)).font(.headline).lineLimit(1)
+                                            Text(verbatim: event.displayTitle(app.english)).deskFont(.headline).lineLimit(1)
                                             Spacer()
-                                            Text(event.date, format: .dateTime.month().day().hour().minute()).font(
+                                            Text(event.date, format: .dateTime.month().day().hour().minute()).deskFont(
                                                 .caption
                                             ).foregroundStyle(.secondary)
                                         }
@@ -171,10 +172,10 @@ struct JarvisActivityHistory: View {
                                 Divider()
                             }
                         }.padding(.trailing, 8)
-                    }
+                    }.deskScrollGutters(22)
                 }
             } else if problem {
-                ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), deskIcon: "exclamationmark.triangle")
                     .frame(maxWidth:.infinity, maxHeight:.infinity, alignment:.center)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

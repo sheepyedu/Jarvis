@@ -47,7 +47,7 @@ struct UpdateButton: View {
                 if state.busy {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: state.symbol)
+                    Image(deskIcon: state.symbol)
                         .font(.system(size: highlight ? 18 : 16, weight: .medium))
                         .foregroundStyle(highlight ? app.accent : Color.secondary)
                 }
@@ -56,9 +56,9 @@ struct UpdateButton: View {
             .background(.primary.opacity(over || presented ? 0.08 : 0), in: .rect(cornerRadius: 8))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { over = $0 }
+        .deskButtonCursors(.plain).onHover { over = $0 }
         .help(label).accessibilityLabel(app.t("软件更新", "Software Update")).accessibilityValue(label)
-        .popover(isPresented: $presented, arrowEdge: .trailing) {
+        .deskPopover(isPresented: $presented, arrowEdge: .trailing) {
             UpdateControls(inSettings: false).padding(19).frame(width: 364)
         }
     }
@@ -67,7 +67,7 @@ struct UpdateButton: View {
 /// Shared by Settings and the sidebar. All operations are delegated to the updater.
 struct UpdateControls: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @ObservedObject private var updater = AppUpdater.shared
     let inSettings: Bool
     @AppStorage(ReleaseFeed.directRetryPreference) private var directRetry = true
@@ -91,35 +91,35 @@ struct UpdateControls: View {
             HStack(spacing: 12) {
                 Prism().frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(state.title(app.english)).font(.system(size: 16, weight: .semibold))
+                    Text(state.title(app.english)).deskFont(.system(size: 16, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Jarvis  ·  " + Self.version).foregroundStyle(.secondary).font(.callout)
+                    Text("Jarvis  ·  " + Self.version).foregroundStyle(.secondary).deskFont(.callout)
                 }
                 Spacer(minLength: 0)
                 if state.busy {
                     ProgressView().controlSize(.small)
                 } else if state == .current {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title2)
+                    Image(deskIcon: "checkmark.circle.fill").foregroundStyle(.green).font(.title2)
                 } else if state == .failed {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.title2)
+                    Image(deskIcon: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.title2)
                 }
             }
             if let offer = updater.offer, [.available, .downloading, .waiting, .installing].contains(state) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(verbatim: "Jarvis " + offer.version)
-                            .font(.headline).lineLimit(2)
+                            .deskFont(.headline).lineLimit(2)
                         Spacer(minLength: 4)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(offer.bytes), countStyle: .file))
-                            .foregroundStyle(.secondary).font(.callout).fixedSize()
+                            .foregroundStyle(.secondary).deskFont(.callout).fixedSize()
                     }
                     let notes = offer.notes.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !notes.isEmpty {
-                        Text(t("更新内容", "Release notes")).font(.caption).foregroundStyle(.secondary)
-                        ScrollView {
-                            Text(verbatim: notes).textSelection(.enabled).lineSpacing(3)
+                        Text(t("更新内容", "Release notes")).deskFont(.caption).foregroundStyle(.secondary)
+                        DeskScrollView {
+                            Text(verbatim: notes).deskSelectableText().lineSpacing(3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                        }.scrollIndicators(.visible).scrollBounceBehavior(.basedOnSize)
+                        }.deskScrollGutters(13).scrollBounceBehavior(.basedOnSize)
                             .frame(height: inSettings ? 120 : 86)
                     }
                 }
@@ -129,7 +129,7 @@ struct UpdateControls: View {
             if state == .downloading {
                 HStack {
                     ProgressView(value: updater.fraction, total: 1).progressViewStyle(.linear)
-                    Text(updater.fraction, format: .percent.precision(.fractionLength(0))).monospacedDigit().font(
+                    Text(updater.fraction, format: .percent.precision(.fractionLength(0))).monospacedDigit().deskFont(
                         .caption)
                 }
             }
@@ -139,35 +139,35 @@ struct UpdateControls: View {
                     ?? (state == .failed
                         ? t("请稍后重试。", "Please try again later.")
                         : t("待当前工作结束后安装。", "Installation will resume when Jarvis is idle."))
-                Text(verbatim: explanation).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                Text(verbatim: explanation).deskFont(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).deskSelectableText()
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(checked).font(.caption).foregroundStyle(.secondary)
+                Text(checked).deskFont(.caption).foregroundStyle(.secondary)
                 buttons
             }
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 if inSettings {
                     if Self.localSignature {
-                        Label(t("本机构建更新后，系统可能再次要求授予磁盘访问或辅助功能权限。","This local build may need disk access or Accessibility approval again after updating."),systemImage:"info.circle")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                        Label(t("本机构建更新后，系统可能再次要求授予磁盘访问或辅助功能权限。","This local build may need disk access or Accessibility approval again after updating."),deskIcon:"info.circle")
+                            .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                     Toggle(
                         t("官方更新站超时时允许直连重试一次", "Allow one direct retry if the official site times out"),
                         isOn: $directRetry
                     )
-                    .toggleStyle(.switch).controlSize(.small).font(.callout)
+                    .toggleStyle(.switch).controlSize(.small).deskFont(.callout)
                 }
                 Toggle(t("自动下载并安装", "Automatically download and install"), isOn: $updater.automatic)
-                    .toggleStyle(.switch).controlSize(.small).font(.headline)
+                    .toggleStyle(.switch).controlSize(.small).deskFont(.headline)
                     .disabled(state == .installing)
                 Text(
                     t(
                         "启动时及每 4 小时检查更新。关闭后仍会检查，需手动下载。验证通过后，将在空闲时安装并重启。",
                         "Checks on launch and every four hours. When off, download manually. Verified updates install and restart when idle."
                     )
-                ).font(.callout).lineSpacing(2).foregroundStyle(.secondary)
+                ).deskFont(.callout).lineSpacing(2).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -180,17 +180,17 @@ struct UpdateControls: View {
                 Button(inSettings ? t("关闭设置并重试安装", "Close Settings and retry") : t("重试安装", "Retry installation")) {
                     dismiss()
                     updater.closeForUpdate()
-                }.buttonStyle(.borderedProminent)
+                }.deskButtonCursors(.borderedProminent)
             case .available:
                 Button(t("下载并更新", "Download update")) { updater.download() }
-                    .buttonStyle(.borderedProminent)
+                    .deskButtonCursors(.borderedProminent)
                 Button(t("重新检查", "Check again")) { updater.check() }
             case .checking, .downloading, .installing:
                 EmptyView()
             case .idle, .current, .failed:
                 Button(state == .failed ? t("重新检查", "Check again") : t("检查更新", "Check for updates")) {
                     updater.check()
-                }.buttonStyle(.borderedProminent)
+                }.deskButtonCursors(.borderedProminent)
             }
         }
     }

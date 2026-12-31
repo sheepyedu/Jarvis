@@ -46,7 +46,7 @@ if upstream.is_dir():
              or (upstream / name).read_bytes() != (relay / name).read_bytes()]
     if stale:
         raise SystemExit('Bundled relay differs from relay/server: ' + ', '.join(stale))
-resources,bundlePhase=files('Resources',[(p,'folder' if p.is_dir() else 'image.icns' if p.suffix == '.icns' else 'text') for p in sorted(Path('Resources').iterdir()) if not p.name.startswith('.') and p.name != 'JarvisID']+[(Path('../connectors/jarvis_connectors/wechat_local.py'),'text.script.python'), (Path('.build/Connector'),'folder')],'PBXResourcesBuildPhase')
+resources,bundlePhase=files('Resources',[(p,'folder.assetcatalog' if p.suffix == '.xcassets' else 'folder' if p.is_dir() else 'image.icns' if p.suffix == '.icns' else 'text') for p in sorted(Path('Resources').iterdir()) if not p.name.startswith('.') and p.name != 'JarvisID']+[(Path('../connectors/jarvis_connectors/wechat_local.py'),'text.script.python'), (Path('.build/Connector'),'folder')],'PBXResourcesBuildPhase')
 # Local Python tools can leave builder paths in JarvisID/__pycache__. Copy just the scripts.
 identity,identityPhase=files('JarvisID',[(p,'text.script.python') for p in sorted(Path('Resources/JarvisID').glob('*.py'))],'PBXCopyFilesBuildPhase')
 objects[identityPhase].update(dstPath='JarvisID',dstSubfolderSpec=7)

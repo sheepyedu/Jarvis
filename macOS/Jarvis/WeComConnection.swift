@@ -109,7 +109,7 @@ struct WeComLoginSheet: View {
     let root: URL
     let english: Bool
     let onSuccess: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var qr: NSImage?
     @State private var status = ""
     @State private var attempt = 0
@@ -118,14 +118,14 @@ struct WeComLoginSheet: View {
         VStack(spacing: 14) {
             HStack {
                 ConnectorLogo(id: "wecom", size: 34)
-                Text(english ? "Authorize WeCom" : "企业微信扫码授权").font(.title2.bold())
+                Text(english ? "Authorize WeCom" : "企业微信扫码授权").deskFont(.title2.bold())
                 Spacer()
                 Button(english ? "Cancel" : "取消") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Group {
                 if !status.isEmpty {
                     VStack(spacing: 14) {
-                        Image(systemName: "exclamationmark.circle").font(.largeTitle).foregroundStyle(.orange)
+                        Image(deskIcon: "exclamationmark.circle").font(.largeTitle).foregroundStyle(.orange)
                         Text(status).multilineTextAlignment(.center)
                         Button(english ? "Try again" : "重新获取") { attempt += 1 }
                     }
@@ -140,9 +140,9 @@ struct WeComLoginSheet: View {
             Text(english
                  ? "Scan with WeCom within five minutes. Verify the organization, bot and permissions on your phone."
                  : "请在 5 分钟内用企业微信扫码，在手机上核对企业、智能机器人和权限范围。")
-                .font(.callout).multilineTextAlignment(.center)
+                .deskFont(.callout).multilineTextAlignment(.center)
             Text(english ? "Keep the QR code private. Never send it to someone else." : "二维码仅供本人使用，请勿转发。")
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
         }.padding(22).frame(width: 410).sheetTint(.teal)
         .task(id: attempt) {
             qr = nil

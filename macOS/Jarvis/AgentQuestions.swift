@@ -118,10 +118,10 @@ struct AgentQuestionOverlay: View {
     var body: some View {
         if let row = inbox.queue.first {
             if inbox.expanded {
-                ZStack {
-                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { inbox.expanded = false }
-                    AgentQuestionCard(inbox: inbox, row: row).id(row.id).padding(22)
-                }
+                Color.clear.allowsHitTesting(false)
+                    .deskSheet(isPresented: $inbox.expanded, dismissOnBackdrop: !row.sending) {
+                        AgentQuestionCard(inbox: inbox, row: row).id(row.id)
+                    }
             } else {
                 VStack {
                     Button {
@@ -129,7 +129,7 @@ struct AgentQuestionOverlay: View {
                     } label: {
                         Label(
                             row.provider.title + app.t(" 等待回答", " needs input") + " · \(inbox.queue.count)",
-                            systemImage: "questionmark.bubble.fill")
+                            deskIcon: "questionmark.bubble.fill")
                     }.buttonStyle(.borderedProminent).padding()
                     Spacer()
                 }
@@ -170,10 +170,10 @@ struct AgentQuestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Image(systemName: "questionmark.bubble.fill").font(.title2).foregroundStyle(app.accent)
+                Image(deskIcon: "questionmark.bubble.fill").font(.title2).foregroundStyle(app.accent)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(row.provider.title + t(" 等待你的回答", " needs your input")).font(.headline)
-                    Text("\(origin)  ·  \(row.destination.id.uuidString.suffix(8))").font(.caption).foregroundStyle(
+                    Text(row.provider.title + t(" 等待你的回答", " needs your input")).deskFont(.headline)
+                    Text("\(origin)  ·  \(row.destination.id.uuidString.suffix(8))").deskFont(.caption).foregroundStyle(
                         .secondary)
                 }
                 Spacer()
@@ -185,18 +185,19 @@ struct AgentQuestionCard: View {
                 if let skip = row.skip {
                     Button(t("跳过", "Skip")) { skip(); inbox.dismiss(row.id) }.buttonStyle(.borderless)
                 }
-                Button(t("稍后", "Later")) { inbox.expanded = false }.buttonStyle(.borderless)
+                Button(t("稍后", "Later")) { inbox.expanded = false }.buttonStyle(.borderless).keyboardShortcut(.cancelAction)
             }
             Divider()
             ScrollViewReader { scroll in
                 // A single copy of each field keeps Return and focus bound to
                 // the same question when the card switches to scrolling.
-                ScrollView {
+                DeskScrollView {
                     questions.padding(4).fixedSize(horizontal:false,vertical:true)
                         .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
-                }.frame(height:min(340,questionHeight)).scrollBounceBehavior(.basedOnSize)
-                .onChange(of: target) { _, id in if let id { scroll.scrollTo(id, anchor: .center) } }
-                .onAppear { editing = row.nextUnanswered(after: nil) }
+                }.deskScrollGutters(22)
+                    .frame(height:min(340,questionHeight)).scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: target) { _, id in if let id { scroll.scrollTo(id, anchor: .center) } }
+                    .onAppear { editing = row.nextUnanswered(after: nil) }
             }
             if row.failed {
                 Text(
@@ -204,7 +205,7 @@ struct AgentQuestionCard: View {
                         "未能确认提交。请核对原会话，不要重复发送。",
                         "Submission unconfirmed. Check the original conversation before retrying.")
                 )
-                .foregroundStyle(.orange).font(.callout)
+                .foregroundStyle(.orange).deskFont(.callout)
             }
             HStack {
                 Button(t("查看会话", "View conversation")) {
@@ -226,16 +227,13 @@ struct AgentQuestionCard: View {
                 .disabled(row.questions.count == 1 && row.nextUnanswered(after: editing) != nil)
                 .accessibilityIdentifier("agent.question.submit")
             }
-        }.disabled(row.sending).padding(22).frame(maxWidth: 530)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 21))
-            .overlay(RoundedRectangle(cornerRadius: 21).stroke(.quaternary))
-            .shadow(color: .black.opacity(0.15), radius: 20, y: 6)
+        }.disabled(row.sending).padding(22).frame(width: 530)
     }
     private var questions: some View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(row.questions) { q in
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(verbatim: q.title).font(.body.weight(.medium)).textSelection(.enabled)
+                    Text(verbatim: q.title).deskFont(.body.weight(.medium)).textSelection(.enabled)
                     ForEach(q.choices.indices, id: \.self) { i in
                         let option = q.choices[i]
                         let on = q.selected(row.drafts[q.id] ?? "").contains(option.label)
@@ -248,12 +246,12 @@ struct AgentQuestionCard: View {
                             }
                         } label: {
                             HStack(spacing: 10) {
-                                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                Image(deskIcon: on ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(on ? app.accent : .secondary)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: option.label)
                                     if !option.detail.isEmpty {
-                                        Text(verbatim: option.detail).font(.callout).foregroundStyle(.secondary)
+                                        Text(verbatim: option.detail).deskFont(.callout).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()

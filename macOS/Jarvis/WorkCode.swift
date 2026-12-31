@@ -96,7 +96,7 @@ struct WorkCopy: View {
             board.clearContents()
             copied = board.setString(text, forType: .string)
         } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            Image(deskIcon: copied ? "checkmark" : "doc.on.doc")
                 .frame(width: 22, height: 21).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -142,6 +142,7 @@ struct PagedCode:View {
     let english:Bool
     let textSize:CGFloat
     let wrapped:Bool
+    @Environment(\.chatFontSize) private var chatSize
     @Environment(\.colorScheme) private var scheme
     @State private var starts=[0]
 
@@ -156,14 +157,15 @@ struct PagedCode:View {
                         .disabled(starts.count == 1)
                     Button(english ? "Next" : "下一页") { if let next=slice.next { starts.append(next) } }
                         .disabled(slice.next == nil)
-                }.font(.caption).padding(.horizontal,12).padding(.top,8)
+                }.deskFont(.caption).padding(.horizontal,12).padding(.top,8)
             }
-            let sourceText=Text(WorkCodeColors.colorize(slice.text,language:language,dark:scheme == .dark))
-                .font(.system(size:textSize,design:.monospaced)).lineSpacing(4)
+            let sourceText = TranscriptProse(value: WorkCodeColors.colorize(slice.text, language: language, dark: scheme == .dark),
+                                             size: chatSize == nil ? nil : textSize)
+                .font(.system(size:textSize,design:.monospaced))
                 .fixedSize(horizontal:!wrapped,vertical:true)
-                .textSelection(.enabled).padding(14)
+                .padding(14)
             if wrapped { sourceText.frame(maxWidth:.infinity,alignment:.leading) }
-            else { ScrollView(.horizontal) { sourceText } }
+            else { DeskScrollView(.horizontal) { sourceText } }
         }.onChange(of:source) { _,_ in if starts.count > 1 { starts=[0] } }
     }
 }
@@ -175,7 +177,9 @@ struct WorkCodePanel: View {
     @State private var enlarged = false
     @State private var expanded = false
     @State private var wrapped = false
-    @State private var textSize: CGFloat = 13
+    @Environment(\.chatFontSize) private var chatSize
+    @State private var customSize: CGFloat?
+    private var textSize: CGFloat { customSize ?? chatSize ?? 13 }
     @Environment(\.transcriptQuote) private var quote
     @State private var visible = false
     @Environment(\.colorScheme) private var scheme
@@ -184,21 +188,23 @@ struct WorkCodePanel: View {
         HStack(spacing:8) {
             let label = wrapped ? (english ? "Disable line wrap" : "取消自动换行") : (english ? "Wrap lines" : "自动换行")
             Button { wrapped.toggle() } label: {
-                Image(systemName:"return").frame(width:20,height:20)
+                Image(deskIcon:"return").frame(width:20,height:20)
                     .foregroundStyle(wrapped ? Color.accentColor : Color.secondary)
             }.buttonStyle(.plain).help(label).accessibilityLabel(label)
-            Menu {
+            DeskMenu {
                 if let quote {
-                    Button(english ? "Quote code in draft" : "引用代码到草稿") { quote(snippet.code) }
-                    Divider()
+                    DeskMenuAction(english ? "Quote code in draft" : "引用代码到草稿") { quote(snippet.code) }
+                    DeskMenuSeparator()
                 }
-                Button(english ? "Larger text" : "增大字号") { textSize += 2 }.disabled(textSize >= 23)
-                Button(english ? "Smaller text" : "减小字号") { textSize -= 2 }.disabled(textSize <= 11)
-                Button(english ? "Reset text size" : "恢复默认字号") { textSize = 13 }.disabled(textSize == 13)
+                DeskMenuAction(english ? "Larger text" : "增大字号") { customSize = min(23, textSize + 2) }.disabled(textSize >= 23)
+                DeskMenuAction(english ? "Smaller text" : "减小字号") { customSize = max(11, textSize - 2) }.disabled(textSize <= 11)
+                DeskMenuAction(english ? "Reset text size" : "恢复默认字号") { customSize = nil }.disabled(customSize == nil)
             } label: {
-                Image(systemName:"ellipsis.circle")
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help(english ? "Code actions" : "代码操作")
+                Image(deskIcon:"ellipsis.circle")
+            }.fixedSize()
+                .accessibilityLabel(english ? "Code actions" : "代码操作")
+                .accessibilityIdentifier("chat.code.actions")
+                .deskTooltip(english ? "Code actions" : "代码操作")
         }
     }
 
@@ -216,28 +222,28 @@ struct WorkCodePanel: View {
         let supportsPreview = snippet.supportsPreview && !streaming
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: snippet.html ? "globe" : "chevron.left.forwardslash.chevron.right")
+                Image(deskIcon: snippet.html ? "globe" : "chevron.left.forwardslash.chevron.right")
                     .foregroundStyle(.secondary)
                 Text(snippet.language.isEmpty ? (english ? "Code" : "代码") : snippet.language.uppercased())
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .lineLimit(1).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if (snippet.html || snippet.diagram) && !snippet.closed {
-                    Text(english ? "Missing closing fence" : "代码围栏未闭合").font(.caption).foregroundStyle(.secondary)
+                    Text(english ? "Missing closing fence" : "代码围栏未闭合").deskFont(.caption).foregroundStyle(.secondary)
                 } else if supportsPreview {
                     Button {
                         preview.toggle()
                     } label: {
                         Label(
                             preview ? (english ? "Source" : "源码") : (english ? "Preview" : "预览"),
-                            systemImage: preview ? "chevron.left.forwardslash.chevron.right" : "eye"
+                            deskIcon: preview ? "chevron.left.forwardslash.chevron.right" : "eye"
                         )
-                        .font(.callout.weight(.medium)).fixedSize()
+                        .deskFont(.callout.weight(.medium)).fixedSize()
                     }.buttonStyle(.borderless)
                     Button {
                         enlarged = true
                     } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        Image(deskIcon: "arrow.up.left.and.arrow.down.right")
                             .frame(width: 20, height: 20).contentShape(Rectangle())
                     }.buttonStyle(.plain).help(english ? "Large preview" : "放大预览")
                 }
@@ -255,7 +261,7 @@ struct WorkCodePanel: View {
                 }.frame(height: 332)
                 Divider()
                 Text(WorkPreview.note(english))
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 9)
+                    .deskFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 9)
             } else {
                 let lines = raw.split(maxSplits: 24, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
                 let fold =
@@ -272,17 +278,17 @@ struct WorkCodePanel: View {
                     } label: {
                         Label(
                             expanded ? (english ? "Collapse" : "收起代码") : (english ? "Show all code" : "展开全部代码"),
-                            systemImage: expanded ? "chevron.up" : "chevron.down"
+                            deskIcon: expanded ? "chevron.up" : "chevron.down"
                         )
-                        .font(.callout).padding(.horizontal, 14).padding(.vertical, 9)
+                        .deskFont(.callout).padding(.horizontal, 14).padding(.vertical, 9)
                     }.buttonStyle(.borderless)
                 }
             }
         }
         .background(scheme == .dark ? Color.white.opacity(0.047) : Color.primary.opacity(0.03))
-        .clipShape(shape).overlay(shape.strokeBorder(.primary.opacity(0.09)))
+        .clipShape(shape).overlay(shape.strokeBorder(.primary.opacity(0.09)).allowsHitTesting(false))
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .sheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english,diagram:snippet.diagram) }
+        .deskSheet(isPresented: $enlarged) { WorkPreviewSheet(html: raw, english: english,diagram:snippet.diagram) }
     }
 }

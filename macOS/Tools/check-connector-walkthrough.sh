@@ -34,7 +34,7 @@ keys=re.findall(r'\badd\(\s*"([^"]+)"\s*,\s*(\d+)\s*,',Path("Jarvis/ConnectorWal
 assert len(keys)==len(set(keys)), "A later figure overwrites an earlier registration"
 PY
 if [[ $component = 1 ]];then
-    cp Jarvis/ConnectorWalkthrough.swift "$dir/src/"
+    cp Jarvis/ConnectorWalkthrough.swift Jarvis/DeskIcons.swift Jarvis/DeskTypography.swift "$dir/src/"
     {
         echo 'import SwiftUI'
         sed -n '/^private struct GuideCommand:/,/^struct ConnectorIMAP:/p' Jarvis/ConnectorViews.swift | sed '/^struct ConnectorIMAP:/d'

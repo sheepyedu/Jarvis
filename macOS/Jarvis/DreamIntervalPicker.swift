@@ -25,23 +25,23 @@ struct DreamIntervalPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(app.t("整理间隔", "Check interval"), systemImage: "timer")
+                Label(app.t("整理间隔", "Check interval"), deskIcon: "timer")
                 Spacer()
-                Menu(runtime.history.intervalLabel(app.english)) {
+                DeskMenu(runtime.history.intervalLabel(app.english)) {
                     ForEach(DreamHistory.intervals, id: \.self) { n in
-                        Button {
+                        DeskMenuAction {
                             apply(n)
                         } label: {
                             let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
                             if runtime.history.minutes == n {
-                                Label(name, systemImage: "checkmark")
+                                Label(name, deskIcon: "checkmark")
                             } else {
                                 Text(name)
                             }
                         }
                     }
-                    Divider()
-                    Button(app.t("自定义分钟数…", "Custom minutes…")) {
+                    DeskMenuSeparator()
+                    DeskMenuAction(app.t("自定义分钟数…", "Custom minutes…")) {
                         value = String(runtime.history.minutes)
                         customizing = true
                     }

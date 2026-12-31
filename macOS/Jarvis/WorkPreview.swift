@@ -189,17 +189,17 @@ struct WorkPreview: NSViewRepresentable {
 struct WorkPreviewSheet: View {
     let html: String
     let english: Bool
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     var diagram:Bool = false
     @State private var narrow = false
     var body: some View {
         VStack(spacing: 13) {
             HStack(spacing: 14) {
-                Label(diagram ? "Mermaid" : (english ? "HTML preview" : "HTML 预览"), systemImage: diagram ? "point.3.connected.trianglepath.dotted" : "globe").font(.headline)
+                Label(diagram ? "Mermaid" : (english ? "HTML preview" : "HTML 预览"), deskIcon: diagram ? "point.3.connected.trianglepath.dotted" : "globe").deskFont(.headline)
                 Spacer()
                 Picker("", selection: $narrow) {
-                    Image(systemName: "display").tag(false).accessibilityLabel(english ? "Wide" : "桌面宽度")
-                    Image(systemName: "iphone").tag(true).accessibilityLabel(english ? "Narrow" : "手机宽度")
+                    Image(deskIcon: "display").tag(false).accessibilityLabel(english ? "Wide" : "桌面宽度")
+                    Image(deskIcon: "iphone").tag(true).accessibilityLabel(english ? "Narrow" : "手机宽度")
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 86)
                 WorkCopy(text: html, title: english ? "Copy source" : "复制源码")
                 Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -211,7 +211,7 @@ struct WorkPreviewSheet: View {
                 .frame(maxWidth: narrow ? 390 : .infinity, maxHeight: .infinity)
                 .clipShape(.rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.11)))
-            Text(WorkPreview.note(english)).font(.caption).foregroundStyle(.secondary)
+            Text(WorkPreview.note(english)).deskFont(.caption).foregroundStyle(.secondary)
         }
         .padding(18).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
     }

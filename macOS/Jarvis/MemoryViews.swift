@@ -5,22 +5,23 @@ struct MemorySearch: View {
     var hint: String
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
             TextField(hint, text: $text).textFieldStyle(.plain)
                 .onExitCommand { text = "" }
             if !text.isEmpty {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .deskButtonCursors(.plain)
                 .accessibilityLabel(JarvisLanguage.text("清除搜索", "Clear search"))
             }
         }
         .padding(.horizontal, 12).frame(height: 32)
         .background(.quaternary.opacity(0.55), in: Capsule())
         .overlay(Capsule().stroke(.primary.opacity(0.045)))
+        .deskSearchRegion()
     }
 }
 
@@ -79,10 +80,10 @@ struct MemoryChip: View {
     var icon: String? = nil
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).imageScale(.small) }
+            if let icon { Image(deskIcon: icon).imageScale(.small) }
             Text(title).lineLimit(1)
         }
-        .font(.system(size: 11.5, weight: .medium)).foregroundStyle(color)
+        .deskFont(.system(size: 11.5, weight: .medium)).foregroundStyle(color)
         .padding(.horizontal, 9).padding(.vertical, 4).background(color.opacity(0.105), in: Capsule())
     }
 }
@@ -172,6 +173,7 @@ struct MemoryView: View {
     // alternating between them. Editors, overview and text search use the
     // regular route. Never prefetch data or run a hidden animation clock.
     @State private var visited: Set<MemoryCategory> = []
+    @Environment(\.deskDimming) private var dimming
     @EnvironmentObject private var store: MemoryStore
     @Environment(\.colorScheme) private var scheme
     var body: some View {
@@ -187,11 +189,18 @@ struct MemoryView: View {
                     let front = active && board == current
                     VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
                         MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
+                            .deskButtonCursors()
+                            .deskMeasurementLayer(embedded: true)
+                            .deskTypography()
+                            .environment(\.deskDimming, dimming)
+                            .padding(.horizontal, DeskInsets.side)
                             .environmentObject(app).environmentObject(store)
                             .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
                             .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
                             .accessibilityHidden(!front)
                     ))
+                        // The native host must include the gutters for hit testing.
+                        .padding(.horizontal, -DeskInsets.side)
                         .id(shortcut)
                         .allowsHitTesting(front)
                         .accessibilityHidden(!front)
@@ -227,7 +236,7 @@ private struct MemoryDreamSummary: View {
             let today = DreamDaySummary(history: runtime.history, day: context.date)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Label(app.t("今日脉络", "Today at a glance"), systemImage: "moon.stars").font(.headline)
+                    Label(app.t("今日脉络", "Today at a glance"), deskIcon: "moon.stars").deskFont(.headline)
                     Spacer()
                     if runtime.running != nil { ProgressView().controlSize(.small) }
                     Button(app.t("整理", "Dreaming")) { open(0) }.buttonStyle(QuietPill(compact: true))
@@ -240,8 +249,9 @@ private struct MemoryDreamSummary: View {
                     Spacer()
                     Button(app.t("待回应", "Inbox")) { open(2) }
                     Button(app.t("运行记录", "Run history")) { open(3) }
-                }.buttonStyle(.link).font(.callout)
+                }.deskButtonCursors(.link).deskFont(.callout)
             }.padding(16).modifier(MemoryPanel(radius: 16))
+                .deskMeasure("今日脉络", .region)
         }
     }
 
@@ -345,8 +355,8 @@ private struct MemoryPage: View {
             selected = row
             app.searchMemoryID = nil
         }
-        .alert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: Binding(get: { store.error && foreground }, set: { if foreground { store.error = $0 } })) {
-            Button(app.t("知道了", "OK")) {}
+        .deskAlert(app.t("暂时无法读写记忆文件", "Could not read or write memories"), isPresented: Binding(get: { store.error && foreground }, set: { if foreground { store.error = $0 } })) {
+            DeskAlertButton(app.t("知道了", "OK"), isDefault: true) {}
         } message: {
             Text(
                 app.t(
@@ -389,6 +399,7 @@ private struct MemoryPage: View {
                     }
                 }
                 .onGeometryChange(for: Bool.self) { $0.size.width < minimumWidth } action: { compactCards = $0 }
+                .deskMeasure("记忆分类栏", .region)
                 .padding(.top, 1)
             }
             if materials {
@@ -399,7 +410,7 @@ private struct MemoryPage: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity).id("memory-people")
             } else {
-                toolbar(results).padding(.horizontal, 1)
+                toolbar(results).deskMeasure("记忆工具栏", .region).padding(.horizontal, 1)
                 if board == .projects {
                     Picker(app.t("项目类型", "Project type"), selection: $refinement.projectType) {
                         Text(app.t("全部", "All")).tag(ProjectType?.none)
@@ -407,7 +418,8 @@ private struct MemoryPage: View {
                             Text(type.label(app.english)).tag(Optional(type))
                         }
                     }
-                    .pickerStyle(.segmented).frame(maxWidth: 390)
+                    .deskPageTabs().frame(maxWidth: 390)
+                    .deskMeasure("项目分类分页", .control)
                 }
                 if let board, ranked, !results.isEmpty || refinement.active {
                     TopicRefinementBar(type: board, selection: $refinement,
@@ -416,11 +428,11 @@ private struct MemoryPage: View {
                 }
                 GeometryReader { viewport in
                     ScrollViewReader { reader in
-                        ScrollView {
+                        DeskScrollView {
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 if category == nil && !preview {
                                     MemoryDreamSummary()
-                                    MemoryChat().padding(.horizontal, 4)
+                                    MemoryChat().deskMeasure("记忆对话框", .region).padding(.horizontal, 4)
                                 }
                                 if matches.isEmpty && term.isEmpty && !showPrivate && !preview && stateFilter == nil
                                     && !refinement.active
@@ -429,7 +441,7 @@ private struct MemoryPage: View {
                                 } else if matches.isEmpty {
                                     ContentUnavailableView {
                                         Label(
-                                            app.t("没有匹配的记忆", "No matching memories"), systemImage: "magnifyingglass")
+                                            app.t("没有匹配的记忆", "No matching memories"), deskIcon: "magnifyingglass")
                                     } actions: {
                                         Button(app.t("清除筛选", "Clear filters")) { clearFilters() }
                                     }.frame(maxWidth: .infinity, minHeight: 175)
@@ -464,6 +476,7 @@ private struct MemoryPage: View {
                                 }
                             }.padding(.horizontal, 1).id("memory-content")
                         }
+                        .deskScrollGutters()
                         .scrollBounceBehavior(.basedOnSize)
                         .task(id: app.taskDestination?.id) {
                             guard category == .tasks, let target = app.taskDestination else { return }
@@ -504,7 +517,7 @@ private struct MemoryPage: View {
             }
         }
         .onChange(of: preview) { _, _ in clearFilters() }
-        .sheet(item: $create) { item in
+        .deskSheet(item: $create) { item in
             MemoryEditor(initial: item, fixedTopic: board != nil) { saved in
                 if let board, saved.category != board { return }
                 if saved.category != topic { category = saved.category }
@@ -514,7 +527,7 @@ private struct MemoryPage: View {
                 if !refinement.matches(saved) { refinement = TopicRefinement() }
             }
         }
-        .sheet(
+        .deskSheet(
             item: $selected,
             onDismiss: {
                 if let target = jump {
@@ -552,14 +565,14 @@ private struct MemoryPage: View {
                     preview = false
                     reset()
                 } label: {
-                    Label(app.t("退出示例", "Exit preview"), systemImage: "xmark.circle.fill")
+                    Label(app.t("退出示例", "Exit preview"), deskIcon: "xmark.circle.fill")
                 }.buttonStyle(QuietPill(compact: true))
             } else if topic == nil {
                 Text(
                     category == .people
                         ? app.t("人物记忆", "People notes")
                         : (category?.name(app.english) ?? app.t("记忆更新", "Memory updates"))
-                ).font(
+                ).deskFont(
                     .system(size: 17, weight: .semibold))
                 Text(String(results.count)).foregroundStyle(.secondary).monospacedDigit()
                 if category == nil, let days = DreamRuntime.shared.history.baselineDays {
@@ -571,8 +584,8 @@ private struct MemoryPage: View {
                     Button {
                         reset()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Image(deskIcon: "xmark.circle.fill")
+                    }.deskButtonCursors(.plain).foregroundStyle(.secondary)
                         .accessibilityLabel(app.t("清除分类", "Clear category"))
                 }
             }
@@ -582,38 +595,40 @@ private struct MemoryPage: View {
             Spacer(minLength: 4)
             MemorySearch(text: $search, hint: searchHint).frame(
                 minWidth: 125, idealWidth: 210, maxWidth: 250)
-            Menu {
-                if board != .life || compactTopic {
-                    Picker(app.t("排序", "Sort"), selection: ranked ? $rankedOrder : $standardOrder) {
-                        if ranked { Text(app.t("重要优先", "By importance")).tag(TopicOrder.priority) }
-                        Text(app.t("最近更新", "Recently updated")).tag(TopicOrder.recent)
-                        Text(app.t("按名称", "By title")).tag(TopicOrder.title)
-                    }
-                    Divider()
-                }
-                Toggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
-                Divider()
-                Toggle(app.t("查看示例", "Sample library"), isOn: $preview)
-            } label: {
-                Image(
-                    systemName: showPrivate
-                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .help(app.t("排序与筛选", "Sort and filter"))
-            .accessibilityLabel(app.t("排序与筛选", "Sort and filter"))
+                .deskMeasure("记忆搜索框", .control)
             let toList = board == nil ? grid : !compactTopic
-            Button {
-                if board != nil { compactTopic.toggle() } else { grid.toggle() }
-            } label: {
-                Image(systemName: toList ? "list.bullet" : "square.grid.2x2").frame(width: 22, height: 24)
+            DeskBarGroup {
+                DeskMenu(bar: true) {
+                    if board != .life || compactTopic {
+                        let order = ranked ? $rankedOrder : $standardOrder
+                        if ranked {
+                            DeskMenuChoice(app.t("重要优先", "By importance"), icon: "flag",
+                                           selected: order.wrappedValue == .priority) { order.wrappedValue = .priority }
+                        }
+                        DeskMenuChoice(app.t("最近更新", "Recently updated"), icon: "clock.arrow.circlepath",
+                                       selected: order.wrappedValue == .recent) { order.wrappedValue = .recent }
+                        DeskMenuChoice(app.t("按名称", "By title"), icon: "list.bullet",
+                                       selected: order.wrappedValue == .title) { order.wrappedValue = .title }
+                        DeskMenuSeparator()
+                    }
+                    DeskMenuToggle(isOn: $showPrivate) { Label(app.t("仅私密", "Private only"), deskIcon: "lock") }
+                    DeskMenuSeparator()
+                    DeskMenuToggle(isOn: $preview) { Label(app.t("查看示例", "Sample library"), deskIcon: "square.stack.3d.up") }
+                } label: {
+                    Image(deskIcon: showPrivate ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                }
+                .deskTooltip(app.t("排序与筛选", "Sort and filter"))
+                .accessibilityIdentifier("memory.sortFilter")
+                DeskBarButton(toList ? "list.bullet" : "square.grid.2x2",
+                              toList ? app.t("列表视图", "List view") : app.t("分类视图", "Category view")) {
+                    if board != nil { compactTopic.toggle() } else { grid.toggle() }
+                }
             }
-            .buttonStyle(.plain).help(app.t("切换视图", "Switch view"))
-            .accessibilityLabel(toList ? app.t("列表视图", "List view") : app.t("分类视图", "Category view"))
             if !preview {
                 if board == .projects || board == .tasks { AutoArchiveButton() }
-                Button(action: newMemory) { Label(app.t("新建", "New"), systemImage: "plus") }
+                Button(action: newMemory) { Label(app.t("新建", "New"), deskIcon: "plus") }
                     .buttonStyle(QuietPill(compact: true))
+                    .deskMeasure("新建记忆", .control)
             }
         }
     }
@@ -669,7 +684,7 @@ private struct MemoryPage: View {
             MemoryIllustration(category: category)
                 .padding(.bottom, 15)
             Text(copy.0)
-                .font(.system(size: 20, weight: .semibold))
+                .deskFont(.system(size: 20, weight: .semibold))
             Text(copy.1)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -679,7 +694,7 @@ private struct MemoryPage: View {
                 Button(app.t("查看示例", "Explore sample")) { preview = true }
                     .buttonStyle(QuietPill())
                 Button(action: newMemory) {
-                    Label(copy.2, systemImage: "plus")
+                    Label(copy.2, deskIcon: "plus")
                         .fontWeight(.medium)
                 }.buttonStyle(QuietPill())
             }.controlSize(.large).padding(.top, 22)
@@ -718,32 +733,32 @@ private struct TopicFilters: View {
                         selection = state
                     } label: {
                         HStack(spacing: 6) {
-                            Text(title(state)).font(.system(size: 13, weight: current ? .semibold : .regular))
-                            Text(String(count(state))).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(title(state)).deskFont(.system(size: 13, weight: current ? .semibold : .regular))
+                            Text(String(count(state))).deskFont(.caption).monospacedDigit().foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 11).frame(height: 29)
                         .foregroundStyle(current ? Color.primary : Color.secondary)
                         .background(type.illustrationTint.opacity(current ? 0.16 : 0), in: Capsule())
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .deskButtonCursors(.plain)
                     .accessibilityAddTraits(current ? .isSelected : [])
                 }
             }
             .padding(3).background(.regularMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.06))).fixedSize()
-            Menu {
+            DeskMenu(indicator: true) {
                 ForEach(choices, id: \.self) { state in
-                    Button {
+                    DeskMenuAction {
                         selection = state
                     } label: {
                         let name = title(state) + "  " + String(count(state))
-                        if state == selection { Label(name, systemImage: "checkmark") } else { Text(name) }
+                        if state == selection { Label(name, deskIcon: "checkmark") } else { Text(name) }
                     }
                 }
             } label: {
                 Text(title(selection) + "  " + String(count(selection)))
-            }.menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
+            }.fixedSize()
                 .padding(.horizontal, 11).frame(height: 30)
                 .background(type.illustrationTint.opacity(0.13), in: Capsule())
         }
@@ -787,9 +802,9 @@ struct MemoryTile: View {
     }
     private func caption(_ context: (icon: String, text: String)) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: context.icon)
+            Image(deskIcon: context.icon)
             Text(context.text).lineLimit(1)
-        }.font(.subheadline).foregroundStyle(.secondary)
+        }.deskFont(.subheadline).foregroundStyle(.secondary)
     }
     var body: some View {
         let showsChat = focused && !grid && (item.category == .projects || item.category == .tasks)
@@ -802,12 +817,12 @@ struct MemoryTile: View {
                             if let context {
                                 caption(context)
                             } else {
-                                Text(item.category.name(app.english)).foregroundStyle(.secondary).font(.subheadline)
+                                Text(item.category.name(app.english)).foregroundStyle(.secondary).deskFont(.subheadline)
                             }
                             Spacer()
                             flags
                         }
-                        Text(item.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        Text(item.title).deskFont(.system(size: 16, weight: .semibold)).lineLimit(1)
                         Text(item.previewText.isEmpty ? item.stateName(app.english) : item.previewText)
                             .lineLimit(2, reservesSpace: true).lineSpacing(3).multilineTextAlignment(.leading)
                             .foregroundStyle(.secondary)
@@ -816,15 +831,15 @@ struct MemoryTile: View {
                         HStack(spacing: 9) {
                             stateLabel
                             Spacer()
-                            if links > 0 { Label(String(links), systemImage: "link") }
+                            if links > 0 { Label(String(links), deskIcon: "link") }
                             Text(item.formattedDate(app.english))
-                        }.font(.caption).foregroundStyle(.secondary)
+                        }.deskFont(.caption).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, minHeight: 146, maxHeight: 146, alignment: .topLeading)
                 } else {
                     HStack(spacing: 14) {
                         MemoryAvatar(row: item, size: 36)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                            Text(item.title).deskFont(.system(size: 14, weight: .medium)).lineLimit(1)
                             Text(item.previewText.isEmpty ? item.category.name(app.english) : item.previewText)
                                 .lineLimit(1).foregroundStyle(.secondary)
                             if let context { caption(context) }
@@ -844,9 +859,10 @@ struct MemoryTile: View {
             }.padding(.trailing, showsChat ? 34 : 0)
                 .padding(grid ? 16 : 13)
                 .modifier(MemoryPanel(radius: grid ? 19 : 15, selected: hovered, color: accent))
+                .deskMeasure("记忆条目", .region)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .deskButtonCursors(.plain)
         .onHover { on in withAnimation(reduce ? nil : .easeOut(duration: 0.15)) { hovered = on } }
         .overlay(alignment: .bottomTrailing) {
             if showsChat {
@@ -855,9 +871,9 @@ struct MemoryTile: View {
         }
     }
     @ViewBuilder var flags: some View {
-        if item.isPrivate { Image(systemName: "lock.fill").foregroundStyle(.secondary).imageScale(.small) }
+        if item.isPrivate { Image(deskIcon: "lock.fill").foregroundStyle(.secondary).imageScale(.small) }
         if item.pinned {
-            Image(systemName: "pin.fill").foregroundStyle(app.accent).imageScale(.small).rotationEffect(.degrees(30))
+            Image(deskIcon: "pin.fill").foregroundStyle(app.accent).imageScale(.small).rotationEffect(.degrees(30))
         }
     }
 }
@@ -913,26 +929,26 @@ private struct LibraryTile: View {
             VStack(alignment: compact ? .center : .leading, spacing: 0) {
                 HStack(spacing: english ? 4 : 7) {
                     if !compact {
-                        Image(systemName: materials ? "folder.fill" : "square.grid.2x2.fill")
+                        Image(deskIcon: materials ? "folder.fill" : "square.grid.2x2.fill")
                             .font(.system(size: english ? 19 : 21, weight: .medium)).symbolRenderingMode(.hierarchical)
                             .foregroundStyle(color).frame(width: english ? 25 : 31, height: 33)
                     }
                     VStack(alignment: compact ? .center : .leading, spacing: 2) {
-                        Text(title).font(.system(size: english ? 12.5 : 14, weight: .semibold)).lineLimit(1)
+                        Text(title).deskFont(.system(size: english ? 12.5 : 14, weight: .semibold)).lineLimit(1)
                             .minimumScaleFactor(0.8)
-                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        Text(String(count)).deskFont(.system(size: 11.5, weight: .medium, design: .rounded))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                     if !compact { Spacer(minLength: 0) }
                 }.frame(height: 33).padding(.horizontal, compact ? 4 : 8).padding(.top, 9).padding(.bottom, 1)
                 HStack(spacing: 6) {
                     Rectangle().fill(color.opacity(0.14)).frame(height: 1)
-                    Image(systemName: materials ? "doc.on.doc" : "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold))
+                    Image(deskIcon: materials ? "doc.on.doc" : "clock.arrow.circlepath").font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(color)
                     Rectangle().fill(color.opacity(0.14)).frame(height: 1)
                 }.padding(.horizontal, 13).frame(height: 25).padding(.bottom, 5)
             }.frame(maxWidth: .infinity).contentShape(shape)
-        }.buttonStyle(.plain)
+        }.deskButtonCursors(.plain)
             .background(shape.fill(color.opacity(active ? 0.13 : (over ? 0.09 : 0.035))))
             .overlay(
                 shape.strokeBorder(
@@ -988,9 +1004,9 @@ private struct CategoryTile: View {
                         .scaleEffect(over && !reduce ? 1.06 : 1)
                     }
                     VStack(alignment: compact ? .center : .leading, spacing: 2) {
-                        Text(type.name(english)).font(.system(size: english ? 12.5 : 14, weight: .semibold))
+                        Text(type.name(english)).deskFont(.system(size: english ? 12.5 : 14, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.77)
-                        Text(String(count)).font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        Text(String(count)).deskFont(.system(size: 11.5, weight: .medium, design: .rounded))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                     if !compact { Spacer(minLength: 0) }
@@ -998,7 +1014,7 @@ private struct CategoryTile: View {
                     .frame(maxWidth: .infinity)
                     .contentShape(shape)
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
             .accessibilityLabel(type.name(english))
             .accessibilityValue(String(count))
             .accessibilityAddTraits(active ? .isSelected : [])
@@ -1006,7 +1022,7 @@ private struct CategoryTile: View {
             Button(action: pin) {
                 HStack(spacing: 6) {
                     Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
-                    Image(systemName: pinned ? "checkmark" : "plus")
+                    Image(deskIcon: pinned ? "checkmark" : "plus")
                         .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(pinned ? .white : tone)
                         .contentTransition(.symbolEffect(.replace))
@@ -1015,7 +1031,7 @@ private struct CategoryTile: View {
                         .scaleEffect(pinOver && !reduce ? 1.12 : 1)
                     Rectangle().fill(tone.opacity(0.16)).frame(height: 1)
                 }.frame(height: 25).padding(.horizontal, 13).padding(.bottom, 5).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.deskButtonCursors(.plain)
                 .onHover { pinOver = $0 }
                 .help(pinLabel).accessibilityLabel(pinLabel)
         }

@@ -266,11 +266,11 @@ struct UpdateTooltip: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 ConnectorLogo(id: item.id, size: 21)
-                Text(item.name(english)).font(.system(size: 14, weight: .semibold))
+                Text(item.name(english)).deskFont(.system(size: 14, weight: .semibold))
                 Spacer(minLength: 0)
             }
-            Text(item.summary(english)).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-            Text(item.moment(english)).foregroundStyle(.secondary).font(.caption)
+            Text(item.summary(english)).deskFont(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Text(item.moment(english)).foregroundStyle(.secondary).deskFont(.caption)
         }.padding(14)
             .background(.regularMaterial, in: .rect(cornerRadius: 18))
             .background(
@@ -339,7 +339,7 @@ struct BookLeaves: View, Animatable {
                     HStack(spacing: 0) {
                         Rectangle().fill(.white.opacity(0.42)).frame(width: 0.85).padding(.leading, 3)
                         Spacer()
-                        Image(systemName: "sparkle").font(.system(size: 7, weight: .bold)).foregroundStyle(.white)
+                        Image(deskIcon: "sparkle").font(.system(size: 7, weight: .bold)).foregroundStyle(.white)
                         Spacer()
                     }.padding(.vertical, 1)
                 }
@@ -369,30 +369,30 @@ struct RecentUpdateList: View {
                     ? "Connected apps and their latest 24-hour summaries. Add a summary to your draft with +."
                     : "已接入的应用与近 24 小时的摘要。点「＋」可将摘要添加到草稿。"
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if ordered.isEmpty {
-                ContentUnavailableView(english ? "No connected apps" : "暂无已接入的应用", systemImage: "sparkles")
+                ContentUnavailableView(english ? "No connected apps" : "暂无已接入的应用", deskIcon: "sparkles")
             } else {
                 ScrollViewReader { reader in
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(spacing: 7) {
                             ForEach(ordered) { item in
                                 HStack(spacing: 13) {
                                     ConnectorLogo(id: item.id, size: 31)
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack(spacing: 8) {
-                                            Text(item.name(english)).font(.headline)
+                                            Text(item.name(english)).deskFont(.headline)
                                             Spacer()
-                                            Text(item.moment(english)).foregroundStyle(.secondary).font(.caption)
+                                            Text(item.moment(english)).foregroundStyle(.secondary).deskFont(.caption)
                                         }
-                                        Text(item.summary(english)).font(.callout).fixedSize(
+                                        Text(item.summary(english)).deskFont(.callout).fixedSize(
                                             horizontal: false, vertical: true)
                                     }
                                     if item.hasDigest {
                                         Button {
                                             use(item)
                                         } label: {
-                                            Image(systemName: "plus").frame(width: 23, height: 23)
+                                            Image(deskIcon: "plus").frame(width: 23, height: 23)
                                         }.buttonStyle(.glass).buttonBorderShape(.circle)
                                             .help(english ? "Add this summary to the draft" : "添加这条摘要到草稿")
                                             .accessibilityLabel(
@@ -407,7 +407,8 @@ struct RecentUpdateList: View {
                                 .id(item.id)
                             }
                         }
-                    }.onAppear { if let first { reader.scrollTo(first, anchor: .center) } }
+                    }.deskScrollGutters(24)
+                        .onAppear { if let first { reader.scrollTo(first, anchor: .center) } }
                 }
             }
         }

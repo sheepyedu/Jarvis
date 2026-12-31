@@ -483,25 +483,25 @@ private struct TerminalSshReconnectOverlay: View {
     let en: Bool
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Label(tty.label,systemImage:"server.rack").lineLimit(1).truncationMode(.middle).font(.headline)
+            Label(tty.label,deskIcon:"server.rack").lineLimit(1).truncationMode(.middle).deskFont(.headline)
             HStack(spacing:10) {
                 if tty.reconnectGaveUp {
-                    Image(systemName:"exclamationmark.triangle").foregroundStyle(.orange)
+                    Image(deskIcon:"exclamationmark.triangle").foregroundStyle(.orange)
                     Text(verbatim:tty.reconnectReason).textSelection(.enabled)
                 } else if tty.reconnectAttempt > 0 {
                     ProgressView().controlSize(.small)
                     Text(en ? "Connection lost. Reconnecting…" : "网络中断，正在自动重连…")
                 } else {
-                    Label(en ? "Reconnected" : "连接已恢复",systemImage:"checkmark.circle")
+                    Label(en ? "Reconnected" : "连接已恢复",deskIcon:"checkmark.circle")
                 }
                 Spacer(minLength:0)
                 if let since = tty.reconnectDownSince { Text(since,style:.timer).fixedSize().monospacedDigit() }
-            }.font(.callout)
+            }.deskFont(.callout)
             if tty.reconnectGaveUp || tty.reconnectAttempt > 0 {
                 HStack {
                     if !tty.reconnectGaveUp {
                         Text(en ? "Attempt \(tty.reconnectAttempt)" : "第 \(tty.reconnectAttempt) 次尝试")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button(tty.reconnectGaveUp ? (en ? "Reconnect" : "重新连接") : (en ? "Reconnect now" : "立即重连")) {
@@ -543,20 +543,21 @@ struct TerminalSurface<Log:View>:View {
     }
     private var search:some View {
         HStack(spacing:8) {
-            Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+            Image(deskIcon:"magnifyingglass").foregroundStyle(.secondary)
             TextField(en ? "Find in terminal":"查找终端内容", text:$query)
                 .textFieldStyle(.plain).focused($focused)
                 .onSubmit {find(NSEvent.modifierFlags.contains(.shift))}
                 .onExitCommand {closeSearch()}
                 .onChange(of:query){_,_ in find(typing:true)}
-            Text(query.isEmpty ? "" : tty.match).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text(query.isEmpty ? "" : tty.match).deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary)
             Toggle("Aa",isOn:$exact).help(en ? "Match case":"区分大小写").onChange(of:exact){_,_ in find(typing:true)}
             Toggle(".*",isOn:$regex).help(en ? "Regular expression":"正则表达式").onChange(of:regex){_,_ in find(typing:true)}
-            Button {find(true)} label:{Image(systemName:"chevron.up")}.help(en ? "Previous":"上一个")
-            Button {find()} label:{Image(systemName:"chevron.down")}.help(en ? "Next":"下一个")
-            Button {closeSearch()} label:{Image(systemName:"xmark")}.help(en ? "Close":"关闭")
+            Button {find(true)} label:{Image(deskIcon:"chevron.up")}.help(en ? "Previous":"上一个")
+            Button {find()} label:{Image(deskIcon:"chevron.down")}.help(en ? "Next":"下一个")
+            Button {closeSearch()} label:{Image(deskIcon:"xmark")}.help(en ? "Close":"关闭")
         }.toggleStyle(.button).controlSize(.small).padding(7)
             .background(.quaternary,in:.rect(cornerRadius:8)).onAppear {DispatchQueue.main.async {if searching {focused=true}}}
+            .deskSearchRegion()
     }
     var body:some View {
         VStack(spacing:8) {
@@ -567,11 +568,11 @@ struct TerminalSurface<Log:View>:View {
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 if tty.running {
                     Circle().fill(tty.canInput ? Color.green : Color.orange).frame(width:6,height:6)
-                    Text(verbatim:tty.label).font(.caption).lineLimit(1)
+                    Text(verbatim:tty.label).deskFont(.caption).lineLimit(1)
                 }
                 Spacer()
                 if tty.showing {
-                    Button {openSearch()} label:{Image(systemName:"magnifyingglass")}
+                    Button {openSearch()} label:{Image(deskIcon:"magnifyingglass")}
                         .keyboardShortcut(tabs.current === work ? KeyboardShortcut("f",modifiers:.command):nil).help(en ? "Find in terminal":"查找终端内容")
                     if tty.running {
                         Button(en ? "End process":"结束进程"){tty.stop()}
@@ -584,21 +585,21 @@ struct TerminalSurface<Log:View>:View {
             if tty.showing {
                 if tty.displayFailed {
                     HStack {
-                        Label(en ? "Terminal display paused" : "终端显示已暂停", systemImage:"exclamationmark.triangle")
+                        Label(en ? "Terminal display paused" : "终端显示已暂停", deskIcon:"exclamationmark.triangle")
                         Spacer()
                         Button(en ? "Reload display" : "重新载入显示") { tty.retryDisplay() }
-                    }.font(.callout)
+                    }.deskFont(.callout)
                 }
                 Text(tty.failed ? (en ? "Check the client installation and folder." : "请检查客户端和工作目录。") :
                      tty.running && !tty.canInput ? (en ? "Terminal input paused. Wait for the green indicator before typing." : "终端输入已暂停，请等绿灯亮起后再输入。") :
                      (en ? "This runs an independent CLI in the selected folder. Its own tools and settings apply.":"终端会在所选目录启动独立会话，使用客户端自己的工具和配置。"))
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading)
+                    .deskFont(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading)
                 if let pending = tty.pendingCommand {
                     HStack {
                         Text(verbatim: pending).font(.body.monospaced()).lineLimit(1).help(pending)
                         Spacer()
                         Text(en ? "Insert at the prompt, then press Return." : "等输入框就绪后插入，再按回车执行。")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary)
                         Button(en ? "Dismiss" : "取消") { tty.dismissCommand() }
                         Button(en ? "Insert" : "插入") { tty.insertCommand() }.disabled(!tty.canInput)
                     }
@@ -616,15 +617,15 @@ struct TerminalSurface<Log:View>:View {
                     }
             } else {log()}
         }
-        .alert(en ? "Open an external link?" : "在浏览器打开链接？",
+        .deskAlert(en ? "Open an external link?" : "在浏览器打开链接？",
                isPresented:Binding(get:{tty.destination != nil},set:{if !$0{tty.destination=nil}}),
                presenting:tty.destination) { url in
-            Button(en ? "Cancel":"取消",role:.cancel){}
-            Button(en ? "Copy link":"复制链接") {
+            DeskAlertButton(en ? "Cancel":"取消",role:.cancel){}
+            DeskAlertButton(en ? "Copy link":"复制链接") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString,forType:.string)
             }
-            Button(en ? "Open":"打开"){if WorkMarkdown.permitted(url){NSWorkspace.shared.open(url)}}
+            DeskAlertButton(en ? "Open":"打开"){if WorkMarkdown.permitted(url){NSWorkspace.shared.open(url)}}
         } message: {url in Text(verbatim:url.absoluteString)}
     }
 }

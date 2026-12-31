@@ -43,8 +43,8 @@ struct WorkRunGroup: View {
                     folded.toggle()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.caption2)
-                        Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(.indigo)
+                        Image(deskIcon: folded ? "chevron.right" : "chevron.down").font(.caption2)
+                        Image(deskIcon: "point.3.connected.trianglepath.dotted").foregroundStyle(.indigo)
                         Text(en ? "Agents" : "智能体协作").fontWeight(.semibold)
                         if active > 0 {
                             let count = "\(active)/\(journal.children.count)"
@@ -72,22 +72,22 @@ struct WorkRunGroup: View {
                     } label: {
                         HStack(spacing: 10) {
                             if member.parent != journal.root {
-                                Image(systemName: "arrow.turn.down.right").foregroundStyle(.tertiary)
+                                Image(deskIcon: "arrow.turn.down.right").foregroundStyle(.tertiary)
                             }
-                            Image(systemName: member.phase.icon).foregroundStyle(member.phase.tint)
+                            Image(deskIcon: member.phase.icon).foregroundStyle(member.phase.tint)
                             Text(verbatim: member.title).fontWeight(.medium).lineLimit(1).frame(
                                 maxWidth: 145, alignment: .leading)
                             Text(verbatim: member.note).foregroundStyle(.secondary).lineLimit(1).frame(
                                 maxWidth: .infinity, alignment: .leading)
                             Text(member.phase.title(en)).foregroundStyle(member.phase.tint)
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary).font(.caption)
+                            Image(deskIcon: "chevron.right").foregroundStyle(.tertiary).font(.caption)
                         }.frame(height: 24).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
             }
-        }.font(.callout).padding(13).background(.primary.opacity(0.032), in: .rect(cornerRadius: 15))
+        }.deskFont(.callout).padding(13).background(.primary.opacity(0.032), in: .rect(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(.primary.opacity(0.075)))
-            .sheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+            .deskSheet(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
                 WorkRunPanel(journal: journal, initial: selected ?? journal.root, en: en, driver: driver)
             }
     }
@@ -101,20 +101,20 @@ struct WorkRunPanel: View {
     @State private var selection: String?
     @State private var draft = ""
     @State private var notice = ""
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     var body: some View {
         let currentID = journal.memberID(selection ?? initial)
         let current = journal.members.first { $0.id == currentID } ?? journal.primary
         VStack(spacing: 0) {
             HStack {
-                Label(en ? "Activity" : "执行记录", systemImage: "point.3.connected.trianglepath.dotted").font(
+                Label(en ? "Activity" : "执行记录", deskIcon: "point.3.connected.trianglepath.dotted").deskFont(
                     .title3.weight(.semibold))
                 Spacer()
                 Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(16)
             Divider()
             HStack(spacing: 0) {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(spacing: 5) {
                         ForEach(journal.members) { member in
                             Button {
@@ -123,14 +123,14 @@ struct WorkRunPanel: View {
                                 notice = ""
                             } label: {
                                 HStack(spacing: 8) {
-                                    Image(systemName: member.phase.icon).foregroundStyle(member.phase.tint)
+                                    Image(deskIcon: member.phase.icon).foregroundStyle(member.phase.tint)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(verbatim: member.title).fontWeight(.medium).lineLimit(1)
                                         Text(
                                             member.id == journal.root
                                                 ? (en ? "Lead" : "主智能体") : member.phase.title(en)
                                         )
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .deskFont(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 0)
                                 }.padding(10).background(
@@ -150,8 +150,8 @@ struct WorkRunPanel: View {
     private func detail(_ item: WorkJournal.Member) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(verbatim: item.title).font(.headline).lineLimit(1)
-                Text(verbatim: item.model).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: item.title).deskFont(.headline).lineLimit(1)
+                Text(verbatim: item.model).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let finish = item.finished {
                     Text("\(Int(max(0,finish.timeIntervalSince(item.started))))s").foregroundStyle(.secondary)
@@ -166,11 +166,11 @@ struct WorkRunPanel: View {
                     draft = ""
                     notice = ""
                 } label: {
-                    Label(parent.title, systemImage: "arrow.turn.left.up").font(.callout)
+                    Label(parent.title, deskIcon: "arrow.turn.left.up").deskFont(.callout)
                 }.buttonStyle(.borderless)
             }
             Divider()
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if !item.task.isEmpty {
                         Text(verbatim: item.task).padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -179,7 +179,7 @@ struct WorkRunPanel: View {
                     ForEach(item.entries) { entry in
                         if entry.body != item.result || entry.label != "Message" {
                             HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: entry.phase.icon).foregroundStyle(entry.phase.tint)
+                                Image(deskIcon: entry.phase.icon).foregroundStyle(entry.phase.tint)
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text(
@@ -191,7 +191,7 @@ struct WorkRunPanel: View {
                                                 ][entry.label] ?? entry.label)
                                         ).fontWeight(.medium)
                                         Spacer()
-                                        Text(entry.time, style: .time).font(.caption).foregroundStyle(.tertiary)
+                                        Text(entry.time, style: .time).deskFont(.caption).foregroundStyle(.tertiary)
                                     }
                                     if entry.label == "Message" && !entry.body.isEmpty {
                                         if entry.phase == .running {
@@ -200,7 +200,7 @@ struct WorkRunPanel: View {
                                             WorkReply(source: entry.body, english: en).equatable()
                                         }
                                     } else if !entry.body.isEmpty {
-                                        Text(verbatim: entry.body).font(
+                                        Text(verbatim: entry.body).deskFont(
                                             entry.label == "Shell" ? .system(.caption, design: .monospaced) : .callout
                                         ).foregroundStyle(.secondary)
                                     }
@@ -222,7 +222,7 @@ struct WorkRunPanel: View {
                         if !driver.control(item.id, body: "", stop: true) { notice = en ? "Turn ended" : "当前轮已结束" }
                     }
                 }
-                if !notice.isEmpty { Text(notice).foregroundStyle(.secondary).font(.caption) }
+                if !notice.isEmpty { Text(notice).foregroundStyle(.secondary).deskFont(.caption) }
             }
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

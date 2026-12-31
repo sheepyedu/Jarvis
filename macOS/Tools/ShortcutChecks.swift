@@ -2,17 +2,28 @@ import AppKit
 import SwiftUI
 
 // Synthetic NSEvents are sent only to this process's test window.
+private final class ShortcutPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    // Let SwiftUI focus the test field without taking focus from another app.
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    override func constrainFrameRect(_ frameRect:NSRect,to screen:NSScreen?) -> NSRect { frameRect }
+}
+
 @MainActor private final class Sample:ObservableObject {
     @Published var draft="测试"
-    var open=0,rename=0,submit=0
+    @Published var selected=false
+    var open=0,submit=0
 }
 private struct SampleView:View {
     @ObservedObject var sample:Sample
     @FocusState var focus:Bool
     var body:some View {
         VStack(spacing:0){
-            Button {sample.open+=1} label:{Text("Jarvis").frame(width:300,height:50)}
-                .buttonStyle(RecentChatStyle(rename:{sample.rename+=1},renameLabel:"Rename"))
+            RecentChatButton(selected:sample.selected,open:{sample.open+=1;sample.selected=true}) {
+                Text("Jarvis").frame(width:300,height:50)
+            }
             TextField("Message",text:$sample.draft,axis:.vertical)
                 .lineLimit(1...3).frame(width:296,height:50)
                 .focused($focus).chatReturn {sample.submit+=1}
@@ -24,20 +35,25 @@ private struct SampleView:View {
 @main @MainActor enum ShortcutChecks {
     static func main() async throws {
         let app=NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        let w=NSWindow(contentRect:.init(x:0,y:0,width:300,height:100),styleMask:[.titled],backing:.buffered,defer:false)
+        app.setActivationPolicy(.prohibited)
+        app.finishLaunching()
+        let w=ShortcutPanel(contentRect:.init(x:-7000,y:-3400,width:300,height:100),
+                            styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         let sample=Sample()
         w.contentView=NSHostingView(rootView:SampleView(sample:sample))
         w.isReleasedWhenClosed=false
-        w.title="Jarvis test"
-        w.alphaValue=0.01
+        w.alphaValue=0
+        w.ignoresMouseEvents=true
+        w.isExcludedFromWindowsMenu=true
         w.orderBack(nil)
-        w.makeKey()
+        precondition(!app.isActive && app.keyWindow==nil)
         defer { w.orderOut(nil) }
         func wait(_ seconds:Double=0.09) async throws {try await Task.sleep(for:.seconds(seconds))}
-        func click(_ count:Int) async throws {
-            for type:NSEvent.EventType in [.leftMouseDown,.leftMouseUp] {
-                let ev=NSEvent.mouseEvent(with:type,location:.init(x:120,y:76),modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,eventNumber:count,clickCount:count,pressure:1)!
+        func click(_ count:Int,dragOut:Bool=false) async throws {
+            let events:[NSEvent.EventType] = dragOut ? [.leftMouseDown,.leftMouseDragged,.leftMouseUp] : [.leftMouseDown,.leftMouseUp]
+            for type in events {
+                let point=NSPoint(x:120,y:dragOut && type != .leftMouseDown ? 23 : 76)
+                let ev=NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,eventNumber:count,clickCount:count,pressure:1)!
                 NSApp.sendEvent(ev)
                 try await wait(0.018)
             }
@@ -45,7 +61,7 @@ private struct SampleView:View {
         func press(_ flags:NSEvent.ModifierFlags=[]) async throws {
             for type:NSEvent.EventType in [.keyDown,.keyUp] {
                 let ev=NSEvent.keyEvent(with:type,location:.zero,modifierFlags:flags,timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:w.windowNumber,context:nil,characters:"\r",charactersIgnoringModifiers:"\r",isARepeat:false,keyCode:36)!
-                NSApp.sendEvent(ev)
+                w.sendEvent(ev)
             }
             try await wait()
         }
@@ -59,15 +75,14 @@ private struct SampleView:View {
         try await press(.control)
         let noShortcutConflict=sample.submit==1
         print("Enter",sample.submit,"once",once,"Shift newline",newline,"modified keys",noShortcutConflict)
+        try await click(1,dragOut:true)
+        guard sample.open==0 else{exit(3)}
         try await click(1)
-        try await wait(NSEvent.doubleClickInterval+0.15)
-        let single=sample.open==1 && sample.rename==0
-        try await click(1)
+        let immediate=sample.selected && sample.open==1
         try await click(2)
-        try await wait(NSEvent.doubleClickInterval+0.15)
-        let double=sample.open==1 && sample.rename==1
-        print("single",single,"open",sample.open,"rename",sample.rename)
-        guard single,double,once,newline,noShortcutConflict else{exit(2)}
-        print("PASS native Return, Shift+Return, single click, double click without opening")
+        try await wait()
+        print("immediate",immediate,"open",sample.open)
+        guard immediate,sample.open==1,once,newline,noShortcutConflict else{exit(2)}
+        print("PASS native Return, Shift+Return, immediate selection, no reopen on double click")
     }
 }

@@ -225,7 +225,7 @@ enum WeChatQuery {
 
 struct WeChatSearch: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var query = ""
     @State private var cached = true
@@ -330,9 +330,9 @@ struct WeChatSearch: View {
             HStack(spacing: 12) {
                 ConnectorLogo(id: "wechat", size: 40)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(app.t("搜索微信", "Search WeChat")).font(.system(size: 20, weight: .semibold))
+                    Text(app.t("搜索微信", "Search WeChat")).deskFont(.system(size: 20, weight: .semibold))
                     Text(app.t("上次同步 \(snapshotStamp) · 最多 10 条", "Last sync \(snapshotStamp) · Up to 10 results"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(app.t("选择归档", "Choose archive"), action: chooseArchive)
@@ -340,7 +340,7 @@ struct WeChatSearch: View {
             }
             HStack {
                 if let file = archiveURL {
-                    Label(file.lastPathComponent, systemImage: "doc.text").lineLimit(1).truncationMode(.middle)
+                    Label(file.lastPathComponent, deskIcon: "doc.text").lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Button(app.t("返回快照", "Use snapshot")) {
                         stop()
@@ -361,7 +361,7 @@ struct WeChatSearch: View {
             }.disabled(running != nil)
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
                     TextField(app.t("输入消息关键词", "Enter a message keyword"), text: searchText)
                         .textFieldStyle(.plain).focused($focused).autocorrectionDisabled().privacySensitive()
                         .onSubmit(start).disabled(running != nil)
@@ -370,11 +370,12 @@ struct WeChatSearch: View {
                             searchText.wrappedValue = ""
                             focused = true
                         } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel(app.t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 13).frame(height: 36)
                     .background(.quaternary.opacity(0.54), in: Capsule())
+                    .deskSearchRegion()
                 if running != nil {
                     Button(app.t("取消", "Cancel"), action: stop).buttonStyle(QuietPill())
                 } else {
@@ -390,7 +391,7 @@ struct WeChatSearch: View {
                         "Jarvis 不保存搜索记录或结果，也不会将其发送给 AI。",
                         "Jarvis does not save searches or results or send them to AI.")
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }.buttonStyle(QuietPill(compact: true))
                     .keyboardShortcut(.cancelAction)
@@ -430,14 +431,14 @@ struct WeChatSearch: View {
                 }
             }
         } else if let matches, !matches.isEmpty {
-            ScrollView {
+            DeskScrollView {
                 VStack(spacing: 0) {
                     ForEach(matches.indices, id: \.self) { index in
                         if index > 0 { Divider() }
                         result(matches[index])
                     }
                 }.padding(.trailing, 8).textSelection(.enabled).privacySensitive()
-            }
+            }.deskScrollGutters(24)
         } else if matches != nil {
             placeholder("magnifyingglass", app.t("未找到匹配消息，试试更短的关键词。", "No matches. Try a shorter keyword."))
         } else if !query.isEmpty && term == nil {
@@ -450,7 +451,7 @@ struct WeChatSearch: View {
 
     private func placeholder(_ symbol: String, _ text: String) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 31, weight: .light))
+            Image(deskIcon: symbol).font(.system(size: 31, weight: .light))
             Text(text).multilineTextAlignment(.center)
         }.foregroundStyle(.secondary)
     }
@@ -464,7 +465,7 @@ struct WeChatSearch: View {
         }
         return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
-                Text(verbatim: chat).font(.system(size: 13, weight: .semibold))
+                Text(verbatim: chat).deskFont(.system(size: 13, weight: .semibold))
                 if hit.mine == true || sender != chat {
                     Text("·").foregroundStyle(.tertiary)
                     Text(verbatim: hit.mine == true ? app.t("我", "Me") : sender).foregroundStyle(.secondary)
@@ -474,7 +475,7 @@ struct WeChatSearch: View {
                     Date(timeIntervalSince1970: Double(hit.time)).formatted(
                         Date.FormatStyle().year().month(.abbreviated).day().hour().minute().locale(app.locale))
                 )
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                .deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
             }.lineLimit(1)
             Text(text).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         }.padding(.vertical, 13)

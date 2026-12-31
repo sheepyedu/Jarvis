@@ -149,7 +149,7 @@ struct TopicDomainLabel: View {
     let area: TopicArea
 
     var body: some View {
-        Label(area.label(app.english), systemImage: area.icon)
+        Label(area.label(app.english), deskIcon: area.icon)
             .font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
             .help(area.label(app.english)).accessibilityLabel(area.label(app.english))
     }
@@ -174,13 +174,13 @@ struct TopicClassificationEditor: View {
                     Text(app.t("任务类型", "Area"))
                     Picker(app.t("任务类型", "Area"), selection: $row.taskDomain) {
                         ForEach(TopicArea.allCases, id: \.self) { area in
-                            Label(area.label(app.english), systemImage: area.icon).tag(area.stored)
+                            Label(area.label(app.english), deskIcon: area.icon).tag(area.stored)
                         }
                     }.labelsHidden().pickerStyle(.segmented)
                 }
             }
         }
-        .font(.callout)
+        .deskFont(.callout)
     }
 }
 
@@ -214,29 +214,29 @@ struct TopicRefinementBar: View {
                 }
             }.fixedSize()
             HStack(spacing: 9) {
-                Menu { rankOptions } label: {
-                    Label(selection.rank?.label(app.english) ?? importance, systemImage: "flag")
+                DeskMenu(indicator: true) { rankOptions } label: {
+                    Label(selection.rank?.label(app.english) ?? importance, deskIcon: "flag")
                 }
                 if type == .tasks {
-                    Menu { areaOptions } label: {
-                        Label(selection.area?.label(app.english) ?? area, systemImage: "square.grid.2x2")
+                    DeskMenu(indicator: true) { areaOptions } label: {
+                        Label(selection.area?.label(app.english) ?? area, deskIcon: "square.grid.2x2")
                     }
                     projectMenu
                 }
                 if selection.active { clear }
             }.fixedSize()
-            Menu {
-                Menu(importance) { rankOptions }
+            DeskMenu(indicator: true) {
+                DeskMenu(importance) { rankOptions }
                 if type == .tasks {
-                    Menu(area) { areaOptions }
-                    Menu(project) { projectOptions }
+                    DeskMenu(area) { areaOptions }
+                    DeskMenu(project) { projectOptions }
                 }
                 if selection.active {
-                    Divider()
-                    Button(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
+                    DeskMenuSeparator()
+                    DeskMenuAction(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
                 }
             } label: {
-                Label(app.t("筛选", "Filters") + "  \(count)", systemImage: "line.3.horizontal.decrease.circle")
+                Label(app.t("筛选", "Filters") + "  \(count)", deskIcon: "line.3.horizontal.decrease.circle")
             }.fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
@@ -245,12 +245,12 @@ struct TopicRefinementBar: View {
         }
     }
     private var clear: some View {
-        Button { selection = TopicRefinement() } label: { Image(systemName: "xmark.circle") }
+        Button { selection = TopicRefinement() } label: { Image(deskIcon: "xmark.circle") }
             .buttonStyle(.plain).help(app.t("清除筛选", "Clear filters"))
     }
     private var ranks: some View {
         HStack(spacing: 1) {
-            Text(importance).font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
+            Text(importance).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
             option(all, nil, selected: selection.rank == nil, tint: type.illustrationTint) { selection.rank = nil }
             ForEach(TopicRank.allCases, id: \.self) { rank in
                 option(rank.label(app.english), rank.icon, selected: selection.rank == rank, tint: rank.color) {
@@ -261,7 +261,7 @@ struct TopicRefinementBar: View {
     }
     private var areas: some View {
         HStack(spacing: 1) {
-            Text(area).font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
+            Text(area).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
             option(all, nil, selected: selection.area == nil, tint: type.illustrationTint) { selection.area = nil }
             ForEach(TopicArea.allCases, id: \.self) { item in
                 option(item.label(app.english), item.icon, selected: selection.area == item,
@@ -272,34 +272,36 @@ struct TopicRefinementBar: View {
         }
     }
     private var projectMenu: some View {
-        Menu { projectOptions } label: {
-            Label(projectName, systemImage: "folder").lineLimit(1).truncationMode(.tail)
+        DeskMenu(indicator: true) { projectOptions } label: {
+            Label(projectName, deskIcon: "folder").lineLimit(1).truncationMode(.tail)
         }.frame(maxWidth: 195).accessibilityIdentifier("tasks.byProject").help(projectName)
     }
-    private var rankOptions: some View {
-        Picker(importance, selection: $selection.rank) {
-            Text(all).tag(nil as TopicRank?)
-            ForEach(TopicRank.allCases, id: \.self) { value in
-                Label(value.label(app.english), systemImage: value.icon).tag(Optional(value))
+    @ViewBuilder private var rankOptions: some View {
+        DeskMenuChoice(all, selected: selection.rank == nil) { selection.rank = nil }
+        ForEach(TopicRank.allCases, id: \.self) { value in
+            DeskMenuChoice(value.label(app.english), icon: value.icon, selected: selection.rank == value) {
+                selection.rank = value
             }
-        }.pickerStyle(.inline)
+        }
     }
-    private var areaOptions: some View {
-        Picker(area, selection: $selection.area) {
-            Text(all).tag(nil as TopicArea?)
-            ForEach(TopicArea.allCases, id: \.self) { value in
-                Label(value.label(app.english), systemImage: value.icon).tag(Optional(value))
+    @ViewBuilder private var areaOptions: some View {
+        DeskMenuChoice(all, selected: selection.area == nil) { selection.area = nil }
+        ForEach(TopicArea.allCases, id: \.self) { value in
+            DeskMenuChoice(value.label(app.english), icon: value.icon, selected: selection.area == value) {
+                selection.area = value
             }
-        }.pickerStyle(.inline)
+        }
     }
-    private var projectOptions: some View {
-        Picker(project, selection: $selection.project) {
-            Text(app.t("全部项目与独立任务", "All projects and standalone tasks")).tag(TaskMembership.unchanged)
-            Text(app.t("独立任务", "Standalone")).tag(TaskMembership.independent)
-            ForEach(projects) { parent in
-                Text(verbatim: parent.title).tag(TaskMembership.project(parent.id))
+    @ViewBuilder private var projectOptions: some View {
+        DeskMenuChoice(app.t("全部项目与独立任务", "All projects and standalone tasks"),
+                       selected: selection.project == .unchanged) { selection.project = .unchanged }
+        DeskMenuChoice(app.t("独立任务", "Standalone"),
+                       selected: selection.project == .independent) { selection.project = .independent }
+        ForEach(projects) { parent in
+            DeskMenuChoice(parent.title, selected: selection.project == .project(parent.id)) {
+                selection.project = .project(parent.id)
             }
-        }.pickerStyle(.inline)
+        }
     }
 
     private func option(
@@ -308,8 +310,8 @@ struct TopicRefinementBar: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let icon { Image(systemName: icon).font(.caption.weight(.semibold)).foregroundStyle(tint) }
-                Text(title).lineLimit(1).font(.callout.weight(selected ? .semibold : .regular))
+                if let icon { Image(deskIcon: icon).font(.caption.weight(.semibold)).foregroundStyle(tint) }
+                Text(title).lineLimit(1).deskFont(.callout.weight(selected ? .semibold : .regular))
             }
             .padding(.horizontal, 10).frame(height: 27)
             .foregroundStyle(selected ? Color.primary : Color.secondary)

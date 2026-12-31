@@ -1190,7 +1190,7 @@ import SwiftUI
 
 struct NativeTargetPicker: View {
     @EnvironmentObject var app: JarvisStore
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @ObservedObject var targets = NativeDestinations.shared
     @State private var routes = [DesktopRoute]()
     @State private var checked = false
@@ -1199,7 +1199,7 @@ struct NativeTargetPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                Text(app.t("桌面会话直投", "Desktop conversations")).font(.title3.bold())
+                Text(app.t("桌面会话直投", "Desktop conversations")).deskFont(.title3.bold())
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }
             }
@@ -1213,10 +1213,10 @@ struct NativeTargetPicker: View {
                 Text(app.t(
                     "投递时将切换到 Antigravity，临时使用本机剪贴板粘贴任务。剪贴板管理工具可能记录内容。已有草稿时不会发送。",
                     "Delivery activates Antigravity and temporarily uses the local clipboard. Clipboard managers may retain the task. Existing drafts block delivery."
-                )).font(.callout).foregroundStyle(.secondary)
+                )).deskFont(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Picker("", selection: $agent) {
+                DeskPicker("", selection: $agent) {
                     ForEach(WorkAgent.allCases.filter { $0 != .dsh }) { p in Text(p.title).tag(p) }
                 }.labelsHidden().onChange(of: agent) { _, _ in
                     routes = []

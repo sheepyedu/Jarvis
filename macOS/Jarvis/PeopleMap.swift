@@ -18,8 +18,8 @@ struct ActivityTag: View {
         }
     }
     var body: some View {
-        Label(activity.label(app.english), systemImage: icon)
-            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
+        Label(activity.label(app.english), deskIcon: icon)
+            .deskFont(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
             .lineLimit(1).minimumScaleFactor(0.83).fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(.primary.opacity(0.055), in: Capsule())
@@ -242,7 +242,6 @@ struct PeopleMap: View {
     var managedVisibility = false
     @State private var layouts = ContactLayoutCache()
     @State private var feedback = PeopleFeedback()
-    @State private var flow = PeopleFlowInput()
     @State private var step = PeopleZoom.defaultStep
     private var zoom: CGFloat { PeopleZoom.scale(step) }
     private var visible: [MemoryRecord] { Array(rows.prefix(PeopleZoom.levels[step])) }
@@ -262,15 +261,15 @@ struct PeopleMap: View {
                 size: geometry.size, scores: activities.map(\.score),
                 zoom: clampedZoom(zoom * transient))
             ZStack {
-                PeopleFlow(dark: dark, input: flow, managedVisibility: managedVisibility).allowsHitTesting(false)
-                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                Color.primary.opacity(dark ? 0.035 : 0.02).allowsHitTesting(false)
+                DeskScrollView([.horizontal, .vertical], showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
                         Color.clear.contentShape(Rectangle()).onTapGesture { select(nil) }
                         if rows.count > 10 {
                             ForEach([0.43, 0.69, 0.96], id: \.self) { ratio in
                                 let size = min(layout.size.width, layout.size.height) * ratio
                                 Circle().strokeBorder(
-                                    PeopleInk.iris.opacity(dark ? 0.19 : 0.13),
+                                    Color.primary.opacity(dark ? 0.12 : 0.08),
                                     style: StrokeStyle(lineWidth: 1, dash: [3, 6])
                                 )
                                 .frame(width: size, height: size).position(layout.center).allowsHitTesting(false)
@@ -303,11 +302,10 @@ struct PeopleMap: View {
         }
         .onChange(of: visible.map(\.id)) { _, ids in
             feedback.pointer = nil
-            flow.reset()
             if let selected, !ids.contains(selected) { select(nil) }
         }
         .onAppear { step = PeopleZoom.defaultStep }
-        .sheet(item: $editingPerson) { PersonNameEditor(row: $0) }
+        .deskSheet(item: $editingPerson) { PersonNameEditor(row: $0) }
         .background {
             if let row = removingPerson {
                 Color.clear.allowsHitTesting(false)
@@ -315,24 +313,21 @@ struct PeopleMap: View {
                         get: { removingPerson != nil }, set: { if !$0 { removingPerson = nil } })))
             }
         }
-        .onChange(of: reduce) { _, reduced in if reduced { flow.reset() } }
     }
 
     private func track(_ phase: HoverPhase, layout: ContactLayout) {
         guard case .active(let p) = phase else {
             if feedback.pointer != nil { feedback.pointer = nil }
-            flow.endStroke()
             return
         }
-        if !reduce { flow.record(p, size: layout.size, at: Date.timeIntervalSinceReferenceDate) }
         let hit = layout.target(at: p, previous: feedback.pointer)
         if hit != feedback.pointer { feedback.pointer = hit }
     }
 
-    private func person(_ row: MemoryRecord, index: Int, activity: PeopleActivity, diameter d: CGFloat) -> some View {
+    @ViewBuilder private func person(_ row: MemoryRecord, index: Int, activity: PeopleActivity, diameter d: CGFloat) -> some View {
         let chosen = selected == row.id
         let details = activity.label(app.english)
-        return Button {
+        let button = Button {
             select(chosen ? nil : row.id)
         } label: {
             PeopleBadge(
@@ -341,33 +336,35 @@ struct PeopleMap: View {
         .accessibilityLabel(row.personName)
         .accessibilityValue(details)
         .accessibilityAddTraits(chosen ? .isSelected : [])
-        .contextMenu {
-            if !preview {
-                Button { editingPerson = row } label: {
-                    Label(app.t("重命名与分组", "Rename and group"), systemImage: "pencil")
+        .help(row.title + "  ·  " + details + "\n" + activity.basis(app.english))
+        .buttonStyle(.plain)
+        if preview {
+            button
+        } else {
+            button.deskContextMenu {
+                DeskMenuAction(app.t("重命名与分组", "Rename and group"), deskIcon: "pencil") {
+                    editingPerson = row
                 }
-                Button(role: .destructive) { removingPerson = row } label: {
-                    Label(app.t("删除人物", "Delete person"), systemImage: "trash")
+                DeskMenuAction(app.t("删除人物", "Delete person"), deskIcon: "trash", role: .destructive) {
+                    removingPerson = row
                 }
             }
         }
-        .help(row.title + "  ·  " + details + "\n" + activity.basis(app.english))
-        .buttonStyle(.plain)
     }
 
     private var legend: some View {
         Button {
             help = true
         } label: {
-            Image(systemName: "info.circle").font(.system(size: 15, weight: .medium))
+            Image(deskIcon: "info.circle").font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.secondary).frame(width: 27, height: 27)
                 .background(.thinMaterial, in: Circle())
         }.buttonStyle(.plain)
             .help(app.t("联系频率", "Contact frequency"))
             .accessibilityLabel(app.t("联系频率", "Contact frequency"))
-            .popover(isPresented: $help) {
+            .deskPopover(isPresented: $help) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(app.t("联系频率", "Contact frequency")).font(.headline)
+                    Text(app.t("联系频率", "Contact frequency")).deskFont(.headline)
                     Text(
                         app.t(
                             "默认显示近 30 天联系最密切的 50 人。点减号可看到更多人，最多 100 人。点加号可聚焦最近的 20 人。点中间的数字恢复默认。",
@@ -383,7 +380,7 @@ struct PeopleMap: View {
                     Text(
                         app.t(
                             "手动位置会覆盖统计结果。示例人物使用虚构数据。", "Manual positions override counts. Sample data is fictional.")
-                    ).font(.caption)
+                    ).deskFont(.caption)
                 }.fixedSize(horizontal: false, vertical: true).frame(width: 290).padding(18)
             }
     }
@@ -392,23 +389,23 @@ struct PeopleMap: View {
         let count = min(rows.count, limit)
         return HStack(spacing: 3) {
             Button { setStep(step - 1) } label: {
-                Image(systemName: "minus").frame(width: 26, height: 26)
+                Image(deskIcon: "minus").frame(width: 26, height: 26)
             }
             .disabled(step == 0).help(app.t("缩小，显示更多人", "Zoom out to see more people"))
             .accessibilityIdentifier("people.zoom.out")
             Button { setStep(PeopleZoom.defaultStep) } label: {
-                Label(app.t("\(count) 人", "\(count)"), systemImage: "person.2")
+                Label(app.t("\(count) 人", "\(count)"), deskIcon: "person.2")
                     .monospacedDigit().padding(.horizontal, 4).frame(height: 26)
             }
             .help(app.t("显示前 \(limit) 人，点此恢复默认 50 人", "Top \(limit) contacts. Click to reset to 50."))
             .accessibilityIdentifier("people.zoom.reset")
             Button { setStep(step + 1) } label: {
-                Image(systemName: "plus").frame(width: 26, height: 26)
+                Image(deskIcon: "plus").frame(width: 26, height: 26)
             }
             .disabled(step == PeopleZoom.levels.count - 1).help(app.t("放大，聚焦常联系人", "Zoom in on frequent contacts"))
             .accessibilityIdentifier("people.zoom.in")
         }
-        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+        .deskFont(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
         .buttonStyle(.plain).padding(3).background(.thinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(.primary.opacity(0.06)))
     }
@@ -480,13 +477,9 @@ private struct PeopleSpokes: View {
                 let selected = active == id
                 let color = Color.primary.opacity(
                     focused == index ? 0.52 : (ids.count > 10 ? (dark ? 0.18 : 0.13) : (dark ? 0.23 : 0.20)))
-                let endpoint = UnitPoint(
-                    x: target.x / max(1, layout.size.width), y: target.y / max(1, layout.size.height))
                 ContactSpoke(center: layout.center, person: target, diameter: layout.diameter)
                     .stroke(
-                        LinearGradient(
-                            colors: selected ? [PeopleInk.sky, PeopleInk.iris] : [color, color],
-                            startPoint: .center, endPoint: endpoint),
+                        selected ? Color.primary.opacity(0.74) : color,
                         style: StrokeStyle(
                             lineWidth: selected ? 1.45 : 1, lineCap: .round, dash: selected ? [] : [2, 5]))
             }
@@ -520,22 +513,15 @@ private struct PeopleFace: View, Equatable {
     var body: some View {
         let top = dark ? Color(red: 0.26, green: 0.27, blue: 0.31) : Color.white
         let bottom = dark ? Color(red: 0.16, green: 0.16, blue: 0.19) : Color(red: 0.92, green: 0.93, blue: 0.97)
-        let rim: [Color] = [
-            .white.opacity(0.88), PeopleInk.sky.opacity(0.36), PeopleInk.graphite.opacity(0.25),
-            PeopleInk.iris.opacity(0.60), .white.opacity(0.7),
-        ]
         return Circle()
             .fill(LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
             .opacity(dark ? 0.91 : 0.94)
             .frame(width: d, height: d)
             .shadow(color: .black.opacity(dark ? 0.22 : 0.08), radius: 8, y: 4)
-            .shadow(color: PeopleInk.iris.opacity(chosen ? 0.30 : raised ? 0.20 : 0.04), radius: chosen ? 16 : 9)
             .overlay { PersonNameLabel(row: row, diameter: d) }
             .overlay {
                 Circle().strokeBorder(
-                    AngularGradient(
-                        colors: chosen || raised ? [PeopleInk.sky, PeopleInk.iris, PeopleInk.sky] : rim,
-                        center: .center, angle: .degrees(-120)),
+                    Color.primary.opacity(chosen ? 0.74 : raised ? 0.42 : 0.12),
                     lineWidth: chosen ? 1.85 : raised ? 1.45 : 1.05
                 )
                 .allowsHitTesting(false)
@@ -554,17 +540,12 @@ private struct PeopleCenter: View {
         ZStack {
             Circle().strokeBorder(.primary.opacity(0.08), lineWidth: 1).frame(width: 87, height: 87)
             Circle().fill(.primary.opacity(0.045))
-                .overlay(
-                    Circle().strokeBorder(
-                        AngularGradient(
-                            colors: [PeopleInk.sky, .clear, PeopleInk.iris, .clear, PeopleInk.sky], center: .center),
-                        lineWidth: 1)
-                )
+                .overlay(Circle().strokeBorder(.primary.opacity(0.16), lineWidth: 1))
                 .frame(width: 73, height: 73)
             if profile.avatar != nil {
                 IdentityAvatar(size: 58)
                     .overlay(alignment: .bottom) {
-                        Text(name).font(.caption.weight(.semibold))
+                        Text(name).deskFont(.caption.weight(.semibold))
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.regularMaterial, in: Capsule()).offset(y: 16)
                     }
@@ -575,7 +556,7 @@ private struct PeopleCenter: View {
                         startPoint: .topLeading, endPoint: .bottomTrailing)
                 ).frame(width: 58, height: 58)
                     .shadow(color: .black.opacity(0.14), radius: 9, y: 5)
-                Text(name).font(.system(size: 18, weight: .semibold, design: .rounded))
+                Text(name).deskFont(.system(size: 18, weight: .semibold, design: .rounded))
                     .foregroundStyle(dark ? Color.black.opacity(0.8) : Color.white)
             }
         }.allowsHitTesting(false)

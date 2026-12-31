@@ -261,7 +261,7 @@ import Foundation
             return app.t("请先保存或发送正在编辑的内容。", "Save or send your unfinished edits first.")
         }
         if app.showSettings || app.showLogin || app.showSearch || app.editSidebar || NSApp.modalWindow != nil
-            || NSApp.windows.contains(where: { $0.attachedSheet != nil || ($0.isVisible && $0.isSheet) })
+            || NSApp.windows.contains(where: { $0.attachedSheet != nil || ($0.isVisible && ($0.isSheet || $0 is DeskPanelWindow)) })
         {
             return app.t("请关闭设置和对话框，空闲后会自动安装。", "Close settings and dialogs. Installation will resume automatically.")
         }

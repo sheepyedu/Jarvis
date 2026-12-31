@@ -232,7 +232,7 @@ struct MemoryChat: View {
 private struct MemoryChatPanel: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var session: MemoryChatSession
     let enlarged: Bool
@@ -273,22 +273,22 @@ private struct MemoryChatPanel: View {
         )
         .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.69), in: shape)
         .overlay(shape.stroke(app.accent.opacity(0.12)))
-        .sheet(isPresented: $large) {
+        .deskSheet(isPresented: $large) {
             MemoryChatPanel(session: session, enlarged: true).frame(
                 minWidth: 620, idealWidth: 810, minHeight: 420, idealHeight: 565).sheetTint(app.accent)
         }
-        .alert(t("清空本模式的记忆对话？", "Clear this memory chat?"), isPresented: $clear) {
-            Button(t("取消", "Cancel"), role: .cancel) {}
-            Button(t("清空对话", "Clear chat"), role: .destructive) { session.clear(access) }
+        .deskAlert(t("清空本模式的记忆对话？", "Clear this memory chat?"), isPresented: $clear) {
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("清空对话", "Clear chat"), role: .destructive) { session.clear(access) }
         } message: {
             Text(
                 t(
                     "仅清除本模式的问答记录，已保存的记忆保持不变。",
                     "Only this mode’s chat history is cleared. Your saved memories stay intact."))
         }
-        .alert(t("本次允许直接编辑记忆？", "Allow direct edits for this request?"), isPresented: $confirmingEdit) {
-            Button(t("取消", "Cancel"), role: .cancel) { pendingEdit = "" }
-            Button(t("仅本次允许并发送", "Allow once and send"), role: .destructive) {
+        .deskAlert(t("本次允许直接编辑记忆？", "Allow direct edits for this request?"), isPresented: $confirmingEdit) {
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) { pendingEdit = "" }
+            DeskAlertButton(t("仅本次允许并发送", "Allow once and send"), role: .destructive) {
                 session.send(app: app, memory: memory, confirmedEdit: pendingEdit)
                 pendingEdit = ""
             }
@@ -307,11 +307,11 @@ private struct MemoryChatPanel: View {
     }
     private var header: some View {
         HStack(spacing: 9) {
-            Image(systemName: "sparkles").symbolRenderingMode(.hierarchical).font(
+            Image(deskIcon: "sparkles").symbolRenderingMode(.hierarchical).font(
                 .system(size: 16, weight: .semibold)
             )
             .foregroundStyle(app.accent)
-            Text(t("与 Jarvis 对话", "Ask Jarvis")).font(.system(size: 14, weight: .semibold)).foregroundStyle(
+            Text(t("与 Jarvis 对话", "Ask Jarvis")).deskFont(.system(size: 14, weight: .semibold)).foregroundStyle(
                 Color.primary)
             if access != .selected {
                 Text(
@@ -319,7 +319,7 @@ private struct MemoryChatPanel: View {
                         ? t("含私密记忆 · 默认保护手动记录", "Includes private · Manual entries protected by default")
                         : t("仅检索 · 非私密", "Search · Non-private")
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             if !enlarged, !rows.isEmpty || session.busy {
@@ -328,65 +328,67 @@ private struct MemoryChatPanel: View {
                 } label: {
                     Label(
                         session.expanded ? t("收起", "Collapse") : t("对话记录", "History"),
-                        systemImage: session.expanded ? "chevron.up" : "clock.arrow.circlepath")
+                        deskIcon: session.expanded ? "chevron.up" : "clock.arrow.circlepath")
                 }
-                .buttonStyle(.plain).font(.callout)
+                .deskButtonCursors(.plain).deskFont(.callout)
             }
-            if app.homeAccess == .full || !rows.isEmpty {
-                Menu {
-                    if app.homeAccess == .full {
-                        Button {
-                            session.setReadOnly(false)
-                        } label: {
-                            Label(
-                                t("搜索与整理", "Search & organize"),
-                                systemImage: access == .full ? "checkmark" : "sparkles")
-                        }.disabled(session.busy)
-                        Button {
-                            session.setReadOnly(true)
-                        } label: {
-                            Label(
-                                t("只读检索", "Read only"),
-                                systemImage: access == .memory ? "checkmark" : "magnifyingglass")
-                        }.disabled(session.busy)
-                        if access == .full {
-                            Button {
-                                pendingEdit = instruction
-                                confirmingEdit = true
-                            } label: {
-                                Label(t("本次直接编辑记忆…", "Direct edits for this request…"), systemImage: "lock.open")
-                            }
-                            .disabled(
-                                session.busy || session.blocked || instruction.isEmpty
-                                    || MemoryChatSession.isSuggestion(instruction))
-                        }
-                    }
-                    if !rows.isEmpty {
-                        Divider()
-                        Button(t("清空对话", "Clear chat"), role: .destructive) { clear = true }.disabled(
-                            session.busy || session.blocked)
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+            let hasOptions = app.homeAccess == .full || !rows.isEmpty
+            if !enlarged && access != .selected {
+                if hasOptions {
+                    DeskBarGroup { optionsMenu; expandButton }
+                } else {
+                    expandButton
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(t("对话选项", "Chat options"))
+            } else if hasOptions {
+                optionsMenu
             }
             if enlarged {
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
-            } else if access != .selected {
-                Button {
-                    large = true
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                }
-                .buttonStyle(.plain).help(t("放大对话", "Expand chat"))
             }
         }.foregroundStyle(.secondary)
     }
+    private var expandButton: some View {
+        DeskBarButton("arrow.up.left.and.arrow.down.right", t("放大对话", "Expand chat")) {
+            large = true
+        }
+    }
+
+    private var optionsMenu: some View {
+        DeskMenu(bar: true) {
+            if app.homeAccess == .full {
+                DeskMenuChoice(t("搜索与整理", "Search & organize"), icon: "sparkles", selected: access == .full) {
+                    session.setReadOnly(false)
+                }.disabled(session.busy)
+                DeskMenuChoice(t("只读检索", "Read only"), icon: "magnifyingglass", selected: access == .memory) {
+                    session.setReadOnly(true)
+                }.disabled(session.busy)
+                if access == .full {
+                    DeskMenuAction {
+                        pendingEdit = instruction
+                        confirmingEdit = true
+                    } label: {
+                        Label(t("本次直接编辑记忆…", "Direct edits for this request…"), deskIcon: "lock.open")
+                    }
+                    .disabled(
+                        session.busy || session.blocked || instruction.isEmpty
+                            || MemoryChatSession.isSuggestion(instruction))
+                }
+            }
+            if !rows.isEmpty {
+                if app.homeAccess == .full { DeskMenuSeparator() }
+                DeskMenuAction(t("清空对话", "Clear chat"), role: .destructive) { clear = true }.disabled(
+                    session.busy || session.blocked)
+            }
+        } label: {
+            Image(deskIcon: "ellipsis")
+        }
+        .deskTooltip(t("对话选项", "Chat options"))
+    }
+
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField(t("搜索记忆，或告诉 Jarvis 如何整理…", "Search or organize your memories…"), text: draft, axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 14)).lineLimit(1...5)
+                .textFieldStyle(.plain).modifier(ChatTypography(input: true)).lineLimit(1...5)
                 .focused($focus).disabled(session.busy || session.blocked)
                 .padding(.vertical, 7)
                 .chatReturn(enabled:!session.busy && !session.blocked && !instruction.isEmpty) {submit()}
@@ -394,28 +396,28 @@ private struct MemoryChatPanel: View {
                 Button {
                     session.cancel()
                 } label: {
-                    Image(systemName: "stop.fill").frame(width: 30, height: 30)
-                }.buttonStyle(.plain).background(.quaternary, in: Circle()).help(t("停止", "Stop"))
+                    Image(deskIcon: "stop.fill").frame(width: 30, height: 30)
+                }.buttonStyle(DeskActionStyle()).background(.quaternary, in: Circle()).deskTooltip(t("停止", "Stop"))
             } else {
                 if !draft.wrappedValue.isEmpty {
                     Button {
                         draft.wrappedValue = ""
                         focus = true
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary).frame(height: 30)
+                        Image(deskIcon: "xmark.circle.fill").foregroundStyle(.tertiary).frame(height: 30)
                     }
-                    .buttonStyle(.plain).help(t("清空输入", "Clear input"))
+                    .buttonStyle(DeskActionStyle()).deskTooltip(t("清空输入", "Clear input"))
                 }
                 Button {
                     remembered = .remember(instruction)
                 } label: {
-                    Label(t("记住", "Remember"), systemImage: "pin")
+                    Label(t("记住", "Remember"), deskIcon: "pin")
                 }
                 .buttonStyle(QuietPill(compact: true))
                 .disabled(instruction.isEmpty || MemoryChatSession.isSuggestion(instruction))
                 .help(t("将输入内容保存为置顶记忆，确认后生效", "Review and pin this text as a memory"))
                 .accessibilityIdentifier("memory.remember")
-                .sheet(item: $remembered) { item in
+                .deskSheet(item: $remembered) { item in
                     MemoryEditor(initial: item) { _ in
                         app.flash(t("记忆已保存", "Memory saved"))
                     }
@@ -423,17 +425,18 @@ private struct MemoryChatPanel: View {
                 Button {
                     submit()
                 } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
+                    Image(deskIcon: "arrow.up").font(.system(size: 15, weight: .bold))
                         .frame(width: 30, height: 30).foregroundStyle(.white).background(
                             app.accent.gradient, in: Circle())
-                }.buttonStyle(.plain).disabled(
+                }.buttonStyle(DeskActionStyle()).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
-                .help(t("发送给 Jarvis", "Ask Jarvis"))
+                .deskTooltip(t("发送给 Jarvis", "Ask Jarvis"), keys: ["↩"])
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
         .background(.background.opacity(0.85), in: .rect(cornerRadius: 14))
+        .deskSearchRegion()
     }
     private func submit() {
         session.send(app: app, memory: memory)
@@ -445,7 +448,7 @@ private struct MemoryChatPanel: View {
                     "首页设置为「仅所选」，记忆检索已关闭。可在首页输入框下方调整权限。",
                     "Memory access is off. Change Selected only under the Home composer to use memory search.")
             )
-            .foregroundStyle(.secondary).font(.callout)
+            .foregroundStyle(.secondary).deskFont(.callout)
         } else if let issue = session.issue {
             HStack {
                 switch issue {
@@ -465,18 +468,18 @@ private struct MemoryChatPanel: View {
                     Text(t("本次回复尚未保存在本机。", "This reply has not been saved locally."))
                     Button(t("重新保存", "Retry save")) { session.retrySave() }
                 }
-            }.font(.callout).foregroundStyle(.secondary)
+            }.deskFont(.callout).foregroundStyle(.secondary)
         }
     }
     private var transcript: some View {
         ScrollViewReader { proxy in
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(rows) { row in
                         if row.user {
                             HStack {
                                 Spacer(minLength: 40)
-                                Text(verbatim: row.text).textSelection(.enabled).padding(.horizontal, 12).padding(
+                                TranscriptPlainText(text: row.text).padding(.horizontal, 12).padding(
                                     .vertical, 8
                                 )
                                 .background(app.accent.opacity(0.11), in: .rect(cornerRadius: 14))
@@ -507,9 +510,10 @@ private struct MemoryChatPanel: View {
                         }
                     }
                     Color.clear.frame(height: 1).id("memory-tail")
-                }.padding(.trailing, 8).padding(.vertical, 4)
+                }.modifier(ChatTypography()).padding(.trailing, 8).padding(.vertical, 4)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .deskScrollGutters(enlarged ? 22 : 15)
             .modifier(
                 WorkScrollFollow(
                     proxy: proxy, target: "memory-tail",

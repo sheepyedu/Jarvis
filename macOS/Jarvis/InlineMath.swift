@@ -115,6 +115,7 @@ struct FormulaParagraph: View {
     let value:AttributedString
     let size:Int
     var inlineFiles=0
+    @Environment(\.chatFontSize) private var chatSize
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     @State private var width=0
@@ -125,12 +126,15 @@ struct FormulaParagraph: View {
             if let bodyHTML {
                 let html="""
                 <style>html,body{background:transparent;margin:0;padding:0;overflow:hidden}
-                body{font:\(size)px/1.6 system-ui;white-space:pre-wrap;color:\(scheme == .dark ? "#eeeeee":"#202124");width:\(width)px;overflow-x:auto}
+                body{font:\(size)px/\(chatSize == nil ? 1.6 : ChatTypography.leading) system-ui;white-space:pre-wrap;color:\(scheme == .dark ? "#eeeeee":"#202124");width:\(width)px;overflow-x:auto}
                 a{color:#388cff}math{font-size:1.1em}.equation{overflow-x:auto;padding:6px 0}</style>
                 """ + bodyHTML
                 WorkPreview(html:html,measured:{ height=max(20,$0) },open:{openURL($0)},inlineFiles:inlineFiles)
                     .frame(height:height)
-            } else { Text(value).textSelection(.enabled) }
+            } else {
+                TranscriptProse(value: value.sizingInlineCode(chatSize), size: chatSize)
+                    .font(.system(size: CGFloat(size)))
+            }
         }
         .frame(maxWidth:.infinity,alignment:.leading)
         .onGeometryChange(for:Int.self){Int($0.size.width.rounded(.down))} action:{width=max(1,$0)}

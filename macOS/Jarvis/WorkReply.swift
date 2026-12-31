@@ -6,11 +6,12 @@ struct WorkConsoleReply: View {
     let source: String
     let english: Bool
     @State private var original = false
+    @Environment(\.chatFontSize) private var chatSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 10) {
-                Label(english ? "Reply" : "答复", systemImage: "text.bubble").font(.callout.weight(.medium))
+                Label(english ? "Reply" : "答复", deskIcon: "text.bubble").deskFont(.callout.weight(.medium))
                 Spacer()
                 Picker(english ? "Reply format" : "显示方式", selection: $original) {
                     Text(english ? "Rendered" : "渲染").tag(false)
@@ -19,8 +20,9 @@ struct WorkConsoleReply: View {
                 WorkCopy(text: source, title: english ? "Copy response" : "复制答复")
             }
             if original {
-                Text(verbatim: source).font(.system(size: 13, design: .monospaced))
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                TranscriptProse(value: AttributedString(source), size: chatSize, fallback: 0)
+                    .font(.system(size: chatSize ?? 13, design: .monospaced))
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 WorkReply(source: source, english: english).equatable().id(source)
             }
@@ -30,12 +32,35 @@ struct WorkConsoleReply: View {
     }
 }
 
+struct TranscriptFormattingKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
+}
+
+extension EnvironmentValues {
+    @Entry var centersTranscriptLoading = false
+}
+
+private struct ReplyFormattingIndicator: View {
+    let english: Bool
+    @Environment(\.centersTranscriptLoading) private var centered
+
+    var body: some View {
+        if centered {
+            Color.clear.frame(height: 24).accessibilityHidden(true)
+        } else {
+            ProgressView(english ? "Formatting reply…" : "正在排版…").controlSize(.small)
+        }
+    }
+}
+
 /// Remains equatable so a streaming indicator or composer edit does not parse the
 /// same answer again. No shared cache of potentially sensitive responses.
 struct WorkReply: View, Equatable {
     let source: String
     let english: Bool
     var numberedSections = false
+    @Environment(\.chatFontSize) private var chatSize
     @State private var destination: URL?
     @State private var largeDocument: WorkMarkdown?
     @State private var preparedSource:String?
@@ -50,7 +75,8 @@ struct WorkReply: View, Equatable {
             if !backgroundParse {render(WorkMarkdown(source))}
             else if let largeDocument,preparedSource==source {render(largeDocument)}
             else {
-                ProgressView(english ? "Formatting reply…" : "正在排版…").controlSize(.small)
+                ReplyFormattingIndicator(english: english)
+                    .preference(key: TranscriptFormattingKey.self, value: true)
                     .task(id:source) {
                         let snapshot=source
                         let document=await Task.detached(priority:.userInitiated){WorkMarkdown(snapshot)}.value
@@ -66,10 +92,13 @@ struct WorkReply: View, Equatable {
         return Group {
             if numberedSections {
                 BriefingArticle(document: document, english: english)
+            } else if let chatSize {
+                RichReply(blocks: document.blocks, english: english, points: chatSize, preview: preview)
             } else {
-                TranscriptStack(count:document.blocks.count,spacing:9) {
+                TranscriptStack(count: document.blocks.count, spacing: 9) {
                     ForEach(document.blocks) { block in
-                        WorkParagraph(block: block, english: english, preview: preview == block.id)
+                        WorkParagraph(block: block, english: english, preview: block.id == preview)
+                            .equatable()
                     }
                 }
             }
@@ -84,18 +113,18 @@ struct WorkReply: View, Equatable {
                 return .handled
             }
         )
-        .alert(
+        .deskAlert(
             english ? "Open an external link?" : "在浏览器打开链接？",
             isPresented: Binding(
                 get: { destination != nil }, set: { if !$0 { destination = nil } }), presenting: destination
         ) { url in
-            Button(english ? "Cancel" : "取消", role: .cancel) {}
-            Button(english ? "Copy link" : "复制链接") {
+            DeskAlertButton(english ? "Cancel" : "取消", role: .cancel) {}
+            DeskAlertButton(english ? "Copy link" : "复制链接") {
                 guard WorkMarkdown.permitted(url) else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString,forType:.string)
             }
-            Button(english ? "Open" : "打开") {
+            DeskAlertButton(english ? "Open" : "打开") {
                 guard WorkMarkdown.permitted(url) else { return }
                 NSWorkspace.shared.open(url)
             }
@@ -110,20 +139,22 @@ struct WorkParagraph: View, Equatable {
     let english: Bool
     let preview: Bool
     var streaming = false
+    var chatSize: CGFloat?
+    private var points: CGFloat { chatSize ?? 14 }
 
     @ViewBuilder private var marker: some View {
         switch block.nest.marker {
         case .task(let done):
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 14, weight: .medium)).foregroundStyle(
+            Image(deskIcon: done ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: points, weight: .medium)).foregroundStyle(
                     done ? Color.green : Color.secondary
                 )
                 .accessibilityLabel(done ? (english ? "Done" : "完成") : (english ? "Open" : "未完成"))
         case .ordinal(let n):
-            Text("\(n).").font(.system(size: 14, weight: .medium)).monospacedDigit().foregroundStyle(
+            Text("\(n).").deskFont(.system(size: points, weight: .medium)).monospacedDigit().foregroundStyle(
                 .secondary)
         case .bullet:
-            Text(block.nest.depth > 1 ? "◦" : "•").font(.system(size: 15, weight: .bold)).foregroundStyle(
+            Text(block.nest.depth > 1 ? "◦" : "•").deskFont(.system(size: points + 1, weight: .bold)).foregroundStyle(
                 .secondary
             )
             .accessibilityHidden(true)
@@ -132,13 +163,8 @@ struct WorkParagraph: View, Equatable {
         }
     }
 
-    private func heading(_ level: Int) -> Font {
-        switch level {
-        case 1: return .system(size: 22, weight: .bold, design: .rounded)
-        case 2: return .system(size: 18, weight: .semibold, design: .rounded)
-        case 3: return .system(size: 16, weight: .semibold)
-        default: return .system(size: 14, weight: .semibold)
-        }
+    private func headingSize(_ level: Int) -> CGFloat {
+        points + (level == 1 ? 8 : level == 2 ? 4 : level == 3 ? 2 : 0)
     }
 
     @ViewBuilder private var bodyBlock: some View {
@@ -147,18 +173,25 @@ struct WorkParagraph: View, Equatable {
             if value.runs.contains(where:{$0[ChatImageSource.self] != nil || $0[ChatFileSource.self] != nil}) {
                 ChatRichParagraph(value:value,english:english)
             } else if InlineMath.contains(value) {
-                FormulaParagraph(value:value,size:level > 0 ? 18 : 14)
+                FormulaParagraph(value:value,size:Int(chatSize == nil && level > 0 ? 18 : headingSize(level)))
             } else if level > 0 {
-                Text(value).font(heading(level)).lineSpacing(3).textSelection(.enabled)
+                let size = headingSize(level)
+                TranscriptProse(value: value.sizingInlineCode(chatSize), size: chatSize == nil ? nil : size, fallback: 3)
+                    .font(.system(size: size, weight: level == 1 ? .bold : .semibold,
+                                  design: level <= 2 ? .rounded : .default))
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    .deskMeasure("回复标题", .label)
             } else {
-                Text(value).font(.system(size: 14)).lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                TranscriptProse(value: value.sizingInlineCode(chatSize), size: chatSize)
+                    .font(.system(size: points))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .deskMeasure(block.nest.marker == nil ? "回复正文" : "列表正文", .label)
             }
         case .rule: Rectangle().fill(.primary.opacity(0.14)).frame(height: 1).padding(.vertical, 5)
         case .snippet(let snippet):
             WorkCodePanel(snippet: snippet, english: english, showPreview: preview, streaming: streaming)
-        case .table(let table): WorkTable(table: table)
+                .deskMeasure("代码块", .region)
+        case .table(let table): WorkTable(table: table).deskMeasure("表格", .region)
         case .literal(let value): WorkSourcePages(source: value, english: english)
         }
     }
@@ -166,14 +199,16 @@ struct WorkParagraph: View, Equatable {
     var body: some View {
         HStack(alignment: .top, spacing: 7) {
             if block.nest.marker != nil {
-                marker.frame(minWidth: 18, alignment: .trailing).padding(.top, 1)
+                marker.frame(minWidth: 18, alignment: .trailing)
+                    .frame(height: chatSize.map { $0 * ChatTypography.leading })
+                    .padding(.top, chatSize == nil ? 1 : 0)
             }
             VStack(alignment: .leading, spacing: 5) {
                 if let tag = block.nest.callout {
                     Label {
-                        Text(tag.title(english)).font(.callout.weight(.semibold))
+                        Text(tag.title(english)).deskFont(.callout.weight(.semibold))
                     } icon: {
-                        Image(systemName: tag.icon).foregroundStyle(tag.color)
+                        Image(deskIcon: tag.icon).foregroundStyle(tag.color)
                     }
                 }
                 bodyBlock.frame(maxWidth: .infinity, alignment: .leading)
@@ -182,24 +217,30 @@ struct WorkParagraph: View, Equatable {
         .padding(.leading, CGFloat(min(7, max(0, block.nest.depth - 1))) * 21)
         .padding(.horizontal, block.nest.quote ? 13 : 0)
         .padding(.vertical, block.nest.quote ? 10 : 0)
-        .background {
-            if block.nest.quote {
-                RoundedRectangle(cornerRadius: 8).fill((block.nest.callout?.color ?? .indigo).opacity(0.06))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill((block.nest.callout?.color ?? .indigo).opacity(0.74)).frame(width: 3)
-                    }
-            }
-        }
+        .background { if block.nest.quote { block.nest.quoteBackground } }
         .padding(.top, topSpace)
     }
     private var topSpace: CGFloat {
-        if case .prose(_, let level) = block.content, level > 0, block.id > 0 { return 7 }
+        if chatSize == nil, case .prose(_, let level) = block.content, level > 0, block.id > 0 { return 7 }
         return 0
+    }
+}
+
+extension WorkMarkdown.Nest {
+    var quoteBackground: some View {
+        let color = callout?.color ?? .indigo
+        return RoundedRectangle(cornerRadius: 8).fill(color.opacity(0.06))
+            .overlay(alignment: .leading) {
+                Capsule().fill(color.opacity(0.74)).frame(width: 3)
+            }
     }
 }
 
 private struct WorkTable: View {
     let table: WorkMarkdown.Table
+    @Environment(\.chatFontSize) private var chatSize
+    private var points: CGFloat { chatSize ?? 13 }
+    private var minimum: CGFloat { max(92, points * 7) }
     @State private var width: CGFloat = 0
     @State private var selectedPage = 0
     private var stride: Int { max(8, min(60, 240 / max(1, table.alignments.count))) }
@@ -218,7 +259,6 @@ private struct WorkTable: View {
         }
     }
     private func widths() -> [CGFloat] {
-        let minimum: CGFloat = 92
         let preferred = table.alignments.indices.map { col in
             let count =
                 table.rows.prefix(36).map { row in
@@ -226,7 +266,7 @@ private struct WorkTable: View {
                         $0 + ($1.value < 128 ? 1 : 2)
                     }
                 }.max() ?? 0
-            return min(292, max(minimum, CGFloat(count) * 7.4 + 28))
+            return min(292, max(minimum, CGFloat(count) * 7.4 * (points / 13) + 28))
         }
         let sum = preferred.reduce(0, +)
         let floorTotal = minimum * CGFloat(preferred.count)
@@ -242,10 +282,10 @@ private struct WorkTable: View {
         let round = RoundedRectangle(cornerRadius: 12, style: .continuous)
         // Most tables already fit. A nested NSScrollView per table doubles
         // layout and event tracking even when it can never scroll.
-        let needsScroll = width == 0 ? sizes.count > 3 : 92 * CGFloat(sizes.count) > width
+        let needsScroll = width == 0 ? sizes.count > 3 : minimum * CGFloat(sizes.count) > width
         Group {
             if needsScroll {
-                ScrollView(.horizontal) { rows(sizes) }
+                DeskScrollView(.horizontal) { rows(sizes) }
             } else {
                 rows(sizes).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
@@ -253,17 +293,26 @@ private struct WorkTable: View {
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: { width = $0 }
-        .clipShape(round).overlay(round.strokeBorder(.primary.opacity(0.12)))
+        .clipShape(round).overlay(round.strokeBorder(.primary.opacity(0.12)).allowsHitTesting(false))
         if pages > 1 {
             HStack(spacing: 12) {
                 Button(JarvisLanguage.english ? "Previous rows" : "上一组") { selectedPage = page - 1 }.disabled(page == 0)
-                Text("\(page+1) / \(pages)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(page+1) / \(pages)").deskFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 Button(JarvisLanguage.english ? "Next rows" : "下一组") { selectedPage = page + 1 }.disabled(page+1 >= pages)
             }.frame(maxWidth:.infinity,alignment:.trailing)
         }
     }
 
-    private func rows(_ sizes: [CGFloat]) -> some View {
+    @ViewBuilder private func rows(_ sizes: [CGFloat]) -> some View {
+        let rows = visibleRows.map { table.rows[$0] }
+        if let chatSize, !rows.isEmpty, !sizes.isEmpty, !rows.joined().contains(where: { value in
+            InlineMath.contains(value) || value.runs.contains { $0[ChatImageSource.self] != nil }
+        }) {
+            let page = ReplyTablePage(rows: rows, alignments: table.alignments, widths: sizes)
+            TranscriptText(content: .table(page), points: chatSize)
+                .fixedSize()
+        } else {
+            // Interactive image and formula previews still need their own views.
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(visibleRows, id: \.self) { row in
                     HStack(alignment: .top, spacing: 0) {
@@ -273,14 +322,15 @@ private struct WorkTable: View {
                                 if table.rows[row][col].runs.contains(where:{$0[ChatImageSource.self] != nil || $0[ChatFileSource.self] != nil}) {
                                     ChatRichParagraph(value:table.rows[row][col],english:JarvisLanguage.english)
                                 } else if InlineMath.contains(table.rows[row][col]) {
-                                    FormulaParagraph(value:table.rows[row][col],size:13)
+                                    FormulaParagraph(value:table.rows[row][col],size:Int(points))
                                 } else {
-                                    Text(table.rows[row][col])
+                                    let value = table.rows[row][col]
+                                    TranscriptProse(value: value.sizingInlineCode(chatSize), size: chatSize, fallback: 3)
                                 }
                             }.font(
-                                .system(size: 13, weight: row == 0 ? .semibold : .regular)
+                                .system(size: points, weight: row == 0 ? .semibold : .regular)
                             )
-                            .monospacedDigit().lineSpacing(3).textSelection(.enabled)
+                            .monospacedDigit()
                             .multilineTextAlignment(a)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 12).padding(.vertical, 9)
@@ -293,13 +343,15 @@ private struct WorkTable: View {
                     if row < table.rows.count - 1 { Divider().opacity(0.6) }
                 }
             }
+        }
     }
 }
 
 /// Constrain pathological inputs without cutting off the text available to the user.
-private struct WorkSourcePages: View {
+struct WorkSourcePages: View {
     let source: String
     let english: Bool
+    @Environment(\.chatFontSize) private var chatSize
     @State private var page = 0
     var body: some View {
         let start =
@@ -316,8 +368,12 @@ private struct WorkSourcePages: View {
                     Button(english ? "Next" : "下一页") { page += 1 }.disabled(end == source.endIndex)
                 }
             }
-            Text(verbatim: String(source[start..<end])).lineSpacing(4).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            if chatSize != nil {
+                TranscriptPlainText(text: String(source[start..<end]))
+            } else {
+                Text(verbatim: String(source[start..<end])).lineSpacing(4).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }.onChange(of: source) { _, _ in page = 0 }
     }
 }

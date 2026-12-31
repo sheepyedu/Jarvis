@@ -9,7 +9,7 @@ extension ConnectorInfo {
 struct ThirdPartyMark:View {
     @EnvironmentObject private var app:JarvisStore
     var body:some View {
-        Text(app.t("第三方","Third party")).font(.caption2.weight(.medium)).foregroundStyle(.orange)
+        Text(app.t("第三方","Third party")).deskFont(.caption2.weight(.medium)).foregroundStyle(.orange)
             .padding(.vertical,3).padding(.horizontal,7).background(.orange.opacity(0.12),in:Capsule()).fixedSize()
     }
 }
@@ -17,8 +17,8 @@ struct SourceWarning: View {
     @EnvironmentObject private var app:JarvisStore
     var body: some View {
         Label(app.t("来自第三方的连接器。请仔细甄别来源和权限，避免泄露个人信息。",
-             "Third-party connector. Verify the publisher and permissions to protect your privacy."),systemImage:"exclamationmark.shield")
-            .font(.callout).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+             "Third-party connector. Verify the publisher and permissions to protect your privacy."),deskIcon:"exclamationmark.shield")
+            .deskFont(.callout).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
             .padding(12).frame(maxWidth:.infinity,alignment:.leading).background(.orange.opacity(0.07),in:.rect(cornerRadius:12))
     }
 }
@@ -146,10 +146,10 @@ struct ConnectorExchange:View {
     let open:(ConnectorInfo)->Void
     var body:some View {
         VStack(alignment:.leading,spacing:12){
-            Text(app.t("已连接","Connected")).font(.headline)
+            Text(app.t("已连接","Connected")).deskFont(.headline)
             if !hub.items.contains(where:\.connected) {
                 Text(app.t("还没有已连接的来源。可以从下方下载，也可以导入本机文件。","No connected sources. Download below or import a local file."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
             ForEach(hub.items.filter(\.connected)) { item in
                 HStack {
@@ -157,17 +157,17 @@ struct ConnectorExchange:View {
                     Button(item.title(app.english)){open(item)}.buttonStyle(.plain)
                     if item.thirdParty { ThirdPartyMark() }
                     Spacer()
-                    Button(app.t("分享","Share"),systemImage:"square.and.arrow.up"){share=item}
+                    Button(app.t("分享","Share"),deskIcon:"square.and.arrow.up"){share=item}
                 }.padding(.horizontal,12).frame(height:44).background(.quaternary.opacity(0.35),in:.rect(cornerRadius:12))
             }
             HStack {
-                Text(app.t("其他连接器","Other connectors")).font(.headline)
+                Text(app.t("其他连接器","Other connectors")).deskFont(.headline)
                 Spacer()
                 Link(app.t("浏览网站","Open website"),destination:ExchangePackage.base)
-                Button(app.t("刷新","Refresh"),systemImage:"arrow.clockwise"){Task{await refresh()}}.disabled(waiting)
+                Button(app.t("刷新","Refresh"),deskIcon:"arrow.clockwise"){Task{await refresh()}}.disabled(waiting)
             }.padding(.top,8)
             SourceWarning()
-            Toggle(app.t("公开目录或下载超时时，允许直连网站重试一次","Allow one direct retry if public catalog or download requests time out"),isOn:$retry).font(.caption)
+            Toggle(app.t("公开目录或下载超时时，允许直连网站重试一次","Allow one direct retry if public catalog or download requests time out"),isOn:$retry).deskFont(.caption)
             if waiting {ProgressView().controlSize(.small)}
             if issue {Text(app.t("目录或下载不可用，请检查网络或版本后重试。","Unable to load or verify. Check your connection or app version.")).foregroundStyle(.orange)}
             ForEach(items) { entry in
@@ -175,7 +175,7 @@ struct ConnectorExchange:View {
                     ConnectorLogo(id:entry.id,size:34)
                     VStack(alignment:.leading,spacing:4) {
                         HStack {Text(verbatim:entry.builtin.map{app.english ? $0.en:$0.zh} ?? entry.name).fontWeight(.medium);ThirdPartyMark()}
-                        Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim:entry.builtin.map{app.english ? $0.english:$0.scope} ?? entry.scope).deskFont(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Link(app.t("完整包","Full kit"),destination:ExchangePackage.base.appendingPathComponent("packages/"+entry.id+".zip"))
@@ -184,10 +184,10 @@ struct ConnectorExchange:View {
                     } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}
                 }.padding(14).background(.quaternary.opacity(0.4),in:.rect(cornerRadius:15))
             }
-        }.sheet(item:$share){item in ShareDefinition(item:item)}
-        .alert(app.t("下载第三方连接器？","Download third-party connector?"),isPresented:Binding(get:{approval != nil},set:{if !$0{approval=nil}}),presenting:approval){entry in
-            Button(app.t("取消","Cancel"),role:.cancel){}
-            Button(app.t("下载并导入","Download and import")){
+        }.deskSheet(item:$share){item in ShareDefinition(item:item)}
+        .deskAlert(app.t("下载第三方连接器？","Download third-party connector?"),isPresented:Binding(get:{approval != nil},set:{if !$0{approval=nil}}),presenting:approval){entry in
+            DeskAlertButton(app.t("取消","Cancel"),role:.cancel){}
+            DeskAlertButton(app.t("下载并导入","Download and import")){
                 Task {
                     waiting=true;issue=false;defer{waiting=false}
                     do {let result=try await entry.download(hub);open(result)}catch{issue=true}
@@ -210,7 +210,7 @@ struct ConnectorExchange:View {
 
 struct ShareDefinition:View {
     @EnvironmentObject private var app:JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     let item:ConnectorInfo
     @State private var name=""
     @State private var scope=""
@@ -221,16 +221,16 @@ struct ShareDefinition:View {
     @State private var direct=false
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            HStack {Text(app.t("分享连接器","Share connector")).font(.title2.bold());ThirdPartyMark();Spacer()
+            HStack {Text(app.t("分享连接器","Share connector")).deskFont(.title2.bold());ThirdPartyMark();Spacer()
                 Button(app.t("关闭","Close")){dismiss()}}
             if let url=ExchangePackage.shareURL(for:item.id) {
                 ShareLink(item:url) {
-                    Label(app.t("分享目录中的完整包","Share the kit from the directory"),systemImage:"link")
+                    Label(app.t("分享目录中的完整包","Share the kit from the directory"),deskIcon:"link")
                 }
                 Divider()
             }
             Text(app.t("只发布可复用的 JSON 快照模板。请填写首次接入步骤。以下三项文字会提交至 syhy.work 审核，不会上传绑定、凭证或同步记录。",
-                "Publish a JSON snapshot template. Only the three public fields below go to syhy.work for review. Bindings, credentials and records stay local.")).font(.callout)
+                "Publish a JSON snapshot template. Only the three public fields below go to syhy.work for review. Bindings, credentials and records stay local.")).deskFont(.callout)
             TextField(app.t("名称","Name"),text:$name)
             TextField(app.t("读取范围","Scope"),text:$scope)
             if let local=item.local {
@@ -239,11 +239,11 @@ struct ShareDefinition:View {
                     consent=false
                 }
             }
-            TextEditor(text:$guide).frame(height:140)
+            TextEditor(text:$guide).deskNativeScrollBar().frame(height:140)
             .onChange(of:[name,scope,guide]) { _,_ in consent=false }
             Toggle(app.t("本次直连 syhy.work 提交，跳过系统代理","Submit directly to syhy.work without the system proxy this time"),isOn:$direct).disabled(sending)
             Toggle(app.t("确认可以公开以上内容，已去除私密信息。","I removed private details and authorize publication."),isOn:$consent)
-            HStack{Text(status).font(.caption);Spacer()
+            HStack{Text(status).deskFont(.caption);Spacer()
                 Button(app.t("提交审核","Submit for review")){
                     Task{
                         sending=true; defer{sending=false}

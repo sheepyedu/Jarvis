@@ -41,30 +41,9 @@ enum DeskMode: String, CaseIterable, Identifiable {
     }
 }
 
-enum Tone: String, CaseIterable {
-    case system, blue, violet, jade, coral, graphite
-    var color: Color {
-        switch self {
-        case .system: Color(nsColor: .controlAccentColor)
-        case .blue: Color(red: 0.15, green: 0.43, blue: 0.99)
-        case .violet: Color(red: 0.49, green: 0.31, blue: 0.96)
-        case .jade: Color(red: 0.02, green: 0.62, blue: 0.52)
-        case .coral: Color(red: 0.95, green: 0.36, blue: 0.28)
-        case .graphite: Color.gray
-        }
-    }
-    func label(_ en: Bool) -> String {
-        if en { return rawValue.capitalized }
-        switch self {
-        case .system: return "跟随系统"
-        case .blue: return "海蓝"
-        case .violet: return "紫罗兰"
-        case .jade: return "翡翠"
-        case .coral: return "珊瑚"
-        case .graphite: return "石墨"
-        }
-    }
-}
+// Keep the original value for the mobile preferences protocol.
+enum Tone: String { case system }
+
 enum Appearance: String, CaseIterable {
     case system, light, dark
     var scheme: ColorScheme? { self == .system ? nil : (self == .light ? .light : .dark) }
@@ -229,6 +208,16 @@ struct PersonalDesk: Codable {
     }
 }
 
+struct DeskNotice: Identifiable {
+    enum Kind { case info, success, warning }
+    enum Destination { case todo(UUID), page(SidebarLink) }
+    let id = UUID()
+    let title: String
+    let kind: Kind
+    let detail: String?
+    let destination: Destination?
+}
+
 @MainActor final class JarvisStore: ObservableObject {
     let tour: TourFlow
     // Navigation is read by a handful of views. Keep the will-change events
@@ -307,9 +296,7 @@ struct PersonalDesk: Codable {
     @Published var theme = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "appearance") }
     }
-    @Published var tone = Tone(rawValue: UserDefaults.standard.string(forKey: "tone") ?? "") ?? .system {
-        didSet { UserDefaults.standard.set(tone.rawValue, forKey: "tone") }
-    }
+    @Published private(set) var tone = Tone.system
     @Published var name = UserDefaults.standard.string(forKey: "userName") ?? "" {
         didSet { UserDefaults.standard.set(name, forKey: "userName") }
     }
@@ -430,7 +417,7 @@ struct PersonalDesk: Codable {
     @Published var pending: UUID?
     func isChatPending(_ id: UUID) -> Bool { pending == id || voice.turnChatID == id }
     @Published var failed: UUID?
-    @Published var notify: String?
+    @Published private(set) var notify: DeskNotice?
     @Published var editTodo: JournalTodo?
     @Published private var localAccount: WorkAccount?
     var account: WorkAccount? {
@@ -605,7 +592,7 @@ struct PersonalDesk: Codable {
     }
     let home: URL
     let materials: MaterialLibrary
-    var accent: Color { tone.color }
+    var accent: Color { Color(nsColor: .systemBlue) }
     var locale: Locale { Locale(identifier: english ? "en_US" : "zh_CN") }
     var activeChat: ChatLog? { desk.chats.first(where: { $0.id == chatID }) }
     func t(_ zh: String, _ en: String) -> String { english ? en : zh }
@@ -667,13 +654,27 @@ struct PersonalDesk: Codable {
             storageProblem = false
         } catch { storageProblem = true }
     }
-    func flash(_ text: String) {
+    func flash(_ text: String, kind: DeskNotice.Kind = .info, detail: String? = nil,
+               destination: DeskNotice.Destination? = nil) {
+        let notice = DeskNotice(title: text, kind: kind, detail: detail, destination: destination)
+        notify = notice
+        setNoticeHovered(false, id: notice.id)
+    }
+
+    func setNoticeHovered(_ hovered: Bool, id: UUID) {
+        guard notify?.id == id else { return }
         notificationTask?.cancel()
-        notify = text
-        notificationTask = Task {
+        guard !hovered else { return }
+        notificationTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { self.notify = nil }
+            if !Task.isCancelled { self?.dismissNotice(id) }
         }
+    }
+
+    func dismissNotice(_ id: UUID) {
+        guard notify?.id == id else { return }
+        notificationTask?.cancel()
+        notify = nil
     }
     func loadAccount() async {
         guard !ConnectorAI.enabled else {

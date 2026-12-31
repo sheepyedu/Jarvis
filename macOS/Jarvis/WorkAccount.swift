@@ -136,7 +136,7 @@ enum WorkTerminal {
 
 struct WorkLoginView: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     let agent: WorkAgent
     var selectedModel: String = ""
     var selectedName: String? = nil
@@ -150,8 +150,8 @@ struct WorkLoginView: View {
             HStack(spacing: 12) {
                 WorkBadge(agent: agent, size: 46)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(agent.title).font(.title2.bold())
-                    Text(app.t("本机 CLI · 订阅用量，不含现金余额", "Local CLI · Plan usage, excluding cash balance")).font(.callout).foregroundStyle(
+                    Text(agent.title).deskFont(.title2.bold())
+                    Text(app.t("本机 CLI · 订阅用量，不含现金余额", "Local CLI · Plan usage, excluding cash balance")).deskFont(.callout).foregroundStyle(
                         .secondary)
                 }
                 Spacer()
@@ -159,14 +159,14 @@ struct WorkLoginView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Image(systemName: "xmark").frame(width: 19, height: 21)
+                    Image(deskIcon: "xmark").frame(width: 19, height: 21)
                 }
-                .buttonStyle(.glass).buttonBorderShape(.circle).keyboardShortcut(.cancelAction)
+                .deskButtonCursors(.glass).buttonBorderShape(.circle).keyboardShortcut(.cancelAction)
                 .accessibilityLabel(app.t("关闭", "Close"))
             }
             HStack {
                 Label(
-                    status, systemImage: snapshot?.signedIn == true ? "checkmark.circle.fill" : "person.crop.circle"
+                    status, deskIcon: snapshot?.signedIn == true ? "checkmark.circle.fill" : "person.crop.circle"
                 )
                 .foregroundStyle(snapshot?.signedIn == true ? Color.green : Color.secondary)
                 Spacer()
@@ -178,12 +178,12 @@ struct WorkLoginView: View {
             if let account = snapshot {
                 let limits=account.limits.filter { ($0.reset ?? .distantFuture) > Date() }
                 if !limits.isEmpty {
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(alignment:.leading,spacing:12) {
                             ForEach(limits.indices,id:\.self) { index in
                                 let item=limits[index]
                                 if let heading=WorkLimit.heading(limits,at:index) {
-                                    Text(verbatim:heading).font(.headline).fixedSize(horizontal:false,vertical:true)
+                                    Text(verbatim:heading).deskFont(.headline).fixedSize(horizontal:false,vertical:true)
                                 }
                                 VStack(spacing: 7) {
                                     HStack {
@@ -198,12 +198,12 @@ struct WorkLoginView: View {
                                             Text(app.t("重置", "Resets"))
                                             Text(reset, format: .dateTime.month().day().hour().minute())
                                             Spacer()
-                                        }.font(.caption).foregroundStyle(.secondary)
+                                        }.deskFont(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                             }
                         }.padding(.trailing,8)
-                    }.frame(maxHeight:300).scrollBounceBehavior(.basedOnSize)
+                    }.deskScrollGutters(26).frame(maxHeight:300).scrollBounceBehavior(.basedOnSize)
                 }
                 if account.credits != nil || account.unlimited {
                     LabeledContent(
@@ -226,7 +226,7 @@ struct WorkLoginView: View {
                         "Uses your local CLI settings, including the API endpoint and model configured for Claude Code. Sign-in opens in Terminal."
                     )
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if message {
                 Text(app.t("找不到所选 CLI 或无法打开终端。", "CLI unavailable or Terminal could not open.")).foregroundStyle(.red)
             }
@@ -234,15 +234,15 @@ struct WorkLoginView: View {
                 Button {
                     Task { await refresh() }
                 } label: {
-                    Label(app.t("刷新", "Refresh"), systemImage: "arrow.clockwise")
-                }.disabled(busy).buttonStyle(.glass)
+                    Label(app.t("刷新", "Refresh"), deskIcon: "arrow.clockwise")
+                }.disabled(busy).deskButtonCursors(.glass)
                 Spacer()
                 Button(agent == .dsh ? app.t("打开 DSH", "Open DSH") : snapshot?.signedIn == true ? app.t("重新登录", "Sign in again") : app.t("登录", "Sign in")) {
                     do {
                         try WorkTerminal.open(agent, directory: WorkBridge.home, login: true)
                         didOpen = true
                     } catch { message = true }
-                }.buttonStyle(.glassProminent).tint(app.accent)
+                }.deskButtonCursors(.glassProminent).tint(app.accent)
                     .disabled(WorkBridge.resolve(agent.command) == nil)
             }
         }.padding(26).frame(width: 420).sheetTint(.indigo)

@@ -31,12 +31,12 @@ struct ConnectorHookView: View {
                     Text(app.t("隐私过滤", "Privacy filter")).tag(false)
                     Text(app.t("Hook 测试", "Hook tests")).tag(true)
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .deskPageTabs().labelsHidden().fixedSize()
                 .accessibilityIdentifier("connectors.hook.tabs")
                 Spacer(minLength: 2)
                 if !session.points.isEmpty {
                     Button { session.stop() } label: {
-                        Label(app.t("停止测试", "Stop tests"), systemImage: "stop.circle")
+                        Label(app.t("停止测试", "Stop tests"), deskIcon: "stop.circle")
                     }
                     .buttonStyle(QuietPill(compact: true))
                     .help(app.t("停止所有 Hook 测试，保留隐私过滤设置", "Stop all tests and keep privacy filter settings"))
@@ -73,17 +73,17 @@ private struct HookTestView: View {
         let active = session.points.isSuperset(of: points)
         let hits = points.reduce(0) { $0 + (counts[$1]?.hits ?? 0) }
         return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
+            Image(deskIcon: symbol)
                 .font(.title3).foregroundStyle(active ? Color.accentColor : Color.secondary)
                 .frame(width: 32, height: 32)
                 .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.headline)
-                Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(name).deskFont(.headline)
+                Text(hint).deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
             if active || hits > 0 {
-                Text(app.t("\(hits) 次", hits == 1 ? "1 hit" : "\(hits) hits")).font(.callout).monospacedDigit()
+                Text(app.t("\(hits) 次", hits == 1 ? "1 hit" : "\(hits) hits")).deskFont(.callout).monospacedDigit()
                     .foregroundStyle(.secondary).fixedSize().padding(.top, 2)
             }
             Toggle(name, isOn: Binding(get: { active }, set: { on in
@@ -126,13 +126,13 @@ private struct HookTestView: View {
                 Divider()
                 Text(app.t("对新回合生效。样例使用固定文字，在本机运行，不调用模型。",
                            "Applies to new turns. The sample uses fixed text locally without calling a model."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
                 HStack {
                     Button(app.t("运行样例", "Run sample")) { sample() }
                         .buttonStyle(QuietPill(compact: true)).disabled(checking)
                     if checking { ProgressView().controlSize(.small) }
                     if let result {
-                        Text(result).font(.callout).foregroundStyle(blocked ? Color.orange : Color.secondary)
+                        Text(result).deskFont(.callout).foregroundStyle(blocked ? Color.orange : Color.secondary)
                     }
                 }
             }
@@ -178,17 +178,17 @@ private struct HookTestView: View {
                     }
                     Button(app.t("清空计数", "Clear counts")) { registry.clearCounts(); counts = [:] }
                         .buttonStyle(QuietPill(compact: true)).frame(maxWidth: .infinity, alignment: .trailing)
-                }.padding(.top, 8).font(.callout)
+                }.padding(.top, 8).deskFont(.callout)
             }
         }
     }
 
     var body: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Label(app.t("按需开启，退出 Jarvis 后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
                             "Enable tests as needed. They turn off when you quit Jarvis. This panel keeps only counts for this session."),
-                      systemImage: "info.circle").font(.callout).foregroundStyle(.secondary)
+                      deskIcon: "info.circle").deskFont(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 model
                 events
@@ -197,6 +197,7 @@ private struct HookTestView: View {
             .frame(maxWidth: 900, alignment: .leading).padding(.horizontal, 2).padding(.vertical, 6)
             .frame(maxWidth: .infinity)
         }
+        .deskScrollGutters()
         .task(id: session.points) {
             counts = registry.counts
             guard !session.points.isEmpty else { return }
@@ -228,12 +229,12 @@ struct ConnectorFilterView: View {
     }
 
     var body: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 service
                 if manager.storageError {
                     Label(app.t("无法安全读取或保存过滤设置。请检查文件权限。", "Cannot securely read or save filter settings. Check file permissions."),
-                          systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                          deskIcon: "exclamationmark.triangle").foregroundStyle(.orange)
                     Button(app.t("重新读取", "Reload")) { manager.reload() }
                 }
                 pairing
@@ -246,16 +247,17 @@ struct ConnectorFilterView: View {
             .padding(.horizontal, 2).padding(.vertical, 8)
             .frame(maxWidth: .infinity)
         }
+        .deskScrollGutters()
         .onAppear { port = String(manager.config.port) }
         .onChange(of: manager.config) { _, value in port = String(value.port); report = nil }
         .onDisappear { reveal = false }
-        .confirmationDialog(app.t("轮换配对令牌？", "Rotate the pairing token?"), isPresented: $rotating) {
-            Button(app.t("轮换令牌", "Rotate token"), role: .destructive) {
+        .deskAlert(app.t("轮换配对令牌？", "Rotate the pairing token?"), isPresented: $rotating) {
+            DeskAlertButton(app.t("轮换令牌", "Rotate token"), role: .destructive) {
                 reveal = false
                 manager.rotateToken()
                 report = nil
             }
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
         } message: {
             Text(app.t("旧令牌会立即失效，正在处理的批次将暂停。请将新令牌复制到过滤程序。", "The old token expires immediately. Pending syncs will pause until you pair the filter again."))
         }
@@ -273,8 +275,8 @@ struct ConnectorFilterView: View {
             Toggle(isOn: Binding(get: { manager.config.enabled }, set: { value in
                 manager.update { $0.enabled = value }
             })) {
-                Label(app.t("启用本地隐私过滤", "Enable local privacy filter"), systemImage: "lock.shield")
-                    .font(.headline)
+                Label(app.t("启用本地隐私过滤", "Enable local privacy filter"), deskIcon: "lock.shield")
+                    .deskFont(.headline)
             }.toggleStyle(.switch).disabled(manager.storageError)
             HStack(spacing: 8) {
                 Circle().fill(manager.listening ? Color.green : .secondary).frame(width: 8, height: 8)
@@ -285,7 +287,7 @@ struct ConnectorFilterView: View {
                             app.t("○ 等待过滤程序", "○ Waiting for filter"))
                         .foregroundStyle(manager.clientConnected ? Color.green : .secondary)
                 }
-            }.font(.callout).textSelection(.enabled)
+            }.deskFont(.callout).textSelection(.enabled)
             HStack {
                 Text(app.t("端口", "Port"))
                 TextField("47890", text: $port).frame(width: 86).monospacedDigit().onSubmit { applyPort() }
@@ -293,7 +295,7 @@ struct ConnectorFilterView: View {
                     applyPort()
                 }.buttonStyle(QuietPill(compact: true)).disabled(validPort == nil || manager.storageError)
                 if validPort == nil {
-                    Text(app.t("请输入 1024–65535", "Enter 1024–65535")).foregroundStyle(.orange).font(.caption)
+                    Text(app.t("请输入 1024–65535", "Enter 1024–65535")).foregroundStyle(.orange).deskFont(.caption)
                 }
             }
             if manager.listenerError {
@@ -312,7 +314,7 @@ struct ConnectorFilterView: View {
 
     private var pairing: some View {
         card {
-            Label(app.t("配对与授权", "Pairing & authorization"), systemImage: "key").font(.headline)
+            Label(app.t("配对与授权", "Pairing & authorization"), deskIcon: "key").deskFont(.headline)
             HStack {
                 Text("Bearer Token").foregroundStyle(.secondary)
                 Spacer()
@@ -323,13 +325,13 @@ struct ConnectorFilterView: View {
             if reveal {
                 Text(verbatim: manager.clientToken).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             } else {
-                Text(verbatim: "••••••••••••••••••••••••").font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: "••••••••••••••••••••••••").deskFont(.callout).foregroundStyle(.secondary)
             }
             Text(app.t("只将令牌交给可信的本机程序。程序能看到勾选来源的待过滤原文。", "Pair only a trusted local program. It can read pending records from selected sources."))
-                .font(.callout).foregroundStyle(.secondary)
+                .deskFont(.callout).foregroundStyle(.secondary)
             Divider()
             HStack {
-                Text(app.t("历史内容重检", "Recheck synced history")).font(.headline)
+                Text(app.t("历史内容重检", "Recheck synced history")).deskFont(.headline)
                 Spacer()
                 Button(app.t("重新检查已同步内容", "Recheck synced content")) {
                     manager.bumpPolicyVersion()
@@ -338,10 +340,10 @@ struct ConnectorFilterView: View {
             }
             Text(app.t("修改过滤规则后，可重新检查已同步的历史记录，移除新规则不允许的内容。",
                        "After updating your filter rules, recheck previously synced records to remove newly blocked items."))
-                .font(.callout).foregroundStyle(.secondary)
+                .deskFont(.callout).foregroundStyle(.secondary)
             if let receipt = rechecked {
-                Label(app.t("已安排重检，将在下次同步时生效", "Recheck scheduled for the next sync"), systemImage: "checkmark.circle")
-                    .font(.caption).foregroundStyle(.green)
+                Label(app.t("已安排重检，将在下次同步时生效", "Recheck scheduled for the next sync"), deskIcon: "checkmark.circle")
+                    .deskFont(.caption).foregroundStyle(.green)
                     .task(id: receipt) {
                         do { try await Task.sleep(for: .seconds(3)) } catch { return }
                         if rechecked == receipt { rechecked = nil }
@@ -349,8 +351,8 @@ struct ConnectorFilterView: View {
             }
             Label(app.t("过滤程序离线时将暂停受保护连接器同步，绝不绕过过滤写入原文。",
                         "When the filter is offline, protected syncs pause. Unfiltered records are never saved."),
-                  systemImage: "shield.lefthalf.filled")
-                .font(.callout).padding(11).frame(maxWidth: .infinity, alignment: .leading)
+                  deskIcon: "shield.lefthalf.filled")
+                .deskFont(.callout).padding(11).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
         }
     }
@@ -364,7 +366,7 @@ struct ConnectorFilterView: View {
     private var scope: some View {
         card {
             HStack {
-                Label(app.t("受保护来源", "Protected sources"), systemImage: "checklist").font(.headline)
+                Label(app.t("受保护来源", "Protected sources"), deskIcon: "checklist").deskFont(.headline)
                 Spacer()
                 Button(app.t("全选", "Select all")) { setSources(Set(ConnectorFilterConfig.sources)) }
                 Button(app.t("清空", "Clear all")) { setSources([]) }
@@ -387,7 +389,7 @@ struct ConnectorFilterView: View {
                 }
             }
             Text(app.t("仅勾选的来源经过过滤。未勾选的来源仍按原设置同步。", "Only selected sources use this filter. Other sources keep their existing sync settings."))
-                .font(.callout).foregroundStyle(.secondary)
+                .deskFont(.callout).foregroundStyle(.secondary)
         }.disabled(manager.storageError)
     }
 
@@ -400,14 +402,14 @@ struct ConnectorFilterView: View {
 
     private func metric(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(name).foregroundStyle(.secondary).font(.caption)
-            Text(value).font(.title3.weight(.medium)).monospacedDigit()
+            Text(name).foregroundStyle(.secondary).deskFont(.caption)
+            Text(value).deskFont(.title3.weight(.medium)).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var metrics: some View {
         card {
-            Label(app.t("最近一批", "Last batch"), systemImage: "chart.bar").font(.headline)
+            Label(app.t("最近一批", "Last batch"), deskIcon: "chart.bar").deskFont(.headline)
             let counts = manager.lastBatch
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], spacing: 12) {
                 metric(app.t("已处理", "Processed"), String(counts.received))
@@ -425,7 +427,7 @@ struct ConnectorFilterView: View {
                                 Spacer()
                                 Text(app.t("处理 \(value.received) · 保留 \(value.kept) · 过滤 \(value.dropped)",
                                            "\(value.received) processed · \(value.kept) kept · \(value.dropped) dropped"))
-                            }.font(.callout).monospacedDigit().padding(.top, 5)
+                            }.deskFont(.callout).monospacedDigit().padding(.top, 5)
                         }
                     }
                 }
@@ -499,11 +501,11 @@ struct ConnectorFilterView: View {
     private func snippet(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text(title).font(.subheadline.weight(.medium))
+                Text(title).deskFont(.subheadline.weight(.medium))
                 Spacer()
                 Button(app.t("复制", "Copy")) { copy(value, label: title) }.buttonStyle(QuietPill(compact: true))
             }
-            ScrollView(.horizontal) {
+            DeskScrollView(.horizontal) {
                 Text(verbatim: value).textSelection(.enabled).font(.system(.caption, design: .monospaced)).padding(10)
             }.background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 9))
         }
@@ -521,10 +523,10 @@ struct ConnectorFilterView: View {
                                "Set the TOKEN environment variable. For the curl self-test, set BATCH, LEASE and POLICY from the response headers. The Python example drops only records containing “private”. Replace the rule before processing real data."))
                     snippet("curl", curl)
                     snippet("Python 3", python)
-                }.font(.callout).padding(.top, 10)
+                }.deskFont(.callout).padding(.top, 10)
             } label: {
-                Label(app.t("API 文档与示例", "API documentation & examples"), systemImage: "chevron.left.forwardslash.chevron.right")
-                    .font(.headline)
+                Label(app.t("API 文档与示例", "API documentation & examples"), deskIcon: "chevron.left.forwardslash.chevron.right")
+                    .deskFont(.headline)
             }
         }
     }

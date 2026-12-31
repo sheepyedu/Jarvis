@@ -4,7 +4,7 @@ import SwiftUI
 struct SharedWorkspacePanel: View {
     typealias Object = JarvisNode.Object
     @EnvironmentObject var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @ObservedObject var work: WorkSession
     @ObservedObject private var exports = SharedDirectory.shared
     @State private var showGuide=false
@@ -94,23 +94,23 @@ struct SharedWorkspacePanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 SheetHeading(t("公告板", "Bulletin board"), "rectangle.3.group.bubble.left.fill", tone: app.accent)
-                Button { showGuide.toggle() } label:{Image(systemName:"info.circle")}
+                Button { showGuide.toggle() } label:{Image(deskIcon:"info.circle")}
                     .buttonStyle(.borderless).help(t("共享原理、权限与跨设备协作","Sharing, roles and cross-device collaboration"))
-                    .popover(isPresented:$showGuide) {
+                    .deskPopover(isPresented:$showGuide) {
                         VStack(alignment:.leading,spacing:12) {
-                            Label(t("组内共享公告板", "Group boards"),systemImage:"person.2").font(.headline)
+                            Label(t("组内共享公告板", "Group boards"),deskIcon:"person.2").deskFont(.headline)
                             Text(t("在「多智能体」中加入本机或远程会话。同组成员可以共同读写公告板，也能查看历史和附件。加入前请核对成员。",
                                    "Add local or remote chats in Multi-agent. Members can edit group boards and see their history and attachments. Check who joins."))
                             Text(t("静默保存会记录一个版本。需要对方立即处理时，请给组员发消息。如遇同时编辑，请刷新后核对差异。",
                                    "Saving quietly records a revision. Message a teammate for an immediate response. If edits overlap, refresh and compare the changes."))
                             Text(t("退出后将失去组内共享权限。单独授权的文档仍按各自权限共享。远程成员无法读取本机记忆。",
                                    "Leaving ends group access. Separate documents keep their individual permissions. Remote members cannot read local memory."))
-                        }.font(.callout).lineSpacing(3).fixedSize(horizontal:false,vertical:true).padding(20).frame(width:400)
+                        }.deskFont(.callout).lineSpacing(3).fixedSize(horizontal:false,vertical:true).padding(20).frame(width:400)
                     }
                 if busy { ProgressView().controlSize(.small) }
                 Spacer()
                 if work.sharing {
-                    Label(host.isEmpty ? "Mac" : host, systemImage: host.isEmpty ? "desktopcomputer" : "network")
+                    Label(host.isEmpty ? "Mac" : host, deskIcon: host.isEmpty ? "desktopcomputer" : "network")
                         .foregroundStyle(.secondary)
                     Button {
                         perform {
@@ -118,7 +118,7 @@ struct SharedWorkspacePanel: View {
                             try await reload()
                         }
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        Image(deskIcon: "arrow.clockwise")
                     }
                 }
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -137,7 +137,7 @@ struct SharedWorkspacePanel: View {
             } else {
                 settings
             }
-            if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+            if !notice.isEmpty { Text(notice).deskFont(.callout).foregroundStyle(.orange).textSelection(.enabled) }
         }
         .padding(22).frame(width: 820, height: 605).sheetTint(app.accent).disabled(busy)
         .onChange(of: work.documentUnread) { _, _ in
@@ -165,21 +165,23 @@ struct SharedWorkspacePanel: View {
                 try await reload()
             }
         }
-        .sheet(isPresented: Binding(get: { !offerRole.isEmpty }, set: { if !$0 { offerRole = "" } })) { shareReview }
-        .confirmationDialog(t("撤销此协作身份？", "Revoke this collaboration identity?"), isPresented: $confirmStop) {
-            Button(t("撤销", "Revoke"), role: .destructive) {
+        .deskSheet(isPresented: Binding(get: { !offerRole.isEmpty }, set: { if !$0 { offerRole = "" } })) { shareReview }
+        .deskAlert(t("撤销此协作身份？", "Revoke this collaboration identity?"), isPresented: $confirmStop) {
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("撤销", "Revoke"), role: .destructive) {
                 perform {
                     try await work.stopSharing()
                     dismiss()
                 }
             }
         }
-        .confirmationDialog(
+        .deskAlert(
             t("向文档成员共享所选文件？", "Share file with document members?"),
             isPresented: Binding(get: { sharingFile != nil }, set: { if !$0 { sharingFile = nil } }),
             presenting: sharingFile
         ) { file in
-            Button(t("共享", "Share")) {
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("共享", "Share")) {
                 perform {
                     _ = try await endpoint.publish(file, doc: selected)
                     try await reload()
@@ -200,9 +202,9 @@ struct SharedWorkspacePanel: View {
                     "新副本只包含下面填写的内容，独立记录后续版本。原文档的文件、标题、修订历史和成员信息不会带过去。",
                     "A new copy contains only the text below. Original files, title, revisions and membership stay private."
                 )
-            ).font(.callout)
+            ).deskFont(.callout)
             TextField(t("新副本的标题", "New copy title"), text: $shareName).textFieldStyle(.roundedBorder)
-            TextEditor(text: $shareBody).font(.body).scrollContentBackground(.hidden).sheetInset(10)
+            TextEditor(text: $shareBody).deskNativeScrollBar().deskFont(.body).scrollContentBackground(.hidden).sheetInset(10)
                 .accessibilityLabel(t("共享内容", "Shared content"))
             HStack {
                 Button(t("取消", "Cancel")) { offerRole = "" }.keyboardShortcut(.cancelAction)
@@ -228,7 +230,7 @@ struct SharedWorkspacePanel: View {
                 t(
                     "仅在对方可查看原文档的全部历史、附件及以后更新时使用下方操作。",
                     "Only use the action below if this member may see all history, attachments and future changes.")
-            ).foregroundStyle(.secondary).font(.callout)
+            ).foregroundStyle(.secondary).deskFont(.callout)
             Button(t("授权原文档及全部历史", "Grant access to the original and its history"), role: .destructive) {
                 let args: Object = [
                     "doc": selected, "member": target, "role": offerRole, "reviewed_through": reviewedRevision,
@@ -242,17 +244,17 @@ struct SharedWorkspacePanel: View {
         }.padding(24).sheetBounds(width: 490, height: 460).sheetTint(app.accent)
     }
     private var settings: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Label(t("当前会话", "This session"), systemImage: "person.crop.circle").font(.headline)
+                Label(t("当前会话", "This session"), deskIcon: "person.crop.circle").deskFont(.headline)
                 Text(endpoint.actorID).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                Label(t("自动跨设备协作", "Automatic cross-device collaboration"), systemImage:"network").font(.headline)
+                Label(t("自动跨设备协作", "Automatic cross-device collaboration"), deskIcon:"network").deskFont(.headline)
                 Text(t("公告板保存在这台 Mac 上。本机和已连接服务器上的智能体加入同一协作组后，会自动共享组内公告板。只有组员可以访问，无需填写 SSH 别名。",
                        "Boards stay on this Mac. Agents on this Mac and connected servers automatically share their group’s boards. Only group members have access. No SSH alias is needed."))
                     .foregroundStyle(.secondary)
                 ForEach(servers.profiles.filter { $0.sshEnabled && $0.contact != .refused }) { server in
                     HStack {
-                        Label(server.label,systemImage:"server.rack")
+                        Label(server.label,deskIcon:"server.rack")
                         Spacer()
                         if servers.runtimeState(server.id).phase == .reconnecting {
                             Text(t("重连中", "Reconnecting")).foregroundStyle(.orange)
@@ -265,7 +267,7 @@ struct SharedWorkspacePanel: View {
                 }
                 if work.peerGroup == nil && !availableIdentities.isEmpty {
                     Divider()
-                    Text(t("继续之前的协作身份", "Continue an existing workspace identity")).font(.headline)
+                    Text(t("继续之前的协作身份", "Continue an existing workspace identity")).deskFont(.headline)
                     ForEach(availableIdentities, id: \.self) { key in
                         Button((work.savedParticipants[key] ?? "") + " · " + key.prefix(8)) {
                             guard let id = UUID(uuidString: key), !work.active, work.lines.isEmpty else { return }
@@ -292,7 +294,7 @@ struct SharedWorkspacePanel: View {
                     Button(t("撤销当前身份", "Revoke identity"), role: .destructive) { confirmStop = true }
                         .disabled(work.active || work.sending)
                     Divider()
-                    Text(t("待同步或冲突", "Pending or conflicted") + " · \(pending.count)").font(.headline)
+                    Text(t("待同步或冲突", "Pending or conflicted") + " · \(pending.count)").deskFont(.headline)
                     ForEach(pending.indices, id: \.self) { i in
                         let row = pending[i]
                         Text((row["conflict"] as? String) ?? (row["id"] as? String ?? "")).textSelection(.enabled)
@@ -310,7 +312,7 @@ struct SharedWorkspacePanel: View {
         }.background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 16))
     }
     private func participant(_ selection: Binding<String>) -> some View {
-        Picker(t("参与者", "Participant"), selection: selection) {
+        DeskPicker(t("参与者", "Participant"), selection: selection) {
             Text(t("仅自己", "Just me")).tag("")
             ForEach(people.indices, id: \.self) { i in
                 let row = people[i]
@@ -324,12 +326,12 @@ struct SharedWorkspacePanel: View {
     private var documents: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
-                Label(work.peerGroup?.title(app.english) ?? t("我的公告板", "My boards"), systemImage: "person.2")
-                    .font(.headline).lineLimit(1)
+                Label(work.peerGroup?.title(app.english) ?? t("我的公告板", "My boards"), deskIcon: "person.2")
+                    .deskFont(.headline).lineLimit(1)
                 Text(work.peerGroup == nil ?
                     t("已为当前对话准备好公告板。加入协作组后，成员可以在这里查看和编辑。", "This board is ready. Join a group to share it with the other agents.") :
                     t("组员可以查看和编辑下方的组内公告板。", "Everyone in this group can read and edit its boards."))
-                    .foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.secondary).deskFont(.caption).fixedSize(horizontal: false, vertical: true)
                 DisclosureGroup(t("单独授权的文档", "Separate documents"), isExpanded: $manualDocument) {
                     VStack(alignment: .leading, spacing: 8) {
                         TextField(t("文档标题", "Document title"), text: $draft).textFieldStyle(.roundedBorder)
@@ -347,7 +349,7 @@ struct SharedWorkspacePanel: View {
                     }
                 }
                 Divider()
-                ScrollView {
+                DeskScrollView {
                     VStack(alignment: .leading) {
                         ForEach(docs.indices, id: \.self) { i in
                             let doc = docs[i]
@@ -358,12 +360,12 @@ struct SharedWorkspacePanel: View {
                                 perform { try await openDocument() }
                             } label: {
                                 HStack {
-                                    Image(systemName: doc["autoBoard"] as? Bool == true ? "rectangle.on.rectangle" : "doc")
+                                    Image(deskIcon: doc["autoBoard"] as? Bool == true ? "rectangle.on.rectangle" : "doc")
                                     VStack(alignment:.leading, spacing:3) {
                                         Text(doc["title"] as? String ?? "").lineLimit(1).truncationMode(.middle)
                                         if let owner = doc["owner"] as? String, doc["autoBoard"] as? Bool == true {
                                             let name = work.localGroup.first(where: { $0.route.id == owner })?.agent.title ?? t("协作组","Group")
-                                            Text(name + " · " + String(owner.suffix(6))).font(.caption).foregroundStyle(.secondary)
+                                            Text(name + " · " + String(owner.suffix(6))).deskFont(.caption).foregroundStyle(.secondary)
                                         }
                                     }
                                     Spacer()
@@ -377,7 +379,7 @@ struct SharedWorkspacePanel: View {
                             }.buttonStyle(.plain).disabled(!bodyDraft.isEmpty)
                         }
                     }
-                }
+                }.deskScrollGutters(16)
             }.frame(width: 190)
             Divider()
             if let doc = selectedDoc {
@@ -404,7 +406,7 @@ struct SharedWorkspacePanel: View {
                                 WorkBadge(agent: member.agent, size: 17).help(member.agent.title)
                             }
                             Text(t("可编辑", "Can edit") + " · " + String((doc["roles"] as? [String: String])?.count ?? 1))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .deskFont(.caption).foregroundStyle(.secondary)
                             Spacer()
                         }
                     }
@@ -412,18 +414,18 @@ struct SharedWorkspacePanel: View {
                         let exportsForDocument = exports.records(endpoint, doc: selected)
                         HStack {
                             if !exportsForDocument.isEmpty {
-                                Menu(t("已共享副本", "Shared copies") + " · " + String(exportsForDocument.count)) {
+                                DeskMenu(t("已共享副本", "Shared copies") + " · " + String(exportsForDocument.count)) {
                                     ForEach(exportsForDocument) { row in
-                                        Menu(
+                                        DeskMenu(
                                             String(row.folder.deletingLastPathComponent().lastPathComponent) + " · "
                                                 + String(row.id.suffix(6))
                                         ) {
                                             Text(t("已同步版本", "Synced revision") + " " + String(max(0, row.through)))
                                             if let failure = exports.failures[row.id] { Text(failure) }
-                                            Button(t("在访达中显示", "Show in Finder")) {
+                                            DeskMenuAction(t("在访达中显示", "Show in Finder")) {
                                                 NSWorkspace.shared.activateFileViewerSelecting([row.folder])
                                             }
-                                            Button(t("停止共享副本", "Stop exchange"), role: .destructive) {
+                                            DeskMenuAction(t("停止共享副本", "Stop exchange"), role: .destructive) {
                                                 exports.stop(row.id)
                                             }
                                         }
@@ -444,7 +446,7 @@ struct SharedWorkspacePanel: View {
                                 }
                             } label: {
                                 Label(
-                                    t("共享 Markdown 副本", "Share Markdown copy"), systemImage: "folder.badge.plus")
+                                    t("共享 Markdown 副本", "Share Markdown copy"), deskIcon: "folder.badge.plus")
                             }
                         }.controlSize(.small)
                     }
@@ -475,15 +477,15 @@ struct SharedWorkspacePanel: View {
                             }
                         }.controlSize(.small).disabled(!bodyDraft.isEmpty || offline)
                     }
-                    ScrollView {
+                    DeskScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             if heads.isEmpty && files.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Label(t("从第一条进展开始", "Post the first update"), systemImage: "square.and.pencil")
-                                        .font(.headline)
+                                    Label(t("从第一条进展开始", "Post the first update"), deskIcon: "square.and.pencil")
+                                        .deskFont(.headline)
                                     Text(t("在下方写一条分工或约定，点「静默保存」。也可以让智能体把工作结果写在这块公告板上。",
                                            "Add a note or responsibilities below and choose Save quietly. You can also ask an agent to post results here."))
-                                        .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                        .foregroundStyle(.secondary).deskFont(.callout).fixedSize(horizontal: false, vertical: true)
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
                                     .background(app.accent.opacity(0.05), in: .rect(cornerRadius: 12))
                             }
@@ -491,12 +493,12 @@ struct SharedWorkspacePanel: View {
                                 let row = heads[i]
                                 if let key = row["section"] as? String, !key.hasPrefix("attachment:") {
                                     HStack {
-                                        Text(key.components(separatedBy: " · note:").first ?? key).font(.headline)
+                                        Text(key.components(separatedBy: " · note:").first ?? key).deskFont(.headline)
                                         Text(
                                             "v\(row["rev"] as? Int ?? 0) · "
                                                 + String((row["author"] as? String ?? "").suffix(6))
                                         )
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .deskFont(.caption).foregroundStyle(.secondary)
                                         Spacer()
                                         if editable {
                                             Button(t("编辑", "Edit")) {
@@ -513,7 +515,7 @@ struct SharedWorkspacePanel: View {
                                 Button {
                                     download(files[i])
                                 } label: {
-                                    Label(files[i]["name"] as? String ?? "", systemImage: "arrow.down.doc")
+                                    Label(files[i]["name"] as? String ?? "", deskIcon: "arrow.down.doc")
                                 }.buttonStyle(.link)
                             }
                             DisclosureGroup(t("修订历史", "Revision history") + " · \(changes.count)") {
@@ -531,12 +533,12 @@ struct SharedWorkspacePanel: View {
                                 Text(conflict).textSelection(.enabled)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                    }
+                    }.deskScrollGutters(16)
                     if editable { editor }
                 }
             } else {
                 ContentUnavailableView(
-                    t("公告板", "Bulletin board"), systemImage: "doc.on.doc",
+                    t("公告板", "Bulletin board"), deskIcon: "doc.on.doc",
                     description: Text(
                         t(
                             "更新会留下未读标记，不会打断正在执行的任务。",
@@ -558,7 +560,7 @@ struct SharedWorkspacePanel: View {
                     panel.allowsMultipleSelection = false
                     if panel.runModal() == .OK { sharingFile = panel.url }
                 } label: {
-                    Label(t("附件", "Attach"), systemImage: "paperclip")
+                    Label(t("附件", "Attach"), deskIcon: "paperclip")
                 }
                 Spacer()
                 if base > 0 || !bodyDraft.isEmpty { Button(t("取消", "Cancel")) { clearEdit() } }
@@ -586,7 +588,7 @@ struct SharedWorkspacePanel: View {
     private var dispatches: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Picker(t("协作", "Run"), selection: $run) {
+                DeskPicker(t("协作", "Run"), selection: $run) {
                     Text(t("新协作", "New run")).tag("")
                     ForEach(runs.indices, id: \.self) { i in
                         Text(runs[i]["objective"] as? String ?? "").tag(runs[i]["id"] as? String ?? "")
@@ -642,10 +644,10 @@ struct SharedWorkspacePanel: View {
                 .chatReturn(enabled:canMessage) {postMessage()}
             if runOwner {
                 HStack {
-                    Menu {
+                    DeskMenu(indicator: true) {
                         ForEach(tasks.indices, id: \.self) { i in
                             let id = tasks[i]["id"] as? String ?? ""
-                            Toggle(
+                            DeskMenuToggle(
                                 tasks[i]["spec"] as? String ?? "",
                                 isOn: Binding(
                                     get: { dependencies.contains(id) },
@@ -656,7 +658,7 @@ struct SharedWorkspacePanel: View {
                     } label: {
                         Label(
                             t("前置任务", "Depends on") + " · " + String(dependencies.count),
-                            systemImage: "arrow.triangle.branch")
+                            deskIcon: "arrow.triangle.branch")
                     }
                     .fixedSize().disabled(tasks.isEmpty)
                     TextField(t("如需确认，填写决策问题", "Optional decision before dispatch"), text: $decision)
@@ -701,7 +703,7 @@ struct SharedWorkspacePanel: View {
                         }
                     }
                     if !files.isEmpty {
-                        Picker(t("附件", "File"), selection: $attachment) {
+                        DeskPicker(t("附件", "File"), selection: $attachment) {
                             Text(t("无附件", "None")).tag("")
                             ForEach(files.indices, id: \.self) { i in
                                 Text(files[i]["name"] as? String ?? "").tag(files[i]["id"] as? String ?? "")
@@ -729,7 +731,7 @@ struct SharedWorkspacePanel: View {
                 }
             }
             Divider()
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if runOwner && !offline {
                         ForEach(prompts) { question in
@@ -746,7 +748,7 @@ struct SharedWorkspacePanel: View {
                     ForEach(gates.indices, id: \.self) { index in
                         if runOwner && gates[index]["state"] as? String == "pending" {
                             HStack {
-                                Label(gates[index]["question"] as? String ?? "", systemImage: "questionmark.circle")
+                                Label(gates[index]["question"] as? String ?? "", deskIcon: "questionmark.circle")
                                 Spacer()
                                 ForEach(["approved", "denied"], id: \.self) { answer in
                                     Button(answer == "approved" ? t("通过", "Approve") : t("否决", "Deny")) {
@@ -775,7 +777,7 @@ struct SharedWorkspacePanel: View {
                                     (msg["kind"] as? String ?? "") + " · "
                                         + String((msg["from"] as? String ?? "").suffix(8))
                                 )
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .deskFont(.caption.weight(.medium)).foregroundStyle(.secondary)
                                 Spacer()
                                 if msg["dispatch"] is String, msg["kind"] as? String == "dispatch" {
                                     Button(t("在此会话执行", "Run here")) {
@@ -793,12 +795,12 @@ struct SharedWorkspacePanel: View {
                             }
                             Text(verbatim: msg["text"] as? String ?? "").textSelection(.enabled)
                             ForEach(msg["attachments"] as? [String] ?? [], id: \.self) { key in
-                                Text(key).font(.caption).textSelection(.enabled)
+                                Text(key).deskFont(.caption).textSelection(.enabled)
                             }
                         }.padding(12).background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
                     }
                 }
-            }
+            }.deskScrollGutters(22)
         }
     }
     private func workItem(_ item: Object) -> some View {
@@ -844,7 +846,7 @@ struct SharedWorkspacePanel: View {
                     }
                 }
             }.controlSize(.small)
-            if let info = item["note"] as? String { Text(info).font(.callout).foregroundStyle(.secondary) }
+            if let info = item["note"] as? String { Text(info).deskFont(.callout).foregroundStyle(.secondary) }
         }
     }
     private func clearEdit() {
@@ -931,10 +933,10 @@ private struct WorkspaceRevision: View {
             if expanded {
                 VStack(alignment: .leading, spacing: 5) {
                     if previous != nil {
-                        Text(english ? "Before" : "修改前").font(.caption)
+                        Text(english ? "Before" : "修改前").deskFont(.caption)
                         Text(verbatim: old).textSelection(.enabled).foregroundStyle(.secondary)
                     }
-                    Text(english ? "In this revision" : "本版内容").font(.caption)
+                    Text(english ? "In this revision" : "本版内容").deskFont(.caption)
                     Text(verbatim: current).textSelection(.enabled).foregroundStyle(.primary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(9).background(
                     .quaternary.opacity(0.45), in: .rect(cornerRadius: 8))
@@ -949,7 +951,7 @@ private struct WorkspaceRevision: View {
                     verbatim: (author.hasPrefix("external:") ? (english ? "External · " : "外部 · ") : "")
                         + String(author.suffix(6)))
                 Text(stamp, format: .dateTime.month().day().hour().minute())
-            }.font(.caption)
+            }.deskFont(.caption)
         }
     }
 }

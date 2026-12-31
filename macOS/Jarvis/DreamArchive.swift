@@ -35,7 +35,7 @@ struct DreamArchiveButtons: View {
             if FileManager.default.fileExists(atPath: doc.file(app.home, day: test.day).path) {
                 Button(doc.title(app.english)) { selected = doc }
             }
-        }.sheet(item: $selected) { doc in
+        }.deskSheet(item: $selected) { doc in
             DreamArchiveReader(doc: doc, day: test.day, home: app.home, english: app.english)
         }
     }
@@ -46,23 +46,23 @@ struct DreamArchiveReader: View {
     let day: Date
     let home: URL
     let english: Bool
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var document: String?
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: doc == .report ? "checkmark.seal" : "doc.text")
+                Image(deskIcon: doc == .report ? "checkmark.seal" : "doc.text")
                     .font(.title2).foregroundStyle(.indigo)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(doc.title(english)).font(.title3.weight(.semibold))
+                    Text(doc.title(english)).deskFont(.title3.weight(.semibold))
                     Text(DreamHistory.stamp(day) + (english ? "  ·  Saved snapshot" : "  ·  历史快照"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .deskFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(english ? "Done" : "完成") { dismiss() }.keyboardShortcut(.defaultAction)
             }.padding(20)
             Divider()
-            ScrollView {
+            DeskScrollView {
                 if let document {
                     WorkReply(source: document, english: english).equatable().padding(24)
                 } else {

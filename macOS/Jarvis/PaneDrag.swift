@@ -124,16 +124,16 @@ struct PaneDragOverlay:View {
                         .fill(.gray.opacity(0.23)).shadow(color:.black.opacity(0.18),radius:12,y:4)
                         .overlay {RoundedRectangle(cornerRadius:15).stroke(.secondary.opacity(0.6),lineWidth:1.5)}
                         .overlay {
-                            Label(label,systemImage:cue.swap ? "arrow.left.arrow.right" : (cue.layout.vertical ? "rectangle.split.1x2":"rectangle.split.2x1"))
-                                .font(.callout.weight(.medium)).padding(.horizontal,14).padding(.vertical,8)
+                            Label(label,deskIcon:cue.swap ? "arrow.left.arrow.right" : (cue.layout.vertical ? "rectangle.split.1x2":"rectangle.split.2x1"))
+                                .deskFont(.callout.weight(.medium)).padding(.horizontal,14).padding(.vertical,8)
                                 .background(.regularMaterial,in:Capsule())
                         }
                         .frame(width:max(0,box.width),height:max(0,box.height))
                         .position(x:box.midX,y:box.midY)
                         .animation(reduceMotion ? nil : .easeOut(duration:0.13),value:box)
                 }
-                Label(drag.title,systemImage:"rectangle.on.rectangle")
-                    .font(.callout.weight(.semibold)).lineLimit(1).frame(maxWidth:156)
+                Label(drag.title,deskIcon:"rectangle.on.rectangle")
+                    .deskFont(.callout.weight(.semibold)).lineLimit(1).frame(maxWidth:156)
                     .padding(9).background(.thickMaterial,in:.rect(cornerRadius:10))
                     .shadow(color:.black.opacity(0.24),radius:8,y:3)
                     .position(x:min(geo.size.width-90,max(90,p.x)),y:min(geo.size.height-19,max(19,p.y-23)))

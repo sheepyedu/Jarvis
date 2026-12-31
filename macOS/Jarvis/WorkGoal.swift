@@ -83,20 +83,20 @@ struct WorkGoalBar:View {
     var body:some View {
         let running=work.active && (work.live?.goalRequest != nil || work.live?.intentGoalScope != nil)
         HStack(spacing:9) {
-            Image(systemName:goal.status=="complete" ? "checkmark.circle.fill":"target").foregroundStyle(.tint)
+            Image(deskIcon:goal.status=="complete" ? "checkmark.circle.fill":"target").foregroundStyle(.tint)
             VStack(alignment:.leading,spacing:3) {
-                Text(verbatim:goal.objective).lineLimit(2).font(.callout.weight(.medium)).help(goal.objective)
+                Text(verbatim:goal.objective).lineLimit(2).deskFont(.callout.weight(.medium)).help(goal.objective)
                 let label=goal.status=="active" && !running ? (en ? "Interrupted":"已中断"):goal.label(en)
-                Text(work.agent == .dsh ? "Jarvis Goal · \(label) · \(goal.seconds)s" : "Goal · \(label) · \(goal.tokensUsed) tokens · \(goal.seconds)s").font(.caption).foregroundStyle(.secondary)
+                Text(work.agent == .dsh ? "Jarvis Goal · \(label) · \(goal.seconds)s" : "Goal · \(label) · \(goal.tokensUsed) tokens · \(goal.seconds)s").deskFont(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength:0)
             if goal.status != "complete" {
                 Button { work.startGoal(running ? "pause":"resume",english:en) } label:{
-                    Image(systemName:running ? "pause.fill":"play.fill")
+                    Image(deskIcon:running ? "pause.fill":"play.fill")
                 }.help(running ? (work.agent == .dsh ? (en ? "Pause now":"立即暂停") : (en ? "Pause after this turn":"本轮后暂停")) : (en ? "Resume":"继续"))
                 .disabled(work.active && (!running || goal.status != "active"))
             }
-            Button {work.startGoal("clear",english:en)} label:{Image(systemName:"xmark")}
+            Button {work.startGoal("clear",english:en)} label:{Image(deskIcon:"xmark")}
                 .help(en ? "Clear goal":"移除目标").disabled(work.active && !running)
         }.buttonStyle(.borderless).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
     }

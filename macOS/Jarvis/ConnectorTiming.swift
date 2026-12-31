@@ -184,11 +184,11 @@ struct TimingControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 12) {
-                Label(app.t("同步方式", "Sync mode"), systemImage: "clock.arrow.circlepath").font(
+                Label(app.t("同步方式", "Sync mode"), deskIcon: "clock.arrow.circlepath").deskFont(
                     .callout.weight(.medium))
                 Spacer()
                 if item.id=="x" {
-                    Label(item.intervalTitle(app.english),systemImage:"archivebox").foregroundStyle(.secondary)
+                    Label(item.intervalTitle(app.english),deskIcon:"archivebox").foregroundStyle(.secondary)
                 } else {
                 Picker(
                     app.t("同步方式", "Sync mode"),
@@ -201,21 +201,21 @@ struct TimingControl: View {
                 }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityIdentifier("sync.mode." + item.id)
                 .tourTarget(.manual, .interval, when:item.id == "codex")
                 if item.intervalMinutes > 0 {
-                    Menu {
+                    DeskMenu(indicator: true) {
                         ForEach(options, id: \.self) { m in
                             let label = title(m)
-                            Button {
+                            DeskMenuAction {
                                 change(m)
                             } label: {
                                 if item.intervalMinutes == m {
-                                    Label(label, systemImage: "checkmark")
+                                    Label(label, deskIcon: "checkmark")
                                 } else {
                                     Text(label)
                                 }
                             }
                         }
-                        Divider()
-                        Button(app.t("自定义…", "Custom…")) {
+                        DeskMenuSeparator()
+                        DeskMenuAction(app.t("自定义…", "Custom…")) {
                             input = String(item.intervalMinutes)
                             custom = true
                         }
@@ -225,13 +225,13 @@ struct TimingControl: View {
                 }
                 }
             }.disabled(item.legacySchedule)
-            Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(hint).deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .alert(app.t("自定义同步间隔", "Custom interval"), isPresented: $custom) {
-            TextField(app.t("分钟", "Minutes"), text: $input)
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("保存", "Save")) { if let m = Int(input), (1...10080).contains(m) { change(m) } }.disabled(
-                !(1...10080).contains(Int(input) ?? 0))
+        .deskAlert(app.t("自定义同步间隔", "Custom interval"), isPresented: $custom, input: (app.t("分钟", "Minutes"), $input)) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("保存", "Save"), isDefault: true, disabled: !(1...10080).contains(Int(input) ?? 0)) {
+                if let m = Int(input), (1...10080).contains(m) { change(m) }
+            }
         } message: {
             Text(app.t("请输入 1 至 10,080 之间的整数，单位为分钟。", "Enter a whole number of minutes from 1 to 10,080."))
         }

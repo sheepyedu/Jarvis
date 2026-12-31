@@ -8,14 +8,14 @@ struct ImportManual: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: "book.pages").foregroundStyle(app.accent)
-                Text(t("连接器指南", "Connector guide")).font(.headline)
+                Image(deskIcon: "book.pages").foregroundStyle(app.accent)
+                Text(t("连接器指南", "Connector guide")).deskFont(.headline)
                 Spacer()
                 Picker("", selection: $page) {
                     Text(t("如何导入", "Import")).tag(0)
                     Text(t("编写规范", "Specification")).tag(1)
                     Text(t("示例", "Example")).tag(2)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }.deskPageTabs().labelsHidden().fixedSize()
             }
             Divider()
             Group {
@@ -71,7 +71,7 @@ struct ImportManual: View {
                         ))
                 } else {
                     HStack {
-                        Text(t("完整的只读连接器", "Read-only connector")).font(.headline)
+                        Text(t("完整的只读连接器", "Read-only connector")).deskFont(.headline)
                         Spacer()
                         Button(copied ? t("已复制", "Copied") : t("复制 JSON", "Copy JSON")) {
                             NSPasteboard.general.clearContents()
@@ -79,7 +79,7 @@ struct ImportManual: View {
                                 ConnectorImport.sample(english: app.english), forType: .string)
                         }
                     }
-                    Text(verbatim: ConnectorImport.sample(english: app.english)).font(
+                    Text(verbatim: ConnectorImport.sample(english: app.english)).deskFont(
                         .system(.callout, design: .monospaced)
                     ).padding(13).frame(maxWidth: .infinity, alignment: .leading).background(
                         .black.opacity(0.06), in: .rect(cornerRadius: 10))
@@ -95,10 +95,10 @@ struct ImportManual: View {
     }
     private func step(_ number: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(number).font(.caption.monospacedDigit().bold()).foregroundStyle(app.accent).padding(.top, 2)
+            Text(number).deskFont(.caption.monospacedDigit().bold()).foregroundStyle(app.accent).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.body.weight(.semibold))
-                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3).fixedSize(
+                Text(title).deskFont(.body.weight(.semibold))
+                Text(text).deskFont(.callout).foregroundStyle(.secondary).lineSpacing(3).fixedSize(
                     horizontal: false, vertical: true)
             }
         }

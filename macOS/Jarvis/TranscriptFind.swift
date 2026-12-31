@@ -179,8 +179,16 @@ struct TranscriptFindPanel: ViewModifier {
                 if (note.object as? TranscriptFind.Scope) == scope { show() }
             }
             .onAppear { saved = TranscriptFind.Memory.load(scope) }
+            .onChange(of: scope) { old, next in
+                TranscriptFind.Memory.save(saved, for: old)
+                jump = nil
+                cursor = TranscriptFind.Selection()
+                displayed = []
+                saved = TranscriptFind.Memory.load(next)
+                seek = saved.open && !saved.query.isEmpty
+            }
             .onDisappear { TranscriptFind.Memory.save(saved, for:scope) }
-            .task(id:request) {
+            .task(id: SearchTask(scope: scope, query: request)) {
                 let job = Task.detached(priority:.userInitiated) { request.matches() }
                 let hits = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
                 guard !Task.isCancelled else { return }
@@ -190,6 +198,11 @@ struct TranscriptFindPanel: ViewModifier {
                 else if !request.query.isEmpty { saved.selected = cursor.active?.location }
             }
     }
+    private struct SearchTask: Equatable {
+        let scope: TranscriptFind.Scope
+        let query: TranscriptFind.Search
+    }
+
     private func show() {
         if !saved.open { saved.open = true; seek = !saved.query.isEmpty }
         DispatchQueue.main.async { if saved.open { focused = true } }
@@ -225,7 +238,7 @@ struct TranscriptFindPanel: ViewModifier {
     private var bar: some View {
         VStack(alignment:.leading,spacing:7) {
             HStack(spacing:8) {
-                Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+                Image(deskIcon:"magnifyingglass").foregroundStyle(.secondary)
                 TextField(english ? "Find in chat" : "在对话中查找",text:Binding(
                     get:{saved.query}, set:{ text in
                         guard text != saved.query else {return}
@@ -237,16 +250,17 @@ struct TranscriptFindPanel: ViewModifier {
                     .onSubmit { step(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
                 Text(cursor.active == nil ? (saved.query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                      ? "0/0" : (english ? "No results" : "无结果")) : "\(cursor.current + 1)/\(cursor.results.count)")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                    .deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                 Divider().frame(height:15)
-                Button { step(-1) } label: { Image(systemName:"chevron.up") }
+                Button { step(-1) } label: { Image(deskIcon:"chevron.up") }
                     .disabled(cursor.active == nil).help(english ? "Previous · ⇧⌘G" : "上一处 · ⇧⌘G")
-                Button { step(1) } label: { Image(systemName:"chevron.down") }
+                Button { step(1) } label: { Image(deskIcon:"chevron.down") }
                     .disabled(cursor.active == nil).help(english ? "Next · ⌘G" : "下一处 · ⌘G")
-                Button(action:close) { Image(systemName:"xmark") }.help(english ? "Close · Esc" : "关闭 · Esc")
+                Button(action:close) { Image(deskIcon:"xmark") }.help(english ? "Close · Esc" : "关闭 · Esc")
             }
+            .deskSearchRegion()
             if let hit = cursor.active, displayed.indices.contains(hit.source) {
-                excerpt(hit).font(.callout).lineLimit(1).truncationMode(.middle)
+                excerpt(hit).deskFont(.callout).lineLimit(1).truncationMode(.middle)
             }
         }.buttonStyle(.plain).padding(11).frame(maxWidth:350)
             .background(.regularMaterial,in:.rect(cornerRadius:12))

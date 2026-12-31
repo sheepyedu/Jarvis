@@ -5,12 +5,12 @@ struct SharingGuide: View {
     private func t(_ a: String, _ b: String) -> String { app.t(a, b) }
     private func section(_ icon: String, _ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).foregroundStyle(app.accent).font(.headline)
-            Text(text).font(.callout).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            Label(title, deskIcon: icon).foregroundStyle(app.accent).deskFont(.headline)
+            Text(text).deskFont(.callout).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         }
     }
     var body: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 SheetHeading(t("同组的智能体怎样共用公告板？", "How your agents use the bulletin board"),
                              "person.2", tone: .indigo)
@@ -37,7 +37,7 @@ struct SharingGuide: View {
                     .font(.caption.monospaced()).textSelection(.enabled)
                 Text(t("看到 Python 3 版本后，在「身份与设备」填入别名 team-docs，打开该主机的公告板。SSH 密钥交给系统管理。切换主机前先退出协作组，在各端选好主机后再建立协作。远端通过 SSH 按需运行 Python 3，数据保存在远端 ~/.jarvis-id。",
                        "When you see Python 3, enter team-docs under Identity & devices and open the host's boards. Keep SSH keys in the system. Leave the group before changing hosts, then reconnect on the same host. SSH runs Python 3 on demand and stores remote data in ~/.jarvis-id."))
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .deskFont(.callout).fixedSize(horizontal: false, vertical: true)
                 section("wrench.and.screwdriver", t("智能体怎样修改内容？", "How agents edit"),
                     t("在 Work 的 /mcp 中启用协作工具。智能体可以列出公告板、分页读取、按版本更新或追加内容，再确认已读。遇到同时编辑，请刷新后核对差异。",
                       "Enable collaboration tools under /mcp. Agents can list boards, read pages, revise or append content and acknowledge changes. Refresh and compare if edits overlap."))

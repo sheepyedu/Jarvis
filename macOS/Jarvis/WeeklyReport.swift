@@ -176,33 +176,17 @@ struct WeeklyPopup: View {
     @EnvironmentObject var app: JarvisStore
     let week: ReportWeek
     var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                app.showReport(week)
-            } label: {
-                HStack(spacing: 11) {
-                    Image(systemName: "calendar.badge.checkmark").font(.title2).foregroundStyle(.indigo)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(app.t("本周周报已生成", "Your weekly report is ready")).font(.headline)
-                        Text(week.range(app.english)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text(app.t("查看", "Read")).foregroundStyle(app.accent).padding(.leading, 10)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("review.week.open")
-            Button {
-                app.dismissReport(week)
-            } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain).accessibilityLabel(app.t("关闭", "Close"))
-        }.padding(15).glassEffect(.regular, in: .rect(cornerRadius: 18)).padding(.top, 52).padding(.trailing, 18)
+        DeskToastCard(title: app.t("本周周报已生成", "Your weekly report is ready"),
+                      detail: week.range(app.english), kind: .success,
+                      view: { app.showReport(week) }, close: { app.dismissReport(week) })
+            .accessibilityIdentifier("review.week.open")
     }
 }
 
 struct WeeklyHistory: View {
     @EnvironmentObject var app: JarvisStore
     @ObservedObject var book = BriefingStore.shared
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @State private var weeks: [ReportWeek] = []
     private func reload() {
         weeks = ReportWeek.history(home: app.home)
@@ -214,7 +198,7 @@ struct WeeklyHistory: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Text(app.t("周报历史", "Weekly reports")).font(.title2.bold())
+                Text(app.t("周报历史", "Weekly reports")).deskFont(.title2.bold())
                 Spacer()
                 Text(app.t("每周日 22:00 自动生成", "Sundays at 22:00")).foregroundStyle(.secondary)
                 Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -222,11 +206,11 @@ struct WeeklyHistory: View {
             Divider()
             if weeks.isEmpty {
                 ContentUnavailableView(
-                    app.t("暂无周报", "No reports yet"), systemImage: "calendar",
+                    app.t("暂无周报", "No reports yet"), deskIcon: "calendar",
                     description: Text(app.t("每周日晚上十点，周报会保存在这里。", "Weekly reports appear here on Sundays at 22:00.")))
             } else {
                 HStack(spacing: 16) {
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(alignment: .leading, spacing: 5) {
                             ForEach(weeks) { week in
                                 Button {
@@ -235,8 +219,8 @@ struct WeeklyHistory: View {
                                     if app.weeklyPopup == week { app.dismissReport(week) }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 5) {
-                                        Text(week.sunday, format: .dateTime.year().month().day()).font(.headline)
-                                        Text(week.range(app.english)).font(.caption).foregroundStyle(.secondary)
+                                        Text(week.sunday, format: .dateTime.year().month().day()).deskFont(.headline)
+                                        Text(week.range(app.english)).deskFont(.caption).foregroundStyle(.secondary)
                                     }.frame(maxWidth: .infinity, alignment: .leading).padding(11)
                                         .background(
                                             .indigo.opacity(week == app.reportSelection ? 0.12 : 0),
@@ -245,7 +229,7 @@ struct WeeklyHistory: View {
                                 }.buttonStyle(.plain)
                             }
                         }
-                    }.frame(width: 204)
+                    }.deskScrollGutters(16).frame(width: 204)
                     Divider()
                     if let week = app.reportSelection,
                         let report = book.pages[BriefingKey(.weekly, day: week.sunday, home: app.home)]
@@ -253,7 +237,7 @@ struct WeeklyHistory: View {
                         BriefingReader(page: report, title: week.range(app.english), kind: .weekly).id(week.id)
                     } else {
                         ContentUnavailableView(
-                            app.t("周报暂不可读", "Report unavailable"), systemImage: "doc.badge.ellipsis")
+                            app.t("周报暂不可读", "Report unavailable"), deskIcon: "doc.badge.ellipsis")
                     }
                 }
             }

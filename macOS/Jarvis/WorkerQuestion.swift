@@ -38,8 +38,8 @@ struct WorkerDecisionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label(english ? "Decision required" : "等待你确认", systemImage: "hand.raised.fill")
-                    .font(.headline).foregroundStyle(.orange)
+                Label(english ? "Decision required" : "等待你确认", deskIcon: "hand.raised.fill")
+                    .deskFont(.headline).foregroundStyle(.orange)
                 Spacer()
                 Text(String(question.sender.suffix(8)) + "  ·  " + String(question.dispatch.suffix(8)))
                     .font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -47,7 +47,7 @@ struct WorkerDecisionCard: View {
             Text(verbatim: question.question).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             HStack {
                 Text(english ? "This request only. No system or memory permissions change." : "仅对本次请求生效。不会更改系统或记忆权限。")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(english ? "Deny" : "拒绝") { respond(false) }
                 Button(english ? "Allow once" : "允许一次") { respond(true) }.buttonStyle(.borderedProminent)

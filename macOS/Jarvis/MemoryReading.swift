@@ -23,13 +23,13 @@ struct KnowledgeShelf: View {
                 TopicRankBadge(rank: row.topicRank)
                 TopicFlags(row: row)
                 Spacer()
-                Text(row.formattedDate(app.english)).font(.caption).foregroundStyle(.secondary)
+                Text(row.formattedDate(app.english)).deskFont(.caption).foregroundStyle(.secondary)
             }
             Button {
                 actions.open(row)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(row.title).font(.system(size: 17, weight: .semibold)).lineLimit(2)
+                    Text(row.title).deskFont(.system(size: 17, weight: .semibold)).lineLimit(2)
                     if !row.body.isEmpty {
                         Text(row.readingBody).lineLimit(4).lineSpacing(4)
                     } else if let scope = row.topicField(0) {
@@ -42,7 +42,7 @@ struct KnowledgeShelf: View {
                                 Text(
                                     row.topicField(1) == nil ? app.t("取舍原因", "Rationale") : app.t("证据与反例", "Evidence")
                                 )
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .deskFont(.caption.weight(.medium)).foregroundStyle(.secondary)
                                 Text(evidence).lineLimit(2).lineSpacing(2)
                             }
                         }.fixedSize(horizontal: false, vertical: true).padding(.vertical, 3)
@@ -50,31 +50,31 @@ struct KnowledgeShelf: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .multilineTextAlignment(.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.deskButtonCursors(.plain)
             if !row.source.isEmpty || !links.isEmpty {
                 Divider()
                 HStack {
                     if !row.source.isEmpty {
-                        Label(row.readingSource(app.english), systemImage: "bookmark").lineLimit(1).truncationMode(
+                        Label(row.readingSource(app.english), deskIcon: "bookmark").lineLimit(1).truncationMode(
                             .middle
                         )
                         .help(row.readingSource(app.english))
                     }
                     Spacer()
                     if !links.isEmpty {
-                        Menu {
+                        DeskMenu(indicator: true) {
                             ForEach(links) { linked in
-                                Button {
+                                DeskMenuAction {
                                     actions.open(linked)
                                 } label: {
-                                    Label(linked.title, systemImage: linked.category.icon)
+                                    Label(linked.title, deskIcon: linked.category.icon)
                                 }
                             }
                         } label: {
-                            Label(app.t("关联 \(links.count)", "\(links.count) linked"), systemImage: "link")
-                        }.menuStyle(.borderlessButton).fixedSize()
+                            Label(app.t("关联 \(links.count)", "\(links.count) linked"), deskIcon: "link")
+                        }.fixedSize()
                     }
-                }.font(.callout).foregroundStyle(.secondary)
+                }.deskFont(.callout).foregroundStyle(.secondary)
             }
         }.padding(17).modifier(TopicSurface(color: accent))
     }
@@ -141,10 +141,10 @@ struct LifeJournal: View {
                         HStack(spacing: 9) {
                             Circle().fill(tint).frame(width: 7, height: 7)
                             Text(date, format: .dateTime.year().month().day().weekday())
-                                .font(.system(size: 14, weight: .semibold))
+                                .deskFont(.system(size: 14, weight: .semibold))
                             Divider().frame(height: 12)
                             Text(String(index.entries[date]?.count ?? 0))
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .deskFont(.caption).monospacedDigit().foregroundStyle(.secondary)
                         }.padding(.top, date == visible.first ? 3 : 11)
                         ForEach(index.entries[date] ?? []) { entry in
                             event(entry).padding(.leading, 15)
@@ -165,7 +165,7 @@ struct LifeJournal: View {
         let cells = index.cells(active)
         return VStack(spacing: 13) {
             HStack(spacing: 8) {
-                Text(active, format: .dateTime.year().month(.wide)).font(.headline)
+                Text(active, format: .dateTime.year().month(.wide)).deskFont(.headline)
                 Spacer()
                 ForEach([-1, 1], id: \.self) { step in
                     let target = position + step
@@ -174,9 +174,9 @@ struct LifeJournal: View {
                         day = nil
                         month = months[target]
                     } label: {
-                        Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
+                        Image(deskIcon: step < 0 ? "chevron.left" : "chevron.right")
                             .frame(width: 19, height: 21).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!months.indices.contains(target))
+                    }.deskButtonCursors(.plain).disabled(!months.indices.contains(target))
                         .help(
                             step < 0
                                 ? app.t("上一个有记录的月份", "Previous month with entries")
@@ -185,7 +185,7 @@ struct LifeJournal: View {
             }.padding(.horizontal, 5)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7), spacing: 4) {
                 ForEach(0..<7, id: \.self) { slot in
-                    Text(names[(slot + calendar.firstWeekday - 1) % 7]).font(.caption).foregroundStyle(.secondary)
+                    Text(names[(slot + calendar.firstWeekday - 1) % 7]).deskFont(.caption).foregroundStyle(.secondary)
                         .padding(.bottom, 5)
                 }
                 ForEach(cells.indices, id: \.self) { slot in
@@ -202,12 +202,12 @@ struct LifeJournal: View {
                     day = nil
                     month = nil
                 } label: {
-                    Label(app.t("全部日期", "All dates"), systemImage: "calendar")
-                }.buttonStyle(.plain).disabled(month == nil && day == nil)
+                    Label(app.t("全部日期", "All dates"), deskIcon: "calendar")
+                }.deskButtonCursors(.plain).disabled(month == nil && day == nil)
                 Spacer()
                 Text(app.t("\(index.days.count) 天", index.days.count == 1 ? "1 day" : "\(index.days.count) days"))
                     .foregroundStyle(.secondary)
-            }.font(.callout).padding(.horizontal, 4)
+            }.deskFont(.callout).padding(.horizontal, 4)
         }.padding(15).frame(width: 254).modifier(MemoryPanel(radius: 18))
     }
 
@@ -217,13 +217,13 @@ struct LifeJournal: View {
         } label: {
             VStack(spacing: 2) {
                 Text(String(calendar.component(.day, from: date)))
-                    .font(.system(size: 12.5, weight: count > 0 ? .semibold : .regular, design: .rounded))
+                    .deskFont(.system(size: 12.5, weight: count > 0 ? .semibold : .regular, design: .rounded))
                 Circle().fill(tint.opacity(count == 0 ? 0 : 1)).frame(width: 4, height: 4)
             }
             .frame(width: 28, height: 29)
             .background(tint.opacity(selected ? 0.24 : count > 0 ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(count == 0)
+        }.deskButtonCursors(.plain).disabled(count == 0)
             .accessibilityLabel(Text(date, format: .dateTime.year().month().day()))
             .accessibilityValue(app.t("\(count) 条记录", count == 1 ? "1 entry" : "\(count) entries"))
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -237,24 +237,24 @@ struct LifeJournal: View {
                 Spacer()
                 if row.occurred == nil { Text(app.t("更新于", "Updated")) }
                 Text(LifeDates.date(row), format: .dateTime.hour().minute())
-            }.font(.callout).foregroundStyle(.secondary)
+            }.deskFont(.callout).foregroundStyle(.secondary)
             Button {
                 actions.open(row)
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(row.title).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    Text(row.title).deskFont(.system(size: 16, weight: .semibold)).lineLimit(2)
                     if !row.body.isEmpty { Text(row.readingBody).lineLimit(3).lineSpacing(3) }
                     if let setting = row.topicField(2) ?? row.topicField(0) {
-                        Label(setting, systemImage: row.topicField(2) == nil ? "leaf" : "mappin.and.ellipse")
-                            .font(.callout).lineLimit(1).foregroundStyle(.secondary)
+                        Label(setting, deskIcon: row.topicField(2) == nil ? "leaf" : "mappin.and.ellipse")
+                            .deskFont(.callout).lineLimit(1).foregroundStyle(.secondary)
                     }
                     if let frequency = row.topicField(1) {
-                        Label(frequency, systemImage: "repeat").font(.callout).lineLimit(1).foregroundStyle(
+                        Label(frequency, deskIcon: "repeat").deskFont(.callout).lineLimit(1).foregroundStyle(
                             .secondary)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.deskButtonCursors(.plain)
         }.padding(15).modifier(TopicSurface(color: tint))
     }
 }

@@ -89,7 +89,7 @@ struct MaterialAuthorization: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onAppear { target = library.pending?.account }
-            .sheet(item: $target, onDismiss: {
+            .deskSheet(item: $target, onDismiss: {
                 library.finishAuthorization(in: app)
             }) { item in
                 let session = library.pending?.session
@@ -181,40 +181,42 @@ private struct MaterialToolbar: View {
             tab(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane")
             tab(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up")
             Spacer(minLength: 8)
-            Menu {
-                Picker(en ? "File type" : "文件类型", selection: $filter.type) {
-                    Text(en ? "All types" : "全部类型").tag(nil as MaterialFileType?)
-                    ForEach(MaterialFileType.allCases, id: \.self) { type in
-                        Label(en ? type.styles.en : type.styles.zh, systemImage: type.styles.icon).tag(Optional(type))
+            DeskMenu {
+                DeskMenuChoice(en ? "All types" : "全部类型", selected: filter.type == nil) { filter.type = nil }
+                DeskMenuSeparator()
+                ForEach(MaterialFileType.allCases, id: \.self) { type in
+                    DeskMenuChoice(en ? type.styles.en : type.styles.zh, icon: type.styles.icon,
+                                   selected: filter.type == type) {
+                        filter.type = type
                     }
-                }.pickerStyle(.inline)
+                }
             } label: {
                 let title = filter.type.map { en ? $0.styles.en : $0.styles.zh } ?? (en ? "Filter" : "筛选")
-                Label(title, systemImage: "line.3.horizontal.decrease")
+                Label(title, deskIcon: "line.3.horizontal.decrease")
                     .foregroundStyle(filter.type == nil ? Color.secondary : Color.accentColor)
+                    .padding(.horizontal, 10).frame(height: 32)
+                    .background(Color.primary.opacity(filter.type == nil ? 0.045 : 0.08), in: .rect(cornerRadius: 9))
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .padding(.horizontal, 10).frame(height: 32)
-            .background(Color.primary.opacity(filter.type == nil ? 0.045 : 0.08), in: .rect(cornerRadius: 9))
-            .help(en ? "Filter by file type" : "按文件类型筛选")
+            .fixedSize()
             .accessibilityIdentifier("materials.filter")
             if filter.type != nil {
                 Button { filter.type = nil } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 20, height: 32)
-                }.help(en ? "Clear file type" : "清除文件类型筛选")
-                .accessibilityLabel(en ? "Clear file type" : "清除文件类型筛选")
+                    Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 20, height: 32)
+                }.deskTooltip(en ? "Clear file type" : "清除文件类型筛选")
             }
-            layout(false, "list.bullet", en ? "List view" : "列表视图")
-            layout(true, "square.grid.2x2", en ? "Grid view" : "网格视图")
+            DeskBarGroup {
+                layout(false, "list.bullet", en ? "List view" : "列表视图")
+                layout(true, "square.grid.2x2", en ? "Grid view" : "网格视图")
+            }
         }
-        .buttonStyle(.plain).lineLimit(1)
+        .deskButtonCursors(.plain).lineLimit(1)
     }
 
     private func tab(_ source: MaterialFilter.Source, _ name: String, icon: String? = nil) -> some View {
         let selected = filter.source == source
         return Button { filter.source = source } label: {
             HStack(spacing: 6) {
-                if let icon { Image(systemName: icon) }
+                if let icon { Image(deskIcon: icon) }
                 Text(name)
             }.fontWeight(.medium).padding(.horizontal, 10).frame(height: 32)
         }.buttonStyle(MaterialOptionStyle(selected: selected))
@@ -223,11 +225,8 @@ private struct MaterialToolbar: View {
     }
 
     private func layout(_ isGrid: Bool, _ icon: String, _ name: String) -> some View {
-        Button { grid = isGrid } label: {
-            Image(systemName: icon).font(.system(size: 15, weight: .medium)).frame(width: 34, height: 32)
-        }.buttonStyle(MaterialOptionStyle(selected: grid == isGrid))
-        .help(name).accessibilityLabel(name).accessibilityAddTraits(grid == isGrid ? .isSelected : [])
-        .accessibilityIdentifier(isGrid ? "materials.grid" : "materials.list")
+        DeskBarButton(icon, name, selected: grid == isGrid) { grid = isGrid }
+            .accessibilityIdentifier(isGrid ? "materials.grid" : "materials.list")
     }
 }
 
@@ -239,6 +238,7 @@ private struct MaterialOptionStyle: ButtonStyle {
             .background(Color.primary.opacity(configuration.isPressed ? 0.13 : selected ? 0.075 : 0),
                         in: .rect(cornerRadius: 9))
             .contentShape(Rectangle())
+            .deskHandCursor()
     }
 }
 
@@ -257,7 +257,7 @@ private struct MaterialCard: View {
                     if let thumbnail {
                         Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
                     } else {
-                        Image(systemName: style.icon).font(.system(size: 32, weight: .regular)).foregroundStyle(style.color)
+                        Image(deskIcon: style.icon).font(.system(size: 32, weight: .regular)).foregroundStyle(style.color)
                     }
                 }
                 .clipShape(.rect(cornerRadius: 8))
@@ -267,11 +267,11 @@ private struct MaterialCard: View {
                 Spacer(minLength: 0)
                 Text(record.fileURL.pathExtension.uppercased()).fontWeight(.medium)
             }.foregroundStyle(.secondary).lineLimit(1)
-            Text(processing.label(en)).font(.caption).foregroundStyle(.secondary)
+            Text(processing.label(en)).deskFont(.caption).foregroundStyle(.secondary)
             Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
                 .foregroundStyle(.secondary)
         }
-        .font(.callout).padding(12)
+        .deskFont(.callout).padding(12)
         .background(Color.primary.opacity(hovered ? 0.055 : 0.018), in: .rect(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.105)) }
         .contentShape(Rectangle()).onHover { hovered = $0 }
@@ -331,7 +331,7 @@ struct MaterialsView: View {
                     .help(app.t("仅统计可提炼的资料，处理后不一定产生新记忆。", "Only eligible files count. Processing may yield no new memories."))
                 ProgressView(value: Double(done), total: Double(states.count)).frame(maxWidth: 220)
                 if states.contains(.running) { ProgressView().controlSize(.small) }
-            }.font(.callout).foregroundStyle(.secondary)
+            }.deskFont(.callout).foregroundStyle(.secondary)
         }
     }
 
@@ -353,25 +353,25 @@ struct MaterialsView: View {
                 } else if library.filter != MaterialFilter() {
                     Text(en ? "Showing \(rows.count) of \(library.records.count)" : "显示 \(rows.count) / \(library.records.count) 份")
                         .foregroundStyle(.secondary).monospacedDigit()
-                    Button(app.t("清除条件", "Clear filters")) { library.filter = MaterialFilter() }.buttonStyle(.link)
+                    Button(app.t("清除条件", "Clear filters")) { library.filter = MaterialFilter() }.deskButtonCursors(.link)
                 } else {
                     Text(en ? "\(library.records.count) local copies" : "本机共 \(library.records.count) 份")
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer()
-                Menu {
-                    Button(app.t("飞书文档", "Feishu documents")) { start("document") }
-                    Button(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
+                DeskMenu {
+                    DeskMenuAction(app.t("飞书文档", "Feishu documents")) { start("document") }
+                    DeskMenuAction(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
                 } label: {
                     HStack(spacing: 6) {
                         ConnectorLogo(id: "feishu", size: 18)
                         Text(app.t("飞书导入", "Import from Feishu"))
-                        Image(systemName:"chevron.down").font(.caption)
+                        Image(deskIcon:"chevron.down").font(.caption)
                     }
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                }.fixedSize()
                     .accessibilityIdentifier("materials.feishu")
                 Button(action: chooseFiles) {
-                    Label(app.t("本地上传", "Upload files"), systemImage: "square.and.arrow.up")
+                    Label(app.t("本地上传", "Upload files"), deskIcon: "square.and.arrow.up")
                 }.buttonStyle(ConnectorPrimary()).accessibilityIdentifier("materials.upload")
             }.disabled(library.progress != nil)
             MaterialToolbar(filter: $library.filter, grid: $grid, en: en)
@@ -383,43 +383,43 @@ struct MaterialsView: View {
                         Text(en ? "\(hidden.count) hidden by filters" : "当前筛选未显示 \(hidden.count) 份")
                             .foregroundStyle(.secondary)
                         if hidden.count == 1 {
-                            Button(app.t("查看本次上传", "View import")) { preview = hidden.first }.buttonStyle(.link)
+                            Button(app.t("查看本次上传", "View import")) { preview = hidden.first }.deskButtonCursors(.link)
                         } else {
-                            Menu(app.t("查看未显示的资料", "Hidden imports")) {
+                            DeskMenu(app.t("查看未显示的资料", "Hidden imports")) {
                                 ForEach(hidden) { item in
-                                    Button(item.name) { preview = item }
+                                    DeskMenuAction(item.name) { preview = item }
                                 }
-                            }.menuStyle(.borderlessButton).fixedSize()
+                            }.fixedSize()
                         }
                     }
                     Spacer()
                     if !library.failures.isEmpty {
                         Button(en ? "Errors (\(library.failures.count))" : "查看失败原因（\(library.failures.count)）") {
                             errorsVisible = true
-                        }.buttonStyle(.link).foregroundStyle(.orange)
+                        }.deskButtonCursors(.link).foregroundStyle(.orange)
                     }
                     Button { library.notice = ""; library.failures = [] } label: {
-                        Image(systemName: "xmark").accessibilityLabel(app.t("关闭", "Close"))
-                    }.buttonStyle(.plain)
-                }.font(.callout)
+                        Image(deskIcon: "xmark").accessibilityLabel(app.t("关闭", "Close"))
+                    }.deskButtonCursors(.plain)
+                }.deskFont(.callout)
             }
             memoryProgress
             if library.records.isEmpty {
                 VStack(spacing: 12) {
-                    Image(systemName: "folder.badge.plus").font(.system(size: 42, weight: .light))
+                    Image(deskIcon: "folder.badge.plus").font(.system(size: 42, weight: .light))
                         .foregroundStyle(app.accent).padding(.bottom, 4)
-                    Text(app.t("还没有资料", "No materials yet")).font(.title2.weight(.semibold))
+                    Text(app.t("还没有资料", "No materials yet")).deskFont(.title2.weight(.semibold))
                     Text(app.t("从飞书导入或上传本地文件，即可在这里离线预览。", "Import from Feishu or upload files to preview them offline."))
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if rows.isEmpty {
                 ContentUnavailableView {
-                    Label(app.t("没有符合条件的资料", "No matching materials"), systemImage: "line.3.horizontal.decrease.circle")
+                    Label(app.t("没有符合条件的资料", "No matching materials"), deskIcon: "line.3.horizontal.decrease.circle")
                 } actions: {
                     Button(app.t("清除筛选", "Clear filters")) { library.filter = MaterialFilter() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
+                DeskScrollView {
                     if grid {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 186), spacing: 14)], spacing: 14) {
                             ForEach(rows) { record in
@@ -430,7 +430,7 @@ struct MaterialsView: View {
                         }
                     } else {
                         LazyVStack(spacing: 0) {
-                            columns(nil).font(.callout).foregroundStyle(.secondary).padding(.bottom, 10)
+                            columns(nil).deskFont(.callout).foregroundStyle(.secondary).padding(.bottom, 10)
                             ForEach(rows) { record in
                                 Divider()
                                 Button { preview = record } label: {
@@ -440,27 +440,28 @@ struct MaterialsView: View {
                         }.padding(.horizontal, 4)
                     }
                 }
-                .buttonStyle(.plain).disabled(library.progress != nil)
+                .deskScrollGutters()
+                .deskButtonCursors(.plain).disabled(library.progress != nil)
                 .id(library.filter)
             }
         }
         .task {
             if let session = library.resume { library.resume = nil; importing = session }
         }
-        .sheet(item: $preview) { item in
+        .deskSheet(item: $preview) { item in
             ChatFilePreview(file: TranscriptFile(path: item.fileURL.lastPathComponent, location: ""),
                             root: item.fileURL.deletingLastPathComponent(), en: en, materialName: item.name,
                             dismiss: { preview = nil })
                 .id(item.fileURL).sheetBounds(width: 980, height: 720)
         }
-        .sheet(isPresented: $errorsVisible) {
+        .deskSheet(isPresented: $errorsVisible) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(app.t("导入失败", "Import failed")).font(.title2)
-                ScrollView { Text(verbatim: library.failures.joined(separator: "\n")).textSelection(.enabled) }
+                Text(app.t("导入失败", "Import failed")).deskFont(.title2)
+                DeskScrollView { Text(verbatim: library.failures.joined(separator: "\n")).deskSelectableText() }
                 Button(app.t("关闭", "Close")) { errorsVisible = false }.keyboardShortcut(.cancelAction)
             }.padding(24).sheetBounds(width: 520, height: 300)
         }
-        .sheet(item: $importing, onDismiss: {
+        .deskSheet(item: $importing, onDismiss: {
             if library.pending != nil { app.navigate(.page(.connectors)) }
         }) { session in
             FeishuMaterialImport(session: session, authorize: { id in
@@ -485,12 +486,12 @@ struct MaterialsView: View {
             HStack(spacing: 10) {
                 if let record {
                     let style = record.fileType.styles
-                    Image(systemName: style.icon)
+                    Image(deskIcon: style.icon)
                         .font(.system(size: 17)).frame(width: 32, height: 36)
                         .foregroundStyle(style.color).background(style.color.opacity(0.09), in: .rect(cornerRadius: 8))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: record.name).fontWeight(.medium).truncationMode(.middle)
-                        Text(status(record).label(en)).font(.caption).foregroundStyle(.secondary)
+                        Text(status(record).label(en)).deskFont(.caption).foregroundStyle(.secondary)
                     }
                 } else { Text(app.t("名称", "Name")) }
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -506,7 +507,7 @@ struct MaterialsView: View {
                     Text(record.updatedAt, format: .dateTime.year().month(.twoDigits).day().hour().minute())
                 } else { Text(app.t("导入时间", "Imported")) }
             }.frame(width: 160, alignment: .leading)
-            Image(systemName: "chevron.right").foregroundStyle(.tertiary).opacity(record == nil ? 0 : 1)
+            Image(deskIcon: "chevron.right").foregroundStyle(.tertiary).opacity(record == nil ? 0 : 1)
         }.lineLimit(1)
     }
 

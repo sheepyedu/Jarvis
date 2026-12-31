@@ -18,7 +18,7 @@ struct SheetHeading: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            Image(deskIcon: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(tone)
                 .symbolRenderingMode(.hierarchical)
@@ -29,10 +29,10 @@ struct SheetHeading: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title)
-                    .font(.system(size: 18, weight: .semibold))
+                    .deskFont(.system(size: 18, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 if let detail, !detail.isEmpty {
-                    Text(verbatim: detail).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: detail).deskFont(.callout).foregroundStyle(.secondary)
                 }
             }.fixedSize(horizontal: false, vertical: true)
         }
@@ -48,7 +48,7 @@ private struct SheetTint: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             ZStack {
-                Color(nsColor: .windowBackgroundColor)
+                DeskPalette.content(scheme)
                 if !opaque && contrast != .increased {
                     RadialGradient(colors: [tone.opacity(scheme == .dark ? 0.105 : 0.075), .clear],
                                    center: .topLeading, startRadius: 12, endRadius: 330)
@@ -103,10 +103,10 @@ struct SheetNote: View {
         Label {
             Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: warning ? "exclamationmark.triangle.fill" : "info.circle")
+            Image(deskIcon: warning ? "exclamationmark.triangle.fill" : "info.circle")
                 .foregroundStyle(warning ? Color.orange : Color.secondary).accessibilityHidden(true)
         }
-        .font(.callout)
+        .deskFont(.callout)
         .foregroundStyle(warning ? Color.primary : Color.secondary)
         .labelStyle(.titleAndIcon)
     }

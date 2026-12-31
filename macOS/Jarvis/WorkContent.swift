@@ -18,10 +18,10 @@ struct WorkBubble: View {
                 Spacer(minLength: 55)
                 VStack(alignment:.trailing,spacing:5) {
                     Label(fromJarvis ? app.t("由 Jarvis 派发","Sent by Jarvis") : app.t("我","You"),
-                          systemImage:fromJarvis ? "sparkles" : "person")
-                        .font(.caption).foregroundStyle(fromJarvis ? Color.indigo : .secondary)
+                          deskIcon:fromJarvis ? "sparkles" : "person")
+                        .deskFont(.caption).foregroundStyle(fromJarvis ? Color.indigo : .secondary)
                     TranscriptUserText(text:row.text)
-                        .font(.system(size:14)).padding(.vertical,11).padding(.horizontal,15)
+                        .padding(.vertical,11).padding(.horizontal,15)
                         .background((fromJarvis ? Color.indigo : app.accent).opacity(0.12),in:.rect(cornerRadius:17))
                 }
             }
@@ -47,13 +47,13 @@ struct WorkBubble: View {
             HStack(spacing:11) {
                 WorkCopy(text:row.text,title:app.t("复制","Copy"))
                 if let quote {
-                    Button { quote(row.text) } label: { Image(systemName:"arrowshape.turn.up.left") }
+                    Button { quote(row.text) } label: { Image(deskIcon:"arrowshape.turn.up.left") }
                         .buttonStyle(.plain)
                         .help(app.t("引用到草稿","Quote in draft"))
                         .accessibilityLabel(app.t("引用到草稿","Quote in draft"))
                 }
                 if let fork {
-                    Button(action:fork){Image(systemName:"arrow.triangle.branch")}.buttonStyle(.plain)
+                    Button(action:fork){Image(deskIcon:"arrow.triangle.branch")}.buttonStyle(.plain)
                         .help(app.t("从这里创建分支","Fork from here"))
                         .accessibilityLabel(app.t("从这里创建分支","Fork from here"))
                 }
@@ -61,7 +61,7 @@ struct WorkBubble: View {
                     Text(date,format:.dateTime.month().day().hour().minute().locale(app.locale))
                         .monospacedDigit()
                 }
-            }.font(.caption).foregroundStyle(.secondary).padding(.leading,row.mine && row.peer == nil ? 0:40)
+            }.deskFont(.caption).foregroundStyle(.secondary).padding(.leading,row.mine && row.peer == nil ? 0:40)
         }
         }
     }
@@ -70,7 +70,7 @@ struct WorkBubble: View {
 struct WorkOrcaPanel: View {
     @EnvironmentObject private var app: JarvisStore
     @ObservedObject var work: WorkSession
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @ObservedObject private var hub = ConnectorHub.shared
     @State private var hosts: [WorkHost] = [.local]
     @State private var host = WorkHost.local
@@ -98,8 +98,8 @@ struct WorkOrcaPanel: View {
             connectedPanel
         } else {
             VStack(spacing: 18) {
-                Image(systemName: "square.stack.3d.up").font(.largeTitle).foregroundStyle(app.accent)
-                Text(t("连接 Orca", "Connect Orca")).font(.title2.bold())
+                Image(deskIcon: "square.stack.3d.up").font(.largeTitle).foregroundStyle(app.accent)
+                Text(t("连接 Orca", "Connect Orca")).deskFont(.title2.bold())
                 Text(t("在连接器中启用 Orca 后，可查看原生会话并发送任务。不会提供 Jarvis 记忆。", "Enable Orca in Connectors to use its sessions. Jarvis memory is not shared."))
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand {dismiss()}
@@ -117,14 +117,14 @@ struct WorkOrcaPanel: View {
                         immediate = false
                         error = ""
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(deskIcon: "chevron.left")
                     }.disabled(work.sending)
                 }
-                Text(selected?.title ?? "Orca").font(.title3.weight(.semibold)).lineLimit(1)
+                Text(selected?.title ?? "Orca").deskFont(.title3.weight(.semibold)).lineLimit(1)
                 Spacer()
                 if loading { ProgressView().controlSize(.small) }
                 if selected == nil {
-                    Picker("", selection: $host) {
+                    DeskPicker("", selection: $host) {
                         ForEach(hosts) { endpoint in Text(endpoint.name).tag(endpoint) }
                     }.labelsHidden().frame(maxWidth: 182)
                     Picker("", selection: $launch) {
@@ -132,16 +132,16 @@ struct WorkOrcaPanel: View {
                         Text(t("新建", "New")).tag(true)
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 144)
                 } else {
-                    Label(host.name, systemImage: "server.rack").foregroundStyle(.secondary)
+                    Label(host.name, deskIcon: "server.rack").foregroundStyle(.secondary)
                 }
                 Button {
                     revision += 1
                 } label: {
-                    Image(systemName: "arrow.clockwise")
+                    Image(deskIcon: "arrow.clockwise")
                 }.disabled(loading || work.sending)
                 Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            if !error.isEmpty { Text(error).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+            if !error.isEmpty { Text(error).deskFont(.callout).foregroundStyle(.orange).textSelection(.enabled) }
             if let selected { conversation(selected) } else if launch { launchView } else { browse }
         }.padding(21).sheetBounds(width: 732, height: 552).sheetTint(.indigo)
             .task { if let list = try? await WorkBridge.environments() { hosts = list } }
@@ -195,7 +195,8 @@ struct WorkOrcaPanel: View {
         VStack(alignment: .leading) {
             TextField(t("搜索会话名称、工作目录或会话 ID", "Filter by title, workspace or ID"), text: $query).textFieldStyle(
                 .roundedBorder)
-            ScrollView {
+                .deskSearchRegion()
+            DeskScrollView {
                 LazyVStack(spacing: 2) {
                     if !loading && chats.isEmpty {
                         Text(t("暂无可用会话", "No sessions available")).foregroundStyle(.secondary).padding(20)
@@ -215,14 +216,14 @@ struct WorkOrcaPanel: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: chat.title).lineLimit(1).fontWeight(.medium)
                                     Text(verbatim: chat.workspace + "  ·  " + chat.agent.title + "  ·  " + chat.kind)
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        .deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
                                 if work.links[chat.route] != nil {
-                                    Image(systemName: "link").foregroundStyle(.indigo)
+                                    Image(deskIcon: "link").foregroundStyle(.indigo)
                                 }
-                                Text(chat.state).font(.callout).foregroundStyle(.secondary)
-                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                Text(chat.state).deskFont(.callout).foregroundStyle(.secondary)
+                                Image(deskIcon: "chevron.right").foregroundStyle(.tertiary)
                             }.padding(9).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         Divider()
@@ -235,13 +236,13 @@ struct WorkOrcaPanel: View {
         VStack(spacing: 18) {
             Spacer()
             WorkBadge(agent: work.agent, size: 52)
-            Text(work.agent.title + " · " + work.options.model + " " + work.options.effort).font(.headline)
-            Picker(t("工作区", "Workspace"), selection: $tree) {
+            Text(work.agent.title + " · " + work.options.model + " " + work.options.effort).deskFont(.headline)
+            DeskPicker(t("工作区", "Workspace"), selection: $tree) {
                 if trees.isEmpty { Text("—").tag("") }
                 ForEach(trees) { Text($0.title).tag($0.id) }
             }.frame(maxWidth: 405)
             Text(t("使用所选机器上的 Orca 账号、权限和速度设置。", "Uses the Orca account, permissions and speed on the selected host."))
-                .foregroundStyle(.secondary).font(.callout)
+                .foregroundStyle(.secondary).deskFont(.callout)
             Button(t("在所选环境启动", "Launch in selected environment")) {
                 guard let pick = trees.first(where: { $0.id == tree }) else { return }
                 let machine = host.id
@@ -278,7 +279,7 @@ struct WorkOrcaPanel: View {
         let linked = work.links[route] != nil
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(verbatim: route.id).font(.caption).textSelection(.enabled).foregroundStyle(.secondary).lineLimit(
+                Text(verbatim: route.id).deskFont(.caption).textSelection(.enabled).foregroundStyle(.secondary).lineLimit(
                     1
                 ).truncationMode(.middle)
                 WorkCopy(text: route.id, title: t("复制完整地址", "Copy address"))
@@ -288,11 +289,12 @@ struct WorkOrcaPanel: View {
                         if linked {
                             work.unlink(route)
                         } else { confirm = true }
-                    }.confirmationDialog(
+                    }.deskAlert(
                         t("允许当前 Work 读取会话，并允许首页和 Work 向它派发任务？", "Allow this Work session to read this chat and Home and Work to message it?"),
-                        isPresented: $confirm, titleVisibility: .visible
+                        isPresented: $confirm
                     ) {
-                        Button(t("允许连接", "Allow link")) {
+                        DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+                        DeskAlertButton(t("允许连接", "Allow link")) {
                             let name=host.name + " · " + chat.title
                             let address=work.address
                             Task {
@@ -312,11 +314,11 @@ struct WorkOrcaPanel: View {
             }
             Divider()
             ScrollViewReader { proxy in
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(alignment: .leading, spacing: 15) {
                         ForEach(history) { row in WorkBubble(row: row, agent: chat.agent) }
                         Color.clear.frame(height: 1).id("end")
-                    }.padding(.trailing, 8)
+                    }.modifier(ChatTypography()).padding(.trailing, 8)
                 }.onChange(of: history.last?.id) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             }
             if let receipt = ticket {
@@ -335,7 +337,7 @@ struct WorkOrcaPanel: View {
                             }
                         }
                     }
-                }.font(.callout)
+                }.deskFont(.callout)
             }
             if chat.kind == "chat" {
                 HStack {
@@ -343,14 +345,14 @@ struct WorkOrcaPanel: View {
                         t("发给 \(chat.agent.title) · \(host.name)", "Send to \(chat.agent.title) · \(host.name)"),
                         text: $text, axis: .vertical
                     )
-                    .lineLimit(1...4).textFieldStyle(.roundedBorder)
+                    .lineLimit(1...4).textFieldStyle(.roundedBorder).modifier(ChatTypography(input: true))
                     .chatReturn {sendMessage(route)}
                     Toggle(t("立即引导", "Steer now"), isOn: $immediate).toggleStyle(.checkbox)
                     Button(t("发送", "Send")) {sendMessage(route)}
                         .disabled(work.sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } else {
-                Text(t("终端记录只读", "Read-only terminal transcript")).font(.caption).foregroundStyle(.secondary)
+                Text(t("终端记录只读", "Read-only terminal transcript")).deskFont(.caption).foregroundStyle(.secondary)
             }
         }
     }

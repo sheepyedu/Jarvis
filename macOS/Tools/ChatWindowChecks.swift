@@ -270,8 +270,8 @@ import SwiftUI
             try await wait(220)
             event(w, 36, "\r")
             try await wait(550)
-            try check(w.attachedSheet != nil && record.panel == .models, name + " model dialog")
-            if let sheet = w.attachedSheet { try snapshot(sheet, out.appendingPathComponent(name + "-models.png")) }
+            try check(w.presentedDeskPanel != nil && record.panel == .models, name + " model dialog")
+            if let sheet = w.presentedDeskPanel { try snapshot(sheet, out.appendingPathComponent(name + "-models.png")) }
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
                 for (id, expected) in [
                     ("chat.effort.medium", "medium"), ("chat.tier.priority", "priority"),
@@ -293,7 +293,7 @@ import SwiftUI
             try await wait(400)
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
                 try await click("chat.models")
-                try check(w.attachedSheet != nil && record.panel == .models, name + " click model button")
+                try check(w.presentedDeskPanel != nil && record.panel == .models, name + " click model button")
                 record.panel = nil
                 try await wait(500)
             }

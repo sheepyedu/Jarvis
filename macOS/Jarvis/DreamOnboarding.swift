@@ -30,9 +30,9 @@ struct DreamWelcomeCard: View {
                             ? app.t("等待首次追溯", "Waiting to get started")
                             : app.t("首次追溯 · 全部历史", "First pass · All history")
                     )
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .deskFont(.system(size: 21, weight: .semibold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
-                    Text(sources).font(.callout).foregroundStyle(.secondary)
+                    Text(sources).deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -63,9 +63,9 @@ struct DreamWelcomeCard: View {
                 )
                 .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "info.circle")
+                Image(deskIcon: "info.circle")
             }
-            .font(.callout).foregroundStyle(.secondary)
+            .deskFont(.callout).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     later
@@ -102,7 +102,7 @@ struct DreamWelcomeCard: View {
     }
     private var connect: some View {
         Button(action: onConnect) {
-            Label(app.t("连接器", "Connectors"), systemImage: "square.grid.2x2")
+            Label(app.t("连接器", "Connectors"), deskIcon: "square.grid.2x2")
         }
         .buttonStyle(QuietPill()).fixedSize()
         .accessibilityIdentifier("dream.connect")
@@ -118,7 +118,7 @@ private struct DreamWelcomeMark: View {
     @EnvironmentObject private var app: JarvisStore
     let waiting: Bool
     var body: some View {
-        Image(systemName: waiting ? "clock" : "moon.stars.fill")
+        Image(deskIcon: waiting ? "clock" : "moon.stars.fill")
             .font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
             .frame(width: 42, height: 42)
             .background(
@@ -134,7 +134,7 @@ struct DreamPickHeader: View {
     @EnvironmentObject private var app: JarvisStore
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "moon.stars.fill").font(.title2).foregroundStyle(app.accent)
+            Image(deskIcon: "moon.stars.fill").font(.title2).foregroundStyle(app.accent)
                 .accessibilityHidden(true)
             Text(
                 app.t(
@@ -145,7 +145,7 @@ struct DreamPickHeader: View {
             .fixedSize(horizontal: false, vertical: true).lineSpacing(2)
             Spacer(minLength: 0)
             Button(action: onHome) {
-                Label(app.t("首次 Dream", "First Dream"), systemImage: "arrow.right")
+                Label(app.t("首次 Dream", "First Dream"), deskIcon: "arrow.right")
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(QuietPill(compact: true)).fixedSize()

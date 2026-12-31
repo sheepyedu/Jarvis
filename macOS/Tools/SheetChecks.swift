@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WebKit
 
 /// Only render synthetic data in an offscreen window. Exercise production views, including native controls.
 @main @MainActor enum SheetChecks {
@@ -98,6 +99,31 @@ import SwiftUI
         print("PASS unread index: desktop isolation, CLI, home, stale read, reload")
     }
 
+    static func measureWindowChecks() async throws {
+        // A borderless preview has no title-bar safe area and cannot catch this regression.
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 650),
+                           styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        win.titlebarAppearsTransparent = true
+        win.titleVisibility = .hidden
+        win.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: Color.clear.ignoresSafeArea(.container, edges: .top).deskPanelHost())
+        host.sizingOptions = []
+        win.contentView = host
+        let measurement = DeskMeasurement.shared
+        defer { measurement.enabled = false; win.contentView = nil; win.close() }
+        measurement.enabled = true
+        for size in [NSSize(width: 900, height: 650), NSSize(width: 1160, height: 720)] {
+            win.setContentSize(size)
+            try await Task.sleep(for: .milliseconds(120))
+            host.layoutSubtreeIfNeeded()
+            precondition(host.safeAreaInsets.top > 0 && measurement.visibleGrid(in: win) == host.bounds)
+        }
+        measurement.enabled = false
+        try await Task.sleep(for: .milliseconds(120))
+        precondition(measurement.visibleGrid(in: win) == nil)
+        print("PASS measurement covers title bar and content after resize, and detaches when disabled")
+    }
+
     static func editorChecks() {
         let rect = NSRect(x: 0, y: 0, width: 540, height: 140)
         let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
@@ -154,11 +180,11 @@ import SwiftUI
         for _ in 0..<20 { precondition(height(500) == short && height(126) == narrow) }
         precondition(measured == editor.layoutPasses)
         editor.insertText("a", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-        precondition(height(126) == 54 && editor.layoutPasses > measured)
+        precondition(height(126) == WorkTextView.minimumDraftHeight && editor.layoutPasses > measured)
         editor.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: 0, length: 1))
         precondition(editor.hasMarkedText() && editor.fittingDraftHeight() == nil)
         editor.unmarkText()
-        precondition(height(126) == 54)
+        precondition(height(126) == WorkTextView.minimumDraftHeight)
         print("PASS draft measurement: width hit, edit invalidation, IME composition")
     }
 
@@ -209,6 +235,120 @@ import SwiftUI
         current.alternate()
         precondition(calls == ["A" + expected, "Bnext", "B alternate"] && work.draft == expected)
         print("PASS production SwiftUI composer: 30 rapid CJK/emoji edits during invalidations, latest actions after rebind")
+
+        // Changing chats creates a new editor. Check the first layout before
+        // the run loop can deliver a deferred measurement.
+        updated.draft = String(repeating: "多行草稿\n", count: 12)
+        let restored = NSHostingView(rootView: editor(updated, "B").environment(\.chatFontSize, 16))
+        restored.sizingOptions = []
+        restored.frame = box
+        win.contentView = restored
+        restored.layoutSubtreeIfNeeded()
+        guard let field = firstEditor(restored) else { preconditionFailure("Missing restored composer") }
+        precondition(field.string == updated.draft && field.font?.pointSize == 16)
+        precondition(field.enclosingScrollView?.contentSize.height == 142)
+        updated.draft = ""
+        restored.layoutSubtreeIfNeeded()
+        precondition(field.showsHint && field.enclosingScrollView?.contentSize.height == WorkTextView.minimumDraftHeight)
+        print("PASS restored draft: first layout, chat font, empty state")
+    }
+
+    static func chatScrollChecks(_ home: URL) async throws {
+        let app = JarvisStore(dataFolder: home.appendingPathComponent("desk"))
+        let memory = MemoryStore(folder: home.appendingPathComponent("memory"))
+        app.assistantLibrary = memory
+        app.firstDream = DreamSetup(stage: .deferred)
+        let chat = ChatLog(entries: (0..<14).map { Entry(user: true, text: "示例段落 \($0)") })
+        app.desk.chats = [chat]
+        app.openChat(chat.id)
+        app.draft = String(repeating: "多行草稿\n", count: 24)
+        let box = NSRect(x: 0, y: 0, width: 1024, height: 680)
+        let window = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: Conversation().padding(.horizontal, DeskInsets.side)
+            .environment(\.homeTranscripts, HomeTranscriptPool()).environmentObject(app).environmentObject(memory))
+        host.sizingOptions = []
+        host.frame = box
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        host.layoutSubtreeIfNeeded()
+        func nodes(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(nodes) }
+        let visible = nodes(host).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let thumbs = visible.filter { $0.identifier?.rawValue == "desk.scroll.vertical" }
+        // The draft owns one native thumb. The transcript owns its own DOM rail.
+        let readers = visible.compactMap { $0 as? ReaderSurface.View }
+        precondition(thumbs.count == 1 && readers.count == 1 && !window.isVisible)
+        let web = readers[0]
+        func thumbY() async throws -> CGFloat? {
+            try await withCheckedThrowingContinuation { continuation in
+                web.callAsyncJavaScript("""
+                    const thumb = document.querySelector('#thumb');
+                    if (!thumb?.offsetHeight) return null;
+                    const r = thumb.getBoundingClientRect();
+                    return r.y + r.height / 2;
+                    """, arguments: [:], in: nil, in: .defaultClient) { result in
+                    continuation.resume(with: result.map { value in
+                        (value as? NSNumber).map { CGFloat($0.doubleValue) }
+                    })
+                }
+            }
+        }
+        var y = try await thumbY()
+        for _ in 0..<80 where y == nil {
+            try await Task.sleep(for: .milliseconds(50))
+            y = try await thumbY()
+        }
+        guard let start = y, start > web.bounds.midY else { preconditionFailure("Reader not pinned to bottom") }
+        func send(_ type: NSEvent.EventType, y: CGFloat) {
+            let point = web.convert(NSPoint(x: web.bounds.maxX - 5, y: y), to: nil)
+            guard let target = host.hitTest(host.superview!.convert(point, from: nil)),
+                  target === web || target.isDescendant(of: web) else { preconditionFailure("Reader rail unreachable") }
+            let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                           timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil, eventNumber: 1,
+                                           clickCount: 1, pressure: 1)!
+            switch type {
+            case .leftMouseDown: target.mouseDown(with: event)
+            case .leftMouseDragged: target.mouseDragged(with: event)
+            case .leftMouseUp: target.mouseUp(with: event)
+            default: preconditionFailure()
+            }
+        }
+        send(.leftMouseDown, y: start)
+        try await Task.sleep(for: .milliseconds(120))
+        send(.leftMouseDragged, y: web.bounds.midY)
+        try await Task.sleep(for: .milliseconds(120))
+        send(.leftMouseUp, y: web.bounds.midY)
+        try await Task.sleep(for: .milliseconds(160))
+        let moved = try await thumbY()
+        precondition(abs((moved ?? 0) - web.bounds.midY) < 3)
+        for thumb in thumbs {
+            // Start from the panel's hit test. Calling the thumb directly would
+            // mask a clipped hit region in the parent conversation.
+            let edge = thumb.convert(thumb.bounds, to: nil)
+            let down = NSPoint(x: edge.maxX - 6, y: edge.minY + 12)
+            guard let target = host.hitTest(host.superview!.convert(down, from: nil)), target === thumb,
+                  let scroll = visible.compactMap({ $0 as? NSScrollView }).first(where: {
+                      $0.convert($0.bounds, to: nil).contains(down)
+                  }) else { preconditionFailure("Scrollbar unreachable from panel edge") }
+            let clip = scroll.contentView
+            precondition(!scroll.hasVerticalScroller && clip.bounds.width == scroll.bounds.width)
+            let start = clip.bounds.minY
+            func mouse(_ type: NSEvent.EventType, at point: NSPoint) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                                   windowNumber: window.windowNumber, context: nil, eventNumber: 1,
+                                   clickCount: 1, pressure: 1)!
+            }
+            let destination = NSPoint(x: down.x - 30, y: edge.midY)
+            target.mouseDown(with: mouse(.leftMouseDown, at: down))
+            target.mouseDragged(with: mouse(.leftMouseDragged, at: destination))
+            target.mouseUp(with: mouse(.leftMouseUp, at: destination))
+            try await Task.sleep(for: .milliseconds(80))
+            precondition(abs(clip.bounds.minY - start) > 1)
+        }
+        print("PASS conversation and draft edge hit testing, overlay width and drag")
     }
 
     static func main() async throws {
@@ -222,7 +362,9 @@ import SwiftUI
             .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
         })
         editorChecks()
+        try await measureWindowChecks()
         try await composerChecks()
+        try await chatScrollChecks(home.appendingPathComponent("chat-scroll"))
         try sidebarChecks(home.appendingPathComponent("sidebar"))
         try await routeChecks(home.appendingPathComponent("routes"))
         let state = JarvisStore(dataFolder: folder.appendingPathComponent("desktop"))
@@ -311,6 +453,7 @@ import SwiftUI
                 try await render("memory", MemoryEditor(initial: record, fixedTopic: true) { _ in })
                 try await render("remote", RemoteProfileEditor(host: .init(id: UUID().uuidString)))
                 try await render("settings", PreferencePane())
+                try await render("ui-kit", DeskKitGallery())
                 try await render("sidebar", SidebarEditor(layout: state.sidebar))
                 try await render("remember", MemoryEditor(initial: .remember(text), fixedTopic: false) { _ in })
                 state.homeAccess = .memory

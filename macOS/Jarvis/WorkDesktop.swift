@@ -736,10 +736,10 @@ struct DesktopWorkView: View {
                     let linked = directory.targets[target.id] != nil
                     Button { Task { await session.link(JarvisNode(id:address,remote:"")) } } label: {
                         Label(linked ? t("取消首页绑定","Unlink from Home") : t("绑定到首页","Link to Home"),
-                              systemImage:linked ? "link.badge.plus" : "link")
+                              deskIcon:linked ? "link.badge.plus" : "link")
                     }.disabled(session.locked || (target.indexed != nil && target.desktop == nil)).buttonStyle(.borderless).fixedSize()
                      .help(t("允许首页向此会话派发任务，直到解除绑定或退出 Jarvis。","Allow Home to send tasks here until unlinked or Jarvis exits."))
-                }.font(.caption).foregroundStyle(.secondary)
+                }.deskFont(.caption).foregroundStyle(.secondary)
                 thread(target)
             } else if session.lostTarget {
                 VStack(spacing:12) {
@@ -753,28 +753,29 @@ struct DesktopWorkView: View {
             draftsMenu
             if session.agent == .dsh {
                 Text(t("DSH 通过原生协议创建和续聊。已有会话沿用原权限，请选择匹配的权限后发送。","Native DSH sessions keep their original permissions. Select matching access to resume."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
             } else if session.agent == .antigravity && session.nativeProtocol {
                 Text(t("使用 Antigravity 桌面会话。原应用的侧边栏可能在下次启动时才显示新对话。","Using Antigravity desktop history. Its sidebar may show new conversations after the next launch."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
             } else if let provider=session.agent,!session.nativeProtocol {
                 Label(t("发送时会切换到 ","Sending switches to ") + provider.title +
                     t("，由客户端处理消息。请先保存原窗口中的草稿。"," and uses the app’s editor. Save any draft there first."),
-                    systemImage:"macwindow").font(.caption).foregroundStyle(.secondary)
+                    deskIcon:"macwindow").deskFont(.caption).foregroundStyle(.secondary)
             }
-            if fileError { Text(t("请选择 28 KB 以内的 UTF-8 文本，消息总长不得超过 30 KB。","Choose a UTF-8 file up to 28 KB. The complete message must fit in 30 KB.")).foregroundStyle(.orange).font(.caption) }
+            if fileError { Text(t("请选择 28 KB 以内的 UTF-8 文本，消息总长不得超过 30 KB。","Choose a UTF-8 file up to 28 KB. The complete message must fit in 30 KB.")).foregroundStyle(.orange).deskFont(.caption) }
             composer
             footer
         }
         .frame(maxWidth:790,maxHeight:.infinity)
-        .sheet(isPresented:$session.showingDSHChoice,onDismiss:{dshSearch=""}) {
+        .deskSheet(isPresented:$session.showingDSHChoice,onDismiss:{dshSearch=""}) {
             VStack(alignment:.leading,spacing:12) {
-                Text(t("选择 DSH 渠道和模型","Choose a DSH provider and model")).font(.headline)
+                Text(t("选择 DSH 渠道和模型","Choose a DSH provider and model")).deskFont(.headline)
                 Text(t("选择后返回发送。此偏好仅用于新建的 DSH 桌面会话。","Return to send after choosing. This preference applies to new DSH Desktop conversations only."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
                 if session.models.contains(where:{!DSHRuntime.explicitID($0).isEmpty}) {
                     TextField(t("搜索渠道或模型","Search providers and models"),text:$dshSearch)
                         .textFieldStyle(.roundedBorder)
+                        .deskSearchRegion()
                     List(session.models.filter {dshSearch.isEmpty || modelTitle($0).localizedCaseInsensitiveContains(dshSearch) ||
                         $0.id.localizedCaseInsensitiveContains(dshSearch)}) { model in
                         Button {
@@ -784,7 +785,7 @@ struct DesktopWorkView: View {
                             Text(verbatim:modelTitle(model)).frame(maxWidth:.infinity,alignment:.leading)
                                 .padding(.vertical,5).contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(DSHRuntime.explicitID(model).isEmpty)
-                    }.frame(height:305)
+                    }.deskNativeScrollBar().frame(height:305)
                 } else if let problem=dshCatalogError {
                     Text(problem.message(app.english)).foregroundStyle(.orange)
                 } else {
@@ -829,48 +830,48 @@ struct DesktopWorkView: View {
     @ViewBuilder private var selectionBar:some View {
             HStack(spacing: 10) {
                 if session.agent == nil && session.hosts.count > 1 && OrcaConsent.allowed {
-                    Picker(t("设备","Device"), selection:$session.host) {
+                    DeskPicker(t("设备","Device"), selection:$session.host) {
                         ForEach(session.hosts) { host in Text(verbatim: host.name).tag(host) }
                     }.labelsHidden().frame(maxWidth:160)
                 }
-                Menu {
-                    Button(t("新对话","New conversation")) {session.composeNew();focused=true}
-                    Divider()
+                DeskMenu(indicator: true) {
+                    DeskMenuAction(t("新对话","New conversation")) {session.composeNew();focused=true}
+                    DeskMenuSeparator()
                     ForEach(session.targets) { item in
-                        Button { session.select(item.id); focused = true } label: {
+                        DeskMenuAction { session.select(item.id); focused = true } label: {
                             Label(item.name + " · " + item.id.suffix(6),
-                                  systemImage: item.id == session.selected ? "checkmark" : "bubble.left")
+                                  deskIcon: item.id == session.selected ? "checkmark" : "bubble.left")
                         }
                     }
                 } label: {
                     HStack(spacing:8) {
-                        Image(systemName: session.target == nil ? "macwindow" : "link")
+                        Image(deskIcon: session.target == nil ? "macwindow" : "link")
                         Text(verbatim: session.target?.channel?.name ?? session.target?.name ?? t("最近对话","Recent conversations"))
                             .lineLimit(1).truncationMode(.middle)
                         Spacer()
                         if let item = session.target { Text(item.id.suffix(6)).font(.caption.monospaced()).foregroundStyle(.secondary) }
                     }
-                }.menuStyle(.borderlessButton).frame(maxWidth:.infinity,alignment:.leading).disabled(session.targets.isEmpty)
+                }.frame(maxWidth:.infinity,alignment:.leading).disabled(session.targets.isEmpty)
                 if session.canToggleWindow {
-                    Menu {
-                        Button(session.windowMode ? t("改用后台会话","Use background sessions") : t("改用前台窗口","Use foreground window")) {
+                    DeskMenu(indicator: true) {
+                        DeskMenuAction(session.windowMode ? t("改用后台会话","Use background sessions") : t("改用前台窗口","Use foreground window")) {
                             session.toggleWindow()
                         }
                     } label: {
-                        Label(session.windowMode ? t("前台窗口","Window") : t("后台会话","Background"),systemImage:"macwindow")
-                    }.menuStyle(.borderlessButton).fixedSize()
+                        Label(session.windowMode ? t("前台窗口","Window") : t("后台会话","Background"),deskIcon:"macwindow")
+                    }.fixedSize()
                 }
                 if session.agent != nil || (session.agent == nil && OrcaConsent.allowed) {
                     Button { session.composeNew(); focused=true } label: {
                         if session.opening { ProgressView().controlSize(.small) }
-                        else { Label(t("新对话","New conversation"), systemImage:"square.and.pencil") }
+                        else { Label(t("新对话","New conversation"), deskIcon:"square.and.pencil") }
                     }.buttonStyle(.borderless).fixedSize().disabled(session.state == .loading)
                      .help(t("在 Jarvis 中起草，发送时新建","Draft here. Create the conversation when sending."))
-                     .popover(isPresented:$session.showTrees) { treePicker }
+                     .deskPopover(isPresented:$session.showTrees) { treePicker }
                 }
                 Button { session.revision += 1 } label: {
                     if session.state == .loading { ProgressView().controlSize(.small) }
-                    else { Image(systemName:"arrow.clockwise") }
+                    else { Image(deskIcon:"arrow.clockwise") }
                 }.buttonStyle(.borderless).help(t("刷新可用会话","Refresh conversations"))
                 .accessibilityLabel(t("刷新可用会话","Refresh conversations"))
             }.disabled(session.locked).padding(.horizontal,14).frame(height:43)
@@ -878,20 +879,20 @@ struct DesktopWorkView: View {
     }
     @ViewBuilder private var draftsMenu:some View {
             if !session.otherDrafts.isEmpty {
-                Menu {
+                DeskMenu(indicator: true) {
                     ForEach(session.otherDrafts, id: \.self) { id in
-                        Menu(String((session.drafts[id] ?? "").prefix(40)) + " · " + String(id.suffix(6))) {
-                            Button(t("复制草稿","Copy draft")) {
+                        DeskMenu(String((session.drafts[id] ?? "").prefix(40)) + " · " + String(id.suffix(6))) {
+                            DeskMenuAction(t("复制草稿","Copy draft")) {
                                 guard let value = session.drafts[id] else { return }
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(value, forType:.string)
                             }
-                            Button(t("丢弃草稿","Discard draft"),role:.destructive) { session.drafts[id] = nil }
+                            DeskMenuAction(t("丢弃草稿","Discard draft"),role:.destructive) { session.drafts[id] = nil }
                         }
                     }
                 } label: {
-                    Label(t("其他会话的草稿","Drafts in other conversations"),systemImage:"doc.text")
-                }.menuStyle(.borderlessButton).fixedSize()
+                    Label(t("其他会话的草稿","Drafts in other conversations"),deskIcon:"doc.text")
+                }.fixedSize()
             }
     }
     @ViewBuilder private var issues:some View {
@@ -905,34 +906,34 @@ struct DesktopWorkView: View {
                     case .ambiguous: Text(t("请只保留一个目标应用主窗口。","Keep one main window of the target app open."))
                     default: Text(t("请在原窗口显示新会话，检查工作目录后重试。","Show a new chat in the current window and check the working folder."))
                     }
-                    Button { session.openingError = nil } label: { Image(systemName:"xmark") }.buttonStyle(.plain)
-                }.font(.callout).foregroundStyle(.orange)
+                    Button { session.openingError = nil } label: { Image(deskIcon:"xmark") }.buttonStyle(.plain)
+                }.deskFont(.callout).foregroundStyle(.orange)
             }
             if session.historyFailed == session.selected {
                 Text(t("暂时读不到这条对话的最新记录，请点击刷新重试。","Could not update this conversation. Click Refresh to retry."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .deskFont(.caption).foregroundStyle(.orange)
             }
             if session.loadingIssue {
                 Text(t("读取桌面记录失败。可以刷新重试，或选择「前台窗口」。","Could not load desktop history. Refresh or use Foreground window."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .deskFont(.caption).foregroundStyle(.orange)
             }
             if session.busyElsewhere {
                 HStack {
                     Text(t("另一条对话还在运行，可以查看其他会话。","Another turn is running. You can browse other conversations."))
                     Button(t("返回正在运行的会话","Back to active conversation")) {session.returnToFlight()}
-                }.font(.caption)
+                }.deskFont(.caption)
             }
             if session.issue {
                 Text(t("未能确认本次操作。请检查原应用和权限，避免重复发送。","Action unconfirmed. Check the original app and permissions before retrying."))
-                    .foregroundStyle(.orange).font(.callout)
+                    .foregroundStyle(.orange).deskFont(.callout)
             }
     }
     @ViewBuilder private var footer:some View {
             HStack(spacing:14) {
-                Label(session.agent == nil ? session.host.name : WorkHost.local.name,systemImage:"desktopcomputer")
+                Label(session.agent == nil ? session.host.name : WorkHost.local.name,deskIcon:"desktopcomputer")
                 if session.agent == nil && session.selected.isEmpty && OrcaConsent.allowed {
                     Button {Task {await session.create()}} label:{
-                        Label(session.workspaceName ?? t("选择工作区","Select workspace"),systemImage:"folder")
+                        Label(session.workspaceName ?? t("选择工作区","Select workspace"),deskIcon:"folder")
                     }.buttonStyle(.plain).disabled(session.locked)
                 } else if session.nativeProtocol {
                     Button {
@@ -941,10 +942,10 @@ struct DesktopWorkView: View {
                         picker.canChooseDirectories=true
                         picker.allowsMultipleSelection=false
                         if picker.runModal() == .OK,let selected=picker.url {session.folder=selected}
-                    } label: {Label(session.workspacePath.lastPathComponent,systemImage:"folder")}
+                    } label: {Label(session.workspacePath.lastPathComponent,deskIcon:"folder")}
                         .buttonStyle(.plain).disabled(session.target != nil || session.locked).help(session.workspacePath.path)
                 } else {
-                    Label(session.workspaceName ?? t("目录由客户端管理","Folder managed by client"),systemImage:"folder")
+                    Label(session.workspaceName ?? t("目录由客户端管理","Folder managed by client"),deskIcon:"folder")
                 }
                 Spacer()
                 if let route=session.target?.orca {
@@ -955,16 +956,17 @@ struct DesktopWorkView: View {
                     Text(t("草稿","Draft"))
                 }
                 identifier("Jarvis",address.uuidString)
-            }.font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal,12)
+            }.deskFont(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal,12)
     }
     private var recentList:some View {
         VStack(spacing:8) {
             HStack {
-                Text(t("最近对话","Recent conversations")).font(.headline)
+                Text(t("最近对话","Recent conversations")).deskFont(.headline)
                 Text(String(session.targets.count)).monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
                 TextField(t("搜索对话","Search conversations"),text:$session.filter)
                     .textFieldStyle(.roundedBorder).frame(maxWidth:200)
+                    .deskSearchRegion()
             }
             if session.filtered.isEmpty {
                 Spacer(minLength:4)
@@ -972,7 +974,7 @@ struct DesktopWorkView: View {
                     .foregroundStyle(.secondary)
                 Spacer(minLength:4)
             } else {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(alignment:.leading,spacing:2) {
                         ForEach(session.filtered) { item in
                             Button {
@@ -984,14 +986,14 @@ struct DesktopWorkView: View {
                                     VStack(alignment:.leading,spacing:3) {
                                         Text(verbatim:item.channel?.name ?? item.name).lineLimit(1)
                                         if let path=item.channel?.folder ?? item.indexed?.folder {
-                                            Text(path.lastPathComponent).font(.caption).foregroundStyle(.secondary)
+                                            Text(path.lastPathComponent).deskFont(.caption).foregroundStyle(.secondary)
                                         }
                                     }
                                     Spacer()
                                     if let when=item.channel?.updated ?? item.indexed?.updated,when != .distantPast {
-                                        Text(when,format:.dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                        Text(when,format:.dateTime.month().day().hour().minute()).deskFont(.caption).foregroundStyle(.secondary)
                                     }
-                                    Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                                    Image(deskIcon:"chevron.right").font(.caption2).foregroundStyle(.tertiary)
                                 }.padding(.horizontal,12).padding(.vertical,8)
                                     .background(.primary.opacity(0.035),in:.rect(cornerRadius:9)).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityIdentifier("desktop.recent."+item.id)
@@ -1004,13 +1006,13 @@ struct DesktopWorkView: View {
 
     private var treePicker: some View {
         VStack(alignment:.leading,spacing:10) {
-            Text(t("选择 Orca 工作区和智能体","Select an Orca workspace and agent")).font(.headline)
+            Text(t("选择 Orca 工作区和智能体","Select an Orca workspace and agent")).deskFont(.headline)
             if session.trees.isEmpty { Text(t("没有可用工作区","No workspace available")) }
-            ScrollView {
+            DeskScrollView {
                 ForEach(session.trees) { tree in
-                    Menu {
+                    DeskMenu(indicator: true) {
                         ForEach(WorkAgent.allCases) { provider in
-                            Button(provider.title) {
+                            DeskMenuAction(provider.title) {
                                 session.showTrees = false
                                 session.workspace=tree
                                 session.orcaProvider=provider
@@ -1025,12 +1027,12 @@ struct DesktopWorkView: View {
     private var queueView: some View {
         VStack(spacing:6) {
             HStack {
-                Label(session.locked ? t("已排队","Queued") : t("队列已暂停","Queue paused"),systemImage:"text.append")
+                Label(session.locked ? t("已排队","Queued") : t("队列已暂停","Queue paused"),deskIcon:"text.append")
                 Text(String(session.enqueued.count)).monospacedDigit()
                 Spacer()
                 if !session.locked { Button(t("继续","Resume")) { session.drain() } }
             }.foregroundStyle(.secondary)
-            ScrollView {
+            DeskScrollView {
                 VStack(spacing:7) {
                     ForEach(session.enqueued) { card in
                         HStack {
@@ -1041,15 +1043,15 @@ struct DesktopWorkView: View {
                                 Button(t("立即引导","Steer now")) { session.steer(card) }
                             }
                             if session.guiding == card.id { ProgressView().controlSize(.small) }
-                            Button { session.remove(card,edit:true) } label: { Image(systemName:"pencil") }
+                            Button { session.remove(card,edit:true) } label: { Image(deskIcon:"pencil") }
                               .disabled(!session.draft.isEmpty || session.guiding == card.id).help(t("编辑","Edit"))
-                            Button { session.remove(card) } label: { Image(systemName:"xmark") }
+                            Button { session.remove(card) } label: { Image(deskIcon:"xmark") }
                               .disabled(session.guiding == card.id).help(t("移除","Remove"))
                         }.frame(height:22)
                     }
                 }
-            }.frame(height:CGFloat(min(3,session.enqueued.count)*29))
-        }.buttonStyle(.borderless).font(.callout)
+            }.deskScrollGutters(11).frame(height:CGFloat(min(3,session.enqueued.count)*29))
+        }.buttonStyle(.borderless).deskFont(.callout)
           .padding(11).background(.primary.opacity(0.04),in:.rect(cornerRadius:14))
     }
     @ViewBuilder private func failedTurn(_ item:WorkDesktopSession.Turn, target:WorkDesktopSession.Target) -> some View {
@@ -1061,9 +1063,9 @@ struct DesktopWorkView: View {
             Text(message).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
             Spacer()
             if failure?.canReselectDSH == true, session.models.count>1 {
-                Menu(t("新对话换模型","New chat with model")) {
+                DeskMenu(t("新对话换模型","New chat with model")) {
                     ForEach(session.models) { model in
-                        Button(modelTitle(model)) {
+                        DeskMenuAction(modelTitle(model)) {
                             if session.recoverDSH(item,model:model) {focused=true}
                             else {app.flash(t("请先保存新对话中的草稿。","Save the draft in your new chat first."))}
                         }
@@ -1072,7 +1074,7 @@ struct DesktopWorkView: View {
             }
             Button(t("恢复草稿","Restore draft")) { session.draft = item.text }
                 .disabled(!session.draft.isEmpty || session.busy)
-        }.font(.callout)
+        }.deskFont(.callout)
     }
 
     private func choice(_ agent: WorkAgent?) -> some View {
@@ -1082,8 +1084,8 @@ struct DesktopWorkView: View {
         } label: {
             HStack(spacing:7) {
                 if let agent { WorkBadge(agent:agent,size:22) }
-                else { Image(systemName:"square.stack.3d.up.fill").font(.system(size:18)).foregroundStyle(.indigo) }
-                Text(agent?.title ?? "Orca").font(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.82)
+                else { Image(deskIcon:"square.stack.3d.up.fill").font(.system(size:18)).foregroundStyle(.indigo) }
+                Text(agent?.title ?? "Orca").deskFont(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.82)
             }
             .frame(maxWidth:.infinity,minHeight:44)
             .background(active ? app.accent.opacity(0.11) : Color.primary.opacity(0.035), in:.rect(cornerRadius:13))
@@ -1093,23 +1095,23 @@ struct DesktopWorkView: View {
     private var empty: some View {
         VStack(spacing:12) {
             Spacer(minLength:4)
-            Image(systemName: "rectangle.on.rectangle.angled").font(.system(size:32,weight:.light)).foregroundStyle(app.accent)
+            Image(deskIcon: "rectangle.on.rectangle.angled").font(.system(size:32,weight:.light)).foregroundStyle(app.accent)
             Group {
                 switch session.state {
                 case .inaccessible:
-                    Text(t("需要辅助功能权限","Accessibility access required")).font(.title3.bold())
+                    Text(t("需要辅助功能权限","Accessibility access required")).deskFont(.title3.bold())
                     Button(t("打开辅助功能设置","Open Accessibility Settings")) {
                         if let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                             NSWorkspace.shared.open(url)
                         }
                     }
                 case .disconnected:
-                    Text(t("Orca 尚未连接","Connect Orca to get started")).font(.title3.bold())
+                    Text(t("Orca 尚未连接","Connect Orca to get started")).deskFont(.title3.bold())
                     Button(t("前往连接器","Open Connectors")) { app.navigate(.page(.connectors)) }
                 case .error:
                     Text(t("无法读取 Orca 会话，请检查连接后刷新。","Could not load Orca conversations. Check the connection and refresh."))
                 case .unavailable:
-                    Text(t("没有找到可用会话","No available conversations")).font(.title3.bold())
+                    Text(t("没有找到可用会话","No available conversations")).deskFont(.title3.bold())
                     if let provider = session.agent, !NSRunningApplication.runningApplications(withBundleIdentifier:provider.applicationIdentifier).isEmpty {
                         Button(t("定位现有窗口","Find existing window")) { Task { await session.revealAndScan() } }
                             .disabled(session.locked)
@@ -1119,7 +1121,7 @@ struct DesktopWorkView: View {
                          : t("选择新建可在同一窗口开始聊天。使用已有会话时，请显示原对话后刷新。","Choose New to start a chat in the same window. For an existing chat, show it in the app and refresh."))
                 case .loading, .idle: Text(t("正在查找会话…","Finding conversations…"))
                 case .choose:
-                    Text(t("选择目标会话","Choose a conversation")).font(.title3.bold())
+                    Text(t("选择目标会话","Choose a conversation")).deskFont(.title3.bold())
                     Text(t("任务将在原应用中继续，回复会显示在这里。","The task continues in the original app. Its reply appears here."))
                 }
             }
@@ -1148,7 +1150,7 @@ struct DesktopWorkView: View {
                     if session.pagingHistory==route {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label(t("加载更早的消息","Load earlier messages"),systemImage:"chevron.up")
+                        Label(t("加载更早的消息","Load earlier messages"),deskIcon:"chevron.up")
                     }
                 }.buttonStyle(.borderless)
                     .disabled(session.locked || session.loadingHistory != nil || session.pagingHistory != nil)
@@ -1161,7 +1163,7 @@ struct DesktopWorkView: View {
     private func thread(_ target:NativeDestinations.Entry) -> some View {
         let rows = session.turns[target.id] ?? []
         return ScrollViewReader { proxy in
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment:.leading,spacing:17) {
                     if session.loadingHistory==target.id { ProgressView().controlSize(.small) }
                     let earlier=session.history[target.id] ?? []
@@ -1172,16 +1174,16 @@ struct DesktopWorkView: View {
                     }
                     if rows.isEmpty && earlier.isEmpty && session.loadingHistory==nil {
                         Label(t("客户端暂未返回历史消息。发送时继续当前会话。","History unavailable. Sending continues the selected conversation."),
-                              systemImage:"bubble.left.and.bubble.right").foregroundStyle(.secondary).padding(.top,8)
+                              deskIcon:"bubble.left.and.bubble.right").foregroundStyle(.secondary).padding(.top,8)
                     }
                     ForEach(rows) { item in
                         WorkBubble(row:WorkLine(sentAt:item.started,mine:true,text:item.text),agent:target.provider,showFooter:true,quote:quoteAction(target,mine:true))
                             .id(item.id)
                         if item.nativeQueue && item.state == .pending {
-                            Text(t("补充消息已提交，等待原应用确认。","Follow-up submitted. Waiting for the app to confirm.")).font(.caption).foregroundStyle(.secondary)
+                            Text(t("补充消息已提交，等待原应用确认。","Follow-up submitted. Waiting for the app to confirm.")).deskFont(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(item.guidance.indices,id:\.self) { i in
-                            Label(item.guidance[i],systemImage:"arrow.turn.down.right").font(.callout)
+                            Label(item.guidance[i],deskIcon:"arrow.turn.down.right").deskFont(.callout)
                         }
                         if let journal=item.journal {
                             if let activity=journal.activity {
@@ -1230,7 +1232,7 @@ struct DesktopWorkView: View {
                         }
                     }
                     Color.clear.frame(height:1).id("desktop-end").replyTail(.desktop(address,target.id))
-                }.scrollTargetLayout().padding(.horizontal,5)
+                }.scrollTargetLayout().modifier(ChatTypography()).padding(.horizontal,5)
             }
             .onScrollTargetVisibilityChange(idType:UUID.self,threshold:0.01) { ids in
                 firstVisibleLine=ids.first
@@ -1250,7 +1252,7 @@ struct DesktopWorkView: View {
         Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(value,forType:.string)
-        } label: { Label(label+" "+value.suffix(8),systemImage:"link") }.buttonStyle(.plain).help(value)
+        } label: { Label(label+" "+value.suffix(8),deskIcon:"link") }.buttonStyle(.plain).help(value)
     }
     private func modelTitle(_ model:WorkModel) -> String {
         if model.dshDesktopChoice {return t("桌面端首选 · ","Desktop preference · ")+model.name}
@@ -1264,68 +1266,68 @@ struct DesktopWorkView: View {
             ? t("选择渠道和模型","Choose provider and model")
             : automatic + (session.agent == .dsh ? " · " + (current?.name ?? "DSH") : "")
         let label=session.options.model.isEmpty ? emptyLabel : (current?.name ?? session.options.model)
-        return Menu {
+        return DeskMenu(indicator: true) {
             if session.agent == .dsh {
-                Button(t("搜索渠道和模型…","Search providers and models…")) {session.showingDSHChoice=true}
-                Button(t("刷新模型","Refresh models")) {modelRefresh+=1}
-                Divider()
+                DeskMenuAction(t("搜索渠道和模型…","Search providers and models…")) {session.showingDSHChoice=true}
+                DeskMenuAction(t("刷新模型","Refresh models")) {modelRefresh+=1}
+                DeskMenuSeparator()
             }
             ForEach(session.models) { model in
-                Button(modelTitle(model)) {session.chooseModel(model)}
+                DeskMenuAction(modelTitle(model)) {session.chooseModel(model)}
                     .disabled(session.agent == .dsh && DSHRuntime.explicitID(model).isEmpty)
             }
             if let current,!current.efforts.isEmpty {
-                Divider()
-                Menu(t("思考强度","Reasoning")) {
+                DeskMenuSeparator()
+                DeskMenu(t("思考强度","Reasoning")) {
                     ForEach(current.efforts,id:\.self) { choice in
-                        Button(choice){session.options.effort=choice}
+                        DeskMenuAction(choice){session.options.effort=choice}
                     }
                 }
             }
             if let current,!current.tiers.isEmpty {
-                Menu(t("速度","Speed")) {
-                    Button(t("标准","Standard")){session.options.tier=""}
-                    ForEach(current.tiers){choice in Button(choice.name){session.options.tier=choice.id}}
+                DeskMenu(t("速度","Speed")) {
+                    DeskMenuAction(t("标准","Standard")){session.options.tier=""}
+                    ForEach(current.tiers){choice in DeskMenuAction(choice.name){session.options.tier=choice.id}}
                 }
             }
         } label:{
             Text(label+" "+session.options.effort).lineLimit(session.agent == .dsh ? 2 : 1)
-        }.menuStyle(.borderlessButton).frame(maxWidth:session.agent == .dsh ? 250 : 180).disabled(session.locked).help(label)
+        }.frame(maxWidth:session.agent == .dsh ? 250 : 180).disabled(session.locked).help(label)
     }
     private var composer: some View {
         VStack(alignment:.leading,spacing:10) {
             TextField(session.selected.isEmpty ? t("输入第一条消息…","Write your first message…") : t("继续聊天…","Continue the conversation…"),
                       text: $session.draft,axis:.vertical)
-                .font(.system(size:15)).textFieldStyle(.plain).lineLimit(2...7).focused($focused)
+                .modifier(ChatTypography(input: true)).textFieldStyle(.plain).lineLimit(2...7).focused($focused)
                 .disabled(session.opening || session.lostTarget)
                 .chatReturn(enabled:session.canSend) { if session.canSend {session.send()} }
-            if session.message.utf8.count > 30000 { Text(t("内容过长","Message too long")).font(.caption).foregroundStyle(.orange) }
+            if session.message.utf8.count > 30000 { Text(t("内容过长","Message too long")).deskFont(.caption).foregroundStyle(.orange) }
             HStack(spacing:12) {
                 Button {
                     let dialog=NSOpenPanel()
                     dialog.allowedContentTypes=[.plainText,.sourceCode,.json]
                     dialog.allowsMultipleSelection=false
                     if dialog.runModal() == .OK,let file=dialog.url {fileError = !session.insertTextFile(file)}
-                } label: { Image(systemName:"plus") }
+                } label: { Image(deskIcon:"plus") }
                 .help(t("将文本文件的内容插入草稿，可在发送前检查","Insert text file contents into this draft for review"))
                 .accessibilityLabel(t("插入文本文件","Insert text file")).disabled(session.opening)
                 if let provider=session.agent,session.nativeProtocol {
-                    Menu {
+                    DeskMenu(indicator: true) {
                         ForEach(WorkAccess.options(for:provider)) { choice in
-                            Button(choice.label(provider,english:app.english)){session.access=choice}
+                            DeskMenuAction(choice.label(provider,english:app.english)){session.access=choice}
                         }
-                    } label:{ Label(session.access.label(provider,english:app.english),systemImage:session.access.symbol) }
-                        .menuStyle(.borderlessButton).fixedSize().disabled(session.locked)
+                    } label:{ Label(session.access.label(provider,english:app.english),deskIcon:session.access.symbol) }
+                        .fixedSize().disabled(session.locked)
                 } else {
-                    Label(t("客户端权限","Client permissions"),systemImage:"lock.shield")
+                    Label(t("客户端权限","Client permissions"),deskIcon:"lock.shield")
                 }
-                Label(t("记忆未共享","Memory off"),systemImage:"brain")
+                Label(t("记忆未共享","Memory off"),deskIcon:"brain")
                 Spacer(minLength:3)
                 if session.agent==nil && session.selected.isEmpty && session.workspace != nil { Text(session.orcaProvider.title) }
                 if session.agent == .dsh, session.target?.channel?.record != nil {
-                    Label(t("沿用会话配置","Session settings"),systemImage:"lock").fixedSize()
+                    Label(t("沿用会话配置","Session settings"),deskIcon:"lock").fixedSize()
                 } else if session.nativeProtocol {modelMenu}
-                else {Label(t("客户端设置","Client settings"),systemImage:"speedometer").fixedSize()}
+                else {Label(t("客户端设置","Client settings"),deskIcon:"speedometer").fixedSize()}
             if session.canGuide && session.canSend {
                 Button(t("立即引导","Steer now")) { session.send(now:true) }.buttonStyle(.borderless)
                     .help(t("交给原应用立即补充。若仅支持排队，将等待对应回复。","Ask the original app to steer now. If queued, wait for its matching reply."))
@@ -1336,12 +1338,12 @@ struct DesktopWorkView: View {
             Button {
                 if session.locked { session.cancel() } else { session.send() }
             } label: {
-                Image(systemName:(session.busy || session.guiding != nil) ? "stop.fill" : "arrow.up")
+                Image(deskIcon:(session.busy || session.guiding != nil) ? "stop.fill" : "arrow.up")
                     .font(.system(size:15,weight:.semibold)).foregroundStyle(.white)
                     .frame(width:34,height:34).background(session.locked || session.canSend ? app.accent : Color.gray.opacity(0.5),in:Circle())
             }.buttonStyle(.plain).disabled(session.opening || session.busyElsewhere || (!session.locked && !session.canSend))
             .accessibilityLabel(session.locked ? t("停止等待","Stop waiting") : t("发送到桌面会话","Send to desktop conversation"))
-            }.font(.callout).foregroundStyle(.secondary).buttonStyle(.plain)
+            }.deskFont(.callout).foregroundStyle(.secondary).buttonStyle(.plain)
         }
         .padding(15).background(.background,in:.rect(cornerRadius:20))
         .overlay(RoundedRectangle(cornerRadius:20).stroke(.secondary.opacity(0.24)))

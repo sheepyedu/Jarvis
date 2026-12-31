@@ -32,7 +32,7 @@ extension View {
     struct Fixture: View {
         @ObservedObject var app: JarvisStore
         var body: some View {
-            DeskSurface().sheet(item: $app.editTodo) { draft in
+            DeskSurface().deskSheet(item: $app.editTodo) { draft in
                 TodoEditor(item: filled(draft))
             }
         }
@@ -179,11 +179,11 @@ extension View {
         switch phase {
         case "create":
             try await click("add", in: window)
-            try await wait("editor") { window.attachedSheet != nil && app.editTodo?.text == "" }
-            guard let sheet = window.attachedSheet else { throw Failure.failed("sheet") }
+            try await wait("editor") { window.presentedDeskPanel != nil && app.editTodo?.text == "" }
+            guard let sheet = window.presentedDeskPanel else { throw Failure.failed("panel") }
             try await click("save", in: sheet)
             try await wait("saved row") {
-                window.attachedSheet == nil && target("toggle", window.contentView) != nil
+                window.presentedDeskPanel == nil && target("toggle", window.contentView) != nil
                     && app.desk.taskPairs?.count == 1
             }
             try verify(false, first: true)

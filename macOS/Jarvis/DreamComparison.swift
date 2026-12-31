@@ -89,7 +89,7 @@ struct DreamComparison: View {
     let home: URL
     let day: Date
     let english: Bool
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var data: DreamComparisonData?
     @State private var failed = false
     private func t(_ zh: String, _ en: String) -> String { english ? en : zh }
@@ -98,7 +98,7 @@ struct DreamComparison: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Image(systemName: "rectangle.split.2x1").font(.system(size: 19, weight: .semibold))
+                Image(deskIcon: "rectangle.split.2x1").font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white).frame(width: 40, height: 40)
                     .background(
                         LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -107,14 +107,14 @@ struct DreamComparison: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(t("首次追溯对比", "First review comparison"))
-                        .font(.system(size: 21, weight: .semibold, design: .rounded)).accessibilityAddTraits(
+                        .deskFont(.system(size: 21, weight: .semibold, design: .rounded)).accessibilityAddTraits(
                             .isHeader)
                     Text(t("回放验收", "Replay") + "  ·  " + DreamHistory.stamp(day))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Label(t("本机只读快照", "Read-only local snapshot"), systemImage: "lock")
-                    .font(.callout).foregroundStyle(.secondary)
+                Label(t("本机只读快照", "Read-only local snapshot"), deskIcon: "lock")
+                    .deskFont(.callout).foregroundStyle(.secondary)
                 Button(t("完成", "Done")) { dismiss() }
                     .buttonStyle(QuietPill(compact: true)).keyboardShortcut(.defaultAction)
             }
@@ -122,7 +122,7 @@ struct DreamComparison: View {
                 DreamComparisonPanel(data: data, english: english)
             } else if failed {
                 ContentUnavailableView(
-                    t("无法读取对比快照", "Comparison unavailable"), systemImage: "doc.questionmark",
+                    t("无法读取对比快照", "Comparison unavailable"), deskIcon: "doc.questionmark",
                     description: Text(t("请检查该日的回放文件是否完整。", "Check the replay file for this date."))
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -177,7 +177,7 @@ struct DreamComparisonPanel: View {
                     "未整理的事件只在本地建了索引。实际用量请查看 Codex 账户。",
                     "Unprocessed events remain indexed locally. Check Codex for actual usage."
                 )
-            ).font(.caption).foregroundStyle(.secondary)
+            ).deskFont(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -189,13 +189,13 @@ struct DreamComparisonPanel: View {
         } label: {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 9) {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    Image(deskIcon: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16, weight: .medium)).foregroundStyle(selected ? color : Color.secondary)
                         .accessibilityHidden(true)
-                    Text(days(report.days)).font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text(days(report.days)).deskFont(.system(size: 17, weight: .semibold, design: .rounded))
                     Spacer(minLength: 2)
                     if let period = report.period(english: english) {
-                        Text(verbatim: period).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: period).deskFont(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 HStack(spacing: 2) {
@@ -225,10 +225,10 @@ struct DreamComparisonPanel: View {
 
     private func metric(_ n: Int, _ label: String, alert: Bool = false) -> some View {
         VStack(spacing: 3) {
-            Text(verbatim: String(n)).font(.system(size: 17, weight: .semibold, design: .rounded))
+            Text(verbatim: String(n)).deskFont(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
                 .foregroundStyle(alert ? (scheme == .dark ? Color.orange : Color.brown) : Color.primary)
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+            Text(label).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity)
     }
@@ -240,7 +240,7 @@ struct DreamComparisonPanel: View {
                 Spacer()
                 Text(days(7)).frame(width: 44)
                 Text(days(30)).frame(width: 46)
-            }.font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 10).frame(height: 28)
+            }.deskFont(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 10).frame(height: 28)
             ForEach(MemoryCategory.allCases) { type in group(type) }
             Divider().padding(.vertical, 3)
             group(nil)
@@ -254,7 +254,7 @@ struct DreamComparisonPanel: View {
             query = ""
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: type?.icon ?? "checklist").foregroundStyle(type?.color ?? .secondary)
+                Image(deskIcon: type?.icon ?? "checklist").foregroundStyle(type?.color ?? .secondary)
                     .frame(width: 18).padding(.trailing, 3)
                 Text(title(type)).lineLimit(1).fontWeight(selected ? .semibold : .regular)
                 Spacer(minLength: 0)
@@ -274,36 +274,37 @@ struct DreamComparisonPanel: View {
         let rows = run.rows(category, query: query)
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
-                Text(title(category)).font(.headline)
-                Text(days(length) + "  ·  " + String(rows.count)).font(.callout).foregroundStyle(.secondary)
+                Text(title(category)).deskFont(.headline)
+                Text(days(length) + "  ·  " + String(rows.count)).deskFont(.callout).foregroundStyle(.secondary)
                 Spacer()
                 HStack(spacing: 7) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
                     TextField(t("搜索本类内容", "Search this category"), text: $query).textFieldStyle(.plain)
                     if !query.isEmpty {
                         Button {
                             query = ""
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
+                            Image(deskIcon: "xmark.circle.fill")
                         }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                         .accessibilityLabel(t("清空搜索", "Clear search"))
                     }
                 }.padding(.horizontal, 11).frame(width: 205, height: 30).background(
                     .primary.opacity(0.055), in: Capsule())
+                    .deskSearchRegion()
             }
             if rows.isEmpty {
                 ContentUnavailableView(
                     query.isEmpty ? t("该范围内暂无记录", "No records in this range") : t("未找到匹配项", "No matches"),
-                    systemImage: query.isEmpty ? "tray" : "magnifyingglass")
+                    deskIcon: query.isEmpty ? "tray" : "magnifyingglass")
             } else {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(alignment: .leading, spacing: 9) {
                         ForEach(rows.indices, id: \.self) { index in
                             entry(rows[index])
                         }
                     }.padding(.trailing, 3)
-                }
+                }.deskScrollGutters(18)
                 .id("\(length)-\(category?.rawValue ?? "todo")-\(query)")
             }
         }
@@ -313,10 +314,10 @@ struct DreamComparisonPanel: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 if row.isPrivate {
-                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                    Image(deskIcon: "lock.fill").font(.caption).foregroundStyle(.secondary)
                         .accessibilityLabel(t("私密", "Private"))
                 }
-                Text(verbatim: row.title).font(.system(size: 14, weight: .semibold))
+                Text(verbatim: row.title).deskFont(.system(size: 14, weight: .semibold))
             }
             if !row.body.isEmpty {
                 Text(verbatim: row.body).lineSpacing(3).foregroundStyle(.secondary)

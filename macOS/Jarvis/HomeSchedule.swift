@@ -54,11 +54,11 @@ struct HomeRunBar:View {
         let running=app.pending==chat && app.liveGoal != nil
         if let goal,goal.status != "cleared" {
             HStack(spacing:9) {
-                Image(systemName:"target").foregroundStyle(.tint)
+                Image(deskIcon:"target").foregroundStyle(.tint)
                 VStack(alignment:.leading,spacing:2) {
                     Text(verbatim:goal.objective).lineLimit(2).help(goal.objective)
                     Text("Goal · "+(goal.status=="active" && !running ? app.t("已中断","Interrupted") : goal.label(app.english))+" · \(goal.tokensUsed) tokens")
-                        .foregroundStyle(.secondary).font(.caption)
+                        .foregroundStyle(.secondary).deskFont(.caption)
                 }
                 Spacer()
                 if goal.status != "complete" {
@@ -66,19 +66,19 @@ struct HomeRunBar:View {
                 }
                 Button(app.t("移除","Clear")) {control("clear")}
             }.disabled(app.pending != nil && !running)
-                .font(.callout).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
+                .deskFont(.callout).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
         }
         let related=planner.jobs.filter{$0.homeChat==chat}
         if let first=related.first(where:{$0.enabled || $0.running}) ?? related.max(by:{ $0.date<$1.date }) {
             HStack {
                 Button {edit(first)} label:{
-                    Label(first.prompt,systemImage:"clock").lineLimit(1)
+                    Label(first.prompt,deskIcon:"clock").lineLimit(1)
                 }.disabled(first.running)
                 Spacer()
                 Text(first.running ? app.t("执行中","Running") : first.enabled ? first.date.formatted() :
                      first.failed ? app.t("执行失败","Failed") : first.lastRun==nil ? app.t("已停用","Disabled") : app.t("已执行","Ran"))
                 Button(app.t("查看定时任务","Schedules")) {planner.showScheduled=true;app.mode = .tasks}
-            }.font(.callout).buttonStyle(.borderless).padding(.horizontal,5)
+            }.deskFont(.callout).buttonStyle(.borderless).padding(.horizontal,5)
         }
     }
 }

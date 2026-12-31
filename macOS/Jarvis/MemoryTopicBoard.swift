@@ -99,7 +99,7 @@ struct TopicStateMenu: View {
     var body: some View {
         HStack(spacing: 5) {
             if row.category == .projects {
-                Image(systemName: row.projectSymbol).foregroundStyle(row.topicInk)
+                Image(deskIcon: row.projectSymbol).foregroundStyle(row.topicInk)
             } else {
                 Circle().fill(row.topicInk).frame(width: 6, height: 6)
             }
@@ -109,27 +109,27 @@ struct TopicStateMenu: View {
                 choices
             }
         }
-        .font(.system(size: 11.5, weight: .medium))
+        .deskFont(.system(size: 11.5, weight: .medium))
         .padding(.horizontal, 9).frame(height: 23)
         .background(row.topicInk.opacity(0.12), in: Capsule())
         .fixedSize()
     }
 
     private var choices: some View {
-        Menu {
+        DeskMenu(indicator: true) {
             if row.isDormantProject {
-                Button(app.t("恢复跟进", "Resume tracking")) {
+                DeskMenuAction(app.t("恢复跟进", "Resume tracking")) {
                     store.chooseTopicState(1, for: row)
                 }
-                Divider()
+                DeskMenuSeparator()
             }
             ForEach(row.category.states.indices, id: \.self) { index in
                 let title = row.category.states[index]
-                Button {
+                DeskMenuAction {
                     store.chooseTopicState(index, for: row)
                 } label: {
                     if !row.isDormantProject && row.state == index {
-                        Label(app.t(title.0, title.1), systemImage: "checkmark")
+                        Label(app.t(title.0, title.1), deskIcon: "checkmark")
                     } else {
                         Text(app.t(title.0, title.1))
                     }
@@ -138,7 +138,7 @@ struct TopicStateMenu: View {
         } label: {
             Text(row.topicStatus(app.english))
         }
-        .menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
+        .fixedSize()
         .help(
             row.isDormantProject
                 ? app.t("45 天没有活动，已自动搁置。可在此恢复跟进。", "On hold after 45 days of inactivity. Resume here.")
@@ -192,13 +192,13 @@ struct TopicFlags: View {
     var body: some View {
         Group {
             if row.isPrivate {
-                Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityLabel(app.t("私密", "Private"))
+                Image(deskIcon: "lock.fill").foregroundStyle(.secondary).accessibilityLabel(app.t("私密", "Private"))
             }
             if row.pinned {
-                Image(systemName: "pin.fill").foregroundStyle(row.topicInk).rotationEffect(.degrees(30))
+                Image(deskIcon: "pin.fill").foregroundStyle(row.topicInk).rotationEffect(.degrees(30))
                     .accessibilityLabel(app.t("置顶", "Pinned"))
             }
-        }.font(.system(size: 11))
+        }.deskFont(.system(size: 11))
     }
 }
 
@@ -217,14 +217,14 @@ struct TopicChatButton: View {
         Button {
             app.openTopicChat(row)
         } label: {
-            Image(systemName: "paperplane.fill")
+            Image(deskIcon: "paperplane.fill")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(hovered ? Color.white : app.accent)
                 .frame(width: 25, height: 25)
                 .background(app.accent.opacity(hovered ? 1 : 0.11), in: Circle())
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(preview)
+        .deskButtonCursors(.plain).disabled(preview)
         .onHover { hovered = $0 && !preview }
         .help(preview ? app.t("示例资料不能发送", "Sample data cannot be sent") : label)
         .accessibilityLabel(label + " · " + row.title)
@@ -340,19 +340,19 @@ private struct ProjectShelf: View {
                         expandInactive = false
                     } label: {
                         HStack(spacing: 9) {
-                            Image(systemName: "archivebox").foregroundStyle(.secondary)
-                            Text(title).font(.headline)
+                            Image(deskIcon: "archivebox").foregroundStyle(.secondary)
+                            Text(title).deskFont(.headline)
                             Text(String(sections.inactive.count)).monospacedDigit().foregroundStyle(.secondary)
                             Spacer()
                             Text(app.t(revealInactive ? "收起" : "展开", revealInactive ? "Collapse" : "Show"))
-                                .font(.callout).foregroundStyle(.secondary)
-                            Image(systemName: revealInactive ? "chevron.up" : "chevron.down")
+                                .deskFont(.callout).foregroundStyle(.secondary)
+                            Image(deskIcon: revealInactive ? "chevron.up" : "chevron.down")
                                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 14).frame(height: 42)
                         .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
                         .contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.deskButtonCursors(.plain)
                 }
                 if revealInactive || explicit {
                     LazyVStack(spacing: 0) {
@@ -363,14 +363,14 @@ private struct ProjectShelf: View {
                                     actions.open(row)
                                 } label: {
                                     HStack(spacing: 10) {
-                                        Text(row.title).font(.body.weight(.medium)).lineLimit(1)
+                                        Text(row.title).deskFont(.body.weight(.medium)).lineLimit(1)
                                         ProjectTypeBadge(row: row)
                                         TopicFlags(row: row)
                                         Spacer(minLength: 4)
                                         Text(row.activityDate, format: .dateTime.year().month().day())
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .deskFont(.caption).foregroundStyle(.secondary)
                                     }.contentShape(Rectangle())
-                                }.buttonStyle(.plain)
+                                }.deskButtonCursors(.plain)
                                 TopicStateMenu(row: row, preview: actions.preview)
                                 TopicChatButton(row: row, preview: actions.preview)
                             }.padding(.vertical, 10)
@@ -398,11 +398,11 @@ private struct ProjectShelf: View {
                     open
                         ? app.t("收起项目", "Show fewer projects")
                         : app.t("展开其余 \(amount) 个项目", "Show \(amount) more projects"),
-                    systemImage: open ? "chevron.up" : "chevron.down"
+                    deskIcon: open ? "chevron.up" : "chevron.down"
                 )
-                .font(.callout.weight(.medium))
+                .deskFont(.callout.weight(.medium))
             }
-            .buttonStyle(.plain).foregroundStyle(app.accent)
+            .deskButtonCursors(.plain).foregroundStyle(app.accent)
             .padding(.vertical, 5).frame(maxWidth: .infinity)
         }
     }
@@ -427,9 +427,9 @@ private struct ProjectCard: View {
                     Button {
                         actions.add(TopicActions.draft(.tasks, linkedTo: row))
                     } label: {
-                        Label(app.t("添加任务", "Add task"), systemImage: "plus")
-                            .font(.callout).foregroundStyle(.secondary)
-                    }.buttonStyle(.plain)
+                        Label(app.t("添加任务", "Add task"), deskIcon: "plus")
+                            .deskFont(.callout).foregroundStyle(.secondary)
+                    }.deskButtonCursors(.plain)
                 }
             }
             Button {
@@ -439,7 +439,7 @@ private struct ProjectCard: View {
                     HStack(spacing: 13) {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
-                                Text(row.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                                Text(row.title).deskFont(.system(size: 18, weight: .semibold)).lineLimit(1)
                                 ProjectTypeBadge(row: row)
                             }
                             Text(row.topicField(0) ?? row.readingBody).foregroundStyle(.secondary)
@@ -455,24 +455,24 @@ private struct ProjectCard: View {
                                     .stroke(fill.tint.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
                                 VStack(spacing: 2) {
-                                    Image(systemName: fill.symbol).font(.caption.weight(.semibold)).foregroundStyle(
+                                    Image(deskIcon: fill.symbol).font(.caption.weight(.semibold)).foregroundStyle(
                                         fill.tint)
                                     Text("\(tasks.done)/\(tasks.total)").monospacedDigit()
-                                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                        .deskFont(.system(size: 12, weight: .semibold, design: .rounded))
                                         .lineLimit(1).minimumScaleFactor(0.55)
                                 }.padding(5)
                             }
                             .frame(width: 53, height: 53)
                             .help(app.t("关联任务完成数，已排除取消项", "Completed linked tasks, excluding cancellations"))
                         } else {
-                            Image(systemName: row.projectSymbol).font(.title2)
+                            Image(deskIcon: row.projectSymbol).font(.title2)
                                 .foregroundStyle(color.gradient).frame(width: 51, height: 51)
                                 .background(color.opacity(0.09), in: Circle())
                         }
                     }
                     let milestone = row.topicField(3) ?? row.topicField(2)
                     HStack(spacing: 7) {
-                        Image(systemName: milestone == nil ? "calendar" : "arrow.right.circle.fill")
+                        Image(deskIcon: milestone == nil ? "calendar" : "arrow.right.circle.fill")
                             .foregroundStyle(color)
                         if let milestone {
                             Text(milestone).lineLimit(1)
@@ -482,11 +482,11 @@ private struct ProjectCard: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .font(.callout).padding(.horizontal, 10).frame(height: 32)
+                    .deskFont(.callout).padding(.horizontal, 10).frame(height: 32)
                     .background(color.opacity(0.075), in: RoundedRectangle(cornerRadius: 9))
                 }
                 .multilineTextAlignment(.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.deskButtonCursors(.plain)
             HStack(spacing: 7) {
                 HStack(spacing: -4) {
                     ForEach(people.prefix(4)) { person in
@@ -495,7 +495,7 @@ private struct ProjectCard: View {
                         } label: {
                             MemoryAvatar(row: person, size: 24)
                                 .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
-                        }.buttonStyle(.plain).help(person.title).accessibilityLabel(person.title)
+                        }.deskButtonCursors(.plain).help(person.title).accessibilityLabel(person.title)
                     }
                     if people.count > 4 { Text("+\(people.count - 4)").padding(.leading, 10) }
                 }
@@ -507,13 +507,13 @@ private struct ProjectCard: View {
                     actions.open(row)
                 } label: {
                     HStack(spacing: 5) {
-                        if !links.isEmpty { Label(String(links.count), systemImage: "link") }
+                        if !links.isEmpty { Label(String(links.count), deskIcon: "link") }
                         Text(app.t("详情", "Details"))
-                        Image(systemName: "chevron.right").imageScale(.small)
+                        Image(deskIcon: "chevron.right").imageScale(.small)
                     }
-                }.buttonStyle(.plain).fixedSize()
+                }.deskButtonCursors(.plain).fixedSize()
                 TopicChatButton(row: row, preview: actions.preview)
-            }.font(.callout).foregroundStyle(.secondary).frame(height: 28)
+            }.deskFont(.callout).foregroundStyle(.secondary).frame(height: 28)
         }
         .padding(16)
         .background(
@@ -561,7 +561,7 @@ struct TaskBoard: View {
         let items = sections.lanes[lane]
         return HStack(spacing: 7) {
             Circle().fill(colors[lane]).frame(width: 8, height: 8)
-            Text(titles[lane]).font(.headline)
+            Text(titles[lane]).deskFont(.headline)
             Text(String(items.count)).foregroundStyle(.secondary).monospacedDigit()
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
@@ -570,15 +570,15 @@ struct TaskBoard: View {
                     draft.taskDomain = area.stored
                     actions.add(draft)
                 } label: {
-                    Image(systemName: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
-                }.buttonStyle(.plain).help(app.t("添加任务", "Add task"))
+                    Image(deskIcon: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
+                }.deskButtonCursors(.plain).help(app.t("添加任务", "Add task"))
             } else if lane == 2 && expanded && sections.extra > 0 {
                 Button {
                     expanded = false
                 } label: {
-                    Label(app.t("收起", "Collapse"), systemImage: "chevron.up")
+                    Label(app.t("收起", "Collapse"), deskIcon: "chevron.up")
                 }
-                .buttonStyle(.plain).font(.callout).foregroundStyle(app.accent)
+                .deskButtonCursors(.plain).deskFont(.callout).foregroundStyle(app.accent)
             }
         }.padding(.horizontal, 5).frame(height: 26)
     }
@@ -591,11 +591,11 @@ struct TaskBoard: View {
                     expanded
                         ? app.t("收起已结束", "Collapse closed")
                         : app.t("展开其余 \(sections.extra) 项", "Show \(sections.extra) more"))
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-            }.font(.callout.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
+                Image(deskIcon: expanded ? "chevron.up" : "chevron.down")
+            }.deskFont(.callout.weight(.medium)).frame(maxWidth: .infinity).frame(height: 32)
                 .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(.secondary)
+        }.deskButtonCursors(.plain).foregroundStyle(.secondary)
     }
     @ViewBuilder private func card(_ row: MemoryRecord) -> some View {
         let projects = index[row].filter { $0.category == .projects }
@@ -636,7 +636,7 @@ struct TaskBoard: View {
                         LazyVStack(alignment:.leading,spacing:9) {
                             heading(lane)
                             if sections.lanes[lane].isEmpty {
-                                Text(app.t("暂无任务","No tasks")).font(.callout).foregroundStyle(.secondary)
+                                Text(app.t("暂无任务","No tasks")).deskFont(.callout).foregroundStyle(.secondary)
                                     .frame(maxWidth:.infinity,minHeight:48)
                             }
                             ForEach(sections.lanes[lane].prefix(heights[lane])) { row in card(row) }
@@ -681,27 +681,27 @@ private struct TaskCard: View {
                 Button {
                     store.chooseTopicState(closed ? 1 : 4, for: row)
                 } label: {
-                    Image(systemName: closed ? (row.state == 4 ? "checkmark.circle.fill" : "xmark.circle") : "circle")
+                    Image(deskIcon: closed ? (row.state == 4 ? "checkmark.circle.fill" : "xmark.circle") : "circle")
                         .font(.system(size: 17)).foregroundStyle(closed ? row.topicInk : .secondary)
                         .frame(width: 18, height: 19)
                 }
-                .buttonStyle(.plain).disabled(actions.preview)
+                .deskButtonCursors(.plain).disabled(actions.preview)
                 .help(closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete"))
                 .accessibilityLabel(closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete"))
                 Button {
                     actions.open(row)
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(task?.plan?.action ?? row.title).font(.system(size: 14, weight: .semibold)).lineLimit(3)
+                        Text(task?.plan?.action ?? row.title).deskFont(.system(size: 14, weight: .semibold)).lineLimit(3)
                             .strikethrough(closed).foregroundStyle(closed ? .secondary : .primary)
                         if !closed && !row.body.isEmpty {
-                            Text(verbatim: String(row.readingBody.prefix(220))).font(.callout).foregroundStyle(
+                            Text(verbatim: String(row.readingBody.prefix(220))).deskFont(.callout).foregroundStyle(
                                 .secondary
                             ).lineLimit(3).lineSpacing(2)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                         .multilineTextAlignment(.leading).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.deskButtonCursors(.plain)
             }
             if !closed, let owner = row.topicField(1) { attribute(owner, "person") }
             if !closed, let due = row.taskDeadline {
@@ -726,6 +726,6 @@ private struct TaskCard: View {
     }
 
     private func attribute(_ text: String, _ icon: String) -> some View {
-        Label(text, systemImage: icon).font(.caption).lineLimit(2).foregroundStyle(.secondary)
+        Label(text, deskIcon: icon).deskFont(.caption).lineLimit(2).foregroundStyle(.secondary)
     }
 }
