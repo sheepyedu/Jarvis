@@ -26,7 +26,9 @@ extension EnvironmentValues {
 extension View {
     /// Attach once per window, including detached file previews.
     func deskPanelHost() -> some View {
-        modifier(DeskPanelHost()).disclosureGroupStyle(DeskDisclosureStyle())
+        modifier(DeskPanelHost())
+            .disclosureGroupStyle(DeskDisclosureStyle())
+            .progressViewStyle(DeskProgressStyle())
     }
 
     func deskSheet<Panel: View>(
@@ -91,6 +93,20 @@ enum DeskSurfaceStyle {
     static let contentInset: CGFloat = 20
     static let closeInset: CGFloat = 12
     static let footerInset: CGFloat = 12
+    static let titleBarHeight = ToolGlyph.side + 2 * closeInset
+
+    /// Match the top of the visible text to the leading margin. The surrounding
+    /// row also reserves space for taller controls. Artwork uses the full inset.
+    static func titledInsets(rowHeight: CGFloat = ToolGlyph.side, content: CGFloat = contentInset) -> EdgeInsets {
+        let titleInkHeight: CGFloat = 18
+        let top = max(0, content - max(0, rowHeight - titleInkHeight) / 2)
+        return EdgeInsets(top: top, leading: content, bottom: content, trailing: content)
+    }
+
+    static func headerInsets(leading: CGFloat = contentInset) -> EdgeInsets {
+        EdgeInsets(top: titledInsets(content: leading).top, leading: leading, bottom: closeInset, trailing: closeInset)
+    }
+
     /// The footer buttons and panel share the centers of their lower corners.
     static let radius = footerInset + DeskActionStyle.iconRadius
     static let shadowRadius: CGFloat = 14
@@ -101,27 +117,23 @@ enum DeskSurfaceStyle {
     }
 }
 
-/// Measure the header's real center while the panel owns the trailing inset.
-/// Split panes and panels without a title row use a fixed corner instead.
+/// Reserve space in the header. The panel draws the control at its own corner
+/// so wrapping a heading or changing its icon cannot move the hit target.
 struct DeskPanelClose: View {
-    enum Placement { case titleRow, corner }
     private let title: String
     private let shortcut: KeyboardShortcut?
-    fileprivate let placement: Placement
     private let action: () -> Void
 
-    init(_ title: String, shortcut: KeyboardShortcut? = .cancelAction, placement: Placement = .titleRow,
-         action: @escaping () -> Void) {
+    init(_ title: String, shortcut: KeyboardShortcut? = .cancelAction, action: @escaping () -> Void) {
         self.title = title
         self.shortcut = shortcut
-        self.placement = placement
         self.action = action
     }
 
     var body: some View {
         Color.clear.frame(width: ToolGlyph.side, height: ToolGlyph.side)
             .allowsHitTesting(false).accessibilityHidden(true)
-            .anchorPreference(key: PanelCloseKey.self, value: .center) { (self, $0) }
+            .preference(key: PanelCloseKey.self, value: self)
     }
 
     fileprivate var button: some View {
@@ -133,7 +145,7 @@ struct DeskPanelClose: View {
 }
 
 private struct PanelCloseKey: PreferenceKey {
-    typealias Value = (DeskPanelClose, Anchor<CGPoint>)?
+    typealias Value = DeskPanelClose?
     static var defaultValue: Value { nil }
     static func reduce(value: inout Value, nextValue: () -> Value) {
         value = value ?? nextValue()
@@ -143,12 +155,10 @@ private struct PanelCloseKey: PreferenceKey {
 extension View {
     func deskPanelCloseLayer() -> some View {
         overlayPreferenceValue(PanelCloseKey.self) { close in
-            if let (close, anchor) = close {
-                GeometryReader { bounds in
-                    let corner = DeskSurfaceStyle.closeInset + ToolGlyph.side / 2
-                    let center = close.placement == .corner ? corner : max(ToolGlyph.side / 2, bounds[anchor].y)
-                    close.button.position(x: bounds.size.width - corner, y: center)
-                }
+            if let close {
+                close.button
+                    .padding([.top, .trailing], DeskSurfaceStyle.closeInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
         }
         // The UI Kit's example panel owns its close action independently.
@@ -464,6 +474,7 @@ private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
         let environment = context.environment
         let root = content
             .disclosureGroupStyle(DeskDisclosureStyle())
+            .progressViewStyle(DeskProgressStyle())
             .lineLimit(nil).buttonStyle(QuietPill(compact: true)).controlSize(.regular)
             .environment(\.deskGroupedActions, false)
             .environment(\.deskDismiss, DeskDismiss { [weak view] in view?.requestClose() })

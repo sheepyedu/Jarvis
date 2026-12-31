@@ -132,6 +132,7 @@ struct MobileSettingsView: View {
                 }
             }.padding(3).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .textFieldStyle(.desk)
         .deskSheetScroll(.top, inset: 16)
         .onAppear {
             address = store.relayURL

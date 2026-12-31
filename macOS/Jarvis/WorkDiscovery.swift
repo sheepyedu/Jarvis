@@ -114,7 +114,7 @@ struct WorkDiscoveryRows: View {
     }
 
     var body: some View {
-        VStack(spacing: 9) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(app.t("本机客户端", "Local clients")).fontWeight(.semibold)
                 if let date = discovery.lastRefresh { Text(date,style:.time).deskFont(.caption).foregroundStyle(.secondary) }

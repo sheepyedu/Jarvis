@@ -31,9 +31,7 @@ struct ReaderQuotePreview: View {
                 Spacer()
                 DeskPanelClose(english ? "Close" : "关闭") { dismiss() }
             }
-            .padding(.leading, DeskSurfaceStyle.contentInset)
-            .padding(.trailing, DeskSurfaceStyle.closeInset)
-            .frame(height: 54)
+            .padding(DeskSurfaceStyle.headerInsets())
             if failed {
                 DeskScrollView {
                     Text(verbatim: markdown).textSelection(.enabled)

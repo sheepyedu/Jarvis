@@ -257,7 +257,6 @@ public final class WatchTodoSyncEngine {
                     priority: item.priority,
                     createdAt: item.createdAt,
                     finishedAt: pending.timestamp,
-                    domain: item.domain,
                     sourceLabel: item.sourceLabel,
                     hasCompletionProposal: false
                 )
@@ -272,7 +271,6 @@ public final class WatchTodoSyncEngine {
                     priority: item.priority,
                     createdAt: item.createdAt,
                     finishedAt: nil,
-                    domain: item.domain,
                     sourceLabel: item.sourceLabel,
                     hasCompletionProposal: item.hasCompletionProposal
                 )

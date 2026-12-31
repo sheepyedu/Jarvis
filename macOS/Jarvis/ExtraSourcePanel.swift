@@ -96,7 +96,7 @@ struct ExtraSourcePanel:View {
                     }
                 }.buttonStyle(.deskPrimary).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
-        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 645)
+        }.textFieldStyle(.desk).padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 645)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
                 if source.id=="wecom" {

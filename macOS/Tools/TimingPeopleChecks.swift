@@ -84,14 +84,14 @@ import SwiftUI
                 title: annotated.indices.contains(i) ? annotated[i] : String(name), body: "", category: .people, state: i % 5, heatOverride: 90 - 2 * i)
             precondition(store.save(sample))
             if i == 6 {
-                try await render("friends", PeopleView(standaloneSearch: .constant("")).padding(16), 740, 490)
+                try await render("friends", PeopleView(standalone: true).padding(16), 740, 490)
             }
         }
         let people = store.records.filter { $0.category == .people }
         precondition(people.filter { $0.circle == .friends }.count == 35)
         precondition(people.filter { $0.circle == .family }.count == 2)
-        try await render("friends-many", PeopleView(standaloneSearch: .constant("")).padding(16), 970, 670)
-        try await render("friends-search", PeopleView(query: "林晴", standaloneSearch: .constant("林晴")).padding(16), 560, 405)
+        try await render("friends-many", PeopleView(standalone: true).padding(16), 970, 670)
+        try await render("friends-compact", PeopleView(standalone: true).padding(16), 560, 405)
         friend.title = "新名字"
         precondition(store.save(friend))
         let updated = MemoryStore(folder: root).records.first { $0.id == friend.id }!

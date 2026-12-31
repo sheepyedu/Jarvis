@@ -27,7 +27,7 @@ struct JarvisChange: Codable, Identifiable, Equatable {
                 if row.importance != before.importance { fields.append("重要程度") }
                 if row.links != before.links { fields.append("关联") }
                 if row.pinned != before.pinned { fields.append(row.pinned ? "固定" : "取消固定") }
-                if row.category != before.category || row.taskDomain != before.taskDomain
+                if row.category != before.category
                     || row.peopleGroup != before.peopleGroup || row.resolvedProjectType != before.resolvedProjectType
                 {
                     fields.append("分类")
@@ -64,7 +64,6 @@ extension PersonalDesk {
             if old.text != item.text { fields.append("标题") }
             if old.due != item.due { fields.append("截止时间") }
             if old.priority != item.priority { fields.append("重要程度") }
-            if old.taskDomain != item.taskDomain { fields.append("分类") }
             if old.finished != nil && item.finished == nil { fields.append("重新打开") }
             // Completions already have their own timestamp in the to-do source.
             if fields.isEmpty { return }
@@ -140,7 +139,7 @@ struct JarvisActivityHistory: View {
                 )
             )
             .foregroundStyle(.secondary).deskFont(.callout)
-            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.roundedBorder)
+            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.desk)
                 .deskSearchRegion()
             if let events {
                 let shown = events.filter {

@@ -34,29 +34,8 @@ enum TopicRank: Int, CaseIterable {
     }
 }
 
-enum TopicArea: String, CaseIterable {
-    case work, life, unassigned
-
-    var stored: String? { self == .unassigned ? nil : rawValue }
-    var icon: String {
-        switch self {
-        case .work: "briefcase.fill"
-        case .life: "house.fill"
-        case .unassigned: "tray"
-        }
-    }
-    func label(_ en: Bool) -> String {
-        switch self {
-        case .work: en ? "Work" : "工作"
-        case .life: en ? "Life" : "生活"
-        case .unassigned: en ? "Unsorted" : "待分类"
-        }
-    }
-}
-
 extension MemoryRecord {
     var topicRank: TopicRank { importance.flatMap(TopicRank.init(rawValue:)) ?? .unassigned }
-    var topicArea: TopicArea { taskDomain.flatMap(TopicArea.init(rawValue:)) ?? .unassigned }
     var topicFilterState: Int { isDormantProject ? 4 : state }
 
     var projectSymbol: String {
@@ -78,10 +57,9 @@ extension MemoryRecord {
 /// Independent of state, search, and privacy. nil is "all", distinct from unset metadata.
 struct TopicRefinement: Equatable {
     var rank: TopicRank?
-    var area: TopicArea?
     var project: TaskMembership = .unchanged
     var projectType: ProjectType?
-    var active: Bool { projectType != nil || rank != nil || area != nil || project != .unchanged }
+    var active: Bool { projectType != nil || rank != nil || project != .unchanged }
     func includes(_ task: MemoryRecord, index: TopicIndex?) -> Bool {
         guard [.tasks, .knowledge, .people].contains(task.category), let index else { return true }
         switch project {
@@ -93,14 +71,12 @@ struct TopicRefinement: Equatable {
     func matches(_ row: MemoryRecord) -> Bool {
         if row.category == .projects, let projectType { return row.resolvedProjectType == projectType }
         guard row.category == .tasks || row.category == .knowledge else { return true }
-        return (rank == nil || row.topicRank == rank)
-            && (area == nil || row.category != .tasks || row.topicArea == area)
+        return rank == nil || row.topicRank == rank
     }
     func applying(to row: MemoryRecord) -> MemoryRecord {
         var result = row
         if let projectType { result.selectProjectType(projectType) }
         if let rank, row.category == .tasks || row.category == .knowledge { result.importance = rank.stored }
-        if let area, row.category == .tasks { result.taskDomain = area.stored }
         return result
     }
 }
@@ -144,41 +120,18 @@ struct TopicRankBadge: View {
     }
 }
 
-struct TopicDomainLabel: View {
-    @EnvironmentObject private var app: JarvisStore
-    let area: TopicArea
-
-    var body: some View {
-        Label(area.label(app.english), deskIcon: area.icon)
-            .font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-            .help(area.label(app.english)).accessibilityLabel(area.label(app.english))
-    }
-}
-
 struct TopicClassificationEditor: View {
     @EnvironmentObject private var app: JarvisStore
     @Binding var row: MemoryRecord
 
     var body: some View {
-        Grid(alignment: .leading, verticalSpacing: 10) {
-            GridRow {
-                Text(app.t("重要程度", "Importance"))
-                Picker(app.t("重要程度", "Importance"), selection: $row.importance) {
-                    ForEach(TopicRank.allCases, id: \.self) { rank in
-                        Text(rank.label(app.english)).tag(rank.stored)
-                    }
-                }.labelsHidden().pickerStyle(.segmented)
-            }
-            if row.category == .tasks {
-                GridRow {
-                    Text(app.t("任务类型", "Area"))
-                    Picker(app.t("任务类型", "Area"), selection: $row.taskDomain) {
-                        ForEach(TopicArea.allCases, id: \.self) { area in
-                            Label(area.label(app.english), deskIcon: area.icon).tag(area.stored)
-                        }
-                    }.labelsHidden().pickerStyle(.segmented)
+        HStack {
+            Text(app.t("重要程度", "Importance"))
+            Picker(app.t("重要程度", "Importance"), selection: $row.importance) {
+                ForEach(TopicRank.allCases, id: \.self) { rank in
+                    Text(rank.label(app.english)).tag(rank.stored)
                 }
-            }
+            }.labelsHidden().pickerStyle(.segmented)
         }
         .deskFont(.callout)
     }
@@ -192,7 +145,6 @@ struct TopicRefinementBar: View {
     var projects: [MemoryRecord] = []
     var count: Int = 0
     private var importance: String { app.t("重要程度", "Importance") }
-    private var area: String { app.t("任务类型", "Area") }
     private var project: String { type == .tasks ? app.t("项目归属", "Project") : app.t("关联项目", "Linked project") }
     private var independent: String { type == .tasks ? app.t("独立任务", "Standalone") : app.t("未关联项目", "No linked project") }
     private var all: String { app.t("全部", "All") }
@@ -207,30 +159,18 @@ struct TopicRefinementBar: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 11) {
                 ranks
-                if type == .tasks {
-                    Divider().frame(height: 16)
-                    areas
-                    Divider().frame(height: 16)
-                }
+                Divider().frame(height: 16)
                 projectMenu
             }.fixedSize()
             HStack(spacing: 9) {
                 DeskMenu(indicator: true) { rankOptions } label: {
                     Label(selection.rank?.label(app.english) ?? importance, deskIcon: "flag")
                 }
-                if type == .tasks {
-                    DeskMenu(indicator: true) { areaOptions } label: {
-                        Label(selection.area?.label(app.english) ?? area, deskIcon: "square.grid.2x2")
-                    }
-                }
                 projectMenu
                 if selection.active { clear }
             }.fixedSize()
             DeskMenu(indicator: true) {
                 DeskMenu(importance) { rankOptions }
-                if type == .tasks {
-                    DeskMenu(area) { areaOptions }
-                }
                 DeskMenu(project) { projectOptions }
                 if selection.active {
                     DeskMenuSeparator()
@@ -260,18 +200,6 @@ struct TopicRefinementBar: View {
             }
         }.accessibilityElement(children: .contain).accessibilityLabel(importance)
     }
-    private var areas: some View {
-        HStack(spacing: 1) {
-            Text(area).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
-            option(all, nil, selected: selection.area == nil, tint: type.memoryTint) { selection.area = nil }
-            ForEach(TopicArea.allCases, id: \.self) { item in
-                option(item.label(app.english), item.icon, selected: selection.area == item,
-                       tint: item == .life ? .pink : .indigo) {
-                    selection.area = selection.area == item ? nil : item
-                }.accessibilityIdentifier("tasks." + item.rawValue)
-            }
-        }
-    }
     private var projectMenu: some View {
         DeskMenu(indicator: true) { projectOptions } label: {
             MemoryCategory.projects.artworkLabel(projectName).lineLimit(1).truncationMode(.tail)
@@ -282,14 +210,6 @@ struct TopicRefinementBar: View {
         ForEach(TopicRank.allCases, id: \.self) { value in
             DeskMenuChoice(value.label(app.english), icon: value.icon, selected: selection.rank == value) {
                 selection.rank = value
-            }
-        }
-    }
-    @ViewBuilder private var areaOptions: some View {
-        DeskMenuChoice(all, selected: selection.area == nil) { selection.area = nil }
-        ForEach(TopicArea.allCases, id: \.self) { value in
-            DeskMenuChoice(value.label(app.english), icon: value.icon, selected: selection.area == value) {
-                selection.area = value
             }
         }
     }

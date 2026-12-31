@@ -12,7 +12,7 @@ struct DreamIntervalPicker: View {
     }
     private var intervalEditor: some View {
         HStack {
-            TextField("1–1440", text: $value).frame(width: 70)
+            TextField("1–1440", text: $value).textFieldStyle(.desk).frame(width: 82)
             Text(app.t("分钟", "minutes"))
             Spacer()
             Button(app.t("取消", "Cancel")) { customizing = false }

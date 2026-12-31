@@ -64,7 +64,7 @@ struct DeskKitGallery: View {
                         Text(app.t(page.label.0, page.label.1))
                             .deskFont(.system(size: 16, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
+                        DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
                     }
                     .padding(.leading, 20).padding(.trailing, 12).frame(height: 52)
                     DeskScrollView(.vertical) {

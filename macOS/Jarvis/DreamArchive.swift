@@ -50,17 +50,17 @@ struct DreamArchiveReader: View {
     @State private var document: String?
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(deskIcon: doc == .report ? "checkmark.seal" : "doc.text")
-                    .font(.title2).foregroundStyle(.indigo)
+                    .font(.title2).foregroundStyle(.indigo).frame(height: ToolGlyph.side)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(doc.title(english)).deskFont(.title3.weight(.semibold))
+                    Text(doc.title(english)).deskFont(.title3.weight(.semibold)).frame(minHeight: ToolGlyph.side)
                     Text(DreamHistory.stamp(day) + (english ? "  ·  Saved snapshot" : "  ·  历史快照"))
                         .deskFont(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 DeskPanelClose(english ? "Close" : "关闭", shortcut: .defaultAction) { dismiss() }
-            }.padding(DeskSurfaceStyle.contentInset)
+            }.padding(DeskSurfaceStyle.titledInsets())
             Divider()
             DeskScrollView {
                 if let document {

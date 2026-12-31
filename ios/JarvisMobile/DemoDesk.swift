@@ -9,12 +9,12 @@ enum DemoDesk {
         let tasks: [MobileTodo] = [
             .init(
                 text: t("确认移动端的发布清单", "Check the mobile release list"), due: ago(-50), priority: true,
-                taskDomain: "Project", rev: 6, fieldRevs: ["text": 6]),
+                rev: 6, fieldRevs: ["text": 6]),
             .init(
-                text: t("把研究简报发给林澈", "Send the brief to Lin"), due: ago(80), taskDomain: "Mail",
+                text: t("把研究简报发给林澈", "Send the brief to Lin"), due: ago(80),
                 proposedCompletion: .init(reason: t("邮件已发出，附件包含最终版简报。", "Your sent mail includes the final brief."))),
             .init(text: t("整理周五的访谈记录", "Organize Friday’s interviews"), due: ago(-1400), dreamManaged: true),
-            .init(text: t("和家人确认出行时间", "Check travel dates with family"), taskDomain: t("生活", "Life")),
+            .init(text: t("和家人确认出行时间", "Check travel dates with family")),
             .init(text: t("完成首页交互走查", "Review the home screen"), finished: ago(34)),
             .init(text: t("更新实验周报", "Update the lab report"), finished: ago(176)),
             .init(text: t("同步设计资料", "Sync design assets"), finished: ago(253)),

@@ -79,7 +79,7 @@ enum ReaderActivity {
         } else {
             label = en ? "No local image returned" : "客户端未返回本地图片"
         }
-        return #"<div class="ra-status">\#(icon(.image))\#(label)</div>"#
+        return #"<div class="ra-status">\#(icon(step.state == .running ? .loader : .image))\#(label)</div>"#
     }
 
     private static func disclosure(_ group: ActivitySummary, key: String) -> String {
@@ -259,7 +259,7 @@ enum ReaderActivity {
         let glyph: ReaderIcon
         switch phase {
         case .done: glyph = .check
-        case .running: glyph = .loaderCircle
+        case .running: glyph = .loader
         case .stopped: glyph = .circleStop
         case .failed: glyph = .circleAlert
         case .unknown: glyph = .circleHelp
@@ -305,9 +305,8 @@ enum ReaderActivity {
     .ra-done{background:#34c759;color:white}
     .ra-done>.ra-icon{width:72%;height:72%;stroke-width:3}
     .ra-failed{color:#f08a26}
-    .ra-running{color:var(--accent);animation:ra-spin 1.5s linear infinite}
-    @keyframes ra-spin{to{transform:rotate(360deg)}}
-    @media(prefers-reduced-motion:reduce){.ra-running{animation:none}.ra-arrow{transition:none}}
+    .ra-running{color:var(--accent)}
+    @media(prefers-reduced-motion:reduce){.ra-arrow{transition:none}}
     .ra-row>.markdown,.ra-detail{margin:5px 0 0 20px}
     .ra-detail summary,.ra-detail pre{font:11px/1.6 ui-monospace,Menlo,monospace}
     .ra-detail summary{gap:3px}

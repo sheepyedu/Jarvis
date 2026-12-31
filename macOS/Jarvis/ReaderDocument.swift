@@ -42,7 +42,7 @@ enum ReaderDocument {
     #entries>article {display:flex;flex-direction:column;align-items:stretch;gap:7px;position:relative}
     #entries>article+article {margin-top:22px}
     #entries>article[data-match] {outline:1px solid #f59e0b;outline-offset:3px;border-radius:12px;background:#f59e0b14}
-    #entries>article.user {align-items:flex-end}
+    #entries>article.user {align-items:flex-end;width:fit-content;max-width:100%;margin-left:auto}
     .bubble {max-width:min(580px,100%);padding:11px 16px;border-radius:17px;background:rgba(0,0,0,.058)}
     .dark .bubble {background:rgba(255,255,255,.075)}
     .message-plain,.quoted>div {white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
@@ -55,7 +55,14 @@ enum ReaderDocument {
     .fold {align-self:flex-start;font-size:12px;color:var(--muted)}
     .fold:hover {color:var(--fg)}
     article>footer,.issue,.meta {display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11px}
-    article>footer {font-size:10.5px;min-height:26px}
+    /* Keep SVGs on the same pixel grid when the row appears. Fading the entire
+       footer can temporarily move it to a separate WebKit compositing layer. */
+    article>footer {font-size:10.5px;min-height:var(--action-side)}
+    /* Live output and agent rows have no footer. Keep the latest saved message's
+       actions visible, and reserve the same space on all earlier messages. */
+    #entries>article:has(~ article>footer):not(:hover)>footer:not(:focus-within) {
+        opacity:0;pointer-events:none
+    }
     article>footer time {opacity:.74}
     button.reader-action {
         display:grid;place-items:center;flex:none;width:var(--action-side);height:var(--action-side);
@@ -73,8 +80,9 @@ enum ReaderDocument {
     }
     .issue,.working {font-size:13px}
     .issue button,.chip {color:var(--accent)}
-    .working:before {content:"";width:9px;height:9px;border:2px solid var(--line);border-top-color:var(--muted);border-radius:100%;animation:spin .8s linear infinite}
-    @keyframes spin {to{transform:rotate(360deg)}}
+    /* Match the native loader's three overlapping strokes, 90 ms apart. */
+    .kubai-loader-stroke {animation:kubai-pulse 720ms ease-in-out infinite}
+    @keyframes kubai-pulse {0%,100%{opacity:1}18.75%,81.25%{opacity:.25}}
     .files,.chip,.chip [data-action=file],.md-image,.ra-image {display:flex;align-items:center;gap:6px}
     .files {overflow:auto;padding:2px 0}
     .chip {background:var(--soft);border-radius:10px;flex:none;gap:2px;padding:2px;font-size:12px}

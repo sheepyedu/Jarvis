@@ -149,7 +149,7 @@ struct ReaderRow: Equatable, Sendable {
             body += ReaderActivity.agents(agents, en: en, summarizing: summarizing)
         }
         if waiting {
-            body += #"<div class="meta working" role="status">\#(ReaderHTML.escape(text))</div>"#
+            body += #"<div class="meta working" role="status">\#(ReaderHTML.icon(.loader))\#(ReaderHTML.escape(text))</div>"#
         } else if !user && !text.isEmpty {
             let blocks: [WorkMarkdown.Block]
             var retained = 0
@@ -215,7 +215,7 @@ enum ReaderIcon: String, CaseIterable {
     case chevronRight = "chevron-right"
     case circleAlert = "circle-alert"
     case circleStop = "circle-stop"
-    case loaderCircle = "loader-circle"
+    case loader
     case circleHelp = "circle-help"
     case plus
     case minus
@@ -224,7 +224,7 @@ enum ReaderIcon: String, CaseIterable {
     // Mount masks and reusable paths once, outside the changing transcript.
     // Each source SVG uses local mask IDs. Prefix them to prevent collisions.
     static let definitions: String = {
-        let groups = allCases.map { #"<g id="kubai-\#($0.rawValue)">\#($0.paths)</g>"# }.joined()
+        let groups = allCases.filter { $0 != .loader }.map { #"<g id="kubai-\#($0.rawValue)">\#($0.paths)</g>"# }.joined()
         return #"""
         <svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs>
         <mask id="kubai-copy-mask-0" maskUnits="userSpaceOnUse" x="-6" y="-6" width="36" height="36"><rect x="-6" y="-6" width="36" height="36" fill="#fff"/><path d="M9 13.5C9 11.643 9 10.464 9.732 9.732C10.464 9 11.643 9 13.5 9L16.5 9C18.357 9 19.536 9 20.268 9.732C21 10.464 21 11.643 21 13.5L21 16.5C21 18.357 21 19.536 20.268 20.268C19.536 21 18.357 21 16.5 21L13.5 21C11.643 21 10.464 21 9.732 20.268C9 19.536 9 18.357 9 16.5Z" fill="#000" stroke="#000" stroke-width="5.5" stroke-linejoin="round"/></mask>
@@ -237,7 +237,19 @@ enum ReaderIcon: String, CaseIterable {
         """#
     }()
 
-    var reference: String { ##"<use href="#kubai-\##(rawValue)"/>"## }
+    // Keep animated strokes in the visible SVG so WebKit can style each one
+    // separately and stop animating when the last waiting row disappears.
+    var reference: String { self == .loader ? paths : ##"<use href="#kubai-\##(rawValue)"/>"## }
+
+    private static let loaderStrokes: String = {
+        let paths = [
+            "M12 6.25V2", "M16.066 7.934L19.071 4.929", "M17.75 12H22", "M16.066 16.066L19.071 19.071",
+            "M12 17.75V22", "M7.934 16.066L4.929 19.071", "M6.25 12H2", "M7.934 7.934L4.929 4.929"
+        ]
+        return paths.enumerated().map { index, path in
+            #"<path class="kubai-loader-stroke" d="\#(path)" style="animation-delay:\#((index - paths.count) * 90)ms"/>"#
+        }.joined()
+    }()
 
     // Inherit the SVG's rounded stroke and tint. Solid accents have no stroke.
     fileprivate var paths: String {
@@ -288,8 +300,8 @@ enum ReaderIcon: String, CaseIterable {
             ##"<path d="M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12Z"/><path d="M12 6.25L12 12.75"/><path d="M10.4 17A1.6 1.6 0 1 1 13.6 17A1.6 1.6 0 1 1 10.4 17Z" fill="currentColor" stroke="none"/>"##
         case .circleStop:
             ##"<path d="M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12Z"/><path d="M5 8.15C5 6.85 5 6.025 5.513 5.513C6.025 5 6.85 5 8.15 5L15.85 5C17.15 5 17.975 5 18.487 5.513C19 6.025 19 6.85 19 8.15L19 15.85C19 17.15 19 17.975 18.487 18.487C17.975 19 17.15 19 15.85 19L8.15 19C6.85 19 6.025 19 5.513 18.487C5 17.975 5 17.15 5 15.85Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(12 12) scale(0.5) translate(-12 -12)"/>"##
-        case .loaderCircle:
-            ##"<path d="M21.659 9.412A10 10 0 1 1 14.588 2.341"/>"##
+        case .loader:
+            Self.loaderStrokes
         case .circleHelp:
             ##"<path d="M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12Z"/><path d="M9.344 8.138A2.75 2.75 0 1 1 12 11.6V13.3"/><path d="M10.4 17.4A1.6 1.6 0 1 1 13.6 17.4A1.6 1.6 0 1 1 10.4 17.4Z" fill="currentColor" stroke="none"/>"##
         case .plus:

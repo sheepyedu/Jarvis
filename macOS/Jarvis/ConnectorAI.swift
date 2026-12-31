@@ -246,7 +246,7 @@ struct ConnectorAIView: View {
                     Text("API Key")
                     SecureField(t("更改时须重新填写", "Required for changes"), text: $key)
                 }
-            }.textFieldStyle(.roundedBorder)
+            }.textFieldStyle(.desk)
             Text(
                 t(
                     "测试会向所填地址发送一条简短请求，可能计费。启用后，首页和自动整理会将所需的个人资料与工具结果发给该服务商。密钥保存在本机钥匙串。",

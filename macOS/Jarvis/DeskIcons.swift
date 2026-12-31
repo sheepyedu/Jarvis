@@ -166,6 +166,7 @@ enum DeskSymbols {
         "plus.magnifyingglass": "zoom-in",
         "point.3.connected.trianglepath.dotted": "chart-network",
         "point.topleft.down.to.point.bottomright.curvepath": "route",
+        "progress.indicator": "loader",
         "puzzlepiece.extension": "puzzle",
         "qrcode.viewfinder": "scan-qr",
         "questionmark.bubble": "message-circle-question",
@@ -296,6 +297,69 @@ struct RailGlyph: View {
     var body: some View {
         image.renderingMode(.template).resizable().scaledToFit()
             .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// Kubai's line loader has eight stationary strokes. The catalog symbol is a
+/// single path, so give each stroke its own constant-opacity sector.
+struct DeskLoader: View {
+    var size: CGFloat = RailGlyph.standardSize
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        RailGlyph(symbol: "progress.indicator", size: size)
+            .opacity(0.8)
+            .mask {
+                if reduced {
+                    Color.white
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { tick in
+                        AngularGradient(stops: stops(at: tick.date),
+                                        center: .center, angle: .degrees(-112.5))
+                    }
+                }
+            }
+    }
+
+    private func stops(at date: Date) -> [Gradient.Stop] {
+        let count = 8
+        // A shared clock keeps the 90 ms step in phase even after hovering the row.
+        let phase = (date.timeIntervalSinceReferenceDate / 0.09).truncatingRemainder(dividingBy: Double(count))
+        return (0..<count).flatMap { index -> [Gradient.Stop] in
+            let delta = abs(Double(index) - phase)
+            let distance = min(delta, Double(count) - delta)
+            // Three overlapping strokes keep the total brightness steady across the seam.
+            let pulse = (1 + cos(.pi * min(distance / 1.5, 1))) / 2
+            let ink = Color.white.opacity(0.25 + 0.75 * pulse)
+            return [.init(color: ink, location: CGFloat(index) / CGFloat(count)),
+                    .init(color: ink, location: CGFloat(index + 1) / CGFloat(count))]
+        }
+    }
+}
+
+/// Apply to each SwiftUI host so only indeterminate progress uses the Kubai loader.
+struct DeskProgressStyle: ProgressViewStyle {
+    @Environment(\.controlSize) private var controlSize
+
+    private var side: CGFloat {
+        switch controlSize {
+        case .mini: 12
+        case .small: RailGlyph.standardSize
+        case .regular: 24
+        default: 32
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        if configuration.fractionCompleted != nil {
+            ProgressView(configuration).progressViewStyle(.automatic)
+        } else {
+            VStack(spacing: 6) {
+                DeskLoader(size: side)
+                configuration.label
+                configuration.currentValueLabel
+            }
+        }
     }
 }
 

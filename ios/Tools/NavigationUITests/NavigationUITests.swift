@@ -48,11 +48,13 @@ final class NavigationUITests: XCTestCase {
         let category = app.buttons["memory.category.projects"]
         let map = app.buttons["memory.map"]
         let back = app.buttons["memory.back"]
+        let search = app.textFields["memory.search"]
         let heading = app.staticTexts[lang == "en" ? "Projects" : "项目"]
         require(app.buttons["home.newChat"], "home")
         capture(lang + "-memory-01-home")
         tap(memory, "native-memory-tab")
         require(category, "overview-projects")
+        require(search, "overview-search")
         XCTAssertFalse(map.exists)
         require(app.buttons["memory.category.people"], "overview-people")
         require(app.buttons["memory.category.tasks"], "overview-tasks")
@@ -63,12 +65,14 @@ final class NavigationUITests: XCTestCase {
         tap(category, "projects-category")
         require(back, "projects-back")
         require(heading, "projects-title")
+        XCTAssertTrue(search.waitForNonExistence(timeout: 4))
         XCTAssertFalse(category.exists)
         capture(lang + "-memory-03-category")
         XCTAssertTrue(memory.isSelected, "The tapped tab must already be selected")
         // Use the native tab again, never the in-page back button.
         tap(memory, "reselect-memory")
         require(category, "restored-projects-card")
+        require(search, "restored-overview-search")
         XCTAssertFalse(map.exists)
         XCTAssertTrue(back.waitForNonExistence(timeout: 4))
         XCTAssertTrue(memory.isSelected)
@@ -81,6 +85,7 @@ final class NavigationUITests: XCTestCase {
         tap(memory, "return-to-memory")
         require(back, "preserved-projects")
         require(heading, "preserved-title")
+        XCTAssertFalse(search.exists)
         XCTAssertFalse(category.exists)
         capture(lang + "-memory-05-preserved")
     }
@@ -132,6 +137,7 @@ final class NavigationUITests: XCTestCase {
         settledCapture("zh-memory-overview", after: person)
         tap(person, "people-category")
         settledCapture("zh-people-category", after: map)
+        XCTAssertFalse(app.textFields["memory.search"].exists)
         tap(map, "people-map")
         let nodes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "people.node."))
         require(nodes.firstMatch, "people-nodes")

@@ -15,6 +15,7 @@ struct FinanceLoginWindow<Model: FinanceLoginModel, Desk: View>: View {
                     .onAppear { prepareDesktop() }
             } else {
                 FinanceLoginView(session: session)
+                    .progressViewStyle(DeskProgressStyle())
             }
         }
         .background {

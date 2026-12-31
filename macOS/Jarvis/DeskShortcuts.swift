@@ -13,7 +13,7 @@ struct DeskShortcuts: View {
                 Spacer()
                 DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
-            .padding(.leading, 22).padding(.trailing, 12).frame(height: 54)
+            .padding(DeskSurfaceStyle.headerInsets(leading: 22))
             DeskScrollView(.vertical) {
                 VStack(spacing: 12) {
                     group(app.t("常用", "General")) {

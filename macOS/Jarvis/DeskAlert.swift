@@ -100,7 +100,7 @@ private struct DeskAlertPanel<Message: View>: View {
             }.frame(maxHeight: 236)
             if let input {
                 TextField(input.prompt, text: input.text)
-                    .textFieldStyle(.roundedBorder).focused($editing)
+                    .textFieldStyle(.desk).focused($editing)
                     .onAppear { editing = true }
                     .onSubmit {
                         if let choice = actions.first(where: { $0.isDefault }) { resolve(choice) }

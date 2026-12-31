@@ -7,6 +7,18 @@ struct TranscriptFormattingKey: PreferenceKey {
 
 extension EnvironmentValues {
     @Entry var centersTranscriptLoading = false
+    @Entry var readingProseStyle: ReadingProseStyle?
+}
+
+/// Readers can match their surrounding text without changing chat typography
+/// or replacing Markdown headings, tables and code with plain text.
+struct ReadingProseStyle: ViewModifier, Equatable {
+    let points: CGFloat
+    let spacing: CGFloat
+
+    func body(content: Content) -> some View {
+        content.deskFont(.system(size: points)).lineSpacing(spacing).deskSelectableText()
+    }
 }
 
 private struct ReplyFormattingIndicator: View {
@@ -29,6 +41,7 @@ struct WorkReply: View, Equatable {
     let english: Bool
     var numberedSections = false
     @Environment(\.chatFontSize) private var chatSize
+    @Environment(\.readingProseStyle) private var proseStyle
     @State private var destination: URL?
     @State private var largeDocument: WorkMarkdown?
     @State private var preparedSource:String?
@@ -65,7 +78,7 @@ struct WorkReply: View, Equatable {
             } else {
                 TranscriptStack(count: document.blocks.count, spacing: 9) {
                     ForEach(document.blocks) { block in
-                        WorkParagraph(block: block, english: english, preview: block.id == preview)
+                        WorkParagraph(block: block, english: english, preview: block.id == preview, proseStyle: proseStyle)
                             .equatable()
                     }
                 }
@@ -108,7 +121,8 @@ struct WorkParagraph: View, Equatable {
     let preview: Bool
     var streaming = false
     var chatSize: CGFloat?
-    private var points: CGFloat { chatSize ?? 14 }
+    var proseStyle: ReadingProseStyle?
+    private var points: CGFloat { chatSize ?? proseStyle?.points ?? 14 }
 
     @ViewBuilder private var marker: some View {
         switch block.nest.marker {
@@ -149,6 +163,10 @@ struct WorkParagraph: View, Equatable {
                                   design: level <= 2 ? .rounded : .default))
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     .deskMeasure("回复标题", .label)
+            } else if let proseStyle {
+                Text(value)
+                    .modifier(proseStyle)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 TranscriptProse(value: value.sizingInlineCode(chatSize), size: chatSize)
                     .font(.system(size: points))

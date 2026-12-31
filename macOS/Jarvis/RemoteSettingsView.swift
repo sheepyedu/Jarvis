@@ -93,6 +93,13 @@ struct RemoteProfileEditor: View {
     }
 
     private var pinned: Bool { host.hostKeyFingerprint != nil }
+
+    private func field(_ label: String, text: Binding<String>, prompt: Text? = nil) -> some View {
+        LabeledContent(label) {
+            TextField("", text: text, prompt: prompt).labelsHidden().accessibilityLabel(label)
+        }
+    }
+
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             SheetHeading(app.t("远程服务器", "Remote server"), "server.rack", tone: .indigo,
@@ -101,19 +108,19 @@ struct RemoteProfileEditor: View {
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Form {
-                        TextField(app.t("显示名称", "Display name"), text: $host.label)
+                        field(app.t("显示名称", "Display name"), text: $host.label)
                         Group {
-                            TextField(app.t("SSH 别名", "SSH alias"), text: $host.sshAlias)
-                            TextField(app.t("主机名", "Host name"), text: $host.hostname)
-                            TextField(app.t("端口", "Port"), text: Binding(
+                            field(app.t("SSH 别名", "SSH alias"), text: $host.sshAlias)
+                            field(app.t("主机名", "Host name"), text: $host.hostname)
+                            field(app.t("端口", "Port"), text: Binding(
                                 get: { portText }, set: { portText = $0; host.port = Self.parsedPort($0) ?? 0 }
                             ))
-                            TextField(app.t("用户名", "User"), text: $host.username)
-                            TextField("IdentityFile", text: $host.identityFile, prompt: Text("~/.ssh/id_ed25519"))
-                            TextField("ProxyJump", text: $host.proxyJump)
+                            field(app.t("用户名", "User"), text: $host.username)
+                            field("IdentityFile", text: $host.identityFile, prompt: Text("~/.ssh/id_ed25519"))
+                            field("ProxyJump", text: $host.proxyJump)
                         }.disabled(pinned)
-                        TextField("CODEX_HOME", text: $host.codexDataDir)
-                    }.formStyle(.columns).textFieldStyle(.roundedBorder).sheetInset()
+                        field("CODEX_HOME", text: $host.codexDataDir)
+                    }.formStyle(.columns).textFieldStyle(.desk).sheetInset()
                     Toggle(isOn: $host.sshEnabled) {
                         HStack {
                             Label(app.t("允许通过 SSH 连接此服务器","Allow SSH connections to this host"), deskIcon: "network")

@@ -205,7 +205,7 @@ private struct TodoWorkspace: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.deskButtonCursors(.plain)
             Button { app.sendToJarvis(item) } label: {
-                Image(deskIcon: "paperplane.fill")
+                Image(deskIcon: "sparkles")
             }.deskBarControl().disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
                 .accessibilityLabel(app.t("发送给 MemoraX Work","Send to MemoraX Work"))
@@ -236,7 +236,6 @@ struct TodoEditor: View {
     @State var item: JournalTodo
     private var title: String { item.text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool { !title.isEmpty && title.count <= 1600 }
-    private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? .pink : app.accent }
     private func save() {
         guard valid else { return }
         var saved = item
@@ -250,7 +249,7 @@ struct TodoEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                SheetHeading(app.t("待办详情", "To-do details"), DeskMode.tasks.icon, tone: tint)
+                SheetHeading(app.t("待办详情", "To-do details"), DeskMode.tasks.icon, tone: app.accent)
                 Spacer()
                 if item.privateTaskID != nil {
                     Label(app.t("私密", "Private"), deskIcon: "lock.fill").foregroundStyle(.secondary)
@@ -259,21 +258,11 @@ struct TodoEditor: View {
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField(app.t("需要做什么？", "What needs doing?"), text: $item.text, axis: .vertical)
-                        .textFieldStyle(.plain).lineLimit(3...6)
+                        .textFieldStyle(.desk).lineLimit(3...6)
                         .deskFont(.system(size: 16, weight: .medium)).focused($writing)
-                        .sheetInset().accessibilityLabel(app.t("待办内容", "To-do"))
+                        .accessibilityLabel(app.t("待办内容", "To-do"))
                         .chatReturn { save() }
                     VStack(alignment: .leading, spacing: 11) {
-                        HStack {
-                            Label(app.t("任务类型", "Area"), deskIcon: "square.grid.2x2")
-                            Spacer()
-                            Picker(app.t("任务类型", "Area"), selection: $item.taskDomain) {
-                                ForEach(TopicArea.allCases, id: \.self) { area in
-                                    Text(area.label(app.english)).tag(area.stored)
-                                }
-                            }.labelsHidden().pickerStyle(.segmented).fixedSize()
-                        }
-                        Divider()
                         Toggle(isOn: $item.priority) {
                             HStack {
                                 Label(app.t("标为重要", "Mark as important"), deskIcon: item.priority ? "flag.fill" : "flag")
@@ -319,7 +308,7 @@ struct TodoEditor: View {
                     .keyboardShortcut(.defaultAction).buttonStyle(.deskPrimary).disabled(!valid)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 488, height: 424)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 488, height: 380)
         .onAppear { writing = true }
     }
 }

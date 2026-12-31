@@ -25,6 +25,15 @@ extension Font {
     }
 }
 
+extension View {
+    /// Give the secondary tabs a stable row even when they collapse into a menu.
+    func memorySubcategoryBar(standalone: Bool = false) -> some View {
+        frame(height: PageTabStyle.height)
+            .padding(.horizontal, 1)
+            .padding(.top, standalone ? 0 : 4)
+    }
+}
+
 struct MemorySegment: View {
     let title: String
     let count: Int
@@ -38,7 +47,7 @@ struct MemorySegment: View {
                 Text(String(count)).deskFont(.memoryNumber(11.5))
             }
             .deskFont(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 10).frame(height: 32)
+            .padding(.horizontal, 10).frame(height: PageTabStyle.height)
         }
         .buttonStyle(PageTabStyle(selected: selected))
         .accessibilityLabel(title).accessibilityValue(String(count))
@@ -50,11 +59,13 @@ struct MemorySearch: View {
     @Binding var text: String
     var hint: String
     var focusOnAppear = false
+    var height: CGFloat?
     @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 7) {
-            Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(hint, text: $text).textFieldStyle(.plain).focused($focused)
+            Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false)
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.secondary))
+                .textFieldStyle(.plain).focused($focused).focusEffectDisabled()
                 .onExitCommand { if text.isEmpty { focused = false } else { text = "" } }
             if !text.isEmpty {
                 Button {
@@ -67,11 +78,8 @@ struct MemorySearch: View {
                 .accessibilityLabel(JarvisLanguage.text("清除搜索", "Clear search"))
             }
         }
-        .padding(.horizontal, 12).frame(height: 32)
-        .background(.quaternary.opacity(0.55), in: Capsule())
-        .overlay(Capsule().stroke(.primary.opacity(0.045)))
+        .deskSearchSurface(focus: $focused, focusOnAppear: focusOnAppear, height: height)
         .deskSearchRegion()
-        .onAppear { if focusOnAppear { focused = true } }
     }
 }
 
@@ -216,10 +224,7 @@ private struct VisualBoard: NSViewRepresentable {
 }
 
 struct MemoryView: View {
-    @Environment(\.scenePhase) private var boardPhase
-    @Environment(\.controlActiveState) private var boardActivity
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var sample: Bool
     let active: Bool
 
@@ -228,65 +233,50 @@ struct MemoryView: View {
         _sample = State(initialValue: sample)
     }
 
-    // Retain at most the two most recently visited visual boards while
-    // alternating between them. Editors, overview and text search use the
-    // regular route. Never prefetch data or run a hidden animation clock.
-    @State private var visited: Set<MemoryCategory> = []
-    @Environment(\.deskDimming) private var dimming
-    @EnvironmentObject private var store: MemoryStore
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        // focusedTopic intentionally becomes nil outside Memory. Retain the
-        // original shortcut layout while the board is parked behind a chat.
+        // Preserve the shortcut layout while a board is parked behind a chat.
         let shortcut = app.memoryShortcut.map { app.memoryCategory == $0 && app.sidebar.visible.contains(.topic($0)) } ?? false
-        let topic = shortcut ? app.memoryCategory : nil
-        let warm = app.memoryCategory == .people || app.memoryCategory == .projects
-        let current = warm ? app.memoryCategory : nil
-        ZStack {
-            if let current {
-                ForEach([MemoryCategory.people, .projects].filter { $0 == current || visited.contains($0) }, id:\.self) { board in
-                    let front = active && board == current
-                    VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
-                        MemoryPage(topic: shortcut ? board : nil, sample: $sample, fixedCategory: board)
-                            .buttonStyle(QuietPill(compact: true))
-                            .disclosureGroupStyle(DeskDisclosureStyle())
-                            .deskMeasurementLayer(embedded: true)
-                            .deskTypography()
-                            .environment(\.deskDimming, dimming)
-                            .padding(.horizontal, DeskInsets.side)
-                            .environmentObject(app).environmentObject(store)
-                            .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
-                            .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
-                            .accessibilityHidden(!front)
-                    ))
-                        // The native host must include the gutters for hit testing.
-                        .padding(.horizontal, -DeskInsets.side)
-                        .id(shortcut)
-                        .allowsHitTesting(front)
-                        .accessibilityHidden(!front)
-                        .opacity(board == current ? 1 : 0)
-                }
-            } else {
-                MemoryPage(topic: topic, sample: $sample).id(topic).transition(.opacity)
+        MemoryPage(topic: shortcut ? app.memoryCategory : nil, sample: $sample, active: active)
+            .id(shortcut)
+            .task(id: active && !sample && !shortcut) {
+                if active && !sample && !shortcut { await app.materials.reload(english: app.english) }
             }
+            .onChange(of: active) { _, shown in
+                if !shown { sample = false }
+            }
+            .onChange(of: app.showingMaterials) { _, shown in
+                if shown { sample = false }
+            }
+    }
+}
+
+/// A parked NSHostingView keeps its root view. Read the live library and
+/// filters here so it never has to be replaced just to refresh the rows.
+private struct VisualBoardContent: View {
+    @EnvironmentObject private var app: JarvisStore
+    @EnvironmentObject private var store: MemoryStore
+    let board: MemoryCategory
+    let standalone: Bool
+    @Binding var preview: Bool
+    @Binding var showPrivate: Bool
+    @Binding var order: TopicOrder
+    let open: (MemoryRecord) -> Void
+    let newProject: (String?, String?) -> Void
+
+    var body: some View {
+        if board == .people {
+            PeopleView(librarySample: preview, standalone: standalone, managedVisibility: true,
+                       privateOnly: !standalone && showPrivate)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            let pool = preview ? MemoryPreview.records(app.english) : store.records
+            let library = showPrivate ? pool.filter(\.isPrivate) : pool
+            MemoryProjectsView(
+                items: library.filter { $0.category == .projects }.sorted(by: order.precedes),
+                allLibrary: library, preview: preview,
+                onOpenProject: open, onOpenRecord: open, onNewProject: newProject
+            )
         }
-        .task(id: active && !sample && !shortcut) {
-            // The count is visible before the first visit to the Materials card.
-            if active && !sample && !shortcut { await app.materials.reload(english: app.english) }
-        }
-        .onChange(of: active) { _, shown in
-            if !shown { sample = false }
-        }
-        .onChange(of: app.showingMaterials) { _, shown in
-            if shown { sample = false }
-        }
-        .onChange(of: current, initial: true) { _, next in
-            if let next {
-                if !visited.contains(next) { visited.insert(next) }
-            } else if !visited.isEmpty { visited.removeAll() }
-        }
-        .animation(reduce ? nil : .smooth(duration: 0.25), value: current)
-        .animation(reduce ? nil : .easeInOut(duration: 0.19), value: topic)
     }
 }
 
@@ -301,17 +291,19 @@ private struct MemoryPage: View {
     @EnvironmentObject var store: MemoryStore
     @Environment(\.accessibilityReduceMotion) private var reduce
 
+    @Environment(\.scenePhase) private var boardPhase
+    @Environment(\.controlActiveState) private var boardActivity
+    @Environment(\.deskDimming) private var dimming
+    @Environment(\.colorScheme) private var scheme
+    @State private var visited: Set<MemoryCategory> = []
+    @State private var tabChange = 0
+
     let topic: MemoryCategory?
-    let fixedCategory: MemoryCategory?
-    private var foreground: Bool {
-        guard let fixedCategory else { return true }
-        return app.section == .memory && app.memoryCategory == fixedCategory
-    }
+    let active: Bool
+    private var foreground: Bool { active && app.section == .memory }
     @Binding private var preview: Bool
-    @State private var search = ""
-    private var term: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var category: MemoryCategory? {
-        get { fixedCategory ?? topic ?? app.memoryCategory }
+        get { topic ?? app.memoryCategory }
         nonmutating set { app.filterLibrary(newValue) }
     }
     @State private var showPrivate = false
@@ -329,9 +321,9 @@ private struct MemoryPage: View {
     @State private var highlighted: UUID?
     @State private var create: MemoryRecord?
 
-    init(topic: MemoryCategory?, sample: Binding<Bool>, fixedCategory: MemoryCategory? = nil) {
+    init(topic: MemoryCategory?, sample: Binding<Bool>, active: Bool) {
         self.topic = topic
-        self.fixedCategory = fixedCategory
+        self.active = active
         _preview = sample
     }
 
@@ -339,14 +331,14 @@ private struct MemoryPage: View {
         preview ? MemoryPreview.records(app.english) : store.records
     }
     private var ranked: Bool { category == .tasks || category == .knowledge }
+    private var visualCategory: MemoryCategory? {
+        category == .people || category == .projects ? category : nil
+    }
     private func filtered(_ library: [MemoryRecord]) -> [MemoryRecord] {
-        let key = term
         let category = self.category
-        let english = app.english
         let index = ranked && refinement.project != .unchanged ? TopicIndex(library) : nil
         return library.filter {
             ($0.category == category || category == nil)
-                && (key.isEmpty || $0.searchText(english).localizedCaseInsensitiveContains(key))
                 && (!showPrivate || $0.isPrivate)
                 && (category == nil || (refinement.matches($0) && refinement.includes($0, index: index)))
         }.sorted(by: (ranked ? rankedOrder : standardOrder).precedes)
@@ -361,13 +353,14 @@ private struct MemoryPage: View {
         }
     }
 
+    private var filteredProject: MemoryRecord? {
+        guard ranked, case .project(let id) = refinement.project else { return nil }
+        return library.first { $0.id == id && $0.category == .projects }
+    }
+
     private func newMemory(categoryID: String? = nil, sector: String? = nil) {
         let type = category ?? .knowledge
-        var parent: MemoryRecord?
-        if ranked, case .project(let id) = refinement.project {
-            parent = library.first { $0.id == id && $0.category == .projects }
-        }
-        var draft = refinement.applying(to: TopicActions.draft(type, state: stateFilter, linkedTo: parent))
+        var draft = refinement.applying(to: TopicActions.draft(type, state: stateFilter, linkedTo: filteredProject))
         if type == .projects {
             if let categoryID { draft.selectProjectCategory(categoryID, manual: true) }
             if let sector { draft.selectSector(sector, manual: true) }
@@ -380,7 +373,6 @@ private struct MemoryPage: View {
         return category
     }
     private func clearFilters() {
-        search = ""
         stateFilter = nil
         showPrivate = false
         refinement = TopicRefinement()
@@ -392,15 +384,7 @@ private struct MemoryPage: View {
     }
 
     var body: some View {
-        Group {
-            if topic == .people {
-                // Dedicated sidebar shortcut pane without outer memory header.
-                PeopleView(
-                    librarySample: preview, query: term, resetSearch: { search = "" }, standaloneSearch: $search, managedVisibility: fixedCategory != nil)
-            } else {
-                libraryPage
-            }
-        }
+        libraryPage
         // Keep the panel and its window-wide backdrop mounted when following
         // another project. Only the detail view needs fresh state and scroll position.
         .deskSheet(isPresented: Binding(
@@ -447,8 +431,8 @@ private struct MemoryPage: View {
 
     private var libraryPage: some View {
         let pool = library
-        let materials = topic == nil && fixedCategory == nil && !preview && app.showingMaterials
-        let results = category == nil || category == .people ? [] : filtered(pool)
+        let materials = topic == nil && !preview && app.showingMaterials
+        let results = ranked ? filtered(pool) : []
         let matches = stateFilter.map { state in results.filter { $0.topicFilterState == state } } ?? results
 
         return VStack(spacing: 16) {
@@ -457,79 +441,67 @@ private struct MemoryPage: View {
                     topHeaderBar(materials: materials)
                         .frame(height: DeskInsets.header)
                         .deskMeasure("记忆工具栏", .region)
-                    subTabBar(materials: materials)
-                        .frame(height: 32)
-                        .deskMeasure("记忆分类栏", .region)
+                    if !materials {
+                        subTabBar
+                            .frame(height: PageTabStyle.height)
+                            .deskMeasure("记忆分类栏", .region)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
 
             if materials {
                 MaterialsView(library: app.materials)
-            } else if category == .people {
-                PeopleView(
-                    librarySample: preview,
-                    query: term,
-                    resetSearch: { search = "" },
-                    standaloneSearch: topic == nil ? nil : $search,
-                    managedVisibility: fixedCategory != nil, privateOnly: showPrivate
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .id("memory-people")
-            } else if category == nil {
-                overviewRoute(pool: pool)
-            } else if category == .projects {
-                if topic != nil {
-                    pinnedTopicToolbar(results: results)
-                }
-                DeskScrollView {
-                    MemoryProjectsView(
-                        items: results,
-                        allLibrary: showPrivate ? pool.filter(\.isPrivate) : pool,
-                        preview: preview,
-                        searching: !term.isEmpty,
-                        onOpenProject: { openRecord($0) },
-                        onOpenRecord: { openRecord($0) },
-                        onNewProject: { categoryID, sector in
-                            newMemory(categoryID: categoryID, sector: sector)
-                        }
-                    )
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 1)
-                }
-                .deskPageScrollGutters()
-                .scrollBounceBehavior(.basedOnSize)
             } else {
-                if topic != nil {
-                    pinnedTopicToolbar(results: results)
-                } else {
-                    topicSubToolbar(results: results)
+                if topic == .projects { pinnedTopicToolbar(results: results) }
+                // Only the pane below the primary tabs takes part in the fade.
+                // Keep both native boards alive while switching between them.
+                ZStack(alignment: .topLeading) {
+                    if let visualCategory {
+                        visualBoards(current: visualCategory)
+                            .transition(.opacity)
+                    } else {
+                        VStack(spacing: 16) {
+                            if category == nil {
+                                overviewRoute(pool: pool)
+                            } else {
+                                if topic != nil {
+                                    pinnedTopicToolbar(results: results)
+                                } else {
+                                    topicSubToolbar(results: results)
+                                }
+                                if let board, ranked, !results.isEmpty || refinement.active {
+                                    TopicRefinementBar(
+                                        type: board, selection: $refinement,
+                                        projects: pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes),
+                                        count: matches.count
+                                    )
+                                }
+                                topicBoardScroll(pool: pool, results: results, matches: matches)
+                            }
+                        }
+                        .id(category)
+                        .transition(.opacity)
+                    }
                 }
-                if let board, ranked, !results.isEmpty || refinement.active {
-                    TopicRefinementBar(
-                        type: board, selection: $refinement,
-                        projects: pool.filter { $0.category == .projects }.sorted(by: TopicOrder.title.precedes),
-                        count: matches.count
-                    )
-                }
-                topicBoardScroll(pool: pool, results: results, matches: matches)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .animation(reduce ? nil : .easeInOut(duration: 0.22), value: tabChange)
+                .animation(reduce ? nil : .smooth(duration: 0.22), value: overviewSubpage)
             }
         }
-        .animation(reduce ? nil : .smooth(duration: 0.22), value: category)
-        .animation(reduce ? nil : .smooth(duration: 0.22), value: overviewSubpage)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
+        .onChange(of: visualCategory, initial: true) { _, next in
+            if let next {
+                visited.insert(next)
+            } else if !visited.isEmpty {
+                visited.removeAll()
+            }
+        }
         .onChange(of: category) { _, _ in
             clearFilters()
             overviewSubpage = nil
             compactTopic = false
             selectedProject = nil
-        }
-        .onDisappear {
-            if fixedCategory != nil {
-                if !search.isEmpty || stateFilter != nil || showPrivate || refinement.active { clearFilters() }
-                if compactTopic { compactTopic = false }
-                if selectedProject != nil { selectedProject = nil }
-            }
         }
         .onChange(of: preview) { _, _ in clearFilters() }
         .deskSheet(isPresented: $showArchiveSheet) {
@@ -543,7 +515,6 @@ private struct MemoryPage: View {
                 if category != nil && saved.category != category && saved.category != topic {
                     category = saved.category
                 }
-                search = ""
                 showPrivate = false
                 if saved.state != stateFilter { stateFilter = nil }
                 if !refinement.matches(saved) { refinement = TopicRefinement() }
@@ -566,6 +537,37 @@ private struct MemoryPage: View {
                 onTask: { row in
                     jump = TaskDestination(task: row.id, sample: preview)
                 })
+        }
+    }
+
+    private func visualBoards(current: MemoryCategory) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach([MemoryCategory.people, .projects].filter { $0 == current || visited.contains($0) }, id:\.self) { board in
+                let front = active && board == current
+                VisualBoard(front: front, parked: !active, traits: .init(scheme:scheme, locale:app.locale, phase:boardPhase, activity:boardActivity), reduce: reduce, content: AnyView(
+                    VisualBoardContent(
+                        board: board, standalone: topic != nil, preview: $preview,
+                        showPrivate: $showPrivate, order: $standardOrder,
+                        open: openRecord, newProject: newMemory
+                    )
+                        .buttonStyle(QuietPill(compact: true))
+                        .disclosureGroupStyle(DeskDisclosureStyle())
+                        .progressViewStyle(DeskProgressStyle())
+                        .deskMeasurementLayer(embedded: true)
+                        .deskTypography()
+                        .environment(\.deskDimming, dimming)
+                        .padding(.horizontal, DeskInsets.side)
+                        .environmentObject(app).environmentObject(store)
+                        .environment(\.colorScheme,scheme).environment(\.locale,app.locale)
+                        .environment(\.scenePhase,boardPhase).environment(\.controlActiveState,boardActivity)
+                        .accessibilityHidden(!front)
+                ))
+                    // The native host must include the gutters for hit testing.
+                    .padding(.horizontal, -DeskInsets.side)
+                    .allowsHitTesting(front)
+                    .accessibilityHidden(!front)
+                    .opacity(board == current ? 1 : 0)
+            }
         }
     }
 
@@ -594,19 +596,13 @@ private struct MemoryPage: View {
                 .fixedSize()
             }
 
-            if materials || category != nil {
-                Group {
-                    if materials {
-                        MaterialNameSearch(library: app.materials)
-                    } else if let category {
-                        MemorySearch(text: $search, hint: searchHint(for: category))
-                    }
+            if materials {
+                Button(action: reset) {
+                    Label(app.t("返回记忆", "Back to memory"), deskIcon: "chevron.left")
                 }
-                .frame(minWidth: 115, idealWidth: compactHeader ? 160 : 210, maxWidth: 240)
-                .deskMeasure("记忆搜索框", .control)
-            }
-
-            if !preview {
+                .buttonStyle(QuietPill(compact: true)).fixedSize()
+                .accessibilityIdentifier("memory.materials")
+            } else if !preview {
                 Button { showArchiveSheet = true } label: {
                     libraryLabel("archivebox", title: app.t("归档库", "Archive"), count: frozenCount)
                 }
@@ -615,23 +611,16 @@ private struct MemoryPage: View {
                 .accessibilityLabel(app.t("归档库", "Archive"))
 
                 Button {
-                    if materials {
-                        reset()
-                    } else {
-                        overviewSubpage = nil
-                        app.openMaterials()
-                    }
+                    overviewSubpage = nil
+                    app.openMaterials()
                 } label: {
-                    libraryLabel(materials ? "chevron.left" : "folder",
-                                 title: materials ? app.t("返回记忆", "Memory") : app.t("资料", "Materials"),
-                                 count: materials ? 0 : materialCount)
+                    libraryLabel("folder", title: app.t("资料", "Materials"), count: materialCount)
                 }
                 .buttonStyle(QuietPill(compact: true)).fixedSize()
-                .help(materials ? app.t("返回记忆", "Back to memory") : app.t("资料库", "Materials"))
+                .help(app.t("资料库", "Materials"))
                 .accessibilityIdentifier("memory.materials")
-                .accessibilityLabel(materials ? app.t("返回记忆", "Back to memory") : app.t("资料", "Materials"))
+                .accessibilityLabel(app.t("资料", "Materials"))
                 .accessibilityValue(String(materialCount))
-                .accessibilityAddTraits(materials ? .isSelected : [])
             }
 
             if !materials {
@@ -689,7 +678,7 @@ private struct MemoryPage: View {
         }
     }
 
-    private func subTabBar(materials: Bool) -> some View {
+    private var subTabBar: some View {
         let categories: [MemoryCategory] = [.projects, .people, .tasks, .knowledge]
 
         return DeskScrollView(.horizontal, showsIndicators: false) {
@@ -697,7 +686,7 @@ private struct MemoryPage: View {
                 subTabButton(
                     title: app.t("总览", "Overview"),
                     icon: .overview,
-                    active: !materials && category == nil,
+                    active: category == nil,
                     accessibilityID: "memory.overview"
                 ) {
                     overviewSubpage = nil
@@ -706,7 +695,7 @@ private struct MemoryPage: View {
                 }
 
                 ForEach(categories) { type in
-                    let active = !materials && category == type
+                    let active = category == type
                     let pinned = app.sidebar.visible.contains(.topic(type))
                     subTabButton(
                         title: subTabTitle(type),
@@ -741,13 +730,16 @@ private struct MemoryPage: View {
         accessibilityID: String?,
         action: @escaping () -> Void
     ) -> some View {
-        let button = Button(action: action) {
+        let button = Button {
+            if !active { tabChange &+= 1 }
+            action()
+        } label: {
             HStack(spacing: 6) {
                 icon.frame(width: 20, height: 20)
                 Text(title).lineLimit(1)
             }
             .deskFont(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 10).frame(height: 32)
+            .padding(.horizontal, 10).frame(height: PageTabStyle.height)
         }
         .buttonStyle(PageTabStyle(selected: active))
         .accessibilityLabel(title)
@@ -865,7 +857,7 @@ private struct MemoryPage: View {
                 AutoArchiveButton()
             }
         }.deskActionGroup()
-        .padding(.horizontal, 2)
+        .memorySubcategoryBar()
     }
 
     private func pinnedTopicToolbar(results: [MemoryRecord]) -> some View {
@@ -883,10 +875,6 @@ private struct MemoryPage: View {
                 TopicFilters(type: board, results: results, selection: $stateFilter, english: app.english)
             }
             Spacer(minLength: 4)
-            if let category {
-                MemorySearch(text: $search, hint: searchHint(for: category))
-                    .frame(minWidth: 125, idealWidth: 210, maxWidth: 250)
-            }
             filterMenu(pinned: true)
             if board != .projects {
                 viewToggle
@@ -901,7 +889,7 @@ private struct MemoryPage: View {
                 .buttonStyle(QuietPill(compact: true))
             }
         }.deskActionGroup()
-        .padding(.horizontal, 1)
+        .memorySubcategoryBar(standalone: true)
     }
 
     private func topicBoardScroll(pool: [MemoryRecord], results: [MemoryRecord], matches: [MemoryRecord]) -> some View {
@@ -910,7 +898,7 @@ private struct MemoryPage: View {
             ScrollViewReader { reader in
                 DeskScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        if matches.isEmpty && term.isEmpty && !showPrivate && !preview && stateFilter == nil && !refinement.active {
+                        if matches.isEmpty && !showPrivate && !preview && stateFilter == nil && !refinement.active {
                             empty.frame(maxWidth: .infinity, minHeight: max(280, viewport.size.height - 12))
                         } else if matches.isEmpty {
                             ContentUnavailableView {
@@ -927,7 +915,7 @@ private struct MemoryPage: View {
                                     preview: preview, open: { openRecord($0) },
                                     add: { create = refinement.applying(to: $0) }
                                 ),
-                                compact: compactTopic, searching: !term.isEmpty, highlighted: highlighted, membership: refinement.project
+                                compact: compactTopic, highlighted: highlighted, parent: filteredProject
                             )
                             .padding(4)
                             .id(board)
@@ -966,22 +954,12 @@ private struct MemoryPage: View {
                     app.taskDestination = nil
                 }
                 .onChange(of: category) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
-                .onChange(of: term) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
                 .onChange(of: stateFilter) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
                 .onChange(of: refinement) { _, _ in reader.scrollTo("memory-content", anchor: .top) }
                 .onChange(of: ranked ? rankedOrder : standardOrder) { _, _ in
                     reader.scrollTo("memory-content", anchor: .top)
                 }
             }
-        }
-    }
-
-    private func searchHint(for category: MemoryCategory) -> String {
-        switch category {
-        case .people: app.t("搜索人物", "Search people")
-        case .projects: app.t("搜索项目", "Search projects")
-        case .tasks: app.t("搜索任务", "Search tasks")
-        case .knowledge: app.t("搜索知识", "Search knowledge")
         }
     }
 
@@ -1275,7 +1253,7 @@ private struct MemoryAllRecentView: View {
 }
 
 /// Each page offers only the statuses that exist in the current result set.
-/// Keep the selection visible even if a text search temporarily has no matches.
+/// Keep the selection visible even if another filter temporarily leaves it empty.
 private struct TopicFilters: View {
     let type: MemoryCategory
     let results: [MemoryRecord]
@@ -1392,7 +1370,6 @@ struct MemoryTile: View {
                         Spacer()
                         flags
                         if item.category == .projects { ProjectTypeBadge(row: item) }
-                        if focused && item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
                         if focused && (item.category == .tasks || item.category == .knowledge) {
                             TopicRankBadge(rank: item.topicRank)
                         }

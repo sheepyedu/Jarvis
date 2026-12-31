@@ -28,8 +28,7 @@ import Foundation
             if !unrestricted {
                 // Distinct contact bindings or closed/open obligations cannot be coalesced by a timer.
                 guard Set(inputs.compactMap(\.contactKey)).count < 2,
-                    Set(inputs.compactMap(\.photo)).count < 2,
-                    Set(inputs.compactMap(\.taskDomain)).count < 2
+                    Set(inputs.compactMap(\.photo)).count < 2
                 else { throw Failure.protected }
                 if automatic {
                     guard Set(inputs.map(\.isPrivate)).count == 1,
@@ -65,7 +64,6 @@ import Foundation
             survivor.body = text
             survivor.isPrivate = inputs.contains(where: \.isPrivate)
             survivor.importance = inputs.compactMap(\.importance).max()
-            survivor.taskDomain = inputs.compactMap(\.taskDomain).first
             survivor.contactKey = inputs.compactMap(\.contactKey).first
             survivor.photo = inputs.compactMap(\.photo).first
             survivor.lastActivity = inputs.map(\.activityDate).max()
@@ -80,8 +78,8 @@ import Foundation
                     notes.append(row.source)
                 }
             }
-            let domains = Set(inputs.map { $0.memoryDomain ?? $0.taskDomain ?? "unknown" })
-            survivor.memoryDomain = domains.count == 1 ? (survivor.memoryDomain ?? survivor.taskDomain) : "mixed"
+            let domains = Set(inputs.map { $0.memoryDomain ?? "unknown" })
+            if domains.count > 1 { survivor.memoryDomain = "mixed" }
             survivor.originNotes = notes.isEmpty ? nil : notes
             survivor.links = inputs.flatMap(\.links)
             survivor.retainCitations(recovery: inputs)

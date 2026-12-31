@@ -110,7 +110,6 @@ struct JournalTodo: Codable, Identifiable, Equatable {
     /// Preserve the origin of an automatic completion when a later user edit changes
     /// another field. A manual reopen followed by a new checkmark is a new event.
     var dreamFinished: Date? = nil
-    var taskDomain: String? = nil
     var privateTaskID: UUID? = nil
     // The user permanently deleted the memory mirror, keeping the native reminder.
     var suppressMemoryMirror: Bool? = nil
@@ -503,7 +502,8 @@ struct DeskNotice: Identifiable {
         let model: WorkOptions
         let provider: WorkAgent
         let directory: URL?
-        let text: String
+        let input: TranscriptQuote.Draft
+        var text: String { input.message.trimmingCharacters(in: .whitespacesAndNewlines) }
         let files: [URL]
         let memories: [UUID]
         var guiding = false
@@ -518,14 +518,23 @@ struct DeskNotice: Identifiable {
     }
     var canQueue: Bool {
         pending == chatID && pending != nil && upNext.count < 24 && chatInput.pendingTransfers == 0
-            && composer.byteCount <= 512000
     }
     @discardableResult func enqueueHome() -> Bool {
-        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canQueue, let chatID, !body.isEmpty || !chatInput.files.isEmpty else { return false }
+        guard canQueue, let chatID, !composer.references.isEmpty || !commandText.isEmpty || !chatInput.files.isEmpty,
+              !rejectRetiredCommand() else { return false }
+        // The current turn can change history. Check the complete request again at dispatch.
+        var inline = composer
+        if HomeChat.supportsCodeFiles(access: effectiveHomeAccess, provider: chatInput.agent),
+           HomeChat.needsCodeFile(inline) {
+            inline.references.removeAll { $0.language != nil }
+        }
+        guard inline.byteCount <= HomeChat.requestByteLimit else {
+            rejectHomeInput(tooLarge: true, queued: false)
+            return false
+        }
         if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return false }
         followUps.append(FollowUp(chat:chatID, access:effectiveHomeAccess, model:chatInput.options,
-                                  provider:chatInput.agent, directory:chatInput.folder, text:body,
+                                  provider:chatInput.agent, directory:chatInput.folder, input:composer,
                                   files:chatInput.files, memories:chosen))
         chatInput.files = []
         chosen = []
@@ -539,7 +548,7 @@ struct DeskNotice: Identifiable {
               let config = source.boundConfiguration, let agent = config.agent,
               agent == client.provider, client.access == effectiveHomeAccess else { return }
         var card = FollowUp(chat: chat, access: client.access, model: config.options, provider: agent,
-                            directory: client.directory, text: text, files: [], memories: [])
+                            directory: client.directory, input: TranscriptQuote.Draft(text), files: [], memories: [])
         card.uncertain = uncertain
         followUps.append(card)
     }
@@ -547,7 +556,7 @@ struct DeskNotice: Identifiable {
         guard let i = followUps.firstIndex(where: { $0.id == card.id }), !followUps[i].guiding else { return }
         if edit {
             guard chatID == card.chat, draft.isEmpty, chosen.isEmpty, chatInput.files.isEmpty else { return }
-            draft = card.text
+            composer = card.input
             chosen = card.memories
             chatInput.files = card.files
         }
@@ -564,20 +573,14 @@ struct DeskNotice: Identifiable {
     func drainHome(_ chat: UUID) {
         guard pending == nil, !storageProblem, chatID == chat, let item = upNext.first,
             sameContext(item), !item.guiding, !item.uncertain, chatInput.pendingTransfers == 0 else { return }
-        // Preserve a partially typed draft while starting the next isolated turn.
-        let composing = (draft,chosen,chatInput.files)
-        defer { (draft,chosen,chatInput.files) = composing }
-        (draft,chosen,chatInput.files) = (item.text,item.memories,item.files)
-        send(records:assistantLibrary?.records ?? [])
-        if pending == chat {
-            pausedChats.remove(chat)
-            followUps.removeAll { $0.id == item.id }
-        }
+        // A failed preflight must not be retried by an unrelated successful turn.
+        pausedChats.insert(chat)
+        sendHome(records: assistantLibrary?.records ?? [], singleAction: false, queued: item)
     }
     func canGuide(_ item: FollowUp) -> Bool {
         !item.guiding && !item.uncertain && item.files.isEmpty && item.memories.isEmpty
-            && item.text.utf8.count <= 32000 && pending == item.chat && sameContext(item)
-            && guideDriver?.canGuide == true
+            && item.input.byteCount <= 32000 && pending == item.chat && sameContext(item)
+            && guideDriver?.canGuide == true && !HomeChat.needsCodeFile(item.input)
     }
     func guide(_ item: FollowUp) {
         guard canGuide(item), let driver = guideDriver,
@@ -855,8 +858,8 @@ struct DeskNotice: Identifiable {
     var effectiveHomeAccess: HomeAccess { chatInput.toolsEnabled ? homeAccess : .selected }
 
     /// Re-resolve IDs on each display and send. Never copy memory content into the user's instructions.
-    func chatAttachments(in records: [MemoryRecord]) -> [MemoryRecord] {
-        chosen.prefix(5).compactMap { id in
+    func chatAttachments(in records: [MemoryRecord], ids: [UUID]? = nil) -> [MemoryRecord] {
+        (ids ?? chosen).prefix(5).compactMap { id in
             // Resolve a just-created reminder even before TaskSync has written its mirror.
             guard let row = records.first(where: { $0.id == id }) else {
                 guard let todo = desk.todos.first(where: { $0.id == id && $0.privateTaskID == nil }) else { return nil }
@@ -887,7 +890,6 @@ struct DeskNotice: Identifiable {
             row.title = item.text
             if row.taskDeadline != item.due { row.setDeadline(item.due) }
             if (row.importance == 2) != item.priority { row.importance = item.priority ? 2 : 1 }
-            row.taskDomain = item.taskDomain
             if item.finished != nil { row.state = 4 }
             else if row.state >= 4 { row.state = 1 }
             if row.privateReminder != nil || item.finished != nil || item.proposedCompletion != nil {
@@ -998,6 +1000,7 @@ struct DeskNotice: Identifiable {
         desk = next
     }
     func cancel() {
+        preparingHome?.cancel()
         voice.cancel()
         let activeChat = pending
         if let activeChat, followUps.contains(where: { $0.chat == activeChat }) { pausedChats.insert(activeChat) }
@@ -1046,32 +1049,61 @@ struct DeskNotice: Identifiable {
         (waitingForAgents != nil && pending == chat) || voice.agentCallbacks.hasPending(for: chat)
     }
 
+    // Commands come only from the editable text. The serialized draft also
+    // contains quoted content, which must never trigger or mask a command.
+    var commandText: String { composer.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     // Do not forward retired local commands (including their arguments) to a provider.
-    func rejectRetiredCommand() -> Bool {
-        guard let (command, _) = ChatCommand.parts(draft.trimmingCharacters(in: .whitespacesAndNewlines)),
+    func rejectRetiredCommand(_ text: String? = nil) -> Bool {
+        guard let (command, _) = ChatCommand.parts(text ?? commandText),
               ChatCommand.retired.contains(command.lowercased()) else { return false }
         chatInput.error = t("此命令已移除，输入内容已保留。", "This command was removed. Your draft was kept.")
         return true
     }
 
-    func send(records: [MemoryRecord],singleAction:Bool = false) {
-        guard !rejectRetiredCommand() else { return }
-        let raw = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = raw.isEmpty && !chatInput.files.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
+    private var preparingHome: Task<Void, Never>?
+
+    private func rejectHomeInput(tooLarge: Bool, queued: Bool) {
+        if queued {
+            chatInput.error = tooLarge
+                ? t("排队消息和附件过长，已暂停。请编辑该条消息，缩短后重试。",
+                    "Queued message and attachments too large. Queue paused. Edit the message and retry.")
+                : t("无法读取排队消息的附件，已暂停。请编辑该条消息后重试。",
+                    "Cannot read queued attachments. Queue paused. Edit the message and retry.")
+        } else {
+            chatInput.error = tooLarge
+                ? t("消息和附件过长，草稿已保留。请缩短内容或减少附件后重试。",
+                    "Message and attachments too large. Draft kept. Shorten the message or remove attachments and retry.")
+                : t("请检查附件大小或读取权限，已保留草稿。", "Attachment too large or inaccessible. Draft retained.")
+        }
+    }
+
+    func send(records: [MemoryRecord], singleAction: Bool = false) {
+        sendHome(records: records, singleAction: singleAction, queued: nil)
+    }
+
+    private func sendHome(records: [MemoryRecord], singleAction: Bool, queued: FollowUp?) {
+        let input = queued?.input ?? composer
+        let commandText = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rejectRetiredCommand(commandText) else { return }
+        let fileURLs = queued?.files ?? chatInput.files
+        let memoryIDs = queued?.memories ?? chosen
+        let raw = input.message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = raw.isEmpty && !fileURLs.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
         guard pending == nil, !text.isEmpty, chatInput.pendingTransfers == 0 else { return }
         voice.stop()
         let bound = activeChat?.boundConfiguration
         if chatInput.configuration != bound { chatInput.bindConfiguration(bound) }
         let agent = chatInput.agent
         let selection = chatInput.options
-        if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return }
+        if let issue = chatInput.imageInputIssue(fileURLs,english:english) { chatInput.error=issue; return }
         if agent == .codex && account?.signedIn == false && WorkDiscovery.shared.accounts[agent]?.inheritedAPI != true
         {
             showLogin = true
             return
         }
-        let attached = chatAttachments(in: records)
-        guard attached.count == chosen.count else {
+        let attached = chatAttachments(in: records, ids: memoryIDs)
+        guard attached.count == memoryIDs.count else {
             flash(t("有附件已失效或当前权限不足，请检查后再发送。", "Check unavailable or restricted memories before sending."))
             return
         }
@@ -1089,9 +1121,8 @@ struct DeskNotice: Identifiable {
         client.settings = selection
         client.useEnvironment =
             agent == .codex && !ConnectorAI.enabled && WorkDiscovery.shared.accounts[agent]?.inheritedAPI == true
-        let fileURLs = chatInput.files
         do { client.files = try WorkFiles(fileURLs, agent) } catch {
-            chatInput.error = t("请检查附件大小或读取权限，已保留草稿。", "Attachment too large or inaccessible. Draft retained.")
+            rejectHomeInput(tooLarge: false, queued: queued != nil)
             return
         }
         #if JARVIS_MEMORY_TEST
@@ -1110,7 +1141,8 @@ struct DeskNotice: Identifiable {
                 }
             }
         }
-        var thread = activeChat ?? ChatLog(id: chatInput.address)
+        let original = activeChat
+        var thread = original ?? ChatLog(id: chatInput.address)
         if !attached.isEmpty {
             guard let history = try? DreamHistory.read(home), !DreamTransaction.hasPending(home: home) else { return }
             let refs = Set(attached.flatMap { $0.sourceReferences })
@@ -1122,17 +1154,19 @@ struct DeskNotice: Identifiable {
             if !imported.isEmpty { thread.materialRefs = (thread.materialRefs ?? []).union(imported) }
         }
         let id = thread.id
-        guard
-            let prompt = try? client.prompt(
-                question: text, history: thread.entries,
-                attachments: Array(attached), english: english)
-        else {
-            flash(t("无法准备问题，请稍后重试。", "Could not prepare this question. Try again."))
+        let codeFile: HomeChat.CodeAttachment?
+        let prompt: String
+        do {
+            codeFile = try client.codeAttachment(for: input)
+            prompt = try client.prompt(question: text, history: thread.entries, attachments: attached,
+                                       english: english, codeFile: codeFile)
+        } catch {
+            rejectHomeInput(tooLarge: false, queued: queued != nil)
             return
         }
         client.languageEnglish=english
-        let goalCommand=ChatCommand.parts(text)
-        if goalCommand?.0=="goal" || (agent == .codex && access == .full && GoalRequest.requested(text)) {
+        let goalCommand = ChatCommand.parts(commandText)
+        if goalCommand?.0=="goal" || (agent == .codex && access == .full && GoalRequest.requested(commandText)) {
             guard access == .full,agent == .codex else {
                 flash(t("首页 Goal 需要 Codex 和完全访问权限。","Home goals require Codex and full access."))
                 return
@@ -1154,6 +1188,82 @@ struct DeskNotice: Identifiable {
                 client.goalScope=scope
             }
         }
+        // Observers see one start/finish pair even for a rejected input, but the
+        // chat and Dreaming see only requests that passed the complete size check.
+        let hooks = JarvisHookRegistry.shared
+        let finishTest = hooks.testID(for: .chatFinished)
+        if hooks.hasHandlers(.chatStarted) {
+            hooks.notify(point: .chatStarted, payload: .init(source: "home", metadata: ["id": request.uuidString]))
+        }
+        func finish(_ success: Bool) {
+            guard let finishTest, hooks.testID(for: .chatFinished) == finishTest else { return }
+            let status = Task.isCancelled ? "cancelled" : success ? "succeeded" : "incomplete"
+            hooks.notify(point: .chatFinished, payload: .init(source: "home",
+                metadata: ["id": request.uuidString, "status": status]))
+        }
+        func publish(_ ready: HomeChat.PreparedInput) {
+            startHome(client, prompt: ready, request: request, thread: thread, text: text, attached: attached,
+                      fileURLs: fileURLs, queued: queued, codeFile: codeFile, finish: finish)
+        }
+        do { try HomeChat.validateRequest(prompt) } catch {
+            rejectHomeInput(tooLarge: true, queued: queued != nil)
+            finish(false)
+            return
+        }
+        let filters = client.inputHooks
+        guard filters != nil || client.files?.paths.isEmpty == false else {
+            publish(.init(body: prompt, goal: client.goalRequest, hooks: nil))
+            return
+        }
+        // Keep the editor available during file reads. Never consume a changed
+        // draft or overwrite it when dispatching a queued message.
+        let address = chatInput.address
+        let folder = chatInput.folder
+        chatInput.pendingTransfers += 1
+        preparingHome = Task { [self] in
+            var submitted = false
+            defer { if !submitted { finish(false) } }
+            let result: Result<HomeChat.PreparedInput, Error>
+            do { result = .success(try await client.prepare(prompt, hooks: filters)) }
+            catch { result = .failure(error) }
+            preparingHome = nil
+            chatInput.pendingTransfers -= 1
+            guard !Task.isCancelled, pending == nil, chatInput.address == address, chatID == original?.id,
+                  chatInput.agent == agent, chatInput.options == selection, chatInput.folder == folder,
+                  singleAction || effectiveHomeAccess == access else { return }
+            if let queued {
+                guard upNext.first?.id == queued.id, sameContext(queued), !storageProblem else { return }
+            } else if draft != input.message || chosen != memoryIDs || chatInput.files != fileURLs {
+                chatInput.error = t("内容已更改，请确认后重新发送。", "The draft changed. Review it and send again.")
+                return
+            }
+            guard activeChat == original, chatInput.pendingTransfers == 0,
+                  chatAttachments(in: assistantLibrary?.records ?? records, ids: memoryIDs) == attached else {
+                chatInput.error = t("对话或附件已更改，请确认后重新发送。", "The conversation or attachments changed. Review and retry.")
+                return
+            }
+            do {
+                let ready = try result.get()
+                submitted = true
+                publish(ready)
+            } catch WorkIssue.tooLarge {
+                rejectHomeInput(tooLarge: true, queued: queued != nil)
+            } catch is ModelInputHooks.Blocked {
+                chatInput.error = t("输入检查未通过，消息已保留。", "Input check failed. Message retained.")
+            } catch {
+                rejectHomeInput(tooLarge: false, queued: queued != nil)
+            }
+        }
+    }
+
+    private func startHome(_ client: HomeChat, prompt: HomeChat.PreparedInput, request: UUID, thread: ChatLog,
+                           text: String, attached: [MemoryRecord], fileURLs: [URL], queued: FollowUp?,
+                           codeFile: HomeChat.CodeAttachment?, finish: @escaping (Bool) -> Void) {
+        var thread = thread
+        let id = thread.id
+        let agent = client.provider
+        let selection = client.settings ?? .standard(agent)
+        let access = client.access
         let question = Entry(
             user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
             model: selection.model,
@@ -1162,7 +1272,14 @@ struct DeskNotice: Identifiable {
             })
         let temp = chatInput.temporaryFiles.intersection(fileURLs)
         chatInput.temporaryFiles.subtract(temp)
-        chatInput.removeFiles(fileURLs, cleanup: false)
+        if let queued {
+            pausedChats.remove(id)
+            followUps.removeAll { $0.id == queued.id }
+        } else {
+            chatInput.removeFiles(fileURLs, cleanup: false)
+            draft = ""
+            chosen = []
+        }
         chatInput.error = nil
         thread.archivedAt = nil
         thread.configuration = ConversationConfiguration(agent, selection)
@@ -1173,26 +1290,17 @@ struct DeskNotice: Identifiable {
         chatID = id
         pending = id
         failed = nil
-        draft = ""
-        chosen = []
-        let chain = channel == nil ? nil : AgentChain(chat: id, question: question.id, app: self)
+        let chain = client.channelID == nil ? nil : AgentChain(chat: id, question: question.id, app: self)
         agentChain = chain
         let language = english
-        // One pair per user's request, including all returning background agent rounds.
-        let hooks = JarvisHookRegistry.shared
-        let finishTest = hooks.testID(for: .chatFinished)
-        if hooks.hasHandlers(.chatStarted) {
-            hooks.notify(point: .chatStarted, payload: .init(source: "home", metadata: ["id": request.uuidString]))
-        }
-        sendTask = Task { [self] in
+        let liveLibrary = assistantLibrary
+        sendTask = Task { [self, codeFile] in
             var success = false
             defer {
-                if let finishTest, hooks.testID(for: .chatFinished) == finishTest {
-                    let completed = success && currentRequest == request && !storageProblem
-                    let status = Task.isCancelled ? "cancelled" : completed ? "succeeded" : "incomplete"
-                    hooks.notify(point: .chatFinished, payload: .init(source: "home",
-                        metadata: ["id": request.uuidString, "status": status]))
-                }
+                // Keep the private file readable until the local client exits,
+                // including on error and cancellation. Never persist its path.
+                withExtendedLifetime(codeFile) {}
+                finish(success && currentRequest == request && !storageProblem)
                 for url in temp { try? FileManager.default.removeItem(at: url) }
                 chain?.abandon()
                 if currentRequest == request {
@@ -1286,9 +1394,10 @@ struct DeskNotice: Identifiable {
                     next.agentRound = chain.round - 1
                     next.agentClosed = chain.cancelled || chain.round > AgentChain.maxRounds
                     next.recentContext = ""
-                    input = try next.prompt(
-                        question: text, history: thread.entries.filter { $0.id != question.id },
-                        attachments: Array(attached), english: language)
+                    let callback = try next.prompt(
+                        question: codeFile?.question ?? text, history: thread.entries.filter { $0.id != question.id },
+                        attachments: attached, english: language)
+                    input = try await next.prepare(callback, hooks: next.inputHooks)
                     runningTool = nil
                 }
             } catch {
@@ -1331,7 +1440,7 @@ struct DeskNotice: Identifiable {
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: String, library: MemoryStore?, chain: AgentChain?, request: UUID, questionID: UUID
+        _ client: HomeChat, _ prompt: HomeChat.PreparedInput, library: MemoryStore?, chain: AgentChain?, request: UUID, questionID: UUID
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
         activeHomeTurn = turn
@@ -1438,7 +1547,7 @@ struct DeskNotice: Identifiable {
         if r.category == .projects || r.category == .tasks {
             var parts = ["\(r.category.name(JarvisLanguage.english)) · \(r.topicStatus(JarvisLanguage.english)) · \(r.id.uuidString)", r.title]
             if r.category == .tasks {
-                parts.append("\(r.topicArea.label(JarvisLanguage.english)) · \(r.topicRank.label(JarvisLanguage.english))")
+                parts.append(r.topicRank.label(JarvisLanguage.english))
             }
             if let due=r.taskDeadline {parts.append("Due · " + due.formatted(.iso8601))}
             parts += values.map { String($0.prefix(200)) }

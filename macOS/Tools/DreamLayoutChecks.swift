@@ -74,7 +74,6 @@ import SwiftUI
             var t = MemoryRecord(
                 title: i < titles.count ? titles[i] : "展览材料 \(i)", body: "请和美术馆核对交付情况。", category: .tasks,
                 updated: Date().addingTimeInterval(-Double(i)), state: i < 2 ? 1 : i < 4 ? 2 : 4)
-            t.taskDomain = i % 3 == 0 ? "life" : "work"
             t.importance = i < 1 ? 2 : i < 4 ? 1 : 0
             series.append(t)
         }

@@ -115,8 +115,7 @@ struct ChatFilePreview: View {
             }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
             if html != nil && !file.plain { Text(WorkPreview.note(en)).deskFont(.caption).foregroundStyle(.secondary) }
         }
-        .padding([.horizontal, .bottom], materialName == nil ? 16 : DeskSurfaceStyle.contentInset)
-        .padding(.top, DeskSurfaceStyle.closeInset)
+        .padding(DeskSurfaceStyle.titledInsets(content: materialName == nil ? 16 : DeskSurfaceStyle.contentInset))
         .frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
         .task(id: documentPage) {
             if usesText {

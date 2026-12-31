@@ -410,8 +410,8 @@ extension AssistantChannel {
         During general cleanup only delete clearly obsolete unpinned automated memories via memory_delete with a reason.
         Preserve user-authored and pinned records unless the user explicitly identifies the records to change.
         Inactivity alone is not proof of completion. Never create or delete to-do items while organizing memories.
-        For knowledge and task importance use 0 low, 1 normal or 2 important. For taskDomain use work or life
-        only when the evidence supports it. Verify writes from successful tool results before claiming changes.
+        For knowledge and task importance use 0 low, 1 normal or 2 important.
+        Verify writes from successful tool results before claiming changes.
         """
     static let instructions = """
         \(memoryGuidance)

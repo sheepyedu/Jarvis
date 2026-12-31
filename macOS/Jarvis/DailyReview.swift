@@ -187,13 +187,13 @@ struct DailyReview: View {
                 }
             }
             TextField(app.t("今天有什么值得记住？", "What stood out today?"), text: notes, axis: .vertical)
-                .lineLimit(4...10).textFieldStyle(.plain)
-                .background {
+                .lineLimit(4...10).textFieldStyle(.desk)
+                .overlay {
                     if notes.wrappedValue.isEmpty {
                         VStack(spacing: 16) {
                             Spacer()
                             ForEach(0..<3, id: \.self) { _ in Divider().opacity(0.45) }
-                        }.allowsHitTesting(false)
+                        }.padding(10).allowsHitTesting(false)
                     }
                 }
         }.padding(18).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)

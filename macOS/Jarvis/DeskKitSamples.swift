@@ -39,10 +39,9 @@ struct KitForms: View {
         }
         KitGroup(app.t("标题与多行输入", "Title and multiline input"), "TextField · SheetNote") {
             TextField(app.t("标题", "Title"), text: $draft.title)
-                .textFieldStyle(.plain).deskFont(.system(size: 18, weight: .medium))
-            Divider()
+                .textFieldStyle(.desk).deskFont(.system(size: 18, weight: .medium))
             TextField(app.t("记下值得保留的内容…", "What should you remember?"), text: $draft.body, axis: .vertical)
-                .textFieldStyle(.plain).lineLimit(4...8)
+                .textFieldStyle(.desk).lineLimit(4...8)
             Divider()
             HStack {
                 if !draft.body.isEmpty && draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

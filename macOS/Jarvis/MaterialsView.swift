@@ -185,31 +185,40 @@ private extension MaterialRecord {
     }
 }
 
-/// Search the same list used to build the single-use approval. This is strictly
-/// a local filename filter and never opens a document or calls the model.
-struct MaterialNameSearch: View {
-    @EnvironmentObject private var app: JarvisStore
-    @ObservedObject var library: MaterialLibrary
-
-    var body: some View {
-        MemorySearch(text: $library.filter.query, hint: app.t("搜索文件名", "Search file names"))
-            .accessibilityIdentifier("materials.search")
-    }
-}
-
 private struct MaterialToolbar: View {
     @Binding var filter: MaterialFilter
     @Binding var grid: Bool
     let en: Bool
+    @State private var showingSearch = false
+
+    private var searchHint: String { en ? "Search file names" : "搜索文件名" }
+
+    /// A local filename filter on the same list used to build the single-use approval.
+    private func nameSearch(focusOnAppear: Bool = false, height: CGFloat? = nil) -> some View {
+        MemorySearch(text: $filter.query, hint: searchHint, focusOnAppear: focusOnAppear, height: height)
+            .accessibilityIdentifier("materials.search")
+            .deskMeasure("资料搜索框", .control)
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             DeskPageTabs(en ? "Source" : "资料来源", selection: $filter.source, [
                 .init(.all, en ? "All" : "全部", identifier: "materials.source.all"),
-                .init(.feishu, en ? "Feishu imports" : "飞书导入", icon: "paperplane", identifier: "materials.source.feishu"),
+                .init(.feishu, en ? "Feishu imports" : "飞书导入", icon: "sparkles", identifier: "materials.source.feishu"),
                 .init(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up", identifier: "materials.source.local")
             ])
+            .layoutPriority(1)
             Spacer(minLength: 8)
+            ViewThatFits(in: .horizontal) {
+                nameSearch(height: PageTabStyle.height).frame(minWidth: 148, idealWidth: 180, maxWidth: 210)
+                toolbarIcon("magnifyingglass", searchHint, selected: showingSearch || !filter.query.isEmpty) {
+                    showingSearch.toggle()
+                }
+                .accessibilityIdentifier("materials.search.open")
+                .deskPopover(isPresented: $showingSearch) {
+                    nameSearch(focusOnAppear: true).frame(width: 240).padding(10)
+                }
+            }
             DeskMenu(indicator: true) {
                 DeskMenuChoice(en ? "All types" : "全部类型", selected: filter.type == nil) { filter.type = nil }
                 DeskMenuSeparator()
@@ -222,15 +231,14 @@ private struct MaterialToolbar: View {
             } label: {
                 let title = filter.type.map { en ? $0.styles.en : $0.styles.zh } ?? (en ? "Filter" : "筛选")
                 Label(title, deskIcon: "line.3.horizontal.decrease")
+                    .frame(height: PageTabStyle.height)
                     .foregroundStyle(filter.type == nil ? Color.secondary : Color.accentColor)
             }
             .fixedSize()
             .deskTooltip(en ? "Filter by file type" : "按文件类型筛选")
             .accessibilityIdentifier("materials.filter")
             if filter.type != nil {
-                Button { filter.type = nil } label: {
-                    Image(deskIcon: "xmark.circle.fill")
-                }.deskBarControl(side: 24).deskTooltip(en ? "Clear file type" : "清除文件类型筛选")
+                toolbarIcon("xmark.circle.fill", en ? "Clear file type" : "清除文件类型筛选") { filter.type = nil }
             }
             DeskBarGroup {
                 layout(false, "list.bullet", en ? "List view" : "列表视图")
@@ -241,8 +249,15 @@ private struct MaterialToolbar: View {
     }
 
     private func layout(_ isGrid: Bool, _ icon: String, _ name: String) -> some View {
-        DeskBarButton(icon, name, selected: grid == isGrid) { grid = isGrid }
+        toolbarIcon(icon, name, selected: grid == isGrid) { grid = isGrid }
             .accessibilityIdentifier(isGrid ? "materials.grid" : "materials.list")
+    }
+
+    private func toolbarIcon(_ icon: String, _ name: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(deskIcon: icon) }
+            .deskBarControl(selected: selected, side: PageTabStyle.height)
+            .deskTooltip(name)
+            .accessibilityLabel(name)
     }
 }
 
@@ -369,7 +384,9 @@ struct MaterialsView: View {
                 Text(app.t("已处理", "processed"))
                 ProgressView(value: Double(done), total: Double(states.count))
                     .tint(MemoryPalette.bar).frame(maxWidth: 160)
-                if states.contains(.running) { ProgressView().controlSize(.small) }
+                if states.contains(.running) {
+                    ProgressView().controlSize(.small).foregroundStyle(.primary)
+                }
                 Spacer(minLength: 0)
                 if repairs > 0 {
                     Label(en ? "Rechecks pending · \(repairs)" : "\(repairs) 份待确认重整", deskIcon: "arrow.clockwise")
@@ -539,7 +556,7 @@ struct MaterialsView: View {
                 }
                 DeskScrollView { Text(verbatim: library.failures.joined(separator: "\n")).deskSelectableText() }
                     .deskSheetScroll(.top)
-            }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 520, height: 300)
+            }.padding(DeskSurfaceStyle.titledInsets()).sheetBounds(width: 520, height: 300)
         }
         .deskSheet(item: $importing, onDismiss: {
             if library.pending != nil { app.navigate(.page(.connectors)) }

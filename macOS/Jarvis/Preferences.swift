@@ -121,9 +121,9 @@ struct PreferencePane: View {
     private var sidebar: some View {
         DeskPanelSidebar(title: app.t("偏好设置", "Preferences"), width: app.english ? 190 : RailLayout.panelWidth) {
             HStack(spacing: 7) {
-                Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary).deskTextCursor()
+                Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false)
                 TextField(app.t("搜索设置", "Search settings"), text: $query)
-                    .textFieldStyle(.plain).focused($searching)
+                    .textFieldStyle(.plain).focused($searching).focusEffectDisabled()
                     .onSubmit { if let first = results.first { select(first) } }
                 if !query.isEmpty {
                     Button { query = ""; searching = true } label: {
@@ -132,15 +132,7 @@ struct PreferencePane: View {
                     }.buttonStyle(DeskActionStyle(subdued: true)).accessibilityLabel(app.t("清除搜索", "Clear search"))
                 }
             }
-            .padding(.leading, 10).padding(.trailing, query.isEmpty ? 10 : 4)
-            .frame(height: 32)
-            .background(.black.opacity(scheme == .dark ? 0.16 : 0.045), in: .rect(cornerRadius: 7))
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(searching ? Color.blue : Color.primary.opacity(0.06), lineWidth: searching ? 1.5 : 1)
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle()).onTapGesture { searching = true }
+            .deskSearchSurface(focus: $searching)
             .deskSearchRegion(avoidsInitialFocus: true)
             .deskMeasure("设置搜索框", .control)
             .padding(.bottom, 6)
@@ -188,7 +180,7 @@ struct PreferencePane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
-                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
             .padding(.leading, 18).padding(.trailing, 11).frame(height: 52)
             pageContent
@@ -320,20 +312,24 @@ struct PreferencePane: View {
         Group {
             IdentityCard()
             if let finance {
-                VStack(alignment: .leading, spacing: 10) {
-                    if let email = finance.email {
-                        Text(app.t("MemoraX 账号", "MemoraX account")).deskFont(.headline)
-                        Text(verbatim: email).foregroundStyle(.secondary).deskSelectableText()
-                            .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
+                if let email = finance.email {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(app.t("MemoraX 账号", "MemoraX account")).deskFont(.headline)
+                            Text(verbatim: email).foregroundStyle(.secondary).deskSelectableText()
+                                .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                         Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
-                            .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.logout")
+                            .buttonStyle(QuietPill(compact: true)).fixedSize().accessibilityIdentifier("finance.logout")
                             .deskAlert(app.t("退出 MemoraX Work？", "Sign out of MemoraX Work?"), isPresented: $confirmingLogout) {
                                 DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
                                 DeskAlertButton(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
                             } message: {
                                 Text(FinanceAccount.logoutNotice(app.english))
                             }
-                    } else {
+                    }.sheetInset()
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
                         Label(app.t("游客模式", "Guest mode"), deskIcon: "person.crop.circle").deskFont(.headline)
                         Text(app.t("游客与登录账号共用本机数据。", "Guests and signed-in accounts share data on this Mac."))
                             .foregroundStyle(.secondary)
@@ -345,8 +341,8 @@ struct PreferencePane: View {
                             Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
                                 .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.exitGuest")
                         }.deskActionGroup()
-                    }
-                }.sheetInset()
+                    }.sheetInset()
+                }
             }
             HStack {
                 VStack(alignment: .leading, spacing: 4) {

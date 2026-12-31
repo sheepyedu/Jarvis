@@ -643,7 +643,6 @@ struct MemoryTools {
         ]
         if let date = row.occurred { result["occurred"] = iso(date) }
         result["importance"] = row.importance
-        result["taskDomain"] = row.taskDomain
         if let due = row.taskDeadline { result["due"] = iso(due) }
         result["managed"] = row.dreamManaged == true
         result["lastActivity"] = iso(row.activityDate)

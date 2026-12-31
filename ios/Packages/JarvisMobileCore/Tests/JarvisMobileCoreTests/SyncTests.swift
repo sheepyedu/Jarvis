@@ -466,6 +466,32 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(restoredNote.body, "频率：每晚")
         XCTAssertTrue(restoredNote.fields.isEmpty)
     }
+    func testRetiredTaskDomainIsReadOnlyForQueuedOperations() throws {
+        let engine = store()
+        XCTAssertThrowsError(try engine.enqueue(op: "todo.create", body: ["text": "T", "task_domain": "work"]))
+        XCTAssertThrowsError(try patch(engine, ["task_domain": "life"]))
+        XCTAssertThrowsError(try engine.enqueue(op: "memory.create", body: ["title": "T", "category": "tasks", "task_domain": "life"]))
+        XCTAssertThrowsError(try engine.enqueue(op: "memory.update", body: ["memory_id": "m", "patch": ["task_domain": "work"]]))
+        XCTAssertTrue(engine.pending.isEmpty)
+
+        let old = [
+            OutboxMutation(opId: UUID().uuidString, op: "memory.create",
+                body: ["title": "T", "category": "tasks", "task_domain": "life", "memory_domain": "work"],
+                baseRev: nil, queuedAt: now, highRisk: false, isPrivate: false),
+            OutboxMutation(opId: UUID().uuidString, op: "todo.update",
+                body: ["todo_id": "a", "patch": ["text": "Renamed", "task_domain": "work"]],
+                baseRev: 5, queuedAt: now, highRisk: false, isPrivate: false),
+        ]
+        let url = file()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(old).write(to: url)
+        let restored = try SyncOutboxEngine(fileURL: url, snapshot: initial)
+        XCTAssertEqual(restored.pending, old)
+        let task = try XCTUnwrap(restored.snapshot.memories.first { $0.id == old[0].id })
+        XCTAssertEqual(task.category, .tasks)
+        XCTAssertEqual(task.memoryDomain, "mixed")
+        XCTAssertEqual(restored.snapshot.todos.first?.text, "Renamed")
+    }
     func testPeopleGroupFollowsOfflineEditsAcrossLaunch() throws {
         let url = file()
         let engine = try SyncOutboxEngine(fileURL: url, snapshot: initial)

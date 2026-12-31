@@ -367,7 +367,7 @@ struct ScheduleEditor: View {
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TextEditor(text: $job.prompt).deskNativeScrollBar()
-                        .deskFont(.body).lineSpacing(2).scrollContentBackground(.hidden)
+                        .deskFont(.body).lineSpacing(2)
                         .frame(height: 86).focused($editing)
                         .accessibilityLabel(app.t("任务内容", "Task instructions"))
                         .overlay(alignment: .topLeading) {
@@ -376,7 +376,7 @@ struct ScheduleEditor: View {
                                     .foregroundStyle(.tertiary).padding(.leading, 5)
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
-                        }.sheetInset(12)
+                        }.deskEditorField()
                     VStack(spacing: 11) {
                         HStack {
                             Label(app.t("下次执行", "Next run"), deskIcon: "calendar")

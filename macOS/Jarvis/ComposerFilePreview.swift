@@ -88,9 +88,7 @@ private struct AttachmentApplications: View {
                 }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
             }
         }
-        .padding(.horizontal, DeskSurfaceStyle.contentInset)
-        .padding(.bottom, DeskSurfaceStyle.contentInset)
-        .padding(.top, DeskSurfaceStyle.closeInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .frame(width: 400)
         .disabled(opening)
         .task {

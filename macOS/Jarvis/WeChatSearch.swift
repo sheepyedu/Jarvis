@@ -361,21 +361,22 @@ struct WeChatSearch: View {
             }.disabled(running != nil)
             HStack(spacing: 10) {
                 HStack(spacing: 8) {
-                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false)
                     TextField(app.t("输入消息关键词", "Enter a message keyword"), text: searchText)
-                        .textFieldStyle(.plain).focused($focused).autocorrectionDisabled().privacySensitive()
-                        .onSubmit(start).disabled(running != nil)
+                        .textFieldStyle(.plain).focused($focused).focusEffectDisabled()
+                        .autocorrectionDisabled().privacySensitive().onSubmit(start)
                     if !query.isEmpty && running == nil {
                         Button {
                             searchText.wrappedValue = ""
                             focused = true
                         } label: {
                             Image(deskIcon: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }.deskBarControl(side: 24).accessibilityLabel(app.t("清空搜索", "Clear search"))
+                        }.deskBarControl(side: 24).accessibilityLabel(app.t("清空搜索", "Clear search"))
                     }
-                }.padding(.horizontal, 13).frame(height: 36)
-                    .background(.quaternary.opacity(0.54), in: Capsule())
-                    .deskSearchRegion()
+                }
+                .deskSearchSurface(focus: $focused)
+                .deskSearchRegion()
+                .disabled(running != nil)
                 if running != nil {
                     Button(app.t("取消", "Cancel"), action: stop).buttonStyle(QuietPill())
                 } else {

@@ -111,7 +111,7 @@ struct WorkRunPanel: View {
                     .title3.weight(.semibold))
                 Spacer()
                 DeskPanelClose(en ? "Close" : "关闭") { dismiss() }
-            }.padding(DeskSurfaceStyle.contentInset)
+            }.padding(DeskSurfaceStyle.titledInsets())
             Divider()
             HStack(spacing: 0) {
                 DeskScrollView {
@@ -531,7 +531,7 @@ struct AgentRunDetailPanel: View {
                     }.buttonStyle(QuietPill())
                 }
                 DeskPanelClose(en ? "Close" : "关闭") { dismiss() }
-            }.padding(DeskSurfaceStyle.contentInset)
+            }.padding(DeskSurfaceStyle.titledInsets())
             Divider()
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 14) {

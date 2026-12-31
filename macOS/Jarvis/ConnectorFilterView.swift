@@ -287,7 +287,7 @@ struct ConnectorFilterView: View {
             }.deskFont(.callout).textSelection(.enabled)
             HStack {
                 Text(app.t("端口", "Port"))
-                TextField("47890", text: $port).frame(width: 86).monospacedDigit().onSubmit { applyPort() }
+                TextField("47890", text: $port).textFieldStyle(.desk).frame(width: 86).monospacedDigit().onSubmit { applyPort() }
                 Button(manager.config.enabled ? app.t("重启服务", "Restart service") : app.t("保存端口", "Save port")) {
                     applyPort()
                 }.buttonStyle(QuietPill(compact: true)).disabled(validPort == nil || manager.storageError)

@@ -225,22 +225,8 @@ struct ConnectorsView: View {
             }
             HStack(spacing: 10) {
                 if !narrowToolbar { Spacer(minLength: 0) }
-                HStack(spacing: 7) {
-                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(app.t("搜索所有连接器", "Search all"), text: $query).textFieldStyle(.plain)
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                        } label: {
-                            Image(deskIcon: "xmark.circle.fill").frame(width: 20, height: 20)
-                        }.buttonStyle(DeskActionStyle(subdued: true)).help(app.t("清空", "Clear"))
-                    }
-                }.padding(.horizontal, 12).frame(
-                    minWidth: 126, idealWidth: 190, maxWidth: narrowToolbar ? .infinity : 208
-                ).frame(height: 32)
-                    .background(
-                        .quaternary.opacity(0.52), in: Capsule())
-                    .deskSearchRegion()
+                MemorySearch(text: $query, hint: app.t("搜索所有连接器", "Search all"))
+                    .frame(minWidth: 126, idealWidth: 190, maxWidth: narrowToolbar ? .infinity : 208)
                     .deskMeasure("连接器搜索框", .control)
                 Button {
                     open(.syncSettings)
@@ -259,10 +245,16 @@ struct ConnectorsView: View {
                 Button {
                     hub.refresh()
                 } label: {
-                    Image(deskIcon: "arrow.clockwise")
-                        .symbolEffect(.rotate, options: .repeating, isActive: hub.refreshing && !reduceMotion)
-                        .deskMeasure("刷新图标", .glyph)
+                    Group {
+                        if hub.refreshing {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(deskIcon: "arrow.clockwise")
+                        }
+                    }
+                    .deskMeasure("刷新图标", .glyph)
                 }.deskBarControl().disabled(hub.refreshing)
+                    .accessibilityLabel(app.t("刷新本机连接状态", "Refresh local status"))
                     .help(app.t("刷新本机连接状态，不触发同步", "Refresh local status without syncing"))
             }.deskActionGroup()
         }
@@ -1432,7 +1424,7 @@ struct ConnectorIMAP: View {
                     }.buttonStyle(QuietPill(compact: true)).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
                 }
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
-        }.textFieldStyle(.roundedBorder).controlSize(.large).padding(DeskSurfaceStyle.contentInset).frame(width:420)
+        }.textFieldStyle(.desk).controlSize(.large).padding(DeskSurfaceStyle.contentInset).frame(width:420)
             .deskAlert(t("确认邮箱和收件服务器","Confirm account and server"),isPresented:$confirming,presenting:review) { value in
                 DeskAlertButton(t("返回核对","Go back"),role:.cancel) { review=nil }
                 DeskAlertButton(t("确认连接","Confirm connection")) {

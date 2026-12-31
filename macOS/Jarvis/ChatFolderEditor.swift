@@ -85,11 +85,11 @@ struct ChatFolderEditor: View {
             TextField("", text: $name, prompt: Text(app.t("未命名文件夹", "Untitled folder"))
                 .foregroundColor(.secondary))
                 .deskFont(.system(size: 17, weight: .semibold))
-                .textFieldStyle(.plain).multilineTextAlignment(.center)
+                .textFieldStyle(.desk).multilineTextAlignment(.center)
                 .lineLimit(1).focused($typing).focusEffectDisabled()
                 .accessibilityLabel(app.t("文件夹名称", "Folder name"))
                 .accessibilityIdentifier("folder.name")
-                .padding(.horizontal, 12).frame(height: 32)
+                .padding(.horizontal, 12)
                 .padding(.top, 11)
                 .onChange(of: name) { duplicate = false }
                 .onSubmit(submit)
@@ -116,7 +116,7 @@ struct ChatFolderEditor: View {
         }
         .padding(12).frame(width: 420)
         .overlay(alignment: .topTrailing) {
-            DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
+            DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
         }
         .task {
             await Task.yield()

@@ -652,7 +652,7 @@ struct ConnectorSetup: View {
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
             }.disabled(busy).deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
-        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 580, height: 500).controlSize(.regular).textFieldStyle(.roundedBorder)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 580, height: 500).controlSize(.regular).textFieldStyle(.desk)
             .interactiveDismissDisabled(busy)
             .onChange(of: mode) { _, _ in
                 if id == "feishu" { result = nil; selected = []; feedback = "" }

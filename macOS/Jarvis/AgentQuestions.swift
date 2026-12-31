@@ -272,10 +272,11 @@ struct AgentQuestionCard: View {
                             }, set: { inbox.update(row.id, q.id, $0) })
                         if q.secret {
                             SecureField(t("输入回答", "Your answer"), text: value)
+                                .textFieldStyle(.desk).controlSize(.large)
                                 .focused($editing, equals:q.id).onSubmit { advance(q.id) }
                         } else {
                             TextField(t("输入自己的回答…", "Write your own answer…"), text: value)
-                                .textFieldStyle(.roundedBorder).controlSize(.large)
+                                .textFieldStyle(.desk).controlSize(.large)
                                 .focused($editing, equals:q.id).onSubmit { advance(q.id) }
                         }
                     }

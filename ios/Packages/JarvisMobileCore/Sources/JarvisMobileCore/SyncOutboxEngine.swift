@@ -148,6 +148,11 @@ public final class SyncOutboxEngine {
             opId: opId, op: op, body: body, baseRev: baseRev, queuedAt: now,
             highRisk: highRisk || OutboxMutation.risky(op, body),
             isPrivate: isPrivate || OutboxMutation.sensitive(.object(body)))
+        if item.entity == "todo" || item.entity == "memory" {
+            guard body["task_domain"] == nil && item.patch["task_domain"] == nil else {
+                throw SyncError.invalidMutation
+            }
+        }
         if op == "memory.create" || op == "memory.update" {
             for case let category? in [body["category"], body["patch"]?.object?["category"]] {
                 guard category.string.flatMap(MobileMemoryCategory.init(rawValue:)) != nil else {

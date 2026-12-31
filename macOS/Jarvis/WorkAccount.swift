@@ -147,15 +147,15 @@ struct WorkLoginView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 WorkBadge(agent: agent, size: 46)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(agent.title).deskFont(.title2.bold())
+                    Text(agent.title).deskFont(.title2.bold()).frame(minHeight: ToolGlyph.side)
                     Text(app.t("本机 CLI · 订阅用量，不含现金余额", "Local CLI · Plan usage, excluding cash balance")).deskFont(.callout).foregroundStyle(
                         .secondary)
                 }
                 Spacer()
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).frame(height: ToolGlyph.side) }
                 DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
             HStack {
@@ -239,7 +239,7 @@ struct WorkLoginView: View {
                 }.buttonStyle(QuietPill(compact: true))
                     .disabled(WorkBridge.resolve(agent.command) == nil)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
-        }.padding(DeskSurfaceStyle.contentInset).frame(width: 420)
+        }.padding(DeskSurfaceStyle.titledInsets()).frame(width: 420)
             .task { await refresh() }
     }
     private var status: String {

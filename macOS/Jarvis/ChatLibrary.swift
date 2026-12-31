@@ -219,6 +219,8 @@ extension JarvisStore {
 // Keep the action slot in the layout so revealing it never shifts a title or count.
 private struct LibraryAccessory: ViewModifier {
     var pinnedChat: UUID?
+    var processing = false
+    var unread = false
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.railRowHovered) private var hovered
     @Environment(\.isFocused) private var labelFocused
@@ -233,36 +235,59 @@ private struct LibraryAccessory: ViewModifier {
         app.togglePin(id)
     }
 
+    private func pinButton(_ id: UUID) -> some View {
+        let hint = app.t("取消置顶", "Unpin")
+        return Button(action: unpin) {
+            RailGlyph(symbol: "pin.fill", size: 14)
+                .frame(width: 24, height: RailLayout.row)
+        }
+        .buttonStyle(DeskActionStyle(tintOnly: true))
+        .focused($pinFocused)
+        .accessibilityLabel(hint)
+        .accessibilityIdentifier("recent.unpin." + id.uuidString)
+        .deskTooltip(hint)
+        .deskMenuOutsideAction(unpin)
+    }
+
     func body(content: Content) -> some View {
         let visible = hovered || labelFocused || actionFocused || pinFocused || voiceOver
         HStack(spacing: 0) {
-            if let pinnedChat {
-                let hint = app.t("取消置顶", "Unpin")
-                Button(action: unpin) {
-                    RailGlyph(symbol: "pin.fill", size: 14)
-                        .frame(width: 24, height: RailLayout.row)
-                }
-                .buttonStyle(DeskActionStyle(tintOnly: true))
-                .focused($pinFocused)
-                .accessibilityLabel(hint)
-                .accessibilityIdentifier("recent.unpin." + pinnedChat.uuidString)
-                .deskTooltip(hint)
-                .deskMenuOutsideAction(unpin)
-                // Centre the pin over the hidden 32 pt menu slot at rest.
-                .offset(x: visible ? 0 : 28)
-                .animation(reduced ? nil : .smooth(duration: 0.18), value: visible)
+            if !processing, let pinnedChat {
+                // Only an empty menu slot can be used by the pin at rest.
+                pinButton(pinnedChat)
+                    .offset(x: visible || unread ? 0 : 28)
+                    .animation(reduced ? nil : .smooth(duration: 0.18), value: visible || unread)
             }
             content
                 .focused($actionFocused)
                 .allowsHitTesting(visible)
                 .opacity(visible ? 1 : 0)
+                .overlay {
+                    if !visible {
+                        Group {
+                            if processing {
+                                DeskLoader().foregroundStyle(.primary)
+                            } else if unread {
+                                Circle().fill(.blue).frame(width: 8, height: 8)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                    }
+                }
                 .animation(reduced ? nil : .easeOut(duration: 0.1), value: visible)
+            // While processing, keep the pin to the right of the shared loader/menu slot.
+            if processing, let pinnedChat {
+                pinButton(pinnedChat).padding(.trailing, 4)
+            }
         }
     }
 }
 
 struct ChatLibraryView: View {
     @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var inbox = ReplyInbox.shared
     @State private var expanded = false
     @State private var showFolders = true
     @State private var showRecent = true
@@ -298,22 +323,25 @@ struct ChatLibraryView: View {
 
     private func row(_ chat: ChatLog, nested: Bool) -> some View {
         let current = app.chatID == chat.id && app.section == .jarvis && app.mode == .chat
+        let processing = app.isChatPending(chat.id)
+        let unread = inbox.unread(home: chat.id)
+        let status = [
+            chat.pinned ? t("已置顶", "Pinned") : nil,
+            processing ? t("正在处理", "Processing") : nil,
+            unread ? t("有未读回复", "Unread reply") : nil
+        ].compactMap { $0 }.joined(separator: " · ")
         let title = chat.title.isEmpty ? t("新对话", "New chat") : chat.title
         return HStack(spacing: 0) {
             RecentChatButton(selected: current, open: { app.openChat(chat.id) }) {
-                HStack(spacing: RailLayout.gap) {
-                    Text(verbatim: title).lineLimit(1)
-                        .deskMeasure("会话标题", .label)
-                    Spacer(minLength: 0)
-                    ReplyDot(home: chat.id)
-                }
-                .deskFont(.system(size: 13, weight: current ? .medium : .regular))
-                .padding(.leading, nested ? RailLayout.inset + RailLayout.icon + RailLayout.gap : textInset)
-                .frame(maxWidth: .infinity, minHeight: RailLayout.row, alignment: .leading)
+                Text(verbatim: title).lineLimit(1)
+                    .deskMeasure("会话标题", .label)
+                    .deskFont(.system(size: 13, weight: current ? .medium : .regular))
+                    .padding(.leading, nested ? RailLayout.inset + RailLayout.icon + RailLayout.gap : textInset)
+                    .frame(maxWidth: .infinity, minHeight: RailLayout.row, alignment: .leading)
             }
             .help(title).accessibilityIdentifier("recent.home." + chat.id.uuidString)
             .accessibilityAction(named: Text(t("重命名", "Rename"))) { startRename(chat) }
-            .accessibilityValue(chat.pinned ? t("已置顶", "Pinned") : "")
+            .accessibilityValue(status)
             DeskMenu(tintOnly: true) {
                 actions(chat)
             } label: {
@@ -323,7 +351,7 @@ struct ChatLibraryView: View {
             .fixedSize()
             .accessibilityLabel(t("对话选项", "Chat options"))
             .deskTooltip(t("对话选项", "Chat options"))
-            .modifier(LibraryAccessory(pinnedChat: chat.pinned ? chat.id : nil))
+            .modifier(LibraryAccessory(pinnedChat: chat.pinned ? chat.id : nil, processing: processing, unread: unread))
         }
         .railSurface(selected: current)
         .deskMeasure(nested ? "文件夹内对话" : "最近对话", .control)

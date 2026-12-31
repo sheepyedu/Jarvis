@@ -94,7 +94,8 @@ struct TodoChatCard:View {
             if planner.issue {Text(t("定时任务存储异常，未能保存。","Could not save scheduled tasks.")).foregroundStyle(.orange)}
         }
         .padding(.horizontal, horizontalInset)
-        .padding(.vertical, large ? DeskSurfaceStyle.contentInset : (opened ? 13 : 10))
+        .padding(.top, large ? DeskSurfaceStyle.titledInsets().top : (opened ? 13 : 10))
+        .padding(.bottom, large ? DeskSurfaceStyle.contentInset : (opened ? 13 : 10))
         .background {
             if !large {
                 let radius: CGFloat = opened ? 19 : 16

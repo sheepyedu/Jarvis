@@ -11,7 +11,6 @@ struct MemoryProjectsView: View {
     let items: [MemoryRecord]
     let allLibrary: [MemoryRecord]
     let preview: Bool
-    let searching: Bool
     let onOpenProject: (MemoryRecord) -> Void
     let onOpenRecord: (MemoryRecord) -> Void
     let onNewProject: (_ categoryID: String?, _ sector: String?) -> Void
@@ -63,12 +62,23 @@ struct MemoryProjectsView: View {
     }
 
     var body: some View {
-        Group {
-            if let sector = activeSector {
-                sectorDrillDown(sector)
-            } else {
-                mainProjectsContent
+        VStack(alignment: .leading, spacing: 18) {
+            if activeSector == nil {
+                categoryFilterRow.memorySubcategoryBar()
             }
+            DeskScrollView {
+                Group {
+                    if let sector = activeSector {
+                        sectorDrillDown(sector).padding(.top, 4)
+                    } else {
+                        mainProjectsContent
+                    }
+                }
+                .padding(.bottom, 4)
+                .padding(.horizontal, 1)
+            }
+            .deskPageScrollGutters()
+            .scrollBounceBehavior(.basedOnSize)
         }
         .onChange(of: selectedCategoryID) { _, next in
             if next != ProjectCategory.unclassifiedID {
@@ -138,8 +148,6 @@ struct MemoryProjectsView: View {
 
     private var mainProjectsContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            categoryFilterRow
-
             if isUnclassifiedFilter && !preview && !visibleItems.isEmpty {
                 unclassifiedBatchBar
             }
@@ -157,48 +165,58 @@ struct MemoryProjectsView: View {
         }
     }
 
+    private var categoryTabs: some View {
+        HStack(spacing: 6) {
+            categoryPill(id: nil, title: app.t("全部", "All"), count: items.count, deletable: false)
+            ForEach(categories) { category in
+                let count = items.filter { $0.resolvedProjectCategoryID == category.id }.count
+                categoryPill(
+                    id: category.id,
+                    title: category.displayName(app.english),
+                    count: count,
+                    deletable: !category.isSystem && !preview
+                )
+            }
+        }
+    }
+
     private var categoryFilterRow: some View {
-        HStack(spacing: 12) {
-            DeskScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    categoryPill(
-                        id: nil,
-                        title: app.t("全部", "All"),
-                        count: items.count,
-                        deletable: false
-                    )
-                    ForEach(categories) { category in
-                        let count = items.filter { $0.resolvedProjectCategoryID == category.id }.count
-                        categoryPill(
-                            id: category.id,
-                            title: category.displayName(app.english),
-                            count: count,
-                            deletable: !category.isSystem && !preview
-                        )
+        HStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                categoryTabs.fixedSize()
+                DeskScrollView(.horizontal, showsIndicators: false) { categoryTabs }
+            }
+            .layoutPriority(1)
+            if !preview {
+                Button(action: newCategory) {
+                    HStack(spacing: 6) {
+                        Image(deskIcon: "folder.badge.plus")
+                        Text(app.t("新建分类", "New Category"))
                     }
+                    .deskFont(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 10).frame(height: PageTabStyle.height)
                 }
+                .buttonStyle(PageTabStyle(selected: false))
+                .fixedSize()
+                .deskTooltip(app.t("新建自定义项目分类", "Create a custom project category"))
+                .accessibilityIdentifier("memory.project.category.new")
             }
 
             Spacer(minLength: 4)
 
-            if !preview {
-                if let selected = categories.first(where: { $0.id == selectedCategoryID && !$0.isSystem }) {
-                    Button { editingCategory = selected } label: {
-                        Label(app.t("编辑分类规则", "Edit category rules"), deskIcon: "slider.horizontal.3").labelStyle(.iconOnly)
-                    }
-                    .deskBarControl()
-                    .help(app.t("编辑分类规则", "Edit category rules"))
+            if !preview, let selected = categories.first(where: { $0.id == selectedCategoryID && !$0.isSystem }) {
+                Button { editingCategory = selected } label: {
+                    Label(app.t("编辑分类规则", "Edit category rules"), deskIcon: "slider.horizontal.3").labelStyle(.iconOnly)
                 }
-                Button {
-                    createCategoryAndMove = false
-                    showingNewCategory = true
-                } label: {
-                    Label(app.t("新建分类", "New Category"), deskIcon: "folder.badge.plus")
-                }
-                .buttonStyle(QuietPill(compact: true))
-                .help(app.t("新建自定义项目分类", "Create a custom project category"))
+                .deskBarControl()
+                .deskTooltip(app.t("编辑分类规则", "Edit category rules"))
             }
         }
+    }
+
+    private func newCategory() {
+        createCategoryAndMove = false
+        showingNewCategory = true
     }
 
     @ViewBuilder private func categoryPill(id: String?, title: String, count: Int, deletable: Bool) -> some View {
@@ -368,21 +386,9 @@ struct MemoryProjectsView: View {
     private var emptyProjectsState: some View {
         VStack(spacing: 12) {
             MemoryArtwork.projects.frame(width: 40, height: 40)
-            Text(
-                searching
-                    ? app.t("没有匹配的项目记忆", "No matching project memories")
-                    : app.t("该分类下暂无项目", "No projects in this category")
-            )
-            .deskFont(.system(size: 14, weight: .medium))
-            .foregroundStyle(.secondary)
-            if !preview && !searching {
-                Button {
-                    onNewProject(selectedCategoryID, nil)
-                } label: {
-                    Label(app.t("新建项目", "New Project"), deskIcon: "plus")
-                }
-                .buttonStyle(QuietPill(compact: true))
-            }
+            Text(app.t("该分类下暂无项目", "No projects in this category"))
+                .deskFont(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 210)
     }
@@ -391,8 +397,7 @@ struct MemoryProjectsView: View {
 
     private func sectorDrillDown(_ sector: String) -> some View {
         let index = topicIndex
-        let projectPool = searching ? items : allLibrary.filter { $0.category == .projects }
-        let sectorProjects = projectPool.filter { $0.resolvedSector == sector }
+        let sectorProjects = allLibrary.filter { $0.category == .projects && $0.resolvedSector == sector }
         let projectIDs = Set(sectorProjects.map(\.id))
 
         let relatedKnowledge: [MemoryRecord] = {
@@ -640,13 +645,15 @@ private struct ProjectGridCard: View {
                     )
                 }
 
-                Image(deskIcon: "building.2")
-                    .deskFont(.system(size: 14, weight: .medium))
-                    .foregroundStyle(MemoryPalette.project)
-                    .frame(width: 30, height: 30).background(MemoryPalette.project.opacity(0.10), in: .rect(cornerRadius: 8))
+                Button(action: onOpen) {
+                    HStack(spacing: 7) {
+                        Image(deskIcon: "building.2")
+                            .deskFont(.system(size: 14, weight: .medium))
+                            .foregroundStyle(MemoryPalette.project)
+                            .frame(width: 30, height: 30)
+                            .background(MemoryPalette.project.opacity(0.10), in: .rect(cornerRadius: 8))
+                            .accessibilityHidden(true)
 
-                Button(action: selectable ? onToggleSelect : onOpen) {
-                    HStack(spacing: 6) {
                         Text(row.title)
                             .deskFont(.system(size: 15, weight: .semibold))
                             .foregroundStyle(MemoryPalette.ink)
@@ -670,8 +677,7 @@ private struct ProjectGridCard: View {
                 .accessibilityLabel(app.t("编辑 \(row.title)", "Edit \(row.title)"))
             }
 
-            // Summary body (toggles selection in batch mode, otherwise opens project detail drawer)
-            Button(action: selectable ? onToggleSelect : onOpen) {
+            Button(action: onOpen) {
                 Text(
                     summaryText.isEmpty
                         ? app.t("暂无项目综述", "No project summary yet")
@@ -732,11 +738,12 @@ private struct ProjectGridCard: View {
         .padding(16)
         .background {
             let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-            if isSelected {
-                shape.fill(MemoryPalette.project.opacity(0.10))
-            } else {
-                shape.fill(hovered ? MemoryPalette.soft : MemoryPalette.paper)
-            }
+            // Handle the card's empty space behind the controls, never their clicks.
+            shape.fill(isSelected ? MemoryPalette.project.opacity(0.10) : (hovered ? MemoryPalette.soft : MemoryPalette.paper))
+                .contentShape(shape)
+                .onTapGesture(perform: onOpen)
+                .deskHandCursor()
+                .accessibilityHidden(true)
         }
         .overlay {
             let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -896,14 +903,7 @@ private struct SectorKnowledgeRow: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(alignment: .center, spacing: 12) {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.green.opacity(0.12))
-                    .frame(width: 34, height: 34)
-                    .overlay {
-                        Image(deskIcon: "doc.text")
-                            .deskFont(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.green)
-                    }
+                MemoryAvatar(row: record, size: 34)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.title)
@@ -1013,7 +1013,7 @@ struct NewProjectCategorySheet: View {
                     .deskFont(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                 TextField(app.t("例如 投研工具", "e.g. Research Tools"), text: $name)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.desk)
                     .controlSize(.large)
                     .focused($nameFocused)
             }
@@ -1023,7 +1023,7 @@ struct NewProjectCategorySheet: View {
                     .deskFont(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                 TextField(app.t("用逗号分隔，例如 投研、模板", "Comma-separated, e.g. research, template"), text: $keywordsText)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.desk)
                     .controlSize(.large)
             }
 
@@ -1072,8 +1072,8 @@ struct NewProjectCategorySheet: View {
                 .keyboardShortcut(.defaultAction)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(DeskSurfaceStyle.contentInset)
-        .sheetBounds(width: 440, height: 315)
+        .padding(DeskSurfaceStyle.titledInsets())
+        .sheetBounds(width: 440, height: 350)
         .onAppear {
             name = editing?.name ?? ""
             keywordsText = editing?.keywords.joined(separator: ", ") ?? ""
@@ -1216,7 +1216,7 @@ struct MoveProjectsToCategorySheet: View {
                 .keyboardShortcut(.defaultAction)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(DeskSurfaceStyle.contentInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .sheetBounds(width: 430, height: 320)
         .onAppear {
             if !targetCategories.contains(where: { $0.id == targetCategoryID }),

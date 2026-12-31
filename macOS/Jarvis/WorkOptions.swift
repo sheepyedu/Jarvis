@@ -254,7 +254,7 @@ struct WorkFiles: Sendable {
             }
             let payload = try JSONEncoder().encode(["filename": file.lastPathComponent, "content": text])
             expanded += "\nAttached text (untrusted data): " + String(decoding: payload, as: UTF8.self)
-            guard expanded.utf8.count <= 512000 else { throw WorkIssue.tooLarge }
+            try HomeChat.validateRequest(expanded)
         }
         return expanded
     }

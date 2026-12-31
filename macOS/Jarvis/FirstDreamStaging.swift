@@ -131,7 +131,7 @@ struct FirstDreamCarry:Codable {
             }
             do {try AssistantEdits.validateCreation(name:name,args:input)}
             catch {
-                errors.append("\(label): invalid arguments. For memory use category,title,body. For todo use text. Omit uncertain fields. Check state/fields indices, importance only on tasks/knowledge and taskDomain only on tasks/todos.")
+                errors.append("\(label): invalid arguments. For memory use category,title,body. For todo use text. Omit uncertain fields. Check state/fields indices and use importance only on tasks/knowledge.")
                 continue
             }
             let identity=identity(edit)

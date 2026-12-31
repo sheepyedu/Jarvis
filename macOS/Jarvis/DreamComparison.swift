@@ -98,7 +98,7 @@ struct DreamComparison: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(deskIcon: "rectangle.split.2x1").font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white).frame(width: 40, height: 40)
                     .background(
@@ -110,12 +110,13 @@ struct DreamComparison: View {
                     Text(t("首次追溯对比", "First review comparison"))
                         .deskFont(.system(size: 21, weight: .semibold, design: .rounded)).accessibilityAddTraits(
                             .isHeader)
+                        .frame(minHeight: ToolGlyph.side)
                     Text(t("回放验收", "Replay") + "  ·  " + DreamHistory.stamp(day))
                         .deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Label(t("本机只读快照", "Read-only local snapshot"), deskIcon: "lock")
-                    .deskFont(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary).frame(minHeight: ToolGlyph.side)
                 DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
             if let data {
@@ -277,21 +278,8 @@ struct DreamComparisonPanel: View {
                 Text(title(category)).deskFont(.headline)
                 Text(days(length) + "  ·  " + String(rows.count)).deskFont(.callout).foregroundStyle(.secondary)
                 Spacer()
-                HStack(spacing: 7) {
-                    Image(deskIcon: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(t("搜索本类内容", "Search this category"), text: $query).textFieldStyle(.plain)
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                        } label: {
-                            Image(deskIcon: "xmark.circle.fill")
-                        }
-                        .deskBarControl(side: 24)
-                        .accessibilityLabel(t("清空搜索", "Clear search"))
-                    }
-                }.padding(.horizontal, 11).frame(width: 205, height: 30).background(
-                    .primary.opacity(0.055), in: Capsule())
-                    .deskSearchRegion()
+                MemorySearch(text: $query, hint: t("搜索本类内容", "Search this category"))
+                    .frame(width: 205)
             }
             if rows.isEmpty {
                 ContentUnavailableView(

@@ -517,39 +517,42 @@ struct Conversation: View {
             .deskMeasure("对话输入框", .region)
     }
     func submit() {
-        if busy, app.pending == app.chatID,
-            app.draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "/stop"
-        {
-            app.draft = ""
+        let raw = app.commandText
+        if busy, app.pending == app.chatID, raw.lowercased() == "/stop" {
+            app.composer.text = ""
             app.cancel()
             return
         }
-        guard ready else { return }
-        guard !app.rejectRetiredCommand() else { return }
+        guard !app.rejectRetiredCommand(), ready else { return }
         // A typed turn takes over the same log. Voice has no text queue to drain.
         if voiceVisible { app.voice.stop() }
-        if busy { app.enqueueHome(); return }
-        let raw = app.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Consume local commands before queuing. As with files, keep the
+        // reference cards attached until a message actually goes out.
         if let (name, rest) = ChatCommand.parts(raw), input.catalog.contains(where: { $0.id == name && !$0.skill }) {
-            app.draft = ""
+            app.composer.text = ""
             if input.presentCommand(name) || app.commandNavigation(name, rest) { return }
             switch name {
             case "timer", "schedule":
-                if name=="schedule",input.agent == .antigravity {app.draft=raw;break}
+                if name=="schedule",input.agent == .antigravity {app.composer.text=raw;break}
                 var job=TodoSchedule.draft(rest)
                 job.homeChat=app.chatID
                 schedule=job
                 return
             case "goal":
-                app.draft=rest.isEmpty ? "/goal ":raw
+                app.composer.text=rest.isEmpty ? "/goal ":raw
                 if rest.isEmpty {input.requestFocus();return}
             case "new", "clear":
                 app.openChat()
                 app.composing = true
                 return
             case "fork", "side", "btw":
+                if busy && !rest.isEmpty {
+                    app.composer.text = raw
+                    input.error = app.t("请等当前任务结束后再发送分支消息。", "Wait for this turn to finish before sending to a branch.")
+                    return
+                }
                 if name != "fork" && rest.isEmpty {
-                    app.draft = "/" + name + " "
+                    app.composer.text = "/" + name + " "
                     input.requestFocus()
                     return
                 }
@@ -569,7 +572,7 @@ struct Conversation: View {
                     input.requestFocus()
                     return
                 }
-                app.draft = rest
+                app.composer.text = rest
             case "permissions":
                 showScope = true
                 return
@@ -577,7 +580,7 @@ struct Conversation: View {
                 input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.composer.text)
                 return
             case "mention":
-                app.draft = "@" + rest
+                app.composer.text = "@" + rest
                 input.requestFocus()
                 return
             case "copy":
@@ -593,12 +596,13 @@ struct Conversation: View {
                 app.cancel()
                 return
             case "plan" where rest.isEmpty:
-                app.draft = "/plan "
+                app.composer.text = "/plan "
                 input.requestFocus()
                 return
-            default: app.draft = ChatCommand.task(name, argument: rest, english: app.english) ?? raw
+            default: app.composer.text = ChatCommand.task(name, argument: rest, english: app.english) ?? raw
             }
         }
+        if busy { app.enqueueHome(); return }
         app.send(records: memory.records)
     }
     @Environment(\.scenePhase) private var transcriptPhase
@@ -627,6 +631,7 @@ struct Conversation: View {
         if let transcripts, let log, log.archivedAt == nil {
             HomeTranscriptHost(chat: log.id, pool: transcripts, app: app, visible: app.section == .jarvis, traits: .init(scheme: scheme, locale: app.locale, phase: transcriptPhase, activity: activity), content: AnyView(
                 transcript.deskMeasurementLayer(embedded: true)
+                    .progressViewStyle(DeskProgressStyle())
                     .environmentObject(app).environmentObject(memory)
                     .environment(\.deskDimming, dimming)
                     .environment(\.colorScheme, scheme).environment(\.locale,app.locale)
@@ -731,7 +736,7 @@ private struct HomeTranscript: View {
                         }
                     }
                     ForEach(entries[offset...]) { item in
-                        ChatEntryView(item: item, quote: { snippet in
+                        ChatEntryView(item: item, isLatest: item.id == entries.last?.id, quote: { snippet in
                             guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
                             app.quoteCode(snippet.code, language: snippet.language)
                         }, inspectAgent: { inspectingAgent = $0 }).findRow(.message(item.id))
@@ -899,10 +904,18 @@ extension Entry {
 
 struct ChatEntryView: View {
     let item: Entry
+    var isLatest = true
     var quote: ((WorkMarkdown.Snippet) -> Void)? = nil
     var inspectAgent: ((AgentLaunch) -> Void)? = nil
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var hovered = false
+    private enum Action { case copy, memory, task }
+    @FocusState private var focusedAction: Action?
+
+    private var showActions: Bool { isLatest || hovered || focusedAction != nil || voiceOver }
+
     private var author: String {
         if item.user { return app.t("我", "You") }
         guard let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) else { return "MemoraX Work" }
@@ -919,7 +932,6 @@ struct ChatEntryView: View {
                     .padding(.vertical, 11).padding(.horizontal, 16)
                     .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
                     .deskMeasure("用户气泡", .region)
-                    .frame(maxWidth: 580, alignment: .trailing)
             } else {
                 if let value = item.activity { ChatActivityView(value: value, en: app.english, replyText:item.text).id(value.id) }
                 if let team = item.team {
@@ -987,6 +999,7 @@ struct ChatEntryView: View {
                     NSPasteboard.general.setString(item.text, forType: .string)
                     app.flash(app.t("已复制", "Copied"), kind: .success)
                 }
+                .focused($focusedAction, equals: .copy)
                 ToolGlyph("bookmark", app.t("保存为记忆", "Save to memory")) {
                     if memory.add(title: String(item.text.prefix(46)), body: item.text) {
                         app.flash(app.t("已存入知识记忆", "Saved to Knowledge"), kind: .success, destination: .page(.topic(.knowledge)))
@@ -994,11 +1007,21 @@ struct ChatEntryView: View {
                         app.flash(app.t("无法保存", "Could not save"), kind: .warning)
                     }
                 }
+                .focused($focusedAction, equals: .memory)
                 ToolGlyph(DeskMode.tasks.icon, app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                    .focused($focusedAction, equals: .task)
             }
             .deskMeasure("消息操作栏", .region)
-        }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
-            .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: author))
+            .allowsHitTesting(showActions)
+            .opacity(showActions ? 1 : 0)
+        }
+        // Include the footer and the gap above it in the same hover region.
+        .frame(maxWidth: item.user ? nil : .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .frame(maxWidth: item.user ? 580 : .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: author))
     }
 }
 
@@ -1049,7 +1072,7 @@ struct ContextPicker: View {
                         "可手动附加最多 5 条非私密预览。", "Attach up to five non-private excerpts. ")
                         + (app.chatInput.toolsEnabled ? app.homeAccess : .selected).detail(app.english)
                 ).foregroundStyle(.secondary)
-                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.roundedBorder)
+                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.desk)
                     .deskSearchRegion()
                 if rows.isEmpty {
                     ContentUnavailableView(
@@ -1096,7 +1119,10 @@ struct ContextPicker: View {
                     dismiss()
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 540, height: 490).onAppear { picks = app.chosen }
+        }
+        .padding(DeskSurfaceStyle.titledInsets(rowHeight: PageTabStyle.height))
+        .sheetBounds(width: 540, height: 680)
+        .onAppear { picks = app.chosen }
     }
 }
 

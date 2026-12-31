@@ -272,7 +272,8 @@ private struct MemoryChatPanel: View {
         }
         .onAppear {if !enlarged {session.refreshSuggestion()}}
         .padding(.horizontal, horizontalInset)
-        .padding(.vertical, enlarged ? DeskSurfaceStyle.contentInset : 13)
+        .padding(.top, enlarged ? DeskSurfaceStyle.titledInsets().top : 13)
+        .padding(.bottom, enlarged ? DeskSurfaceStyle.contentInset : 13)
         .background {
             if !enlarged {
                 Color.clear.deskCard(14, lightFill: MemoryPalette.soft)

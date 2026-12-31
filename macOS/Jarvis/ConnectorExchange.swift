@@ -242,7 +242,7 @@ struct ShareDefinition:View {
                     consent=false
                 }
             }
-            TextEditor(text:$guide).deskNativeScrollBar().frame(height:140)
+            TextEditor(text:$guide).deskNativeScrollBar().frame(height:140).deskEditorField()
             .onChange(of:[name,scope,guide]) { _,_ in consent=false }
             Toggle(app.t("本次直连 syhy.work 提交，跳过系统代理","Submit directly to syhy.work without the system proxy this time"),isOn:$direct).disabled(sending)
             Toggle(app.t("确认可以公开以上内容，已去除私密信息。","I removed private details and authorize publication."),isOn:$consent)
@@ -259,7 +259,7 @@ struct ShareDefinition:View {
                     }
                 }.buttonStyle(.deskPrimary).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
-        }.padding(DeskSurfaceStyle.contentInset).frame(width:530).onAppear{
+        }.textFieldStyle(.desk).padding(DeskSurfaceStyle.titledInsets()).frame(width:530).onAppear{
             name=String((item.title(app.english)+(item.local == nil ? app.t(" · 快照"," · Snapshot"):"")).prefix(50))
             scope=item.scope(app.english)
             guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 MemoraX Work 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in MemoraX Work and sync.")

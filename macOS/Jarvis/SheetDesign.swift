@@ -2,6 +2,7 @@ import SwiftUI
 
 /// DeskPanelCard owns the background and outline. Sheets lay out their own content.
 struct SheetHeading: View {
+    static let iconSide: CGFloat = 38
     private enum Glyph: Equatable {
         case symbol(String, Color)
         case artwork(MemoryArtwork)
@@ -24,17 +25,17 @@ struct SheetHeading: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             switch glyph {
             case let .artwork(artwork):
-                artwork.frame(width: 38, height: 38)
+                artwork.frame(width: Self.iconSide, height: Self.iconSide)
             case let .symbol(symbol, tone):
                 Image(deskIcon: symbol)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(tone)
                     .symbolRenderingMode(.hierarchical)
                     .contentTransition(reduced ? .identity : .symbolEffect(.replace))
-                    .frame(width: 38, height: 38)
+                    .frame(width: Self.iconSide, height: Self.iconSide)
                     .background(tone.opacity(0.12).gradient, in: .rect(cornerRadius: 12))
                     .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(tone.opacity(0.16)) }
                     .accessibilityHidden(true)
@@ -46,7 +47,9 @@ struct SheetHeading: View {
                 if let detail, !detail.isEmpty {
                     Text(verbatim: detail).deskFont(.callout).foregroundStyle(.secondary)
                 }
-            }.fixedSize(horizontal: false, vertical: true)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: Self.iconSide, alignment: .leading)
         }
         .animation(reduced ? nil : .smooth(duration: 0.2), value: glyph)
     }

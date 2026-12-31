@@ -191,7 +191,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(try JSONValue.object(encoded).decode(MobileMemory.self).body, memory.body)
         XCTAssertTrue(SyncSnapshot(memories: [memory]).publicView.memories.isEmpty)
     }
-    func testLegacyLifeStateAndTaskDomainAreIndependent() throws {
+    func testLegacyLifeStatesRetainScope() throws {
         for (index, expected) in ["", "原状态：计划", "原状态：自述", "原状态：观测", "原状态：趋势"].enumerated() {
             let old: JSONValue = [
                 "id": "m", "category": "life", "title": "笔记", "state": .int(index),
@@ -202,14 +202,43 @@ final class ModelTests: XCTestCase {
             XCTAssertEqual(note.memoryDomain, "mixed")
             XCTAssertTrue(note.fields.isEmpty)
         }
-        let task: JSONValue = ["id": "t", "title": "出行", "category": "tasks", "task_domain": "life", "state": 2]
-        let item = try task.decode(MobileMemory.self)
-        XCTAssertEqual(item.taskDomain, "life")
-        XCTAssertEqual(item.state, 2)
-        XCTAssertEqual(item.category, .tasks)
         XCTAssertNil(MobileMemoryCategory(rawValue: "life"))
         let unknown: JSONValue = ["id": "m", "title": "?", "category": "other"]
         XCTAssertThrowsError(try unknown.decode(MobileMemory.self))
+    }
+    func testRetiredTaskDomainKeepsLegacyAccessScopeWithoutRestoringCategory() throws {
+        let cases: [(String, String?, String)] = [
+            ("life", nil, "life"), ("work", nil, "work"), ("life", "work", "mixed"),
+            ("work", "life", "life"), ("work", "mixed", "mixed"),
+        ]
+        for (legacy, scope, expected) in cases {
+            var task: MobileBody = [
+                "id": "t", "title": "出行", "category": "tasks", "task_domain": .string(legacy), "state": 2,
+                "is_private": true, "links": ["project"], "rev": 8,
+                "private_reminder": ["id": "r", "text": "Reminder", "task_domain": .string(legacy), "private_task_id": "t"],
+            ]
+            if let scope { task["memory_domain"] = .string(scope) }
+            let item = try JSONValue.object(task).decode(MobileMemory.self)
+            XCTAssertEqual(item.category, .tasks)
+            XCTAssertEqual(item.memoryDomain, expected)
+            XCTAssertTrue(item.isPrivate)
+            XCTAssertEqual(item.links, ["project"])
+            XCTAssertEqual(item.state, 2)
+            XCTAssertEqual(item.rev, 8)
+            XCTAssertEqual(item.privateReminder?.privateTaskID, "t")
+            let encoded = try MobileJSON.body(item)
+            XCTAssertNil(encoded["task_domain"])
+            XCTAssertNil(encoded["private_reminder"]?.object?["task_domain"])
+            XCTAssertEqual(try JSONValue.object(encoded).decode(MobileMemory.self).memoryDomain, expected)
+        }
+        let unrelated: JSONValue = [
+            "id": "k", "title": "Reference", "category": "knowledge", "memory_domain": "work", "task_domain": "life",
+        ]
+        XCTAssertEqual(try unrelated.decode(MobileMemory.self).memoryDomain, "work")
+        let newTask = MobileMemory(title: "Task", category: .tasks)
+        let payload = try MobileJSON.body(newTask)
+        XCTAssertNil(payload["task_domain"])
+        XCTAssertNil(payload["memory_domain"])
     }
     func testMacSparseSnapshot() throws {
         let raw = Data(

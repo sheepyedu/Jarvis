@@ -164,7 +164,7 @@ private struct QuickSearchPanel: View {
                 }.deskSearchRegion()
                 DeskPanelClose(app.t("关闭搜索", "Close search")) { dismiss() }
             }
-            .padding(.leading, 20).padding(.trailing, 12).frame(height: 58)
+            .padding(.leading, 20).padding(.trailing, 12).frame(height: DeskSurfaceStyle.titleBarHeight)
             Divider()
             DeskPageTabs(app.t("搜索分类", "Search categories"), selection: Binding(get: { query.scope }, set: {
                 query.scope = $0

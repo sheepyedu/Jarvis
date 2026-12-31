@@ -188,7 +188,7 @@ struct ChatModelPicker: View {
             )
             .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField(t("搜索模型或输入完整模型 ID", "Search or enter a model ID"), text: $query)
-                .textFieldStyle(.roundedBorder).accessibilityIdentifier("chat.model.search")
+                .textFieldStyle(.desk).accessibilityIdentifier("chat.model.search")
                 .deskSearchRegion()
             DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -286,7 +286,7 @@ struct ChatModelPicker: View {
                 Spacer()
                 Button(t("账号与用量", "Account & usage")) { work.panel = .usage }.buttonStyle(.borderless)
             }
-        }.padding(16).frame(width: 486).background(Color(nsColor: .windowBackgroundColor))
+        }.padding(DeskSurfaceStyle.titledInsets(content: 16)).frame(width: 486).background(Color(nsColor: .windowBackgroundColor))
             .task(id: Refresh(scope: work.modelScope, revision: refresh)) { await work.refreshModels(work.agent) }
     }
 }

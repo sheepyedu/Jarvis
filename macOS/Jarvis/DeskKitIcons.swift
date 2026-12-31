@@ -122,7 +122,7 @@ struct KitIcons: View {
 
     private var search: some View {
         TextField(app.t("搜索图标", "Search icons"), text: $query)
-            .textFieldStyle(.roundedBorder).deskSearchRegion()
+            .textFieldStyle(.desk).deskSearchRegion()
     }
 
     private func retainedList(_ matches: [Glyph]) -> some View {

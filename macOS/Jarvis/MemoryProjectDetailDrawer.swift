@@ -2,12 +2,11 @@ import SwiftUI
 
 /// Slide-over / inspector `记忆详情` drawer for projects (PDF img-017) with inline metadata pickers,
 /// structured sections (记忆综述/项目背景/产品技术/市场竞争/关注问题 + `+ 建待办`),
-/// collapsible `来源与依据` & `变更记录`, grouped `关联记忆` + `+ 添加关联`,
+/// collapsible `原始资料来源` & `变更记录`, grouped `关联记忆` + `+ 添加关联`,
 /// `删除记忆`, and `加入对话问 Jarvis`.
 struct MemoryProjectDetailDrawer: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var runtime = DreamRuntime.shared
 
     let initial: MemoryRecord
@@ -20,8 +19,6 @@ struct MemoryProjectDetailDrawer: View {
     @State private var showingSectorPopover = false
     @State private var showingEvidenceSheet = false
     @State private var showingLinkPicker = false
-    @State private var sourcesExpanded = false
-    @State private var changesExpanded = false
     @State private var confirmDelete = false
 
     private var library: [MemoryRecord] {
@@ -38,7 +35,7 @@ struct MemoryProjectDetailDrawer: View {
                 drawerContent(row)
             } else {
                 VStack(spacing: 14) {
-                    drawerTopBar
+                    MemoryDetailHeader(item: initial, preview: preview, close: onClose)
                     Spacer()
                     ContentUnavailableView {
                         Label(
@@ -62,28 +59,7 @@ struct MemoryProjectDetailDrawer: View {
             if !preview {
                 store.recordView(newID)
             }
-            sourcesExpanded = false
-            changesExpanded = false
         }
-    }
-
-    // MARK: - Top Chrome
-
-    private var drawerTopBar: some View {
-        HStack {
-            Text(app.t("记忆详情", "Memory Details"))
-                .deskFont(.system(size: 16, weight: .semibold))
-            Spacer()
-            DeskPanelClose(app.t("关闭详情", "Close details")) {
-                if showingSectorPopover {
-                    showingSectorPopover = false
-                } else {
-                    onClose()
-                }
-            }
-        }
-        .padding(.leading, DeskSurfaceStyle.contentInset)
-        .padding([.vertical, .trailing], DeskSurfaceStyle.closeInset)
     }
 
     // MARK: - Main Drawer Body
@@ -96,54 +72,19 @@ struct MemoryProjectDetailDrawer: View {
         let projects = linked.filter { $0.category == .projects }
 
         return VStack(spacing: 0) {
-            drawerTopBar
-            Divider()
+            MemoryDetailHeader(item: row, preview: preview) {
+                if showingSectorPopover {
+                    showingSectorPopover = false
+                } else {
+                    onClose()
+                }
+            }
 
             DeskScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    // Header tags + edit button
-                    HStack(spacing: 8) {
-                        HStack(spacing: 5) {
-                            MemoryArtwork.projects.frame(width: 15, height: 15)
-                            Text(app.t("项目", "Project"))
-                                .deskFont(.system(size: 12, weight: .medium))
-                        }
-                        .foregroundStyle(MemoryPalette.project)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(MemoryPalette.project.opacity(0.11), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-
-                        if !preview && store.isPendingDream(row.id) {
-                            Text(app.t("待整理", "Pending"))
-                                .deskFont(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(MemoryPalette.task)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(MemoryPalette.task.opacity(0.11), in: .rect(cornerRadius: 6))
-                        }
-
-                        if preview {
-                            MemoryChip(title: app.t("示例", "Sample"), color: .orange)
-                        }
-
-                        Spacer()
-
-                        if !preview {
-                            Button {
-                                editingRecord = row
-                            } label: {
-                                Label(app.t("编辑", "Edit"), deskIcon: "pencil")
-                            }
-                            .buttonStyle(QuietPill(compact: true))
-                        }
-                    }
-
+                VStack(alignment: .leading, spacing: MemoryDetailStyle.sectionGap) {
                     // Title block
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(row.title)
-                            .deskFont(.system(size: 21, weight: .semibold))
-                            .lineSpacing(4).foregroundStyle(MemoryPalette.ink)
-                            .deskSelectableText()
+                        MemoryDetailTitle(item: row, preview: preview) { editingRecord = row }
 
                         Text(
                             app.t("创建于 ", "Created ")
@@ -165,10 +106,8 @@ struct MemoryProjectDetailDrawer: View {
                     Divider().opacity(0.6)
 
                     // Provenance & Audit collapsible rows
-                    VStack(spacing: 0) {
-                        sourcesDisclosure(row)
-                        Divider().opacity(0.6)
-                        changeHistoryDisclosure(row)
+                    MemoryDetailDisclosures(row: row, showsEmptySections: true) {
+                        showingEvidenceSheet = true
                     }
 
                     Divider().opacity(0.6)
@@ -183,7 +122,7 @@ struct MemoryProjectDetailDrawer: View {
                         projects: projects
                     )
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, DeskSurfaceStyle.contentInset)
                 .padding(.vertical, 18)
             }
 
@@ -440,22 +379,17 @@ struct MemoryProjectDetailDrawer: View {
             !$0.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: MemoryDetailStyle.sectionGap) {
             if let summaryText {
-                sectionBlock(title: app.t("记忆综述", "Summary")) {
-                    Text(summaryText)
-                        .deskFont(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .deskSelectableText()
+                MemoryDetailSection(title: app.t("记忆综述", "Summary")) {
+                    MemoryDetailText(text: summaryText)
                 }
             }
 
             if let backgroundText {
-                sectionBlock(
+                MemoryDetailSection(
                     title: app.t("项目背景", "Background"),
-                    trailingActionTitle: preview ? nil : app.t("建待办", "Add To-do"),
-                    onTrailingAction: {
+                    onAddTask: preview ? nil : {
                         quickTodoDraft = ProjectQuickTodoDraft(
                             title: app.t("跟进 \(row.title)：", "Follow up on \(row.title): ")
                                 + String(backgroundText.prefix(60)),
@@ -464,39 +398,26 @@ struct MemoryProjectDetailDrawer: View {
                         )
                     }
                 ) {
-                    Text(backgroundText)
-                        .deskFont(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .deskSelectableText()
+                    MemoryDetailText(text: backgroundText)
                 }
             }
 
             if let productTechText {
-                sectionBlock(title: app.t("产品技术", "Product & Tech")) {
-                    Text(productTechText)
-                        .deskFont(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .deskSelectableText()
+                MemoryDetailSection(title: app.t("产品技术", "Product & Tech")) {
+                    MemoryDetailText(text: productTechText)
                 }
             }
 
             if let marketText {
-                sectionBlock(title: app.t("市场竞争", "Market & Competition")) {
-                    Text(marketText)
-                        .deskFont(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .deskSelectableText()
+                MemoryDetailSection(title: app.t("市场竞争", "Market & Competition")) {
+                    MemoryDetailText(text: marketText)
                 }
             }
 
             if !questions.isEmpty {
-                sectionBlock(
+                MemoryDetailSection(
                     title: app.t("关注问题", "Key Questions"),
-                    trailingActionTitle: preview ? nil : app.t("建待办", "Add To-do"),
-                    onTrailingAction: {
+                    onAddTask: preview ? nil : {
                         let firstOpen = questions.first { $0.linkedTodoID == nil } ?? questions.first
                         let promptTitle = firstOpen?.suggestedAction ?? firstOpen?.question ?? row.title
                         quickTodoDraft = ProjectQuickTodoDraft(
@@ -510,11 +431,7 @@ struct MemoryProjectDetailDrawer: View {
                         ForEach(questions) { item in
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(item.question)
-                                        .deskFont(.system(size: 13.5))
-                                        .foregroundStyle(.primary.opacity(0.88))
-                                        .lineSpacing(3.5)
-                                        .deskSelectableText()
+                                    MemoryDetailText(text: item.question)
                                     if let action = trimmed(item.suggestedAction) {
                                         Text(action)
                                             .deskFont(.system(size: 12))
@@ -565,230 +482,10 @@ struct MemoryProjectDetailDrawer: View {
                let bodyText = trimmed(row.readingBody),
                bodyText != summaryText,
                bodyText != backgroundText {
-                sectionBlock(title: app.t("补充笔记", "Additional Notes")) {
-                    WorkReply(source: bodyText, english: app.english).equatable().id(bodyText)
+                MemoryDetailSection(title: app.t("补充笔记", "Additional Notes")) {
+                    MemoryDetailText(text: bodyText, markdown: true)
                 }
             }
-        }
-    }
-
-    private func sectionBlock<Content: View>(
-        title: String,
-        trailingActionTitle: String? = nil,
-        onTrailingAction: (() -> Void)? = nil,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title)
-                    .deskFont(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Spacer()
-                if let actionTitle = trailingActionTitle, let action = onTrailingAction {
-                    Button(action: action) {
-                        HStack(spacing: 3) {
-                            Image(deskIcon: DeskMode.tasks.icon)
-                                .deskFont(.system(size: 10.5, weight: .medium))
-                            Text(actionTitle)
-                                .deskFont(.system(size: 12, weight: .medium))
-                        }
-                    }
-                    .buttonStyle(DeskTextLinkStyle())
-                }
-            }
-            content()
-        }
-    }
-
-    // MARK: - Provenance & Audit Disclosures
-
-    private func sourcesDisclosure(_ row: MemoryRecord) -> some View {
-        let quotes = row.evidenceQuotes ?? []
-        let summaryLabel: String = {
-            if !quotes.isEmpty {
-                let firstSrc = MemoryStore.sourceDisplayName(quotes[0].source, english: app.english)
-                return quotes.count == 1
-                    ? firstSrc
-                    : app.t("\(firstSrc) 等 \(quotes.count) 条", "\(firstSrc) +\(quotes.count - 1)")
-            }
-            if !row.source.isEmpty {
-                return MemoryStore.sourceDisplayName(row.source, english: app.english)
-            }
-            return app.t("手动记录", "Manual")
-        }()
-
-        return DisclosureGroup(isExpanded: $sourcesExpanded) {
-            VStack(alignment: .leading, spacing: 10) {
-                if quotes.isEmpty {
-                    Text(
-                        row.source.isEmpty
-                            ? app.t("手动记录，暂无原文引用。", "Manual entry with no verbatim quotes yet.")
-                            : row.readingSource(app.english)
-                    )
-                    .deskFont(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .deskSelectableText()
-                } else {
-                    ForEach(quotes) { quote in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 6) {
-                                Text(MemoryStore.sourceDisplayName(quote.source, english: app.english))
-                                    .deskFont(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.blue)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.blue.opacity(0.1), in: Capsule())
-
-                                Text(quote.title)
-                                    .deskFont(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-
-                                if let loc = trimmed(quote.location) {
-                                    Text("· " + loc)
-                                        .deskFont(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-
-                            Text(quote.quote)
-                                .deskFont(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(3)
-                                .deskSelectableText()
-                                .padding(.leading, 8)
-                                .overlay(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 1.5)
-                                        .fill(Color.primary.opacity(0.15))
-                                        .frame(width: 2.5)
-                                }
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(MemoryPalette.soft)
-                        )
-                    }
-                }
-
-                if !row.evidenceIDs.isEmpty {
-                    Button {
-                        showingEvidenceSheet = true
-                    } label: {
-                        Label(
-                            app.t("查看原始事件记录", "View original source records"),
-                            deskIcon: "doc.text.magnifyingglass"
-                        )
-                        .deskFont(.system(size: 12.5, weight: .medium))
-                    }
-                    .buttonStyle(DeskTextLinkStyle())
-                }
-            }
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-        } label: {
-            HStack(spacing: 8) {
-                Image(deskIcon: "quote.opening")
-                    .deskFont(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18)
-                Text(app.t("来源与依据", "Sources & Evidence"))
-                    .deskFont(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text(summaryLabel)
-                    .deskFont(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-    }
-
-    private func changeHistoryDisclosure(_ row: MemoryRecord) -> some View {
-        let entries = (row.changeLog ?? []).sorted { $0.at > $1.at }
-        return DisclosureGroup(isExpanded: $changesExpanded) {
-            VStack(alignment: .leading, spacing: 9) {
-                if entries.isEmpty {
-                    Text(app.t("暂无变更记录。", "No change history yet."))
-                        .deskFont(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(entries) { entry in
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(entry.kind.label(app.english))
-                                    .deskFont(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.primary.opacity(0.07), in: Capsule())
-
-                                Text(entry.actor.label(app.english))
-                                    .deskFont(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(entry.actor == .user ? .blue : .purple)
-
-                                Spacer()
-
-                                Text(entry.at, format: .dateTime.month().day().hour().minute())
-                                    .deskFont(.system(size: 11))
-                                    .foregroundStyle(.tertiary)
-                            }
-
-                            Text(entry.summary)
-                                .deskFont(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-
-                            if entry.before != nil || entry.after != nil {
-                                HStack(spacing: 4) {
-                                    if let before = trimmed(entry.before) {
-                                        Text(before)
-                                            .strikethrough()
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    if entry.before != nil && entry.after != nil {
-                                        Image(deskIcon: "arrow.right")
-                                            .deskFont(.system(size: 9))
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    if let after = trimmed(entry.after) {
-                                        Text(after)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                .deskFont(.system(size: 11.5))
-                                .lineLimit(2)
-                            }
-                        }
-                        .padding(9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.025))
-                        )
-                    }
-                }
-            }
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-        } label: {
-            HStack(spacing: 8) {
-                Image(deskIcon: "clock.arrow.circlepath")
-                    .deskFont(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18)
-                Text(app.t("变更记录", "Change History"))
-                    .deskFont(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text(app.t("\(entries.count) 次", "\(entries.count)"))
-                    .deskFont(.system(size: 12.5).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
         }
     }
 
@@ -803,23 +500,8 @@ struct MemoryProjectDetailDrawer: View {
         projects: [MemoryRecord]
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 6) {
-                    Text(app.t("关联记忆", "Linked Memories"))
-                        .deskFont(.system(size: 14.5, weight: .semibold))
-                    Text("\(total)")
-                        .deskFont(.system(size: 13).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if !preview {
-                    Button {
-                        showingLinkPicker = true
-                    } label: {
-                        Label(app.t("添加关联", "Add Link"), deskIcon: "plus")
-                    }
-                    .buttonStyle(QuietPill(compact: true))
-                }
+            MemoryLinksHeader(count: total, preview: preview) {
+                showingLinkPicker = true
             }
 
             if total == 0 {
@@ -882,7 +564,7 @@ struct MemoryProjectDetailDrawer: View {
                     MemoryAvatar(row: person, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(person.title)
-                            .deskFont(.system(size: 13.5, weight: .semibold))
+                            .deskFont(MemoryDetailStyle.linkedTitle(person))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         let role = [person.topicField(1), person.topicField(0)]
@@ -917,17 +599,10 @@ struct MemoryProjectDetailDrawer: View {
                 onOpenLinked?(item)
             } label: {
                 HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.green.opacity(0.12))
-                        .frame(width: 30, height: 30)
-                        .overlay {
-                            Image(deskIcon: "doc.text")
-                                .deskFont(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.green)
-                        }
+                    MemoryAvatar(row: item, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
-                            .deskFont(.system(size: 13.5, weight: .medium))
+                            .deskFont(MemoryDetailStyle.linkedTitle(item))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         HStack(spacing: 5) {
@@ -963,16 +638,18 @@ struct MemoryProjectDetailDrawer: View {
 
     private func linkedTaskRow(project: MemoryRecord, task: MemoryRecord) -> some View {
         let closed = task.state >= 4
-        return HStack(spacing: 9) {
+        let action = closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete")
+        return HStack(spacing: 10) {
             Button {
                 guard !preview else { return }
                 store.chooseTopicState(closed ? 1 : 4, for: task)
             } label: {
-                Image(deskIcon: closed ? "checkmark.circle.fill" : "circle")
-                    .deskFont(.system(size: 16))
-                    .foregroundStyle(closed ? .green : .secondary)
+                MemoryAvatar(row: task, size: 28)
+                    .contentShape(Rectangle())
             }
             .deskButtonCursors(.plain)
+            .help(action)
+            .accessibilityLabel(action)
             .disabled(preview)
 
             Button {
@@ -980,7 +657,7 @@ struct MemoryProjectDetailDrawer: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(task.title)
-                        .deskFont(.system(size: 13.5, weight: .medium))
+                        .deskFont(MemoryDetailStyle.linkedTitle(task))
                         .foregroundStyle(closed ? .secondary : .primary)
                         .strikethrough(closed)
                         .lineLimit(1)
@@ -1014,7 +691,7 @@ struct MemoryProjectDetailDrawer: View {
                 HStack(spacing: 10) {
                     MemoryAvatar(row: other, size: 28)
                     Text(other.title)
-                        .deskFont(.system(size: 13.5, weight: .medium))
+                        .deskFont(MemoryDetailStyle.linkedTitle(other))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -1065,13 +742,6 @@ struct MemoryProjectDetailDrawer: View {
         return nil
     }
 
-    private func trimmed(_ text: String?) -> String? {
-        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-            return nil
-        }
-        return value
-    }
-
     private func formatCreatedAt(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -1117,7 +787,7 @@ private struct SectorEditPopover: View {
                 .deskFont(.system(size: 13.5, weight: .semibold))
 
             TextField(app.t("例如 工业机器人、企业 AI 应用", "e.g. Industrial Robotics, Enterprise AI Apps"), text: $text)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.desk)
                 .focused($focused)
                 .onSubmit {
                     if !isBroad { onSave(cleaned.isEmpty ? nil : cleaned) }
@@ -1228,7 +898,7 @@ private struct ProjectQuickTodoSheet: View {
             }
 
             TextField(app.t("待办事项内容", "What needs to be done?"), text: $title, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.desk)
                 .lineLimit(2...4)
                 .focused($titleFocused)
 
@@ -1265,7 +935,7 @@ private struct ProjectQuickTodoSheet: View {
                 .keyboardShortcut(.defaultAction)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(DeskSurfaceStyle.contentInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .sheetBounds(width: 440, height: 275)
         .onAppear { titleFocused = true }
     }
@@ -1282,7 +952,6 @@ private struct ProjectQuickTodoSheet: View {
             state: 1,
             links: [project.id],
             importance: important ? 2 : 1,
-            taskDomain: "work",
             deadline: due
         )
         guard store.save(taskRecord, assigning: .project(project.id)) else {
@@ -1295,8 +964,7 @@ private struct ProjectQuickTodoSheet: View {
             var todo = JournalTodo(
                 text: cleanedTitle,
                 due: due,
-                priority: important,
-                taskDomain: "work"
+                priority: important
             )
             todo.proofs = [
                 TodoProof(
@@ -1459,12 +1127,230 @@ struct MemoryLinkPickerSheet: View {
                 .deskSheetScroll(.top)
             }
         }
-        .padding(DeskSurfaceStyle.contentInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .sheetBounds(width: 460, height: 470)
         .deskSheet(item: $linkedDraft) { record in
             MemoryEditor(initial: record, fixedTopic: true) { _ in
                 app.flash(app.t("已新建并关联", "Created and linked"))
             }
+        }
+    }
+}
+
+private func trimmed(_ text: String?) -> String? {
+    guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+        return nil
+    }
+    return value
+}
+
+// MARK: - Shared memory sources and change history
+
+struct MemoryDetailDisclosures: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.colorScheme) private var scheme
+
+    let row: MemoryRecord
+    let showsEmptySections: Bool
+    var onViewEvidence: (() -> Void)? = nil
+
+    var body: some View {
+        let showsSources = showsEmptySections || row.evidenceQuotes?.isEmpty == false
+        let showsChanges = showsEmptySections || row.changeLog?.isEmpty == false
+        if showsSources || showsChanges {
+            VStack(spacing: 0) {
+                if showsSources { sourcesDisclosure }
+                if showsSources && showsChanges { Divider().opacity(0.6) }
+                if showsChanges { changeHistoryDisclosure }
+            }
+            .id(row.id)
+        }
+    }
+
+    private func disclosureLabel(icon: String, title: String, summary: String) -> some View {
+        HStack(spacing: 8) {
+            Image(deskIcon: icon)
+                .deskFont(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(title)
+                .deskFont(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.primary)
+            Spacer()
+            Text(summary)
+                .deskFont(.system(size: 12.5).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    private var sourcesDisclosure: some View {
+        let quotes = row.evidenceQuotes ?? []
+        let summaryLabel: String = {
+            if let first = quotes.first {
+                let name = MemoryStore.sourceDisplayName(first.source, english: app.english)
+                return quotes.contains { $0.source != first.source }
+                    ? app.t("\(name) 等", "\(name) and others") : name
+            }
+            if !row.source.isEmpty {
+                return MemoryStore.sourceDisplayName(row.source, english: app.english)
+            }
+            return app.t("手动记录", "Manual")
+        }()
+
+        return DisclosureGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                if quotes.isEmpty {
+                    Text(
+                        row.source.isEmpty
+                            ? app.t("手动记录，暂无原文引用。", "Manual entry with no verbatim quotes yet.")
+                            : row.readingSource(app.english)
+                    )
+                    .deskFont(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .deskSelectableText()
+                } else {
+                    ForEach(quotes) { quote in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 6) {
+                                Text(MemoryStore.sourceDisplayName(quote.source, english: app.english))
+                                    .deskFont(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.blue)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.blue.opacity(0.1), in: Capsule())
+
+                                Text(quote.title)
+                                    .deskFont(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                if let loc = trimmed(quote.location) {
+                                    Text("· " + loc)
+                                        .deskFont(.system(size: 11.5))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            Text(quote.quote)
+                                .deskFont(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(3)
+                                .deskSelectableText()
+                                .padding(.leading, 8)
+                                .overlay(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 1.5)
+                                        .fill(Color.primary.opacity(0.15))
+                                        .frame(width: 2.5)
+                                }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(MemoryPalette.soft)
+                        )
+                    }
+                }
+
+                if let onViewEvidence, !row.evidenceIDs.isEmpty {
+                    Button(action: onViewEvidence) {
+                        Label(
+                            app.t("查看原始事件记录", "View original source records"),
+                            deskIcon: "doc.text.magnifyingglass"
+                        )
+                        .deskFont(.system(size: 12.5, weight: .medium))
+                    }
+                    .buttonStyle(DeskTextLinkStyle())
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        } label: {
+            disclosureLabel(
+                icon: "quote.opening",
+                title: app.t("原始资料来源", "Original sources") + " · \(quotes.count)",
+                summary: summaryLabel
+            )
+        }
+    }
+
+    private var changeHistoryDisclosure: some View {
+        let entries = (row.changeLog ?? []).sorted { $0.at > $1.at }
+        return DisclosureGroup {
+            VStack(alignment: .leading, spacing: 9) {
+                if entries.isEmpty {
+                    Text(app.t("暂无变更记录。", "No change history yet."))
+                        .deskFont(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(entries) { entry in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(entry.kind.label(app.english))
+                                    .deskFont(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.primary.opacity(0.07), in: Capsule())
+
+                                Text(entry.actor.label(app.english))
+                                    .deskFont(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(entry.actor == .user ? .blue : .purple)
+
+                                Spacer()
+
+                                Text(entry.at, format: .dateTime.month().day().hour().minute())
+                                    .deskFont(.system(size: 11))
+                                    .foregroundStyle(.tertiary)
+                            }
+
+                            Text(entry.summary)
+                                .deskFont(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+
+                            let before = trimmed(entry.before)
+                            let after = trimmed(entry.after)
+                            if before != nil || after != nil {
+                                HStack(spacing: 4) {
+                                    if let before {
+                                        Text(before)
+                                            .strikethrough()
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    if before != nil && after != nil {
+                                        Image(deskIcon: "arrow.right")
+                                            .deskFont(.system(size: 9))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    if let after {
+                                        Text(after)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .deskFont(.system(size: 11.5))
+                                .lineLimit(2)
+                            }
+                        }
+                        .padding(9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.025))
+                        )
+                    }
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        } label: {
+            disclosureLabel(
+                icon: "clock.arrow.circlepath",
+                title: app.t("变更记录", "Change History"),
+                summary: app.t("\(entries.count) 次", "\(entries.count)")
+            )
         }
     }
 }

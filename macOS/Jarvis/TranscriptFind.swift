@@ -236,16 +236,20 @@ struct TranscriptFindPanel: ViewModifier {
     private var bar: some View {
         VStack(alignment:.leading,spacing:7) {
             HStack(spacing:8) {
-                Image(deskIcon:"magnifyingglass").foregroundStyle(.secondary)
-                TextField(english ? "Find in chat" : "在对话中查找",text:Binding(
-                    get:{saved.query}, set:{ text in
-                        guard text != saved.query else {return}
-                        saved.query = text
-                        saved.selected = nil
-                        seek = true
-                    }))
-                    .textFieldStyle(.plain).focused($focused).accessibilityIdentifier("chat.find.query")
-                    .onSubmit { step(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
+                HStack(spacing: 7) {
+                    Image(deskIcon:"magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false)
+                    TextField(english ? "Find in chat" : "在对话中查找",text:Binding(
+                        get:{saved.query}, set:{ text in
+                            guard text != saved.query else {return}
+                            saved.query = text
+                            saved.selected = nil
+                            seek = true
+                        }))
+                        .textFieldStyle(.plain).focused($focused).focusEffectDisabled()
+                        .accessibilityIdentifier("chat.find.query")
+                        .onSubmit { step(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
+                }
+                .deskSearchSurface(focus: $focused)
                 Text(cursor.active == nil ? (saved.query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                      ? "0/0" : (english ? "No results" : "无结果")) : "\(cursor.current + 1)/\(cursor.results.count)")
                     .deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()

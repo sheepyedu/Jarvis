@@ -46,13 +46,33 @@ if args[0] in ("app-server", "acp"):
             local_home=True
             respond(req,{"config":{}})
         elif method=="thread/start" and local_home:
-            assert not p["ephemeral"] and p["config"]["features"]["goals"]
+            has_goal = p["config"]["features"].get("goals", False)
+            assert p["ephemeral"] == (not has_goal)
             has_timer=any(t["name"]=="jarvis_schedule" for t in p["dynamicTools"])
-            respond(req,dict(thread=dict(id=session,ephemeral=False),modelProvider=p["modelProvider"]))
+            respond(req,dict(thread=dict(id=session,ephemeral=p["ephemeral"]),modelProvider=p["modelProvider"]))
         elif method=="turn/start" and local_home:
             assert has_timer
             respond(req,dict(turn=dict(id="ht")))
             notify("turn/started",threadId=session,turn=dict(id="ht"))
+            body = p["input"][0]["text"]
+            if 'Current question (JSON): "QA_CODE_FILE"' in body:
+                from pathlib import Path
+                assert not has_goal
+                assert "let abc = 1" not in body
+                marker = "Local file path (JSON): "
+                path = Path(json.loads(body.split(marker, 1)[1].splitlines()[0]))
+                assert path.name == "quoted-code.md" and path.parent.name.startswith("Jarvis-Home-")
+                assert path.stat().st_mode & 0o777 == 0o400
+                assert path.parent.stat().st_mode & 0o777 == 0o700
+                text = path.read_text()
+                assert text.count("let abc = 1\n") == 15 * 2350
+                assert text.count("FILENAME_BOUNDARY") == 15
+                assert Path.cwd().name == "HomeRunFixture"
+                Path("observed-quote-path").write_text(str(path))
+                notify("item/completed",threadId=session,turnId="ht",item=dict(id="reply",type="agentMessage",text="FILE_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="ht",status="completed"))
+                continue
+            assert has_goal
             goal=dict(objective="test",status="active",threadId=session,tokensUsed=1,timeUsedSeconds=1)
             notify("thread/goal/updated",threadId=session,goal=goal)
             line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="jarvis_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))

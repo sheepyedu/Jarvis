@@ -489,10 +489,14 @@ struct DreamInputs {
                     else { continue }
                 }
             }
+            // The common 1,600-character cap and clipping diagnostics apply
+            // to the user's own words, never to the attached assistant code.
+            let text = entry.user ? TranscriptQuote.userContext(entry.text) : entry.text
+            if entry.user && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
             let title = entry.user ? label + "提问" : label + " · MemoraX Work 回复（仅作背景）"
             append(
                 JarvisActivityConnector.source, key: entry.id.uuidString, date: entry.time, title: title,
-                text: entry.text, mine: entry.user,
+                text: text, mine: entry.user,
                 sessionRef: thread.map { Self.reference("jarvis", $0) })
         }
     }
@@ -518,7 +522,7 @@ struct DreamInputs {
                     names["chat", default: [:]][id] =
                         row.customTitle
                         ?? row.entries?.first(where: { $0.user && $0.replaySample != true }).map {
-                            String($0.text.prefix(54))
+                            String(TranscriptQuote.Draft($0.text).summary(english: false).prefix(54))
                         }
                 }
             }

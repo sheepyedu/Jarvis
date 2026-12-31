@@ -90,7 +90,7 @@ struct MobileTodoView: View {
                                             )
                                             .foregroundStyle(due < Date() && !row.isFinished ? Color.red : .secondary)
                                         }
-                                        Text(row.taskDomain ?? (row.dreamManaged == true ? "Dreaming" : "MemoraX Work"))
+                                        Text(row.dreamManaged == true ? "Dreaming" : "MemoraX Work")
                                             .foregroundStyle(.secondary)
                                     }.font(.caption)
                                 }.padding(.vertical, 14).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)

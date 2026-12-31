@@ -97,7 +97,7 @@ enum TourStep: String, CaseIterable {
             ("calendar.badge.clock", en ? "Scheduled tasks" : "管理定时任务",
              en ? "Open Scheduled to adjust the timing or pause a task. MemoraX Work notifies you when it finishes." : "打开「定时任务」，可以查看计划、编辑触发时间或暂停执行。任务完成时，MemoraX Work 会通知你。")
         case .request:
-            ("paperplane", en ? "Ask MemoraX Work to schedule it" : "用一句话定好时间",
+            ("sparkles", en ? "Ask MemoraX Work to schedule it" : "用一句话定好时间",
              en ? "Try “Every weekday at 9, tell me what’s due today.” Send it, check the proposed schedule and save it." : "试试输入「每个工作日早上 9 点，汇报今天要完成的工作」。按回车发送，核对时间再保存。")
         case .archive:
             ("checkmark.seal", en ? "Review completed work" : "核对自动归档",

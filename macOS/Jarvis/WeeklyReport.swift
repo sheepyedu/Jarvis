@@ -407,7 +407,7 @@ struct WeeklyHistory: View {
                     }
                 }
             }
-        }.padding(DeskSurfaceStyle.contentInset).frame(width: 820, height: 540).onAppear { reload() }
+        }.padding(DeskSurfaceStyle.titledInsets()).frame(width: 820, height: 540).onAppear { reload() }
             .onChange(of: book.pages.keys.filter { $0.kind == .weekly }.count) { _, _ in reload() }
     }
 }

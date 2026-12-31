@@ -111,6 +111,29 @@ enum TranscriptQuote {
         }
     }
 
+    /// Only the body is first-party evidence. In chat history, spend any
+    /// remaining space on attributed excerpts without changing the saved turn.
+    static func userContext(_ message: String, historyLimit: Int? = nil) -> String {
+        let draft = Draft(message)
+        guard let historyLimit else { return draft.text }
+        var result = String(draft.text.prefix(historyLimit))
+        for reference in draft.references {
+            let gap = result.isEmpty ? "" : "\n\n"
+            let available = historyLimit - result.count - gap.count
+            // Never leave a partial author heading or an unlabelled excerpt.
+            guard available > reference.header.count + 3 else { break }
+            let quote = reference.prefix.dropLast(2)
+            let count = min(available, limit)
+            result += gap
+            if quote.prefix(count + 1).count > count {
+                result += quote.prefix(count - 1) + "…"
+            } else {
+                result += quote
+            }
+        }
+        return result
+    }
+
     private static func heading(_ author: String, english: Bool) -> String {
         let label = author.components(separatedBy: .newlines).joined(separator: " ").prefix(64)
         return english ? "Replying to \(label):" : "回复 \(label)："

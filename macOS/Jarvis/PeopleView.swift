@@ -2,9 +2,7 @@ import SwiftUI
 
 struct PeopleView: View {
     var librarySample = false
-    var query = ""
-    var resetSearch: () -> Void = {}
-    var standaloneSearch: Binding<String>?
+    var standalone = false
     var managedVisibility = false
     var privateOnly = false
     @State private var project = TaskMembership.unchanged
@@ -102,7 +100,6 @@ struct PeopleView: View {
         let refinement = TopicRefinement(project: project)
         let matches = records.filter {
             $0.category == .people && (!privateOnly || $0.isPrivate) && refinement.includes($0, index: index)
-                && (query.isEmpty || $0.searchText(app.english).localizedCaseInsensitiveContains(query))
         }
         return Dictionary(grouping: matches, by: \.circle)
     }
@@ -156,7 +153,7 @@ struct PeopleView: View {
             })
             .layoutPriority(1)
             .accessibilityIdentifier("people.group")
-            if !preview, standaloneSearch == nil {
+            if !preview, !standalone {
                 Text(app.t("近 30 天 · 联系越多，距离越近", "30 days · More contact, closer to you"))
                     .deskFont(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -169,16 +166,12 @@ struct PeopleView: View {
             }
             Spacer(minLength: 2)
             projectFilter
-            if let standaloneSearch {
-                MemorySearch(text: standaloneSearch, hint: app.t("搜索人物", "Search people"))
-                    .frame(minWidth: 135, idealWidth: 210, maxWidth: 250)
-            }
             DeskBarButton(graph ? "list.bullet" : "circle.hexagonpath",
                           graph ? app.t("人物列表", "People list") : app.t("关系图", "Network")) {
                 graph.toggle()
             }
             if !librarySample {
-                DeskMenu(bar: standaloneSearch == nil, indicator: standaloneSearch != nil) {
+                DeskMenu(bar: !standalone, indicator: standalone) {
                     DeskMenuAction {
                         editing = MemoryRecord(title: "", body: "", category: .people, peopleGroup: group)
                     } label: {
@@ -190,7 +183,7 @@ struct PeopleView: View {
                         Label(app.t("导入联系人", "Import contacts"), deskIcon: "square.and.arrow.down")
                     }
                 } label: {
-                    if standaloneSearch != nil {
+                    if standalone {
                         Label(app.t("添加", "Add"), deskIcon: "person.badge.plus")
                     } else {
                         Image(deskIcon: "person.badge.plus")
@@ -199,7 +192,7 @@ struct PeopleView: View {
                     .deskTooltip(app.t("添加人物或导入联系人", "Add or import people"))
                     .accessibilityLabel(app.t("添加人物或导入联系人", "Add or import people"))
             }
-        }.padding(.horizontal, 2)
+        }.memorySubcategoryBar(standalone: standalone)
     }
 
     private var sample: some View {
@@ -245,11 +238,11 @@ struct PeopleView: View {
         let focused=selected.flatMap{id in matchingPeople.first{$0.id==id}}
         VStack(spacing: 10) {
             toolbar(matches)
-            if people.isEmpty && (!query.isEmpty || project != .unchanged) {
+            if people.isEmpty && project != .unchanged {
                 ContentUnavailableView {
                     Label(app.t("没有找到匹配的人物", "No matching people"), deskIcon: "magnifyingglass")
                 } description: {
-                    Text(app.t("请更换关键词或关联项目筛选。", "Try a different name or project filter."))
+                    Text(app.t("请更换关联项目筛选。", "Try a different project filter."))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if people.isEmpty {
@@ -304,7 +297,6 @@ struct PeopleView: View {
         .onChange(of: selected == nil ? [] : store.records.map { $0.circle }) { _, _ in
             if let id = selected, !matchingPeople.contains(where: { $0.id == id }) { selected = nil }
         }
-        .onChange(of: query) { _, value in if !value.isEmpty { selected = nil } }
         .onChange(of: preview) { _, value in if value { selected = nil } }
         .animation(reduce ? nil : .smooth(duration: 0.25), value: graph)
         .animation(reduce ? nil : .smooth(duration: 0.24), value: preview)
@@ -314,7 +306,6 @@ struct PeopleView: View {
                 if saved.category == .people {
                     group = saved.circle
                     selected = saved.id
-                    resetSearch()
                 }
             }
         }
@@ -605,7 +596,7 @@ struct PersonNameEditor: View {
         let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 16) {
             Label(app.t("重命名与分组", "Rename and group"), deskIcon: "person.crop.circle").deskFont(.title3.bold())
-            TextField(app.t("显示名称", "Display name"), text: $name).textFieldStyle(.roundedBorder)
+            TextField(app.t("显示名称", "Display name"), text: $name).textFieldStyle(.desk)
             Picker(app.t("分组", "Group"), selection: $group) {
                 ForEach(PeopleGroup.allCases) { Text($0.name(app.english)).tag($0) }
             }.pickerStyle(.segmented)

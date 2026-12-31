@@ -252,7 +252,7 @@ struct MemoryOverviewView: View {
                     if isRunning {
                         ProgressView()
                             .controlSize(.small)
-                            .tint(MemoryPalette.paper)
+                            .foregroundStyle(MemoryPalette.paper)
                     } else {
                         Image(deskIcon: "sparkles")
                             .deskFont(.system(size: 12, weight: .semibold))
@@ -328,7 +328,7 @@ struct MemoryOverviewView: View {
                 }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
             }
         }
-        .padding(DeskSurfaceStyle.contentInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .frame(minWidth: 0, idealWidth: 620, maxWidth: 620, maxHeight: 570, alignment: .topLeading)
         .accessibilityIdentifier("memory.pendingSheet")
     }
@@ -1181,7 +1181,7 @@ private struct OrganizeSettingsSheet: View {
                 .disabled(runtime.running != nil)
             }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(DeskSurfaceStyle.contentInset)
+        .padding(DeskSurfaceStyle.titledInsets())
         .frame(width: 440)
         .frame(minHeight: 356)
         .onAppear {

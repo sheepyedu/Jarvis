@@ -21,8 +21,8 @@ struct MobileMemoryView: View {
     @State private var creating = false
     private var results: [MobileMemory] {
         app.data.memories.filter { item in
-            (selection == nil || selection == item.category)
-                && (query.isEmpty || (item.title + " " + item.previewText).localizedCaseInsensitiveContains(query))
+            if let selection { return selection == item.category }
+            return query.isEmpty || (item.title + " " + item.previewText).localizedCaseInsensitiveContains(query)
         }.sorted { a, b in a.pinned != b.pinned ? a.pinned : a.updated > b.updated }
     }
     var body: some View {
@@ -49,11 +49,13 @@ struct MobileMemoryView: View {
                 PageTitle(title: app.t("记忆", "Memory")) { addMemory }
             }
             ScrollPage {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(app.t("搜索记忆", "Search memory"), text: $query).accessibilityIdentifier("memory.search")
-                    if !query.isEmpty { GlyphButton("xmark.circle.fill", app.t("清除", "Clear")) { query = "" } }
-                }.field().tourTarget(6)
+                if selection == nil {
+                    HStack {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField(app.t("搜索记忆", "Search memory"), text: $query).accessibilityIdentifier("memory.search")
+                        if !query.isEmpty { GlyphButton("xmark.circle.fill", app.t("清除", "Clear")) { query = "" } }
+                    }.field().tourTarget(6)
+                }
                 if selection == nil && query.isEmpty {
                     let counts = Dictionary(grouping: app.data.memories, by: \.category).mapValues(\.count)
                     categoryButton(.people, counts[.people, default: 0])
@@ -66,7 +68,11 @@ struct MobileMemoryView: View {
                 } else if selection == .people {
                     peopleButton
                 }
-                if results.isEmpty { EmptyHint(app.t("没有匹配的记忆。", "No matching memories.")) }
+                if results.isEmpty {
+                    EmptyHint(selection == nil
+                        ? app.t("没有匹配的记忆。", "No matching memories.")
+                        : app.t("该分类暂无记忆。", "No memories in this category yet."))
+                }
                 ForEach(results) { row in
                     HStack(alignment: .top) {
                         Button {
@@ -110,6 +116,12 @@ struct MobileMemoryView: View {
                         }
                     }.tile()
                 }
+            }
+        }
+        .onChange(of: app.tour) { _, step in
+            if step == 6 {
+                selection = nil
+                query = ""
             }
         }
         .sheet(item: $edit) { row in MemoryEditor(record: row).jarvisSheet() }

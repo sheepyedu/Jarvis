@@ -146,6 +146,7 @@ struct TopicStateMenu: View {
 }
 
 struct MemoryTopicBoard: View {
+    @EnvironmentObject private var app: JarvisStore
     let type: MemoryCategory
     let items: [MemoryRecord]
     let results: [MemoryRecord]
@@ -153,22 +154,22 @@ struct MemoryTopicBoard: View {
     @Binding var state: Int?
     let actions: TopicActions
     var compact = false
-    var searching = false
     var highlighted: UUID? = nil
-    var membership: TaskMembership = .unchanged
+    var parent: MemoryRecord? = nil
 
     @ViewBuilder var body: some View {
         switch type {
         case .projects:
             ProjectShelf(
                 rows: items, index: TopicIndex(library), actions: actions, compact: compact,
-                revealClosed: state == 3 || state == 4 || searching
+                revealClosed: state == 3 || state == 4
             )
             .id(state)
         case .tasks:
-            TaskAreaBoards(
-                rows: items, library: library, actions: actions, filtered: state != nil,
-                searching: searching, compact: compact, highlighted: highlighted, filter: membership
+            let tasks = TaskSync.taskRows(items, desk: app.desk, highlight: highlighted)
+            TaskBoard(
+                sections: TaskSections(tasks, focused: state != nil), index: TopicIndex(library),
+                actions: actions, filtered: state != nil, compact: compact, parent: parent, highlighted: highlighted
             )
             .id(highlighted)
         case .knowledge:
@@ -216,9 +217,9 @@ struct TopicChatButton: View {
                 app.assistantLibrary?.recordChatAttach(row.id)
             }
         } label: {
-            Image(deskIcon: "paperplane.fill")
+            Image(deskIcon: "sparkles")
         }.deskBarControl().disabled(disabled)
-        .help(
+        .deskTooltip(
             preview
                 ? app.t("示例资料不能发送", "Sample data cannot be sent")
                 : blockedPrivate
@@ -526,7 +527,7 @@ private struct ProjectCard: View {
 }
 
 /// The collapsed limit follows the longer open lane, not the lifetime number
-/// of completed tasks. Explicit closed-only searches can still browse a first page.
+/// of completed tasks. Explicit closed-only filters can still browse a first page.
 struct TaskSections {
     let lanes: [[MemoryRecord]]
     let limit: Int
@@ -550,7 +551,7 @@ struct TaskBoard: View {
     let actions: TopicActions
     let filtered: Bool
     let compact: Bool
-    let area: TopicArea
+    let parent: MemoryRecord?
     let highlighted: UUID?
     @State private var expanded = false
     private var revealing: Bool {
@@ -568,9 +569,7 @@ struct TaskBoard: View {
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
                 Button {
-                    var draft = TopicActions.draft(.tasks, state: filtered ? items.first?.state : lane + 1)
-                    draft.taskDomain = area.stored
-                    actions.add(draft)
+                    actions.add(TopicActions.draft(.tasks, state: filtered ? items.first?.state : lane + 1, linkedTo: parent))
                 } label: {
                     Image(deskIcon: "plus").frame(width: 22, height: 22)
                 }.buttonStyle(DeskActionStyle(subdued: true)).help(app.t("添加任务", "Add task"))

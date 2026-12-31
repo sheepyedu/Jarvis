@@ -215,6 +215,27 @@ import WebKit
         try await waitFor("second conversation, inert raw tags") {
             try await js("return !list.querySelector('script') && last.innerText.includes('Second') && list.children.length===1")
         }
+        var waiting = ReaderRow(id: "live", text: "正在思考…")
+        waiting.waiting = true
+        waiting.summarizing = true
+        model.page.rows = [waiting]
+        try await waitFor("waiting and running indicators pulse eight fixed Kubai strokes") {
+            try await js("""
+            const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+            return ['.working', '.ra-running'].every(selector => {
+                const icon = last.querySelector(selector + ' svg');
+                if (!icon || getComputedStyle(icon).transform !== 'none') return false;
+                const strokes = [...icon.querySelectorAll('path')];
+                return strokes.length === 8 && strokes.every((stroke,i) => {
+                    const style = getComputedStyle(stroke);
+                    if (reduced) return style.animationName === 'none';
+                    return style.animationIterationCount === 'infinite' && style.animationDuration === '0.72s' &&
+                        Math.abs(parseFloat(style.animationDelay) - (i-8)*.09) < .001 &&
+                        style.transform === 'none';
+                });
+            });
+            """)
+        }
         model.page = a
         try await waitFor("restore first conversation") { try await js("return list.children.length===25") }
         b.rows = (1...45).map { _ in ReaderRow(Entry(user: false, text: sample + sample)) }
@@ -380,6 +401,65 @@ import WebKit
             return last?.querySelectorAll('details.quoted:not([open]) .reader-code').length === 2 &&
                 !last.querySelector('script, [data-code-action=preview]:not([hidden]), [data-code-action=quote]') &&
                 last.querySelector('.message-plain').textContent === '请解释这两段代码';
+            """)
+        }
+
+        b.session = "message-actions"
+        b.rows = [
+            ReaderRow(Entry(user: true, text: "第一条提问")),
+            ReaderRow(Entry(user: false, text: "第一条回复")),
+            ReaderRow(Entry(user: true, text: "继续")),
+            ReaderRow(id: "live", text: "正在处理")
+        ]
+        model.page = b
+        try await waitFor("only the latest saved message shows actions during streaming") {
+            try await js("""
+            const bars = [...list.querySelectorAll('article>footer')];
+            return bars.length === 3 && bars.every((bar,i) => {
+                const style = getComputedStyle(bar);
+                return bar.offsetHeight > 0 && style.opacity === (i === 2 ? '1' : '0') &&
+                    (style.pointerEvents === 'none') === (i !== 2);
+            });
+            """)
+        }
+        b.rows[3] = ReaderRow(Entry(user: false, text: "新的回复"))
+        model.page = b
+        try await waitFor("actions follow the new reply without collapsing earlier footers") {
+            try await js("""
+            const bars = [...list.querySelectorAll('article>footer')];
+            return bars.length === 4 && bars.every((bar,i) =>
+                bar.offsetHeight === bars[3].offsetHeight && getComputedStyle(bar).opacity === (i === 3 ? '1' : '0'));
+            """)
+        }
+        try await waitFor("revealing message actions keeps timestamps and icons fixed") {
+            try await js("""
+            const bars = [...list.querySelectorAll('article>footer')];
+            const positions = bar => [...bar.querySelectorAll('time,button,svg path')].map(el => {
+                const {x,y,width,height} = el.getBoundingClientRect();
+                return [x,y,width,height].join(',');
+            }).join('|');
+            // This panel never becomes key or receives mouse events. Drive the
+            // same hover selectors with a class in this isolated document.
+            const rules = [...document.styleSheets[0].cssRules]
+                .filter(r => r.selectorText?.includes(':hover')).map(r => [r,r.selectorText]);
+            try {
+                for (const [rule,selector] of rules) rule.selectorText = selector.replaceAll(':hover','.test-hover');
+                return bars.slice(0,2).every(bar => {
+                    const before = positions(bar), row = bar.parentElement;
+                    row.classList.add('test-hover');
+                    const visible = getComputedStyle(bar).opacity === '1' && !bar.getAnimations().length;
+                    const stable = [...bar.querySelectorAll('button')].every(button => {
+                        button.classList.add('test-hover');
+                        const fixed = positions(bar) === before;
+                        button.classList.remove('test-hover');
+                        return fixed;
+                    });
+                    row.classList.remove('test-hover');
+                    return visible && stable && getComputedStyle(bar).opacity === '0' && positions(bar) === before;
+                });
+            } finally {
+                for (const [rule,selector] of rules) rule.selectorText = selector;
+            }
             """)
         }
 

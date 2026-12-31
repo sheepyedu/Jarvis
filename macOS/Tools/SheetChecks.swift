@@ -537,7 +537,69 @@ import WebKit
         print("PASS disclosure label tail opens, arrow closes and title stays anchored")
     }
 
-    static func footerChecks() {
+    static func fieldChecks() async throws {
+        var form = CGRect.zero, search = CGRect.zero
+        let view = VStack(spacing: 12) {
+            TextField("Title", text: .constant("项目名称")).textFieldStyle(.desk)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { form = $0 }
+            MemorySearch(text: .constant("needle"), hint: "Search")
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { search = $0 }
+        }.padding(12)
+        let host = NSHostingView(rootView: view)
+        let box = NSRect(x: 0, y: 0, width: 320, height: 140)
+        let win = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.ignoresMouseEvents = true
+        win.alphaValue = 0
+        host.sizingOptions = []
+        win.contentView = host
+        win.orderFront(nil)
+        defer { win.contentView = nil; win.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        let initial = [form, search]
+        precondition(initial.allSatisfy { $0.height >= 36 && $0.width > 100 })
+        for (rect, value) in [(search, "needle"), (form, "项目名称")] {
+            let point = host.convert(NSPoint(x: rect.minX + 4, y: rect.midY), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                win.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            precondition((win.firstResponder as? NSTextView)?.string == value)
+            precondition(initial == [form, search])
+        }
+        print("PASS form and local search accept clicks in the inset without resizing")
+        let source = NSHostingView(rootView: Color.clear.frame(width: 30, height: 30)
+            .deskPopover(isPresented: .constant(true)) {
+                MemorySearch(text: .constant("example.csv"), hint: "Search file names", focusOnAppear: true)
+                    .frame(width: 240).padding(10)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).deskPanelHost())
+        source.sizingOptions = []
+        source.frame = box
+        win.contentView = source
+        source.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(350))
+        let editor = win.presentedDeskPanel?.firstResponder as? NSTextView
+        precondition(editor?.string == "example.csv")
+        print("PASS detached filename search focuses its own editor")
+    }
+
+    static func progressChecks() {
+        func size(_ content: some View) -> CGSize {
+            NSHostingView(rootView: content.deskPanelHost()).fittingSize
+        }
+        let small = size(ProgressView().controlSize(.small))
+        precondition(small == CGSize(width: RailGlyph.standardSize, height: RailGlyph.standardSize))
+        precondition(size(ProgressView().controlSize(.mini)).width < small.width)
+        precondition(size(ProgressView("正在载入附件…").controlSize(.small)).width > small.width)
+        let bar = ProgressView(value: 0.4).frame(width: 160)
+        precondition(size(bar) == NSHostingView(rootView: bar).fittingSize)
+        print("PASS compact Kubai loaders, progress labels and unchanged determinate bar size")
+    }
+
+    static func panelChromeChecks() {
         func height(_ button: some View) -> CGFloat {
             NSHostingView(rootView: button.deskActionGroup()).fittingSize.height
         }
@@ -545,12 +607,22 @@ import WebKit
         precondition(primary == 30)
         precondition(height(Button("移入归档库", role: .destructive) {}) == primary)
         precondition(height(Button("新建关联") {}.buttonStyle(DeskDropdownStyle())) == primary)
+        let cornerInset = DeskSurfaceStyle.radius - DeskActionStyle.iconRadius
+        precondition(DeskSurfaceStyle.closeInset == cornerInset)
+        for height in [ToolGlyph.side, PageTabStyle.height] {
+            let insets = DeskSurfaceStyle.titledInsets(rowHeight: height)
+            precondition(insets.top + (height - 18) / 2 == insets.leading)
+            precondition(insets.leading == DeskSurfaceStyle.contentInset && insets.bottom == insets.leading)
+        }
+        let header = DeskSurfaceStyle.headerInsets(leading: 22)
+        precondition(header.top + (ToolGlyph.side - 18) / 2 == header.leading)
+        precondition(header.trailing == cornerInset)
         let inset = DeskSurfaceStyle.footerInset
         precondition(inset + DeskActionStyle.iconRadius == DeskSurfaceStyle.radius)
         let footer = HStack { Button("保存") {} }.deskSheetFooter(outerInset: 20)
             .padding([.horizontal, .bottom], 20)
         precondition(NSHostingView(rootView: footer).fittingSize.height == primary + inset)
-        print("PASS sheet footer actions, dropdown and concentric corners")
+        print("PASS balanced title margins, independent close inset, footer actions and concentric corners")
     }
 
     // Use an actual project board. A screenshot of the detail card alone
@@ -655,7 +727,9 @@ import WebKit
             .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
         })
         try await projectPanelChecks(home.appendingPathComponent("project-panel"))
-        footerChecks()
+        panelChromeChecks()
+        progressChecks()
+        try await fieldChecks()
         try await disclosureChecks()
         typefaceChecks()
         try await scrollBoundaryChecks()
@@ -729,8 +803,8 @@ import WebKit
                         .environment(\.locale, Locale(identifier: en ? "en_US" : "zh_CN"))
                         .environment(\.colorScheme, dark ? .dark : .light))
                     let size = view.fittingSize
-                    if id == "memory-detail" {
-                        precondition(size == NSSize(width: 752, height: 870))
+                    if id.hasPrefix("memory-detail") {
+                        precondition(size == MemoryDetail.panelSize)
                     } else {
                         precondition(size.width > 300 && size.height > 250 && size.width < 900 && size.height < 820)
                     }
@@ -753,13 +827,34 @@ import WebKit
                 }
                 let next = Date().addingTimeInterval(7200)
                 let text = en ? "Review the usability study and share three recommendations." : "复查可用性测试记录，整理三条建议。"
-                try await render("todo", TodoEditor(item: .init(text: text, due: next, priority: true, taskDomain: "life")))
+                try await render("todo", TodoEditor(item: .init(text: text, due: next, priority: true)))
                 try await render("schedule", ScheduleEditor(planner: planner, job: .init(prompt: text, date: next, frequency: .weekdays)))
                 try await render("invalid-date", ScheduleEditor(planner: planner, job: .init(prompt: text, date: .now.addingTimeInterval(-90))))
-                let record = MemoryRecord(title: en ? "Product experience" : "产品体验", body: text, category: .tasks)
+                var record = MemoryRecord(title: en ? "Product experience" : "产品体验", body: text, category: .tasks)
+                record.evidenceQuotes = (1...3).map { i in
+                    MemoryEvidenceQuote(source: "codex", title: "Sample \(i)", quote: text)
+                }
                 try await render("memory", MemoryEditor(initial: record, fixedTopic: true) { _ in })
+                record.fields["0"] = state.name
                 precondition(memory.save(record))
+                try await render("memory-picker", ContextPicker())
                 try await render("memory-detail", MemoryDetail(initial: record, preview: false))
+                // Use identical content to compare the project reader with the other detail sheets.
+                for category in [MemoryCategory.projects, .knowledge, .people] {
+                    var sample = MemoryRecord(title: record.title, body: text, category: category)
+                    sample.evidenceQuotes = record.evidenceQuotes
+                    let id = "memory-detail-" + category.rawValue
+                    if category == .projects {
+                        sample.projectProfile = ProjectMemoryProfile(summary: text, background: state.name)
+                        precondition(memory.save(sample))
+                        try await render(id, MemoryProjectDetailDrawer(initial: sample, preview: false, onClose: {})
+                            .memoryDetailBounds())
+                    } else {
+                        sample.fields["0"] = "**\(state.name)**"
+                        precondition(memory.save(sample))
+                        try await render(id, MemoryDetail(initial: sample, preview: false))
+                    }
+                }
                 try await render("remote", RemoteProfileEditor(host: .init(id: UUID().uuidString)))
                 try await render("settings", PreferencePane())
                 try await render("ui-kit", DeskKitGallery())

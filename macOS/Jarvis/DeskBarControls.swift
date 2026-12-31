@@ -177,7 +177,7 @@ struct DeskPageTabs<Value: Hashable>: View {
                         Text(verbatim: item.title).lineLimit(1).monospacedDigit()
                     }
                     .deskFont(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 10).frame(height: 32)
+                    .padding(.horizontal, 10).frame(height: PageTabStyle.height)
                 }
                 .buttonStyle(PageTabStyle(selected: selected))
                 .focused($focused, equals: item.value)
@@ -200,6 +200,7 @@ struct DeskPageTabs<Value: Hashable>: View {
 }
 
 struct PageTabStyle: ButtonStyle {
+    static let height: CGFloat = 32
     let selected: Bool
     @State private var hovered = false
     @Environment(\.isEnabled) private var enabled

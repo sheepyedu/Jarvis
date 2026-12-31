@@ -98,9 +98,7 @@ struct ProjectChildren: View {
                         select(task)
                     } label: {
                         HStack(spacing: 9) {
-                            Image(deskIcon: task.topicArea.icon).foregroundStyle(
-                                task.topicArea == .life ? Color.pink : .secondary
-                            ).frame(width: 17)
+                            task.category.artwork.frame(width: 17, height: 17)
                             Text(task.title).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer()
                             MemoryChip(title: task.topicStatus(app.english), color: task.topicInk)
@@ -111,63 +109,5 @@ struct ProjectChildren: View {
                 }
             }
         }.padding(12).background(project.topicInk.opacity(0.06), in: .rect(cornerRadius: 14))
-    }
-}
-
-struct TaskAreaBoards: View {
-    @EnvironmentObject private var app: JarvisStore
-    let rows: [MemoryRecord]
-    let library: [MemoryRecord]
-    let actions: TopicActions
-    let filtered: Bool
-    let searching: Bool
-    let compact: Bool
-    let highlighted: UUID?
-    let filter: TaskMembership
-    var body: some View {
-        let index = TopicIndex(library)
-        let groups = Dictionary(grouping: TaskSync.taskRows(rows, desk: app.desk, highlight: highlighted), by: \.topicArea)
-        VStack(alignment: .leading, spacing: 14) {
-            if groups.isEmpty {
-                ContentUnavailableView(app.t("暂无匹配任务", "No matching tasks"), deskIcon: "tray")
-            }
-            ForEach(TopicArea.allCases, id: \.self) { area in
-                if let list = groups[area] {
-                    let color: Color = area == .life ? MemoryPalette.person : area == .work ? MemoryPalette.project : .secondary
-                    let scoped = TopicActions(
-                        preview: actions.preview, open: actions.open,
-                        add: { row in
-                            var new = row
-                            new.taskDomain = area.stored
-                            if case .project(let parent) = filter {
-                                new.links = [parent]
-                                new.isPrivate = library.first(where: { $0.id == parent })?.isPrivate == true
-                            }
-                            actions.add(new)
-                        })
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
-                            Image(deskIcon: area.icon).foregroundStyle(color)
-                            Text(area.label(app.english)).deskFont(.system(size: 16, weight: .semibold))
-                            Text("\(list.count)").deskFont(.memoryNumber(12)).foregroundStyle(MemoryPalette.muted)
-                            Spacer()
-                            if !actions.preview {
-                                Button {
-                                    scoped.add(TopicActions.draft(.tasks))
-                                } label: {
-                                    Image(deskIcon: "plus.circle").deskFont(.title3)
-                                }
-                    .buttonStyle(DeskActionStyle(iconSize: 30)).foregroundStyle(color).accessibilityLabel(
-                                    app.t("新增任务", "New task"))
-                            }
-                        }.padding(.horizontal, 3)
-                        TaskBoard(
-                            sections: TaskSections(list, focused: filtered || searching), index: index,
-                            actions: scoped, filtered: filtered, compact: compact, area: area,
-                            highlighted: highlighted)
-                    }
-                }
-            }
-        }
     }
 }

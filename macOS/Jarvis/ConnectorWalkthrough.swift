@@ -140,7 +140,7 @@ struct GuideImageSheet: View {
                     .clipShape(.rect(cornerRadius:figure.dialog ? min(img.size.width,408)*0.12 : 0,style:.circular))
                     .frame(maxWidth:.infinity).clipShape(.rect(cornerRadius:10))
             }
-        }.padding(DeskSurfaceStyle.contentInset).frame(width:figure.dialog ? 466 : 720)
+        }.padding(DeskSurfaceStyle.titledInsets()).frame(width:figure.dialog ? 466 : 720)
     }
 }
 

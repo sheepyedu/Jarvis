@@ -12,7 +12,6 @@ struct WatchSyncedTodoItem: Codable, Identifiable, Equatable, Sendable {
     let priority: Bool
     let createdAt: Date
     let finishedAt: Date?
-    let domain: String?
     let sourceLabel: String?
     let hasCompletionProposal: Bool
 }
@@ -364,7 +363,6 @@ final class JarvisWatchSync: ObservableObject {
                 priority: todo.priority,
                 createdAt: todo.created,
                 finishedAt: todo.finished,
-                domain: todo.taskDomain,
                 sourceLabel: todo.insight?.source,
                 hasCompletionProposal: todo.proposedCompletion != nil
             )

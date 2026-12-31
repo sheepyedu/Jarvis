@@ -110,7 +110,7 @@ private struct ChatToolSheet: View {
                                     "Only recent messages and your attachments are included."))
                         }
                     case .resume:
-                        TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
+                        TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.desk)
                             .deskSearchRegion()
                         ForEach(
                             app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
@@ -154,6 +154,6 @@ private struct ChatToolSheet: View {
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
             }.deskSheetScroll(.top)
-        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 484, height: 420)
+        }.padding(DeskSurfaceStyle.titledInsets()).sheetBounds(width: 484, height: 420)
     }
 }

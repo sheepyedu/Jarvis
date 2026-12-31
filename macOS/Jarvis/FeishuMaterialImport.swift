@@ -249,7 +249,7 @@ struct FeishuMaterialImport: View {
             if !meetings {
                 HStack {
                     TextField(t("搜索文档或粘贴飞书 Docx / Wiki 链接", "Search documents or paste a Feishu Docx / Wiki link"),
-                              text: $session.input).textFieldStyle(.roundedBorder).onSubmit(submit)
+                              text: $session.input).textFieldStyle(.desk).onSubmit(submit)
                         .deskSearchRegion()
                     Button(isLink ? t("预览", "Preview") : t("搜索", "Search"), action: submit)
                 }

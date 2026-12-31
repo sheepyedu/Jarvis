@@ -14,7 +14,7 @@ private struct MaterialDecision<Details: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 let color = removing ? MemoryPalette.danger : MemoryPalette.project
-                Image(deskIcon: removing ? "trash" : "paperplane")
+                Image(deskIcon: removing ? "trash" : "sparkles")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(color).frame(width: 34, height: 34)
                     .background(color.opacity(0.11), in: .rect(cornerRadius: 10))

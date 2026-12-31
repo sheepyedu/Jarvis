@@ -215,6 +215,6 @@ struct WorkPreviewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.11)))
             Text(WorkPreview.note(english)).deskFont(.caption).foregroundStyle(.secondary)
         }
-        .padding(DeskSurfaceStyle.contentInset).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
+        .padding(DeskSurfaceStyle.titledInsets()).frame(minWidth: 560, idealWidth: 820, minHeight: 410, idealHeight: 540)
     }
 }

@@ -97,18 +97,6 @@ struct ReplyDestination: Codable, Hashable {
     }
 }
 
-struct ReplyDot: View {
-    @ObservedObject private var inbox = ReplyInbox.shared
-    @EnvironmentObject private var app: JarvisStore
-    let home: UUID
-    var body: some View {
-        if inbox.unread(home: home) {
-            Circle().fill(.blue).frame(width: 8, height: 8)
-                .accessibilityLabel(app.t("有未读回复", "Unread reply"))
-        }
-    }
-}
-
 /// Wait one layout pass after the final message, in case a streamed
 /// paragraph has moved the bottom marker out of the viewport.
 private struct ReplyVisibility: ViewModifier {

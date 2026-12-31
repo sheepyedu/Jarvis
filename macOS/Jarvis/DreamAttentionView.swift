@@ -161,6 +161,6 @@ struct DreamAttentionDetail: View {
                     }
                 }.padding(.trailing, 7)
             }.deskSheetScroll(.top)
-        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 510, height: 460)
+        }.padding(DeskSurfaceStyle.titledInsets()).sheetBounds(width: 510, height: 460)
     }
 }

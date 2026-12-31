@@ -11,7 +11,9 @@ struct HomeQueue: View {
                 if app.pending == nil, let chat = app.chatID {
                     Button(app.t("继续","Resume")) {
                         app.drainHome(chat)
-                        if app.pending == nil { app.flash(app.t("请核对设置和回执后编辑重发。","Check settings and receipts before editing and resending.")) }
+                        if app.pending == nil, app.chatInput.pendingTransfers == 0, app.chatInput.error == nil {
+                            app.flash(app.t("请核对设置和回执后编辑重发。","Check settings and receipts before editing and resending."))
+                        }
                     }
                 }
             }.foregroundStyle(.secondary)
@@ -19,7 +21,7 @@ struct HomeQueue: View {
                 VStack(spacing:7) {
                     ForEach(app.upNext) { card in
                         HStack {
-                            let summary = TranscriptQuote.Draft(card.text).summary(english: app.english)
+                            let summary = card.input.summary(english: app.english)
                             Text(verbatim: summary).lineLimit(1).help(summary)
                             if !card.files.isEmpty || !card.memories.isEmpty {
                                 Label(String(card.files.count + card.memories.count),deskIcon:"paperclip")

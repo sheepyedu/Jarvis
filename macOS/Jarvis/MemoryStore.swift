@@ -159,9 +159,7 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     var dreamManaged: Bool? = nil
     var evidenceTrail: [String]? = nil
     var originNotes: [String]? = nil
-    // nil is an unclassified legacy record. Sorting must not silently assign a domain.
     var importance: Int? = nil
-    var taskDomain: String? = nil
     var projectType: ProjectType? = nil
     var projectTypeManual: Bool? = nil
     var resolvedProjectType: ProjectType { projectType ?? .unclassified }
@@ -337,6 +335,8 @@ extension MemoryRecord {
 // with different meanings. Convert them once at the decoding boundary, also
 // for backups, read-only tools and the optimistic disk comparison.
 extension MemoryRecord {
+    private enum LegacyTaskKeys: String, CodingKey { case taskDomain }
+
     init(from decoder: Decoder) throws {
         let row = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -364,7 +364,6 @@ extension MemoryRecord {
             evidenceTrail: try row.decodeIfPresent([String].self, forKey: .evidenceTrail),
             originNotes: try row.decodeIfPresent([String].self, forKey: .originNotes),
             importance: try row.decodeIfPresent(Int.self, forKey: .importance),
-            taskDomain: try row.decodeIfPresent(String.self, forKey: .taskDomain),
             projectType: try row.decodeIfPresent(ProjectType.self, forKey: .projectType),
             projectTypeManual: try row.decodeIfPresent(Bool.self, forKey: .projectTypeManual),
             deadline: try row.decodeIfPresent(Date.self, forKey: .deadline),
@@ -390,6 +389,17 @@ extension MemoryRecord {
             userLockedFields: try row.decodeIfPresent([String].self, forKey: .userLockedFields),
             projectProfile: try row.decodeIfPresent(ProjectMemoryProfile.self, forKey: .projectProfile)
         )
+        // Older tasks used the removed selector as an access boundary too.
+        // Retain that restriction without writing the old field back on save.
+        if category == .tasks {
+            let legacy = try decoder.container(keyedBy: LegacyTaskKeys.self)
+            switch try legacy.decodeIfPresent(String.self, forKey: .taskDomain) {
+            case "life" where memoryDomain == "work": memoryDomain = "mixed"
+            case "life" where memoryDomain == nil: memoryDomain = "life"
+            case "work" where memoryDomain == nil: memoryDomain = "work"
+            default: break
+            }
+        }
         if category == .knowledge, try row.decode(String.self, forKey: .category) == "life" {
             let labels = ["0": "活动与场景", "1": "频率", "2": "时间与地点", "3": "习惯与变化"]
             let states = [1: "计划", 2: "自述", 3: "观测", 4: "趋势"]
@@ -868,7 +878,6 @@ final class MemoryStore: ObservableObject {
         let linksChanged = Set(old.links) != Set(item.links) || membershipChanged
         let deadlineChanged = old.taskDeadline != item.taskDeadline
         let otherChanged = old.importance != item.importance
-            || old.taskDomain != item.taskDomain
             || old.peopleGroup != item.peopleGroup
             || old.epistemicKind != item.epistemicKind
             || old.pinned != item.pinned
@@ -1833,10 +1842,8 @@ enum MemoryPreview {
             )
         )
         rows[9].importance = 2
-        rows[9].taskDomain = "work"
         rows[10].importance = 2
         rows[13].importance = 1
-        rows[13].taskDomain = "work"
         rows[14].importance = 0
         // Fictional direct message totals over 30 days, used only by the sample.
         for (i, count) in [264, 24, 1, 106, 6, 151, 4, 36].enumerated() {
