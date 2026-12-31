@@ -239,7 +239,7 @@ struct MemoryView: View {
         MemoryPage(topic: shortcut ? app.memoryCategory : nil, sample: $sample, active: active)
             .id(shortcut)
             .task(id: active && !sample && !shortcut) {
-                if active && !sample && !shortcut { await app.materials.reload(english: app.english) }
+                if active && !sample && !shortcut && !app.isDemo { await app.materials.reload(english: app.english) }
             }
             .onChange(of: active) { _, shown in
                 if !shown { sample = false }
@@ -286,13 +286,6 @@ private enum OverviewSubpage: Equatable {
     case allRecent
 }
 
-struct DemoMemoryPage: View {
-    var body: some View {
-        MemoryPage(topic: nil, sample: .constant(false), active: true)
-            .overlay(alignment: .bottomTrailing) { DeskToasts() }
-    }
-}
-
 private struct MemoryPage: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
@@ -322,7 +315,7 @@ private struct MemoryPage: View {
     @State private var compactHeader = false
     @State private var overviewSubpage: OverviewSubpage?
     @State private var showArchiveSheet = false
-    @State private var showDemo = false
+    @Environment(\.demoSession) private var demo
     @State private var selected: MemoryRecord?
     @State private var selectedProject: MemoryRecord?
     @State private var jump: TaskDestination?
@@ -411,7 +404,6 @@ private struct MemoryPage: View {
         }
         .deskSheet(isPresented: $app.reportArchive) { WeeklyHistory() }
         .environmentObject(app.memoryRuntime)
-        .deskSheet(isPresented: $showDemo, fitsOwner: true) { DemoLibrarySheet() }
         .onChange(of: foreground) { _, active in
             if !active && selectedProject != nil { selectedProject = nil }
         }
@@ -537,8 +529,7 @@ private struct MemoryPage: View {
                 if let target = jump {
                     jump = nil
                     app.taskDestination = target
-                    if app.isDemo { app.filterLibrary(.tasks) }
-                    else { app.navigate(.topic(.tasks)) }
+                    app.navigate(.topic(.tasks))
                 } else {
                     highlighted = nil
                 }
@@ -607,7 +598,7 @@ private struct MemoryPage: View {
                 }
                 .buttonStyle(QuietPill(compact: true))
                 .fixedSize()
-            } else if !app.isDemo && !materials && category == nil {
+            } else if demo != nil && !app.isDemo && !materials && category == nil {
                 demoButton
             }
 
@@ -673,8 +664,8 @@ private struct MemoryPage: View {
             }
             DeskMenuToggle(app.t("仅私密", "Private only"), isOn: $showPrivate)
             if !app.isDemo {
-                if category != nil {
-                    DeskMenuAction(app.t("体验测试库", "Try demo"), deskIcon: "testtube.2") { showDemo = true }
+                if demo != nil && category != nil {
+                    DeskMenuAction(app.t("体验测试库", "Try demo"), deskIcon: "testtube.2") { demo?.enter(from: app) }
                 }
                 DeskMenuToggle(app.t("查看示例", "Sample library"), isOn: $preview)
             }
@@ -867,7 +858,7 @@ private struct MemoryPage: View {
     }
 
     private var demoButton: some View {
-        Button { showDemo = true } label: {
+        Button { demo?.enter(from: app) } label: {
             Label(app.t("体验测试库", "Try demo"), deskIcon: "testtube.2")
         }
         .buttonStyle(QuietPill(compact: true)).fixedSize()
@@ -1042,7 +1033,7 @@ private struct MemoryPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 9)
             HStack(spacing: 12) {
-                if !app.isDemo { demoButton }
+                if demo != nil && !app.isDemo { demoButton }
                 Button {
                     newMemory()
                 } label: {

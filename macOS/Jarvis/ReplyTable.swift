@@ -25,8 +25,8 @@ final class ReplyTableTextView: TranscriptTextView {
         container.containerSize = CGSize(width: width, height: .greatestFiniteMagnitude)
         let table = NSTextTable()
         table.numberOfColumns = page.widths.count
-        table.layoutAlgorithm = .fixed
-        table.setContentWidth(100, type: .percentage)
+        table.layoutAlgorithm = .fixedLayoutAlgorithm
+        table.setContentWidth(100, type: .percentageValueType)
         let text = NSMutableAttributedString()
         columnBreaks.removeAll(keepingCapacity: true)
         var rowEnds: [(cell: NSTextTableBlock, offset: Int)] = []
@@ -35,10 +35,10 @@ final class ReplyTableTextView: TranscriptTextView {
             let face = font.resolve(in: environment.fontResolutionContext).ctFont as NSFont
             for (col, value) in values.enumerated() {
                 let cell = NSTextTableBlock(table: table, startingRow: row, rowSpan: 1, startingColumn: col, columnSpan: 1)
-                cell.setContentWidth(page.widths[col] - 24, type: .absolute)
-                cell.setWidth(12, type: .absolute, for: .padding)
+                cell.setContentWidth(page.widths[col] - 24, type: .absoluteValueType)
+                cell.setWidth(12, type: .absoluteValueType, for: .padding)
                 for edge in [NSRectEdge.minY, .maxY] {
-                    cell.setWidth(9, type: .absolute, for: .padding, edge: edge)
+                    cell.setWidth(9, type: .absoluteValueType, for: .padding, edge: edge)
                 }
                 let paragraph = options.paragraph(options.points)
                 paragraph.textBlocks = [cell]

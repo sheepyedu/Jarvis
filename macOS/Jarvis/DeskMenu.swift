@@ -539,7 +539,7 @@ private struct DeskSubmenu<Label: View, Items: View>: View {
 struct DeskMenuSurface: View {
     let anchor: CGRect
     let content: AnyView
-    fileprivate var parent: DeskMenuNavigation?
+    private let parent: DeskMenuNavigation?
 
     var body: some View {
         DeskMenuColumn(anchor: anchor, content: content, parent: parent)
@@ -552,6 +552,12 @@ struct DeskMenuSurface: View {
                 }
             }
             .transformPreference(DeskMenuBranchKey.self) { $0 = nil }
+    }
+}
+
+extension DeskMenuSurface {
+    init(anchor: CGRect, content: AnyView) {
+        self.init(anchor: anchor, content: content, parent: nil)
     }
 }
 

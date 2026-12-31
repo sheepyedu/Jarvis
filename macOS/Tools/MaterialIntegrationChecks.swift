@@ -184,7 +184,22 @@ import UniformTypeIdentifiers
         let controlStore = MemoryStore(folder: control)
         precondition(controlStore.add(title: "Control", body: "Keep this library intact"))
         let untouched = controlStore.records
-        let sample = try await DemoLibrary.open(from: source, in: root)
+        let other = JarvisStore(dataFolder: root.appendingPathComponent("control/desktop"))
+        other.navigate(.todos)
+        other.draft = "Keep my draft"
+        other.showSettings = true
+        let demo = DemoSession(source: source, directory: root)
+        precondition(demo.desk(other) === other)
+        demo.enter(from: other)
+        guard case .loading(let cancelled) = demo.state else { preconditionFailure("Demo did not start") }
+        let firstLoad = demo.loading
+        precondition(!other.showSettings && demo.desk(other) == nil)
+        demo.exit()
+        demo.enter(from: other)
+        await firstLoad?.value
+        precondition(!fm.fileExists(atPath: cancelled.root.path))
+        await demo.loading?.value
+        guard case .active(let sample) = demo.state else { preconditionFailure("Demo not active") }
         let app = sample.app
         let memory = sample.memory
         let original = memory.records
@@ -211,7 +226,6 @@ import UniformTypeIdentifiers
         let csv = copies.first { $0.fileURL.pathExtension == "csv" }!
         let mixed = try await app.materials.prepareApproval([csv] + skipped, app: app)
         precondition(mixed == nil && app.materials.notice.contains("1") && app.materials.noText == Set(skipped))
-        let other = JarvisStore(dataFolder: root.appendingPathComponent("control/desktop"))
         let normal = try await other.materials.store.upload(csv.fileURL).record
         let blank = try await other.materials.store.upload(skipped.first { $0.fileURL.pathExtension == "txt" }!.fileURL).record
         let consent = try await other.materials.prepareApproval([blank, normal], app: other)
@@ -225,14 +239,34 @@ import UniformTypeIdentifiers
             let host = NSHostingController(rootView: content.environmentObject(other))
             precondition(host.sizeThatFits(in: size) == size)
         }
-        checkFit(DemoLibrarySheet(), CGSize(width: 1000, height: 650))
         let compact = CGSize(width: 480, height: 340)
         checkFit(MaterialApprovalSheet(request: consent) {}, compact)
         checkFit(MaterialRemovalSheet(record: normal) {}, compact)
 
-        let view = NSHostingView(rootView: DemoMemoryPage().environmentObject(app)
-            .environmentObject(memory).defaultAppStorage(sample.preferences))
-        view.frame = NSRect(x: 0, y: 0, width: 1050, height: 670)
+        precondition(demo.desk(other) === app && app.section == .memory)
+        precondition(QuickSearchQuery().rows(in: app, memories: original).map(\.id)
+            == [.link(.page(.memory)), .materials, .link(.todos)])
+        let view = NSHostingView(rootView: DesktopWorkspace(demo: demo)
+            .environmentObject(other).environmentObject(controlStore))
+        let rect = NSRect(x: 0, y: 0, width: 1020, height: 670)
+        let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        view.frame = rect
+        window.contentView = view
+        for link in [SidebarLink.page(.jarvis), .page(.connectors), .todos, .page(.memory)] {
+            app.navigate(link)
+            view.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(30))
+            precondition(app.sidebarSelection == link && demo.desk(other) === app)
+        }
+        demo.desk(other)?.tasks("Demo-only task")
+        precondition(other.editTodo == nil && app.persist(app.editTodo!))
+        app.editTodo = nil
+        app.syncTasks()
+        let reopened = JarvisStore(dataFolder: app.home)
+        precondition(reopened.desk.todos.contains { $0.text == "Demo-only task" })
+        precondition(memory.records.contains { $0.title == "Demo-only task" })
+        app.toggleShortcut(.topic(.projects))
+        precondition(!other.sidebar.visible.contains(.topic(.projects)))
         for category in [nil] + MemoryCategory.allCases.map(Optional.some) {
             app.filterLibrary(category)
             view.layoutSubtreeIfNeeded()
@@ -267,17 +301,31 @@ import UniformTypeIdentifiers
         precondition(app.inputDrafts[retired.id] == nil && receiver.discarded)
         precondition(app.chatID == kept.id && app.draft == "Keep this draft")
         precondition(!memory.allRecords.contains { $0.id == project.id } && app.materials.records.count == copies.count - 1)
-        try sample.clear()
-        precondition(!fm.fileExists(atPath: sample.root.path))
-        let reset = try await DemoLibrary.open(from: source, in: root)
+        demo.reset()
+        precondition(demo.desk(other) == nil && !fm.fileExists(atPath: sample.root.path))
+        await demo.loading?.value
+        guard case .active(let reset) = demo.state else { preconditionFailure("Demo reset failed") }
+        precondition(demo.desk(other) === reset.app && reset.app.sidebar == SidebarLayout())
+        precondition(!reset.app.desk.todos.contains { $0.text == "Demo-only task" })
         precondition(reset.root != sample.root && reset.memory.records.map(\.id) == original.map(\.id))
         precondition(reset.app.materials.records.count == copies.count && reset.memory.pendingChanges.isEmpty)
         precondition(reset.memory.records.first { $0.id == task.id }?.state == task.state)
-        try reset.clear()
+        demo.exit()
+        view.layoutSubtreeIfNeeded()
+        precondition(demo.desk(other) === other && other.draft == "Keep my draft" && other.sidebarSelection == .todos)
+        let failed = DemoSession(source: root.appendingPathComponent("no-bundle"), directory: root)
+        failed.enter(from: other)
+        await failed.loading?.value
+        guard case .loadFailed = failed.state else { preconditionFailure("Bad bundle accepted") }
+        precondition(failed.desk(other) == nil)
+        failed.exit()
+        precondition(failed.desk(other) === other)
+        let leftovers = try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("Jarvis-Demo-") }
+        precondition(leftovers.isEmpty && JarvisStore(dataFolder: other.home).desk.todos.isEmpty)
         precondition(!fm.fileExists(atPath: reset.root.path) && MemoryStore(folder: control).records == untouched)
         let retained = try await other.materials.store.verify([normal, blank])
         precondition(retained && other.desk.todos.isEmpty && !other.isDemo)
-        print("PASS demo: \(original.count) records, \(copies.count) materials, \(skipped.count) blank, local task sync, archive, citations, revocation, reset and cleanup")
+        print("PASS demo: \(original.count) records, \(copies.count) materials, \(skipped.count) blank, desktop switch, search, local task sync, archive, citations, revocation, reset, cancellation, bad bundle and cleanup")
     }
 
     @MainActor static func checkPreviewSamples(_ root: URL, library: MaterialLibrary) async throws {

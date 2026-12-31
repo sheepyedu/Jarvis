@@ -1,8 +1,8 @@
 import CryptoKit
 import SwiftUI
 
-// Keep each card (including the live chat editor) mounted across the column
-// breakpoint. A width proposal can change on every frame of a sidebar slide.
+// Keep each card mounted across the column breakpoint. A width proposal
+// can change on every frame of a sidebar slide.
 private struct OverviewSecondaryColumn: LayoutValueKey {
     static let defaultValue = false
 }
@@ -78,9 +78,6 @@ struct MemoryOverviewView: View {
             VStack(alignment: .leading, spacing: 18) {
                 todayOverviewCard(now: now, dailyDigest: daily, daySummary: fallback)
                 OverviewColumns {
-                    if !preview && !app.isDemo {
-                        MemoryChat().deskMeasure("记忆对话框", .region)
-                    }
                     MemoryStatsCard(
                         records: records, preview: preview, now: now,
                         onOpenFullStats: { onOpenFullStats?() },
@@ -685,8 +682,7 @@ struct MemoryOverviewView: View {
                 if let record = item.record {
                     onOpenRecord(record)
                 } else {
-                    if app.isDemo { onJumpToTodos() }
-                    else { app.navigate(.todos) }
+                    app.navigate(.todos)
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 5) {

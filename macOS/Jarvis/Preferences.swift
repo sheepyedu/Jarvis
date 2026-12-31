@@ -31,7 +31,7 @@ private enum PreferenceCategory: CaseIterable, Identifiable {
     // Search by setting without creating the corresponding device or service view.
     private var keywords: String {
         switch self {
-        case .general: "通用 外观 主题 跟随系统 浅色 深色 对话字号 聊天字号 字体大小 中文字体 英文字体 苹方 小米 MiSans vivo Sans PingFang SF Pro 界面语言 简体中文 系统权限 日历 通知 本机数据文件夹 appearance theme system dark light chat font size Chinese English language permissions folder"
+        case .general: "通用 演示版 测试库 demo 外观 主题 跟随系统 浅色 深色 对话字号 聊天字号 字体大小 中文字体 英文字体 苹方 小米 MiSans vivo Sans PingFang SF Pro 界面语言 简体中文 系统权限 日历 通知 本机数据文件夹 appearance theme system dark light chat font size Chinese English language permissions folder"
         case .account: "个人空间 账号 头像 用户名 登录 智能体接入 额度 GitHub Codex MemoraX avatar login agent usage"
         case .voice: "音色 麦克风 语速 设备 本地 引擎 Melo microphone audio speed engine"
         case .mobile: "手机 配对 扫码 推送 证书 设备 局域网 iPhone pairing relay"
@@ -238,6 +238,7 @@ struct PreferencePane: View {
 
     private var general: some View {
         Group {
+            DemoToggle().sheetInset(16)
             VStack(alignment: .leading, spacing: 14) {
                 Text(app.t("外观", "Appearance")).deskFont(.headline)
                 HStack(spacing: 12) {
