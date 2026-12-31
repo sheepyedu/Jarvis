@@ -591,14 +591,19 @@ elif "read-only" in args:
             for line in text.splitlines():
                 if line.startswith(("PROJECT ", "AMEND ")):
                     op, subject, body = line.split(" ", 2)
-                    prior = next((row for row in existing if row["title"] == subject), None)
+                    prior = next((row for row in existing if row["title"].startswith(subject)), None)
                     quote = dict(ref=key, source="materials", title=page["title"], quote=line)
                     if op == "PROJECT" and not prior:
                         edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
                             category="projects", title=subject, body=body, evidenceQuotes=[quote])))
                     if op == "AMEND" and prior:
-                        assert "memory_update" in prompt and "更正" in prompt
-                        patches.append(dict(id=prior["id"], body=body, evidence=[key], evidenceQuotes=[quote]))
+                        assert "memory_update" in prompt and "用户选择核对已有项目 " + prior["id"] in prompt
+                        old, new = re.search(r"(\d+)→(\d+)", body).groups()
+                        previous = re.search(r"上期 \d+ 本期 \d+ 已付款 \d+", prior["text"])[0]
+                        assert "本期 " + old in previous
+                        corrected = previous.replace("本期 " + old, "本期 " + new)
+                        patches.append(dict(id=prior["id"], body=body + " " + corrected,
+                                            evidence=[key], evidenceQuotes=[quote]))
                 if line.startswith("FINAL ") and line.split(" ", 2)[1] not in str(existing):
                     edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
                         category="knowledge", title=line.split(" ", 2)[1], body=line[6:],

@@ -21,24 +21,26 @@ extension Dream2Checks {
             return request
         }
         let original = try await upload("register", """
-            PROJECT 澈岸传感 CA-347 上期 8 本期 13 已付款 0
+            PROJECT 澈岸传感项目 CA-347 上期 8 本期 13 已付款 0
             PROJECT 澈川仓配 CC-682 上期 12 本期 15
             """)
         try await runtime.study(review(original), app: app, library: library)
-        let prior = library.records.first { $0.title == "澈岸传感" }!
+        let prior = library.records.first { $0.title == "澈岸传感项目" }!
         let other = library.records.first { $0.title == "澈川仓配" }!
         let amendment = try await upload("correction", """
-            AMEND 澈岸传感 CA-922 去重更正 13→11 上期 8 本期 11 已付款 0
-            澈川仓配 不变
+            澈岸传感 复核说明
+            \(String(repeating: "核对走访信息。", count: 200))
+            AMEND 澈岸传感 CA-922 去重更正 13→11 其他口径不变
             """)
         let unrelated = try await upload("other", "not in this review")
         let single = try await review(amendment)
-        try expect(single.files == [amendment] && single.comparisons.count == 2 && single.related == [original],
-                   "J88 new version only by default, exact prior files offered")
+        try expect(single.files == [amendment] && single.comparisons.count == 2 && single.originals(for: prior.id) == [original]
+                   && single.excerpts[amendment.id]?.contains("CA-922 去重更正 13→11") == true,
+                   "J88 new version only, descriptive title can select exact original, long amendment shows correction")
         let noChange = try await runtime.study(single, app: app, library: library)
         try expect(noChange.updated.isEmpty && library.records.contains(prior), "one file cannot update out-of-scope card")
         let request = try await review(amendment)
-        request.includeRelated()
+        request.compare(with: prior.id)
         try expect(request.files == [amendment, original], "joint consent does not include neighbors")
         let receipt = try await runtime.study(request, app: app, library: library)
         let saved = MemoryStore(folder: folder)
@@ -52,7 +54,8 @@ extension Dream2Checks {
         try expect((results["items"] as? [Object])?.first?["ref"] as? String == ref, "J88 full-access readback")
         app.homeAccess = .memory
         let client = HomeChat(access: .memory, sources: [], directory: base)
-        let attached = app.chatAttachments(in: saved.records, ids: request.comparisons.map(\.id))
+        try expect(request.reviewIDs(receipt) == [prior.id, other.id], "J88 comparison partner offered without a second title match")
+        let attached = app.chatAttachments(in: saved.records, ids: [prior.id, other.id])
         let prompt = try client.prompt(question: "更新简报", history: [Entry(user: false, text: "原合计 28")],
                                        attachments: attached, english: false)
         let values = try attached.map { row -> (Int, Int) in

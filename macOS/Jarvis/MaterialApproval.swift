@@ -5,14 +5,16 @@ import Foundation
 @MainActor final class MaterialApproval: Identifiable {
     let id = UUID()
     let selectedFiles: [MaterialRecord]
-    var files: [MaterialRecord] { includeOriginals ? selectedFiles + related : selectedFiles }
-    private var includeOriginals = false
+    private(set) var files: [MaterialRecord]
+    private(set) var target: UUID?
     struct Comparison: Identifiable {
         let id: UUID
-        let title, previous, excerpt: String
+        let title, previous: String
+        let sources: Set<String>
     }
     let comparisons: [Comparison]
-    let related: [MaterialRecord]
+    let excerpts: [UUID: String]
+    private let originals: [String: MaterialRecord]
     let skipped: [MaterialRecord]
     let repairs: Set<String>
     let version: Int
@@ -21,26 +23,27 @@ import Foundation
     private var used = false
 
     init(_ files: [MaterialRecord], history: DreamHistory, app: JarvisStore, skipped: [MaterialRecord] = [],
-         projects: [MemoryRecord] = [], excerpts: [String: String] = [:], available: [MaterialRecord] = []) {
+         projects: [MemoryRecord] = [], excerpts: [UUID: String] = [:], available: [MaterialRecord] = []) {
         selectedFiles = files
+        self.files = files
+        self.excerpts = excerpts
         self.skipped = skipped
         let selected = Set(files.map { MaterialDream.reference($0) })
-        let candidates = available.filter { file in
+        var candidates = [String: MaterialRecord]()
+        for file in available {
             let ref = MaterialDream.reference(file)
-            return !selected.contains(ref) && !history.blocksRead(ref) &&
-                history.seen[ref]?.source == MaterialDream.source && history.seen[ref]?.at == file.dreamChangedAt
+            if !selected.contains(ref), !history.blocksRead(ref), history.seen[ref]?.source == MaterialDream.source,
+               history.seen[ref]?.at == file.dreamChangedAt { candidates[ref] = file }
         }
-        let eligible = selected.union(candidates.map { MaterialDream.reference($0) })
+        originals = candidates
+        let eligible = selected.union(candidates.keys)
         let imports = history.materialSources
-        var required = Set<String>()
         comparisons = projects.compactMap { project in
-            guard let excerpt = excerpts[project.title] else { return nil }
+            guard project.category == .projects, !project.isPrivate, !project.isFrozen else { return nil }
             let sources = project.sourceReferences.intersection(imports)
             guard !sources.isEmpty, sources.isSubset(of: eligible) else { return nil }
-            required.formUnion(sources)
-            return Comparison(id: project.id, title: project.title, previous: project.body, excerpt: excerpt)
-        }
-        related = candidates.filter { required.contains(MaterialDream.reference($0)) }
+            return Comparison(id: project.id, title: project.title, previous: project.body, sources: sources)
+        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         version = history.mutationVersion ?? 0
         account = DreamCompletion.generationForScope
         provider = app.account?.plan ?? "Codex"
@@ -49,9 +52,23 @@ import Foundation
 
     /// Only the explicit opt-in on the confirmation sheet adds prior versions
     /// to this one-shot grant. All added files undergo the same live checks.
-    func includeRelated() {
+    func originals(for id: UUID?) -> [MaterialRecord] {
+        guard let item = comparisons.first(where: { $0.id == id }) else { return [] }
+        return item.sources.sorted().compactMap { originals[$0] }
+    }
+
+    func compare(with id: UUID?) {
         guard !used else { return }
-        includeOriginals = true
+        target = id
+        files = selectedFiles + originals(for: id)
+    }
+
+    // Return all projects backed by the approved versions, even those not
+    // named by a single-subject correction. Attaching them is a separate choice.
+    func reviewIDs(_ receipt: DreamEntry) -> Set<UUID> {
+        let scope = Set(files.map { MaterialDream.reference($0) })
+        let existing = comparisons.filter { $0.sources.isSubset(of: scope) }.map(\.id)
+        return Set(existing).union((receipt.inserted + receipt.updated).compactMap(UUID.init(uuidString:)))
     }
 
     func valid(_ app: JarvisStore, history: DreamHistory) -> Bool {

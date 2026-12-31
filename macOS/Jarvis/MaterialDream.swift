@@ -29,23 +29,21 @@ enum MaterialDream {
     /// Run before consent, off the main actor. Only a verified copy with no
     /// extractable text may be skipped. Changed or damaged copies fail closed.
     static func noText(in records: [MaterialRecord], store: MaterialStore) async throws -> [MaterialRecord] {
-        try await preflight(records, store: store, projectTitles: []).skipped
+        try await preflight(records, store: store, previews: false).skipped
     }
 
-    /// Suggest comparisons locally, during the existing single pass over the
-    /// selected bytes. A title match grants neither read nor write access.
-    static func preflight(_ records: [MaterialRecord], store: MaterialStore, projectTitles: Set<String>) async throws
-        -> (skipped: [MaterialRecord], excerpts: [String: String]) {
-        var excerpts = [String: String]()
+    /// The user chooses a project by ID. Build a bounded local preview once
+    /// per selected file, independent of the size of the project library.
+    static func preflight(_ records: [MaterialRecord], store: MaterialStore, previews: Bool) async throws
+        -> (skipped: [MaterialRecord], excerpts: [UUID: String]) {
+        var excerpts = [UUID: String]()
         let skipped = try store.preflight(records) { record, data in
             do {
                 try autoreleasepool {
                     let text = try MaterialDocument.read(data, ext: record.fileURL.pathExtension.lowercased())
-                    for title in projectTitles where excerpts[title] == nil {
-                        try Task.checkCancellation()
-                        guard let match = text.range(of: title, options: [.literal, .caseInsensitive]) else { continue }
-                        let start = text.index(match.lowerBound, offsetBy: -64, limitedBy: text.startIndex) ?? text.startIndex
-                        excerpts[title] = record.name + "\n" + text[start...].prefix(420)
+                    if previews {
+                        excerpts[record.id] = text.prefix(801).count <= 800 ? text :
+                            String(text.prefix(400)) + "\n…\n" + text.suffix(400)
                     }
                 }
                 return false

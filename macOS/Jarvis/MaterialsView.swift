@@ -44,12 +44,8 @@ import UniformTypeIdentifiers
         notice = ""
         failures = []
         let history = app.isDemo ? DreamHistory() : try DreamHistory.read(app.home)
-        let imports = history.materialSources
-        let projects = imports.isEmpty ? [] : (memories?.records ?? []).filter {
-            $0.category == .projects && !$0.isFrozen && !$0.isPrivate && $0.title.count >= 2
-                && !$0.sourceReferences.isDisjoint(with: imports)
-        }
-        let (skipped, excerpts) = try await MaterialDream.preflight(files, store: store, projectTitles: Set(projects.map(\.title)))
+        let projects = history.materialSources.isEmpty ? [] : (memories?.records ?? []).filter { $0.category == .projects }
+        let (skipped, excerpts) = try await MaterialDream.preflight(files, store: store, previews: !projects.isEmpty)
         try Task.checkCancellation()
         guard store.current(files) else { throw MaterialStore.Failure.changedDuringRead }
         noText.formUnion(skipped)
@@ -64,7 +60,7 @@ import UniformTypeIdentifiers
             return nil
         }
         return MaterialApproval(eligible, history: history, app: app, skipped: skipped,
-                                projects: projects, excerpts: excerpts, available: excerpts.isEmpty ? [] : records)
+                                projects: projects, excerpts: excerpts, available: projects.isEmpty ? [] : records)
     }
 
     func finishAuthorization(in app: JarvisStore) {
@@ -459,7 +455,9 @@ struct MaterialsView: View {
     @EnvironmentObject private var memories: MemoryStore
     @State private var preview: MaterialRecord?
     @State private var approval: MaterialApproval?
-    @State private var reviewedProjects: [UUID] = []
+    @State private var reviewedProjects = Set<UUID>()
+    @State private var changedProjects = Set<UUID>()
+    @State private var choosingProjects = false
     @State private var checking: [MaterialRecord]?
     @State private var removal: MaterialRecord?
     @State private var removing = false
@@ -483,24 +481,9 @@ struct MaterialsView: View {
             }.disabled(library.progress != nil)
             MaterialToolbar(filter: $library.filter, grid: $grid, en: en)
             if !reviewedProjects.isEmpty, !app.isDemo {
-                let projects = app.chatAttachments(in: memories.records, ids: reviewedProjects)
-                if projects.count == reviewedProjects.count && !projects.contains(where: \.isPrivate) {
-                    HStack {
-                        Text(verbatim: projects.map(\.title).joined(separator: " · ")).lineLimit(1)
-                        Spacer()
-                        Button(app.t("附到当前对话", "Attach to current chat")) {
-                            let ids = reviewedProjects.filter { !app.chosen.contains($0) }
-                            guard app.chosen.count + ids.count <= 5 else {
-                                app.flash(app.t("最多附加 5 条记忆，请先移除其他附件。", "Remove some attachments first. Up to five memories are allowed."))
-                                return
-                            }
-                            app.chosen += ids
-                            app.section = .jarvis
-                            app.mode = .chat
-                            app.composing = true
-                        }.buttonStyle(QuietPill(compact: true))
-                    }
-                }
+                Button(app.t("核对项目并附到当前对话…", "Review projects and attach to current chat…")) {
+                    choosingProjects = true
+                }.buttonStyle(QuietPill(compact: true))
             }
             if !library.notice.isEmpty || !library.failures.isEmpty {
                 let hidden = library.records.filter { library.lastImport.contains($0.id) && !library.filter.matches($0) }
@@ -618,6 +601,10 @@ struct MaterialsView: View {
                 }
             }.environmentObject(app)
         }
+        .deskSheet(isPresented: $choosingProjects) {
+            MaterialProjectAttachments(ids: reviewedProjects, changed: changedProjects)
+                .environmentObject(app).environmentObject(memories)
+        }
         .deskSheet(item: $approval, fitsOwner: true) { request in
             MaterialApprovalSheet(request: request) {
                 Task {
@@ -625,12 +612,14 @@ struct MaterialsView: View {
                         let receipt = try await runtime.study(request, app: app, library: memories)
                         let count = receipt.updated.count
                         let result = app.t("新增 \(receipt.inserted.count) 条记忆，更新 \(count) 条。", "Created \(receipt.inserted.count) memories and updated \(count).")
-                        let unchanged = !request.comparisons.isEmpty && !request.comparisons.contains { receipt.updated.contains($0.id.uuidString) }
-                        if !unchanged && request.comparisons.count <= 5 {
-                            reviewedProjects = request.comparisons.map(\.id)
-                        }
+                        let ids = request.reviewIDs(receipt)
+                        reviewedProjects = Set(memories.records.filter {
+                            ids.contains($0.id) && $0.category == .projects && !$0.isPrivate && !$0.isFrozen
+                        }.map(\.id))
+                        changedProjects = Set((receipt.inserted + receipt.updated).compactMap(UUID.init(uuidString:)))
+                        let unchanged = request.target.map { !changedProjects.contains($0) } ?? false
                         library.notice = result + (unchanged
-                            ? app.t("相关项目未更新。请对照原件与补件，确认一起提炼，或手动修正项目。", "Related projects were unchanged. Compare the original and amendment, review them together, or edit the project.")
+                            ? app.t("所选项目未更新，请核对新旧资料或手动修正。", " The selected project was unchanged. Compare the sources or edit it manually.")
                             : app.t("未读部分可再次确认提炼。", " Confirm another pass for unread sections."))
                     } catch is CancellationError {
                         library.notice = app.t("本轮已取消，请重新确认。", "Pass canceled. Confirm again to retry.")
