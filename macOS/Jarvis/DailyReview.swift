@@ -20,15 +20,15 @@ struct DailyRhythm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 10) {
-                Image(systemName: "chart.bar.xaxis").font(.system(size: 18, weight: .medium)).foregroundStyle(
+                Image(deskIcon: "chart.bar.xaxis").font(.system(size: 18, weight: .medium)).foregroundStyle(
                     .indigo)
-                Text(app.t("活动分布", "Activity by hour")).font(.system(size: 16, weight: .semibold))
+                Text(app.t("活动分布", "Activity by hour")).deskFont(.system(size: 16, weight: .semibold))
                 Spacer()
                 if !signals.isEmpty {
                     Text(hoverHour.map { String(format: "%02d:00", $0) } ?? app.t("全天", "All day"))
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .deskFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
-                ToolGlyph("arrow.clockwise", app.t("重读缓存", "Reload cache"), action: reload)
+                DeskBarButton("arrow.clockwise", app.t("重读缓存", "Reload cache"), action: reload)
             }
             if signals.isEmpty {
                 Text(emptyLabel)
@@ -41,17 +41,17 @@ struct DailyRhythm: View {
                             if hour != 0 { Spacer(minLength: 0) }
                             Text(String(format: "%02d:00", hour))
                         }
-                    }.font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 153).padding(
+                    }.deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 153).padding(
                         .trailing, 52)
                 }
             }
             if !unavailable.isEmpty {
                 Text(app.t("暂不可用 · ", "Unavailable · ") + unavailable.joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .deskFont(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if !signals.isEmpty && signals.allSatisfy({ $0.count == 0 }) {
                 Text(app.t("所选来源在这一天没有匹配的记录。", "No matching records for these sources on this day."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
         }.padding(.horizontal, 20).padding(.vertical, 16).modifier(BriefingSurface())
     }
@@ -62,7 +62,7 @@ struct DailyRhythm: View {
         return HStack(spacing: 8) {
             HStack(spacing: 6) {
                 ConnectorLogo(id: row.id, size: 17)
-                Text(row.title(app.english)).font(.callout).lineLimit(1).minimumScaleFactor(0.85)
+                Text(row.title(app.english)).deskFont(.callout).lineLimit(1).minimumScaleFactor(0.85)
             }.frame(width: 145, alignment: .leading).help(DaySignal.basis(row.id, english: app.english))
             HStack(spacing: 4) {
                 ForEach(row.hours.indices, id: \.self) { h in
@@ -81,7 +81,7 @@ struct DailyRhythm: View {
                         .accessibilityLabel(row.title(app.english) + String(format: " · %02d:00 · %d", h, count))
                 }
             }
-            Text(String(hoverHour.map { row.hours[$0] } ?? row.count)).font(
+            Text(String(hoverHour.map { row.hours[$0] } ?? row.count)).deskFont(
                 .system(size: 13, weight: .medium, design: .rounded)
             )
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(width: 44, alignment: .trailing)

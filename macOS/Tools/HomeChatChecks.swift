@@ -35,6 +35,7 @@ import SQLite3
             sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
         else { throw CocoaError(.fileWriteUnknown) }
         sqlite3_close(db)
+        try checkQuotedHistory(directory: desk)
         let history = [Entry(user: false, text: "fictional-private-marker", scope: "full")]
         for level in HomeAccess.allCases {
             var client = HomeChat(
@@ -66,5 +67,32 @@ import SQLite3
             print("Verified four independent facts across six Codex calls")
         }
         print("Home scope, default, persistence, context boundary and arguments passed")
+    }
+
+    private static func checkQuotedHistory(directory: URL) throws {
+        let client = HomeChat(access: .full, sources: [], directory: directory)
+        let quote = TranscriptQuote.Reference.code(
+            String(repeating: "let abc = 1\n", count: 300), language: "swift", by: "MemoraX Work", english: true
+        ).prefix
+        let body = "下周五我要交付样机"
+        let boundary = String(repeating: "字", count: 2_499) + "🧑‍🚀"
+        let entries = [
+            Entry(user: true, text: quote + quote + body),
+            Entry(user: true, text: quote + boundary),
+            Entry(user: true, text: quote),
+            Entry(user: true, text: "> Ordinary Markdown"),
+            Entry(user: false, text: quote + body),
+        ]
+        let prompt = try client.prompt(question: "继续", history: entries, attachments: [], english: false)
+        let marker = "History (JSON): "
+        let line = prompt.split(separator: "\n").first { $0.hasPrefix(marker) }!
+        let history = try JSONDecoder().decode([[String: String]].self, from: Data(line.dropFirst(marker.count).utf8))
+        let texts = history.compactMap { $0["text"] }
+        precondition(texts.count == entries.count && texts.allSatisfy { $0.count <= 2_500 })
+        precondition(texts[0].hasPrefix(body) && texts[0].contains("> Replying to MemoraX Work:"))
+        precondition(texts[1] == boundary && texts[2].hasPrefix("> Replying to MemoraX Work:"))
+        precondition(texts[3] == entries[3].text && texts[4] == String(entries[4].text.prefix(2_500)))
+        precondition(entries[0].text == quote + quote + body)
+        print("PASS quoted history prioritizes user text, attributes excerpts and keeps assistant history verbatim")
     }
 }

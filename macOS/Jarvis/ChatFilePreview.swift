@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import Quartz
+import QuartzCore
 
 extension TranscriptFile {
     var ext: String { (path as NSString).pathExtension.lowercased() }
@@ -48,6 +49,7 @@ struct ChatFilePreview: View {
     let en: Bool
     var remote: ChatRemoteContext? = nil
     var materialName: String?
+    var openWith: (() -> Void)?
     var dismiss: () -> Void = {}
     @State private var remoteImage:Data?
     @State private var remoteMarkdown:ChatRemoteContext?
@@ -64,13 +66,24 @@ struct ChatFilePreview: View {
     var body: some View {
         VStack(spacing:10) {
             HStack {
-                Label(materialName ?? (file.path as NSString).lastPathComponent,systemImage:file.icon).lineLimit(1)
+                Label {
+                    Text(verbatim: materialName ?? (file.path as NSString).lastPathComponent)
+                        .lineLimit(1).truncationMode(.middle)
+                } icon: {
+                    if openWith != nil {
+                        let style = MaterialFileType(extension: file.ext).styles
+                        Image(deskIcon: style.icon).foregroundStyle(style.color)
+                    } else {
+                        Image(deskIcon: file.icon)
+                    }
+                }
                 Spacer()
+                if let openWith {
+                    Button(en ? "Open With…" : "打开方式…", action: openWith)
+                        .fixedSize().accessibilityIdentifier("composer.attachment.openWith")
+                }
                 if materialName == nil { FileActions(file:file,root:root,en:en,toolbar:true,remote:remote) }
-                Button(en ? "Done" : "完成") { dismiss() }.keyboardShortcut(.cancelAction)
-                    #if JARVIS_TODO_WINDOW_TEST
-                    .windowTarget("preview-close")
-                    #endif
+                DeskPanelClose(en ? "Close" : "关闭") { dismiss() }
             }
             Group {
                 if let officeURL { ChatOfficePreview(url:officeURL) }
@@ -79,7 +92,7 @@ struct ChatFilePreview: View {
                 else if let document { ChatPDF(document:document) }
                 else if let slice, slice.count > 1 {
                     VStack(spacing: 10) {
-                        ScrollView([.horizontal,.vertical]) {
+                        DeskScrollView([.horizontal,.vertical]) {
                             Text(verbatim:slice.text).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12)
                         }.id(slice.index)
                         HStack {
@@ -88,14 +101,14 @@ struct ChatFilePreview: View {
                             Button(en ? "Previous" : "上一页") { documentPage -= 1 }.disabled(documentPage == 0)
                             Text("\(slice.index + 1) / \(slice.count)").monospacedDigit()
                             Button(en ? "Next" : "下一页") { documentPage += 1 }.disabled(documentPage + 1 >= slice.count)
-                        }.disabled(documentPage != slice.index)
+                        }.deskActionGroup().disabled(documentPage != slice.index)
                     }
                 }
                 else if let html {
                     if ["mmd","mermaid"].contains(file.ext) { ChatDiagram(source:html,en:en,large:true) }
-                    else if ["md","markdown"].contains(file.ext) { ScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,materialName == nil ? (markdownFolder ?? root) : nil).environment(\.chatProjectRoots,remote == nil && materialName == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
+                    else if ["md","markdown"].contains(file.ext) { DeskScrollView {WorkReply(source:html,english:en).padding(12).environment(\.chatMediaRoot,materialName == nil ? (markdownFolder ?? root) : nil).environment(\.chatProjectRoots,remote == nil && materialName == nil ? [root] : []).environment(\.chatRemoteContext,remoteMarkdown)} }
                     else if file.plain {
-                        ScrollView([.horizontal,.vertical]) {
+                        DeskScrollView([.horizontal,.vertical]) {
                             Text(verbatim:html).font(.system(.body,design:.monospaced)).textSelection(.enabled).padding(12)
                                 #if JARVIS_TODO_WINDOW_TEST
                                 .windowTarget("preview-content-" + html)
@@ -105,16 +118,17 @@ struct ChatFilePreview: View {
                     else {WorkPreview(html:html)}
                 }
                 else if failed {
-                    ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",systemImage:"doc.questionmark")
+                    ContentUnavailableView(en ? "Preview unavailable" : "无法预览此文件",deskIcon:"doc.questionmark")
                         #if JARVIS_TODO_WINDOW_TEST
                         .windowTarget("preview-failed")
                         #endif
                 }
                 else { ProgressView() }
             }.frame(maxWidth:.infinity,maxHeight:.infinity).clipShape(.rect(cornerRadius:10))
-            if html != nil && !file.plain { Text(WorkPreview.note(en)).font(.caption).foregroundStyle(.secondary) }
+            if html != nil && !file.plain { Text(WorkPreview.note(en)).deskFont(.caption).foregroundStyle(.secondary) }
         }
-        .padding(16).frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
+        .padding(DeskSurfaceStyle.titledInsets(content: materialName == nil ? 16 : DeskSurfaceStyle.contentInset))
+        .frame(minWidth:480,idealWidth:1050,maxWidth:.infinity,minHeight:360,idealHeight:780,maxHeight:.infinity)
         .task(id: documentPage) {
             if usesText {
                 let index = documentPage
@@ -229,13 +243,51 @@ private struct ChatOfficePreview: NSViewRepresentable {
     static func dismantleNSView(_ view:QLPreviewView,coordinator:()) {view.close()}
 }
 
+/// An independent document preview can take keyboard focus without becoming
+/// the main Jarvis window used for navigation and notifications.
+@MainActor private final class ChatPreviewPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    func reveal() {
+        guard NSApp.activationPolicy() != .prohibited else { return }
+        if isMiniaturized {
+            deminiaturize(nil)
+            makeKeyAndOrderFront(nil)
+            return
+        }
+        guard !isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            makeKeyAndOrderFront(nil)
+            return
+        }
+
+        // Animate the title bar and the document together. The final frame is
+        // already known, so SwiftUI never needs to negotiate the window size.
+        let target = frame
+        let minimum = frameRect(forContentRect: NSRect(origin: .zero, size: contentMinSize)).size
+        let scale = min(1, max(0.94, minimum.width / target.width, minimum.height / target.height))
+        let start = target.insetBy(
+            dx: floor(target.width * (1 - scale) / 2),
+            dy: floor(target.height * (1 - scale) / 2))
+        setFrame(start, display: false)
+        alphaValue = 0.16
+        makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.22
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().setFrame(target, display: true)
+            animator().alphaValue = 1
+        }
+    }
+}
+
 @MainActor final class ChatPreviewWindows: NSObject, NSWindowDelegate {
     static let shared=ChatPreviewWindows()
     private struct Key:Hashable {
         let address:String
         let instance:String?
     }
-    private var windows=[Key:NSWindow]()
+    private var windows = [Key: ChatPreviewPanel]()
     var canPresent: () -> Bool = { true }
     private var panels = [ObjectIdentifier: NSSavePanel]()
 
@@ -303,24 +355,35 @@ private struct ChatOfficePreview: NSViewRepresentable {
             }
             return nil
         }
-        if let existing=windows[key] {existing.makeKeyAndOrderFront(nil);return existing}
+        if let existing = windows[key] {
+            if present { existing.reveal() }
+            return existing
+        }
         let screen=NSApp.keyWindow?.screen ?? NSScreen.main
         let frame=screen?.visibleFrame ?? CGRect(x:0,y:0,width:1280,height:900)
         let size=NSSize(width:min(1120,frame.width*0.86),height:min(860,frame.height*0.82))
-        let window=NSWindow(contentRect:NSRect(origin:.zero,size:size),
-                            styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false,screen:screen)
+        let window = ChatPreviewPanel(contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false, screen: screen)
+        window.animationBehavior = .none
+        window.hidesOnDeactivate = false
+        window.isFloatingPanel = false
         window.title=url?.lastPathComponent ?? (file.path as NSString).lastPathComponent
         window.representedURL=url
         window.isReleasedWhenClosed=false
         window.delegate=self
-        let host=NSHostingView(rootView:ChatFilePreview(file:file,root:root,en:en,remote:remote,dismiss:{[weak window] in window?.close()}))
+        let preview = ChatFilePreview(file: file, root: root, en: en, remote: remote,
+                                      dismiss: { [weak window] in window?.close() })
+            .deskPanelCloseLayer()
+            .deskPanelHost()
+            .deskTypography()
+        let host = NSHostingView(rootView: preview)
         host.sizingOptions=[]
         window.contentView=host
         window.contentMinSize=NSSize(width:480,height:360)
         window.setContentSize(size)
         window.setFrameOrigin(NSPoint(x:frame.midX-window.frame.width/2,y:frame.midY-window.frame.height/2))
         windows[key]=window
-        if present,NSApp.activationPolicy() != .prohibited {window.makeKeyAndOrderFront(nil)}
+        if present { window.reveal() }
         return window
     }
     func windowWillClose(_ notification:Notification) {
@@ -342,15 +405,17 @@ struct FileActions:View {
     var body:some View {
         ViewThatFits(in:.horizontal) {
             if toolbar {actions.labelStyle(.titleAndIcon)}
-            actions.labelStyle(.iconOnly)
+            actions.labelStyle(.iconOnly).deskBarControl()
         }
-        .font(toolbar ? .body : .callout)
-        .alert(en ? "Could not access the file. Check its location and permissions." : "无法操作文件，请检查文件位置和读写权限。",isPresented:$error){}
+        .deskFont(toolbar ? .body : .callout)
+        .deskAlert(en ? "Could not access the file. Check its location and permissions." : "无法操作文件，请检查文件位置和读写权限。",isPresented:$error) {
+            DeskAlertButton(en ? "OK" : "好", isDefault: true) {}
+        }
     }
     private var actions:some View {
         HStack(spacing:10) {
             Button {save()} label: {
-                Label(saveTitle,systemImage:"arrow.down.to.line")
+                Label(saveTitle,deskIcon:"arrow.down.to.line")
             }.help(saveTitle)
             if let remote {
                 Button {
@@ -358,14 +423,14 @@ struct FileActions:View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(path,forType:.string)
                 } label:{
-                    Label(en ? "Copy remote path":"复制远端路径",systemImage:"doc.on.doc")
+                    Label(en ? "Copy remote path":"复制远端路径",deskIcon:"doc.on.doc")
                 }.help(en ? "Copy remote path":"复制远端路径")
             } else {
                 Button {
                     guard let url=file.resolve(in:root) else{error=true;return}
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 } label:{
-                    Label(en ? "Show in Finder":"在访达中显示",systemImage:"folder")
+                    Label(en ? "Show in Finder":"在访达中显示",deskIcon:"folder")
                 }.help(en ? "Show in Finder":"在访达中显示")
             }
         }

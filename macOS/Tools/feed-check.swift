@@ -16,7 +16,7 @@ import Foundation
         let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
-        let app = root.appendingPathComponent("Jarvis.app")
+        let app = root.appendingPathComponent("MemoraX Work.app")
         let resources = app.appendingPathComponent("Contents/Resources")
         let stable = root.appendingPathComponent("stable")
         let cache = root.appendingPathComponent("cache")
@@ -31,7 +31,7 @@ import Foundation
         }
         let info: [String: String] = [
             "CFBundleVersion": "20", "CFBundleShortVersionString": "0.2.0",
-            "CFBundleExecutable": "Jarvis", "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "MemoraX Work", "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundlePackageType": "APPL",
         ]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(
             to: app.appendingPathComponent("Contents/Info.plist"))
@@ -44,17 +44,17 @@ import Foundation
         }
         try fm.copyItem(
             at: URL(fileURLWithPath: CommandLine.arguments[0]),
-            to: app.appendingPathComponent("Contents/MacOS/Jarvis"))
+            to: app.appendingPathComponent("Contents/MacOS/MemoraX Work"))
         try ReleasePublisher.command("/usr/bin/codesign", ["--force", "--sign", "-", app.path])
         _ = try ReleasePublisher.inspect(app, resources: resources, key: publicKey)
         try ReleasePublisher.command(
             "/usr/bin/ditto", ["-c", "-k", "--keepParent", "--norsrc", "--noextattr", "--noacl", app.path, zip.path])
         let expanded = root.appendingPathComponent("expanded")
         try ReleasePublisher.command("/usr/bin/ditto", ["-x", "-k", zip.path, expanded.path])
-        try expect(try fm.contentsOfDirectory(atPath: expanded.path) == ["Jarvis.app"], "zip root")
+        try expect(try fm.contentsOfDirectory(atPath: expanded.path) == ["MemoraX Work.app"], "zip root")
         _ = try ReleasePublisher.inspect(
-            expanded.appendingPathComponent("Jarvis.app"), resources: resources, key: publicKey)
-        let extracted = expanded.appendingPathComponent("Jarvis.app")
+            expanded.appendingPathComponent("MemoraX Work.app"), resources: resources, key: publicKey)
+        let extracted = expanded.appendingPathComponent("MemoraX Work.app")
         let helpers = extracted.appendingPathComponent("Contents/Resources/JarvisRemote")
         for name in ["unlisted.py", "deploy.py"] {
             let file = helpers.appendingPathComponent(name)

@@ -4,8 +4,8 @@
 
 ## 首次设置
 
-1. 在 Jarvis 中选择本机 Codex 或已有的 SSH 主机别名。需要当前系统用户可读的 Codex 历史文件或 Orca 会话库。本机使用默认家目录。无需提供 OpenAI 密钥、登录令牌、密钥文件、聊天压缩包或 Orca 配对码。
-2. 远程需要能通过系统 SSH 非交互登录，已核对主机身份，远端有 Python 3.11+ 和 SQLite。先在系统 SSH 配置中完成授权与跳转设置。每个账户与实例使用独立别名。服务器更换时先核实主机和账号，避免沿用旧绑定。Jarvis 不修改 SSH 配置。
+1. 在 MemoraX Work 中选择本机 Codex 或已有的 SSH 主机别名。需要当前系统用户可读的 Codex 历史文件或 Orca 会话库。本机使用默认家目录。无需提供 OpenAI 密钥、登录令牌、密钥文件、聊天压缩包或 Orca 配对码。
+2. 远程需要能通过系统 SSH 非交互登录，已核对主机身份，远端有 Python 3.11+ 和 SQLite。先在系统 SSH 配置中完成授权与跳转设置。每个账户与实例使用独立别名。服务器更换时先核实主机和账号，避免沿用旧绑定。MemoraX Work 不修改 SSH 配置。
 3. 探测时展示数量、工作目录范围和有无历史索引。确认后同步。当前每个来源按该系统用户的默认 Codex 注册表整体索引，包含归档和子线程，项目筛选只影响显示。共享服务器应使用用户自己的专用系统账号。
 4. 仅本机可单独开启后台刷新。远端每次同步或读正文均由用户按需触发。在软件中应把“查看本机缓存的远端清单”和“连接远端读取原文”设为两个动作。页面中的消息和路径可能含敏感信息，不要将原文或输出提交到日志。
 
@@ -26,7 +26,7 @@
 .venv/bin/jarvis-connect codex probe
 .venv/bin/jarvis-connect codex sync
 .venv/bin/jarvis-connect codex status
-.venv/bin/jarvis-connect codex list --project Jarvis --limit 5
+.venv/bin/jarvis-connect codex list --project "MemoraX Work" --limit 5
 .venv/bin/jarvis-connect codex files --limit 5
 ```
 
@@ -49,4 +49,4 @@
 - auto 优先读匹配的 Orca 当前会话，`--via codex` 强制读取原生历史。一个线程关联多个 Orca ID 时，请指定其中一个。
 - `--after` 使用上一页的 next，null 表示这次没有更多消息。每页最多 50 条，每条最多 4,000 字符，默认 10 条、每条 1,000 字符。长消息返回 next_char。续读该条时指定 `--limit 1 --after <position减一> --skip-chars <next_char>`，保持同一 ID 和来源。时间单位为 Unix 毫秒，时间缺失保持为空。
 - `deploy` 启用或更新本机 20 分钟任务，`check-background` 触发一次实际刷新，`pause` 停止调度，`resume` 恢复。手动命令仍可按需执行。后台命令不接收主机参数。
-- `forget --host SSH_ALIAS --confirm` 只清除该别名的 Jarvis 引用。本机 forget 会先暂停本机调度。不会删原始文件或退出账号。断开前核对主机，避免误清本机引用。
+- `forget --host SSH_ALIAS --confirm` 只清除该别名的 MemoraX Work 引用。本机 forget 会先暂停本机调度。不会删原始文件或退出账号。断开前核对主机，避免误清本机引用。

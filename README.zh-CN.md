@@ -1,16 +1,16 @@
 <p align="center"><a href="README.md">English</a>　 · 　<strong>简体中文</strong></p>
 
-![Jarvis for Mac](docs/assets/zh-cover.png)
+![MemoraX Work for Mac](docs/assets/zh-cover.png)
 
 <!-- DEMO_VIDEO_START -->
-<p align="center"><strong>Jarvis 产品演示</strong>　·　1 分 44 秒　·　1080p60　·　英文配音，中文字幕</p>
+<p align="center"><strong>MemoraX Work 产品演示</strong>　·　1 分 44 秒　·　1080p60　·　英文配音，中文字幕</p>
 
 https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；Jarvis 是一款本地优先的个人 AI 助手，在你忙起来之前，已经替你连好上下文、沉淀深度个人知识、生成每日简报、排好今日待办，并可在首页对话内直接派发后台智能体完成深入研究与核验。
+  <strong>未开口，已着手。</strong> 大多数 AI 都在等你先提问；MemoraX Work 是一款本地优先的个人 AI 助手，在你忙起来之前，已经替你连好上下文、沉淀深度个人知识、生成每日简报、排好今日待办，并可在首页对话内直接派发后台智能体完成深入研究与核验。
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 
 | 能力 | 为什么不一样 |
 | :--- | :--- |
-| **先于提问的主动式助手** | 不用手动建提醒。Jarvis 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
+| **先于提问的主动式助手** | 不用手动建提醒。MemoraX Work 从往来邮件与聊天里自动识别截止时间，关键事项临期主动弹窗。 |
 | **全渠道连接器** | 飞书、Gmail、Notion、GitHub、日历、WhatsApp、信息、会议、浏览器与 Codex / Claude 会话一站打通。 |
 | **AI 原生音视频理解** | 基于 **Astra 6.3** 直接听原声里的语气、停顿与灵光一闪，不止于死板文字转写，自动归档到对应项目。 |
 | **后台 Dreaming 与深度个人知识库** | 每 2 小时在后台整理人物、项目与口头承诺，沉淀为随时可浏览、可编辑的长期记忆与人物星图。 |
@@ -83,9 +83,9 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## 未开口，已理清
 
-你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，Jarvis 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
+你不需要先复制粘贴半天背景。问一句「移动端改版明天评审，谁还有东西没交」，MemoraX Work 跨飞书、Gmail、Notion、GitHub 与日历直接汇总阻塞项与截止时间，同时主动提醒你今天五点截止的供应商合同。
 
-[![Jarvis 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
+[![MemoraX Work 跨来源汇总阻塞项并主动弹出临期合同提醒](docs/assets/zh-chat.png)](docs/assets/zh-chat.png)
 
 | 场景 | 可以这样问 |
 | :--- | :--- |
@@ -98,7 +98,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 散落在各处的日常，连进来就够了。所有连接器按来源精细控制同步范围，支持多账号独立配置。
 
-[![Jarvis 深色模式「可使用」连接器页面，直观展示 20 多个内置连接器](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
+[![MemoraX Work 深色模式「可使用」连接器页面，直观展示 20 多个内置连接器](docs/assets/zh-connectors.png)](docs/assets/zh-connectors.png)
 
 | 类别 | 支持来源举例 |
 | :--- | :--- |
@@ -113,7 +113,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## AI 原生音视频理解
 
-很多好主意，从来不写在文档里。Jarvis 接入 **Astra 6.3** 原生音视频理解，直接听原声——连午休闲聊里那半拍犹豫和灵光一闪都不会漏掉，并顺着历史记忆自动归档进对应项目。
+很多好主意，从来不写在文档里。MemoraX Work 接入 **Astra 6.3** 原生音视频理解，直接听原声——连午休闲聊里那半拍犹豫和灵光一闪都不会漏掉，并顺着历史记忆自动归档进对应项目。
 
 [![Astra 6.3 直接理解午休原声并自动归档至门店备货项目](docs/assets/zh-audio.png)](docs/assets/zh-audio.png)
 
@@ -123,9 +123,9 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## Dreaming
 
-你忙着推进工作，Jarvis 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
+你忙着推进工作，MemoraX Work 在后台悄悄「做梦」——把零散消息、邮件、录音与代码提交消化成有脉络的长期记忆。
 
-![Jarvis 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与首页后台智能体](docs/assets/zh-architecture.png)
+![MemoraX Work 工作流：多源连接器 → 本机统一索引 → 后台 Dreaming → 记忆、待办与首页后台智能体](docs/assets/zh-architecture.png)
 
 | 阶段 | 发生了什么 |
 | :--- | :--- |
@@ -136,7 +136,7 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ### 它记住的不是文件夹，是人与事
 
-按 **人物、项目、任务、知识、生活** 浏览所有记忆。记不清项目名字时，从人物星图点开对方顺藤摸瓜；打开任意项目卡片，谁负责、卡在哪、关联哪些任务一眼看清。
+按 **人物、项目、任务、知识** 浏览所有记忆。记不清项目名字时，从人物星图点开对方顺藤摸瓜；打开任意项目卡片，谁负责、卡在哪、关联哪些任务一眼看清。
 
 <table>
 <tr>
@@ -148,12 +148,12 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ## 待办与后台智能体
 
-好用的个人 AI 助手不止停留在静态清单。Jarvis 会先按轻重缓急排好今日待办，在跨来源资料出现交付证据时自动提议完工；遇到需要并行查证、比对材料或分步分析的复杂问题时，直接在首页对话内启动后台智能体并自动汇总结果。
+好用的个人 AI 助手不止停留在静态清单。MemoraX Work 会先按轻重缓急排好今日待办，在跨来源资料出现交付证据时自动提议完工；遇到需要并行查证、比对材料或分步分析的复杂问题时，直接在首页对话内启动后台智能体并自动汇总结果。
 
 [![深色模式待办列表，按轻重缓急排列](docs/assets/zh-tasks.png)](docs/assets/zh-tasks.png)
 
 - **AI 规划待办与定时简报**：自动排好今日轻重缓急、追踪基于真实证据的完工建议，并按设定周期生成个人简报。
-- **首页内联后台智能体**：在 Jarvis 首页对话中直接派发后台智能体并行检索或核验，实时展示进度卡片并支持随时中止。
+- **首页内联后台智能体**：在 MemoraX Work 首页对话中直接派发后台智能体并行检索或核验，实时展示进度卡片并支持随时中止。
 - **完成后自动回传汇总**：后台智能体执行完成后自动将结构化结果回传首页对话（及完全访问模式下的语音对话），为你整理成清晰结论。
 - **受控只读记忆范围**：后台智能体仅读取当轮获授权的只读记忆范围，私密与冷冻卡片始终留在你的 Mac 本地受保护。
 
@@ -177,7 +177,9 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 - **权限透明可控**，首页访问级别、本机文件与连接器授权彼此独立，随用随开、随时断开。
 - **模型与过滤程序** · 任务所需内容可能发送给所选模型。配对的过滤程序能读取所选来源的待处理原文。模型输入 Hook 只处理支持路径的文本，图片、文件直读和实时音频不在覆盖范围内。
 
-## 如何安装 Jarvis
+## 如何安装 MemoraX Work
+
+请按[从源码构建](#从源码构建)生成 **MemoraX Work.app**。下方上游 1.07 下载包仍沿用发布时的文件名和应用名。
 
 ### 1. 下载并放入「应用程序」
 
@@ -214,7 +216,7 @@ SHA-256 `3439ea166108c54be664f72b6ec19f110df9bce4454a43c18e52ae7b17a98963`
 ### 3. 连接 Codex CLI，开始首次体验
 
 1. 确保本机已安装并登录 **Codex CLI**（建议搭配 **Codex 订阅**）。
-2. 打开 Jarvis，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或 Notion）。
+2. 打开 MemoraX Work，前往 **连接器 → 可使用**，先接入你最常用的一个来源（例如 Codex、飞书、Gmail 或 Notion）。
 3. 启动首次 **Dreaming**。完成后，你就可以在「记忆」里浏览卡片，并随时用自然语言补充或修正。
 
 ### 体验内置测试库
@@ -239,7 +241,7 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-构建产物位于 `macOS/.build/Derived/Build/Products/Release/Jarvis.app`。本地开发需要联调 MemoraX 登录时，将最后一行改为 `./build.sh`，产物位于 `Debug/Jarvis.app`。首次构建生成连接器运行环境后，也可以在 Xcode 中直接运行 Debug。
+构建产物位于 `macOS/.build/Derived/Build/Products/Release/MemoraX Work.app`。本地开发需要联调 MemoraX 登录时，将最后一行改为 `./build.sh`，产物位于 `Debug/MemoraX Work.app`。首次构建生成连接器运行环境后，也可以在 Xcode 中直接运行 Debug。
 
 <details>
 <summary><strong>运行检查，按模块阅读源码</strong></summary>
@@ -279,6 +281,6 @@ CONFIGURATION=Release ./build.sh
 
 ## 开源许可
 
-Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+MemoraX Work 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 <p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.08">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>

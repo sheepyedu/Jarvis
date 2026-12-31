@@ -1,4 +1,4 @@
-# Jarvis Mobile end-to-end lab
+# MemoraX Work end-to-end lab
 
 Run from any directory on the development Mac with full Xcode, Python 3 and Node.js 20 or newer.
 

@@ -14,10 +14,10 @@ Third-party connector. Verify the publisher and scope before granting access.
 
 3. Slack · Install the app, invite it to the channel and copy the link and OAuth token.
 
-4. Jarvis · Enter the channel link or ID and token. Sync and check the count. Thread replies are not fetched separately.
+4. MemoraX Work · Enter the channel link or ID and token. Sync and check the count. Thread replies are not fetched separately.
 
-5. Jarvis · If rate-limited, wait before retrying. Reinstall the app after changing scopes.
+5. MemoraX Work · If rate-limited, wait before retrying. Reinstall the app after changing scopes.
 
 ## Sync and privacy
 
-Refreshes every 20 minutes while Jarvis runs. When enabled, matching records may be sent to your selected model for search or review. Pause or disconnect in details.
+Refreshes every 20 minutes while MemoraX Work runs. When enabled, matching records may be sent to your selected model for search or review. Pause or disconnect in details.

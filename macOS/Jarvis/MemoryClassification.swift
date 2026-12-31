@@ -34,21 +34,7 @@ enum TopicRank: Int, CaseIterable {
     }
 }
 
-// The assistant still uses the stored domain as context for older tasks.
-enum TopicArea: String {
-    case work, life, unassigned
-
-    func label(_ en: Bool) -> String {
-        switch self {
-        case .work: en ? "Work" : "工作"
-        case .life: en ? "Life" : "生活"
-        case .unassigned: en ? "Unsorted" : "待分类"
-        }
-    }
-}
-
 extension MemoryRecord {
-    var topicArea: TopicArea { taskDomain.flatMap(TopicArea.init(rawValue:)) ?? .unassigned }
     var topicRank: TopicRank { importance.flatMap(TopicRank.init(rawValue:)) ?? .unassigned }
     var topicFilterState: Int { isDormantProject ? 4 : state }
 
@@ -139,17 +125,15 @@ struct TopicClassificationEditor: View {
     @Binding var row: MemoryRecord
 
     var body: some View {
-        Grid(alignment: .leading, verticalSpacing: 10) {
-            GridRow {
-                Text(app.t("重要程度", "Importance"))
-                Picker(app.t("重要程度", "Importance"), selection: $row.importance) {
-                    ForEach(TopicRank.allCases, id: \.self) { rank in
-                        Text(rank.label(app.english)).tag(rank.stored)
-                    }
-                }.labelsHidden().pickerStyle(.segmented)
-            }
+        HStack {
+            Text(app.t("重要程度", "Importance"))
+            Picker(app.t("重要程度", "Importance"), selection: $row.importance) {
+                ForEach(TopicRank.allCases, id: \.self) { rank in
+                    Text(rank.label(app.english)).tag(rank.stored)
+                }
+            }.labelsHidden().pickerStyle(.segmented)
         }
-        .font(.callout)
+        .deskFont(.callout)
     }
 }
 
@@ -179,21 +163,21 @@ struct TopicRefinementBar: View {
                 projectMenu
             }.fixedSize()
             HStack(spacing: 9) {
-                Menu { rankOptions } label: {
-                    Label(selection.rank?.label(app.english) ?? importance, systemImage: "flag")
+                DeskMenu(indicator: true) { rankOptions } label: {
+                    Label(selection.rank?.label(app.english) ?? importance, deskIcon: "flag")
                 }
                 projectMenu
                 if selection.active { clear }
             }.fixedSize()
-            Menu {
-                Menu(importance) { rankOptions }
-                Menu(project) { projectOptions }
+            DeskMenu(indicator: true) {
+                DeskMenu(importance) { rankOptions }
+                DeskMenu(project) { projectOptions }
                 if selection.active {
-                    Divider()
-                    Button(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
+                    DeskMenuSeparator()
+                    DeskMenuAction(app.t("清除筛选", "Clear filters")) { selection = TopicRefinement() }
                 }
             } label: {
-                Label(app.t("筛选", "Filters") + "  \(count)", systemImage: "line.3.horizontal.decrease.circle")
+                Label(app.t("筛选", "Filters") + "  \(count)", deskIcon: "line.3.horizontal.decrease.circle")
             }.fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
@@ -202,12 +186,12 @@ struct TopicRefinementBar: View {
         }
     }
     private var clear: some View {
-        Button { selection = TopicRefinement() } label: { Image(systemName: "xmark.circle") }
-            .buttonStyle(.plain).help(app.t("清除筛选", "Clear filters"))
+        Button { selection = TopicRefinement() } label: { Image(deskIcon: "xmark.circle") }
+            .deskBarControl(side: 24).help(app.t("清除筛选", "Clear filters"))
     }
     private var ranks: some View {
         HStack(spacing: 1) {
-            Text(importance).font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
+            Text(importance).deskFont(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.trailing, 5)
             option(all, nil, selected: selection.rank == nil, tint: type.memoryTint) { selection.rank = nil }
             ForEach(TopicRank.allCases, id: \.self) { rank in
                 option(rank.label(app.english), rank.icon, selected: selection.rank == rank, tint: rank.color) {
@@ -217,26 +201,28 @@ struct TopicRefinementBar: View {
         }.accessibilityElement(children: .contain).accessibilityLabel(importance)
     }
     private var projectMenu: some View {
-        Menu { projectOptions } label: {
-            Label(projectName, systemImage: "folder").lineLimit(1).truncationMode(.tail)
+        DeskMenu(indicator: true) { projectOptions } label: {
+            MemoryCategory.projects.artworkLabel(projectName).lineLimit(1).truncationMode(.tail)
         }.frame(maxWidth: 195).accessibilityIdentifier(type.rawValue + ".byProject").help(projectName)
     }
-    private var rankOptions: some View {
-        Picker(importance, selection: $selection.rank) {
-            Text(all).tag(nil as TopicRank?)
-            ForEach(TopicRank.allCases, id: \.self) { value in
-                Label(value.label(app.english), systemImage: value.icon).tag(Optional(value))
+    @ViewBuilder private var rankOptions: some View {
+        DeskMenuChoice(all, selected: selection.rank == nil) { selection.rank = nil }
+        ForEach(TopicRank.allCases, id: \.self) { value in
+            DeskMenuChoice(value.label(app.english), icon: value.icon, selected: selection.rank == value) {
+                selection.rank = value
             }
-        }.pickerStyle(.inline)
+        }
     }
-    private var projectOptions: some View {
-        Picker(project, selection: $selection.project) {
-            Text(type == .tasks ? app.t("全部项目与独立任务", "All projects and standalone tasks") : all).tag(TaskMembership.unchanged)
-            Text(independent).tag(TaskMembership.independent)
-            ForEach(projects) { parent in
-                Text(verbatim: parent.title).tag(TaskMembership.project(parent.id))
+    @ViewBuilder private var projectOptions: some View {
+        DeskMenuChoice(type == .tasks ? app.t("全部项目与独立任务", "All projects and standalone tasks") : all,
+                       selected: selection.project == .unchanged) { selection.project = .unchanged }
+        DeskMenuChoice(independent,
+                       selected: selection.project == .independent) { selection.project = .independent }
+        ForEach(projects) { parent in
+            DeskMenuChoice(parent.title, selected: selection.project == .project(parent.id)) {
+                selection.project = .project(parent.id)
             }
-        }.pickerStyle(.inline)
+        }
     }
 
     private func option(
@@ -245,12 +231,12 @@ struct TopicRefinementBar: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let icon { Image(systemName: icon).font(.caption.weight(.semibold)).foregroundStyle(tint) }
-                Text(title).lineLimit(1).font(.callout.weight(selected ? .semibold : .regular))
+                if let icon { Image(deskIcon: icon).font(.caption.weight(.semibold)).foregroundStyle(tint) }
+                Text(title).lineLimit(1).deskFont(.callout.weight(selected ? .semibold : .regular))
             }
             .padding(.horizontal, 10).frame(height: 27)
             .foregroundStyle(selected ? Color.primary : Color.secondary)
             .background(tint.opacity(selected ? 0.11 : 0), in: .rect(cornerRadius: 7)).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        }.buttonStyle(DeskActionStyle()).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

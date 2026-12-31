@@ -211,7 +211,7 @@ import UniformTypeIdentifiers
         let view = NSHostingView(rootView: DemoMemoryPage().environmentObject(app)
             .environmentObject(memory).defaultAppStorage(sample.preferences))
         view.frame = NSRect(x: 0, y: 0, width: 1050, height: 670)
-        for category: MemoryCategory? in [nil, .projects, .tasks, .people, .knowledge, .life] {
+        for category: MemoryCategory? in [nil, .projects, .tasks, .people, .knowledge] {
             app.filterLibrary(category)
             view.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(20))

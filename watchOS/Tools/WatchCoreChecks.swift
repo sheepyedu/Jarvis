@@ -277,6 +277,16 @@ private func testTodoSyncRoundTrip() throws {
             WatchTodoItem(id: id3, title: "下周技术分享", dueAt: now.addingTimeInterval(86400 * 3), priority: false, createdAt: now),
         ]
     )
+    // A snapshot written before task categories were retired must still load.
+    let oldItem = Data("""
+        {"id":"\(id1.uuidString)","title":"提交周报","priority":true,"createdAt":"2026-01-01T10:00:00Z",
+         "sourceLabel":"飞书","domain":"work","hasCompletionProposal":false}
+        """.utf8)
+    let restored = try WatchSyncJSON.decoder().decode(WatchTodoItem.self, from: oldItem)
+    assertCheck(restored.id == id1 && restored.priority && restored.sourceLabel == "飞书", "Legacy task metadata retained")
+    let encoded = try WatchSyncJSON.encoder().encode(restored)
+    let fields = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+    assertCheck(fields?["domain"] == nil, "Retired task domain must not be written")
     try WatchSyncJSON.encoder().encode(snapshot1).write(to: WatchSyncContract.todoSnapshotURL(in: docs), options: .atomic)
 
     let watchSync = WatchTodoSyncEngine(documentsURL: docs, localCacheDirectory: cache, deviceId: "watch-test-1")

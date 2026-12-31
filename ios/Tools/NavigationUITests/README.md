@@ -8,7 +8,7 @@ Each test launches the application with local demo data. Chinese and English run
 
 - **Memory** starts on Home, taps the native Memory tab, opens Projects and checks the category header and back button. It taps the selected native tab again and checks that both the Projects and People cards return, the category back button disappears and the map entry is absent. As a separate assertion, switching to Home and back must preserve the selected category.
 - **People** checks that the map is absent from the overview, opens People, taps the map, checks all five friend nodes, selects a node, switches to the searchable list and back, verifies the two family members, dismisses the sheet and returns to all memories. A separate English test opens the frequency explanation.
-- **Home** starts with an existing demo conversation, verifies the transcript, taps the button identified by `home.newChat` and checks the localized landing title, local demo note, absence of the old message, and active Jarvis tab.
+- **Home** starts with an existing demo conversation, verifies the transcript, taps the button identified by `home.newChat` and checks the localized landing title, local demo note, absence of the old message, and active MemoraX Work tab.
 
 - **Repeated dark navigation** runs four consecutive rounds from Home to Memory, Settings and Home. Every tap must leave the app in the foreground, select the expected native tab and expose the correct page-specific control. The last dark Home screen is attached.
 

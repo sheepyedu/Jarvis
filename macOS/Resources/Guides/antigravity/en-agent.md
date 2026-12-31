@@ -11,11 +11,11 @@
 
 2. In the Antigravity workspace, find a finished conversation and note its title and last reply time. If you are new, complete a short exchange first.
 
-3. In Jarvis, open Connectors → Antigravity. Check the interval next to Scheduled sync. Jarvis checks local conversations every 20 minutes by default.
+3. In MemoraX Work, open Connectors → Antigravity. Check the interval next to Scheduled sync. MemoraX Work checks local conversations every 20 minutes by default.
 
-4. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
+4. In MemoraX Work, click Sync now. Check what MemoraX Work will read and the period covered, then click Sync and wait for the time on the card to update.
 
-5. In Jarvis, return to Home and ask about the discussion using the workspace name and date.
+5. In MemoraX Work, return to Home and ask about the discussion using the workspace name and date.
 
 ## CLI notes
 
@@ -31,19 +31,19 @@ Select this source for scheduled sync. Legacy local_agents jobs include all thre
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli antigravity probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli antigravity sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli antigravity status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli antigravity status
 ```
 
 Check the source and refresh time under providers. Look for a known session with `antigravity list`. Add --all to inspect metadata-only entries.

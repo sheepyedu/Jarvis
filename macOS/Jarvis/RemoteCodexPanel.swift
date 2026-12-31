@@ -42,22 +42,22 @@ struct RemoteCodexConnectorCard: View {
                 }
                 .padding(.top, 6)
             } label: {
-                Label(t("远端 Codex 目录示例与说明", "Remote Codex directory examples"), systemImage: "folder.badge.questionmark")
-                    .font(.callout.weight(.medium))
+                Label(t("远端 Codex 目录示例与说明", "Remote Codex directory examples"), deskIcon: "folder.badge.questionmark")
+                    .deskFont(.callout.weight(.medium))
             }
 
             Divider()
 
             HStack {
-                Text(t("已配置服务器", "Configured servers")).font(.callout.weight(.medium))
+                Text(t("已配置服务器", "Configured servers")).deskFont(.callout.weight(.medium))
                 Spacer()
                 Button {
                     store.openSettings = true
                     app.showSettings = true
                 } label: {
-                    Label(t("管理远程服务器", "Manage servers"), systemImage: "gearshape")
+                    Label(t("管理远程服务器", "Manage servers"), deskIcon: "gearshape")
                 }
-                .buttonStyle(.link).font(.caption)
+                .buttonStyle(.link).deskFont(.caption)
             }
 
             if store.profiles.isEmpty {
@@ -67,13 +67,13 @@ struct RemoteCodexConnectorCard: View {
                         "No remote servers configured yet. Add an SSH host in Settings → Remote Servers first."
                     )
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
             } else {
                 ForEach(store.profiles) { profile in
                     let status = servers[profile.id]
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(profile.label).font(.callout.weight(.medium)).lineLimit(1)
+                            Text(profile.label).deskFont(.callout.weight(.medium)).lineLimit(1)
                             Text(profile.endpoint + "  ·  " + (profile.resolvedCodexHome ?? profile.codexDataDir))
                                 .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             serverStatus(status, profile: profile)
@@ -87,10 +87,10 @@ struct RemoteCodexConnectorCard: View {
                             }.controlSize(.small).disabled(!profile.sshEnabled || hub.busyID != nil)
                             Button(t("同步", "Sync")) {
                                 runServerAction(profile, probe: false)
-                            }.controlSize(.small).buttonStyle(.borderedProminent)
+                            }.controlSize(.small).buttonStyle(.deskPrimary)
                                 .disabled(!profile.sshEnabled || hub.busyID != nil)
                         }
-                    }
+                    }.deskActionGroup()
                     .padding(.vertical, 4)
                 }
             }
@@ -101,18 +101,18 @@ struct RemoteCodexConnectorCard: View {
                     "Syncs plain-text transcripts incrementally. Attachments stay as remote references (jarvis-remote://) without copying large files. Filtered before storage when the privacy filter is active."
                 )
             )
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
         }
         .padding(14)
-        .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 16))
+        .deskCard(16, lightFill: .quaternary.opacity(0.42), lightBorder: Color.clear)
         .onAppear { hub.refresh() }
     }
 
     private func serverStatus(_ status: ConnectorInfo.RemoteCodexStatus?, profile: RemoteServerProfile) -> some View {
         HStack(spacing: 8) {
             if status?.failed == true {
-                Label(t("同步失败", "Sync failed"), systemImage: "exclamationmark.triangle")
+                Label(t("同步失败", "Sync failed"), deskIcon: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
             if let date = status?.lastSync {
@@ -123,12 +123,12 @@ struct RemoteCodexConnectorCard: View {
                      ? t("未启用同步", "Sync off") : t("尚未同步", "Not synced yet"))
             }
         }
-        .font(.caption).foregroundStyle(.secondary)
+        .deskFont(.caption).foregroundStyle(.secondary)
     }
 
     private func exampleRow(_ label: String, _ path: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 145, alignment: .leading)
+            Text(label).deskFont(.caption).foregroundStyle(.secondary).frame(width: 145, alignment: .leading)
             Text(verbatim: path).font(.caption.monospaced()).textSelection(.enabled)
             Spacer(minLength: 0)
         }

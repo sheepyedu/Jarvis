@@ -27,8 +27,7 @@ enum JarvisLanguage {
         if let value = values[key] { return value }
         for (action, verb) in [("新增","Added"), ("修改","Updated"), ("移除","Removed")] where key.hasPrefix(action) {
             let noun = String(key.dropFirst(action.count))
-            let types = ["人物":"person", "项目":"project", "任务":"task", "知识":"knowledge entry",
-                         "生活":"life entry", "待办":"to-do"]
+            let types = ["人物":"person", "项目":"project", "任务":"task", "知识":"knowledge entry", "待办":"to-do"]
             if let type = types[noun] { return verb + " " + type }
         }
         return key
@@ -37,19 +36,27 @@ enum JarvisLanguage {
 
 extension DreamEvidence {
     func displayTitle(_ english: Bool) -> String {
-        guard english else { return title }
         if source == "jarvis" {
-            for (prefix, label) in [("用户操作 · ", "You · "), ("Jarvis 已执行 · ", "Jarvis · ")] where title.hasPrefix(prefix) {
-                return label + JarvisLanguage.event(String(title.dropFirst(prefix.count)))
+            let actions = [("用户操作 · ", "You · "), ("MemoraX Work 已执行 · ", "MemoraX Work · "),
+                           ("Jarvis 已执行 · ", "MemoraX Work · ")]
+            for (prefix, label) in actions where title.hasPrefix(prefix) {
+                let action = String(title.dropFirst(prefix.count))
+                let legacy = ["新增生活":"新增知识", "修改生活":"修改知识", "移除生活":"移除知识"]
+                let current = legacy[action] ?? action
+                let localized = prefix == "Jarvis 已执行 · " ? "MemoraX Work 已执行 · " : prefix
+                return english ? label + JarvisLanguage.event(current) : localized + current
             }
             switch title {
-            case "首页提问": return "Home · Your question"
-            case "记忆对话提问": return "Memory · Your question"
-            case "首页 · Jarvis 回复（仅作背景）": return "Home · Jarvis reply (context only)"
-            case "记忆对话 · Jarvis 回复（仅作背景）": return "Memory · Jarvis reply (context only)"
+            case "首页提问": return english ? "Home · Your question" : title
+            case "记忆对话提问": return english ? "Memory · Your question" : title
+            case "首页 · Jarvis 回复（仅作背景）", "首页 · MemoraX Work 回复（仅作背景）":
+                return english ? "Home · MemoraX Work reply (context only)" : "首页 · MemoraX Work 回复（仅作背景）"
+            case "记忆对话 · Jarvis 回复（仅作背景）", "记忆对话 · MemoraX Work 回复（仅作背景）":
+                return english ? "Memory · MemoraX Work reply (context only)" : "记忆对话 · MemoraX Work 回复（仅作背景）"
             default: break
             }
         }
+        guard english else { return title }
         if ["notes","todos"].contains(source) { return JarvisLanguage.event(title) }
         if ["codex","orca","antigravity","claude"].contains(source) {
             for (suffix, translation) in [(" · 本人输入（观察时间）"," · Your message (observed time)"),(" · 本人输入"," · Your message")] where title.hasSuffix(suffix) {
@@ -68,7 +75,8 @@ extension DreamEvidence {
 
     func displayDetail(_ english: Bool) -> String {
         guard english, source == "jarvis",
-            title.hasPrefix("用户操作 · ") || title.hasPrefix("Jarvis 已执行 · ") else { return text }
+            title.hasPrefix("用户操作 · ") || title.hasPrefix("MemoraX Work 已执行 · ") || title.hasPrefix("Jarvis 已执行 · ")
+        else { return text }
         var parts = text.components(separatedBy: " · ")
         if parts.first == "内容已移除或受保护" { parts[0] = "Removed or protected content" }
         for i in parts.indices.dropFirst().reversed() {

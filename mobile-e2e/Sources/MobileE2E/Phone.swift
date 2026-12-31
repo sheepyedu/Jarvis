@@ -109,7 +109,7 @@ import JarvisMobileCore
         return result
     }
     func notify(_ text: String,route: String = "work/test",kind: String = "work_done") async throws {
-        let payload = DeskTwin.MobileNotificationPayload(kind:kind,title:"Jarvis",body:text,route:route)
+        let payload = DeskTwin.MobileNotificationPayload(kind:kind,title:"MemoraX Work",body:text,route:route)
         let result = try await mac.push.post(payload,deviceID:id)
         try require(result.mobileString("delivered") == "queued")
     }

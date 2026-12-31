@@ -45,7 +45,7 @@ def evaluate(raw,out,partial=False):
         root=(observed['onboarding']=='-' and observed['panel']=='-' and
               not plan['route'].startswith(('editor-', 'alert-')))
         if root:
-            titles=['Jarvis']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
+            titles=['MemoraX Work']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
             expectedTab = ('memory' if plan['route'] in ('memory-overview','tour-memory','memory-search','memory-projects') else
                            'settings' if plan['route'] in ('settings','tour-settings') else 'jarvis')
             expectedTitle=dict(zip(('jarvis','memory','settings'),titles))[expectedTab]

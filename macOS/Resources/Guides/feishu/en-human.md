@@ -10,17 +10,17 @@ In Memory → Materials → Import from Feishu, select a document or notes from 
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
+4. In MemoraX Work, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
 
-5. In Jarvis, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
+5. In MemoraX Work, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 
 ![Enter the app ID and authorize](../../GuideImages/feishu/authorize.png)
 
-6. In Jarvis, click Load choices, verify your account and organization, search for groups or people and select conversations.
+6. In MemoraX Work, click Load choices, verify your account and organization, search for groups or people and select conversations.
 
 ![Select Feishu chats](../../GuideImages/feishu/chats.png)
 
-7. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+7. In MemoraX Work, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. MemoraX Work may clear local copies of excluded items.
 
 ## Permissions
 
@@ -36,8 +36,8 @@ In Feishu CLI, select a profile and verify the account. Complete any setup and a
 
 ## Verification
 
-In Jarvis, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
+In MemoraX Work, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
 
 If access is missing, enable and publish the required permissions in Feishu, then authorize again. Only Browser OAuth needs the redirect URL and offline_access setup. Review the preview and confirm the import after authorization.
 
-In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
+In MemoraX Work, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

@@ -231,7 +231,7 @@ private struct MovingTourTargets: View {
                 sheet.contentView=nil
             }
             app.firstPanel = .permissions
-            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app")),
+            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/MemoraX Work.app")),
                                    CGSize(width:562,height:645),"permissions")
             app.firstPanel = nil
             try await captureExtra(JarvisActivityHistory(),CGSize(width:650,height:515),"activity")

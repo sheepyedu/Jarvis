@@ -188,7 +188,7 @@ struct PeopleImport: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
     @ObservedObject private var hub = ConnectorHub.shared
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var rows: [MemoryRecord] = []
     @State private var query = ""
     @State private var selected = Set<UUID>()
@@ -205,7 +205,7 @@ struct PeopleImport: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(app.t("从飞书导入人物", "Import from Feishu")).font(.title2.bold())
+            Text(app.t("从飞书导入人物", "Import from Feishu")).deskFont(.title2.bold())
             Text(
                 app.t(
                     "仅导入私聊名称、总条数与最后时间，默认私密。飞书启用时，人脉图会从本机缓存统计已选私聊近 30 天的消息数，不读正文。",
@@ -215,11 +215,11 @@ struct PeopleImport: View {
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Label(
                 app.t("导入分组", "Import group") + " · " + group.name(app.english),
-                systemImage: group == .family ? "house" : "person.2"
+                deskIcon: group == .family ? "house" : "person.2"
             )
-            .font(.callout.weight(.medium))
+            .deskFont(.callout.weight(.medium))
             if accounts.count > 1 {
-                Picker(app.t("飞书账号", "Feishu account"), selection: Binding(
+                DeskPicker(app.t("飞书账号", "Feishu account"), selection: Binding(
                     get: { sourceID ?? "" }, set: { selectedSource = $0 }
                 )) {
                     ForEach(accounts) { item in Text(item.title(app.english)).tag(item.id) }
@@ -227,18 +227,18 @@ struct PeopleImport: View {
             }
             if !enabled {
                 ContentUnavailableView(
-                    app.t("请先在连接器中启用飞书", "Enable Feishu in Connectors first"), systemImage: "cable.connector")
+                    app.t("请先在连接器中启用飞书", "Enable Feishu in Connectors first"), deskIcon: SectionID.connectors.icon)
             } else if failed {
                 ContentUnavailableView(
                     app.t("无法读取联系人", "Unable to read contacts"),
-                    systemImage: "person.crop.circle.badge.exclamationmark")
+                    deskIcon: "person.crop.circle.badge.exclamationmark")
             } else if !loaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if available.isEmpty {
-                ContentUnavailableView(app.t("没有可导入的私聊", "No direct chats available"), systemImage: "person.2")
+                ContentUnavailableView(app.t("没有可导入的私聊", "No direct chats available"), deskIcon: "person.2")
             } else {
                 MemorySearch(text: $query, hint: app.t("搜索姓名", "Search names"))
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(
                             available.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
@@ -259,18 +259,18 @@ struct PeopleImport: View {
                                     if imported {
                                         Text(app.t("已导入", "Imported"))
                                     } else {
-                                        Label(String(row.interactions ?? 0), systemImage: "bubble.left")
+                                        Label(String(row.interactions ?? 0), deskIcon: "bubble.left")
                                     }
                                     Text(row.formattedDate(app.english)).foregroundStyle(.secondary)
                                 }
                             }.disabled(imported)
                         }
                     }.padding(6)
-                }
+                }.deskSheetScroll()
             }
             HStack {
                 Spacer()
-                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(.glass).keyboardShortcut(.cancelAction)
+                Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
                 Button(app.t("导入 \(selected.count) 人", "Import \(selected.count)")) {
                     guard enabled else { return }
                     let contacts = available.filter { selected.contains($0.id) }.map { item in
@@ -280,8 +280,8 @@ struct PeopleImport: View {
                     }
                     if store.insertContacts(contacts) { dismiss() }
                 }.buttonStyle(QuietPill()).disabled(selected.isEmpty || !enabled)
-            }.controlSize(.large)
-        }.padding(24).frame(width: 505, height: 510)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 505, height: 510)
             .task(id: sourceID) {
                 selected.removeAll()
                 rows = []

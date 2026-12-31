@@ -178,7 +178,7 @@ struct MemoryTools {
         var list: [Object] = [
             tool(
                 "memory_catalog",
-                "Discover all five memory categories, visible counts, private scope, desktop collections and enabled database sources. No record text.",
+                "Discover all memory categories, visible counts, private scope, desktop collections and enabled database sources. No record text.",
                 [:]),
             tool(
                 "memory_search",
@@ -203,7 +203,7 @@ struct MemoryTools {
                 ]), ["kind"]),
             tool(
                 "database_search",
-                "Find short excerpts in one enabled local Jarvis SQLite cache. Use a source from memory_catalog. Local AI sources only index project names and update times. No attachment data. Search by keyword or local day. For WeChat only, pass chat to filter conversation names, chat_type=direct for one-to-one messages or group for groups. A name in query may match other chats.",
+                "Find short excerpts in one enabled local MemoraX Work SQLite cache. Use a source from memory_catalog. Local AI sources only index project names and update times. No attachment data. Search by keyword or local day. For WeChat only, pass chat to filter conversation names, chat_type=direct for one-to-one messages or group for groups. A name in query may match other chats.",
                 paged([
                     "source": ["type": "string"], "query": query, "day": day,
                     "chat": query, "chat_type": Self.choices(["direct", "group"]),
@@ -566,7 +566,7 @@ struct MemoryTools {
         case "gmail", "imap", "eml", "mail": return "邮件"
         case "materials": return "本地文件"
         case "notes": return "手记"
-        case "jarvis": return "Jarvis 对话"
+        case "jarvis": return "MemoraX Work 对话"
         case "todos": return "待办"
         case "calendar": return "日历"
         case "notion": return "Notion"
@@ -643,7 +643,6 @@ struct MemoryTools {
         ]
         if let date = row.occurred { result["occurred"] = iso(date) }
         result["importance"] = row.importance
-        result["taskDomain"] = row.taskDomain
         if let due = row.taskDeadline { result["due"] = iso(due) }
         result["managed"] = row.dreamManaged == true
         result["lastActivity"] = iso(row.activityDate)

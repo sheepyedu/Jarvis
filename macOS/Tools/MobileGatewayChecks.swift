@@ -378,7 +378,7 @@ private struct MobileCheckFailure: Error { let reason: String }
     private static func privacy(_ phone: MobileCheckClient, _ backend: MobileTestBackend,
                                 _ gateway: MobileGateway, _ root: URL) async throws {
         let canary = "PRIVATE-CANARY-37cc"
-        let privateRow = MemoryRecord(title: canary, body: canary, category: .life, isPrivate: true)
+        let privateRow = MemoryRecord(title: canary, body: canary, category: .knowledge, isPrivate: true)
         backend.memories.append(privateRow)
         backend.desk.todos.append(JournalTodo(text: canary, privateTaskID: privateRow.id))
         let created = try await phone.request("memory.create", ["title": "Public", "category": "knowledge", "body": "Base"], opID: UUID().uuidString)
@@ -471,7 +471,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         let backend = MobileTestBackend()
         backend.desk.todos = [JournalTodo(text: "From the Mac", finished: Date())]
         backend.memories = [MemoryRecord(title: "Public", body: "Visible", category: .people, peopleGroup: .family),
-                            MemoryRecord(title: "Secret", body: "Private", category: .life, isPrivate: true)]
+                            MemoryRecord(title: "Secret", body: "Private", category: .knowledge, isPrivate: true)]
         let tools = ["memory_search", "todo_create"]
         let chat = ChatLog(entries: [Entry(user: true, text: "Question"), Entry(user: false, text: "Answer", tools: tools)])
         backend.desk.chats = [chat]
@@ -669,7 +669,7 @@ private struct MobileCheckFailure: Error { let reason: String }
             relay.headers.contains("Bearer " + token), "real authenticated HTTP POST to mock relay")
         try check(relay.raw.range(of: Data(canary.utf8)) == nil && relay.body.range(of: Data(token.utf8)) == nil &&
             Set(wire.keys) == Set(["rid", "device_id", "enc", "fallback_title", "fallback_body", "sandbox"]) &&
-            wire.mobileString("fallback_title") == "Jarvis", "zero plaintext canaries and strict push field allowlist")
+            wire.mobileString("fallback_title") == "MemoraX Work", "zero plaintext canaries and strict push field allowlist")
         let key = try MobileCrypto.pushKey(MobileCrypto.agree(phone.key, invite.macPK), macIK: invite.macIK, clientIK: phone.ik)
         let enc = wire.mobileString("enc") ?? ""
         try check(try MobileEncryptedPush.decrypt(enc, deviceID: phone.id, pushKey: key) == message &&

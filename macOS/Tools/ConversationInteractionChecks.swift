@@ -164,6 +164,7 @@ import SwiftUI
         try await render(
             ChatLibraryView(delete: .constant(nil)).padding(8), CGSize(width: 240, height: 260), "sidebar")
         try await render(Conversation().padding(), CGSize(width: 850, height: 540), "conversation")
+        checkQuotedCommands(app, in: window.contentView!, chat: chat.id)
         app.openChat(restoring: false)
         app.assistantLibrary = memory
         app.account = WorkAccount(signedIn: true)
@@ -189,6 +190,51 @@ import SwiftUI
         try renderDream(out)
         print("PASS offscreen UI and Metal motion")
     }
+
+    static func checkQuotedCommands(_ app: JarvisStore, in view: NSView, chat: UUID) {
+        func findEditor(_ view: NSView) -> WorkTextView? {
+            if let editor = view as? WorkTextView { return editor }
+            for child in view.subviews {
+                if let editor = findEditor(child) { return editor }
+            }
+            return nil
+        }
+        guard let editor = findEditor(view) else { preconditionFailure("Missing conversation editor") }
+        func submit(_ text: String) {
+            editor.string = text
+            editor.send()
+        }
+        for count in 0...2 {
+            app.draft = ""
+            for _ in 0..<count { app.quoteCode("let value = 1", language: "swift") }
+            let references = app.composer.references.map(\.id)
+            for pending in [false, true] {
+                app.homeRuns[chat] = pending ? .init() : nil
+                submit("/search")
+                precondition(app.showSearch && app.upNext.isEmpty && app.pending == (pending ? chat : nil))
+                app.showSearch = false
+                submit("/terminal test")
+                precondition(app.chatInput.error != nil && app.commandText == "/terminal test")
+                precondition(app.composer.references.map(\.id) == references && app.upNext.isEmpty)
+                app.chatInput.error = nil
+            }
+            submit("  /STOP  ")
+            precondition(app.pending == nil && app.upNext.isEmpty && app.composer.text.isEmpty)
+        }
+
+        app.homeRuns[chat] = .init()
+        app.draft = ""
+        app.quoteCode("/stop\n/search\n/terminal test", language: "text")
+        submit("解释这些命令")
+        precondition(app.pending == chat && !app.showSearch && app.upNext.count == 1)
+        let queued = app.upNext[0]
+        let message = TranscriptQuote.Draft(queued.text)
+        precondition(message.text == "解释这些命令" && message.references.first?.markdown.contains("/stop") == true)
+        app.dequeueHome(queued)
+        app.cancel()
+        print("PASS quoted commands, busy and idle routing, retained drafts and inert quoted commands")
+    }
+
     static func renderDream(_ out: URL) throws {
         guard let gpu = AuroraGPU.shared else { throw CocoaError(.featureUnsupported) }
         let size = CGSize(width: 840, height: 560)

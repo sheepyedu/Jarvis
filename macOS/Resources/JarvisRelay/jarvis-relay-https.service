@@ -1,5 +1,5 @@
 [Unit]
-Description=HTTPS for Jarvis encrypted relay
+Description=HTTPS for MemoraX Work encrypted relay
 Wants=network-online.target
 After=network-online.target jarvis-relay.service
 

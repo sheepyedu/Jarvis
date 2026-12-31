@@ -17,23 +17,23 @@ struct TaskProjectLabel: View {
     var body: some View {
         Group {
             if projects.count > 1 {
-                Menu {
-                    ForEach(projects) { row in Button(row.title) { open(row) } }
+                DeskMenu(indicator: true) {
+                    ForEach(projects) { row in DeskMenuAction(row.title) { open(row) } }
                 } label: {
-                    Label(app.t("\(projects.count) 个关联项目", "\(projects.count) projects"), systemImage: "folder")
+                    MemoryCategory.projects.artworkLabel(app.t("\(projects.count) 个关联项目", "\(projects.count) projects"))
                 }
-                .menuStyle(.borderlessButton).fixedSize()
+                .fixedSize()
             } else if let parent = projects.first {
                 Button {
                     open(parent)
                 } label: {
-                    Label(parent.title, systemImage: "folder.fill").lineLimit(1).truncationMode(.middle)
-                }.buttonStyle(.plain).foregroundStyle(parent.topicInk).help(parent.title)
+                    parent.category.artworkLabel(parent.title).lineLimit(1).truncationMode(.middle)
+                }.deskButtonCursors(.plain).foregroundStyle(parent.topicInk).help(parent.title)
             } else {
-                Label(app.t("独立任务", "Standalone"), systemImage: "square.dashed").lineLimit(1).foregroundStyle(
+                Label(app.t("独立任务", "Standalone"), deskIcon: "square.dashed").lineLimit(1).foregroundStyle(
                     .secondary)
             }
-        }.font(.callout.weight(.medium))
+        }.deskFont(.callout.weight(.medium))
     }
 }
 
@@ -48,7 +48,7 @@ struct TaskProjectPicker: View {
         let linked = task.related(in: projects)
         let current: TaskMembership =
             linked.count > 1 ? .unchanged : linked.first.map { .project($0.id) } ?? .independent
-        Picker(
+        DeskPicker(
             app.t("所属项目", "Project"),
             selection: Binding(get: { selection == .unchanged ? current : selection }, set: { selection = $0 })
         ) {
@@ -56,10 +56,10 @@ struct TaskProjectPicker: View {
                 Text(app.t("保留现有 \(linked.count) 个关联项目", "Keep \(linked.count) linked projects")).tag(
                     TaskMembership.unchanged)
             }
-            Label(app.t("独立任务", "Standalone task"), systemImage: "square.dashed").tag(TaskMembership.independent)
+            Label(app.t("独立任务", "Standalone task"), deskIcon: "square.dashed").tag(TaskMembership.independent)
             if !projects.isEmpty { Divider() }
             ForEach(projects) { row in
-                Label(row.title, systemImage: row.projectSymbol).tag(TaskMembership.project(row.id))
+                Label(row.title, deskIcon: row.projectSymbol).tag(TaskMembership.project(row.id))
             }
         }.accessibilityIdentifier("task.project")
     }
@@ -77,33 +77,34 @@ struct ProjectChildren: View {
         let counts = TopicIndex.progress(tasks)
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
-                Text(app.t("子任务", "Subtasks")).font(.headline)
+                Text(app.t("子任务", "Subtasks")).deskFont(.headline)
                 Text("\(tasks.count)").foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 if counts.total > 0 {
-                    Text(app.t("已完成 \(counts.done)/\(counts.total)", "\(counts.done)/\(counts.total) done")).font(
+                    Text(app.t("已完成 \(counts.done)/\(counts.total)", "\(counts.done)/\(counts.total) done")).deskFont(
                         .caption
                     ).foregroundStyle(.secondary)
                 }
                 if !preview {
-                    Button(action: add) { Label(app.t("新建子任务", "Add subtask"), systemImage: "plus") }
-                        .buttonStyle(.borderless).accessibilityIdentifier("project.addTask")
+                    Button(action: add) { Label(app.t("新建子任务", "Add subtask"), deskIcon: "plus") }
+                        .buttonStyle(DeskTextLinkStyle()).accessibilityIdentifier("project.addTask")
                 }
             }
             if all.isEmpty {
-                Text(app.t("暂无子任务", "No subtasks yet")).font(.callout).foregroundStyle(.secondary)
+                Text(app.t("暂无子任务", "No subtasks yet")).deskFont(.callout).foregroundStyle(.secondary)
             } else {
                 ForEach(all) { task in
                     Button {
                         select(task)
                     } label: {
                         HStack(spacing: 9) {
+                            task.category.artwork.frame(width: 17, height: 17)
                             Text(task.title).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer()
                             MemoryChip(title: task.topicStatus(app.english), color: task.topicInk)
-                            Image(systemName: "arrow.up.right").foregroundStyle(.tertiary).font(.caption)
+                            Image(deskIcon: "arrow.up.right").foregroundStyle(.tertiary).deskFont(.caption)
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(app.t("在任务中打开", "Open in Tasks")).accessibilityIdentifier(
+                    }.deskButtonCursors(.plain).help(app.t("在任务中打开", "Open in Tasks")).accessibilityIdentifier(
                         "project.task." + task.id.uuidString)
                 }
             }

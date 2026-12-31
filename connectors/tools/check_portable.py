@@ -13,10 +13,10 @@ source = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
     root = Path(temporary)
     home = root / "另一个 用户"
-    app = home / "Applications" / "Jarvis.app"
+    app = home / "Applications" / "MemoraX Work.app"
     shutil.copytree(source, app)
     resources = app / "Contents/Resources/Connector"
-    exe = app / "Contents/MacOS/Jarvis"
+    exe = app / "Contents/MacOS/MemoraX Work"
     env = {"HOME": str(home), "PATH": "/bin:/usr/bin", "LC_ALL": "en_US.UTF-8"}
     subprocess.run(
         ["/usr/bin/codesign", "--verify", "--strict", "--deep", app], check=True
@@ -45,7 +45,11 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
             return json.loads(p.stdout)
 
     sources = run("--cli", "describe")["sources"]
-    assert len(sources) == 19
+    assert set(sources) == {
+        "antigravity", "browser", "calendar", "claude", "codex", "codex-remote",
+        "eml", "feishu", "github", "gmail", "imap", "jarvis-pulse", "just-press-record",
+        "messages", "notion", "orca", "tencent-meeting", "usage", "whatsapp", "x", "zoom",
+    }
     assert sources["x"]["auth"] == "local_archive" and not sources["x"]["scheduled"]
     assert sources["feishu"]["auth"] == "browser_oauth"
     assert "app_password_imap" in sources["gmail"]["auth_options"]
@@ -165,5 +169,5 @@ with tempfile.TemporaryDirectory(prefix="Jarvis-Portable-") as temporary:
         p.name == "cacert.pem" for p in app.rglob("*.pem")
     )
     print(
-        "PASS relocated bundle, clean HOME, 19 adapters, Safari & EML sync, no duplicate, rejected invalid jobs"
+        f"PASS relocated bundle, clean HOME, {len(sources)} adapters, Safari & EML sync, no duplicate, rejected invalid jobs"
     )

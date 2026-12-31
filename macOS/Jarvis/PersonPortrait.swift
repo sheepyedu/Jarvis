@@ -112,7 +112,7 @@ struct PersonNameLabel: View {
         let size = target * min(1, inset / max(width, 1))
         Text(verbatim: lines.joined(separator: "\n"))
             .lineLimit(lines.count).multilineTextAlignment(.center).minimumScaleFactor(0.1)
-            .font(.system(size: size, weight: .semibold))
+            .deskFont(.system(size: size, weight: .semibold))
             .frame(width: inset + 0.5)
             .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore).accessibilityLabel(row.personName)
@@ -150,7 +150,7 @@ struct PortraitChooser: View {
                 } else if draft.photo != nil {
                     PersonPortrait(row: draft, diameter: 42)
                 } else {
-                    Image(systemName: "camera").font(.system(size: 16)).foregroundStyle(.secondary)
+                    Image(deskIcon: "camera").font(.system(size: 16)).foregroundStyle(.secondary)
                         .frame(width: 42, height: 42).background(.quaternary.opacity(0.6), in: Circle())
                 }
             }.buttonStyle(.plain).accessibilityLabel(app.t("选择头像", "Choose photo"))
@@ -161,8 +161,8 @@ struct PortraitChooser: View {
                     .secondary)
             }
         }.disabled(loading)
-            .alert(app.t("无法打开图片", "Cannot open image"), isPresented: $invalid) {
-                Button(app.t("好", "OK")) {}
+            .deskAlert(app.t("无法打开图片", "Cannot open image"), isPresented: $invalid) {
+                DeskAlertButton(app.t("好", "OK"), isDefault: true) {}
             } message: {
                 Text(app.t("请选择 32 MB 以内的本机图片。", "Choose a local image up to 32 MB."))
             }

@@ -30,17 +30,17 @@ struct DreamWelcomeCard: View {
                             ? app.t("等待首次追溯", "Waiting to get started")
                             : app.t("首次追溯 · 全部历史", "First pass · All history")
                     )
-                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .deskFont(.system(size: 21, weight: .semibold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
-                    Text(sources).font(.callout).foregroundStyle(.secondary)
+                    Text(sources).deskFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
             if waiting {
                 Text(
                     app.t(
-                        "已启用首次自动追溯。请登录 Codex，将首页权限设为「完全访问」。资料就绪后，Jarvis 会自动开始整理。",
-                        "Your first pass is enabled. Sign in to Codex and set Home to Full access. Jarvis will start when your records are ready."
+                        "已启用首次自动追溯。请登录 Codex，将首页权限设为「完全访问」。资料就绪后，MemoraX Work 会自动开始整理。",
+                        "Your first pass is enabled. Sign in to Codex and set Home to Full access. MemoraX Work will start when your records are ready."
                     )
                 )
                 .fixedSize(horizontal: false, vertical: true).lineSpacing(3)
@@ -49,7 +49,7 @@ struct DreamWelcomeCard: View {
                     Text(
                         app.t(
                             "先确认资料范围，再确认开始。全部历史按时间排列，近 30 天单独标出。初稿经核对和补正后保存。",
-                            "Review your sources and confirm the start. Jarvis highlights the last 30 days on a complete timeline and verifies a first draft before saving."
+                            "Review your sources and confirm the start. MemoraX Work highlights the last 30 days on a complete timeline and verifies a first draft before saving."
                         )
                     ).fixedSize(horizontal: false, vertical: true)
                 }
@@ -63,9 +63,9 @@ struct DreamWelcomeCard: View {
                 )
                 .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "info.circle")
+                Image(deskIcon: "info.circle")
             }
-            .font(.callout).foregroundStyle(.secondary)
+            .deskFont(.callout).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     later
@@ -80,7 +80,8 @@ struct DreamWelcomeCard: View {
                         later
                     }
                 }
-            }
+            }.deskActionGroup()
+            .padding([.horizontal, .bottom], -DeskActionStyle.iconRadius)
         }
         .multilineTextAlignment(.leading)
         .padding(23)
@@ -97,19 +98,19 @@ struct DreamWelcomeCard: View {
 
     private var later: some View {
         Button(app.t("稍后", "Later"), action: onLater)
-            .buttonStyle(.plain).foregroundStyle(.secondary).fixedSize()
+            .fixedSize()
             .accessibilityIdentifier("dream.later")
     }
     private var connect: some View {
         Button(action: onConnect) {
-            Label(app.t("连接器", "Connectors"), systemImage: "square.grid.2x2")
+            Label(app.t("连接器", "Connectors"), deskIcon: "square.grid.2x2")
         }
         .buttonStyle(QuietPill()).fixedSize()
         .accessibilityIdentifier("dream.connect")
     }
     private var start: some View {
         Button(app.t("开始首次追溯", "Start review")) { onStart(days) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).fixedSize()
+            .buttonStyle(.deskPrimary).fixedSize()
             .accessibilityIdentifier("dream.start")
     }
 }
@@ -118,7 +119,7 @@ private struct DreamWelcomeMark: View {
     @EnvironmentObject private var app: JarvisStore
     let waiting: Bool
     var body: some View {
-        Image(systemName: waiting ? "clock" : "moon.stars.fill")
+        Image(deskIcon: waiting ? "clock" : "moon.stars.fill")
             .font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
             .frame(width: 42, height: 42)
             .background(
@@ -134,18 +135,18 @@ struct DreamPickHeader: View {
     @EnvironmentObject private var app: JarvisStore
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "moon.stars.fill").font(.title2).foregroundStyle(app.accent)
+            Image(deskIcon: "moon.stars.fill").font(.title2).foregroundStyle(app.accent)
                 .accessibilityHidden(true)
             Text(
                 app.t(
-                    "打开「用于 Jarvis」并完成同步。准备好后，点「首次 Dream」核对范围并确认开始。",
+                    "打开「用于 MemoraX Work」并完成同步。准备好后，点「首次 Dream」核对范围并确认开始。",
                     "Enable and sync your sources. Choose First Dream when ready, then review and confirm."
                 )
             )
             .fixedSize(horizontal: false, vertical: true).lineSpacing(2)
             Spacer(minLength: 0)
             Button(action: onHome) {
-                Label(app.t("首次 Dream", "First Dream"), systemImage: "arrow.right")
+                Label(app.t("首次 Dream", "First Dream"), deskIcon: "arrow.right")
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(QuietPill(compact: true)).fixedSize()

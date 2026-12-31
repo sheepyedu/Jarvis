@@ -388,7 +388,7 @@ struct MobileSyncDelta {
             previousChats = current
             dirty = false
         }
-        var active = app?.homeRuns.mapValues(\.request) ?? [:]
+        var active = app?.homeRuns.compactMapValues { $0.preparation == nil ? $0.request : nil } ?? [:]
         if let voice = app?.voice, let chat = voice.turnChatID { active[chat] = voice.turn }
         for (id, reply) in liveReplies where active[id] == nil {
             var done: MobileJSON = ["chat_id": id.uuidString, "failed": app?.failedRequests[id] == reply.request]
@@ -494,7 +494,7 @@ struct MobileSyncDelta {
             case "todo.create", "todo.update", "todo.delete", "todo.resolve_proposal":
                 result = try editTodo(op, body, base: base)
             case "chat.list", "chat.get", "chat.send", "chat.stop", "chat.steer":
-                result = try chat(op, body, device: device, unlocked: unlocked)
+                result = try await chat(op, body, device: device, unlocked: unlocked)
             case "dream.status", "dream.action", "dream.trigger":
                 result = try dream(op, body, now: now)
             case "review.get":
@@ -722,7 +722,7 @@ struct MobileSyncDelta {
 
         let creating = op == "memory.create"
         let id = try creating ? UUID() : uuid(body, "memory_id")
-        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "Jarvis")
+        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "MemoraX Work")
         if !creating {
             guard let record = records.first(where: { $0.id == id && !$0.isFrozen }) else { throw MobileError.not_found }
             row = record
@@ -790,7 +790,7 @@ struct MobileSyncDelta {
         return row
     }
 
-    private func chat(_ op: String, _ body: MobileJSON, device: MobilePairedDevice, unlocked: Bool) throws -> MobileJSON {
+    private func chat(_ op: String, _ body: MobileJSON, device: MobilePairedDevice, unlocked: Bool) async throws -> MobileJSON {
         if op == "chat.list" { return try paged(["chats": desk.chats.map(chatRow)], body: body) }
         let newChat = op == "chat.send" && body.mobileBool("new_chat") == true
         let id = try newChat ? UUID() : uuid(body, "chat_id")
@@ -854,9 +854,9 @@ struct MobileSyncDelta {
             if let app {
                 guard !app.isChatPending(id), app.voice.activeChatID != id, !app.firstRunning, !app.storageProblem,
                       selected || app.effectiveHomeAccess.rawValue == scope else { throw MobileError.busy }
-                app.sendFromMobile(log, message: message, memories: ids,
-                                   records: records.filter { !$0.isPrivate }, singleAction: selected)
-                guard app.isChatPending(id) else { throw MobileError.unavailable }
+                guard await app.sendFromMobile(log, message: message, memories: ids,
+                                               records: records.filter { !$0.isPrivate }, singleAction: selected)
+                else { throw MobileError.unavailable }
             } else if let test {
                 log.entries.append(Entry(user: true, text: message, scope: scope))
                 test.desk.chats.removeAll { $0.id == id }

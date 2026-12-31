@@ -56,18 +56,18 @@ import UserNotifications
         var now = time(10)
         try taskLinks(in: folder.appendingPathComponent("task-links"), at: now)
         let project = MemoryRecord(title: "桌面体验升级", body: "整理功能，完成体验评审和验收。", category: .projects, state: 1)
-        func task(_ title: String, _ domain: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
+        func task(_ title: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
             -> MemoryRecord
         {
             MemoryRecord(
-                title: title, body: "", category: .tasks, state: state, importance: priority, taskDomain: domain,
+                title: title, body: "", category: .tasks, state: state, importance: priority,
                 deadline: deadline)
         }
-        let first = task("确认发布范围", "work", 1, 2, time(14))
-        let future = task("完成季度规划", "work", 2, 1, time(9, 0, 1))
-        let closed = task("交付更新说明", "work", 4, 1)
-        let personal = task("取回修好的相机", "life", 1, 1, time(18))
-        let standalone = JournalTodo(text: "预约周末徒步", created: now, taskDomain: "life")
+        let first = task("确认发布范围", 1, 2, time(14))
+        let future = task("完成季度规划", 2, 1, time(9, 0, 1))
+        let closed = task("交付更新说明", 4, 1)
+        let personal = task("取回修好的相机", 1, 1, time(18))
+        let standalone = JournalTodo(text: "预约周末徒步", created: now)
         try check(
             memory.save(project) && memory.save(first, assigning: .project(project.id))
                 && memory.save(future, assigning: .project(project.id))
@@ -330,7 +330,7 @@ import UserNotifications
                     DreamEvidence(ref: "3", source: "orca", date: time(9, 51), title: "", text: "", mine: true)
                 ], at: time(10)) == time(9, 51), "recent agent input")
         let hidden = MemoryRecord(
-            title: "本地私密提醒", body: "", category: .tasks, isPrivate: true, importance: 2, taskDomain: "life")
+            title: "本地私密提醒", body: "", category: .tasks, isPrivate: true, importance: 2)
         memory.save(hidden)
         try sync()
         var privateItem = TaskSync.visible(memory.records, app.desk, at: now, finished: false).first {
@@ -343,16 +343,16 @@ import UserNotifications
             "private reminders stay out of public storage")
         _ = try AssistantEdits.apply(
             name: "memory_create",
-            args: ["category": "tasks", "title": "整理材料", "due": "2026-05-31", "taskDomain": "work"], app: app,
+            args: ["category": "tasks", "title": "整理材料", "due": "2026-05-31"], app: app,
             memories: memory)
         _ = try AssistantEdits.apply(
-            name: "todo_create", args: ["text": "修剪花草", "taskDomain": "life", "priority": true], app: app,
+            name: "todo_create", args: ["text": "修剪花草", "priority": true], app: app,
             memories: memory)
         try sync()
         try check(
             app.desk.todos.contains { $0.text == "整理材料" && $0.due == time(0, 0, 1).addingTimeInterval(-1) }
-                && memory.records.contains { $0.title == "修剪花草" && $0.taskDomain == "life" && $0.importance == 2 },
-            "AI tools preserve due date, domain and priority in both directions")
+                && memory.records.contains { $0.title == "修剪花草" && $0.importance == 2 },
+            "AI tools preserve due date and priority in both directions")
         let simulated = JarvisStore(dataFolder: folder.appendingPathComponent("other/desktop"))
         let local = MemoryStore(folder: folder.appendingPathComponent("other/memory"))
         simulated.assistantLibrary = local
@@ -456,7 +456,7 @@ extension OrganizationChecks {
             return (app, memory)
         }
         let task = MemoryRecord(title: "提交季度预算", body: "", category: .tasks, source: "原始来源",
-                                state: 2, importance: 1, taskDomain: "work", deadline: now.addingTimeInterval(86400))
+                                state: 2, importance: 1, deadline: now.addingTimeInterval(86400))
         let (app, memory) = stores("delete")
         try check(memory.save(task), "create an independent task")
         let reminder = JournalTodo(text: task.title)
@@ -510,6 +510,16 @@ extension OrganizationChecks {
         desk.todos = []
         _ = TaskSync.reconcile(&rows, &desk, at: now)
         try check(rows.first?.id == task.id, "a reopened reminder does not own the underlying task")
+
+        let restricted = MemoryRecord(title: "核对行程", body: "", category: .tasks, state: 1, importance: 2, memoryDomain: "work")
+        var separate = restricted
+        separate.id = UUID()
+        separate.memoryDomain = "life"
+        rows = [restricted, separate]
+        desk = PersonalDesk()
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.visible(rows, desk, at: now, finished: false).count == 2,
+                  "identical tasks with different access scopes stay independent")
 
         for shared in [false, true] {
             var a = MemoryRecord(title: "提交预算表", body: "甲", category: .tasks, state: 1, importance: 2)

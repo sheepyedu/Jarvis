@@ -42,6 +42,8 @@ ICLOUD_CONTAINER = (
     or LOCAL_CFG.get("JARVIS_ICLOUD_CONTAINER")
     or f"iCloud.{APP_BUNDLE_ID}"
 ).strip()
+APP_NAME = "MemoraX Work"
+WIDGET_NAME = f"{APP_NAME} Widgets"
 MARKETING_VERSION = "1.03"
 BUILD_VERSION = "72"
 WATCHOS_MIN = "11.0"
@@ -55,7 +57,7 @@ def sync_plist_and_entitlements(container_id: str) -> None:
         data["NSUbiquitousContainers"] = {
             container_id: {
                 "NSUbiquitousContainerIsDocumentScopePublic": True,
-                "NSUbiquitousContainerName": "Jarvis Pulse",
+                "NSUbiquitousContainerName": APP_NAME,
                 "NSUbiquitousContainerSupportedFolderLevels": "Any",
             }
         }
@@ -158,7 +160,7 @@ app_product = obj(
     "PBXFileReference",
     explicitFileType="wrapper.application",
     includeInIndex=0,
-    path="JarvisWatch.app",
+    path=f"{APP_NAME}.app",
     sourceTree="BUILT_PRODUCTS_DIR",
 )
 widget_product = obj(
@@ -166,7 +168,7 @@ widget_product = obj(
     "PBXFileReference",
     explicitFileType="wrapper.app-extension",
     includeInIndex=0,
-    path="JarvisWatchWidgets.appex",
+    path=f"{WIDGET_NAME}.appex",
     sourceTree="BUILT_PRODUCTS_DIR",
 )
 
@@ -236,7 +238,8 @@ for mode in ("Debug", "Release"):
     )
 
     app_settings = dict(
-        PRODUCT_NAME="JarvisWatch",
+        PRODUCT_NAME=APP_NAME,
+        PRODUCT_MODULE_NAME="JarvisWatch",
         PRODUCT_BUNDLE_IDENTIFIER=APP_BUNDLE_ID,
         INFOPLIST_FILE="JarvisWatch/Info.plist",
         GENERATE_INFOPLIST_FILE="NO",
@@ -252,7 +255,8 @@ for mode in ("Debug", "Release"):
     app_configs.append(obj(f"appcfg:{mode}", "XCBuildConfiguration", buildSettings=app_settings, name=mode))
 
     widget_settings = dict(
-        PRODUCT_NAME="JarvisWatchWidgets",
+        PRODUCT_NAME=WIDGET_NAME,
+        PRODUCT_MODULE_NAME="JarvisWatchWidgets",
         PRODUCT_BUNDLE_IDENTIFIER=WIDGET_BUNDLE_ID,
         INFOPLIST_FILE="JarvisWatchWidgets/Info.plist",
         GENERATE_INFOPLIST_FILE="NO",
@@ -273,7 +277,7 @@ widget_target = obj(
     "target:JarvisWatchWidgets",
     "PBXNativeTarget",
     name="JarvisWatchWidgets",
-    productName="JarvisWatchWidgets",
+    productName=WIDGET_NAME,
     productType="com.apple.product-type.app-extension",
     buildConfigurationList=config_list("JarvisWatchWidgets", widget_configs),
     productReference=widget_product,
@@ -302,7 +306,7 @@ app_target = obj(
     "target:JarvisWatch",
     "PBXNativeTarget",
     name="JarvisWatch",
-    productName="JarvisWatch",
+    productName=APP_NAME,
     productType="com.apple.product-type.application",
     buildConfigurationList=config_list("JarvisWatch", app_configs),
     productReference=app_product,
@@ -393,7 +397,7 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "{app_target}"
-               BuildableName = "JarvisWatch.app"
+               BuildableName = "{APP_NAME}.app"
                BlueprintName = "JarvisWatch"
                ReferencedContainer = "container:JarvisWatch.xcodeproj">
             </BuildableReference>
@@ -414,7 +418,7 @@ scheme_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "{app_target}"
-            BuildableName = "JarvisWatch.app"
+            BuildableName = "{APP_NAME}.app"
             BlueprintName = "JarvisWatch"
             ReferencedContainer = "container:JarvisWatch.xcodeproj">
          </BuildableReference>

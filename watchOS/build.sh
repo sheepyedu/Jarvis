@@ -35,4 +35,4 @@ xcodebuild \
   "${BUILD_ARGS[@]}" \
   build
 
-echo "Built JarvisWatch.app ($CONFIGURATION / $SDK) at $DERIVED/Build/Products/${CONFIGURATION}-${SDK}/JarvisWatch.app"
+echo "Built MemoraX Work.app ($CONFIGURATION / $SDK) at $DERIVED/Build/Products/${CONFIGURATION}-${SDK}/MemoraX Work.app"

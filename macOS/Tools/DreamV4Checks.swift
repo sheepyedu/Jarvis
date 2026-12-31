@@ -102,11 +102,14 @@ import SQLite3
         let fact = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"已确认","epistemicKind":"fact"}"#.utf8))
         try expect(unclassified.epistemicKind == nil && fact.epistemicKind == .fact, "J52 absent and explicit event kinds")
         var prediction = MemoryRecord(title: "未确认预测", body: "预计下月量产，仍待确认", category: .knowledge, updated: now)
-        let local = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
-        try expect(local.count == 1 && local[0].epistemicKind == nil, "J52 unlabeled local fallback")
+        // The overview now shows the local summary and recent timeline rows.
+        // The timeline renders the row's optional kind without a fallback.
+        let local = LocalMemorySummary.render([prediction], label: "Local")
+        try expect(local?.contains(prediction.title) == true && prediction.resolvedEpistemicKind == nil,
+                   "J52 unlabeled local fallback")
         prediction.epistemicKind = .inference
-        let explicit = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
-        try expect(explicit.first?.epistemicKind == .inference, "J52 retain an explicit user label")
+        let explicit = try JSONDecoder().decode(MemoryRecord.self, from: JSONEncoder().encode(prediction))
+        try expect(explicit.resolvedEpistemicKind == .inference, "J52 retain an explicit user label")
         print("PASS J45 project profile changes, J52 optional event kinds, J62 transactional project links")
     }
 

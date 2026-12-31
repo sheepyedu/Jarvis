@@ -54,7 +54,7 @@ enum ConnectorWalkthrough {
         add("zoom",2,"local","核对本地录制目录","Review the recording folder")
         add("zoom",5,"cloud","设置云端会议范围","Choose the cloud date range")
         add("tencent-meeting",4,"directory","核对腾讯会议的录制位置","Check the recording folder")
-        add("jarvis-pulse",4,"recordings","核对 Jarvis Pulse 的 iCloud 目录与待办状态","Review Jarvis Pulse iCloud folder and to-do sync")
+        add("jarvis-pulse",4,"recordings","核对 MemoraX Work 的 iCloud 目录与待办状态","Review MemoraX Work iCloud folder and to-do sync")
         add("just-press-record",4,"recordings","核对 iCloud 目录和文件数","Review the iCloud folder and file count")
         add("eml",3,"import","导入一封原始邮件","Import an EML file")
         add("eml",5,"reread","检查后续同步设置","Check the sync interval")
@@ -107,10 +107,10 @@ struct GuideFigureCard: View {
                         .frame(maxWidth: .infinity).background(Color(white: 0.966))
                         .clipShape(.rect(cornerRadius: 8))
                     HStack {
-                        Text(figure.dialog ? (english ? "Mac screenshot" : "实机截图") : (english ? "Example" : "操作示例")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        Text(figure.title(english)).font(.callout)
+                        Text(figure.dialog ? (english ? "Mac screenshot" : "实机截图") : (english ? "Example" : "操作示例")).deskFont(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        Text(figure.title(english)).deskFont(.callout)
                         Spacer()
-                        Image(systemName: "arrow.up.left.and.arrow.down.right").imageScale(.small)
+                        Image(deskIcon: "arrow.up.left.and.arrow.down.right").imageScale(.small)
                     }
                 }.padding(9).background(.quaternary.opacity(0.45), in:.rect(cornerRadius:12))
             }.buttonStyle(.plain).textSelection(.disabled).contentShape(Rectangle())
@@ -123,15 +123,15 @@ struct GuideFigureCard: View {
 }
 
 struct GuideImageSheet: View {
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     let figure: ConnectorIllustration
     let english: Bool
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
             HStack {
-                Text(figure.title(english)).font(.headline)
+                Text(figure.title(english)).deskFont(.headline)
                 Spacer()
-                Button(english ? "Done":"完成"){dismiss()}.keyboardShortcut(.cancelAction)
+                DeskPanelClose(english ? "Close" : "关闭") { dismiss() }
             }
             if let img = figure.picture {
                 Image(nsImage:img).resizable().scaledToFit()
@@ -139,7 +139,7 @@ struct GuideImageSheet: View {
                     .clipShape(.rect(cornerRadius:figure.dialog ? min(img.size.width,408)*0.12 : 0,style:.circular))
                     .frame(maxWidth:.infinity).clipShape(.rect(cornerRadius:10))
             }
-        }.padding(20).frame(width:figure.dialog ? 466 : 720)
+        }.padding(DeskSurfaceStyle.titledInsets()).frame(width:figure.dialog ? 466 : 720)
     }
 }
 
@@ -182,7 +182,7 @@ struct ConnectorGuideLinks: View {
             ForEach(Self.sites[source] ?? []) { item in
                 if let url=URL(string:item.target) {
                     Link(destination:url) {
-                        Label(english ? item.en:item.zh,systemImage:"arrow.up.right.square")
+                        Label(english ? item.en:item.zh,deskIcon:"arrow.up.right.square")
                     }.help(item.target)
                 }
             }
@@ -190,9 +190,9 @@ struct ConnectorGuideLinks: View {
                 Button {
                     NSWorkspace.shared.openApplication(at:path, configuration:.init()) {_,_ in }
                 } label: {
-                    Label(english ? "Open app" : "打开应用",systemImage:"macwindow")
+                    Label(english ? "Open app" : "打开应用",deskIcon:"macwindow")
                 }.buttonStyle(.link).help(path.lastPathComponent)
             }
-        }.font(.callout).textSelection(.disabled)
+        }.deskFont(.callout).textSelection(.disabled)
     }
 }

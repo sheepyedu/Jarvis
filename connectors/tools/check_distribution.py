@@ -101,12 +101,20 @@ def audit_resources(root):
 
 
 def audit(app):
-    if app.name != "Jarvis.app" or not (app / "Contents/MacOS/Jarvis").is_file():
-        raise ValueError("Missing Jarvis release executable")
+    if app.name != "MemoraX Work.app" or not (app / "Contents/MacOS/MemoraX Work").is_file():
+        raise ValueError("Missing MemoraX Work release executable")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or info.get("CFBundleExecutable") != "Jarvis":
+    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or any(
+        info.get(key) != "MemoraX Work"
+        for key in ("CFBundleExecutable", "CFBundleDisplayName", "CFBundleName")
+    ):
         raise ValueError("Unexpected production app identity")
+    icon = "MemoraXWork.icns"
+    bundled = app / "Contents/Resources" / icon
+    original = Path(__file__).resolve().parents[2] / "macOS/Resources" / icon
+    if info.get("CFBundleIconFile") != icon or bundled.read_bytes() != original.read_bytes():
+        raise ValueError("Unexpected MemoraX Work application icon")
     for permission in ("RemindersFullAccess", "CalendarsFullAccess", "AppleEvents", "DocumentsFolder", "DesktopFolder"):
         key = "NS" + permission + "UsageDescription"
         assert info.get(key), key
@@ -162,7 +170,7 @@ def audit(app):
             and path != runtime / "dependencies/certifi/cacert.pem"
         ):
             failures.append((path.name, "unexpected PEM"))
-        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12", "wecom-cli"):
+        if path.suffix in {".so", ".dylib"} or path.name in ("MemoraX Work", "python3.12", "wecom-cli"):
             binaries.append(path)
     if failures:
         raise ValueError(failures)
@@ -296,7 +304,7 @@ def validate_archive(archive):
         path = member.filename.rstrip("/")
         kind = stat.S_IFMT(member.external_attr >> 16)
         key = unicodedata.normalize("NFD", path).casefold()
-        if (not member.filename.startswith("Jarvis.app/") or
+        if (not member.filename.startswith("MemoraX Work.app/") or
                 member.orig_filename != member.filename or "\\" in path or
                 any(part in {"", ".", ".."} for part in path.split("/")) or
                 kind not in (0, stat.S_IFDIR if member.is_dir() else stat.S_IFREG) or
@@ -318,7 +326,7 @@ def main():
                 validate_archive(z)
             subprocess.run(["ditto", "-x", "-k", path, tmp], check=True)
             print("SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
-            path = tmp / "Jarvis.app"
+            path = tmp / "MemoraX Work.app"
         runtime = audit(path)
         if "--keychain-canary" in sys.argv[2:]:
             canary(runtime, tmp)

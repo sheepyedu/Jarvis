@@ -570,7 +570,7 @@ def agent_models(data):
                 if len(models) >= 500:
                     break
             return dict(agent=agent, models="\n".join(models))
-        rpc("initialize", {"clientInfo": {"name": "jarvis_mac", "title": "Jarvis", "version": "1"},
+        rpc("initialize", {"clientInfo": {"name": "jarvis_mac", "title": "MemoraX Work", "version": "1"},
                            "capabilities": {"experimentalApi": True}}, 1)
         rpc("initialized", {})
         models, params, seen = [], {"limit": 100}, set()

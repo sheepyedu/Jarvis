@@ -15,7 +15,7 @@ enum AppTab: String, CaseIterable {
     }
     func name(_ en: Bool) -> String {
         switch self {
-        case .jarvis: "Jarvis"
+        case .jarvis: "MemoraX Work"
         case .memory: en ? "Memory" : "记忆"
         case .settings: en ? "Settings" : "设置"
         }
@@ -447,7 +447,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
         case MobileProtocolError.revoked:
             return t("Mac 已撤销授权，请重新配对。", "Mac access was revoked. Pair again.")
         case MobileTransportError.hostOffline:
-            return t("中继尚未连接到 Mac。请打开 Mac 上的 Jarvis 并启用手机连接。", "The relay cannot reach your Mac. Open Jarvis and enable mobile access.")
+            return t("中继尚未连接到 Mac。请打开 Mac 上的 MemoraX Work 并启用手机连接。", "The relay cannot reach your Mac. Open MemoraX Work and enable mobile access.")
         case MobileTransportError.timeout:
             return t("连接超时。请确认 Mac 在线并重新生成配对码。", "Connection timed out. Check that your Mac is online and generate a new code.")
         case let urlError as URLError:

@@ -29,7 +29,7 @@ import Foundation
         let parent = target.deletingLastPathComponent()
         guard CommandLine.arguments.count == 3, let id = UUID(uuidString: CommandLine.arguments[2]),
             parent.path.hasPrefix(fm.temporaryDirectory.resolvingSymlinksInPath().path + "/JarvisUpdaterTest-"),
-            parent.lastPathComponent == "Applications", target.lastPathComponent == "Jarvis.app",
+            parent.lastPathComponent == "Applications", target.lastPathComponent == "MemoraX Work.app",
             Bundle.main.object(forInfoDictionaryKey: "CrashFixture") as? String != "yes"
         else { exit(2) }
         let token = UpdateInstall.acknowledgement(under: parent, ticket: id, pid: getpid())
@@ -50,8 +50,8 @@ import Foundation
         let apps = root.appendingPathComponent("Applications")
         let stable = root.appendingPathComponent("stable")
         let cache = root.appendingPathComponent("cache")
-        let old = apps.appendingPathComponent("Jarvis.app")
-        let package = stable.appendingPathComponent("Jarvis.app")
+        let old = apps.appendingPathComponent("MemoraX Work.app")
+        let package = stable.appendingPathComponent("MemoraX Work.app")
         let zip = stable.appendingPathComponent("Jarvis-21.zip")
         let manifest = stable.appendingPathComponent("manifest.json")
         let key = Curve25519.Signing.PrivateKey()
@@ -63,7 +63,7 @@ import Foundation
                 at: url.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
             let info = [
                 "CFBundleVersion": "\(build)", "CFBundleIdentifier": ReleaseFeed.bundleID,
-                "CFBundleShortVersionString": "0.2.\(build)", "CFBundleExecutable": "Jarvis",
+                "CFBundleShortVersionString": "0.2.\(build)", "CFBundleExecutable": "MemoraX Work",
                 "CFBundlePackageType": "APPL", "CrashFixture": crash ? "yes" : "no",
             ]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -126,9 +126,9 @@ import Foundation
         try expect(!fm.fileExists(atPath: install.folder.path), "cache not removed")
         try reject { try UpdateInstall.inspectZip(Data()) }
         var archive = try Data(contentsOf: zip)
-        let path = Data("Jarvis.app/Contents/".utf8)
+        let path = Data("MemoraX Work.app/Contents/".utf8)
         while let range = archive.range(of: path) {
-            archive.replaceSubrange(range, with: Data("Jarvis.app/../ABCDE/".utf8))
+            archive.replaceSubrange(range, with: Data("MemoraX Work.app/../ABCDE/".utf8))
         }
         try reject { try UpdateInstall.inspectZip(archive) }
         let suite = "jarvis.auto." + UUID().uuidString

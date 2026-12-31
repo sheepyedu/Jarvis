@@ -50,12 +50,17 @@ import SwiftUI
     @MainActor @Observable final class DraftFiles {
         var files = [URL]()
         var pendingTransfers = 0
+        var preparing = false
         var error: String?
         @ObservationIgnored var tail: Task<Void, Never>?
         var discarded = false
 
         func attach(_ urls: [URL]) {
-            for url in urls where url.isFileURL && !files.contains(url) {
+            for input in urls where input.isFileURL {
+                // A pasted directory may arrive without a trailing slash.
+                let url = !input.hasDirectoryPath && (try? input.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                    ? input.appendingPathComponent("", isDirectory: true) : input
+                guard !files.contains(url) else { continue }
                 guard files.count < 32 else {
                     error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
                     break
@@ -70,7 +75,7 @@ import SwiftUI
         set { attachments.files = newValue }
     }
     var temporaryFiles: Set<URL> = []
-    var pendingTransfers: Int { attachments.pendingTransfers }
+    var pendingTransfers: Int { attachments.pendingTransfers + (attachments.preparing ? 1 : 0) }
     var unsettled: Bool { pendingTransfers > 0 || !files.isEmpty }
     @Published var panel: ChatPanel?
     @Published var installedSkills: [ChatCommand] = []

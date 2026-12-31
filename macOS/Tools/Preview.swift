@@ -84,7 +84,7 @@ import SwiftUI
         for topic in MemoryCategory.allCases where topic != .people {
             state.navigate(.topic(topic))
             precondition(state.focusedTopic == topic)
-            let dark = topic == .tasks || topic == .life
+            let dark = topic == .tasks || topic == .knowledge
             try await render(topic.rawValue + (dark ? "-pinned-dark" : "-pinned"), 1020, 670)
         }
         state.sidebar = SidebarLayout()
@@ -132,7 +132,7 @@ import SwiftUI
             TodoOrigins(title: first.text, reason: first.insight?.reason, proofs: first.proofs!, english: false))
         var edited = SidebarLayout()
         edited.toggle(.topic(.people))
-        edited.toggle(.topic(.life))
+        edited.toggle(.topic(.knowledge))
         try await sheet("sidebar-editor", SidebarEditor(layout: edited))
         try checkPortraits(at: test)
         state.memoryCategory = nil

@@ -102,7 +102,7 @@ import plistlib, sys
 from pathlib import Path
 info = plistlib.loads(Path(sys.argv[1]).read_bytes())
 info.update(CFBundleIdentifier="local.jarvis.sandbox", CFBundleName="JarvisSandbox",
-            CFBundleDisplayName="Jarvis Sandbox", CFBundleExecutable="JarvisSandbox",
+            CFBundleDisplayName="MemoraX Work Sandbox", CFBundleExecutable="JarvisSandbox",
             CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
             LSMinimumSystemVersion="26.0", LSUIElement=True, NSPrincipalClass="NSApplication")
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))

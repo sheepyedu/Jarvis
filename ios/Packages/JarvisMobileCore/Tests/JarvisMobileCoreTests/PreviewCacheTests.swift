@@ -25,7 +25,7 @@ final class PreviewCacheTests: XCTestCase {
               memories: [.init(id: "person", title: "Name", body: "SENSITIVE", category: .people,
                                fields: ["role": "SENSITIVE"], contactKey: "SENSITIVE",
                                interactions: 4, photo: Data("SENSITIVE".utf8), rev: 3),
-                         .init(title: "SENSITIVE", category: .life, isPrivate: true),
+                         .init(title: "SENSITIVE", category: .knowledge, isPrivate: true),
                          .init(title: "SENSITIVE", category: .tasks, privateReminder: .init(text: "SENSITIVE")),
                          .init(title: "SENSITIVE", category: .projects, frozen: true)],
               workSessions: [.init(id: "work", agent: .codex, title: "Research", cwd: "SENSITIVE",
@@ -164,7 +164,7 @@ final class PreviewCacheTests: XCTestCase {
 
     func testCacheIsBoundedEvenWithLargeAccounts() async throws {
         let (_, cache) = try paths()
-        let values = (0..<1200).map { _ in MobileMemory(title: String(repeating: "a", count: 500), category: .life) }
+        let values = (0..<1200).map { _ in MobileMemory(title: String(repeating: "a", count: 500), category: .knowledge) }
         let bytes = try cache.encode(.init(memories: values))
         try cache.save(bytes)
         XCTAssertLessThanOrEqual(bytes.count, 2 * 1024 * 1024)

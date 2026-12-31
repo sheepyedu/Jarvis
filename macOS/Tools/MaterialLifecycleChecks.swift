@@ -406,7 +406,7 @@ extension Dream2Checks {
         let file = try await app.materials.store.upload(source).record
         let ref = MaterialDream.reference(file)
         let other = DreamInputs.reference("materials", "remaining")
-        let unrelated = MemoryRecord(title: "independent", body: "local", category: .life)
+        let unrelated = MemoryRecord(title: "independent", body: "local", category: .knowledge)
         var row = MemoryRecord(title: marker, body: marker, category: .projects)
         row.formerNames = [marker]
         row.sector = marker

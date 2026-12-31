@@ -1,11 +1,11 @@
-"""Jarvis Pulse (Apple Watch) iCloud speech-filtered recordings and timeline-accurate listening."""
+"""MemoraX Work · Apple Watch 同步 (Apple Watch) iCloud speech-filtered recordings and timeline-accurate listening."""
 
 from pathlib import Path
 
 from .. import just_press_record as recordings
 
 NAME = "jarvis-pulse"
-TITLE = "Jarvis Pulse"
+TITLE = "MemoraX Work · Apple Watch 同步"
 HOME = Path.home() / "Library/Application Support/Jarvis" / NAME
 DEFAULT = (
     Path.home()

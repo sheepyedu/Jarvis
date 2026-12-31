@@ -30,8 +30,8 @@ enum WeComConnection {
         let names = scopes.filter {ids.contains($0.0)}.map {english ? $0.2 : $0.1}
             .joined(separator: english ? ", " : "、")
         return english
-            ? "Scope changes were not saved. Refreshes still use \(names). Turn off Use in Jarvis to pause them."
-            : "范围变更未保存。后续同步仍使用「\(names)」。如需暂停，请关闭「用于 Jarvis」。"
+            ? "Scope changes were not saved. Refreshes still use \(names). Turn off Use in MemoraX Work to pause them."
+            : "范围变更未保存。后续同步仍使用「\(names)」。如需暂停，请关闭「用于 MemoraX Work」。"
     }
     static func forget(_ root: URL) throws {
         let folder = directory(root)
@@ -109,7 +109,7 @@ struct WeComLoginSheet: View {
     let root: URL
     let english: Bool
     let onSuccess: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var qr: NSImage?
     @State private var status = ""
     @State private var attempt = 0
@@ -118,14 +118,14 @@ struct WeComLoginSheet: View {
         VStack(spacing: 14) {
             HStack {
                 ConnectorLogo(id: "wecom", size: 34)
-                Text(english ? "Authorize WeCom" : "企业微信扫码授权").font(.title2.bold())
+                Text(english ? "Authorize WeCom" : "企业微信扫码授权").deskFont(.title2.bold())
                 Spacer()
                 Button(english ? "Cancel" : "取消") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Group {
                 if !status.isEmpty {
                     VStack(spacing: 14) {
-                        Image(systemName: "exclamationmark.circle").font(.largeTitle).foregroundStyle(.orange)
+                        Image(deskIcon: "exclamationmark.circle").font(.largeTitle).foregroundStyle(.orange)
                         Text(status).multilineTextAlignment(.center)
                         Button(english ? "Try again" : "重新获取") { attempt += 1 }
                     }
@@ -140,10 +140,10 @@ struct WeComLoginSheet: View {
             Text(english
                  ? "Scan with WeCom within five minutes. Verify the organization, bot and permissions on your phone."
                  : "请在 5 分钟内用企业微信扫码，在手机上核对企业、智能机器人和权限范围。")
-                .font(.callout).multilineTextAlignment(.center)
+                .deskFont(.callout).multilineTextAlignment(.center)
             Text(english ? "Keep the QR code private. Never send it to someone else." : "二维码仅供本人使用，请勿转发。")
-                .font(.caption).foregroundStyle(.secondary)
-        }.padding(22).frame(width: 410).sheetTint(.teal)
+                .deskFont(.caption).foregroundStyle(.secondary)
+        }.padding(DeskSurfaceStyle.contentInset).frame(width: 410)
         .task(id: attempt) {
             qr = nil
             status = ""
@@ -157,7 +157,7 @@ struct WeComLoginSheet: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 if (error as? ExtraSource.Failure)?.code == "wecom_missing" {
-                    status = english ? "The bundled WeCom client is missing. Reinstall Jarvis." : "缺少内置企业微信工具，请重新安装 Jarvis。"
+                    status = english ? "The bundled WeCom client is missing. Reinstall MemoraX Work." : "缺少内置企业微信工具，请重新安装 MemoraX Work。"
                 } else if (error as? ExtraSource.Failure)?.code == "wecom_disconnect" {
                     status = english ? "Disconnect the existing WeCom account before scanning again." : "请先断开已有的企业微信连接，再重新扫码。"
                 } else {

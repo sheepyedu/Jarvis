@@ -193,9 +193,9 @@ def build(tmp, env):
     if zstd:
         build_env["ZSTD_LIBRARY"] = str(Path(zstd).resolve())
     run("bash", copy / "build.sh", env=build_env, timeout=1500)
-    app = copy / ".build/Derived/Build/Products/Debug/Jarvis.app"
+    app = copy / ".build/Derived/Build/Products/Debug/MemoraX Work.app"
     run(PYTHON, CON / "tools/check_runtime_dependencies.py", app, env=env)
-    run(PYTHON, TOOLS / "check-dream-mcp.py", app / "Contents/MacOS/Jarvis", env=env)
+    run(PYTHON, TOOLS / "check-dream-mcp.py", app / "Contents/MacOS/MemoraX Work", env=env)
 
 
 def mobile_relay(tmp, env):

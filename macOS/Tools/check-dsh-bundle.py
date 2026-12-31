@@ -1,5 +1,5 @@
 """Offline macOS DSH startup regression test. No prompts, account or network.
-Run with --app path/to/Jarvis.app. Use --source-terminal before packaging.
+Run with --app path/to/MemoraX Work.app. Use --source-terminal before packaging.
 """
 import argparse
 import json
@@ -188,7 +188,7 @@ with subprocess.Popen([sys.argv[1], 'acp', '--patch', sys.argv[2]], stdin=subpro
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, default=HOME / "Applications/Jarvis.app")
+    parser.add_argument("--app", type=Path, default=HOME / "Applications/MemoraX Work.app")
     parser.add_argument("--cli", type=Path)
     parser.add_argument("--source-terminal", action="store_true")
     with tempfile.TemporaryDirectory(prefix="Jarvis-DSH-check-") as temp:

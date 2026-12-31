@@ -22,6 +22,6 @@ cat >> "$area/window.sb" <<'SB'
 SB
 env -i HOME="$area/home" CFFIXED_USER_HOME="$area/home" TMPDIR="$area/tmp/" JARVIS_PROJECT_ROOT="$area/project" \
     PATH=/usr/bin:/bin:/usr/sbin:/sbin NSUnbufferedIO=YES \
-    /usr/bin/sandbox-exec -f "$area/window.sb" "$area/check" "$area/home" "$PWD/Resources/Jarvis.icns" "$out" \
+    /usr/bin/sandbox-exec -f "$area/window.sb" "$area/check" "$area/home" "$PWD/Resources/MemoraXWork.icns" "$out" \
     --verify-installation | tee "$area/result"
 test "$(grep -c '^{.*"accessibility".*}$' "$area/result")" = 1

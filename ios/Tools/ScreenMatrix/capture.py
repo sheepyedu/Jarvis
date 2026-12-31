@@ -6,9 +6,9 @@ import argparse, hashlib, json, os, subprocess, time, uuid
 cases = """onboarding-welcome|onboarding:0|连接我的/随身同行/先体验演示|Connect my Mac/Try a demo/on the go
 onboarding-pair|onboarding:1|局域网备用连接/远程中继|Local network fallback/Remote relay
 onboarding-ready|onboarding:2|演示已就绪/随用随学/跳过指引|Demo ready/Show tips as I go/Skip tips
-tour-home|tour:0|聊聊/推荐问题/下一步|Chat with Jarvis/below the message field
+tour-home|tour:0|聊聊/推荐问题/下一步|Chat with MemoraX Work/below the message field
 tour-voice|tour:1|随时开口/手掌/输入框为空|Start talking/tap the hand/chat is idle
-tour-memory|tour:6|管理五类/输入关键词/返回总览|Manage memory/Browse by category/return to the overview
+tour-memory|tour:6|管理四类/输入关键词/返回总览|Manage memory/Browse by category/return to the overview
 tour-todo|tour:2|记下一件事/小旗/回车|Add a to-do/Flag a priority/press Return
 tour-review|tour:3|回看一天/切换日期/周报|Review your day/Pick a date/and reports
 tour-dream|tour:4|整理记忆/授权的活动/采纳建议|Start Dreaming/recent activity/You decide
@@ -23,7 +23,7 @@ home-review|desk:review|活动分布/今日复盘/本周回顾|Activity/Daily re
 home-dream|desk:dream|最近一次整理/立即触发整理/请你确认|Latest digest/Start Dreaming/For your review
 memory-overview|tab:memory|搜索记忆/人物/最近更新|Search memory/People/Recently updated
 memory-people|panel:people|人物关系/交互设计/朋友|People map/Product designer/Friends
-memory-search|tab:memory|Jarvis Mobile/语音体验|Jarvis Mobile/Test voice
+memory-search|tab:memory|MemoraX Work/语音体验|MemoraX Work/Test voice
 memory-projects|tab:memory|城市声音档案/春季展览/雨夜|City sound archive/Spring exhibition/Record a rainy evening
 settings|tab:settings|重看新手指引/发件箱与诊断/切换或配对/退出演示|Outbox & diagnostics/Replay first-use/Exit demo
 guides|panel:guides|操作指南/用二维码/弱网/一键部署|Operational guides/Pair by QR/Offline queue/Deploy over SSH
@@ -91,7 +91,7 @@ if __name__=='__main__':
     assert matrix
     try:
         sim('bootstatus',device,'-b')
-        sim('install',device,str(scratch/'derived/Build/Products/Debug-iphonesimulator/JarvisMobile.app'))
+        sim('install',device,str(scratch/'derived/Build/Products/Debug-iphonesimulator/MemoraX Work.app'))
         docs=Path(sim('get_app_container',device,bundle,'data'))/'Documents'
         for offset in range(0,len(matrix),opt.batch_size):
             group=matrix[offset:offset+opt.batch_size]

@@ -21,10 +21,10 @@ Use WeCom on your phone to authorize a bot for selected work data. Your organiza
 
 ## Privacy and removal
 
-Jarvis uses read operations only. The bundled official client reports calling process names to WeCom. Its credentials are encrypted locally in a dedicated directory with a local key fallback. Protect access to your Mac account.
+MemoraX Work uses read operations only. The bundled official client reports calling process names to WeCom. Its credentials are encrypted locally in a dedicated directory with a local key fallback. Protect access to your Mac account.
 
-Sync runs every 20 minutes by default while Jarvis is running. A successful sync replaces the snapshot with your selected scope. With “Use in Jarvis” on, selected records can inform search, Dreaming and reviews, and may be shared with your chosen model.
+Sync runs every 20 minutes by default while MemoraX Work is running. A successful sync replaces the snapshot with your selected scope. With “Use in MemoraX Work” on, selected records can inform search, Dreaming and reviews, and may be shared with your chosen model.
 
-If changing scope fails, sync still uses the last successful selection. Turn off “Use in Jarvis” to pause.
+If changing scope fails, sync still uses the last successful selection. Turn off “Use in MemoraX Work” to pause.
 
 Before scanning again, including after authorization expires or when switching bots or organizations, click “Disconnect” to remove local authorization files and the snapshot. Revoke the bot separately in WeCom. Existing memories are managed separately.

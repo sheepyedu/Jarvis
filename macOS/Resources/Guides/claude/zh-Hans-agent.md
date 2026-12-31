@@ -11,11 +11,11 @@
 
 2. 在 Claude Code 里，打开一条最近的对话。首次使用时，完成一次简短问答，确认能在这台 Mac 上重新找到它。
 
-3. 在 Jarvis 里，打开「连接器 → Claude」。这里查找的是已有历史。自定义 API 的地址和密钥仍在本机 Claude Code 中管理。
+3. 在 MemoraX Work 里，打开「连接器 → Claude」。这里查找的是已有历史。自定义 API 的地址和密钥仍在本机 Claude Code 中管理。
 
-4. 在 Jarvis 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
+4. 在 MemoraX Work 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
 
-5. 在 Jarvis 里，核对「最近成功同步」后，回到首页，带上原项目名和日期询问之前讨论过的问题。
+5. 在 MemoraX Work 里，核对「最近成功同步」后，回到首页，带上原项目名和日期询问之前讨论过的问题。
 
 ## 命令行补充
 
@@ -31,19 +31,19 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli claude probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli claude sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli claude probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli claude sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli claude status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli claude status
 ```
 
 核对 providers 中的本机来源和刷新时间，再用 `claude list` 查一条熟悉的会话。未命中时用 --all 检查是否只有元数据。

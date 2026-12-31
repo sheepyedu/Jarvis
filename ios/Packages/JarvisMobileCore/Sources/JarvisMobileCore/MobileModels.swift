@@ -245,7 +245,6 @@ public struct MobileTodo: Codable, Equatable, Sendable, Identifiable {
     public var proofs: [JSONValue]?
     public var dreamManaged: Bool?
     public var dreamFinished: Date?
-    public var taskDomain: String?
     public var privateTaskID: String?
     public var proposedCompletion: MobileTodoProposal?
     public var plan: JSONValue?
@@ -257,7 +256,7 @@ public struct MobileTodo: Codable, Equatable, Sendable, Identifiable {
     public init(
         id: String = UUID().uuidString, text: String, due: Date? = nil, priority: Bool = false, created: Date = Date(),
         finished: Date? = nil, insight: JSONValue? = nil, proofs: [JSONValue]? = nil, dreamManaged: Bool? = nil,
-        dreamFinished: Date? = nil, taskDomain: String? = nil, privateTaskID: String? = nil,
+        dreamFinished: Date? = nil, privateTaskID: String? = nil,
         proposedCompletion: MobileTodoProposal? = nil, plan: JSONValue? = nil, actionGroup: String? = nil,
         declinedEvidence: [String]? = nil, rev: Int = 0, fieldRevs: [String: Int] = [:]
     ) {
@@ -271,7 +270,6 @@ public struct MobileTodo: Codable, Equatable, Sendable, Identifiable {
         self.proofs = proofs
         self.dreamManaged = dreamManaged
         self.dreamFinished = dreamFinished
-        self.taskDomain = taskDomain
         self.privateTaskID = privateTaskID
         self.proposedCompletion = proposedCompletion
         self.plan = plan
@@ -292,7 +290,6 @@ public struct MobileTodo: Codable, Equatable, Sendable, Identifiable {
         case proofs
         case dreamManaged = "dream_managed"
         case dreamFinished = "dream_finished"
-        case taskDomain = "task_domain"
         case privateTaskID = "private_task_id"
         case proposedCompletion = "proposed_completion"
         case plan
@@ -314,7 +311,6 @@ public struct MobileTodo: Codable, Equatable, Sendable, Identifiable {
         proofs = try c.decodeIfPresent([JSONValue].self, forKey: .proofs)
         dreamManaged = try c.decodeIfPresent(Bool.self, forKey: .dreamManaged)
         dreamFinished = try c.decodeIfPresent(Date.self, forKey: .dreamFinished)
-        taskDomain = try c.decodeIfPresent(String.self, forKey: .taskDomain)
         privateTaskID = try c.decodeIfPresent(String.self, forKey: .privateTaskID)
         proposedCompletion = try c.decodeIfPresent(MobileTodoProposal.self, forKey: .proposedCompletion)
         plan = try c.decodeIfPresent(JSONValue.self, forKey: .plan)
@@ -362,7 +358,6 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
     public var evidenceTrail: [String]?
     public var originNotes: [String]?
     public var importance: Int?
-    public var taskDomain: String?
     public var deadline: Date?
     public var lastActivity: Date?
     public var memoryDomain: String?
@@ -382,7 +377,7 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         contactKey: String? = nil, interactions: Int? = nil, peopleGroup: MobilePeopleGroup? = nil,
         formerNames: [String]? = nil, heatOverride: Int? = nil, photo: Data? = nil, samplePortraitIndex: Int? = nil,
         frozenAt: Date? = nil, dreamManaged: Bool? = nil, evidenceTrail: [String]? = nil, originNotes: [String]? = nil,
-        importance: Int? = nil, taskDomain: String? = nil, deadline: Date? = nil, lastActivity: Date? = nil,
+        importance: Int? = nil, deadline: Date? = nil, lastActivity: Date? = nil,
         memoryDomain: String? = nil, privateReminder: MobileTodo? = nil, reminderArchivedInto: String? = nil,
         reviewedByAgent: Date? = nil, finishProposal: MobileTodoProposal? = nil, rejectedFinish: String? = nil,
         rev: Int = 0, fieldRevs: [String: Int] = [:], frozen: Bool? = nil
@@ -411,7 +406,6 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         self.evidenceTrail = evidenceTrail
         self.originNotes = originNotes
         self.importance = importance
-        self.taskDomain = taskDomain
         self.deadline = deadline
         self.lastActivity = lastActivity
         self.memoryDomain = memoryDomain
@@ -450,7 +444,6 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         case evidenceTrail = "evidence_trail"
         case originNotes = "origin_notes"
         case importance
-        case taskDomain = "task_domain"
         case deadline
         case lastActivity = "last_activity"
         case memoryDomain = "memory_domain"
@@ -469,7 +462,8 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
         body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
-        category = try c.decode(MobileMemoryCategory.self, forKey: .category)
+        let legacyLife = try c.decode(String.self, forKey: .category) == "life"
+        category = legacyLife ? .knowledge : try c.decode(MobileMemoryCategory.self, forKey: .category)
         updated = try c.decodeIfPresent(Date.self, forKey: .updated) ?? Date()
         source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
         isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
@@ -490,7 +484,6 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         evidenceTrail = try c.decodeIfPresent([String].self, forKey: .evidenceTrail)
         originNotes = try c.decodeIfPresent([String].self, forKey: .originNotes)
         importance = try c.decodeIfPresent(Int.self, forKey: .importance)
-        taskDomain = try c.decodeIfPresent(String.self, forKey: .taskDomain)
         deadline = try c.decodeIfPresent(Date.self, forKey: .deadline)
         lastActivity = try c.decodeIfPresent(Date.self, forKey: .lastActivity)
         memoryDomain = try c.decodeIfPresent(String.self, forKey: .memoryDomain)
@@ -502,6 +495,43 @@ public struct MobileMemory: Codable, Equatable, Sendable, Identifiable {
         rev = try c.decodeIfPresent(Int.self, forKey: .rev) ?? 0
         fieldRevs = try c.decodeIfPresent([String: Int].self, forKey: .fieldRevs) ?? [:]
         frozen = try c.decodeIfPresent(Bool.self, forKey: .frozen)
+        if legacyLife { migrateLegacyLife() }
+        if category == .tasks {
+            enum LegacyKey: String, CodingKey { case taskDomain = "task_domain" }
+            let legacy = try decoder.container(keyedBy: LegacyKey.self)
+            migrateTaskScope(try legacy.decodeIfPresent(String.self, forKey: .taskDomain))
+        }
+    }
+
+    // Retain the old work-only access boundary without storing a task category.
+    mutating func migrateTaskScope(_ legacyDomain: String?) {
+        if legacyDomain == "life" && memoryDomain == "work" {
+            memoryDomain = "mixed"
+        } else if memoryDomain == nil && (legacyDomain == "life" || legacyDomain == "work") {
+            memoryDomain = legacyDomain
+        }
+    }
+
+    // Old Mac snapshots and pending edits used these indices for unrelated
+    // fields. Keep their original meaning in the note, independent of locale.
+    mutating func migrateLegacyLife() {
+        var notes: [String] = []
+        let labels = ["0": "活动与场景", "1": "频率", "2": "时间与地点", "3": "习惯与变化"]
+        let states = [1: "计划", 2: "自述", 3: "观测", 4: "趋势"]
+        if let label = states[state] { notes.append("原状态：\(label)") }
+        for key in fields.keys.sorted() {
+            if let text = fields[key], !text.isEmpty {
+                notes.append("\(labels[key] ?? key)：\(text)")
+            }
+        }
+        if !notes.isEmpty {
+            if !body.isEmpty { body += "\n\n" }
+            body += notes.joined(separator: "\n")
+        }
+        fields = [:]
+        category = .knowledge
+        state = 0
+        if memoryDomain != "mixed" { memoryDomain = "life" }
     }
 }
 

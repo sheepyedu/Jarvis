@@ -19,7 +19,7 @@ struct ChatHost: Sendable {
         goalMode = !isolated && (client.goalScope != nil || client.goalRequest != nil)
         scheduleSave = isolated ? nil : client.scheduleSave
         provider = ConnectorAI.enabled ? "jarvis_api" : (client.useEnvironment ? "jarvis_work" : "openai")
-        heading = client.memoryOnly ? "Jarvis Memory" : "Jarvis Home"
+        heading = client.memoryOnly ? "MemoraX Work Memory" : "MemoraX Work Home"
         if client.access == .selected {
             tools = nil
             return
@@ -63,12 +63,12 @@ struct ChatHost: Sendable {
             definitions.append(HomeSchedule.tool)
             thread["dynamicTools"] = definitions
             thread["developerInstructions"] = (thread["developerInstructions"] as? String ?? "")
-                + " For user-requested reminders and scheduled tasks in Jarvis, use jarvis_schedule only. Do not use external automations, OS schedulers or genui. Clarify missing details. Wait for the user's save confirmation and report only the receipt. Never retry after a refusal."
+                + " For user-requested reminders and scheduled tasks in MemoraX Work, use jarvis_schedule only. Do not use external automations, OS schedulers or genui. Clarify missing details. Wait for the user's save confirmation and report only the receipt. Never retry after a refusal."
         }
         if !options.tier.isEmpty { thread["serviceTier"] = options.tier }
         if isolated {
             thread["baseInstructions"] =
-                "You are Jarvis, a personal assistant. Follow the current task within its explicit scope."
+                "You are MemoraX Work, a personal assistant. Follow the current task within its explicit scope."
             thread["environments"] = [Object]()
             thread["selectedCapabilityRoots"] = [Object]()
             thread["isolatedDynamicTools"] = true

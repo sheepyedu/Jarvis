@@ -24,7 +24,7 @@ struct MobileGuidesView: View {
                 "qrcode.viewfinder", t("用二维码连接 Mac", "Pair by QR"),
                 [
                     t(
-                        "在 Mac 的 Jarvis 设置中启用手机连接，生成配对码。手机默认优先连接配对码中的远程中继。",
+                        "在 Mac 的 MemoraX Work 设置中启用手机连接，生成配对码。手机默认优先连接配对码中的远程中继。",
                         "Enable mobile access on your Mac and generate a pairing code. The phone prefers the relay in the invitation."),
                     t(
                         "手机扫码或粘贴完整配对码。需要查找附近的 Mac 时，展开“局域网备用连接”并允许本地网络访问。",
@@ -72,8 +72,8 @@ struct MobileGuidesView: View {
                         "在 Mac 上先核对 SSH 主机指纹和密钥。使用 root 或具有免交互 sudo 权限的账号。",
                         "Verify the SSH host fingerprint and key on Mac. Use root or a user with passwordless sudo."),
                     t(
-                        "在 Mac 的部署设置中选择服务器，或替换下方主机和域名后执行脚本。看到 Jarvis Relay ready 后核对 /health。",
-                        "Select the server in Mac settings, or replace the host and domain below. Look for Jarvis Relay ready and verify /health."
+                        "在 Mac 的部署设置中选择服务器，或替换下方主机和域名后执行脚本。中继启动后检查 /health。",
+                        "Select the server in Mac settings, or replace the host and domain below. Once the relay starts, check /health."
                     ),
                     t(
                         "没有域名时默认仅监听服务器本机。远程访问仍需要 HTTPS。",

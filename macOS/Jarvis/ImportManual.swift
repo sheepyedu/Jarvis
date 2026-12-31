@@ -8,14 +8,14 @@ struct ImportManual: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: "book.pages").foregroundStyle(app.accent)
-                Text(t("连接器指南", "Connector guide")).font(.headline)
+                Image(deskIcon: "book.pages").foregroundStyle(app.accent)
+                Text(t("连接器指南", "Connector guide")).deskFont(.headline)
                 Spacer()
-                Picker("", selection: $page) {
-                    Text(t("如何导入", "Import")).tag(0)
-                    Text(t("编写规范", "Specification")).tag(1)
-                    Text(t("示例", "Example")).tag(2)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                DeskPageTabs(t("连接器指南", "Connector guide"), selection: $page, [
+                    .init(0, t("如何导入", "Import")),
+                    .init(1, t("编写规范", "Specification")),
+                    .init(2, t("示例", "Example"))
+                ])
             }
             Divider()
             Group {
@@ -41,8 +41,8 @@ struct ImportManual: View {
                     step(
                         "04", t("更新和移除", "Refresh or remove"),
                         t(
-                            "更新原文件后，打开已导入的来源，点「立即同步」。文件移动后请重新选择。移除只清除 Jarvis 保存的指南和绑定，保留原文件。",
-                            "After editing the file, open the imported source and click Sync now. Select the file again if moved. Removing it clears Jarvis guides and the binding, keeping the original file."
+                            "更新原文件后，打开已导入的来源，点「立即同步」。文件移动后请重新选择。移除只清除 MemoraX Work 保存的指南和绑定，保留原文件。",
+                            "After editing the file, open the imported source and click Sync now. Select the file again if moved. Removing it clears MemoraX Work guides and the binding, keeping the original file."
                         ))
                 } else if page == 1 {
                     step(
@@ -71,7 +71,7 @@ struct ImportManual: View {
                         ))
                 } else {
                     HStack {
-                        Text(t("完整的只读连接器", "Read-only connector")).font(.headline)
+                        Text(t("完整的只读连接器", "Read-only connector")).deskFont(.headline)
                         Spacer()
                         Button(copied ? t("已复制", "Copied") : t("复制 JSON", "Copy JSON")) {
                             NSPasteboard.general.clearContents()
@@ -79,7 +79,7 @@ struct ImportManual: View {
                                 ConnectorImport.sample(english: app.english), forType: .string)
                         }
                     }
-                    Text(verbatim: ConnectorImport.sample(english: app.english)).font(
+                    Text(verbatim: ConnectorImport.sample(english: app.english)).deskFont(
                         .system(.callout, design: .monospaced)
                     ).padding(13).frame(maxWidth: .infinity, alignment: .leading).background(
                         .black.opacity(0.06), in: .rect(cornerRadius: 10))
@@ -91,14 +91,15 @@ struct ImportManual: View {
                     ).foregroundStyle(.secondary)
                 }
             }.textSelection(.enabled)
-        }.padding(19).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+        }.padding(19)
+        .deskCard(18, lightFill: Color.primary.opacity(0.035), lightBorder: Color.clear)
     }
     private func step(_ number: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(number).font(.caption.monospacedDigit().bold()).foregroundStyle(app.accent).padding(.top, 2)
+            Text(number).deskFont(.caption.monospacedDigit().bold()).foregroundStyle(app.accent).padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.body.weight(.semibold))
-                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3).fixedSize(
+                Text(title).deskFont(.body.weight(.semibold))
+                Text(text).deskFont(.callout).foregroundStyle(.secondary).lineSpacing(3).fixedSize(
                     horizontal: false, vertical: true)
             }
         }

@@ -24,9 +24,9 @@ enum JarvisMCP {
         }
     }
     static let privacy =
-        "isPrivate defaults to false, independent of memoryDomain. Keep ordinary work progress, tasks, meetings, technical plans, colleagues and partners non-private, even in personal chats or notes. Mark only friends or family, personal or sensitive matters, private conversations, explicitly confidential nonpublic facts, purely personal life or protected sources private. The authorized audio service can read and edit them. Never save passwords or tokens. Set memoryDomain by the facts."
+        "isPrivate defaults to false, independent of memoryDomain. Keep ordinary work progress, tasks, meetings, technical plans, colleagues and partners non-private, even in personal chats or notes. Mark only friends or family, personal or sensitive matters, private conversations, explicitly confidential nonpublic facts, purely personal life or protected sources private. The authorized audio service can read and edit them. Never save passwords or tokens. Set the memoryDomain retrieval scope by the facts."
     static let guidance =
-        "isPrivate 控制访问范围，独立于 memoryDomain，默认 false。常规工作信息（项目进度、任务、会议、技术方案、一般协作）及工作上的同事与合作方均设为 false，即使来自个人对话或笔记。仅以下情况设为 true：私交朋友与家人、个人隐私（健康、财务、情感、敏感身份、私人私密谈话）、明确未公开的保密信息、纯私人生活记录，以及程序指定的受保护来源。已获完整记忆授权的录音服务可以查询和更新私密卡。不保存密码或令牌，另按事实归属填写 memoryDomain（work、life、mixed）。人物标题只写完整姓名或已知称呼，班级、单位、身份和角色放进字段，不擅自补全未知姓名。"
+        "isPrivate 控制访问范围，独立于 memoryDomain，默认 false。常规工作信息（项目进度、任务、会议、技术方案、一般协作）及工作上的同事与合作方均设为 false，即使来自个人对话或笔记。仅以下情况设为 true：私交朋友与家人、个人隐私（健康、财务、情感、敏感身份、私人私密谈话）、明确未公开的保密信息、纯私人生活记录，以及程序指定的受保护来源。已获完整记忆授权的录音服务可以查询和更新私密卡。不保存密码或令牌，另按事实填写记忆的检索范围 memoryDomain（work、life、mixed）。人物标题只写完整姓名或已知称呼，班级、单位、身份和角色放进字段，不擅自补全未知姓名。"
     static func restricted(_ source: String) -> Bool { source == "wechat" || source == "wechat-export" }
     static let writes = ["memory_create", "memory_update", "todo_create", "todo_update"]
     static let id: Object = ["type": "string", "minLength": 1, "description": "Use the ID returned by this session."]
@@ -57,16 +57,16 @@ enum JarvisMCP {
             accepted = [
                 "title", "category", "body", "fields", "peopleGroup", "projectType", "projectCategoryID",
                 "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
-                "state", "importance", "taskDomain", "memoryDomain", "due", "isPrivate",
+                "state", "importance", "memoryDomain", "due", "isPrivate",
             ]
         case "memory_update":
             accepted = [
                 "body", "appendBody", "fields", "peopleGroup", "projectType", "projectCategoryID",
                 "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
-                "state", "importance", "taskDomain", "memoryDomain", "due", "isPrivate", "frozen",
+                "state", "importance", "memoryDomain", "due", "isPrivate", "frozen",
             ]
-        case "todo_create": accepted = ["text", "priority", "taskDomain", "due"]
-        default: accepted = ["text", "priority", "taskDomain", "due", "done"]
+        case "todo_create": accepted = ["text", "priority", "due"]
+        default: accepted = ["text", "priority", "due", "done"]
         }
         fields = fields.filter { accepted.contains($0.key) }
         if memory {
@@ -115,7 +115,7 @@ enum JarvisMCP {
                 continue
             }
             let purpose = [
-                "memory_create": "Propose one new card (people, projects, tasks, knowledge or life).",
+                "memory_create": "Propose one new card (people, projects, tasks or knowledge).",
                 "memory_update": "Propose changes to an existing memory. Use body or appendBody.",
                 "todo_create": "Propose one new action for the user.",
                 "todo_update": "Propose a change to a to-do. Completion requires user confirmation.",
@@ -416,8 +416,8 @@ struct DreamActions {
                     }
                 }
                 if args["peopleGroup"] != nil && domain != "people" { throw Reject("peopleGroup: people only.") }
-                if (args["due"] != nil || args["taskDomain"] != nil) && domain != "tasks" {
-                    throw Reject("due / taskDomain: tasks only.")
+                if args["due"] != nil && domain != "tasks" {
+                    throw Reject("due: tasks only.")
                 }
                 if let state = args["state"] as? Int, let category = MemoryCategory(rawValue: domain),
                     !category.states.indices.contains(state)
@@ -460,8 +460,8 @@ struct DreamActions {
                 if value["projectProfile"] != nil && domain != "projects" {
                     throw Reject("memory_create.projectProfile: projects only; omit for \(domain).")
                 }
-                if (value["due"] != nil || value["taskDomain"] != nil) && domain != "tasks" {
-                    throw Reject("memory_create.due/taskDomain: tasks only; omit for \(domain).")
+                if value["due"] != nil && domain != "tasks" {
+                    throw Reject("memory_create.due: tasks only; omit for \(domain).")
                 }
                 if value["due"] != nil && (value["fields"] as? [String: String])?["3"] != nil {
                     throw Reject("memory_create.due: do not set both due and fields[\"3\"].")

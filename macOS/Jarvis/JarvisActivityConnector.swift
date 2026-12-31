@@ -27,7 +27,7 @@ struct JarvisChange: Codable, Identifiable, Equatable {
                 if row.importance != before.importance { fields.append("重要程度") }
                 if row.links != before.links { fields.append("关联") }
                 if row.pinned != before.pinned { fields.append(row.pinned ? "固定" : "取消固定") }
-                if row.category != before.category || row.taskDomain != before.taskDomain
+                if row.category != before.category
                     || row.peopleGroup != before.peopleGroup || row.resolvedProjectType != before.resolvedProjectType
                 {
                     fields.append("分类")
@@ -64,7 +64,6 @@ extension PersonalDesk {
             if old.text != item.text { fields.append("标题") }
             if old.due != item.due { fields.append("截止时间") }
             if old.priority != item.priority { fields.append("重要程度") }
-            if old.taskDomain != item.taskDomain { fields.append("分类") }
             if old.finished != nil && item.finished == nil { fields.append("重新打开") }
             // Completions already have their own timestamp in the to-do source.
             if fields.isEmpty { return }
@@ -82,7 +81,7 @@ extension PersonalDesk {
 enum JarvisActivityConnector {
     static let source = "jarvis"
     static func matches(_ query: String) -> Bool {
-        "Jarvis 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
+        "MemoraX Work 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
             query)
     }
     static func read(root: URL, start: Date, end: Date) throws -> [DreamEvidence] {
@@ -101,24 +100,26 @@ struct JarvisActivityCard: View {
             open = true
         } label: {
             HStack(spacing: 13) {
-                Prism().frame(width: 34, height: 34)
+                WorkAppIcon().frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(t("Jarvis 自身活动", "Jarvis activity")).font(.headline)
+                    Text(t("MemoraX Work 自身活动", "MemoraX Work activity")).deskFont(.headline)
                     Text(t("本机对话、记忆和待办变更，随整理自动读取。", "Reads local chats, memory and to-do changes during each pass."))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 5)
-                Text(t("最近活动", "Recent activity")).font(.callout)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-            }.padding(15).background(.indigo.opacity(0.045), in: .rect(cornerRadius: 16)).contentShape(Rectangle())
+                Text(t("最近活动", "Recent activity")).deskFont(.callout)
+                Image(deskIcon: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            }.padding(15)
+            .deskCard(16, lightFill: Color.indigo.opacity(0.045), lightBorder: Color.clear)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("connector.activity")
-            .sheet(isPresented: $open) { JarvisActivityHistory() }
+            .deskSheet(isPresented: $open) { JarvisActivityHistory() }
     }
 }
 
 struct JarvisActivityHistory: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var events: [DreamEvidence]?
     @State private var problem = false
     @State private var query = ""
@@ -126,10 +127,10 @@ struct JarvisActivityHistory: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Prism().frame(width: 29, height: 29)
-                Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).font(.title2.bold())
+                WorkAppIcon().frame(width: 29, height: 29)
+                Text(t("MemoraX Work · 最近 7 天", "MemoraX Work · Last 7 days")).deskFont(.title2.bold())
                 Spacer()
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
             Text(
                 t(
@@ -137,8 +138,9 @@ struct JarvisActivityHistory: View {
                     "Reads saved records locally. Replies provide context only. Change history starts with this version."
                 )
             )
-            .foregroundStyle(.secondary).font(.callout)
-            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.roundedBorder)
+            .foregroundStyle(.secondary).deskFont(.callout)
+            TextField(t("搜索对话与修改", "Search chats and changes"), text: $query).textFieldStyle(.desk)
+                .deskSearchRegion()
             if let events {
                 let shown = events.filter {
                     query.isEmpty || $0.displayTitle(app.english).localizedStandardContains(query)
@@ -147,21 +149,21 @@ struct JarvisActivityHistory: View {
                 if shown.isEmpty {
                     ContentUnavailableView(
                         query.isEmpty ? t("最近 7 天暂无活动", "No activity in the last 7 days") : t("暂无匹配活动", "No matching activity"),
-                        systemImage: query.isEmpty ? "clock" : "magnifyingglass"
+                        deskIcon: query.isEmpty ? "clock" : "magnifyingglass"
                     )
                     .frame(maxWidth:.infinity, maxHeight:.infinity, alignment:.center)
                 } else {
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(alignment: .leading, spacing: 13) {
                             ForEach(shown, id: \.ref) { event in
                                 HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: event.mine == true ? "person.crop.circle" : "sparkles")
+                                    Image(deskIcon: event.mine == true ? "person.crop.circle" : "sparkles")
                                         .foregroundStyle(.indigo).frame(width: 20)
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack {
-                                            Text(verbatim: event.displayTitle(app.english)).font(.headline).lineLimit(1)
+                                            Text(verbatim: event.displayTitle(app.english)).deskFont(.headline).lineLimit(1)
                                             Spacer()
-                                            Text(event.date, format: .dateTime.month().day().hour().minute()).font(
+                                            Text(event.date, format: .dateTime.month().day().hour().minute()).deskFont(
                                                 .caption
                                             ).foregroundStyle(.secondary)
                                         }
@@ -171,15 +173,15 @@ struct JarvisActivityHistory: View {
                                 Divider()
                             }
                         }.padding(.trailing, 8)
-                    }
+                    }.deskSheetScroll(.top)
                 }
             } else if problem {
-                ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), deskIcon: "exclamationmark.triangle")
                     .frame(maxWidth:.infinity, maxHeight:.infinity, alignment:.center)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(22).sheetBounds(width: 650, height: 515).sheetTint(app.accent)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 515)
             .task {
                 let root = app.home.deletingLastPathComponent()
                 let end = Date()

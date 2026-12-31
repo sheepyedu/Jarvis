@@ -22,6 +22,7 @@ enum EditChecks {
         try AssistantEdits.validateCreation(name: "todo_create", args: ["text": "跟进", "due": "2028-02-29"])
         let rejected: [(String, Input)] = [
             ("memory_update", ["category": "projects", "title": "示例"]),
+            ("memory_create", ["category": "life", "title": "示例"]),
             ("memory_create", ["category": "projects", "title": " "]),
             ("memory_create", ["category": "projects", "title": "示例", "state": 5]),
             ("memory_create", ["category": "projects", "title": "示例", "peopleGroup": "family"]),
@@ -103,14 +104,15 @@ enum EditChecks {
             .badLink, "memory_update",
             ["id": projectID, "expectedRevision": update["revision"]!, "links": [projectID]])
         try checkFailure(
-            .badLink, "memory_create", ["category": "life", "title": "外出", "links": [UUID().uuidString]])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "state": 6])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "fields": ["5": "不存在"]])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "peopleGroup": "family"])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "isPrivate": 1])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "state": false])
+            .badLink, "memory_create", ["category": "knowledge", "title": "外出", "links": [UUID().uuidString]])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life"])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "tasks", "state": 6])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "knowledge", "fields": ["5": "不存在"]])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "knowledge", "peopleGroup": "family"])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "knowledge", "isPrivate": 1])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "knowledge", "state": false])
         try checkFailure(.invalid, "memory_create", ["title": "   ", "category": "projects"])
-        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "life", "photo": "不可写"])
+        try checkFailure(.invalid, "memory_create", ["title": "外出", "category": "knowledge", "photo": "不可写"])
         try checkFailure(.invalid, "memory_delete", ["id": personID])
         try send(
             "memory_update",
@@ -120,14 +122,15 @@ enum EditChecks {
             ])
         precondition(store.records[0].isPrivate && store.records[0].body == "已确认的资料\n\n后续资料")
         precondition(store.records[0].links.first?.uuidString == projectID && store.records[0].heatOverride == nil)
-        for kind in ["tasks", "life", "knowledge"] {
+        for kind in ["tasks", "knowledge"] {
             let params: Input = ["category": kind, "title": "示例 " + kind]
             let first = try send("memory_create", params)
             let again = try send("memory_create", params)
             precondition(again["id"] as? String == first["id"] as? String && again["changed"] as? Bool == false)
             precondition(!store.records[0].isPrivate)
         }
-        precondition(MemoryStore(folder: folder).records == store.records && store.records.count == 5)
+        precondition(MemoryStore(folder: folder).records == store.records && store.records.count == 4)
+        precondition(Set(store.records.map(\.category)) == Set(MemoryCategory.allCases))
         var tracking = TrackingLedger()
         tracking.policy.sources = Set(TrackingPolicy.ids)
         app.desk.tracking = tracking
@@ -169,7 +172,7 @@ enum EditChecks {
         let library = folder.appendingPathComponent("library-v1.json")
         let bad = Data("corrupted".utf8)
         try bad.write(to: library, options: .atomic)
-        try checkFailure(.stale, "memory_create", ["category": "life", "title": "不可覆盖外部变更"])
+        try checkFailure(.stale, "memory_create", ["category": "knowledge", "title": "不可覆盖外部变更"])
         let corruptStore = MemoryStore(folder: folder)
         let deskFile = desktop.appendingPathComponent("desk-v1.json")
         try bad.write(to: deskFile, options: .atomic)
@@ -186,7 +189,7 @@ enum EditChecks {
         precondition(a == bad && b == bad)
         try archiveChecks(root: base.appendingPathComponent("archive"))
         print(
-            "Edits passed: five memory types, patches, links, stale writes, replay, completion, reopen and storage failure."
+            "Edits passed: four memory types, retired category rejection, patches, links, stale writes, replay, completion, reopen and storage failure."
         )
     }
 
@@ -224,7 +227,7 @@ enum EditChecks {
         try send("memory_create", ["category": "projects", "title": "置顶", "pinned": true], dream: true)
         try send("memory_update", patch(store.allRecords[0], ["appendBody": "verified"]),dream:true)
         precondition(store.allRecords[0].pinned && store.allRecords[0].body.contains("verified"))
-        try send("memory_create", ["category": "life", "title": "个人条目", "isPrivate": true], dream: true)
+        try send("memory_create", ["category": "knowledge", "title": "个人条目", "isPrivate": true], dream: true)
         try protect("memory_update", patch(store.allRecords[0], ["isPrivate": false]))
         let anchor = store.allRecords[0]
         try send(

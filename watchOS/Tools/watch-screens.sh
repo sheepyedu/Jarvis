@@ -24,7 +24,7 @@ xcrun simctl bootstatus "$d" -b > "$out/boot.log"
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   SDK=watchsimulator CONFIGURATION=Debug bash watchOS/build.sh > "$out/build.log" 2>&1
 fi
-bundle="${DERIVED_DIR:-$ROOT/watchOS/.build/Derived}/Build/Products/Debug-watchsimulator/JarvisWatch.app"
+bundle="${DERIVED_DIR:-$ROOT/watchOS/.build/Derived}/Build/Products/Debug-watchsimulator/MemoraX Work.app"
 app="$(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist")"
 xcrun simctl install "$d" "$bundle"
 printf '%s\n' "$app" > "$out/bundle-id.txt"

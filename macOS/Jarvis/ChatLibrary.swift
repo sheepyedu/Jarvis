@@ -6,6 +6,9 @@ struct ChatFolder: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
     var members: Set<Member> = []
+    // Older sidebar folders have no custom glyph.
+    var icon: String?
+    var symbol: String { icon ?? "folder" }
 }
 
 extension PersonalDesk {
@@ -24,17 +27,20 @@ extension JarvisStore {
         desk.fileChat(member, in: folder)
     }
 
-    @discardableResult func saveChatFolder(name: String, id: UUID? = nil) -> UUID? {
+    @discardableResult func saveChatFolder(name: String, icon: String? = nil, id: UUID? = nil) -> UUID? {
         let title = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(56))
         var folders = desk.chatFolders ?? []
         guard !title.isEmpty, !folders.contains(where: { $0.id != id && $0.name.localizedCaseInsensitiveCompare(title) == .orderedSame })
         else { return nil }
         let key = id ?? UUID()
+        let customIcon = icon == "folder" ? nil : icon
         if let id {
             guard let i = folders.firstIndex(where: { $0.id == id }) else { return nil }
             folders[i].name = title
+            // A name-only edit preserves the icon. Picking the default explicitly clears it.
+            if icon != nil { folders[i].icon = customIcon }
         } else {
-            folders.append(ChatFolder(id: key, name: title))
+            folders.append(ChatFolder(id: key, name: title, icon: customIcon))
         }
         desk.chatFolders = folders
         return key
@@ -52,16 +58,25 @@ struct ChatFolderMenu: View {
 
     var body: some View {
         if let folders = app.desk.chatFolders, !folders.isEmpty {
-            Menu(app.t("移至文件夹", "Move to folder"), systemImage: "folder") {
+            DeskMenu(indicator: true) {
                 ForEach(folders) { folder in
-                    Button { app.fileChat(member, in: folder.id) } label: {
-                        Label(folder.name, systemImage: folder.members.contains(member) ? "checkmark" : "folder")
-                    }
+                    let selected = folder.members.contains(member)
+                    DeskMenuAction {
+                        app.fileChat(member, in: folder.id)
+                    } label: {
+                        Label { Text(verbatim: folder.name) } icon: { FolderGlyph(name: folder.symbol) }
+                        Spacer(minLength: 8)
+                        if selected { Image(deskIcon: "checkmark").font(.system(size: 13)) }
+                    }.accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 if folders.contains(where: { $0.members.contains(member) }) {
-                    Divider()
-                    Button(app.t("移出文件夹", "Remove from folder")) { app.fileChat(member, in: nil) }
+                    DeskMenuSeparator()
+                    DeskMenuAction(app.t("移出文件夹", "Remove from folder"), deskIcon: "minus.circle") {
+                        app.fileChat(member, in: nil)
+                    }
                 }
+            } label: {
+                Label { Text(app.t("移至文件夹", "Move to folder")) } icon: { FolderGlyph(name: "folder") }
             }
         }
     }
@@ -201,18 +216,89 @@ extension JarvisStore {
     }
 }
 
+// Keep the action slot in the layout so revealing it never shifts a title or count.
+private struct LibraryAccessory: ViewModifier {
+    var pinnedChat: UUID?
+    var processing = false
+    var unread = false
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.railRowHovered) private var hovered
+    @Environment(\.isFocused) private var labelFocused
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @FocusState private var actionFocused: Bool
+    @FocusState private var pinFocused: Bool
+
+    private func unpin() {
+        guard let id = pinnedChat,
+              app.desk.chats.contains(where: { $0.id == id && $0.pinned && !$0.archived }) else { return }
+        app.togglePin(id)
+    }
+
+    private func pinButton(_ id: UUID) -> some View {
+        let hint = app.t("取消置顶", "Unpin")
+        return Button(action: unpin) {
+            RailGlyph(symbol: "pin.fill", size: 14)
+                .frame(width: 24, height: RailLayout.row)
+        }
+        .buttonStyle(DeskActionStyle(tintOnly: true))
+        .focused($pinFocused)
+        .accessibilityLabel(hint)
+        .accessibilityIdentifier("recent.unpin." + id.uuidString)
+        .deskTooltip(hint)
+        .deskMenuOutsideAction(unpin)
+    }
+
+    func body(content: Content) -> some View {
+        let visible = hovered || labelFocused || actionFocused || pinFocused || voiceOver
+        HStack(spacing: 0) {
+            if !processing, let pinnedChat {
+                // Only an empty menu slot can be used by the pin at rest.
+                pinButton(pinnedChat)
+                    .offset(x: visible || unread ? 0 : 28)
+                    .animation(reduced ? nil : .smooth(duration: 0.18), value: visible || unread)
+            }
+            content
+                .focused($actionFocused)
+                .allowsHitTesting(visible)
+                .opacity(visible ? 1 : 0)
+                .overlay {
+                    if !visible {
+                        Group {
+                            if processing {
+                                DeskLoader().foregroundStyle(.primary)
+                            } else if unread {
+                                Circle().fill(.blue).frame(width: 8, height: 8)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                    }
+                }
+                .animation(reduced ? nil : .easeOut(duration: 0.1), value: visible)
+            // While processing, keep the pin to the right of the shared loader/menu slot.
+            if processing, let pinnedChat {
+                pinButton(pinnedChat).padding(.trailing, 4)
+            }
+        }
+    }
+}
+
 struct ChatLibraryView: View {
     @EnvironmentObject private var app: JarvisStore
+    @ObservedObject private var inbox = ReplyInbox.shared
     @State private var expanded = false
+    @State private var showFolders = true
+    @State private var showRecent = true
     @State private var openFolders = Set<UUID>()
-    @State private var folderName = ""
-    @State private var editingFolder: UUID?
+    @State private var editingFolder: ChatFolder?
     @State private var namingFolder = false
     @State private var deletingFolder: ChatFolder?
     @State private var editing: ChatLog?
     @State private var name = ""
     @Binding var delete: UUID?
-    @State private var hovered: UUID?
+    private let textInset = RailLayout.inset + (RailLayout.icon - 13) / 2
     private func t(_ cn: String, _ en: String) -> String { app.t(cn, en) }
     private func startRename(_ chat: ChatLog) {
         name = chat.title
@@ -220,151 +306,241 @@ struct ChatLibraryView: View {
     }
     @ViewBuilder private func actions(_ chat: ChatLog) -> some View {
         if !chat.archived {
-            Button(
+            DeskMenuAction(
                 chat.pinned ? t("取消置顶", "Unpin") : t("置顶对话", "Pin chat"),
-                systemImage: chat.pinned ? "pin.slash" : "pin"
+                deskIcon: chat.pinned ? "pin.slash" : "pin"
             ) {
                 app.togglePin(chat.id)
             }
         }
-        Button(t("重命名", "Rename"), systemImage: "pencil") {
+        DeskMenuAction(t("重命名", "Rename"), deskIcon: "pencil") {
             startRename(chat)
         }
         ChatFolderMenu(member: .home(chat.id))
-        Divider()
-        Button(t("删除", "Delete"), systemImage: "trash", role: .destructive) { delete = chat.id }
+        DeskMenuSeparator()
+        DeskMenuAction(t("删除", "Delete"), deskIcon: "trash", role: .destructive) { delete = chat.id }
     }
 
-    private func row(_ chat: ChatLog) -> some View {
+    private func row(_ chat: ChatLog, nested: Bool) -> some View {
         let current = app.chatID == chat.id && app.section == .jarvis && app.mode == .chat
-        return HStack(spacing: 3) {
-            Button {
-                app.openChat(chat.id)
-            } label: {
-                HStack(spacing: 8) {
-                    Prism().frame(width:16,height:16).accessibilityLabel("Jarvis")
-                    if chat.pinned { Image(systemName:"pin.fill").font(.caption2).foregroundStyle(app.accent) }
-                    Text(verbatim: chat.title.isEmpty ? t("新对话","New chat") : chat.title).lineLimit(1)
-                    Spacer(minLength: 0)
-                    ReplyDot(home:chat.id)
-                }.font(.callout).padding(.leading, 11).frame(height: 32).contentShape(Rectangle())
-            }.buttonStyle(RecentChatStyle(rename:{startRename(chat)},renameLabel:t("重命名","Rename")))
-             .help(chat.title).accessibilityIdentifier("recent.home."+chat.id.uuidString)
-            Menu {
+        let processing = app.isChatPending(chat.id)
+        let unread = inbox.unread(home: chat.id)
+        let status = [
+            chat.pinned ? t("已置顶", "Pinned") : nil,
+            processing ? t("正在处理", "Processing") : nil,
+            unread ? t("有未读回复", "Unread reply") : nil
+        ].compactMap { $0 }.joined(separator: " · ")
+        let title = chat.title.isEmpty ? t("新对话", "New chat") : chat.title
+        return HStack(spacing: 0) {
+            RecentChatButton(selected: current, open: { app.openChat(chat.id) }) {
+                Text(verbatim: title).lineLimit(1)
+                    .deskMeasure("会话标题", .label)
+                    .deskFont(.system(size: 13, weight: current ? .medium : .regular))
+                    .padding(.leading, nested ? RailLayout.inset + RailLayout.icon + RailLayout.gap : textInset)
+                    .frame(maxWidth: .infinity, minHeight: RailLayout.row, alignment: .leading)
+            }
+            .help(title).accessibilityIdentifier("recent.home." + chat.id.uuidString)
+            .accessibilityAction(named: Text(t("重命名", "Rename"))) { startRename(chat) }
+            .accessibilityValue(status)
+            DeskMenu(tintOnly: true) {
                 actions(chat)
             } label: {
-                Image(systemName: "ellipsis").frame(width: 22, height: 27)
+                RailGlyph(symbol: "ellipsis", size: 14).frame(width: 32, height: RailLayout.row)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .foregroundStyle(.secondary).opacity(hovered == chat.id || current ? 1 : 0.4)
-            .accessibilityLabel(t("对话选项", "Chat options")).padding(.trailing, 7)
-        }.background(.primary.opacity(current ? 0.075 : hovered == chat.id ? 0.04 : 0), in: .rect(cornerRadius: 10))
-            .contentShape(Rectangle()).contextMenu { actions(chat) }
-            .onHover { if $0 { hovered = chat.id } else if hovered == chat.id { hovered = nil } }
+            .fixedSize()
+            .accessibilityLabel(t("对话选项", "Chat options"))
+            .deskTooltip(t("对话选项", "Chat options"))
+            .modifier(LibraryAccessory(pinnedChat: chat.pinned ? chat.id : nil, processing: processing, unread: unread))
+        }
+        .railSurface(selected: current)
+        .deskMeasure(nested ? "文件夹内对话" : "最近对话", .control)
+        .deskContextMenu { actions(chat) }
+    }
+
+    private func groupTitle(_ title: String, showing: Binding<Bool>, count: Int? = nil) -> some View {
+        Button {
+            showing.wrappedValue.toggle()
+        } label: {
+            HStack(spacing: 5) {
+                Text(title).deskFont(.system(size: 12, weight: .medium)).lineLimit(1)
+                    .deskMeasure("分组标题", .label)
+                Image(deskIcon: "chevron.right")
+                    .font(.system(size: 11, weight: .medium))
+                    .rotationEffect(.degrees(showing.wrappedValue ? 90 : 0))
+                    .frame(width: 12, height: 12)
+                    .modifier(LibraryAccessory())
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                if let count, count > 0 {
+                    Text(count, format: .number).deskFont(.system(size: 11)).monospacedDigit()
+                        .padding(.trailing, 12)
+                }
+            }
+            .foregroundStyle(.secondary)
+            // Align the text with the visible leading edge of the 13 pt row glyphs.
+            .padding(.leading, textInset)
+            .frame(height: 27).contentShape(Rectangle())
+        }
+        .deskButtonCursors(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(showing.wrappedValue ? t("已展开", "Expanded") : t("已收起", "Collapsed"))
     }
 
     private func nameFolder(_ folder: ChatFolder? = nil) {
-        editingFolder = folder?.id
-        folderName = folder?.name ?? ""
+        editingFolder = folder
         namingFolder = true
     }
 
+    private func folderRow(_ folder: ChatFolder, open: Bool, selected: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button {
+                if open { openFolders.remove(folder.id) } else { openFolders.insert(folder.id) }
+            } label: {
+                HStack(spacing: RailLayout.gap) {
+                    FolderGlyph(name: folder.symbol, size: 15)
+                        .deskMeasure("文件夹图标", .glyph)
+                        .frame(width: RailLayout.icon).foregroundStyle(open ? .primary : .secondary)
+                    Text(verbatim: folder.name).lineLimit(1)
+                        .deskMeasure("文件夹名称", .label)
+                    Spacer(minLength: 0)
+                }
+                .deskFont(.system(size: 13))
+                .padding(.leading, RailLayout.inset)
+                .frame(height: RailLayout.row).contentShape(Rectangle())
+            }
+            .accessibilityValue(open ? t("已展开", "Expanded") : t("已收起", "Collapsed"))
+            Button {
+                openFolders.insert(folder.id)
+                app.startNewChat(in: folder.id)
+            } label: {
+                RailGlyph(symbol: "plus.bubble", size: 15)
+                    .frame(width: 32, height: RailLayout.row)
+            }
+            .buttonStyle(DeskActionStyle(tintOnly: true))
+            .deskMeasure("图标按钮", .control)
+            .deskTooltip(t("在文件夹中新建对话", "New chat in folder"))
+            .accessibilityLabel(t("在文件夹中新建对话", "New chat in folder"))
+            .accessibilityIdentifier("rail.folder.newChat." + folder.id.uuidString)
+            .modifier(LibraryAccessory())
+        }
+        .deskButtonCursors(.plain)
+        .railSurface(selected: selected)
+        .deskMeasure("文件夹行", .control)
+        .deskContextMenu {
+            DeskMenuAction(t("编辑文件夹", "Edit folder"), deskIcon: "pencil") { nameFolder(folder) }
+            DeskMenuAction(t("删除文件夹", "Delete folder"), deskIcon: "trash", role: .destructive) {
+                deletingFolder = folder
+            }
+        }
+    }
+
     private func folders(_ entries: [UUID: [ChatLog]]) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(t("文件夹", "Folders")).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                Spacer()
-                Button { nameFolder() } label: { Image(systemName: "folder.badge.plus") }
-                    .accessibilityLabel(t("新建文件夹", "New folder")).help(t("新建文件夹", "New folder"))
-            }.buttonStyle(.plain).padding(.horizontal, 13).padding(.bottom, 3)
-            ForEach(app.desk.chatFolders ?? []) { folder in
-                let open = openFolders.contains(folder.id)
-                HStack(spacing: 6) {
-                    Button {
-                        if open { openFolders.remove(folder.id) } else { openFolders.insert(folder.id) }
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: open ? "folder.fill" : "folder").foregroundStyle(app.accent)
-                            Text(verbatim: folder.name).lineLimit(1)
-                            Spacer(minLength: 2)
-                        }.contentShape(Rectangle())
+        VStack(spacing: 1) {
+            HStack(spacing: 0) {
+                groupTitle(t("文件夹", "Folders"), showing: $showFolders)
+                Button { nameFolder() } label: {
+                    Image(deskIcon: "plus")
+                }
+                .deskBarControl(side: 26).frame(width: 32, height: 27)
+                .accessibilityLabel(t("新建文件夹", "New folder"))
+                .accessibilityIdentifier("rail.newFolder")
+                .deskTooltip(t("新建文件夹", "New folder"))
+                .modifier(LibraryAccessory())
+            }
+            .railSurface()
+            if showFolders {
+                ForEach(app.desk.chatFolders ?? []) { folder in
+                    let open = openFolders.contains(folder.id)
+                    let selected = !open && app.section == .jarvis && app.mode == .chat
+                        && app.chatID.map { folder.members.contains(.home($0)) } == true
+                    folderRow(folder, open: open, selected: selected)
+                    if open {
+                        let children = entries[folder.id] ?? []
+                        if children.isEmpty {
+                            Text(t("暂无对话", "No chats")).deskFont(.caption).foregroundStyle(.tertiary)
+                                .padding(.leading, RailLayout.inset + RailLayout.icon + RailLayout.gap)
+                                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                        }
+                        ForEach(children) { chat in row(chat, nested: true) }
                     }
-                    Button {
-                        openFolders.insert(folder.id)
-                        app.startNewChat(in: folder.id)
-                    } label: { Image(systemName: "plus").frame(width: 23, height: 27) }
-                        .help(t("在文件夹中新建对话", "New chat in folder"))
-                        .accessibilityLabel(t("在文件夹中新建对话", "New chat in folder"))
-                }.font(.callout).padding(.horizontal, 11).buttonStyle(.plain)
-                    .contextMenu {
-                        Button(t("重命名", "Rename")) { nameFolder(folder) }
-                        Button(t("删除文件夹", "Delete folder"), role: .destructive) { deletingFolder = folder }
-                    }
-                if open {
-                    let children = entries[folder.id] ?? []
-                    if children.isEmpty {
-                        Text(t("暂无对话", "No chats")).font(.caption).foregroundStyle(.tertiary)
-                    }
-                    ForEach(children) { chat in row(chat).padding(.leading, 10) }
                 }
             }
         }
-        .alert(editingFolder == nil ? t("新建文件夹", "New folder") : t("重命名文件夹", "Rename folder"),
-               isPresented: $namingFolder) {
-            TextField(t("文件夹名称", "Folder name"), text: $folderName)
-            Button(t("取消", "Cancel"), role: .cancel) {}
-            Button(t("保存", "Save")) {
-                if let key = app.saveChatFolder(name: folderName, id: editingFolder) {
-                    openFolders.insert(key)
-                } else { app.flash(t("请输入不重复的文件夹名称", "Enter a unique folder name")) }
-            }.keyboardShortcut(.defaultAction)
+        .deskSheet(isPresented: $namingFolder) {
+            ChatFolderEditor(folder: editingFolder) { title, icon in
+                guard let key = app.saveChatFolder(name: title, icon: icon, id: editingFolder?.id) else {
+                    return false
+                }
+                showFolders = true
+                openFolders.insert(key)
+                return true
+            }
         }
-        .alert(t("删除文件夹？", "Delete folder?"),
+        .deskAlert(t("删除文件夹？", "Delete folder?"),
                isPresented: Binding(get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }),
                presenting: deletingFolder) { folder in
-            Button(t("删除", "Delete"), role: .destructive) { app.deleteChatFolder(folder.id) }
-            Button(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("删除", "Delete"), role: .destructive) { app.deleteChatFolder(folder.id) }
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
         } message: { _ in Text(t("其中的对话会保留。", "The conversations will be kept.")) }
+    }
+
+    private func recent(_ page: SidebarConversationIndex.Page) -> some View {
+        let list = page.chats
+        return VStack(spacing: 1) {
+            groupTitle(t("最近对话", "Recent chats"), showing: $showRecent, count: list.count + app.unsentChats.count)
+                .railSurface()
+            if showRecent {
+                ForEach(app.unsentChats) { draft in
+                    Button { app.resumeUnsentChat(draft.id) } label: {
+                        HStack(spacing: RailLayout.gap) {
+                            let summary = draft.input.composer.summary(english: app.english)
+                            Text(verbatim: summary.isEmpty ? t("未发送草稿", "Unsent draft") : summary).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(t("草稿", "Draft")).deskFont(.caption).foregroundStyle(.secondary)
+                        }
+                        .deskFont(.system(size: 13)).padding(.horizontal, textInset)
+                        .frame(height: RailLayout.row).railSurface()
+                    }
+                    .deskButtonCursors(.plain)
+                }
+                LazyVStack(spacing: 1) {
+                    if list.isEmpty && app.unsentChats.isEmpty {
+                        Text(t("还没有对话", "No chats yet")).deskFont(.callout).foregroundStyle(.tertiary)
+                            .padding(.leading, textInset)
+                            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                    }
+                    ForEach(list.prefix(expanded ? list.count : page.limit)) { chat in
+                        row(chat, nested: false)
+                    }
+                    if list.count > page.limit {
+                        Button {
+                            expanded.toggle()
+                        } label: {
+                            Text(expanded ? t("收起", "Show less") : t("查看全部 \(list.count) 条", "Show all \(list.count)"))
+                                .deskFont(.callout).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, minHeight: RailLayout.row).railSurface()
+                        }
+                        .deskButtonCursors(.plain)
+                    }
+                }
+            }
+        }
     }
 
     var body: some View {
         let page = app.sidebarConversations.page(chats: app.desk.chats, archived: false, folders: app.desk.chatFolders ?? [])
-        let list = page.chats
-        let limit = page.limit
-        VStack(alignment: .leading, spacing: 9) {
-            folders(page.filed).padding(.bottom, 5)
-            Text(t("最近对话", "Recent chats")).font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary).padding(.horizontal, 13)
-            ForEach(app.unsentChats) { draft in
-                Button { app.resumeUnsentChat(draft.id) } label: {
-                    Label(draft.input.text.isEmpty ? t("未发送草稿", "Unsent draft") : draft.input.text,
-                          systemImage: "pencil.line").font(.callout).lineLimit(1)
-                }.buttonStyle(.plain).padding(.horizontal, 12)
-            }
-            LazyVStack(spacing: 3) {
-                if list.isEmpty && page.filed.isEmpty && app.unsentChats.isEmpty {
-                    Text(t("还没有对话", "No chats yet")).font(.callout)
-                        .foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
-                }
-                ForEach(list.prefix(expanded ? list.count : limit)) { chat in
-                    row(chat)
-                }
-                if list.count > limit {
-                    Button(expanded ? t("收起", "Show less") : t("查看全部 \(list.count) 条", "Show all \(list.count)")) {
-                        expanded.toggle()
-                    }
-                    .buttonStyle(.plain).font(.callout).foregroundStyle(.secondary).padding(.top, 7)
-                }
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            folders(page.filed)
+            recent(page)
         }
-        .alert(
+        .deskAlert(
             t("重命名对话", "Rename chat"),
-            isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), presenting: editing
-        ) { chat in
-            TextField(t("对话标题", "Chat title"), text: $name)
-            Button(t("取消", "Cancel"), role: .cancel) {}
-            Button(t("保存", "Save")) { app.renameChat(chat.id, to: name) }.keyboardShortcut(.defaultAction)
+            isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), presenting: editing,
+            input: (t("对话标题", "Chat title"), $name)
+        ) { entry in
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("保存", "Save"), isDefault: true) { app.renameChat(entry.id, to: name) }
         } message: { _ in
             Text(t("留空恢复自动标题，最多 100 个字符。", "Clear to restore the automatic title. Up to 100 characters."))
         }

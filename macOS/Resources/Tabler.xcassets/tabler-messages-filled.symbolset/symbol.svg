@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3300" height="2200" viewBox="0 0 3300 2200">
+<g id="Guides">
+  <line id="Baseline-S" x1="200" y1="696" x2="3100" y2="696" stroke="black"/>
+  <line id="Capline-S" x1="200" y1="625" x2="3100" y2="625" stroke="black"/>
+  <line id="Baseline-M" x1="200" y1="1196" x2="3100" y2="1196" stroke="black"/>
+  <line id="Capline-M" x1="200" y1="1125" x2="3100" y2="1125" stroke="black"/>
+  <line id="Baseline-L" x1="200" y1="1696" x2="3100" y2="1696" stroke="black"/>
+  <line id="Capline-L" x1="200" y1="1625" x2="3100" y2="1625" stroke="black"/>
+  <line id="left-margin-Regular-M" x1="1300" y1="1080" x2="1300" y2="1240" stroke="black"/>
+  <line id="right-margin-Regular-M" x1="1420" y1="1080" x2="1420" y2="1240" stroke="black"/>
+</g>
+<g id="Symbols">
+  <g id="Regular-M" transform="matrix(0.12 0 0 -0.12 1300 1208.5)">
+    <path d="M871 275H869L865 276L855 280L846 287L733 400H458Q424 400 399.5 424.5Q375 449 375 483V733Q375 768 399.5 792.5Q424 817 458 817H833Q868 817 892.5 792.5Q917 768 917 733V317Q917 308 913 301L907 290Q898 279 883 276L879 275Q875 275 871 275ZM292 525V483Q292 438 314.5 400.0Q337 362 375.0 339.5Q413 317 458 317H625V192Q625 157 600.5 132.5Q576 108 542 108H267L154 -4Q142 -17 125.0 -16.5Q108 -16 95.5 -4.5Q83 7 83 25V442Q83 476 107.5 500.5Q132 525 167 525Z"/>
+  </g>
+</g>
+</svg>

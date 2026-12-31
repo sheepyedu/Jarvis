@@ -141,7 +141,7 @@ struct ConnectorInfo: Identifiable, Sendable {
         .init("gmail", "Gmail", "Gmail", "邮件 · 只读", "Mail · Read only"),
         .init("calendar", "日历", "Calendar", "日程与邀请", "Events & invitations"),
         .init("github", "GitHub", "GitHub", "仓库与评审", "Repositories & reviews"),
-        .init("jarvis-pulse", "Jarvis Pulse", "Jarvis Pulse", "Apple Watch 交流录音与待办 · iCloud", "Apple Watch dialogue audio & to-dos · iCloud"),
+        .init("jarvis-pulse", "MemoraX Work · Apple Watch 同步", "MemoraX Work · Apple Watch Sync", "Apple Watch 交流录音与待办 · iCloud", "Apple Watch dialogue audio & to-dos · iCloud"),
         .init("just-press-record", "Just Press Record", "Just Press Record", "iCloud 录音与逐字稿", "iCloud recordings & transcripts"),
         .init("whatsapp", "WhatsApp", "WhatsApp", "本机聊天", "Local chats"),
         .init("messages", "信息", "Messages", "iMessage、短信与 RCS", "iMessage, SMS & RCS"),
@@ -267,10 +267,16 @@ enum ConnectorBridge {
             job["Label"] as? String == "local.jarvis.connector.sync",
             let argv = job["ProgramArguments"] as? [String]
         else { return [] }
-        let old = ["/usr/bin/open", "-ngjW", ConnectorInfo.helper.path, "--args", "--connector", "batch"]
-        let current = [ConnectorInfo.helper.appendingPathComponent("Contents/MacOS/Jarvis").path, "--connector", "batch"]
-        let timed = Array(current.dropLast()) + ["timed"]
-        guard let prefix = [timed,current,old].first(where: { argv.starts(with:$0) }) else { return [] }
+        // Match the exact prior bundle beside this installation so an existing
+        // authorized schedule can move to the renamed executable once.
+        let app = ConnectorInfo.helper
+        let prior = app.deletingLastPathComponent().appendingPathComponent("Jarvis.app")
+        let prefixes = [(app, ReleaseFeed.executablePath), (prior, "Contents/MacOS/Jarvis")].flatMap { bundle, path in
+            let executable = bundle.appendingPathComponent(path).path
+            return [[executable, "--connector", "timed"], [executable, "--connector", "batch"],
+                    ["/usr/bin/open", "-ngjW", bundle.path, "--args", "--connector", "batch"]]
+        }
+        guard let prefix = prefixes.first(where: { argv.starts(with: $0) }) else { return [] }
         return Set(argv.dropFirst(prefix.count)).filter {
             ConnectorInfo.managedSources.contains($0) || $0 == "local_agents" || ConnectorAccount($0)?.batch == true
         }
@@ -964,8 +970,8 @@ enum ConnectorReadFailure: Equatable, Sendable {
                 : "浏览器正在使用历史记录。请完全退出对应浏览器，再点「立即同步」。原选择已保留。"
         }
         if browser && self == .unavailable {
-            return english ? "Check that the selected browser profile still has local history. If it does, check Full Disk Access for Jarvis, reopen Jarvis and use Sync now."
-                : "请确认所选浏览器配置仍有本机历史记录。若记录存在，请检查 Jarvis 的完全磁盘访问，重新打开 Jarvis 后点「立即同步」。"
+            return english ? "Check that the selected browser profile still has local history. If it does, check Full Disk Access for MemoraX Work, reopen MemoraX Work and use Sync now."
+                : "请确认所选浏览器配置仍有本机历史记录。若记录存在，请检查 MemoraX Work 的完全磁盘访问，重新打开 MemoraX Work 后点「立即同步」。"
         }
         let detail: (String,String)
         switch self {
@@ -982,14 +988,14 @@ enum ConnectorReadFailure: Equatable, Sendable {
             detail = ("邮箱同步未完成。请检查连接和邮箱设置后重试。",
                       "Mail sync did not finish. Check the connection and mailbox settings, then retry.")
         case .access:
-            detail = ("系统拒绝读取。请在「完全磁盘访问」中开启当前安装的 Jarvis，退出并重新打开 Jarvis 后点「立即同步」。",
-                      "Access was denied. Enable this copy of Jarvis in Full Disk Access, quit and reopen Jarvis, then use Sync now.")
+            detail = ("系统拒绝读取。请在「完全磁盘访问」中开启当前安装的 MemoraX Work，退出并重新打开 MemoraX Work 后点「立即同步」。",
+                      "Access was denied. Enable this copy of MemoraX Work in Full Disk Access, quit and reopen MemoraX Work, then use Sync now.")
         case .unavailable:
-            detail = ("本机数据库暂时打不开。请先点「立即同步」重试。若仍失败，请检查「完全磁盘访问」中当前的 Jarvis，重新打开应用后再试。",
-                      "The local database could not be opened. Try Sync now. If this continues, check Full Disk Access for this copy of Jarvis and reopen the app.")
+            detail = ("本机数据库暂时打不开。请先点「立即同步」重试。若仍失败，请检查「完全磁盘访问」中当前的 MemoraX Work，重新打开应用后再试。",
+                      "The local database could not be opened. Try Sync now. If this continues, check Full Disk Access for this copy of MemoraX Work and reopen the app.")
         case .calendar:
-            detail = ("请在「隐私与安全性 → 日历」中给 Jarvis 完全访问权限，返回后点「立即同步」。",
-                      "Give Jarvis Full Access in Privacy & Security → Calendars, then use Sync now.")
+            detail = ("请在「隐私与安全性 → 日历」中给 MemoraX Work 完全访问权限，返回后点「立即同步」。",
+                      "Give MemoraX Work Full Access in Privacy & Security → Calendars, then use Sync now.")
         case .busy:
             detail = ("数据库正在使用中，请稍后点「立即同步」重试。","The database is busy. Wait a moment and use Sync now.")
         case .missing:
@@ -997,13 +1003,13 @@ enum ConnectorReadFailure: Equatable, Sendable {
                       "Check that the history or recording folder exists on this Mac, then use Sync now.")
         case .schema, .damaged:
             detail = ("当前版本无法读取本机数据库格式。请检查软件更新，保留原数据库以便排查。",
-                      "Jarvis cannot read this database format. Check for updates and keep the original database intact.")
+                      "MemoraX Work cannot read this database format. Check for updates and keep the original database intact.")
         case .binding:
             detail = ("请在「设置连接」中核对账号和所选范围，再点「立即同步」。",
                       "Check the account and selected sources in Set up, then use Sync now.")
         case .cache:
-            detail = ("Jarvis 的本地缓存暂时无法写入。请检查本机数据文件夹的读写权限，稍后再试。",
-                      "Jarvis could not write its cache. Check access to the local data folder and try again.")
+            detail = ("MemoraX Work 的本地缓存暂时无法写入。请检查本机数据文件夹的读写权限，稍后再试。",
+                      "MemoraX Work could not write its cache. Check access to the local data folder and try again.")
         case .storage:
             detail = ("请先腾出磁盘空间，再点「立即同步」。","Free some disk space, then use Sync now.")
         case .unknown:
