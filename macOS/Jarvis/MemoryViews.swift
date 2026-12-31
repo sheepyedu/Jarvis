@@ -409,6 +409,7 @@ private struct MemoryPage: View {
                 .memoryDetailBounds()
             }
         }
+        .deskSheet(isPresented: $app.reportArchive) { WeeklyHistory() }
         .environmentObject(app.memoryRuntime)
         .deskSheet(isPresented: $showDemo, fitsOwner: true) { DemoLibrarySheet() }
         .onChange(of: foreground) { _, active in

@@ -394,8 +394,19 @@ import WebKit
         b.quotePreview = false
         var sent = TranscriptQuote.Draft("请解释这两段代码")
         sent.references = [long, .code("<script>alert(1)</script>", language: "html", by: "Jarvis", english: false)]
-        b.rows = [ReaderRow(Entry(user: true, text: sent.message))]
+        let sentRow = Entry(user: true, text: sent.message, attachments: ["<img>.csv", "<img>.csv"],
+                            attachmentBookmarks: [Data("PRIVATE_BOOKMARK".utf8), nil])
+        b.rows = [ReaderRow(sentRow)]
         model.page = b
+        try await waitFor("sent attachments use indexed buttons without exposing bookmarks or parsing their names") {
+            try await js("""
+            const files = last?.querySelectorAll('button[data-action=attachment]');
+            return files?.length === 2 && [...files].every((button, index) =>
+                button.dataset.value === String(index) && button.querySelector('span').textContent === '<img>.csv' &&
+                !!button.querySelector('svg') && !button.querySelector('img')) &&
+                !last.outerHTML.includes('PRIVATE_BOOKMARK') && !last.outerHTML.includes('UFJJVkFURV9CT09LTUFSSw==');
+            """)
+        }
         try await waitFor("multiple quoted blocks stay separate from the typed message") {
             try await js("""
             return last?.querySelectorAll('details.quoted:not([open]) .reader-code').length === 2 &&

@@ -329,7 +329,8 @@ enum AssistantEdits {
 
     static func apply(
         name: String, args: Object, app: JarvisStore, memories: MemoryStore,
-        dreaming: Bool = false, eventTime: Date? = nil, cleanup: Bool = false, recording: Bool = false
+        dreaming: Bool = false, eventTime: Date? = nil, cleanup: Bool = false, recording: Bool = false,
+        chat: UUID? = nil
     ) throws -> Object {
         let id = try validateRequest(name, checkedFields(args,generated:dreaming))
         // Memory chat's routine-cleanup grant is narrower than a Dreaming pass
@@ -379,11 +380,12 @@ enum AssistantEdits {
                 return result
             }
         }
+        // Only the channel that read these materials may attribute its edits to them.
+        let refs = chat.flatMap { id in app.desk.chats.first { $0.id == id }?.materialRefs } ?? []
         if name.hasPrefix("memory_") {
-            let refs: Set<String> = dreaming ? [] : app.desk.chats.first { $0.id == app.pending }?.materialRefs ?? []
             return try editMemory(create, id, args, memories, dreaming || cleanup, eventTime, recording, refs)
         }
-        return try editTodo(create, id, args, app, dreaming, dreaming ? eventTime : nil)
+        return try editTodo(create, id, args, app, dreaming, dreaming ? eventTime : nil, refs)
     }
 
     private static func memoryDraft(
@@ -734,7 +736,8 @@ enum AssistantEdits {
     }
 
     private static func editTodo(
-        _ create: Bool, _ id: UUID?, _ args: Object, _ app: JarvisStore, _ dreaming: Bool, _ eventTime: Date?
+        _ create: Bool, _ id: UUID?, _ args: Object, _ app: JarvisStore, _ dreaming: Bool, _ eventTime: Date?,
+        _ refs: Set<String>
     ) throws -> Object {
         guard !app.storageProblem, Set(app.desk.todos.map(\.id)).count == app.desk.todos.count else {
             throw Failure.storage
@@ -749,7 +752,7 @@ enum AssistantEdits {
             if dreaming && old.dreamManaged != true { throw Failure.protected }
         }
         var item = try todoDraft(old, id, args, eventTime: eventTime)
-        if !dreaming, let refs = app.desk.chats.first(where: { $0.id == app.pending })?.materialRefs {
+        if !refs.isEmpty {
             var proofs = item.proofs ?? []
             for ref in refs where !proofs.contains(where: { $0.id == ref }) {
                 proofs.append(TodoProof(id: ref, appID: MaterialDream.source, date: Date(),

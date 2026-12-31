@@ -61,7 +61,6 @@ enum ConnectorWalkthrough {
         add("x",4,"archive","从 ZIP 存档导入","Import a ZIP archive")
         add("usage",2,"sync","检查同步间隔","Check the sync interval")
         add("usage",3,"confirm","确认读取最近七天的活动","Confirm the seven-day range")
-        add("usage",4,"review","在复盘里显示前台活动","Show app activity in the review")
         add("codex",4,"index","查看线程索引的同步结果","Verify the thread index")
         add("claude",4,"confirm","确认同步 Claude 会话索引","Confirm the Claude session index")
         add("claude",5,"index","核对会话同步结果","Check the session index")

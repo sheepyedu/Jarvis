@@ -45,7 +45,7 @@ enum ChatFailure: String, Codable, Sendable {
         case .dshWorkspace: return en ? "DSH cannot access the workspace. Check the folder and its permissions." : "DSH 无法访问工作目录，请检查路径及文件夹权限。"
         case .dshModel: return en ? "DSH could not confirm the selected provider, model or reasoning setting. Refresh the list in a new chat." : "DSH 无法确认所选渠道、模型或思考强度。请新建对话，刷新列表后重新选择。"
         case .dshPermission: return en ? "This DSH session has different permissions. Match the original access level, or start a new conversation." : "当前权限与 DSH 原会话不一致。请匹配原会话权限，或新建对话。"
-        case .hookBlocked: return en ? "The input hook blocked this request. Check Connectors → Hook." : "模型输入 Hook 已阻止发送，请检查「连接器 → Hook」。"
+        case .hookBlocked: return en ? "The input hook blocked this request." : "模型输入 Hook 已阻止发送。"
         case .failed: return en ? "The request was interrupted. Check progress before retrying." : "请求中断，请先检查进展，避免重复执行。"
         }
     }

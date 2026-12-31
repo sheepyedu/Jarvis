@@ -8,7 +8,6 @@ struct DeskHome: View {
             switch app.firstRunning ? .chat : app.mode {
             case .chat: Conversation()
             case .tasks: TodoDesk()
-            case .review: DailyReview()
             case .dream: DreamDesk()
             }
         }.animation(reduce ? nil : .easeOut(duration: 0.12), value: app.mode)
@@ -81,7 +80,7 @@ struct Conversation: View {
         app.chatAttachments(in: memory.records)
     }
     private var composerPrompt: String {
-        if busy && app.chatID == app.pending {
+        if busy {
             return app.t("回车排队，纯文本可在支持时引导当前轮…","Return to queue. Steer with text when available…")
         }
         if app.chosen.count == 1, let row = attached.first {
@@ -94,13 +93,15 @@ struct Conversation: View {
         }
         return app.t("问问 MemoraX Work", "Ask MemoraX Work")
     }
-    var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
-    private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
+    var busy: Bool { app.pending != nil && !voiceHere }
     private var hasDraft: Bool {
         !app.composer.references.isEmpty || !input.files.isEmpty
             || !app.composer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
-    private var voiceVisible: Bool { app.voice.active || app.voice.phase != .idle }
+    private var voiceVisible: Bool {
+        (app.voice.activeChatID == nil || app.voice.activeChatID == app.chatID)
+            && (app.voice.active || app.voice.phase != .idle)
+    }
     private var voiceHere: Bool { app.voice.active && app.voice.activeChatID == app.chatID }
     private func toggleVoice() {
         if isLanding && !app.composing { begin() }
@@ -361,7 +362,7 @@ struct Conversation: View {
             .accessibilityValue(label)
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
                 .deskMeasure("语音输入", .control)
-                .disabled(busyHere).padding(.trailing, ComposerGeometry.voiceInset)
+                .disabled(busy).padding(.trailing, ComposerGeometry.voiceInset)
         }
         .contentShape(Capsule())
         .deskMeasure("首页输入框", .control)
@@ -373,7 +374,6 @@ struct Conversation: View {
     private var suggestions: some View {
         HStack(spacing: 10) {
             quick(DeskMode.tasks.icon, app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
-            quick(DeskMode.review.icon, app.t("回顾今天", "Review today")) { app.mode = .review }
         }
     }
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -418,14 +418,14 @@ struct Conversation: View {
             .accessibilityLabel(app.t("首页问答权限", "Chat access"))
             .accessibilityValue(scope.title(app.english))
             .help(scope.detail(app.english))
-            .disabled(busy)
+            .disabled(app.hasPendingChats)
             .deskPopover(isPresented: $showScope, arrowEdge: .bottom) {
                 HomeAccessPicker()
             }
             WorkModelMenu(work: input, en: app.english, compact: true)
                 .deskMeasure("模型选择", .control)
-                .disabled(busyHere)
-            if busy && app.pending == app.chatID {
+                .disabled(busy)
+            if busy, let chat = app.pending {
                 if ready {
                     Button { submit() } label: {
                         Label(app.t("排队","Queue"),deskIcon:"text.append")
@@ -433,14 +433,14 @@ struct Conversation: View {
                     }.buttonStyle(DeskActionStyle())
                 }
                 Button {
-                    app.cancel()
+                    app.cancel(chat: chat)
                 } label: {
                     Image(deskIcon: "stop.fill")
                 }
                 .buttonStyle(DeskCircleStyle(fill: .primary.opacity(0.12))).deskTooltip(app.t("停止", "Stop"))
                 .deskMeasure("停止生成", .control)
             } else {
-                VoiceComposerActionButton(ready: ready, routing: false, busy: busyHere || input.pendingTransfers > 0,
+                VoiceComposerActionButton(ready: ready, routing: false, busy: input.pendingTransfers > 0,
                                           active: app.voice.active, hasDraft: hasDraft, onSend: submit, onToggleVoice: toggleVoice)
                     .deskMeasure(ready ? "发送" : "语音", .control)
             }
@@ -518,7 +518,7 @@ struct Conversation: View {
     }
     func submit() {
         let raw = app.commandText
-        if busy, app.pending == app.chatID, raw.lowercased() == "/stop" {
+        if busy, raw.lowercased() == "/stop" {
             app.composer.text = ""
             app.cancel()
             return
@@ -542,7 +542,7 @@ struct Conversation: View {
                 app.composer.text=rest.isEmpty ? "/goal ":raw
                 if rest.isEmpty {input.requestFocus();return}
             case "new", "clear":
-                app.openChat()
+                app.openChat(restoring: false)
                 app.composing = true
                 return
             case "fork", "side", "btw":
@@ -589,9 +589,6 @@ struct Conversation: View {
             case "memory":
                 picker = ContextRoute(updates: false)
                 return
-            case "review":
-                app.mode = .review
-                return
             case "stop":
                 app.cancel()
                 return
@@ -617,7 +614,7 @@ struct Conversation: View {
                 .modifier(TranscriptFindPanel(scope: .home(app.chatID), english: app.english,
                     returnFocus: { app.chatInput.requestFocus() }, sources: {
                         var sources = (app.activeChat?.entries ?? []).map { TranscriptFind.Source(.message($0.id), $0.text) }
-                        let pending = voiceHere ? app.voice.liveChat : (busyHere ? app.liveChat : nil)
+                        let pending = voiceHere ? app.voice.liveChat : (busy ? app.liveChat : nil)
                         if let frame = pending, !frame.text.isEmpty { sources.append(.init(.live, frame.text)) }
                         return sources
                     }))
@@ -712,7 +709,7 @@ private struct HomeTranscript: View {
     var body: some View {
         let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
         let projects = [app.transcriptFolder].compactMap { $0 }
-        let waiting = app.pending != nil && app.pending == chat && app.chatID == chat &&
+        let waiting = chat != nil && app.pending == chat &&
             app.section == .jarvis && app.mode == .chat && !app.firstRunning && !voiceHere
         let showLive = waiting || voiceHere
         let liveFrame = voiceHere ? app.voice.liveChat : (waiting ? app.liveChat : nil)

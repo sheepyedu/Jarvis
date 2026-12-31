@@ -206,7 +206,7 @@ private struct TodoWorkspace: View {
             }.deskButtonCursors(.plain)
             Button { app.sendToJarvis(item) } label: {
                 Image(deskIcon: "sparkles")
-            }.deskBarControl().disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
+            }.deskBarControl()
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
                 .accessibilityLabel(app.t("发送给 MemoraX Work","Send to MemoraX Work"))
                 .help(app.t("把这条待办附加到 MemoraX Work 输入框，编辑后再发送。","Attach this to-do to your MemoraX Work draft. Send when ready."))

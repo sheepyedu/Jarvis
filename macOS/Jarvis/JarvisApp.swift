@@ -313,7 +313,7 @@ struct DeskSurface: View {
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
                             if showHome || keepHome {
                                 DreamHomeGate().environment(\.homeTranscripts, transcripts)
-                                    .padding(.bottom, app.firstRunning || app.mode == .chat || app.mode == .review ? DeskInsets.bottom : 0)
+                                    .padding(.bottom, app.firstRunning || app.mode == .chat ? DeskInsets.bottom : 0)
                                     .deskMeasureVisible(showHome)
                                     .opacity(showHome ? 1 : 0)
                                     .allowsHitTesting(showHome)

@@ -6,8 +6,8 @@ enum TourSpace: String, CaseIterable {
     var steps: [TourStep] {
         switch self {
         case .connectors: [.available, .codex, .connect, .manual, .interval, .refresh, .connected]
-        case .jarvis: [.chat, .todos, .addTodo, .scheduled, .request, .archive, .daily, .weekly, .dream, .settings]
-        case .memory: [.memoryChat, .memoryEdit]
+        case .jarvis: [.chat, .todos, .addTodo, .scheduled, .request, .archive, .dream, .settings]
+        case .memory: [.memoryChat, .memoryEdit, .weekly]
         }
     }
     func name(_ en: Bool) -> String {
@@ -21,8 +21,8 @@ enum TourSpace: String, CaseIterable {
 
 enum TourStep: String, CaseIterable {
     case available, codex, connect, manual, interval, refresh, connected
-    case chat, todos, addTodo, scheduled, request, archive, daily, weekly, dream, settings
-    case memoryChat, memoryEdit
+    case chat, todos, addTodo, scheduled, request, archive, dream, settings
+    case memoryChat, memoryEdit, weekly
 
     var space: TourSpace { TourSpace.allCases.first { $0.steps.contains(self) }! }
     var panel: Bool { space == .connectors && self != .available && self != .codex }
@@ -30,7 +30,6 @@ enum TourStep: String, CaseIterable {
         switch self {
         case .chat, .todos: .chat
         case .addTodo, .scheduled, .request, .archive: .tasks
-        case .daily, .weekly: .review
         case .dream, .settings: .dream
         default: nil
         }
@@ -102,9 +101,6 @@ enum TourStep: String, CaseIterable {
         case .archive:
             ("checkmark.seal", en ? "Review completed work" : "核对自动归档",
              en ? "Review items MemoraX Work thinks are done. Confirm completion or keep an item open if it still needs work." : "这里列出 MemoraX Work 认为可能已经完成的事项。核对后可以确认完成，也可以选择「仍需跟进」。")
-        case .daily:
-            (DeskMode.review.icon, en ? "Review a day" : "查看日报",
-             en ? "In Review, choose a date and ask MemoraX Work for a daily report based on your activity and notes." : "在「复盘」选择日期，查看当天活动和手记。点「交给 MemoraX Work 复盘」可以生成这一天的日报。")
         case .weekly:
             ("calendar", en ? "Look back at the week" : "回看一周进展",
              en ? "Open Weekly reports to look back at your progress and find follow-ups from earlier weeks." : "点「周报历史」，按周回看已经生成的周报，了解项目进展和还需跟进的事项。")
@@ -140,6 +136,7 @@ enum TourStep: String, CaseIterable {
     }
     func pending(_ space:TourSpace) -> TourStep? {
         guard !ended(space), let value = defaults.string(forKey:key(space)) else { return nil }
+        if space == .jarvis && (value == "daily" || value == "weekly") { return .dream }
         return space.steps.first { $0.rawValue == value } ?? space.steps.first
     }
     func needsConnectorTour(_ items:[ConnectorInfo], refreshed:Bool, scanning:Bool) -> Bool {
@@ -451,7 +448,7 @@ struct TourLayer: ViewModifier {
     private var available: Bool {
         !app.firstRunning && app.firstPanel == nil && !app.firstReady && !app.showSettings &&
             !app.showSearch && !app.showLogin && app.editTodo == nil && app.dreamMessageID == nil &&
-            !app.storageProblem && app.weeklyPopup == nil
+            !app.storageProblem && app.weeklyPopup == nil && !app.reportArchive
     }
     func body(content:Content) -> some View {
         let eligible = available && ready && !inPanel && (space != .jarvis || app.mode == .chat || tour.pending(.jarvis)?.mode == app.mode)

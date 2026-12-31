@@ -494,7 +494,7 @@ struct ChatLibraryView: View {
                 ForEach(app.unsentChats) { draft in
                     Button { app.resumeUnsentChat(draft.id) } label: {
                         HStack(spacing: RailLayout.gap) {
-                            let summary = TranscriptQuote.Draft(draft.input.text).summary(english: app.english)
+                            let summary = draft.input.composer.summary(english: app.english)
                             Text(verbatim: summary.isEmpty ? t("未发送草稿", "Unsent draft") : summary).lineLimit(1)
                             Spacer(minLength: 0)
                             Text(t("草稿", "Draft")).deskFont(.caption).foregroundStyle(.secondary)

@@ -45,9 +45,37 @@ import SwiftUI
         if panel == .models { panel = nil }
     }
     @Published var folder: URL?
-    @Published var files: [URL] = []
+    // Keep unfinished drops with the draft that received them, even while
+    // another conversation uses the shared editor.
+    @MainActor @Observable final class DraftFiles {
+        var files = [URL]()
+        var pendingTransfers = 0
+        var preparing = false
+        var error: String?
+        @ObservationIgnored var tail: Task<Void, Never>?
+        var discarded = false
+
+        func attach(_ urls: [URL]) {
+            for input in urls where input.isFileURL {
+                // A pasted directory may arrive without a trailing slash.
+                let url = !input.hasDirectoryPath && (try? input.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                    ? input.appendingPathComponent("", isDirectory: true) : input
+                guard !files.contains(url) else { continue }
+                guard files.count < 32 else {
+                    error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
+                    break
+                }
+                files.append(url)
+            }
+        }
+    }
+    @Published var attachments = DraftFiles()
+    var files: [URL] {
+        get { attachments.files }
+        set { attachments.files = newValue }
+    }
     var temporaryFiles: Set<URL> = []
-    @Published var pendingTransfers = 0
+    var pendingTransfers: Int { attachments.pendingTransfers + (attachments.preparing ? 1 : 0) }
     var unsettled: Bool { pendingTransfers > 0 || !files.isEmpty }
     @Published var panel: ChatPanel?
     @Published var installedSkills: [ChatCommand] = []
@@ -74,7 +102,10 @@ import SwiftUI
     var catalogProblem: Bool { catalogFailure != nil }
     @Published var loadingModels = false
     @Published var toolsEnabled = true
-    @Published var error: String?
+    var error: String? {
+        get { attachments.error }
+        set { attachments.error = newValue }
+    }
     @Published var focusRequest = 0
 
     init(defaults: UserDefaults = .standard) {
@@ -85,19 +116,7 @@ import SwiftUI
 
     func requestFocus() { focusRequest += 1 }
 
-    func attach(_ urls: [URL]) {
-        for input in urls where input.isFileURL {
-            // Pasted and dropped directories may arrive without a trailing slash.
-            let url = !input.hasDirectoryPath && (try? input.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-                ? input.appendingPathComponent("", isDirectory: true) : input
-            guard !files.contains(url) else { continue }
-            guard files.count < 32 else {
-                error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
-                return
-            }
-            files.append(url)
-        }
-    }
+    func attach(_ urls: [URL]) { attachments.attach(urls) }
 
     func removeFiles(_ items: [URL]? = nil, cleanup: Bool = true) {
         for url in items ?? files {

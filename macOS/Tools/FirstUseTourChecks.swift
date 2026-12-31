@@ -135,7 +135,14 @@ private struct MovingTourTargets: View {
         precondition(app.section == .connectors && app.firstPanel == nil)
         precondition(TourSpace(rawValue: "work") == nil)
         precondition(TourSpace.connectors.steps.count == 7 && TourSpace.connectors.steps.last == .connected)
+        precondition(TourStep(rawValue: "daily") == nil && TourStep.weekly.space == .memory)
+        for oldStep in ["daily", "weekly"] {
+            setup.set(oldStep, forKey: "jarvis.tour.jarvis.v1")
+            precondition(flow.pending(.jarvis) == .dream)
+        }
+        setup.removeObject(forKey: "jarvis.tour.jarvis.v1")
         let segments = ConnectorGroup.allCases
+        precondition(segments == [.active, .connected, .available, .imports])
         let picker = CGRect(x: 20, y: 5, width: 100 * segments.count, height: 28)
         let selected = TourStep.available.focusRect(picker)
         precondition(selected == CGRect(x: 20 + 100 * segments.firstIndex(of: .available)!, y: 5, width: 100, height: 28))

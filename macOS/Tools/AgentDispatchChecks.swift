@@ -35,6 +35,7 @@ import Foundation
             try checkRetiredTools(root: root)
             try checkReplyClassificationAndPaging(root: root)
             try await checkConcurrentAndIdempotency(root: root)
+            try await checkActiveReceipts(root: root)
             try await checkSecurityAndMemoryBoundaries(home: home, root: root)
             try await checkLiveChannels(home: home, root: root)
             try await checkCancellationAndAbandon(root: root)
@@ -190,7 +191,7 @@ import Foundation
         let chat = ChatLog(entries: [question])
         app.desk.chats = [chat]
         app.openChat(chat.id)
-        app.pending = chat.id
+        app.homeRuns[chat.id] = .init()
         return (app, memory, storeRoot, workspace, chat, question)
     }
 
@@ -198,7 +199,7 @@ import Foundation
 
     static func checkConcurrentAndIdempotency(root: URL) async throws {
         let (app, _, _, workspace, chat, question) = try makeFixture(root.appendingPathComponent("concurrent"))
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
 
         final class GateBox {
             var waiters: [CheckedContinuation<Void, Error>] = []
@@ -224,8 +225,8 @@ import Foundation
         }
 
         let chain = AgentChain(chat: chat.id, question: question.id, app: app)
-        app.agentChain = chain
-        defer { app.agentChain = nil }
+        app.homeRuns[chat.id]?.chain = chain
+        defer { app.homeRuns[chat.id]?.chain = nil }
         try require(chain.accepts(app), "chain accepts active full-access chat")
 
         let args1: [String: Any] = [
@@ -317,13 +318,56 @@ import Foundation
         print("PASS 3 concurrent spawns, 4th blocked, request_id replay/conflict, live stream, receipts and collect")
     }
 
+    static func checkActiveReceipts(root: URL) async throws {
+        let (app, _, _, _, chat, question) = try makeFixture(root.appendingPathComponent("active-receipts"))
+        defer { app.cancelAllChats() }
+        app.agentHub.executor = { _, _, _, _, _, _ in ("Done", nil) }
+        let first = AgentChain(chat: chat.id, question: question.id, app: app)
+        app.homeRuns[chat.id]?.chain = first
+        let args = ["task": "A", "request_id": "original", "memory_scope": "off"]
+        let result = try first.invoke("agent_spawn", arguments: args, app: app)
+        guard let id = (result["id"] as? String).flatMap(UUID.init(uuidString:)) else {
+            throw CheckFailure(message: "missing active receipt")
+        }
+        try await wait("A completed") { !app.agentHub.busy }
+
+        // A's child is done, but A may still retry or collect it. Fill the
+        // shared history with real completed turns in a different chat.
+        let other = ChatLog()
+        app.desk.chats.append(other)
+        func runOther(_ n: Int) async throws {
+            let row = Entry(user: true, text: "B \(n)")
+            app.desk.chats[1].entries.append(row)
+            let chain = AgentChain(chat: other.id, question: row.id, app: app)
+            app.homeRuns[other.id] = .init()
+            app.homeRuns[other.id]?.chain = chain
+            defer { chain.abandon(); app.homeRuns[other.id] = nil }
+            _ = try chain.invoke("agent_spawn", arguments: ["task": row.text, "memory_scope": "off"], app: app)
+            let reply = try await chain.collect()
+            try require(reply?.contains("Done") == true, "B completed")
+        }
+        for n in 1...64 { try await runOther(n) }
+        let reloaded = JarvisStore(dataFolder: app.home)
+        try require(reloaded.agentHub.runs(ids: [id]).first?.result == "Done", "A receipt survives history pressure")
+        let retry = try first.invoke("agent_spawn", arguments: args, app: app)
+        try require(retry["id"] as? String == id.uuidString && retry["replayed"] as? Bool == true
+                    && first.totalSpawned == 1, "A reuses the original result")
+        _ = try await first.collect()
+        try require(first.takeUnattachedReceipts() == [id], "A receives its original task once")
+        first.abandon()
+        try await runOther(65)
+        try require(app.agentHub.launches.count == 64 && app.agentHub.runs(ids: [id]).isEmpty
+                    && app.desk.agentRuns?.count == 64, "normal history eviction resumes after A finishes")
+        print("PASS in-flight requests retain receipts across other chats and release them on completion")
+    }
+
     // MARK: - 4. Security Boundaries, WorkMemoryGrant & Follow-up Round Bounds
 
     static func checkSecurityAndMemoryBoundaries(home: URL, root: URL) async throws {
         let fm = FileManager.default
         let base = root.appendingPathComponent("security")
         let (app, library, storeRoot, workspace, chat, question) = try makeFixture(base)
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
 
         // Ensure sensitive directories exist inside the isolated HOME so the test exercises
         // the denied-directory fence rather than a missing-folder check.
@@ -420,9 +464,9 @@ import Foundation
         app.homeAccess = .selected
         let revokedHits = await workGrant.search("", "", "", owner: owner, turn: turn)
         try require(!revokedHits.contains("engineering-thesis"), "revoked homeAccess blocks grant")
-        try require(app.pending == nil, "narrowing homeAccess cancels active pending turn")
+        try require(!app.hasPendingChats, "narrowing homeAccess cancels active pending turn")
         app.homeAccess = .full
-        app.pending = chat.id
+        app.homeRuns[chat.id] = .init()
 
         // Verify Seatbelt isolation blocks direct read of memory/library-v1.json.
         let libPath = storeRoot.appendingPathComponent("memory/library-v1.json")
@@ -654,7 +698,7 @@ import Foundation
         let fm = FileManager.default
         let base = root.appendingPathComponent("live-channels")
         let (app, library, storeRoot, workspace, chat, question) = try makeFixture(base)
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
 
         let workRec = MemoryRecord(title: "live-work-memo", body: "Alpha thesis Q4", category: .knowledge, memoryDomain: "work")
         var privateRec = MemoryRecord(title: "live-private-secret", body: "Private LP note", category: .knowledge, memoryDomain: "work")
@@ -792,7 +836,7 @@ import Foundation
 
     static func checkCancellationAndAbandon(root: URL) async throws {
         let (app, _, _, workspace, chat, question) = try makeFixture(root.appendingPathComponent("cancel"))
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
 
         app.agentHub.executor = { _, _, _, _, _, _ in
             try await Task.sleep(for: .seconds(30))
@@ -836,7 +880,7 @@ import Foundation
     static func checkPersistenceAndRestartRecovery(root: URL) async throws {
         let base = root.appendingPathComponent("persist")
         let (app, _, _, workspace, chat, question) = try makeFixture(base)
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
 
         app.agentHub.executor = { prompt, _, _, _, _, _ in
             let body = prompt.components(separatedBy: "\nAssignment:\n").last ?? prompt

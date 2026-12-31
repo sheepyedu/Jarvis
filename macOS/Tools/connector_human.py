@@ -103,11 +103,11 @@ PAGES = {
             app("打开「连接器 → 应用使用」。这项数据来自 macOS，先按下方说明完成完全磁盘访问授权。|open Connectors → App Usage. These records come from macOS. Follow the Full Disk Access steps below first."),
             app("重新打开「应用使用」，查看同步间隔。想回顾的日期应在最近七天内。|reopen App Usage and check the sync interval. Choose a day within the last seven days to review."),
             SYNC,
-            app("进入「复盘 → 活动分布」，点「选择来源」，在「复盘来源」里勾选「应用前台时段」，点「完成」。核对刚才开始使用应用的时段。|open Review → Activity by hour → Sources. Select App sessions in Review sources and click Done. Check when you brought an app to the foreground."),
+            app("同步完成后，核对「应用使用」卡片上的最近同步时间。|check the last sync time on the App Usage card."),
         ],
         DISK,
-        "记录按应用切换时间划分，已有的排除项继续生效。图中的时长适合用来回想先后顺序。|Intervals follow changes in the foreground app. Existing exclusions still apply. Use the durations as a guide to the sequence of events.",
-        "在 MemoraX Work 里，某个小时为空时，核对日期、复盘来源和排除项，再检查最近一次同步的时间。|In MemoraX Work, if an hour is empty, check the date, review sources, exclusions and most recent sync time.",
+        "记录按应用切换时间划分，已有的排除项继续生效。可用时段记录回想先后顺序。|Intervals follow changes in the foreground app. Existing exclusions still apply. Use the durations as a guide to the sequence of events.",
+        "在 MemoraX Work 里，如果缺少记录，请核对日期、排除项和最近一次同步时间。|In MemoraX Work, check the date, exclusions and last sync time if records are missing.",
     ),
     "calendar": page(
         "把上课、开会或家里的安排放进复盘。你可以按账号选择其中几个日历，MemoraX Work 只读取日程，原来的邀请和提醒保持原样。|Include classes, meetings or family plans in reviews. You can choose individual calendars by account. MemoraX Work reads events and leaves invitations and alerts as they were.",
@@ -423,8 +423,6 @@ def render(key, name, locale):
     sections.append(text(check))
     if key=="notion":
         sections.append(text("复盘会记录成功同步时看到的页面版本。相同页面和编辑时间只计一次。两次同步之间已被覆盖的版本无法补回。页面移出同步范围后，下一次成功同步会移除其本地版本记录。|Review records the page revisions observed during successful syncs, once per page and edit time. Edits overwritten between syncs are unavailable. When a page leaves the selected scope, the next successful sync removes its local history."))
-    if key in {"messages","whatsapp","feishu"}:
-        sections.append(text("在「复盘 → 选择来源」中勾选后，按小时统计已同步的收发消息。活动分布只含数量，不含消息正文。|Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only."))
     if key not in {"jarvis", "x"}:
         sections.append(text(SCHEDULE))
     if key in {"notion", "gmail", "imap"}:

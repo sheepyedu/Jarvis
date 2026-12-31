@@ -128,7 +128,6 @@ import SwiftUI
             try await measure(cycle,"home"){ app.openChat(nil) }
             try await measure(cycle,"chat-\(sample.entries.count)"){ app.openChat(sample.id) }
             try await measure(cycle,"todos"){ app.mode = .tasks }
-            try await measure(cycle,"review"){ app.mode = .review }
             try await measure(cycle,"dream"){ app.mode = .dream }
             try await measure(cycle,"memory"){ app.navigate(.page(.memory)) }
             for category in MemoryCategory.allCases {

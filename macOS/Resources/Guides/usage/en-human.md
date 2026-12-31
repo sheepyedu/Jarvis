@@ -14,9 +14,7 @@ Review which apps were in front on this Mac during the last seven calendar days.
 
 ![Confirm the seven-day range](../../GuideImages/usage/confirm.png)
 
-4. In MemoraX Work, open Review → Activity by hour → Sources. Select App sessions in Review sources and click Done. Check when you brought an app to the foreground.
-
-![Show app activity in the review](../../GuideImages/usage/review.png)
+4. In MemoraX Work, check the last sync time on the App Usage card.
 
 ## Permissions
 
@@ -38,6 +36,6 @@ Intervals follow changes in the foreground app. Existing exclusions still apply.
 
 In MemoraX Work, click Done to return to the list and reopen the source. Its Last successful sync should now show the time of your test.
 
-In MemoraX Work, if an hour is empty, check the date, review sources, exclusions and most recent sync time.
+In MemoraX Work, check the date, exclusions and last sync time if records are missing.
 
 In MemoraX Work, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

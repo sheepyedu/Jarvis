@@ -16,11 +16,11 @@ import Foundation
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(["work", "jarvis"], forKey: "jarvis.sidebar.items.v1")
-    precondition(SidebarLayout.load(defaults).visible == [.page(.jarvis), .todos, .review])
+    precondition(SidebarLayout.load(defaults).visible == [.page(.jarvis), .todos])
     defaults.removeObject(forKey: SidebarLayout.key)
     defaults.set(["jarvis", "memory", "memory.life", "connectors", "work"], forKey: "jarvis.sidebar.items.v2")
     precondition(SidebarLayout.load(defaults).visible == [
-        .page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)
+        .page(.jarvis), .page(.memory), .todos, .page(.connectors)
     ])
     defaults.removeObject(forKey: SidebarLayout.key)
     // A v3 user can have reordered shortcuts and explicitly hidden both Todos and Review.
@@ -31,7 +31,7 @@ import Foundation
     precondition(SidebarLayout.load(defaults) == custom)
     print("PASS v1–v3 migration, custom order and hidden shortcuts")
 
-    defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
+    defaults.set(["work", "materials", "review", "jarvis", "memory.life"], forKey: SidebarLayout.key)
     let migrated = SidebarLayout.load(defaults)
     precondition(migrated.visible == [.page(.memory), .page(.jarvis)])
     precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory", "jarvis"])
@@ -42,7 +42,7 @@ import Foundation
     defaults.removePersistentDomain(forName: suite)
     let main = JarvisStore(dataFolder: test, sidebarDefaults: defaults)
     let original = SidebarLayout()
-    precondition(original.visible == [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)])
+    precondition(original.visible == [.page(.jarvis), .page(.memory), .todos, .page(.connectors)])
     precondition(main.sidebar == original && SidebarLayout.load(nil) == original)
     precondition(SidebarLayout(ids: ["missing", "work"]) == original)
     precondition(
@@ -56,15 +56,18 @@ import Foundation
 
     main.navigate(.todos)
     precondition(main.section == .jarvis && main.mode == .tasks && main.sidebarSelection == .todos)
-    main.navigate(.review)
-    precondition(main.mode == .review && main.sidebarSelection == .review)
+    precondition(DeskMode(rawValue: "review") == nil && !SidebarLink.all.contains { $0.id == "review" })
     main.navigate(.page(.jarvis))
     precondition(main.mode == .chat && main.chatID == nil && main.composing)
     main.draft = "not yet sent"
+    main.quoteCode("let original = true", language: "swift")
+    let reference = main.composer.references[0].id
+    let address = main.chatInput.address
     main.startNewChat()
     precondition(main.draft.isEmpty && main.unsentChats.count == 1)
     main.resumeUnsentChat(main.unsentChats[0].id)
-    precondition(main.draft == "not yet sent" && main.unsentChats.isEmpty)
+    precondition(main.composer.text == "not yet sent" && main.unsentChats.isEmpty)
+    precondition(main.composer.references.map(\.id) == [reference] && main.chatInput.address == address)
     main.draft = ""
 
     let folderRoot = test.appendingPathComponent("folders/desktop")

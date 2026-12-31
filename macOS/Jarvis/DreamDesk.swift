@@ -171,7 +171,7 @@ struct DreamDesk: View {
         runtime.running != nil || runtime.paused
             || (!requiresSetup
                 && (hub.lastRefresh == nil || hub.refreshing || app.homeAccess != .full
-                    || (!resuming && app.account?.signedIn != true) || app.pending != nil))
+                    || (!resuming && app.account?.signedIn != true) || app.hasPendingChats))
     }
     private func startNow() {
         setup = false
@@ -217,7 +217,7 @@ struct DreamDesk: View {
                     }
                 }.disabled(
                     runtime.paused || runtime.running != nil || app.homeAccess != .full
-                        || (!resuming && app.account?.signedIn != true) || app.pending != nil)
+                        || (!resuming && app.account?.signedIn != true) || app.hasPendingChats)
             }.deskActionGroup()
             Divider()
             DreamNotificationSettings(english: app.english)
@@ -308,9 +308,6 @@ struct DreamDesk: View {
                         .disabled(Calendar.current.isDateInToday(day))
                 }
                 .deskMeasure("整理日期切换", .control)
-                Button(action: openReview) { Label(t("复盘", "Review"), deskIcon: "doc.text") }
-                    .buttonStyle(QuietPill(compact: true))
-                    .deskMeasure("复盘入口", .control)
             } else if page == 2 {
                 Text(t("\(unread) 条待回应", "\(unread) unanswered")).deskFont(.callout).foregroundStyle(.secondary)
             } else if let scanned = h.lastScan {
@@ -320,10 +317,6 @@ struct DreamDesk: View {
                 ).deskFont(.caption).foregroundStyle(.secondary)
             }
         }.frame(minHeight: 32)
-    }
-    private func openReview() {
-        app.reviewDay = day
-        app.mode = .review
     }
     private var overview: some View {
         DeskScrollView {
@@ -358,7 +351,7 @@ struct DreamDesk: View {
                 }
                 DreamOverview(
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
-                    openReview: openReview, reply: { selectedMessage = $0 }
+                    reply: { selectedMessage = $0 }
                 )
                 .deskMeasure("整理概览", .region)
                 .id(day)
@@ -453,21 +446,21 @@ struct DreamDesk: View {
         }.deskPageScrollGutters()
     }
     private var canReply:Bool {
-        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && app.pending==nil
+        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
             && app.homeAccess == .full && app.account?.signedIn==true
     }
     private func sendReply(_ msg:DreamMessage) {
         guard canReply else{return}
         let response = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        runtime.resolve(msg.id, response: response, app: app)
-        selectedMessage = nil
-        text = ""
-        app.openChat()
-        app.draft = t(
+        app.ask(t(
             "关于你此前的提醒「\(msg.title)」，我的答复是「\(response)」。请核对相关信息并按我的答复更新。",
             "My answer to your reminder “\(msg.title)” is “\(response)”. Check the relevant information and update accordingly."
-        )
-        app.send(records: memories.records)
+        ))
+        app.send(records: memories.records) {
+            runtime.resolve(msg.id, response: response, app: app)
+            selectedMessage = nil
+            text = ""
+        }
     }
     private func reply(_ msg: DreamMessage) -> some View {
         VStack(alignment: .leading, spacing: 15) {

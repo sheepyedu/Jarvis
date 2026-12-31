@@ -209,7 +209,7 @@ import SwiftUI
             for _ in 0..<count { app.quoteCode("let value = 1", language: "swift") }
             let references = app.composer.references.map(\.id)
             for pending in [false, true] {
-                app.pending = pending ? chat : nil
+                app.homeRuns[chat] = pending ? .init() : nil
                 submit("/search")
                 precondition(app.showSearch && app.upNext.isEmpty && app.pending == (pending ? chat : nil))
                 app.showSearch = false
@@ -222,7 +222,7 @@ import SwiftUI
             precondition(app.pending == nil && app.upNext.isEmpty && app.composer.text.isEmpty)
         }
 
-        app.pending = chat
+        app.homeRuns[chat] = .init()
         app.draft = ""
         app.quoteCode("/stop\n/search\n/terminal test", language: "text")
         submit("解释这些命令")

@@ -62,7 +62,6 @@ struct ChatCommand: Identifiable, Hashable {
             .init("login", "登录或检查账号", "Open the account panel", "person.crop.circle"),
             .init("help", "查看快捷键和命令说明", "Keyboard shortcuts and commands", "questionmark.circle"),
             .init("clear", "切换到空白会话，保留原记录", "Open an empty chat and keep the original", "eraser"),
-            .init("review", "打开每日复盘", "Open the daily review", DeskMode.review.icon),
         ]
         if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
         rows.append(.init("timer","在 MemoraX Work 设置定时任务","Schedule a MemoraX Work task","clock"))
@@ -86,7 +85,6 @@ struct ChatCommand: Identifiable, Hashable {
             .init("search", "打开 MemoraX Work 全局搜索", "Search MemoraX Work", "magnifyingglass"),
             .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", DeskMode.tasks.icon),
             .init("todos", "打开待办列表", "Show to-dos", DeskMode.tasks.icon),
-            .init("recap", "打开每日复盘与生成入口", "Open reviews and generation", DeskMode.review.icon),
             .init("dream", "打开整理进度与记录", "View Dreaming activity", "moon.stars"),
             .init("connectors", "管理数据来源与授权", "Manage sources and permissions", SectionID.connectors.icon),
             .init("settings", "打开 MemoraX Work 设置", "Open settings", "gearshape"),
@@ -94,7 +92,7 @@ struct ChatCommand: Identifiable, Hashable {
         return rows
     }
     static let retired: Set<String> = [
-        "work", "agents", "agent", "team", "subagents", "board", "bulletin", "orca", "terminal", "desktop", "raw", "diff",
+        "work", "agents", "agent", "team", "subagents", "board", "bulletin", "orca", "terminal", "desktop", "raw", "diff", "review", "recap",
     ]
     static let aliases = [
         "sessions": "resume", "status": "context", "memories": "memory",
@@ -190,7 +188,7 @@ enum ChatPanel: String, Identifiable {
 
 extension HomeComposer {
     var catalog: [ChatCommand] {
-        var used = Set<String>()
+        var used = ChatCommand.retired
         let current = providerFolder == folder && providerCatalogAgent == agent ? providerCatalog : []
         return (ChatCommand.palette(agent: agent) + current + installedSkills)
             .filter { used.insert($0.id.lowercased()).inserted }
@@ -205,9 +203,6 @@ extension JarvisStore {
         case "todos":
             section = .jarvis
             mode = .tasks
-        case "recap":
-            section = .jarvis
-            mode = .review
         case "dream":
             section = .jarvis
             mode = .dream

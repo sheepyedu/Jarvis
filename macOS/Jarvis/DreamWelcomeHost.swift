@@ -60,7 +60,7 @@ struct DreamFirstProgress: View {
                         Text(app.t("已暂停", "Paused"))
                     } else if runtime.running == nil {
                         Button(app.t("继续整理", "Resume")) { runtime.tick(app: app, memories: library, manual: true) }
-                            .disabled(hub.refreshing || app.pending != nil)
+                            .disabled(hub.refreshing || app.hasPendingChats)
                     }
                 }
                 if let progress=info?.discovery {

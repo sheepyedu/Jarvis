@@ -13,6 +13,8 @@ enum TopicChecks {
         let task = MemoryRecord(
             title: "画册", body: "核对页数", category: .tasks, state: 2, fields: ["3": "周五"],
             importance: 2)
+        let preview = JarvisStore.context(task)
+        precondition(preview.components(separatedBy: "\n")[2] == task.topicRank.label(JarvisLanguage.english))
         let old = ChatLog()
         app.desk.chats = [old]
         app.openChat(old.id)

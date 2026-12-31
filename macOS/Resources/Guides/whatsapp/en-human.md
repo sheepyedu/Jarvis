@@ -40,6 +40,4 @@ In MemoraX Work, click Done to return to the list and reopen the source. Its Las
 
 In WhatsApp, after switching accounts or relinking a device, wait for chats to finish loading. Then review your selection again in MemoraX Work.
 
-Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only.
-
 In MemoraX Work, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

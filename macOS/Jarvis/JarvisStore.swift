@@ -21,13 +21,12 @@ enum SectionID: String, CaseIterable, Identifiable {
 }
 
 enum DeskMode: String, CaseIterable, Identifiable {
-    case chat, tasks, review, dream
+    case chat, tasks, dream
     var id: Self { self }
     func name(_ en: Bool) -> String {
         switch self {
         case .chat: en ? "Chat" : "聊天"
         case .tasks: en ? "To-do" : "待办"
-        case .review: en ? "Review" : "复盘"
         case .dream: en ? "Dreaming" : "整理"
         }
     }
@@ -35,7 +34,6 @@ enum DeskMode: String, CaseIterable, Identifiable {
         switch self {
         case .chat: "bubble.left"
         case .tasks: MemoryCategory.tasks.icon
-        case .review: "clock.arrow.circlepath"
         case .dream: "moon.stars"
         }
     }
@@ -324,8 +322,6 @@ struct DeskNotice: Identifiable {
     var dreamFeaturedTodo: UUID?
     var dreamDay: Date?
     var dreamStartPage = 0
-    var reviewDay: Date?
-    @Published var showReviewSources = false
     @Published var weeklyPopup: ReportWeek?
     @Published var reportArchive = false
     @Published var reportSelection: ReportWeek?
@@ -401,7 +397,6 @@ struct DeskNotice: Identifiable {
         }
     }
     @Published var showLogin = false
-    @Published private(set) var liveChat: ChatFrame?
     lazy var planner = TodoPlanner(home:home)
     private let inputSession: HomeComposer
     // The home workspace is assigned once at initialization. Rendering a link
@@ -412,14 +407,12 @@ struct DeskNotice: Identifiable {
         return inputSession
     }
     let agentHub = AgentHub()
-    var agentChain: AgentChain?
-    @Published private(set) var waitingForAgents: Date?
     let voice = HomeVoiceController()
     private var voiceChanges = Set<AnyCancellable>()
     private var chatChanges: AnyCancellable?
     struct PendingInput {
-        let text: String
-        let files: [URL]
+        let composer: TranscriptQuote.Draft
+        let attachments: HomeComposer.DraftFiles
         let memories: [UUID]
         let provider: WorkAgent
     }
@@ -474,18 +467,52 @@ struct DeskNotice: Identifiable {
             sidebarDefaults?.set(homeAccess.rawValue, forKey: HomeAccess.key)
             if homeAccess != oldValue { loadedMemoryChat?.cancel() }
             if !homeAccess.includesHistory(from: oldValue.rawValue) {
-                voice.cancel()
-                voice.agentCallbacks.cancelAll()
-                if pending != nil { cancel() }
-                agentHub.cancelAll()
+                cancelAllChats()
             }
         }
     }
-    @Published private(set) var runningTool: HomeTool?
-    private var currentRequest: UUID?
-    @Published var pending: UUID?
-    func isChatPending(_ id: UUID) -> Bool { pending == id || voice.turnChatID == id }
-    @Published var failed: UUID?
+    // Each submission owns its task and stream, including any later agent rounds.
+    // A replacement in the same chat must never accept an old callback.
+    @MainActor @Observable final class HomeRun {
+        let request = UUID()
+        @ObservationIgnored var task: Task<Void, Never>?
+        @ObservationIgnored var preparation: Task<Bool, Never>?
+        @ObservationIgnored var preparingDraft: HomeComposer.DraftFiles?
+        func endPreparation() {
+            preparingDraft?.preparing = false
+            preparingDraft = nil
+            preparation = nil
+        }
+        var chain: AgentChain?
+        var turn: UUID?
+        weak var driver: WorkRPC?
+        var frame: ChatFrame?
+        var tool: HomeTool?
+        var goal: WorkGoal?
+        var team: WorkJournal?
+        var waitingForAgents = false
+    }
+    @Published var homeRuns = [UUID: HomeRun]()
+    private(set) var failedRequests = [UUID: UUID]()
+    var hasPendingChats: Bool { !homeRuns.isEmpty || voice.turnChatID != nil }
+    func isChatPending(_ id: UUID) -> Bool { homeRuns[id] != nil || voice.turnChatID == id }
+    func liveFrame(for chat: UUID) -> ChatFrame? {
+        voice.turnChatID == chat ? voice.liveChat : homeRuns[chat]?.frame
+    }
+
+    // Foreground projections are for the composer. Global operations use hasPendingChats.
+    private var currentRun: HomeRun? { chatID.flatMap { homeRuns[$0] } }
+    var pending: UUID? {
+        let id = chatID ?? inputSession.address
+        return isChatPending(id) ? id : nil
+    }
+    var failed: UUID? { chatID.flatMap { failedRequests[$0] != nil ? $0 : nil } }
+    var liveChat: ChatFrame? { chatID.flatMap { liveFrame(for: $0) } }
+    var runningTool: HomeTool? { currentRun?.tool }
+    var guideDriver: WorkRPC? { currentRun?.driver }
+    var liveGoal: WorkGoal? { currentRun?.goal }
+    var liveTeam: WorkJournal? { currentRun?.team }
+
     @Published private(set) var notify: DeskNotice?
     @Published var editTodo: JournalTodo?
     @Published private var localAccount: WorkAccount?
@@ -519,6 +546,12 @@ struct DeskNotice: Identifiable {
     func adoptDreamDesk(_ value: PersonalDesk) {
         adoptingDesk = true
         defer { adoptingDesk = false }
+        // A committed revocation can remove chats in bulk. Release the same
+        // per-chat state as a sidebar deletion, only after the transaction won.
+        if value.chats.count < desk.chats.count {
+            let retained = Set(value.chats.map(\.id))
+            for chat in desk.chats where !retained.contains(chat.id) { discardChatState(chat.id) }
+        }
         desk = value
     }
     @Published var storageProblem = false
@@ -532,11 +565,6 @@ struct DeskNotice: Identifiable {
         loadedMemoryChat = session
         return session
     }
-    private var sendTask: Task<Void, Never>?
-    private var activeHomeTurn: UUID?
-    private(set) weak var guideDriver: WorkRPC?
-    @Published private(set) var liveGoal:WorkGoal?
-    @Published private(set) var liveTeam: WorkJournal?
     struct FollowUp: Identifiable {
         let id = UUID()
         let chat: UUID
@@ -571,7 +599,7 @@ struct DeskNotice: Identifiable {
             inline.references.removeAll { $0.language != nil }
         }
         guard inline.byteCount <= HomeChat.requestByteLimit else {
-            rejectHomeInput(tooLarge: true, queued: false)
+            rejectHomeInput(tooLarge: true, queued: false, owner: chatInput.attachments)
             return false
         }
         if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return false }
@@ -604,20 +632,26 @@ struct DeskNotice: Identifiable {
         }
         followUps.remove(at:i)
         if !followUps.contains(where: { $0.chat == card.chat }) { pausedChats.remove(card.chat) }
-        if !edit {
-            for file in card.files where !chatInput.files.contains(file)
-                && !followUps.contains(where: { $0.files.contains(file) })
-                && !inputDrafts.values.contains(where: { $0.files.contains(file) }) {
-                if chatInput.temporaryFiles.remove(file) != nil { try? FileManager.default.removeItem(at:file) }
-            }
+        if !edit { releaseTemporaryFiles(card.files) }
+    }
+    private func releaseTemporaryFiles(_ files: [URL]) {
+        for file in files where chatInput.temporaryFiles.contains(file)
+            && !chatInput.files.contains(file)
+            && !followUps.contains(where: { $0.files.contains(file) })
+            && !inputDrafts.values.contains(where: { $0.attachments.files.contains(file) })
+            && !unsentChats.contains(where: { $0.input.attachments.files.contains(file) }) {
+            chatInput.temporaryFiles.remove(file)
+            try? FileManager.default.removeItem(at: file)
         }
     }
     func drainHome(_ chat: UUID) {
-        guard pending == nil, !storageProblem, chatID == chat, let item = upNext.first,
+        guard !isChatPending(chat), !storageProblem, chatID == chat, let item = upNext.first,
             sameContext(item), !item.guiding, !item.uncertain, chatInput.pendingTransfers == 0 else { return }
         // A failed preflight must not be retried by an unrelated successful turn.
         pausedChats.insert(chat)
-        sendHome(records: assistantLibrary?.records ?? [], singleAction: false, queued: item)
+        guard let thread = activeChat, !rejectRetiredCommand(item.input.text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
+        submit(thread, input: item.input, memories: item.memories, records: assistantLibrary?.records ?? [],
+               singleAction: false, editor: chatInput, queued: item)
     }
     func canGuide(_ item: FollowUp) -> Bool {
         !item.guiding && !item.uncertain && item.files.isEmpty && item.memories.isEmpty
@@ -625,12 +659,17 @@ struct DeskNotice: Identifiable {
             && guideDriver?.canGuide == true && !HomeChat.needsCodeFile(item.input)
     }
     func guide(_ item: FollowUp) {
-        guard canGuide(item), let driver = guideDriver,
+        guard canGuide(item), let run = currentRun, let driver = run.driver,
               let i = followUps.firstIndex(where: { $0.id == item.id && !$0.guiding && !$0.uncertain }) else { return }
         followUps[i].guiding = true
         let sent = driver.guide(item.text) { [weak self] accepted in
             Task { @MainActor in
-                guard let self, let index = self.followUps.firstIndex(where: { $0.id == item.id }) else { return }
+                guard let self, let index = self.followUps.firstIndex(where: { $0.id == item.id && $0.guiding }) else { return }
+                guard self.homeRuns[item.chat] === run else {
+                    self.followUps[index].guiding = false
+                    self.followUps[index].uncertain = true
+                    return
+                }
                 if accepted == true {
                     self.followUps.remove(at:index)
                     if let t = self.desk.chats.firstIndex(where: { $0.id == item.chat }) {
@@ -641,6 +680,7 @@ struct DeskNotice: Identifiable {
                 } else {
                     self.followUps[index].guiding = false
                     self.followUps[index].uncertain = accepted == nil
+                    guard self.chatID == item.chat else { return }
                     self.flash(accepted == nil
                         ? self.t("引导未确认，已暂停自动发送。","Guidance unconfirmed. Queue paused.")
                         : self.t("当前轮未接受引导，消息已保留。","Guidance declined. Message retained."))
@@ -700,18 +740,10 @@ struct DeskNotice: Identifiable {
         chatChanges = inputSession.objectWillChange.sink { [weak self] _ in self?.sidebarState.editorRevision &+= 1 }
         inputSession.$toolsEnabled.removeDuplicates().dropFirst().sink { [weak self] enabled in
             guard let self, !enabled else { return }
-            self.voice.agentCallbacks.cancelAll()
-            self.agentHub.cancelAll()
-            if self.pending != nil { self.cancel() }
+            self.cancelAllChats()
         }.store(in: &voiceChanges)
         voice.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &voiceChanges)
-        voice.$liveChat.dropFirst().sink { [weak self] frame in
-            // stop() clears active before publishing the final nil, but still owns this chat.
-            guard let self, let id = voice.activeChatID, id == chatID,
-                  pending == nil || pending == id, voice.active || voice.finishingInChat || frame == nil else { return }
-            liveChat = frame
-        }.store(in: &voiceChanges)
         identityChanges = GitHubIdentity.shared.$login.dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -775,25 +807,25 @@ struct DeskNotice: Identifiable {
     @Published var draftFolderID: UUID?
     struct UnsentChat: Identifiable {
         let folderID: UUID?
-        let id = UUID()
+        let id: UUID
         let input: PendingInput
     }
     @Published private(set) var unsentChats = [UnsentChat]()
 
     func resumeUnsentChat(_ id: UUID) {
-        guard !firstRunning, chatInput.pendingTransfers == 0,
-              let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
+        guard !firstRunning, let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
         let saved = unsentChats.remove(at: i)
         if parkedDraftID == id { parkedDraftID = nil }
         startNewChat(in: saved.folderID)
-        draft = saved.input.text
+        chatInput.address = saved.id
+        composer = saved.input.composer
         chosen = saved.input.memories
-        chatInput.files = saved.input.files
+        chatInput.attachments = saved.input.attachments
         if !chatInput.configurationLocked { chatInput.agent = saved.input.provider }
     }
 
     func startNewChat(in folderID: UUID? = nil) {
-        guard !firstRunning, chatInput.pendingTransfers == 0 else { return }
+        guard !firstRunning else { return }
         openChat(restoring: false)
         draftFolderID = desk.chatFolders?.first { $0.id == folderID }?.id
         composing = true
@@ -801,11 +833,12 @@ struct DeskNotice: Identifiable {
     }
 
     @discardableResult private func saveUnsentChat() -> UUID? {
-        guard chatID == nil, !draft.isEmpty || !chatInput.files.isEmpty || !chosen.isEmpty else { return nil }
-        let input = PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
-        let saved = UnsentChat(folderID: draftFolderID, input: input)
+        guard chatID == nil, !draft.isEmpty || chatInput.unsettled || !chosen.isEmpty else { return nil }
+        let input = PendingInput(composer: composer, attachments: chatInput.attachments, memories: chosen, provider: chatInput.agent)
+        let saved = UnsentChat(folderID: draftFolderID, id: chatInput.address, input: input)
         unsentChats.insert(saved, at: 0)
-        chatInput.files = []
+        chatInput.address = UUID()
+        chatInput.attachments = .init()
         draft = ""
         chosen = []
         return saved.id
@@ -816,7 +849,7 @@ struct DeskNotice: Identifiable {
     }
 
     func sendToJarvis(_ todo:JournalTodo) {
-        guard pending==nil, chatInput.pendingTransfers==0, !firstRunning else{return}
+        guard !firstRunning else{return}
         let task = todo.privateTaskID ?? desk.taskPairs?.first(where: {
             $0.todo == todo.id && $0.muted != true
         })?.task ?? todo.id
@@ -829,7 +862,7 @@ struct DeskNotice: Identifiable {
         }
     }
     func branchChat(at message:UUID) {
-        guard let chat=activeChat,let index=chat.entries.firstIndex(where:{$0.id==message}),chatInput.pendingTransfers==0 else{return}
+        guard let chat=activeChat,let index=chat.entries.firstIndex(where:{$0.id==message}) else{return}
         let item=chat.entries[index]
         var prefix=Array(chat.entries.prefix(index+(item.user ? 0:1)))
         for i in prefix.indices { prefix[i].id = UUID(); prefix[i].agentReceipts = nil }
@@ -843,31 +876,27 @@ struct DeskNotice: Identifiable {
         saveUnsentChat()
         draftFolderID = nil
         if id == nil || id != voice.activeChatID { voice.stop() }
-        if let old = chatID {
-            if !draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty || inputDrafts[old] != nil {
-                inputDrafts[old] = draft.isEmpty && chosen.isEmpty && chatInput.files.isEmpty
-                    ? nil : PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
-            }
-            if !chatInput.files.isEmpty { chatInput.files = [] }
-        } else {
-            chatInput.removeFiles()
+        if let old = chatID, !draft.isEmpty || !chosen.isEmpty || chatInput.unsettled {
+            inputDrafts[old] = PendingInput(composer: composer, attachments: chatInput.attachments, memories: chosen,
+                                            provider: chatInput.agent)
         }
+        var address = id
         var restore = id.flatMap { inputDrafts.removeValue(forKey: $0) }
         if id == nil, restoring, let key = parkedDraftID,
            let index = unsentChats.firstIndex(where: { $0.id == key }) {
             let saved = unsentChats.remove(at: index)
             restore = saved.input
+            address = saved.id
             draftFolderID = desk.chatFolders?.first { $0.id == saved.folderID }?.id
             parkedDraftID = nil
         }
-        if id == nil || chatInput.address != id { chatInput.address = id ?? UUID() }
-        if chatInput.error != nil { chatInput.error = nil }
+        if chatInput.address != address { chatInput.address = address ?? UUID() }
+        chatInput.attachments = restore?.attachments ?? .init()
         chatID = id
         let expand = id == nil && restore != nil
         if composing != expand { composing = expand }
-        if draft != (restore?.text ?? "") { draft = restore?.text ?? "" }
+        composer = restore?.composer ?? .init()
         if chosen != (restore?.memories ?? []) { chosen = restore?.memories ?? [] }
-        if let files = restore?.files, !files.isEmpty { chatInput.files = files }
         if !chatInput.configurationLocked, let prior = restore?.provider {
             chatInput.agent = prior
         }
@@ -875,7 +904,9 @@ struct DeskNotice: Identifiable {
         if section != .jarvis { section = .jarvis }
     }
     func ask(_ prompt: String, memoryID: UUID? = nil) {
-        openChat()
+        // A supplied prompt starts a fresh draft. Only an explicit return to
+        // the landing page should resume input parked by a notification.
+        openChat(restoring: false)
         composing = true
         draft = prompt
         if let memoryID { chosen = [memoryID] }
@@ -885,7 +916,7 @@ struct DeskNotice: Identifiable {
     /// park their own drafts through openChat, so the new request has no unrelated history.
     func openTopicChat(_ row: MemoryRecord) {
         guard !row.isFrozen, row.category == .projects || row.category == .tasks else { return }
-        if chatID != nil { openChat() }
+        if chatID != nil { openChat(restoring: false) }
         section = .jarvis
         mode = .chat
         composing = true
@@ -1023,18 +1054,19 @@ struct DeskNotice: Identifiable {
         guard canWrite, !storageProblem else { return false }
         return persist(item, reviewingDream: true)
     }
-    func removeChat(_ id: UUID) {
-        if voice.activeChatID == id { voice.cancel() }
-        voice.agentCallbacks.cancel(chat: id)
-        if id == pending { cancel() }
+    private func discardChatState(_ id: UUID) {
+        cancel(chat: id)
+        failedRequests[id] = nil
         for item in followUps where item.chat == id { dequeueHome(item) }
         agentHub.forgetChat(id, home: home)
         if chatID == id { openChat() }
         if let old = inputDrafts.removeValue(forKey: id) {
-            for url in old.files where chatInput.temporaryFiles.remove(url) != nil {
-                try? FileManager.default.removeItem(at: url)
-            }
+            old.attachments.discarded = true
+            releaseTemporaryFiles(old.attachments.files)
         }
+    }
+    func removeChat(_ id: UUID) {
+        discardChatState(id)
         var next = desk
         next.agentRuns?.removeAll { $0.chat == id }
         next.chats.removeAll { $0.id == id }
@@ -1042,44 +1074,46 @@ struct DeskNotice: Identifiable {
         desk = next
     }
     func cancel() {
-        preparingHome?.cancel()
-        voice.cancel()
-        let activeChat = pending
-        if let activeChat, followUps.contains(where: { $0.chat == activeChat }) { pausedChats.insert(activeChat) }
-        waitingForAgents = nil
-        if let goal = guideDriver?.snapshot.goal, let activeChat,
-           let index = desk.chats.firstIndex(where: { $0.id == activeChat }),
-           let row = desk.chats[index].entries.lastIndex(where: { $0.user }) {
+        if let id = pending ?? chatID { cancel(chat: id) }
+        else if voice.activeChatID == nil { voice.cancel() }
+    }
+
+    func cancel(chat id: UUID) {
+        if voice.activeChatID == id { voice.cancel() }
+        // Revoke ownership synchronously, before any task or driver can resume.
+        let run = homeRuns.removeValue(forKey: id)
+        run?.preparation?.cancel()
+        run?.endPreparation()
+        if followUps.contains(where: { $0.chat == id }) { pausedChats.insert(id) }
+        if let goal = run?.driver?.snapshot.goal,
+           let index = desk.chats.firstIndex(where: { $0.id == id }),
+           let row = desk.chats[index].entries.lastIndex(where: { $0.user && $0.guidance != true }) {
             desk.chats[index].entries[row].goal = goal
         }
-        agentChain?.abandon()
-        agentChain = nil
-        if let target = activeChat ?? chatID {
-            agentHub.cancelChat(target)
-            voice.agentCallbacks.cancel(chat: target)
-        }
-        sendTask?.cancel()
-        guideDriver = nil
-        for i in followUps.indices where followUps[i].guiding {
+        run?.chain?.abandon()
+        run?.task?.cancel()
+        agentHub.cancelChat(id)
+        voice.agentCallbacks.cancel(chat: id)
+        for i in followUps.indices where followUps[i].chat == id && followUps[i].guiding {
             followUps[i].guiding = false
             followUps[i].uncertain = true
         }
-        liveChat = nil
-        liveGoal = nil
-        liveTeam = nil
-        activeHomeTurn = nil
-        sendTask = nil
-        currentRequest = nil
-        runningTool = nil
-        pending = nil
     }
+
+    func cancelAllChats() {
+        voice.cancel()
+        voice.agentCallbacks.cancelAll()
+        for id in Array(homeRuns.keys) { cancel(chat: id) }
+        agentHub.cancelAll()
+    }
+
     func activeDisplayAgentRuns(for chat: UUID) -> [AgentLaunch] {
         var ordered = [UUID]()
         var seen = Set<UUID>()
         func append(_ ids: [UUID]) {
             for id in ids where seen.insert(id).inserted { ordered.append(id) }
         }
-        if let chain = agentChain, chain.chat == chat {
+        if let chain = homeRuns[chat]?.chain {
             append(chain.unattachedTicketIDs)
         }
         append(voice.agentCallbacks.displayTicketIDs(for: chat))
@@ -1088,7 +1122,7 @@ struct DeskNotice: Identifiable {
     }
 
     func isWaitingForAgentSynthesis(chat: UUID) -> Bool {
-        (waitingForAgents != nil && pending == chat) || voice.agentCallbacks.hasPending(for: chat)
+        homeRuns[chat]?.waitingForAgents == true || voice.agentCallbacks.hasPending(for: chat)
     }
 
     // Commands come only from the editable text. The serialized draft also
@@ -1103,54 +1137,70 @@ struct DeskNotice: Identifiable {
         return true
     }
 
-    private var preparingHome: Task<Void, Never>?
-
-    private func rejectHomeInput(tooLarge: Bool, queued: Bool) {
+    private func rejectHomeInput(tooLarge: Bool, queued: Bool, owner: HomeComposer.DraftFiles) {
         if queued {
-            chatInput.error = tooLarge
+            owner.error = tooLarge
                 ? t("排队消息和附件过长，已暂停。请编辑该条消息，缩短后重试。",
                     "Queued message and attachments too large. Queue paused. Edit the message and retry.")
                 : t("无法读取排队消息的附件，已暂停。请编辑该条消息后重试。",
                     "Cannot read queued attachments. Queue paused. Edit the message and retry.")
         } else {
-            chatInput.error = tooLarge
+            owner.error = tooLarge
                 ? t("消息和附件过长，草稿已保留。请缩短内容或减少附件后重试。",
                     "Message and attachments too large. Draft kept. Shorten the message or remove attachments and retry.")
                 : t("请检查附件大小或读取权限，已保留草稿。", "Attachment too large or inaccessible. Draft retained.")
         }
     }
 
-    func send(records: [MemoryRecord], singleAction: Bool = false) {
-        sendHome(records: records, singleAction: singleAction, queued: nil)
+    func send(records: [MemoryRecord], singleAction: Bool = false, onAccepted: (() -> Void)? = nil) {
+        guard !rejectRetiredCommand() else { return }
+        submit(activeChat ?? ChatLog(id: chatInput.address), input: composer, memories: chosen,
+               records: records, singleAction: singleAction, editor: chatInput, onAccepted: onAccepted)
     }
 
-    private func sendHome(records: [MemoryRecord], singleAction: Bool, queued: FollowUp?) {
-        let input = queued?.input ?? composer
+    // A phone request must not switch the Mac's chat, claim a draft folder,
+    // stop its microphone or take ownership of local attachments.
+    func sendFromMobile(_ chat: ChatLog, message: String, memories: [UUID], records: [MemoryRecord], singleAction: Bool) async -> Bool {
+        guard !isChatPending(chat.id) else { return false }
+        let input = TranscriptQuote.Draft(message)
+        if let (name, _) = ChatCommand.parts(input.text.trimmingCharacters(in: .whitespacesAndNewlines)),
+           ChatCommand.retired.contains(name.lowercased()) { return false }
+        let editor = HomeComposer(defaults: chatInput.defaults)
+        editor.folder = chatInput.folder
+        editor.choices = chatInput.choices
+        submit(chat, input: input, memories: memories, records: records, singleAction: singleAction, editor: editor)
+        guard let run = homeRuns[chat.id] else { return false }
+        if let preparation = run.preparation { return await preparation.value }
+        return true
+    }
+
+    private func submit(_ chat: ChatLog, input: TranscriptQuote.Draft, memories: [UUID], records: [MemoryRecord],
+                        singleAction: Bool, editor: HomeComposer, queued: FollowUp? = nil, onAccepted: (() -> Void)? = nil) {
+        let owner = editor.attachments
+        let fileURLs = queued?.files ?? owner.files
         let commandText = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !rejectRetiredCommand(commandText) else { return }
-        let fileURLs = queued?.files ?? chatInput.files
-        let memoryIDs = queued?.memories ?? chosen
         let raw = input.message.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = raw.isEmpty && !fileURLs.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
-        guard pending == nil, !text.isEmpty, chatInput.pendingTransfers == 0 else { return }
-        voice.stop()
-        let bound = activeChat?.boundConfiguration
-        if chatInput.configuration != bound { chatInput.bindConfiguration(bound) }
-        let agent = chatInput.agent
-        let selection = chatInput.options
-        if let issue = chatInput.imageInputIssue(fileURLs,english:english) { chatInput.error=issue; return }
+        guard !isChatPending(chat.id), !text.isEmpty, editor.pendingTransfers == 0 else { return }
+        if editor === inputSession { voice.stop() }
+        let bound = chat.boundConfiguration
+        if editor.configuration != bound { editor.bindConfiguration(bound) }
+        let agent = editor.agent
+        let selection = editor.options
+        if let issue = editor.imageInputIssue(fileURLs,english:english) { editor.error=issue; return }
         if agent == .codex && account?.signedIn == false && WorkDiscovery.shared.accounts[agent]?.inheritedAPI != true
         {
             showLogin = true
             return
         }
-        let attached = chatAttachments(in: records, ids: memoryIDs)
-        guard attached.count == memoryIDs.count else {
+        let attached = chatAttachments(in: records, ids: memories)
+        guard attached.count == memories.count else {
             flash(t("有附件已失效或当前权限不足，请检查后再发送。", "Check unavailable or restricted memories before sending."))
             return
         }
         let hub = ConnectorHub.shared
-        let request = UUID()
+        let run = HomeRun()
+        let request = run.request
         let access:HomeAccess = singleAction ? .selected : effectiveHomeAccess
         let liveLibrary = assistantLibrary
         let channel =
@@ -1158,13 +1208,13 @@ struct DeskNotice: Identifiable {
             ? AssistantChannel(root: home.deletingLastPathComponent(), id: request) : nil
         var client = HomeChat(
             access: access, sources: hub.items.filter { $0.dreamEnabled && !$0.issue }.map(\.id),
-            directory: chatInput.folder ?? projectRoot)
+            directory: editor.folder ?? projectRoot)
         client.provider = agent
         client.settings = selection
         client.useEnvironment =
             agent == .codex && !ConnectorAI.enabled && WorkDiscovery.shared.accounts[agent]?.inheritedAPI == true
         do { client.files = try WorkFiles(fileURLs, agent) } catch {
-            rejectHomeInput(tooLarge: false, queued: queued != nil)
+            rejectHomeInput(tooLarge: false, queued: queued != nil, owner: owner)
             return
         }
         #if JARVIS_MEMORY_TEST
@@ -1183,8 +1233,7 @@ struct DeskNotice: Identifiable {
                 }
             }
         }
-        let original = activeChat
-        var thread = original ?? ChatLog(id: chatInput.address)
+        var thread = chat
         if !attached.isEmpty {
             guard let history = try? DreamHistory.read(home), !DreamTransaction.hasPending(home: home) else { return }
             let refs = Set(attached.flatMap { $0.sourceReferences })
@@ -1203,7 +1252,7 @@ struct DeskNotice: Identifiable {
             prompt = try client.prompt(question: text, history: thread.entries, attachments: attached,
                                        english: english, codeFile: codeFile)
         } catch {
-            rejectHomeInput(tooLarge: false, queued: queued != nil)
+            rejectHomeInput(tooLarge: false, queued: queued != nil, owner: owner)
             return
         }
         client.languageEnglish=english
@@ -1244,112 +1293,140 @@ struct DeskNotice: Identifiable {
                 metadata: ["id": request.uuidString, "status": status]))
         }
         func publish(_ ready: HomeChat.PreparedInput) {
-            startHome(client, prompt: ready, request: request, thread: thread, text: text, attached: attached,
-                      fileURLs: fileURLs, queued: queued, codeFile: codeFile, finish: finish)
+            startHome(client, prompt: ready, run: run, thread: thread, text: text, attached: attached,
+                      editor: editor, owner: owner, fileURLs: fileURLs, queued: queued, codeFile: codeFile, finish: finish)
+            if !storageProblem { onAccepted?() }
         }
         do { try HomeChat.validateRequest(prompt) } catch {
-            rejectHomeInput(tooLarge: true, queued: queued != nil)
+            rejectHomeInput(tooLarge: true, queued: queued != nil, owner: owner)
             finish(false)
             return
         }
+        // Reserve before the first suspension. A second chat may start at once,
+        // but nobody else may submit, consume or cancel this draft by accident.
+        homeRuns[id] = run
         let filters = client.inputHooks
         guard filters != nil || client.files?.paths.isEmpty == false else {
             publish(.init(body: prompt, goal: client.goalRequest, hooks: nil))
             return
         }
-        // Keep the editor available during file reads. Never consume a changed
-        // draft or overwrite it when dispatching a queued message.
-        let address = chatInput.address
-        let folder = chatInput.folder
-        chatInput.pendingTransfers += 1
-        preparingHome = Task { [self] in
+        let original = desk.chats.first { $0.id == id }
+        let folder = editor.folder
+        let local = editor === inputSession
+        owner.preparing = true
+        run.preparingDraft = owner
+        run.preparation = Task { [self] in
             var submitted = false
-            defer { if !submitted { finish(false) } }
+            defer {
+                if !submitted {
+                    finish(false)
+                    if homeRuns[id] === run {
+                        run.endPreparation()
+                        homeRuns[id] = nil
+                    }
+                }
+            }
             let result: Result<HomeChat.PreparedInput, Error>
             do { result = .success(try await client.prepare(prompt, hooks: filters)) }
             catch { result = .failure(error) }
-            preparingHome = nil
-            chatInput.pendingTransfers -= 1
-            guard !Task.isCancelled, pending == nil, chatInput.address == address, chatID == original?.id,
-                  chatInput.agent == agent, chatInput.options == selection, chatInput.folder == folder,
-                  singleAction || effectiveHomeAccess == access else { return }
-            if let queued {
-                guard upNext.first?.id == queued.id, sameContext(queued), !storageProblem else { return }
-            } else if draft != input.message || chosen != memoryIDs || chatInput.files != fileURLs {
-                chatInput.error = t("内容已更改，请确认后重新发送。", "The draft changed. Review it and send again.")
-                return
+            guard !Task.isCancelled, homeRuns[id] === run, !owner.discarded,
+                  singleAction || effectiveHomeAccess == access else { return false }
+
+            // A switch parks the same receiver, including its transfer queue.
+            // Compare with that draft, never with the newly visible composer.
+            if editor.attachments === owner {
+                guard editor.agent == agent, editor.options == selection, editor.folder == folder else { return false }
             }
-            guard activeChat == original, chatInput.pendingTransfers == 0,
-                  chatAttachments(in: assistantLibrary?.records ?? records, ids: memoryIDs) == attached else {
-                chatInput.error = t("对话或附件已更改，请确认后重新发送。", "The conversation or attachments changed. Review and retry.")
-                return
+            if let queued {
+                guard followUps.first(where: { $0.chat == id })?.id == queued.id, !storageProblem else { return false }
+            } else if local {
+                let parked = inputDrafts[id] ?? unsentChats.first { $0.id == id }?.input
+                let visible = editor.attachments === owner && (chatID ?? editor.address) == id
+                guard visible || parked?.attachments === owner,
+                      (visible ? draft : parked?.composer.message) == input.message,
+                      (visible ? chosen : parked?.memories) == memories, owner.files == fileURLs else {
+                    owner.error = t("内容已更改，请确认后重新发送。", "The draft changed. Review it and send again.")
+                    return false
+                }
+            }
+            guard desk.chats.first(where: { $0.id == id }) == original, owner.pendingTransfers == 0,
+                  chatAttachments(in: assistantLibrary?.records ?? records, ids: memories) == attached else {
+                owner.error = t("对话或附件已更改，请确认后重新发送。", "The conversation or attachments changed. Review and retry.")
+                return false
             }
             do {
                 let ready = try result.get()
                 submitted = true
+                run.endPreparation()
                 publish(ready)
+                return true
             } catch WorkIssue.tooLarge {
-                rejectHomeInput(tooLarge: true, queued: queued != nil)
+                rejectHomeInput(tooLarge: true, queued: queued != nil, owner: owner)
             } catch is ModelInputHooks.Blocked {
-                chatInput.error = t("输入检查未通过，消息已保留。", "Input check failed. Message retained.")
+                owner.error = t("输入检查未通过，消息已保留。", "Input check failed. Message retained.")
             } catch {
-                rejectHomeInput(tooLarge: false, queued: queued != nil)
+                rejectHomeInput(tooLarge: false, queued: queued != nil, owner: owner)
             }
+            return false
         }
     }
 
-    private func startHome(_ client: HomeChat, prompt: HomeChat.PreparedInput, request: UUID, thread: ChatLog,
-                           text: String, attached: [MemoryRecord], fileURLs: [URL], queued: FollowUp?,
-                           codeFile: HomeChat.CodeAttachment?, finish: @escaping (Bool) -> Void) {
+    private func startHome(_ client: HomeChat, prompt: HomeChat.PreparedInput, run: HomeRun, thread: ChatLog,
+                           text: String, attached: [MemoryRecord], editor: HomeComposer, owner: HomeComposer.DraftFiles,
+                           fileURLs: [URL], queued: FollowUp?, codeFile: HomeChat.CodeAttachment?, finish: @escaping (Bool) -> Void) {
         var thread = thread
         let id = thread.id
+        let request = run.request
         let agent = client.provider
         let selection = client.settings ?? .standard(agent)
         let access = client.access
-        let temp = chatInput.temporaryFiles.intersection(fileURLs)
         var question = Entry(
             user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
             model: selection.model)
+        let temp = editor.temporaryFiles.intersection(fileURLs)
         question.setAttachments(fileURLs, temporary: temp, pastedImage: t("粘贴图片", "Pasted image"))
-        chatInput.temporaryFiles.subtract(temp)
+        editor.temporaryFiles.subtract(temp)
+        let visible = editor === inputSession && editor.attachments === owner
+        var parkedFolder: UUID?
         if let queued {
             pausedChats.remove(id)
             followUps.removeAll { $0.id == queued.id }
-        } else {
-            chatInput.removeFiles(fileURLs, cleanup: false)
+        } else if visible {
+            editor.removeFiles(fileURLs, cleanup: false)
             draft = ""
             chosen = []
+        } else if editor === inputSession {
+            if let index = unsentChats.firstIndex(where: { $0.id == id }) {
+                parkedFolder = unsentChats.remove(at: index).folderID
+                if parkedDraftID == id { parkedDraftID = nil }
+            } else {
+                inputDrafts[id] = nil
+            }
         }
-        chatInput.error = nil
+        owner.error = nil
         thread.archivedAt = nil
         thread.configuration = ConversationConfiguration(agent, selection)
         thread.entries.append(question)
-        currentRequest = request
-        runningTool = nil
         desk.chats = [thread] + desk.chats.filter { $0.id != id }
-        chatID = id
-        pending = id
-        failed = nil
-        let chain = client.channelID == nil ? nil : AgentChain(chat: id, question: question.id, app: self)
-        agentChain = chain
+        if visible { chatID = id }
+        if let parkedFolder { fileChat(.home(id), in: parkedFolder) }
+        failedRequests[id] = nil
+        let chain = client.channelID == nil ? nil : AgentChain(chat: id, question: question.id, app: self, directory: client.directory)
+        run.chain = chain
         let language = english
         let liveLibrary = assistantLibrary
-        sendTask = Task { [self, codeFile] in
+        run.task = Task { [self, codeFile] in
             var success = false
             defer {
                 // Keep the private file readable until the local client exits,
                 // including on error and cancellation. Never persist its path.
                 withExtendedLifetime(codeFile) {}
-                finish(success && currentRequest == request && !storageProblem)
+                finish(success && homeRuns[id] === run && !storageProblem)
                 for url in temp { try? FileManager.default.removeItem(at: url) }
                 chain?.abandon()
-                if currentRequest == request {
-                    agentChain = nil
-                    currentRequest = nil
-                    runningTool = nil
-                    pending = nil
-                    sendTask = nil
-                    waitingForAgents = nil
+                run.task = nil
+                if homeRuns[id] === run {
+                    homeRuns[id] = nil
                     if success && !Task.isCancelled && !storageProblem {
                         DreamNotifications.shared.completed(.home(id), turn: request)
                     }
@@ -1367,9 +1444,9 @@ struct DeskNotice: Identifiable {
                 while true {
                     try Task.checkCancellation()
                     let answer = try await homeTurn(
-                        next, input, library: liveLibrary, chain: chain, request: request, questionID: question.id)
+                        next, input, library: liveLibrary, chat: id, run: run, questionID: question.id)
                     try Task.checkCancellation()
-                    guard currentRequest == request,
+                    guard homeRuns[id] === run,
                         let index = desk.chats.firstIndex(where: { $0.id == id })
                     else { return }
                     for tool in answer.tools where !tools.contains(tool) { tools.append(tool) }
@@ -1382,10 +1459,10 @@ struct DeskNotice: Identifiable {
                     let entryID = replyEntry.id
                     desk.chats[index].entries.append(replyEntry)
                     guard let chain, chain.hasAgents else { success = true; return }
-                    runningTool = .agentStatus
-                    waitingForAgents = Date()
+                    run.tool = .agentStatus
+                    run.waitingForAgents = true
                     guard let receipts = try await chain.collect() else {
-                        if currentRequest == request { waitingForAgents = nil }
+                        guard homeRuns[id] === run, !Task.isCancelled else { return }
                         let extra = chain.takeUnattachedReceipts()
                         if !extra.isEmpty,
                            let chatIdx = desk.chats.firstIndex(where: { $0.id == id }),
@@ -1397,9 +1474,9 @@ struct DeskNotice: Identifiable {
                         success = !chain.cancelled
                         return
                     }
-                    if currentRequest == request { waitingForAgents = nil }
+                    run.waitingForAgents = false
                     try Task.checkCancellation()
-                    guard currentRequest == request, let originIndex = desk.chats.firstIndex(where: { $0.id == id })
+                    guard homeRuns[id] === run, let originIndex = desk.chats.firstIndex(where: { $0.id == id })
                     else { return }
                     guard chain.accepts(self) else {
                         let remaining = chain.takeAllUnattachedReceipts()
@@ -1438,10 +1515,10 @@ struct DeskNotice: Identifiable {
                         question: codeFile?.question ?? text, history: thread.entries.filter { $0.id != question.id },
                         attachments: attached, english: language)
                     input = try await next.prepare(callback, hooks: next.inputHooks)
-                    runningTool = nil
+                    run.tool = nil
                 }
             } catch {
-                guard !Task.isCancelled, currentRequest == request else { return }
+                guard !Task.isCancelled, homeRuns[id] === run else { return }
                 if error is CancellationError, let chain, !chain.accepts(self) {
                     if let i = desk.chats.firstIndex(where: { $0.id == id }) {
                         let remaining = chain.takeAllUnattachedReceipts()
@@ -1468,74 +1545,73 @@ struct DeskNotice: Identifiable {
                             scope: access.rawValue, tools: tools,
                             provider: agent.rawValue, model: selection.model,
                             agentReceipts: remaining.isEmpty ? nil : remaining))
-                    failed = id
+                    failedRequests[id] = request
                     return
                 }
                 if let i = desk.chats.firstIndex(where: { $0.id == id }),
                    let j = desk.chats[i].entries.lastIndex(where: { $0.id == question.id }) {
                     desk.chats[i].entries[j].failure = ChatFailure(error)
                 }
-                failed = id
+                failedRequests[id] = request
             }
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: HomeChat.PreparedInput, library: MemoryStore?, chain: AgentChain?, request: UUID, questionID: UUID
+        _ client: HomeChat, _ prompt: HomeChat.PreparedInput, library: MemoryStore?, chat: UUID, run: HomeRun, questionID: UUID
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
-        activeHomeTurn = turn
+        run.turn = turn
+        let chain = run.chain
         let spawnedBefore = chain?.totalSpawned ?? 0
         var client = client
-        if client.agentFeedback == nil, client.access == .full, !client.memoryOnly, let chat = pending {
+        if client.agentFeedback == nil, client.access == .full, !client.memoryOnly {
             client.scheduleSave={ [weak self] draft in
-                guard let self,self.currentRequest==request,self.activeHomeTurn==turn,
-                      self.effectiveHomeAccess == .full,self.pending==chat,!self.storageProblem else{return false}
+                guard let self, self.homeRuns[chat] === run, run.turn == turn,
+                      self.effectiveHomeAccess == .full, !self.storageProblem else { return false }
                 var job=draft
                 job.homeChat=chat
                 return self.planner.save(job)
             }
         }
         if client.agentFeedback == nil {
-            let destination = pending.map { ReplyDestination.home($0) }
+            let destination = ReplyDestination.home(chat)
             client.onDriver = { [weak self] driver in
                 driver.host?.observesHomeTools = true
                 driver.inputDestination = destination
                 Task { @MainActor in
-                    guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
-                    self.guideDriver = driver
+                    guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+                    run.driver = driver
                 }
             }
         } else {
             client.onDriver = { $0.host?.observesHomeTools = true }
         }
         let stream = ChatStream()
-        liveChat = stream.snapshot
-        let watch = stream.watch(additionalVersion: { [weak self] in self?.guideDriver?.version ?? -1 }) { [weak self] frame in
-            guard let self, self.currentRequest == request, self.activeHomeTurn == turn else { return }
-            self.liveChat = frame
-            if let driver=self.guideDriver {
-                if self.chatID == self.pending { self.chatInput.applyCatalog(driver) }
-                let journal=driver.snapshot
-                self.liveGoal=journal.goal
-                self.liveTeam = journal.homeActivity
+        run.frame = stream.snapshot
+        let watch = stream.watch(additionalVersion: { run.driver?.version ?? -1 }) { [weak self] frame in
+            guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+            run.frame = frame
+            if let driver = run.driver {
+                if self.chatID == chat { self.chatInput.applyCatalog(driver) }
+                let journal = driver.snapshot
+                run.goal = journal.goal
+                run.team = journal.homeActivity
             }
         }
         defer {
             watch.cancel()
-            if activeHomeTurn == turn {
-                activeHomeTurn = nil
-                guideDriver = nil
-                liveGoal = nil
-                liveChat = nil
-                liveTeam = nil
-            }
+            run.turn = nil
+            run.driver = nil
+            run.goal = nil
+            run.frame = nil
+            run.team = nil
         }
         let channel = client.channelID.map { AssistantChannel(root: home.deletingLastPathComponent(), id: $0) }
         try channel?.open()
         let server = Task { @MainActor [weak self] in
             if let self, let channel, let library {
                 await channel.serve(app: self, memories: library, chain: chain) {
-                    self.currentRequest == request && self.activeHomeTurn == turn
+                    self.homeRuns[chat] === run && run.turn == turn
                 }
             }
         }
@@ -1549,12 +1625,12 @@ struct DeskNotice: Identifiable {
                     payload: .init(source: client.provider.rawValue, scope: client.access.rawValue,
                                    metadata: ["turn": turn.uuidString]))
                 try Task.checkCancellation()
-                guard currentRequest == request, activeHomeTurn == turn else { throw CancellationError() }
+                guard homeRuns[chat] === run, run.turn == turn else { throw CancellationError() }
             }
             var reply = try await client.run(prompt, stream: stream) { [weak self] tool in
                 Task { @MainActor in
-                    guard let self, self.currentRequest == request, self.activeHomeTurn == turn else { return }
-                    self.runningTool = tool
+                    guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+                    run.tool = tool
                 }
             }
             reply.activity = stream.finish()
@@ -1571,11 +1647,11 @@ struct DeskNotice: Identifiable {
                 tools: [HomeTool.agentSpawn.rawValue], activity: stream.finish()
             )
         } catch {
-            if client.agentFeedback == nil, currentRequest == request, let pending,
-               let i = desk.chats.firstIndex(where: { $0.id == pending }),
+            if client.agentFeedback == nil, homeRuns[chat] === run, run.turn == turn,
+               let i = desk.chats.firstIndex(where: { $0.id == chat }),
                let j = desk.chats[i].entries.lastIndex(where: { $0.id == questionID }) {
                 desk.chats[i].entries[j].activity = stream.finish(.failed)
-                desk.chats[i].entries[j].goal=guideDriver?.snapshot.goal
+                desk.chats[i].entries[j].goal = run.driver?.snapshot.goal
             }
             throw error
         }

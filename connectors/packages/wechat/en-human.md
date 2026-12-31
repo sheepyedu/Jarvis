@@ -38,7 +38,7 @@ To look up a message, choose a chat file you exported. For scheduled updates, Ho
 
 Archive search accepts UTF-8 ChatLab WeChat JSON files up to 32 MiB. Each search returns up to ten matches. Queries and results stay in the local search window. Choose the file again after closing it. A successful archive search verifies the file only. Connection status, scheduled sync and First Dream all depend on a local snapshot.
 
-Scheduled sync updates the snapshot. Memory reviews follow their own schedule and check for changes. To see when you sent messages, enable Include in Dreaming and Home search. Open Review → Activity by hour → Sources, select WeChat sent in Review sources and click Done. The chart counts text messages you sent in direct and group chats.
+Scheduled sync updates the snapshot. Memory reviews follow their own schedule and check for changes.
 
 ## Verification
 

@@ -69,7 +69,7 @@ struct FirstDreamPanel: View {
     private var ready: Bool {
         FirstDreamReadiness.canContinue(selected, hub: hub, checked: !checking && !permissions.checking,
                                         signedIn: app.account?.signedIn == true)
-            && app.homeAccess == .full && app.pending == nil
+            && app.homeAccess == .full && !app.hasPendingChats
             && !app.storageProblem && !library.error && !DreamRuntime.shared.paused
     }
     private func refresh() async {
@@ -142,7 +142,7 @@ struct FirstDreamPanel: View {
                 DreamRuntime.shared.setPaused(false, app: app)
                 app.firstPanel = nil
             }
-        } else if app.pending != nil {
+        } else if app.hasPendingChats {
             Text(t("请等待当前回答结束。", "Wait for the current reply."))
         }
         HStack {

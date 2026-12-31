@@ -34,9 +34,12 @@ keys=re.findall(r'\badd\(\s*"([^"]+)"\s*,\s*(\d+)\s*,',Path("Jarvis/ConnectorWal
 assert len(keys)==len(set(keys)), "A later figure overwrites an earlier registration"
 PY
 if [[ $component = 1 ]];then
-    cp Jarvis/ConnectorWalkthrough.swift Jarvis/DeskIcons.swift Jarvis/DeskTypography.swift "$dir/src/"
+    # The guide and image viewer share the desktop controls and panel host.
+    cp Jarvis/ConnectorWalkthrough.swift \
+        Jarvis/Desk{ActionStyle,BarControls,Cursor,Icons,Measurement,Menu,Palette,Panel,ScrollView,Tooltip,Typography}.swift "$dir/src/"
     {
         echo 'import SwiftUI'
+        sed -n '/^enum DeskInsets {/,/^}/p' Jarvis/JarvisApp.swift
         sed -n '/^private struct GuideCommand:/,/^struct ConnectorIMAP:/p' Jarvis/ConnectorViews.swift | sed '/^struct ConnectorIMAP:/d'
     } >"$dir/src/Guide.swift"
     cat >"$dir/src/TestStore.swift" <<'SWIFT'

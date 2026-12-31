@@ -5,10 +5,10 @@ import Foundation
     static func run(root: URL) async throws {
         let app = JarvisStore(dataFolder: root.appendingPathComponent("retired-dispatch"))
         app.account = WorkAccount(signedIn: true)
-        let commands: Set<String> = ["work", "agents", "board", "terminal", "orca", "desktop"]
+        let commands: Set<String> = ["work", "agents", "board", "terminal", "orca", "desktop", "review", "recap"]
         for agent in WorkAgent.allCases {
             let ids = Set(ChatCommand.palette(home: true, agent: agent).map(\.id))
-            precondition(ids.isDisjoint(with: commands) && ids.isSuperset(of: ["review", "timer", "resume"]))
+            precondition(ids.isDisjoint(with: commands) && ids.isSuperset(of: ["timer", "resume"]))
         }
         for command in commands {
             let original = "/\(command) keep this text on the Mac"
