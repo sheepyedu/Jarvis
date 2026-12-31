@@ -77,7 +77,6 @@ import SwiftUI
             "usage/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
             "claude/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
             "antigravity/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
-            "usage/review":(["复盘","活动分布"],["review","activity"]),
             "codex/index":(["同步"],["sync"]),
             "claude/index":(["同步"],["sync"]),
             "antigravity/schedule":(["同步","间隔"],["sync","interval"]),
@@ -127,7 +126,9 @@ import SwiftUI
         let fm=FileManager.default
         let docs=base.appendingPathComponent("Guides")
         let folderIDs=try fm.contentsOfDirectory(at:docs,includingPropertiesForKeys:nil,options:.skipsHiddenFiles).map(\.lastPathComponent)
-        check(Set(folderIDs)==sources,"Expected the 20 built-in guides")
+        // Remote Codex ships a text-only guide with no walkthrough figures or links.
+        let builtIns = sources.union(["codex-remote"])
+        check(Set(folderIDs)==builtIns,"Unexpected built-in guides")
         check(Set(ConnectorWalkthrough.figures.keys)==sources,"Missing or unknown guide registrations")
         check(Set(ConnectorGuideLinks.sites.keys).union(ConnectorGuideLinks.clients.keys)==sources,
               "Every guide should declare a trusted site, settings panel, or optional local application")
@@ -196,6 +197,14 @@ import SwiftUI
         for english in [false,true] {
             app.english=english
             let lang=english ? "en":"zh-Hans"
+            for role in ["human", "agent"] {
+                let file = docs.appendingPathComponent("codex-remote/" + lang + "-" + role + ".md")
+                let guide = try String(contentsOf: file, encoding: .utf8)
+                let source = role == "human" ? "codex-remote" : nil
+                check(ConnectorWalkthrough.parts(guide, source: source).allSatisfy { $0.figure == nil }, "Unexpected remote artwork")
+                _ = try await measure(ConnectorGuide(text: guide, raw: false, source: source))
+                if role == "human" { renders += 1 } else { agentCount += 1 }
+            }
             let file=base.appendingPathComponent("SourceGuides/apple-notes/"+lang+"-human.md")
             let text=try String(contentsOf:file,encoding:.utf8)
             let artwork=ConnectorWalkthrough.parts(text,source:"apple-notes").compactMap(\.figure).first
@@ -264,7 +273,7 @@ import SwiftUI
         let allFiles=FileManager.default.enumerator(atPath:base.appendingPathComponent("GuideImages").path)?.allObjects as? [String] ?? []
         let unused=Set(allFiles.filter{$0.hasSuffix(".png")}.map{String($0.dropLast(4))}).subtracting(decoded)
         if !unused.isEmpty {print("INFO artwork without registration",unused.sorted().joined(separator:", "))}
-        check(renders==40 && agentCount==40,"Expected 40 human and 40 Agent views")
+        check(renders == builtIns.count * 2 && agentCount == renders, "Expected both locales for every human and Agent guide")
         if !errors.isEmpty {print("FAIL",errors.count,"walkthrough checks");exit(1)}
         print("PASS",renders,"user views,",agentCount,"Agent views,",embedded,"step attachments,",decoded.count,"valid NSImages")
     }

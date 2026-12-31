@@ -1,7 +1,7 @@
-# Jarvis Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
+# MemoraX Work Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
 
 > **Authoritative specification** for `relay/` (Node/Docker + Cloudflare Workers), `ios/Packages/JarvisMobileCore/`, `macOS/Jarvis/Mobile*.swift`, `ios/JarvisMobile/`, `ios/JarvisNotificationService/`, and `mobile-e2e/`.
-> **Privacy Deadline (Hard Invariant)**: The relay server MUST NEVER possess session keys, device private keys, or plaintext user content (chats, memories, todos, Work output, audio, or notification bodies). All plaintext stays strictly on Mac and paired iOS devices.
+> **Privacy Deadline (Hard Invariant)**: The relay server MUST NEVER possess session keys, device private keys, or plaintext user content (chats, memories, todos, audio, or notification bodies). All plaintext stays strictly on Mac and paired iOS devices.
 
 ---
 
@@ -91,10 +91,10 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
   ```json
   {
     "id": "<uuid>",
-    "kind": "work_done|work_question|dream_reminder|chat_reply|sync_alert",
-    "title": "Work 任务已完成",
-    "body": "Codex 已完成测试，共通过 419 项",
-    "route": "work/<session_id>",
+    "kind": "dream_reminder|chat_reply|sync_alert",
+    "title": "MemoraX Work",
+    "body": "回复已就绪 · Reply ready",
+    "route": "chat/<chat_id>",
     "at": "2026-12-27T19:00:00Z",
     "badge": 1,
     "silent": false
@@ -107,7 +107,7 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
   {
     "aps": {
       "alert": {
-        "title": "Jarvis",
+        "title": "MemoraX Work",
         "body": "有新的进展，点击查看"
       },
       "mutable-content": 1,
@@ -142,7 +142,7 @@ Both the **Node/Docker server** (`relay/server/`) and **Cloudflare Workers Durab
 - `POST /v1/push/register` (authenticated by `rid` + `host_secret_hash` or `RELAY_ACCESS_TOKEN`):
   - Registers opaque APNs device token for `(rid, device_id)` in memory / DO storage (never logs raw device token).
 - `POST /v1/push/send`:
-  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"Jarvis","fallback_body":"有新的进展","sandbox":true}`
+  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"MemoraX Work","fallback_body":"有新的进展","sandbox":true}`
   - If `APNS_MODE=apns` (cert `.p8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` configured): signs ES256 JWT (cached 50 min) and dispatches HTTP/2 POST to `api.sandbox.push.apple.com` or `api.push.apple.com`.
   - If `APNS_MODE=mock` or `queue` (when Apple cert not yet supplied): stores encrypted push item (TTL 24h, max 100/device, ZERO plaintext) in pending encrypted queue; returns `{"ok":true,"delivered":"queued","mode":"queue|mock","id":"..."}`.
 - `GET /v1/push/pending?rid=<64_hex>&device_id=<uuid>`:
@@ -169,7 +169,7 @@ All inner decrypted JSON payloads share a uniform envelope:
 
 ### 3.1 Supported RPC Methods (`op`)
 - **Session & Sync**:
-  - `sync.snapshot` -> Full initial state (chats summary, todos, non-private memories, work sessions, dream digest, daily review, Mac preferences/theme/tone/language, `sync_cursor`, device capabilities & permission cap). **Private memories are NEVER included in default snapshot.**
+  - `sync.snapshot` -> Full initial state (chats summary, todos, non-private memories, empty `work_sessions: []` for backward compatibility, dream digest, daily review, Mac preferences/theme/tone/language, `sync_cursor`, device capabilities & permission cap). **Private memories are NEVER included in default snapshot.**
   - `sync.delta` (`since_seq`) -> Ordered list of delta events since `since_seq`; returns `{"gap":true}` if history was compacted so client re-hydrates cleanly.
   - `sync.ack` (`cursor`) -> Client confirms processed cursor.
 - **Chat (Home)**:
@@ -193,11 +193,10 @@ All inner decrypted JSON payloads share a uniform envelope:
   - `dream.action` (`op_id`, `item_id`, `decision: "accept|dismiss|snooze"`)
   - `dream.trigger` (`op_id`, `kind: "incremental|daily"`)
   - `review.get` (`date_iso`) -> Hourly activity, completed todos, daily/weekly summary.
-- **Work & Multi-Agent**:
-  - `work.list` -> All active & recent Work sessions (Codex, Antigravity, Claude, DSH, remote hosts), live status, pending questions/gates.
-  - `work.stream` (`session_id`, `direction: "hydrate|older|after"`, `seq`, `limit`) -> Matches Jarvis's existing pagination contract!
-  - `work.launch` (`op_id`, `agent`, `cwd`, `access`, `memory_scope`, `prompt`, `model?`) -> Enforces Mac's configured `maxMobileAccess` cap!
-  - `work.steer` (`op_id`, `session_id`, `text`), `work.stop` (`session_id`), `work.answer_gate` (`op_id`, `session_id`, `gate_id`, `choice`)
+- **Work (Retired — Backward Compatibility)**:
+  - Standalone Work sessions are retired on Mac; `sync.snapshot` always returns `"work_sessions": []`.
+  - `work.list` -> Returns `{"work_sessions": []}` for read-only backward compatibility with older clients.
+  - All other `work.*` RPCs (`work.launch`, `work.stream`, `work.stop`, `work.steer`, `work.answer_gate`, etc.) -> Rejected with `MobileError.unsupported` (`"unsupported"`).
 - **Full-Duplex Mobile Voice (`kind: "voice"` + RPC)**:
   - `voice.start` (`op_id`, `chat_id`, `engine: "codex|local"`, `sample_rate: 16000|24000`, `codec: "pcm16|adpcm"`) -> Returns `voice_session_id`, initial `turn_id = 1`.
   - `voice.audio_up` (`voice_session_id`, `turn_id`, `seq`, `ts_ms`, `pcm_b64`, `rms`) — Client -> Mac
@@ -211,14 +210,14 @@ All inner decrypted JSON payloads share a uniform envelope:
   - `push.test` (`op_id`) -> Sends encrypted test push through relay to verify roundtrip.
 
 ### 3.2 Concurrency, Idempotency & Conflict Rules (Solving Mac + Phone Concurrent Edits)
-1. **Idempotency (`op_id`)**: Every mutation carries a client-generated UUID `op_id`. Mac persists recent `op_id -> receipt` (LRU 10,000 entries, 7 days). Weak-network retries with the same `op_id` return the EXACT original receipt with `"deduped": true` — **ZERO duplicate chats, ZERO duplicate Work tasks, ZERO duplicate todos**.
+1. **Idempotency (`op_id`)**: Every mutation carries a client-generated UUID `op_id`. Mac persists recent `op_id -> receipt` (LRU 10,000 entries, 7 days). Weak-network retries with the same `op_id` return the EXACT original receipt with `"deduped": true` — **ZERO duplicate chats, ZERO duplicate todos**.
 2. **Field-Level Optimistic Merge (`base_rev`)**:
    - Every mutable entity (Todo, Memory) has integer `rev` (incremented on every Mac or iOS write) and `field_revs: [String: Int]`.
    - If Mac edited `todo.due` (rev 5 -> 6) while iOS edited `todo.text` based on `base_rev: 5`: Mac auto-merges BOTH changes cleanly into rev 7 with zero conflict!
    - If BOTH Mac and iOS modified the SAME field (`todo.text`) since `base_rev: 5`: Mac returns `{"conflict": true, "entity": ..., "server_version": ..., "client_patch": ..., "conflicting_fields": ["text"]}` so iOS presents a clean one-tap `SyncConflictSheet` ("保留手机修改" / "采用电脑版本") — never silently clobbering user data!
 3. **High-Risk Offline Hold**:
    - Low-risk offline mutations (`todo.*`, `memory.*`, `dream.action`) drain automatically in FIFO order upon reconnect.
-   - High-risk offline mutations (`work.launch`, `chat.send` with side-effect tools) queued for `> 300s` offline are held as `"needs_confirm"` drafts on reconnect so a delayed network restoration never unexpectedly fires an outdated command on Mac.
+   - High-risk offline mutations (`chat.send` with side-effect tools) queued for `> 300s` offline are held as `"needs_confirm"` drafts on reconnect so a delayed network restoration never unexpectedly fires an outdated command on Mac.
 
 ---
 

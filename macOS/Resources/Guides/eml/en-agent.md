@@ -11,15 +11,15 @@
 
 2. In Finder, check the file name and location. Look for the original `.eml` message. If you saved a PDF by printing, use the mail app’s message download instead.
 
-3. In Jarvis, open Connectors → Mail Files and click Import EML.
+3. In MemoraX Work, open Connectors → Mail Files and click Import EML.
 
 4. In the file picker, select the saved message, click Import and wait for the import result on the card.
 
-5. In Jarvis, return to Mail Files and check when the message was imported. Jarvis rereads that file every 20 minutes by default. For a single import, select On demand.
+5. In MemoraX Work, return to Mail Files and check when the message was imported. MemoraX Work rereads that file every 20 minutes by default. For a single import, select On demand.
 
 ## CLI notes
 
-Export a .eml file in your mail client. Choose the file in Jarvis and confirm. Desktop import initially reads one message.
+Export a .eml file in your mail client. Choose the file in MemoraX Work and confirm. Desktop import initially reads one message.
 
 ## Permissions
 
@@ -31,19 +31,19 @@ A probe reads up to one item. Confirm the sample limit before first sync. Succes
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe eml --path "FILE.eml"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync eml --path "FILE.eml" --limit 1
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli probe eml --path "FILE.eml"
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli sync eml --path "FILE.eml" --limit 1
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli status
 ```
 
 Inspect last_ok, last_error and total for `eml:default` in status. If missing, check that you synced the same profile.

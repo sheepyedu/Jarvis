@@ -45,9 +45,28 @@ EXTRAS = set(("apple-notes apple-reminders apple-weather google-workspace "
               "linear ms-teams slack wechat-export wecom").split())
 
 
+def audit_demo(root):
+    """A usable demo needs both the cards and their original documents."""
+    demo = root / "DemoLibrary"
+    records = json.loads((demo / "records.json").read_text(encoding="utf-8"))
+    if not isinstance(records, list) or not records:
+        raise ValueError("Missing demo records")
+    materials = {p.name for p in (demo / "Materials").iterdir() if p.is_file() and p.stat().st_size}
+    formats = {Path(name).suffix.lower() for name in materials}
+    if not {".md", ".txt", ".csv", ".tsv", ".json", ".rtf", ".docx", ".xlsx", ".pdf", ".html", ".eml"} <= formats:
+        raise ValueError("Incomplete demo material formats")
+    cited = {q["title"] for row in records for q in row.get("evidenceQuotes", [])}
+    if not cited or not cited.issubset(materials):
+        raise ValueError("Missing cited demo materials")
+    print(f"PASS demo library: {len(records)} records, {len(materials)} materials, {len(formats)} formats")
+
+
 def audit_resources(root):
     """Prevent a validly signed build shipping a menu without a reader or walkthrough."""
-    required = {"JarvisID/" + name + ".py" for name in ("connector_sources", "runtime", "worker")}
+    removed = {"dreamhost", "dreaming", "dreamlite", "memorax-dreaming", "ResearchLibrary.swift"}
+    if any(path.name in removed for path in root.rglob("*")):
+        raise ValueError("Retired research host found in the application bundle")
+    required = {"JarvisID/connector_sources.py"}
     required.update(("QuickStart-en.html", "Connector/QuickStart.html", "Connector/run.py",
                      "Connector/modules/jarvis_connectors/x/legacy_origin.txt",
                      "Connector/wecom/wecom-cli", "Connector/wecom/LICENSE",
@@ -82,12 +101,20 @@ def audit_resources(root):
 
 
 def audit(app):
-    if app.name != "Jarvis.app" or not (app / "Contents/MacOS/Jarvis").is_file():
-        raise ValueError("Missing Jarvis release executable")
+    if app.name != "MemoraX Work.app" or not (app / "Contents/MacOS/MemoraX Work").is_file():
+        raise ValueError("Missing MemoraX Work release executable")
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or info.get("CFBundleExecutable") != "Jarvis":
+    if info.get("CFBundleIdentifier") != "local.jarvis.desktop" or any(
+        info.get(key) != "MemoraX Work"
+        for key in ("CFBundleExecutable", "CFBundleDisplayName", "CFBundleName")
+    ):
         raise ValueError("Unexpected production app identity")
+    icon = "MemoraXWork.icns"
+    bundled = app / "Contents/Resources" / icon
+    original = Path(__file__).resolve().parents[2] / "macOS/Resources" / icon
+    if info.get("CFBundleIconFile") != icon or bundled.read_bytes() != original.read_bytes():
+        raise ValueError("Unexpected MemoraX Work application icon")
     for permission in ("RemindersFullAccess", "CalendarsFullAccess", "AppleEvents", "DocumentsFolder", "DesktopFolder"):
         key = "NS" + permission + "UsageDescription"
         assert info.get(key), key
@@ -143,7 +170,7 @@ def audit(app):
             and path != runtime / "dependencies/certifi/cacert.pem"
         ):
             failures.append((path.name, "unexpected PEM"))
-        if path.suffix in {".so", ".dylib"} or path.name in ("Jarvis", "python3.12", "wecom-cli"):
+        if path.suffix in {".so", ".dylib"} or path.name in ("MemoraX Work", "python3.12", "wecom-cli"):
             binaries.append(path)
     if failures:
         raise ValueError(failures)
@@ -157,6 +184,8 @@ def audit(app):
             raise RuntimeError("nonportable linked library")
     assert (runtime / "dependencies/certifi/cacert.pem").is_file()
     audit_resources(app / "Contents/Resources")
+    if int(info["CFBundleVersion"]) >= 77:
+        audit_demo(app / "Contents/Resources")
     print(
         "PASS",
         count,
@@ -267,10 +296,15 @@ def validate_archive(archive):
     """Reject ambiguous entries and links before ditto has a chance to follow them."""
     seen = set()
     for member in archive.infolist():
+        # Without the ZIP UTF-8 flag, standard readers decode Chinese titles
+        # as CP437. Renaming even one bundled file invalidates the signature.
+        if (member.filename.startswith("MemoraX Work.app/Contents/Resources/DemoLibrary/")
+                and not member.filename.isascii() and not (member.flag_bits & 0x800)):
+            raise ValueError("Use UTF-8 ZIP entry names for demo materials")
         path = member.filename.rstrip("/")
         kind = stat.S_IFMT(member.external_attr >> 16)
         key = unicodedata.normalize("NFD", path).casefold()
-        if (not member.filename.startswith("Jarvis.app/") or
+        if (not member.filename.startswith("MemoraX Work.app/") or
                 member.orig_filename != member.filename or "\\" in path or
                 any(part in {"", ".", ".."} for part in path.split("/")) or
                 kind not in (0, stat.S_IFDIR if member.is_dir() else stat.S_IFREG) or
@@ -292,7 +326,7 @@ def main():
                 validate_archive(z)
             subprocess.run(["ditto", "-x", "-k", path, tmp], check=True)
             print("SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
-            path = tmp / "Jarvis.app"
+            path = tmp / "MemoraX Work.app"
         runtime = audit(path)
         if "--keychain-canary" in sys.argv[2:]:
             canary(runtime, tmp)

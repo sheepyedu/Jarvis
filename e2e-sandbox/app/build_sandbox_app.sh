@@ -30,9 +30,12 @@ DEVELOPER_DIR=$(bash macOS/Tools/developer-dir.sh)
 export DEVELOPER_DIR
 SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
 export SDKROOT
-zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
-[[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
-[[ -f "$zstd" ]] || { echo 'Install static zstd with brew install zstd.' >&2; exit 1; }
+zstd="${ZSTD_LIBRARY:-${JARVIS_ZSTD_LIBRARY:-}}"
+if [[ -z "$zstd" ]]; then
+    zstd=/opt/homebrew/opt/zstd/lib/libzstd.a
+    [[ -f "$zstd" ]] || zstd=/usr/local/opt/zstd/lib/libzstd.a
+fi
+[[ "$zstd" = /* && -f "$zstd" ]] || { echo 'Install static zstd or set ZSTD_LIBRARY or JARVIS_ZSTD_LIBRARY.' >&2; exit 1; }
 connector=macOS/.build/Connector
 if [[ ! -x "$connector/python/bin/python3.12" || ! -f "$connector/run.py" ]]; then
     (cd connectors && .venv/bin/python -B -m jarvis_connectors.jarvis.pack ../macOS/.build/Connector) >&2
@@ -99,7 +102,7 @@ import plistlib, sys
 from pathlib import Path
 info = plistlib.loads(Path(sys.argv[1]).read_bytes())
 info.update(CFBundleIdentifier="local.jarvis.sandbox", CFBundleName="JarvisSandbox",
-            CFBundleDisplayName="Jarvis Sandbox", CFBundleExecutable="JarvisSandbox",
+            CFBundleDisplayName="MemoraX Work Sandbox", CFBundleExecutable="JarvisSandbox",
             CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1.0",
             LSMinimumSystemVersion="26.0", LSUIElement=True, NSPrincipalClass="NSApplication")
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))

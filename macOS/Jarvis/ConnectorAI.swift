@@ -95,7 +95,7 @@ struct ConnectorAI: Codable, Sendable {
         guard valid else { throw WorkIssue.authorization }
         var values = args
         let provider = [
-            "model_provider=\"jarvis_api\"", "model_providers.jarvis_api.name=\"Jarvis API\"",
+            "model_provider=\"jarvis_api\"", "model_providers.jarvis_api.name=\"MemoraX Work API\"",
             "model_providers.jarvis_api.base_url=\"\(url)\"", "model_providers.jarvis_api.wire_api=\"responses\"",
             "model_providers.jarvis_api.env_key=\"JARVIS_RESPONSES_KEY\"",
             "shell_environment_policy.exclude=[\"JARVIS_RESPONSES_KEY\"]",
@@ -110,10 +110,21 @@ struct ConnectorAI: Codable, Sendable {
     }
 }
 
+extension JarvisStore {
+    var codexSetupStatus: String {
+        guard WorkBridge.resolve("codex") != nil else {
+            return t("缺少 Codex CLI · 可继续查看本地资料", "Codex CLI missing · Local materials available")
+        }
+        if ConnectorAI.enabled { return t("已配置 Responses API", "Responses API configured") }
+        if account?.inheritedAPI == true { return t("检测到 API Key · 待验证", "API key detected · Untested") }
+        if account?.signedIn == true { return t("已登录 · 可开始对话", "Signed in · Ready to chat") }
+        return t("请登录 Codex 或配置 API", "Sign in to Codex or configure the API")
+    }
+}
+
 struct ConnectorAIView: View {
     @EnvironmentObject var app: JarvisStore
-    @Environment(\.dismiss) var dismiss
-    @AppStorage(WorkAgent.dispatchPreference) private var dispatch = WorkAgent.codex.rawValue
+    @Environment(\.deskDismiss) var dismiss
     @State var url = "https://api.openai.com/v1"
     @State var model = "gpt-6.3-astra"
     @State var key = ""
@@ -181,37 +192,26 @@ struct ConnectorAIView: View {
             HStack {
                 SheetHeading(t("智能体接入","Agent setup"), "sparkles", tone: .indigo)
                 Spacer()
-                Button(t("完成","Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
-            ScrollView {
+            DeskScrollView {
             VStack(alignment:.leading,spacing:14) {
             HStack {
-                Label("Dreaming",systemImage:"moon.stars")
+                Label("Dreaming",deskIcon:"moon.stars")
                 Spacer()
                 WorkBadge(agent:.codex,size:19)
                 Text("Codex").fontWeight(.medium)
             }
-            Picker(t("默认工作智能体","Default Work agent"), selection:$dispatch) {
-                ForEach(WorkAgent.allCases) { provider in
-                    Text(provider.title).tag(provider.rawValue)
-                }
-            }.pickerStyle(.segmented)
-            Text(t("仅影响 Jarvis 未指定执行端的 CLI 派发。已有会话和 Dreaming 保持原设置。","Applies to new CLI tasks from Jarvis when no agent is specified. Existing chats and Dreaming keep their settings."))
-                .font(.caption).foregroundStyle(.secondary)
             Divider()
             WorkDiscoveryRows()
             Divider()
-            Text(t("首页与 Dreaming","Home & Dreaming")).font(.headline)
-            Text(
-                ConnectorAI.enabled
-                    ? t("当前使用已保存的 API 配置", "Using a saved API profile")
-                    : t("当前使用 Codex 本机登录", "Using local Codex login")
-            ).foregroundStyle(.secondary)
+            Text(t("首页与 Dreaming","Home & Dreaming")).deskFont(.headline)
+            Text(app.codexSetupStatus).foregroundStyle(.secondary)
             Text(
                 t(
-                    "两种方式均需 Codex CLI。Work 继续使用各客户端自己的登录。",
-                    "Both modes require Codex CLI. Work keeps its own sign-ins.")
-            ).font(.callout).foregroundStyle(.secondary)
+                    "两种方式均需 Codex CLI。模型调用和接入测试可能产生费用，请向服务商确认试用期限、额度及计费规则。",
+                    "Both modes require Codex CLI. Model calls and tests may incur charges. Check trial terms, quota and pricing with your provider.")
+            ).deskFont(.callout).foregroundStyle(.secondary)
             Divider()
             if WorkBridge.resolve("codex") == nil || !fallbackCLI.isEmpty {
                 VStack(alignment:.leading, spacing:6) {
@@ -223,16 +223,16 @@ struct ConnectorAIView: View {
                     HStack {
                         Button(t("选择 Codex CLI…","Choose Codex CLI…")) { chooseCLI() }
                         if !fallbackCLI.isEmpty {
-                            Text(fallbackCLI).font(.caption).lineLimit(1).truncationMode(.middle).help(fallbackCLI)
+                            Text(fallbackCLI).deskFont(.caption).lineLimit(1).truncationMode(.middle).help(fallbackCLI)
                             Button(t("恢复自动查找","Use automatic discovery")) { fallbackCLI = "" }
                         }
-                    }
+                    }.deskActionGroup()
                 }.onChange(of:fallbackCLI) { _,_ in
                     tested = false; approved = false; status = ""
                     Task { await WorkDiscovery.shared.refresh() }
                 }
             }
-            Text(t("可选 · Responses API", "Optional · Responses API")).font(.headline)
+            Text(t("可选 · Responses API", "Optional · Responses API")).deskFont(.headline)
             Grid(alignment: .leading, verticalSpacing: 9) {
                 GridRow {
                     Text("Base URL")
@@ -246,15 +246,15 @@ struct ConnectorAIView: View {
                     Text("API Key")
                     SecureField(t("更改时须重新填写", "Required for changes"), text: $key)
                 }
-            }.textFieldStyle(.roundedBorder)
+            }.textFieldStyle(.desk)
             Text(
                 t(
                     "测试会向所填地址发送一条简短请求，可能计费。启用后，首页和自动整理会将所需的个人资料与工具结果发给该服务商。密钥保存在本机钥匙串。",
                     "Testing sends a short request and may incur charges. Once enabled, Home and automated reviews send relevant personal data and tool results to this provider. Key stored in Keychain."
                 )
-            ).font(.callout).fixedSize(horizontal: false, vertical: true)
+            ).deskFont(.callout).fixedSize(horizontal: false, vertical: true)
             Toggle(t("我已核对服务地址并同意上述数据使用", "I verified this endpoint and agree to this use"), isOn: $approved)
-            if !status.isEmpty { Text(status).font(.callout) }
+            if !status.isEmpty { Text(status).deskFont(.callout) }
             HStack {
                 if ConnectorAI.enabled { Button(t("恢复本机登录", "Use local login")) { remove = true } }
                 Spacer()
@@ -266,11 +266,11 @@ struct ConnectorAIView: View {
                         key = ""
                         dismiss()
                     } catch { status = t("钥匙串写入失败", "Keychain write failed") }
-                }.buttonStyle(.borderedProminent).disabled(!tested || !approved)
-            }
+                }.buttonStyle(.deskPrimary).disabled(!tested || !approved)
+            }.deskActionGroup()
             }.padding(.trailing,8)
-            }
-        }.padding(24).sheetBounds(width: 590, height: 598).sheetTint(.indigo).disabled(busy).interactiveDismissDisabled(busy)
+            }.deskSheetScroll(.top)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 598).disabled(busy).interactiveDismissDisabled(busy)
             .onChange(of: [url, model, key]) { _, _ in
                 tested = false
                 approved = false
@@ -282,9 +282,9 @@ struct ConnectorAIView: View {
                     model = UserDefaults.standard.string(forKey: "jarvis.assistant.model") ?? ""
                 }
             }
-            .alert(t("删除 API 配置并恢复本机登录？", "Delete profile and use local login?"), isPresented: $remove) {
-                Button(t("取消", "Cancel"), role: .cancel) {}
-                Button(t("恢复", "Restore"), role: .destructive) {
+            .deskAlert(t("删除 API 配置并恢复本机登录？", "Delete profile and use local login?"), isPresented: $remove) {
+                DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+                DeskAlertButton(t("恢复", "Restore"), role: .destructive) {
                     do {
                         try ConnectorAI.remove()
                         dismiss()

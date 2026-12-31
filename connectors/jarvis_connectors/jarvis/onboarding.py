@@ -371,10 +371,15 @@ def handle(d):
     if op == "gmail_app" and s == "gmail":
         auth.gmail_app_password_login(d.get("account", ""), d.get("secret", ""), "default")
         return {}
+    if op == "materials" and s == "feishu":
+        from ..feishu import materials
+
+        return materials.handle(d)
     if op == "feishu_oauth" and s == "feishu":
         from ..feishu import oauth as feishu_oauth
 
-        feishu_oauth.login(d.get("account", "").strip(), d.get("secret", "").strip())
+        options = {"material_kind": d["materialKind"]} if "materialKind" in d else {}
+        feishu_oauth.login(d.get("account", "").strip(), d.get("secret", "").strip(), **options)
         return {}
     if op == "google" and s == "gmail":
         path = Path(d["path"])
@@ -455,13 +460,17 @@ def main():
             d.get("source") in RANGES | CLOUD | {"tencent-meeting"}, "invalid_request"
         )
         ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with (
-            (ROOT / "setup.lock").open("a") as f,
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
-            fcntl.flock(f, fcntl.LOCK_NB | fcntl.LOCK_EX)
-            data = handle(d)
+        output = sys.stdout
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            if d["source"] == "feishu" and d["operation"].startswith("feishu_cli_"):
+                from ..feishu import cli_setup
+
+                check(not accounts.active or accounts.provider == "feishu", "invalid_request")
+                data = cli_setup.stream(d, ROOT / "feishu", output)
+            else:
+                with (ROOT / "setup.lock").open("a") as f:
+                    fcntl.flock(f, fcntl.LOCK_NB | fcntl.LOCK_EX)
+                    data = handle(d)
         result = dict(ok=True, **data)
     except Exception as exc:  # noqa: BLE001 - never expose provider errors or tokens on this boundary
         allowed = {
@@ -482,12 +491,23 @@ def main():
             "feishu_oauth_denied",
             "feishu_token_error",
             "feishu_browser",
+            "export_forbidden",
+            "permission_denied",
+            "changed",
+            "invalid_link",
+            "no_notes",
+            "too_large",
+            "unsupported",
+            "timeout",
+            "request_failed",
             "port_busy",
             "folder",
             "missing_scope",
             "install_gh",
             "login_required",
             "install_cli_first",
+            "cli_incompatible",
+            "cli_setup_failed",
             "not_connected",
             "invalid_scope",
             "not_configured",

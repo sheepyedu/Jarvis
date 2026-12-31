@@ -15,7 +15,7 @@ extension View {
     }
 }
 enum TourArea: String, CaseIterable, Identifiable {
-    case chat, tasks, review, dream, work, memory, settings
+    case chat, tasks, review, dream, memory, settings
     var id: String { rawValue }
     var steps: [Int] {
         switch self {
@@ -23,7 +23,6 @@ enum TourArea: String, CaseIterable, Identifiable {
         case .tasks: [2]
         case .review: [3]
         case .dream: [4]
-        case .work: [5, 8]
         case .memory: [6, 9]
         case .settings: [7]
         }
@@ -129,7 +128,7 @@ struct FirstUseTourOverlay: View {
         switch step {
         case 0:
             return (
-                "bubble.left.and.text.bubble.right", t("和 Jarvis 聊聊", "Chat with Jarvis"),
+                "bubble.left.and.text.bubble.right", t("和 MemoraX Work 聊聊", "Chat with MemoraX Work"),
                 t(
                     "试着问「今天有哪些事要跟进？」也可以点输入框下方的推荐问题。",
                     "Ask “What needs my attention today?” or tap a suggestion below the message field.")
@@ -160,24 +159,13 @@ struct FirstUseTourOverlay: View {
                     "让电脑整理已授权的活动，再逐一决定是否采纳建议。",
                     "Ask your Mac to organize recent activity. You decide which suggestions to accept.")
             )
-        case 5:
-            return (
-                "terminal", t("把工作交给 Mac", "Start Work"),
-                t(
-                    "选择智能体、文件夹和权限。遇到提问或审批，可以直接在手机回复。",
-                    "Choose an agent, folder and permissions. Answer questions and approvals here.")
-            )
         case 6:
             return (
-                "square.stack.3d.up", t("管理五类记忆", "Manage memory"),
+                "square.stack.3d.up", t("管理四类记忆", "Manage memory"),
                 t(
                     "输入关键词，或点分类查看卡片。再点一次底部「记忆」可清空搜索并返回总览。",
                     "Browse by category or search. Tap the selected Memory tab again to clear search and return to the overview.")
             )
-        case 8:
-            return ("hand.raised", t("优先处理待确认", "Review requests first"),
-                    t("点「待确认」筛选需要回复的任务。打开任务，先看上下文，再决定是否允许。",
-                      "Filter by Needs input. Open a task and review the details before granting access."))
         case 9:
             return ("plus", t("记下新信息", "Add a memory"),
                     t("点加号新建记忆，也可以打开卡片修改内容。",

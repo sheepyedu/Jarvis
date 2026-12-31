@@ -16,7 +16,7 @@ import SwiftUI
             app.assistantLibrary = store
             app.english = false
             app.account = WorkAccount(signedIn: true)
-            precondition(store.add(title: "HIDDEN", body: "manual", category: .life))
+            precondition(store.save(MemoryRecord(title: "HIDDEN", body: "manual", category: .knowledge, isPrivate: true)))
             precondition(store.add(title: "OLD", body: "not needed"))
             app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "HOME_SENTINEL")])]
             app.chatID = app.desk.chats.first!.id
@@ -72,7 +72,7 @@ import SwiftUI
             precondition(!chat.busy && chat.entries(.full).isEmpty)
             chat.send(app: app, memory: store)
             precondition(chat.busy)
-            precondition((try? UpdateHandoff.capture(app, work: .shared, ticket: UUID(), build: 90)) == nil)
+            precondition((try? UpdateHandoff.capture(app, ticket: UUID(), build: 90)) == nil)
             app.draft = "HOME_SENTINEL"
             try await wait()
             guard chat.issue == nil else { fatalError("default turn failed \(String(describing:chat.issue))") }

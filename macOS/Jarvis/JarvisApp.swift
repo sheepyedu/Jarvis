@@ -7,8 +7,6 @@ import SwiftUI
         SandboxRuntime.requireIsolatedHome()
         #endif
         // A child spawned by Codex must not open a second window or start any sync work.
-        JarvisRuntimeCLI.runIfRequested()
-        WorkPeerMCP.runIfRequested()
         ConnectorRuntime.runIfRequested()
         AppUpdater.runIfRequested()
         DreamHarness.runIfRequested()
@@ -43,7 +41,7 @@ struct DeskWindowBounds: ViewModifier {
             content.frame(minWidth:1020,minHeight:670)
         } else {
             GeometryReader { proxy in
-                ScrollView([.horizontal,.vertical]) {
+                DeskScrollView([.horizontal,.vertical]) {
                     content.frame(width:max(1020,proxy.size.width),height:max(670,proxy.size.height))
                 }.scrollBounceBehavior(.basedOnSize)
             }.frame(minWidth:min(1020,size.width),minHeight:min(670,size.height))
@@ -55,96 +53,117 @@ private struct DesktopUI: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var app = JarvisStore()
     @StateObject private var memories = MemoryStore()
-    @State private var mobileBound = false
+    @StateObject private var session = FinanceSession()
+    @StateObject private var services = DesktopServices()
+    @Environment(\.scenePhase) private var phase
+
+    private func reveal() {
+        #if JARVIS_SANDBOX
+        if SandboxRuntime.headless { return }
+        #endif
+        openWindow(id: "desk")
+    }
+
+    private func command(_ action: () -> Void) {
+        guard !(NSApp.keyWindow is DeskPanelWindow), NSApp.keyWindow?.presentedDeskPanel == nil else { return }
+        session.openDesktop(reveal: reveal, action: action)
+    }
 
     var body: some Scene {
-        Window("Jarvis", id: "desk") {
-            RootDesk()
-                .environmentObject(app).environmentObject(memories)
-                .environment(\.locale, app.locale)
-                .preferredColorScheme(app.theme.scheme)
-                .modifier(DeskWindowBounds())
+        Window("MemoraX Work", id: "desk") {
+            FinanceLoginWindow(session: session) {
+                RootDesk()
+                    .modifier(DeskWindowBounds())
+                    #if JARVIS_SANDBOX
+                    .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
+                    .defaultAppStorage(UserDefaults.standard)
+                    #endif
+            }
+            .environmentObject(app).environmentObject(memories)
+            .deskTypography()
+            .environment(\.locale, app.locale)
+            .preferredColorScheme(app.theme.scheme)
+            .onAppear {
+                services.start(app: app, memories: memories, session: session, reveal: reveal)
                 #if JARVIS_SANDBOX
-                .overlay(alignment: .bottomTrailing) { SandboxHUDView().environmentObject(app) }
-                .defaultAppStorage(UserDefaults.standard)
+                if SandboxRuntime.headless { return }
                 #endif
-                .onAppear {
-                    app.assistantLibrary = memories
-                    app.bindTaskSync(memories)
-                    HookMemoryObservation.shared.bind(memories)
-                    if let week = ReportWeek.history(home: app.home).first { app.offerReport(week, at: Date()) }
-                    app.prepareFirstDream()
-                    if app.dreamDay == nil, let receipt = DreamShowcase.load(app.home),
-                        !UserDefaults.standard.bool(forKey: "jarvis.replay.opened." + DreamHistory.stamp(receipt.day))
-                    {
-                        app.dreamDay = receipt.day
-                        app.mode = .dream
-                        UserDefaults.standard.set(
-                            true, forKey: "jarvis.replay.opened." + DreamHistory.stamp(receipt.day))
-                    }
-                    DreamNotifications.shared.attach(app: app) { [openWindow] in
-                        #if JARVIS_SANDBOX
-                        if SandboxRuntime.headless { return }
-                        #endif
-                        // SwiftUI Window (not WindowGroup) reveals the original scene or
-                        // recreates it if the last window was closed while Jarvis stayed alive.
-                        openWindow(id: "desk")
-                    }
-                    #if JARVIS_SANDBOX
-                    SandboxRuntime.shared.attach(app: app, memories: memories)
-                    #else
-                    AppUpdater.shared.start(app: app)
-                    #endif
-                    #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                        _ = ConnectorFilterManager.shared
-                        #if !JARVIS_SANDBOX
-                        RemoteRuntimeClient.shared.restoreOnLaunch()
-                        SharedDirectory.shared.resume()
-                        WorkRecovery.shared.start(app)
-                        DreamClock.shared.bind(app: app, memories: memories)
-                        JarvisWatchSync.shared.bind(app: app, memories: memories)
-                        // Reopening the desk must not restart active phone sessions.
-                        if !mobileBound {
-                            MobileGateway.shared.bind(app: app, memories: memories)
-                            mobileBound = true
-                        }
-                        #endif
-                    #endif
-                    #if JARVIS_SANDBOX
-                    if SandboxRuntime.headless { return }
-                    #endif
-                    NSApp.setActivationPolicy(.regular)
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .onChange(of: session.state) { old, next in
+                guard old == .waiting else { return }
+                switch next {
+                case .verifying, .signedIn, .failed:
+                    reveal()
                     NSApp.activate(ignoringOtherApps: true)
+                default: break
                 }
+            }
+            .onChange(of: phase) { _, value in
+                if value == .active {
+                    session.checkDeadline()
+                    ConnectorHub.shared.refresh()
+                }
+            }
+            #if !JARVIS_SANDBOX
+            .onChange(of: app.account?.signedIn) { _, ready in
+                if ready == true && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
+                    DreamRuntime.shared.tick(app: app, memories: memories)
+                }
+            }
+            .onChange(of: app.homeAccess) { _, access in
+                if access == .full && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
+                    DreamRuntime.shared.tick(app: app, memories: memories)
+                }
+            }
+            #endif
         }
         .defaultSize(width: DeskWindowBounds.preferred.width, height: DeskWindowBounds.preferred.height)
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(app.t("新对话", "New chat")) { if !app.firstRunning {app.openChat()} }.keyboardShortcut("n")
-                Button(app.t("添加待办", "New to-do")) { if !app.firstRunning {app.tasks()} }.keyboardShortcut(
+                Button(app.t("新对话", "New chat")) { command { if !app.firstRunning {app.startNewChat()} } }.keyboardShortcut("n")
+                Button(app.t("添加待办", "New to-do")) { command { if !app.firstRunning {app.tasks()} } }.keyboardShortcut(
                     "t", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .appSettings) {
-                Button(app.t("设置…", "Settings…")) { if !app.firstRunning {app.showSettings = true} }.keyboardShortcut(",")
+                Button(app.t("设置…", "Settings…")) { command { if !app.firstRunning {app.showSettings = true} } }
+                    .keyboardShortcut(",", modifiers: .command)
             }
             CommandMenu(app.t("前往", "Go")) {
                 #if JARVIS_SANDBOX
-                Button("Sandbox HUD") { SandboxRuntime.shared.hudVisible.toggle() }
+                Button("Sandbox HUD") { command { SandboxRuntime.shared.hudVisible.toggle() } }
                     .keyboardShortcut("s", modifiers: [.command, .option, .shift])
                 #endif
                 Button(app.t("展开输入框", "Expand composer")) {
-                    app.composing = true
+                    command { app.composing = true }
                 }.keyboardShortcut("l", modifiers: .command)
-                    .disabled(app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing)
-                Button(app.t("搜索", "Search")) { if !app.firstRunning {app.showSearch = true} }.keyboardShortcut("k")
-                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { app.collapsed.toggle() }.keyboardShortcut(
+                    .disabled(session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
+                Button(app.t("全局搜索", "Search everywhere")) {
+                    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+                    // The search field lives in a child panel. Only closing the
+                    // current search may bypass the desktop's modal guard.
+                    if app.showSearch {
+                        app.showSearch = false
+                    } else {
+                        command { if !app.firstRunning { app.showSearch = true } }
+                    }
+                }.keyboardShortcut(QuickSearch.shortcut)
+                Button(app.t("在对话中查找", "Find in conversation")) {
+                    command {
+                        let target = TranscriptFind.Scope.home(app.chatID)
+                        NotificationCenter.default.post(name: TranscriptFind.request, object: target)
+                    }
+                }.keyboardShortcut("f", modifiers: [.command, .shift])
+                    .disabled(app.firstRunning || app.section != .jarvis || app.mode != .chat || app.chatID == nil)
+                Button(app.t("显示或隐藏侧边栏", "Toggle sidebar")) { command { app.collapsed.toggle() } }.keyboardShortcut(
                     "s", modifiers: [.command, .control])
-                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { app.editSidebar = true }
+                Button(app.t("编辑侧边栏…", "Edit sidebar…")) { command { app.editSidebar = true } }
                 Divider()
-                ForEach(Array(app.sidebar.visible.enumerated()), id: \.offset) { i, s in
-                    Button(s.name(app.english)) { if !app.firstRunning {app.navigate(s)} }.keyboardShortcut(
+                ForEach(Array(app.sidebar.visible.prefix(9).enumerated()), id: \.offset) { i, s in
+                    Button(s.name(app.english)) { command { if !app.firstRunning {app.navigate(s)} } }.keyboardShortcut(
                         KeyEquivalent(Character(String(i + 1))))
                 }
             }
@@ -153,29 +172,78 @@ private struct DesktopUI: App {
 }
 
 struct DeskBackground: View {
-    @EnvironmentObject var app: JarvisStore
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            Color(white: dark ? 0.149 : 0.994)
-            if !opaque {
-                // A neutral working surface. Only the far edges pick up a trace of the selected accent.
-                LinearGradient(
-                    colors: [Color.white.opacity(dark ? 0.017 : 0.45), .clear], startPoint: .top, endPoint: .bottom)
-                RadialGradient(
-                    colors: [app.accent.opacity(app.tone == .system ? 0.012 : 0.043), .clear],
-                    center: .bottomTrailing, startRadius: 5, endRadius: 510)
-            }
-        }.ignoresSafeArea().animation(.easeInOut(duration: 0.38), value: app.tone)
+        DeskPalette.shell(scheme).ignoresSafeArea()
+    }
+}
+
+// The landing canvas reaches the inside edge of this same panel.
+enum DeskInsets {
+    static let outer: CGFloat = 8
+    static let side: CGFloat = 20
+    static let header: CGFloat = 52
+    static let chatHeader: CGFloat = 40
+    // Reserve the window controls before the toggle when the rail is hidden.
+    static let trafficGap: CGFloat = 84
+    static let bottom: CGFloat = 14
+    static let rail: Double = 220
+}
+
+/// Slide a full-width rail off the window. The panel and the toolbar
+/// follow the same edge, even when the user reverses a transition midway.
+struct DeskSplitLayout: Layout {
+    var expansion: CGFloat
+    let railWidth: CGFloat
+    let headerHeight: CGFloat
+
+    var animatableData: CGFloat {
+        get { expansion }
+        set { expansion = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 4 else { return }
+        let progress = min(1, max(0, expansion))
+        let edge = railWidth * progress
+        let inset = DeskInsets.outer * progress
+        subviews[0].place(at: CGPoint(x: bounds.minX + edge, y: bounds.minY), anchor: .topTrailing,
+                          proposal: .init(width: railWidth, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + edge, y: bounds.minY + inset), anchor: .topLeading,
+                          proposal: .init(width: max(0, bounds.width - edge - inset),
+                                          height: max(0, bounds.height - 2 * inset)))
+
+        let toolbar = subviews[2]
+        let size = toolbar.sizeThatFits(.unspecified)
+        // Right-align the whole group in the rail and clear the traffic lights
+        // when collapsed. Both endpoints use the same measured buttons.
+        let openX = railWidth - DeskInsets.outer - RailLayout.headingTrailing - size.width
+        let openY = RailLayout.headingTop + RailLayout.headingHeight / 2
+        let closedX = DeskInsets.side + DeskInsets.trafficGap
+        let closedY = headerHeight / 2
+        toolbar.place(at: CGPoint(x: bounds.minX + closedX + (openX - closedX) * progress,
+                                  y: bounds.minY + closedY + (openY - closedY) * progress),
+                      anchor: .leading, proposal: .init(size))
+
+        // Move the title with the toolbar. No separate animated spacer that
+        // can fall a frame behind the panel when the direction changes.
+        let leading = (DeskInsets.trafficGap + size.width + 12) * (1 - progress)
+        subviews[3].place(at: CGPoint(x: bounds.minX + edge + leading, y: bounds.minY + inset),
+                          anchor: .topLeading,
+                          proposal: .init(width: max(0, bounds.width - edge - leading - inset),
+                                          height: headerHeight))
     }
 }
 
 struct DeskSurface: View {
     @EnvironmentObject var app: JarvisStore
     @Environment(\.accessibilityReduceMotion) var reduced
-    @AppStorage("jarvis.sidebar.width") private var railWidth=230.0
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage("jarvis.sidebar.width") private var railWidth = DeskInsets.rail
     @State private var dragBase:Double?
     @State private var hasBoard = false
     @State private var recentThread: UUID?
@@ -186,43 +254,52 @@ struct DeskSurface: View {
         // Let the window propose the available rectangle. Crossfading pages may
         // otherwise add their ideal heights to the NSHostingView minimum.
         GeometryReader { bounds in
+            let collapsed = app.collapsed
+            let expansion: CGFloat = collapsed ? 0 : 1
+            let currentWidth = min(max(204, railWidth), railLimit(bounds.size.width))
+            let panel = DeskSurfaceStyle.outline(radius: DeskSurfaceStyle.windowRadius * expansion)
+            let chat = app.section == .jarvis && app.mode == .chat && !app.firstRunning && app.hasConversationContent
+            // The memory controls occupy the same row as the shared title.
+            // Sidebar motion changes the available width, never the row height.
+            let memoryHeader = app.section == .memory && !app.firstRunning && app.focusedTopic == nil
+            let headerHeight = chat ? DeskInsets.chatHeader : DeskInsets.header
             ZStack {
                 DeskBackground()
-                HStack(spacing: 0) {
-                    let currentWidth = min(max(204,railWidth),railLimit(bounds.size.width))
-                    Rail().disabled(app.firstRunning || app.collapsed)
-                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
-                            .accessibilityHidden(app.collapsed)
-                            .frame(width: currentWidth).zIndex(3)
-                            .overlay(alignment:.trailing) {
-                                Color.clear.frame(width:8).contentShape(Rectangle())
-                                    .onHover { if $0 {NSCursor.resizeLeftRight.push()} else {NSCursor.pop()} }
-                                    .gesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
-                                        .onChanged { item in
-                                            let limit=railLimit(bounds.size.width)
-                                            if dragBase == nil {dragBase=min(railWidth,limit)}
-                                            railWidth=min(limit,max(204,(dragBase ?? railWidth)+item.translation.width))
-                                        }.onEnded { _ in dragBase=nil })
-                                    .onTapGesture(count:2){ railWidth=230 }
-                                    .accessibilityIdentifier("rail.resize")
-                                    .help(app.t("拖动调整宽度，双击还原","Drag to resize. Double-click to reset."))
-                            }
-                            .allowsHitTesting(!app.firstRunning && !app.collapsed)
-                            .frame(width: app.collapsed ? 0 : currentWidth, alignment: .trailing)
-                            .opacity(app.collapsed ? 0 : 1)
+                DeskSplitLayout(expansion: expansion, railWidth: currentWidth, headerHeight: headerHeight) {
+                    Rail(externalToolbar: true)
+                        .disabled(app.firstRunning)
+                        .frame(width: currentWidth)
+                        .deskMeasure("侧边栏", .region)
+                        .deskMeasureVisible(expansion > 0)
+                        .overlay(alignment: .trailing) {
+                            Color.clear.frame(width: DeskInsets.outer).contentShape(Rectangle())
+                                .pointerStyle(.columnResize)
+                                .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                                    .onChanged { item in
+                                        let limit = railLimit(bounds.size.width)
+                                        if dragBase == nil { dragBase = min(railWidth, limit) }
+                                        railWidth = min(limit, max(204, (dragBase ?? railWidth) + item.translation.width))
+                                    }.onEnded { _ in dragBase = nil })
+                                .onTapGesture(count: 2) { railWidth = DeskInsets.rail }
+                                .accessibilityIdentifier("rail.resize")
+                                .help(app.t("拖动调整宽度，双击还原", "Drag to resize. Double-click to reset."))
+                        }
+                        .allowsHitTesting(!app.firstRunning && !collapsed)
+                        .accessibilityHidden(collapsed)
                     VStack(spacing: 0) {
-                        TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning).frame(height: 66).zIndex(2)
+                        Color.clear.frame(height: memoryHeader ? 0 : headerHeight).allowsHitTesting(false).accessibilityHidden(true)
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
                             // A recent visual board may stay warm only while the user
-                            // reads a chat. Never keep it through onboarding, Work,
-                            // or switching to another section. Shortcuts keep their own layout.
+                            // reads a chat. Never keep it through onboarding or switching
+                            // to another section. Shortcuts keep their own layout.
                             let retainBoard = hasBoard && app.section == .jarvis && !app.firstRunning
                                 && app.mode == .chat && app.chatID != nil
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
                             if memoryVisible || retainBoard {
                                 MemoryView(active: memoryVisible)
+                                    .deskMeasureVisible(memoryVisible)
                                     .opacity(memoryVisible ? 1 : 0)
                                     .allowsHitTesting(memoryVisible)
                                     .accessibilityHidden(!memoryVisible)
@@ -236,6 +313,8 @@ struct DeskSurface: View {
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
                             if showHome || keepHome {
                                 DreamHomeGate().environment(\.homeTranscripts, transcripts)
+                                    .padding(.bottom, app.firstRunning || app.mode == .chat ? DeskInsets.bottom : 0)
+                                    .deskMeasureVisible(showHome)
                                     .opacity(showHome ? 1 : 0)
                                     .allowsHitTesting(showHome)
                                     .accessibilityHidden(!showHome)
@@ -248,14 +327,30 @@ struct DeskSurface: View {
                                         DreamPickHeader(onHome: { app.returnToFirstDream() })
                                     }
                                     ConnectorsView().tint(app.accent)
+                                        .modifier(MaterialAuthorization(library: app.materials))
                                 }
-                            case .work: WorkView()
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, 28).padding(.bottom, 20)
+                        .padding(.horizontal, DeskInsets.side)
+                        // The split layout supplies each intermediate viewport. Avoid
+                        // also animating the rows and hosted AppKit views inside it.
+                        .transaction(value: collapsed) { $0.animation = nil }
                     }
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .background(DeskPalette.content(scheme))
+                    .deskMeasure("正文面板", .region)
+                    .clipShape(panel)
+                    .overlay {
+                        panel.strokeBorder(.primary.opacity(0.075), lineWidth: 0.75)
+                            .opacity(expansion).allowsHitTesting(false)
+                    }
+                    RailToolbar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning)
+                    TopBar().disabled(app.firstRunning).allowsHitTesting(!app.firstRunning && !memoryHeader)
+                        .frame(height: headerHeight)
+                        .deskMeasure(chat ? "对话顶栏" : "顶部栏", .region)
                 }
+                .animation(reduced ? nil : .smooth(duration: 0.27), value: collapsed)
             }
             .frame(width: bounds.size.width, height: bounds.size.height)
         }
@@ -278,27 +373,21 @@ struct DeskSurface: View {
         }
         .onChange(of: app.homeAccess) { _,_ in transcripts.clear() }
         .onChange(of: app.chatID) { _,id in if id == nil { transcripts.clear() } }
+        .tint(app.accent)
+        .buttonStyle(QuietPill(compact: true))
         .modifier(TourLayer(app, space:app.tourSpace, ready:app.firstDream != nil))
+        .overlay(alignment: .bottomTrailing) { DeskToasts() }
         .ignoresSafeArea(.container, edges: .top)
         .animation(reduced ? nil : .easeOut(duration: 0.12), value: app.section)
-        .animation(reduced ? nil : .smooth(duration: 0.24), value: app.collapsed)
     }
 }
 
 struct RootDesk: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memories: MemoryStore
-    @Environment(\.scenePhase) var phase
-    @ObservedObject private var hub = ConnectorHub.shared
 
     var body: some View {
         DeskSurface()
-        .overlay(alignment: .bottom) {
-            if let msg = app.notify {
-                Text(msg).font(.callout.weight(.medium)).padding(.horizontal, 18).padding(.vertical, 10)
-                    .glassEffect(.regular).padding(.bottom, 28).transition(.opacity).allowsHitTesting(false)
-            }
-        }
         .overlay(alignment: .top) {
             if app.storageProblem {
                 Text(app.t("本地数据读写失败，请检查磁盘权限", "Local storage unavailable. Check file permissions.")).foregroundStyle(
@@ -306,268 +395,87 @@ struct RootDesk: View {
                 ).padding(6)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if let week = app.weeklyPopup, !app.reportArchive { WeeklyPopup(week: week) }
-        }
         .overlay { AgentQuestionOverlay() }
-        .sheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
-        .alert(app.t("Jarvis 准备就绪","Jarvis is ready"),isPresented:$app.firstReady) {
-            Button(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .jarvis }
-            Button(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
+        .deskSheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
+        .deskAlert(app.t("MemoraX Work 准备就绪","MemoraX Work is ready"),isPresented:$app.firstReady) {
+            DeskAlertButton(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .jarvis }
+            DeskAlertButton(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
-        .sheet(isPresented: $app.editSidebar) { SidebarEditor(layout: app.sidebar) }
-        .sheet(isPresented: $app.showSettings) { PreferencePane() }
-        .sheet(isPresented: $app.showLogin, onDismiss: { Task { await app.loadAccount() } }) {
+        .deskSheet(isPresented: $app.editSidebar) { SidebarEditor(layout: app.sidebar) }
+        .deskSheet(isPresented: $app.showSettings, fitsOwner: true) { PreferencePane() }
+        .deskSheet(isPresented: $app.showLogin, onDismiss: { Task { await app.loadAccount() } }) {
             WorkLoginView(agent: .codex)
         }
-        .sheet(isPresented: $app.showSearch, onDismiss: { app.finishSearch() }) { QuickSearch() }
-        .sheet(item: $app.editTodo) { item in TodoEditor(item: item) }
-        .confirmationDialog(
-            app.t("Work 已有草稿", "Work has an existing draft"),
-            isPresented: Binding(get: { app.workApproval != nil }, set: { if !$0 { app.workApproval = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(app.t("追加到草稿", "Append to draft")) {
-                app.workDraft += "\n" + (app.workApproval ?? "")
-                app.section = .work
-            }
-            Button(app.t("替换草稿", "Replace draft"), role: .destructive) {
-                app.workDraft = app.workApproval ?? ""
-                app.section = .work
-            }
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-        }
+        .deskSheet(isPresented: $app.showSearch, fitsOwner: true, onDismiss: { app.finishSearch() }) { QuickSearch() }
+        .deskSheet(item: $app.editTodo) { item in TodoEditor(item: item) }
+        .deskPanelHost()
         #if !JARVIS_SANDBOX
         .task { await GitHubIdentity.shared.bootstrap() }
         #endif
-        .task {
-            let status=SystemPermissionStatus.shared
-            await status.refresh()
-            if CommandLine.arguments.contains("--verify-installation"),let access=status.snapshot {
-                // Optional local installation smoke check. Never requests access or prints account details.
-                let report=["notifications":access.notifications,"disk":access.disk == .readable,
-                            "calendar":access.calendar,"accessibility":access.accessibility]
-                if let data=try? JSONEncoder().encode(report) {FileHandle.standardOutput.write(data+Data([10]))}
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await SystemPermissionStatus.shared.refresh() }
-        }
-        // In the E2E build only explicit test actions may start work. An idle
-        // world must not race the virtual clock, launch SSH or run native sync.
-        #if !JARVIS_SANDBOX
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    await Task.detached(priority: .utility) { ConnectorRuntime.upgradeSchedule() }.value
-                    if !app.storageProblem {
-                        RecordingSync.shared.tick(hub: hub, app: app)
-                        RecordingSync.pulse.tick(hub: hub, app: app)
-                        JarvisWatchSync.shared.tick(app: app, memories: memories)
-                        await AdditionalRefresh.shared.tick(hub: hub, app: app)
-                        DreamSync.shared.tick(app: app, hub: hub)
-                    }
-                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                }
-            #endif
-        }
-        .onChange(of: app.account?.signedIn) { _, ready in
-            if ready == true && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
-                DreamRuntime.shared.tick(app: app, memories: memories)
-            }
-        }
-        .onChange(of: app.homeAccess) { _, access in
-            if access == .full && app.firstDream?.stage == .authorized && app.assistantLibrary != nil {
-                DreamRuntime.shared.tick(app: app, memories: memories)
-            }
-        }
-        .onChange(of: hub.lastRefresh) { _, _ in
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                if app.assistantLibrary != nil {
-                    DreamRuntime.shared.tick(app: app, memories: memories)
-                    DreamSync.shared.tick(app: app, hub: hub)
-                }
-            #endif
-        }
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    await app.planner.tick(app)
-                    do { try await Task.sleep(for:.seconds(15)) } catch {return}
-                }
-            #endif
-        }
-        .task {
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST
-                while !Task.isCancelled {
-                    app.planner.tickWork(app)
-                    do { try await Task.sleep(for:.seconds(5)) } catch {return}
-                }
-            #endif
-        }
-        #endif
-        .task {
-            WorkHistory.shared.load(app.home)
-            #if !JARVIS_SANDBOX
-            WorkHistory.shared.importDispatches(WorkSession.shared.launches, in: app)
-            for chat in app.desk.chats where chat.peerGroup != nil && !chat.archived {
-                _ = app.collaborationEndpoint(chat.id)
-            }
-            WorkDiscovery.shared.start()
-            #endif
-            hub.refresh()
-            // An empty connector picker needs no provider login or quota requests.
-            if app.firstDream?.stage != .selecting {
-                await app.loadAccount()
-            }
-            #if !JARVIS_PREVIEW && !JARVIS_MEMORY_TEST && !JARVIS_SANDBOX
-                if app.assistantLibrary != nil {
-                    DreamRuntime.shared.tick(app: app, memories: memories)
-                    DreamSync.shared.tick(app: app, hub: hub)
-                }
-            #endif
-        }
         .onChange(of: app.firstRunning) { _, active in
             if !active { DreamNotifications.shared.resumeQueuedNavigation() }
         }
-        .onChange(of: phase) { _, new in if new == .active { hub.refresh() } }
-    }
-}
-
-private struct GlyphPress: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(!reduce && configuration.isPressed ? 0.92 : 1)
-            .opacity(configuration.isPressed ? 0.70 : 1)
-            .animation(reduce ? nil : .snappy(duration:0.16,extraBounce:0.05),value:configuration.isPressed)
-    }
-}
-
-struct ToolGlyph: View {
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    let icon: String
-    let hint: String
-    var action: () -> Void
-    @State private var over = false
-    init(_ icon: String, _ hint: String, action: @escaping () -> Void) {
-        self.icon = icon
-        self.hint = hint
-        self.action = action
-    }
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 15, weight: .medium)).frame(width: 30, height: 30).background(
-                .primary.opacity(over ? 0.07 : 0), in: Circle()
-            ).contentShape(Circle())
-        }
-        .buttonStyle(GlyphPress()).foregroundStyle(over ? .primary : .secondary)
-        .animation(reduce ? nil : .easeOut(duration:0.11),value:over)
-        .onHover { over = $0 }.accessibilityLabel(hint).help(hint)
     }
 }
 
 struct TopBar: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var settingsHint: String {
-        let label = app.t("外观与设置", "Appearance & settings")
-        guard let status = permissions.snapshot, permissions.needsReview else { return label }
-        return label + " · " + status.summary(app.english)
-    }
     @EnvironmentObject var app: JarvisStore
-    @Namespace var current
-    @ObservedObject private var permissions = SystemPermissionStatus.shared
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             HStack(spacing: 12) {
-                if app.collapsed {
-                    // The traffic lights keep the first 112 pt of the title bar.
-                    ToolGlyph("sidebar.left", app.t("显示侧边栏", "Show sidebar")) { app.collapsed = false }
-                        .padding(.leading, 84)
-                }
-                if app.collapsed && app.needsFirstDream { FirstDreamButton(compact:true) }
                 if let type = app.focusedTopic {
-                    ToolGlyph("chevron.left", app.t("返回全部记忆", "Back to all memories")) {
+                    DeskBarButton("chevron.left", app.t("返回全部记忆", "Back to all memories")) {
                         app.navigate(.page(.memory))
                     }
                     HStack(spacing: 8) {
-                        MemoryMotif(type: type).frame(width: 28, height: 28).accessibilityHidden(true)
-                        Text(type.name(app.english)).font(.system(size: 18, weight: .semibold))
+                        type.artwork.frame(width: 28, height: 28)
+                        Text(type.name(app.english)).deskFont(.system(size: 18, weight: .semibold))
+                            .deskMeasure("栏目标题", .label)
                     }
+                } else if app.section == .jarvis && app.mode == .dream {
+                    DeskBarButton("chevron.left", app.t("返回记忆总览", "Back to memory overview")) {
+                        app.navigate(.page(.memory))
+                    }
+                    Text(app.t("记忆 · 整理", "Memory · Dreaming")).deskFont(.headline)
+                        .deskMeasure("栏目标题", .label)
+                } else if app.section == .jarvis && app.mode != .chat {
+                    Text(app.mode.name(app.english)).deskFont(.system(size: 18, weight: .semibold))
+                        .deskMeasure("栏目标题", .label)
+                } else if app.section == .jarvis, let folderID = app.draftFolderID,
+                          let folder = app.desk.chatFolders?.first(where: { $0.id == folderID }) {
+                    Label { Text(verbatim: folder.name) } icon: { FolderGlyph(name: folder.symbol) }
+                        .deskFont(.headline).lineLimit(1)
+                        .deskMeasure("文件夹标题", .label)
                 } else if app.section != .jarvis {
-                    Text(app.section.title(app.english)).font(.system(size: 18, weight: .semibold))
+                    Text(app.showingMaterials ? app.t("资料库", "Materials") : app.section.title(app.english))
+                        .deskFont(.system(size: 18, weight: .semibold))
+                        .lineLimit(1).accessibilityAddTraits(.isHeader)
+                        .deskMeasure("栏目标题", .label)
                 }
                 Spacer()
+                if app.collapsed && app.needsFirstDream && (app.section != .memory || app.focusedTopic != nil) {
+                    FirstDreamButton(compact:true)
+                }
                 if app.section == .jarvis {
                     if app.mode == .tasks {
-                        ToolGlyph("plus", app.t("添加待办", "Add to-do")) { app.tasks() }.tourTarget(.addTodo)
+                        DeskBarButton("plus", app.t("添加待办", "Add to-do"), keys: ["⇧", "⌘", "T"]) {
+                            app.tasks()
+                        }.tourTarget(.addTodo)
                             #if JARVIS_TODO_WINDOW_TEST
                             .windowTarget("add")
                             #endif
-                    } else {
-                        Button {
-                            app.openChat()
-                        } label: {
-                            Label(app.t("新对话", "New chat"), systemImage: "square.and.pencil")
-                                .font(.system(size: 13, weight: .medium)).fixedSize()
-                        }.buttonStyle(QuietPill(compact: true))
-                            .accessibilityIdentifier("home.newChat")
-                            .help(app.t("新对话  ⌘N", "New chat  ⌘N"))
                     }
                 }
-                ToolGlyph("gearshape", settingsHint) { app.showSettings = true }
-                    .overlay(alignment: .topTrailing) { SettingsPermissionBadge() }
             }
-            if app.section == .jarvis {
-                HStack(spacing: 2) {
-                    ForEach(DeskMode.allCases) { mode in
-                        Button {
-                            app.mode = mode
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: mode.icon)
-                                Text(mode.name(app.english))
-                            }
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(mode == app.mode ? .primary : .secondary)
-                            .padding(.horizontal, app.english ? 10 : 13).frame(height: 30)
-                            .background {
-                                if mode == app.mode {
-                                    Capsule().fill(
-                                        scheme == .dark ? Color.white.opacity(0.13) : Color.white.opacity(0.95)
-                                    )
-                                    .shadow(color: .black.opacity(0.09), radius: 3, y: 1)
-                                    .matchedGeometryEffect(id: "mode", in: current)
-                                }
-                            }.contentShape(Capsule())
-                        }.buttonStyle(.plain)
-                        .accessibilityLabel(mode.name(app.english))
-                        .accessibilityAddTraits(mode == app.mode ? .isSelected : [])
-                        .accessibilityRemoveTraits(mode == app.mode ? [] : .isSelected)
-                        .tourTarget(.todos, when:mode == .tasks)
-                    }
-                }.padding(3)
-                    .background {
-                        if app.mode == .chat && app.activeChat == nil {
-                            Capsule().fill(.regularMaterial)
-                                .overlay(Capsule().fill(.primary.opacity(0.022)))
-                        } else {
-                            Capsule().fill(.primary.opacity(scheme == .dark ? 0.05 : 0.045))
-                        }
-                    }
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.045)))
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.23, extraBounce: 0.025), value: app.mode)
-            }
-        }.padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.padding(.horizontal, DeskInsets.side).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 private struct RecoveryDesktop: App {
     var body: some Scene {
-        Window("Jarvis", id: "recovery") {
+        Window("MemoraX Work", id: "recovery") {
             ContentUnavailableView(
-                JarvisLanguage.text("需要核对本地资料", "Review your local data"), systemImage: "externaldrive.badge.exclamationmark",
+                JarvisLanguage.text("需要核对本地资料", "Review your local data"), deskIcon: "externaldrive.badge.exclamationmark",
                 description: Text(JarvisLanguage.text("上次保存未完成，且本地版本存在冲突。已保留两份资料并停止写入，请先核对本机备份。", "The last save was interrupted. Both versions have been kept. Check your local backup before you make more changes."))
             )
             .frame(width: 460, height: 260)

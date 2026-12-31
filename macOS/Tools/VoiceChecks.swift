@@ -311,10 +311,10 @@ struct VoiceOptionLabels: PreferenceKey {
             try open()
             app.removeChat(id)
             try require(!voice.active && app.activeChat == nil, "removeChat")
-            // Voice in a new chat must stay unlocked while a different chat owns app.pending.
+            // Voice in a new chat must stay unlocked while another chat is running.
             let background = UUID()
             app.desk.chats.insert(ChatLog(id: background), at: 0)
-            app.pending = background
+            app.homeRuns[background] = .init()
             app.openChat()
             try voice.openFixture(app: app, memory: memory, engine: engine)
             guard let voiceChat = voice.activeChatID, voiceChat != background else {
@@ -330,9 +330,9 @@ struct VoiceOptionLabels: PreferenceKey {
                 try require(voice.turnChatID == voiceChat && app.activeChat?.entries.last?.interrupted == nil,
                             "local follow-up steers without hard interrupt")
             }
-            try require(app.pending == background && voice.turnChatID == voiceChat && app.isChatPending(voiceChat),
+            try require(app.isChatPending(background) && voice.turnChatID == voiceChat && app.isChatPending(voiceChat),
                         "background pending preserved during voice turn")
-            app.pending = nil
+            app.homeRuns.removeAll()
             await Task.yield()
             try require(voice.active && voice.turnChatID == voiceChat, "background completion keeps voice alive")
             voice.stop()
@@ -361,7 +361,7 @@ struct VoiceOptionLabels: PreferenceKey {
         defer { voice.cancel() }
         for (index, result) in ["", "嗯", "请暂停", "mute"].enumerated() {
             let other = UUID()
-            if index == 3 { app.pending = other }
+            if index == 3 { app.homeRuns[other] = .init() }
             voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
             try await wait("completed answer before local barge-in") { voice.fixtureReplyReady }
             let token = voice.fixtureTurn
@@ -393,9 +393,9 @@ struct VoiceOptionLabels: PreferenceKey {
             try require(voice.active && voice.phase == .listening && voice.liveChat == nil &&
                         voice.liveUserTranscript.isEmpty && app.activeChat?.entries.count == (index + 1) * 2,
                         "late reply, recognition withdrawal or mute reopened a completed turn")
-            try require(index == 3 ? app.pending == other : app.pending == nil, "wrong pending owner")
+            try require(index == 3 ? app.isChatPending(other) : app.pending == nil, "wrong pending owner")
         }
-        app.pending = nil
+        app.homeRuns.removeAll()
         voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
         try require(voice.phase == .thinking && app.pending == app.chatID, "thinking without audio")
         voice.receiveFixture(["type":"final", "text":"请停止。"])
@@ -562,41 +562,94 @@ struct VoiceOptionLabels: PreferenceKey {
         voice.stop()
         app.openChat()
         print("PASS both paths survive hangup and navigation without input or output leakage")
-        let work = WorkSession.shared
-        work.update(agent: .codex, directory: area)
         app.homeAccess = .full
-        for flow in ["FLOW_TEST", "FLOW_TEST_CANCEL_REVOKE"] {
-            app.openChat()
-            try voice.openFixture(app: app, memory: memory, engine: .codex)
-            let id = app.chatID!
-            transcript(flow)
-            start(flow)
-            let cancel = flow.hasSuffix("REVOKE")
-            let jobs: [WorkBridge.Dict] = cancel ? [["task":"WORKER_SLOW"]] : [
-                ["task":"WORKER_CODEX", "request_id":"a", "follow_up_agents":["antigravity"]],
-                ["task":"WORKER_CLAUDE", "agent":"claude", "request_id":"b"]]
-            for (n, args) in jobs.enumerated() {
-                let p: WorkBridge.Dict = ["tool":"work_send", "callId":"work-\(n)", "turnId":flow, "arguments":args]
-                voice.receiveFixture(["type":"rpc", "id":n, "method":"item/tool/call", "params":p])
-                try await wait("dispatched voice Work job") { work.launches.filter { $0.chat == id }.count == n+1 }
-            }
-            finish(flow, "FIRST_DISPATCH")
-            voice.stop(app: app)
-            try await wait("acknowledgement transfers Work ownership") { voice.workCallbacks.hasPending }
-            app.openChat()
-            if cancel { app.homeAccess = .memory }
-            try await wait("voice callback") { !voice.workCallbacks.hasPending && work.workers.isEmpty }
-            let results = work.launches.filter { $0.chat == id }
-            let last = app.desk.chats.first { $0.id == id }!.entries.last
-            if cancel {
-                try require(results.last?.status == .cancelled, "revoking permissions cancels dispatch")
-            } else {
-                try require(results.count == 3 && results.allSatisfy { $0.status == .succeeded } &&
-                            last?.text == "CHAIN_DONE" && last?.interrupted == nil,
-                            "parallel voice Work returns to originating thread and continues")
-            }
+        try require(HomeVoiceController.voicePolicy(.full).contains("agent_spawn") &&
+                    HomeVoiceController.voicePolicy(.full).contains("agent_status") &&
+                    !HomeVoiceController.voicePolicy(.full).contains("work_send"),
+                    "voice full-access policy guides agent_spawn and agent_status without retired work_send")
+        try voice.openFixture(app: app, memory: memory, engine: .codex)
+        transcript("RETIRED_TOOL")
+        start("retired")
+        let params: WorkBridge.Dict = ["tool": "work_send", "callId": "old", "turnId": "retired",
+                                       "arguments": ["task": "must never run"]]
+        voice.receiveFixture(["type": "rpc", "id": 1, "method": "item/tool/call", "params": params])
+        try await Task.sleep(for: .milliseconds(100))
+        try require(app.agentHub.launches.isEmpty && app.desk.agentRuns?.isEmpty != false, "voice rejects retired tools")
+        voice.stop()
+        print("PASS voice cannot dispatch Work")
+
+        let workspace = area.appendingPathComponent("Workspace", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let question = Entry(user: true, text: "Run a background research agent", voice: true)
+        let chat = ChatLog(entries: [question])
+        app.desk.chats.insert(chat, at: 0)
+        app.openChat(chat.id)
+        app.homeRuns[chat.id] = .init()
+        app.agentHub.executor = { _, _, _, _, _, _ in
+            try await Task.sleep(for: .seconds(30))
+            return ("SHOULD_BE_CANCELLED", nil)
         }
-        print("PASS native tool dispatch -> hangup -> parallel Work -> callback -> follow-up, scope revocation")
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
+        let plan = AgentChain(chat: chat.id, question: question.id, app: app)
+        let spawned = try AssistantChannel.execute(
+            "agent_spawn",
+            args: ["task": "Background check", "directory": workspace.path, "request_id": "voice-bg-1"],
+            app: app, memories: memory, chain: plan)
+        guard let runID = spawned["id"] as? String, let runUUID = UUID(uuidString: runID),
+              spawned["status"] as? String == "running" else {
+            throw Failure.check("voice agent_spawn failed: \(spawned)")
+        }
+        let status = try AssistantChannel.execute(
+            "agent_status", args: ["id": runID], app: app, memories: memory, chain: plan)
+        try require(status["id"] as? String == runID && status["status"] as? String == "running",
+                    "voice agent_status tracks active background agent")
+        app.homeRuns.removeAll()
+        var callbackClient = HomeChat(access: .full, sources: [], directory: workspace)
+        callbackClient.fixture = area
+        voice.agentCallbacks.take(plan, client: callbackClient, app: app, library: memory)
+        try require(voice.agentCallbacks.hasPending(for: chat.id) &&
+                    voice.agentCallbacks.displayTicketIDs(for: chat.id) == [runUUID] &&
+                    app.agentHub.activeRuns(for: chat.id).map(\.id) == [runUUID],
+                    "voice agent callbacks retain active run and expose pending state")
+        voice.agentCallbacks.cancel(chat: chat.id)
+        try await wait("voice agent callback cancelled") {
+            !voice.agentCallbacks.hasPending(for: chat.id) && !app.agentHub.busy &&
+                app.agentHub.runs(ids: [runUUID]).first?.status == .cancelled
+        }
+
+        // Verify completion synthesis appends a voice entry with agentReceipts and clears pending state.
+        let question2 = Entry(user: true, text: "FLOW_TEST VOICE_CALLBACK_TEST", voice: true)
+        let chat2 = ChatLog(entries: [question2])
+        app.desk.chats.insert(chat2, at: 0)
+        app.openChat(chat2.id)
+        app.homeRuns[chat2.id] = .init()
+        app.agentHub.executor = { _, _, _, _, _, _ in
+            try await Task.sleep(for: .milliseconds(80))
+            return ("VOICE_AGENT_SYNTH_RESULT", nil)
+        }
+        let plan2 = AgentChain(chat: chat2.id, question: question2.id, app: app)
+        let spawned2 = try AssistantChannel.execute(
+            "agent_spawn",
+            args: ["task": "Synthesize voice briefing", "directory": workspace.path, "request_id": "voice-bg-2"],
+            app: app, memories: memory, chain: plan2)
+        guard let run2ID = spawned2["id"] as? String, let run2UUID = UUID(uuidString: run2ID),
+              spawned2["status"] as? String == "running" else {
+            throw Failure.check("voice completion agent_spawn failed: \(spawned2)")
+        }
+        app.homeRuns.removeAll()
+        voice.agentCallbacks.take(plan2, client: callbackClient, app: app, library: memory)
+        try require(voice.agentCallbacks.hasPending(for: chat2.id) &&
+                    voice.agentCallbacks.displayTicketIDs(for: chat2.id) == [run2UUID],
+                    "voice completion callback pending while agent runs")
+        try await wait("voice agent callback synthesis finished") {
+            !voice.agentCallbacks.hasPending(for: chat2.id) && !voice.agentCallbacks.hasPending
+        }
+        let synthesized = app.desk.chats.first(where: { $0.id == chat2.id })?.entries.last
+        try require(synthesized?.user == false && synthesized?.voice == true &&
+                    synthesized?.agentReceipts == [run2UUID] &&
+                    synthesized?.text == "VOICE_SYNTH_DONE",
+                    "voice agent callback appended synthesized reply with receipt: \(String(describing: synthesized?.text))")
+        print("PASS voice agent_spawn, agent_status and VoiceAgentCallbacks handoff, cancellation and synthesis")
     }
 
     // Exercise a mounted SwiftUI tree in a non-ordered window, including changes after first appearance.

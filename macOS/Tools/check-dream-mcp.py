@@ -12,10 +12,6 @@ import uuid
 
 
 def mcp_tempdir():
-    # Keep all other test files in the caller's isolated profile. The signed
-    # child resolves this one 0700 UUID directory via NSTemporaryDirectory.
-    if os.uname().sysname == "Darwin":
-        return subprocess.check_output(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip()
     return tempfile.gettempdir()
 
 

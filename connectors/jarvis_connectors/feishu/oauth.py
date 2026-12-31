@@ -20,6 +20,21 @@ CALLBACK = f"http://127.0.0.1:{PORT}/feishu/callback"
 AUTHORIZE = "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
 TOKEN = "https://open.feishu.cn/open-apis/authen/v2/oauth/token"
 OAUTH_SCOPES = (*SCOPES, "offline_access")
+EXPORT_SCOPES = (
+    "offline_access",
+    "docx:document:readonly",
+    "docs:document:export",
+    "docs:permission.member:auth",
+)
+DOCUMENT_SCOPES = (*EXPORT_SCOPES, "search:docs:read", "wiki:node:retrieve")
+MEETING_SCOPES = (
+    *EXPORT_SCOPES,
+    "vc:meeting.search:read",
+    "vc:meeting.meetingevent:read",
+    "vc:note:read",
+    "vc:record:readonly",
+    "minutes:minutes.artifacts:read",
+)
 
 
 def challenge(verifier: str) -> str:
@@ -58,6 +73,7 @@ def exchange(payload: dict) -> dict:
     return {
         "access_token": access,
         "refresh_token": body.get("refresh_token") or "",
+        "scope": body.get("scope", ""),
         "expires": time.time() + max(60, ttl),
     }
 
@@ -76,26 +92,79 @@ def callback(path: str, expected_state: str):
     return q.get("code", [""])[0]
 
 
-def login(app_id: str, app_secret: str, home=DEFAULT_HOME, manual: bool = False):
+def login(
+    app_id: str,
+    app_secret: str,
+    home=DEFAULT_HOME,
+    manual: bool = False,
+    *,
+    material_kind=None,
+):
     app_id = (app_id or "").strip()
     app_secret = (app_secret or "").strip()
+    if material_kind not in {None, "document", "meeting"}:
+        raise Problem("invalid_request")
+    scopes = list(
+        {None: OAUTH_SCOPES, "document": DOCUMENT_SCOPES, "meeting": MEETING_SCOPES}[
+            material_kind
+        ]
+    )
+    expected_user = None
+    settings_path = home / "settings.json"
+    # Existing CLI sync also uses the token after an explicit OAuth connection.
+    # Preserve its access even when no saved browser grant exists.
+    if material_kind and settings_path.is_file():
+        scopes.extend(OAUTH_SCOPES)
+    if (home / "use-token").exists():
+        try:
+            prior = auth.load("feishu", "default")
+        except RuntimeError as exc:
+            if str(exc) != "not_connected":
+                raise
+            prior = {}
+        if (
+            material_kind
+            and not app_id
+            and not app_secret
+            and prior.get("mode") == "oauth"
+        ):
+            app_id, app_secret = prior["app"], prior["secret"]
+        if prior and app_id == prior.get("app"):
+            # Older connector grants predate the scope/user fields and covered IM.
+            scopes.extend(prior.get("scopes", OAUTH_SCOPES))
+            expected_user = prior.get("user")
+            if material_kind and not expected_user and not settings_path.is_file():
+                _, expected_user, _ = UserTokenHTTP(
+                    app_id, lambda: get_token(home)
+                ).identity()
+        elif prior and material_kind:
+            raise Problem("account_changed")
+    scopes = list(dict.fromkeys(scopes))
     if not app_id.startswith("cli_"):
         raise Problem("invalid_app")
-    if not app_secret or not app_secret.isascii() or any(c.isspace() for c in app_secret):
+    if (
+        not app_secret
+        or not app_secret.isascii()
+        or any(c.isspace() for c in app_secret)
+    ):
         raise Problem("invalid_token")
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(56)
     start_path = "/feishu/start/" + secrets.token_urlsafe(20)
-    auth_url = AUTHORIZE + "?" + urlencode(
-        {
-            "client_id": app_id,
-            "response_type": "code",
-            "redirect_uri": CALLBACK,
-            "scope": " ".join(OAUTH_SCOPES),
-            "code_challenge": challenge(verifier),
-            "code_challenge_method": "S256",
-            "state": state,
-        }
+    auth_url = (
+        AUTHORIZE
+        + "?"
+        + urlencode(
+            {
+                "client_id": app_id,
+                "response_type": "code",
+                "redirect_uri": CALLBACK,
+                "scope": " ".join(scopes),
+                "code_challenge": challenge(verifier),
+                "code_challenge_method": "S256",
+                "state": state,
+            }
+        )
     )
 
     class Handler(BaseHTTPRequestHandler):
@@ -126,7 +195,7 @@ def login(app_id: str, app_secret: str, home=DEFAULT_HOME, manual: bool = False)
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(
-                '<title>Jarvis Feishu</title><script>history.replaceState(null,"","/done")</script>Jarvis 已收到飞书授权响应，请返回应用查看结果。'.encode()
+                '<title>MemoraX Work Feishu</title><script>history.replaceState(null,"","/done")</script>MemoraX Work 已收到飞书授权响应，请返回应用查看结果。'.encode()
             )
 
     try:
@@ -161,7 +230,12 @@ def login(app_id: str, app_secret: str, home=DEFAULT_HOME, manual: bool = False)
         }
     )
     app, uid, name = UserTokenHTTP(app_id, lambda: tokens["access_token"]).identity()
-    settings_path = home / "settings.json"
+    if expected_user and uid != expected_user:
+        raise Problem("account_changed")
+    if tokens.get("scope"):
+        granted = set(tokens["scope"].replace(",", " ").split())
+        if not set(scopes).difference({"offline_access"}).issubset(granted):
+            raise Problem("missing_scope")
     if settings_path.is_file():
         cfg = json.loads(settings_path.read_text())
         if cfg.get("user", uid) != uid or cfg.get("app", app) != app:
@@ -169,6 +243,8 @@ def login(app_id: str, app_secret: str, home=DEFAULT_HOME, manual: bool = False)
     home.mkdir(parents=True, mode=0o700, exist_ok=True)
     record = {
         "mode": "oauth",
+        "user": uid,
+        "scopes": scopes,
         "app": app_id,
         "secret": app_secret,
         "token": tokens["access_token"],

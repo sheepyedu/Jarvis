@@ -203,4 +203,4 @@ def test_jarvis_pulse_connector_module_end_to_end(tmp_path):
     assert state["watch_kept_sec"] == 60.0
     md = list((home / "transcripts").glob("*.md"))
     assert len(md) == 1
-    assert "# Jarvis Pulse ·" in md[0].read_text()
+    assert "# MemoraX Work · Apple Watch 同步 ·" in md[0].read_text()

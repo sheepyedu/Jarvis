@@ -12,7 +12,7 @@ struct DreamIntervalPicker: View {
     }
     private var intervalEditor: some View {
         HStack {
-            TextField("1–1440", text: $value).frame(width: 70)
+            TextField("1–1440", text: $value).textFieldStyle(.desk).frame(width: 82)
             Text(app.t("分钟", "minutes"))
             Spacer()
             Button(app.t("取消", "Cancel")) { customizing = false }
@@ -20,28 +20,24 @@ struct DreamIntervalPicker: View {
                 guard let n = Int(value), (1...1440).contains(n) else { return }
                 apply(n)
             }.disabled(!(1...1440).contains(Int(value) ?? 0))
-        }
+        }.deskActionGroup()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(app.t("整理间隔", "Check interval"), systemImage: "timer")
+                Label(app.t("整理间隔", "Check interval"), deskIcon: "timer")
                 Spacer()
-                Menu(runtime.history.intervalLabel(app.english)) {
+                DeskMenu(runtime.history.intervalLabel(app.english)) {
+                    DeskMenuChoice(app.t("仅手动整理（关闭自动整理）", "Manual only (turn off auto-organize)"),
+                                   selected: runtime.history.manualOnly == true) { apply(0) }
                     ForEach(DreamHistory.intervals, id: \.self) { n in
-                        Button {
+                        let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
+                        DeskMenuChoice(name, selected: runtime.history.manualOnly != true && runtime.history.minutes == n) {
                             apply(n)
-                        } label: {
-                            let name = DreamHistory(intervalMinutes: n).intervalLabel(app.english)
-                            if runtime.history.minutes == n {
-                                Label(name, systemImage: "checkmark")
-                            } else {
-                                Text(name)
-                            }
                         }
                     }
-                    Divider()
-                    Button(app.t("自定义分钟数…", "Custom minutes…")) {
+                    DeskMenuSeparator()
+                    DeskMenuAction(app.t("自定义分钟数…", "Custom minutes…")) {
                         value = String(runtime.history.minutes)
                         customizing = true
                     }

@@ -13,7 +13,7 @@ struct DreamHomeGate: View {
                     let all = hub.items.filter(\.dreamEnabled)
                     let ready = all.filter { !$0.issue && $0.lastSync != nil }.count
                     Text(app.t("首次 Dream · 已就绪 \(ready) / \(all.count) 个来源","First Dream · \(ready) of \(all.count) sources ready"))
-                         .font(.callout.weight(.medium))
+                         .deskFont(.callout.weight(.medium))
                     Button(app.t("检查权限","Permissions")) { app.firstPanel = .permissions }
                     Button(app.t("核对来源","Check sources")) { app.returnToFirstDream() }
                 }.buttonStyle(.borderless).padding(.horizontal,14).padding(.vertical,6)
@@ -49,8 +49,8 @@ struct DreamFirstProgress: View {
                 HStack {
                     Label(info?.discovery != nil || app.firstDream?.runID != nil
                         ? app.t("首次整理 · 全部历史", "First pass · All history")
-                        : app.t("首次整理 · \(days) 天", "First pass · \(days) days"), systemImage: "moon.stars.fill")
-                        .font(.headline).foregroundStyle(.indigo)
+                        : app.t("首次整理 · \(days) 天", "First pass · \(days) days"), deskIcon: "moon.stars.fill")
+                        .deskFont(.headline).foregroundStyle(.indigo)
                     Spacer()
                     if app.account?.signedIn != true {
                         Button(app.t("登录 Codex", "Sign in to Codex")) { app.showLogin = true }
@@ -60,7 +60,7 @@ struct DreamFirstProgress: View {
                         Text(app.t("已暂停", "Paused"))
                     } else if runtime.running == nil {
                         Button(app.t("继续整理", "Resume")) { runtime.tick(app: app, memories: library, manual: true) }
-                            .disabled(hub.refreshing || app.pending != nil)
+                            .disabled(hub.refreshing || app.hasPendingChats)
                     }
                 }
                 if let progress=info?.discovery {
@@ -68,7 +68,7 @@ struct DreamFirstProgress: View {
                         if !runtime.paused {ProgressView().controlSize(.small)}
                         Text(progress.detail(app.english)).fontWeight(.medium)
                     }
-                    Text(FirstDreamHelp.estimate(app.english)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Text(FirstDreamHelp.estimate(app.english)).deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     if progress.indexed>0 {
                         Text(progress.counts(app.english)).monospacedDigit().foregroundStyle(.secondary)
                     }
@@ -80,7 +80,7 @@ struct DreamFirstProgress: View {
                             Text(app.t("近 \(plan.days) 天 \(plan.recent) 条 · 更早 \(plan.earlier) 条",
                                        "Last \(plan.days) days \(plan.recent) · Earlier \(plan.earlier)"))
                                 .foregroundStyle(.secondary)
-                        }.font(.callout).monospacedDigit()
+                        }.deskFont(.callout).monospacedDigit()
                     }
                     ProgressView(value: Double(min(info.processed, info.total)), total: Double(info.total))
                     Text(
@@ -103,7 +103,8 @@ struct DreamFirstProgress: View {
                         .foregroundStyle(.orange)
                 }
             }
-            .padding(18).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+            .padding(18)
+            .deskCard(18, lightFill: Color.primary.opacity(0.035), lightBorder: Color.clear)
             .task(id: app.home) {
                 while !Task.isCancelled {
                     info = try? DreamingEngine.shared.firstProgress(app.home)

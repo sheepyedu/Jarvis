@@ -6,7 +6,7 @@ struct ExtraSourcePanel:View {
     @EnvironmentObject private var app:JarvisStore
     @ObservedObject private var hub=ConnectorHub.shared
     @ObservedObject private var refresh=SourceRefresh.shared
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     let source:ExtraSource
     @State private var secret=""
     @State private var scope=""
@@ -32,21 +32,21 @@ struct ExtraSourcePanel:View {
         VStack(alignment:.leading,spacing:13) {
             HStack {
                 ConnectorLogo(id:source.id,size:38)
-                Text(item.title(app.english)).font(.title2.bold())
+                Text(item.title(app.english)).deskFont(.title2.bold())
                 if source.thirdParty {ThirdPartyMark()}
                 Spacer()
                 if item.connected {
-                    Toggle(t("用于 Jarvis","Use in Jarvis"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
+                    Toggle(t("用于 MemoraX Work","Use in MemoraX Work"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
                 }
-                Button(t("关闭","Close")){dismiss()}.keyboardShortcut(.cancelAction)
+                DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
             if source.thirdParty {SourceWarning()}
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment:.leading,spacing:12){
                     if item.connected {
                         TimingControl(hub:hub,item:item)
                         if let rec=source.receipt(hub.root){
-                            Label("\(rec.count) "+t("条记录","records")+" · "+rec.date.formatted(),systemImage:"checkmark.circle").foregroundStyle(.secondary)
+                            Label("\(rec.count) "+t("条记录","records")+" · "+rec.date.formatted(),deskIcon:"checkmark.circle").foregroundStyle(.secondary)
                         }
                         if item.enabled {
                             DisclosureGroup(t("最近的本机记录","Recent local records"),isExpanded:$loaded) {
@@ -66,10 +66,9 @@ struct ExtraSourcePanel:View {
                         ConnectorGuide(text:guide,raw:false,source:source.id)
                     } else {Text(item.scope(app.english))}
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,8)
-            }
-            Divider()
+            }.deskSheetScroll()
             if !result.isEmpty {
-                ScrollView { Text(result).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                DeskScrollView { Text(result).deskFont(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .frame(height: 48)
             }
             HStack {
@@ -95,9 +94,9 @@ struct ExtraSourcePanel:View {
                             }
                         }
                     }
-                }.buttonStyle(.borderedProminent).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
-            }.sheetControls()
-        }.padding(23).sheetBounds(width: 650, height: 645).sheetTint(app.accent)
+                }.buttonStyle(.deskPrimary).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.textFieldStyle(.desk).padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 645)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
                 if source.id=="wecom" {
@@ -106,7 +105,7 @@ struct ExtraSourcePanel:View {
                     wecomBound=WeComConnection.hasBinding(hub.root)
                 }
                 if source.id=="apple-weather" {
-                    if scope.lowercased()=="shortcut" { weatherMode=1 }
+                    if scope.lowercased()=="shortcut" || scope == ExtraSource.weatherShortcutScope { weatherMode=1 }
                     else { weatherMode=0 }
                 }
                 if item.issue {result=message(refresh.errors[source.id] ?? source.failureCode(hub.root))}
@@ -116,7 +115,7 @@ struct ExtraSourcePanel:View {
                 if let code=refresh.errors[source.id] { result=message(code) }
                 else { result=t("同步完成","Synced") }
             }
-            .sheet(isPresented:$wecomLogin,onDismiss:{
+            .deskSheet(isPresented:$wecomLogin,onDismiss:{
                 wecomBound=WeComConnection.hasBinding(hub.root)
                 wecomConfigured=WeComConnection.configured(hub.root)
             }) {
@@ -126,9 +125,9 @@ struct ExtraSourcePanel:View {
                     result=t("授权已保存。请核对读取范围，再点击同步。","Authorization saved. Check the selected scopes, then sync.")
                 }
             }
-            .alert(t("清除本机连接与缓存？","Remove the local connection and cache?"),isPresented:$disconnect) {
-                Button(t("取消","Cancel"),role:.cancel){}
-                Button(t("确认移除","Remove"),role:.destructive){
+            .deskAlert(t("清除本机连接与缓存？","Remove the local connection and cache?"),isPresented:$disconnect) {
+                DeskAlertButton(t("取消","Cancel"),role:.cancel){}
+                DeskAlertButton(t("确认移除","Remove"),role:.destructive){
                     do{
                         guard !working else{return}
                         if source.cloud {_=try source.keychain(hub.root,remove:true)}
@@ -150,12 +149,12 @@ struct ExtraSourcePanel:View {
             VStack(alignment:.leading,spacing:9){
                 HStack {
                     Label(wecomConfigured ? t("已保存授权","Authorization saved") : t("需要扫码授权","Authorization required"),
-                          systemImage:wecomConfigured ? "checkmark.shield.fill":"qrcode.viewfinder")
-                        .font(.headline).foregroundStyle(wecomConfigured ? Color.green : Color.secondary)
+                          deskIcon:wecomConfigured ? "checkmark.shield.fill":"qrcode.viewfinder")
+                        .deskFont(.headline).foregroundStyle(wecomConfigured ? Color.green : Color.secondary)
                     Spacer()
                     if wecomBound || item.connected {
                         Text(t("如需重新扫码，请先断开。","Disconnect before scanning again."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary)
                     } else {
                         Button(t("企业微信扫码","Scan with WeCom")){
                             wecomLogin=true
@@ -176,7 +175,7 @@ struct ExtraSourcePanel:View {
                 }
                 Text(t("只读所选项目，不含聊天正文。扫码将绑定智能机器人，官方工具随请求向企业微信提供调用链进程名。",
                        "Selected scopes only, no chat text. Scanning pairs a bot. The official client reports calling process names to WeCom."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }.sheetInset()
         case "apple-reminders","apple-notes":
             TextField(source.id=="apple-notes" ? t("文件夹名称 · 留空读取所有未锁定笔记","Folder name · blank includes all unlocked notes"):t("列表名称 · 留空读取全部可见列表","List name · blank includes all visible lists"),text:$scope)
@@ -190,20 +189,25 @@ struct ExtraSourcePanel:View {
                     Text(t("城市直连（免配置）","City weather (Zero setup)")).tag(0)
                     Text(t("Apple 快捷指令","Apple Shortcuts")).tag(1)
                 }.labelsHidden().pickerStyle(.segmented).onChange(of:weatherMode){ _,next in
-                    scope = next==1 ? "shortcut" : (scope=="shortcut" ? "" : scope)
+                    if next == 1 {
+                        if scope.lowercased() != "shortcut" { scope = ExtraSource.weatherShortcutScope }
+                    } else if scope.lowercased() == "shortcut" || scope == ExtraSource.weatherShortcutScope {
+                        scope = ""
+                    }
                 }
                 if weatherMode==0 {
                     TextField(t("输入城市名（如 北京、上海、San Francisco）","City name (e.g. Beijing, Tokyo, San Francisco)"),text:$scope)
                     HStack(spacing:8){
                         ForEach(["北京","上海","深圳","杭州","San Francisco"],id:\.self){ city in
-                            Button(city){scope=city}.buttonStyle(.bordered).controlSize(.small)
+                            Button(city){scope=city}.buttonStyle(QuietPill(compact: true))
                         }
                     }
-                    Text(t("直接通过 Open-Meteo 获取实时天气与未来 3 日预报，输入城市名即可使用。","Fetches current conditions and a 3-day forecast via Open-Meteo—just enter a city name.")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("直接通过 Open-Meteo 获取实时天气与未来 3 日预报，输入城市名即可使用。","Fetches current conditions and a 3-day forecast via Open-Meteo—just enter a city name.")).deskFont(.caption).foregroundStyle(.secondary)
                 } else {
                     HStack{
                         Button(t("打开快捷指令","Open Shortcuts")){NSWorkspace.shared.open(URL(string:"shortcuts://")!)}
-                        Text(t("运行名为 Jarvis Weather 的快捷指令并读取文本输出。","Runs the shortcut named Jarvis Weather and reads its text output.")).font(.caption).foregroundStyle(.secondary)
+                        let name = ExtraSource.weatherShortcutName(scope)
+                        Text(t("运行名为「\(name)」的快捷指令并读取文本输出。","Runs the shortcut named \(name) and reads its text output.")).deskFont(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -217,12 +221,12 @@ struct ExtraSourcePanel:View {
                 if oauthMode==0 {
                     TextField("Microsoft Entra Client ID",text:$clientID)
                     HStack(spacing:8){
-                        Text(t("重定向 URI：","Redirect URI:")).font(.caption).foregroundStyle(.secondary)
+                        Text(t("重定向 URI：","Redirect URI:")).deskFont(.caption).foregroundStyle(.secondary)
                         Text(verbatim:"http://localhost").font(.system(size:11,design:.monospaced)).textSelection(.enabled)
                         Button(t("复制","Copy")){
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString("http://localhost",forType:.string)
-                        }.buttonStyle(.link).font(.caption)
+                        }.buttonStyle(.link).deskFont(.caption)
                     }
                     HStack{
                         Button(t("在浏览器授权 Microsoft","Authorize with Microsoft")){
@@ -255,7 +259,7 @@ struct ExtraSourcePanel:View {
                 Text(t(
                     "支持本地桥接自动同步，或直接导入明文文件（CSV / JSON / JSONL / ChatLab，最大 64 MB）。下载解压完整工具包后，先点下方「打开完全磁盘访问」将「终端」和包内的「JarvisWeChatBridge.app」一起添加到权限中，再依次双击「1-安装环境.command」「2-提取微信密钥.command」「3-开启自动同步.command」（首次提示安全限制时右键选「打开」），最后点「使用桥接文件」即可自动同步最新微信聊天。",
                     "Use the local bridge for automatic sync, or choose a plain export (CSV, JSON, JSONL or ChatLab, up to 64 MB). After unzipping the full kit, click Open Full Disk Access below and add both Terminal and JarvisWeChatBridge.app first, then double-click the 1/2/3 .command launchers (right-click and choose Open if macOS prompts), and click Use bridge file."
-                )).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                )).deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button(t("使用桥接文件", "Use bridge file")) {
                         let bridge = FileManager.default.homeDirectoryForCurrentUser
@@ -267,7 +271,7 @@ struct ExtraSourcePanel:View {
                         } else {
                             result = t("尚未找到 ~/.local/share/jarvis-wechat-bridge/messages.jsonl。请先下载完整工具包并依次双击「1-安装环境.command」「2-提取微信密钥.command」「3-开启自动同步.command」。", "Bridge file not found at ~/.local/share/jarvis-wechat-bridge/messages.jsonl. Download the full kit and double-click the 1/2/3 .command launchers first.")
                         }
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(QuietPill(compact: true))
                     Button(t("选择导出文件", "Choose export")) {
                         let p = NSOpenPanel()
                         p.allowedContentTypes = ["csv", "json", "jsonl", "ndjson"].compactMap { UTType(filenameExtension: $0) }
@@ -280,7 +284,7 @@ struct ExtraSourcePanel:View {
                 HStack(spacing: 14) {
                     Link(t("下载完整工具包", "Download full kit"), destination: ExchangePackage.base.appendingPathComponent("packages/wechat-export.zip"))
                     Link(t("打开完全磁盘访问", "Open Full Disk Access"), destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
-                }.font(.caption)
+                }.deskFont(.caption)
             }
         default:EmptyView()
         }
@@ -297,7 +301,7 @@ struct ExtraSourcePanel:View {
                             p.allowedContentTypes=[.json]
                             if p.runModal() == .OK,let path=p.url?.path { clientJSONPath=path }
                         }
-                        if !clientJSONPath.isEmpty { Text(URL(fileURLWithPath:clientJSONPath).lastPathComponent).lineLimit(1).font(.caption) }
+                        if !clientJSONPath.isEmpty { Text(URL(fileURLWithPath:clientJSONPath).lastPathComponent).lineLimit(1).deskFont(.caption) }
                         Spacer()
                         Link(t("打开 Google 客户端管理","Open Google clients"),destination:URL(string:"https://console.cloud.google.com/auth/clients")!)
                     }
@@ -315,13 +319,13 @@ struct ExtraSourcePanel:View {
                             }
                         }.disabled(clientJSONPath.isEmpty && clientID.trimmingCharacters(in:.whitespaces).isEmpty)
                     }
-                    Text(t("在 Google Auth Platform 的「受众」页点「发布应用」可避免测试态 7 天过期。","Publish the app under Audience in Google Auth Platform to avoid 7-day test expiry.")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("在 Google Auth Platform 的「受众」页点「发布应用」可避免测试态 7 天过期。","Publish the app under Audience in Google Auth Platform to avoid 7-day test expiry.")).deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
         }
         if source.cloud && (!["google-workspace","ms-teams"].contains(source.id) || oauthMode==1) {
             SecureField(item.connected ? t("留空沿用钥匙串中的授权","Leave blank to reuse Keychain authorization"):t("访问令牌或授权 JSON · 存在本机钥匙串","Access token or OAuth JSON · saved to Keychain"),text:$secret)
-            Text(t("仅向对应服务的官方接口发送授权。短期令牌到期后需重新授权。","Credentials go only to the selected provider. Temporary tokens expire.")).font(.caption).foregroundStyle(.secondary)
+            Text(t("仅向对应服务的官方接口发送授权。短期令牌到期后需重新授权。","Credentials go only to the selected provider. Temporary tokens expire.")).deskFont(.caption).foregroundStyle(.secondary)
         }
     }
     func message(_ code:String?)->String{
@@ -331,15 +335,15 @@ struct ExtraSourcePanel:View {
         func t(_ zh:String,_ en:String)->String {english ? en:zh}
         return switch code {
         case "permission" where source=="apple-reminders":
-            t("上次未能读取提醒事项。请在「系统设置 → 隐私与安全性 → 提醒事项」允许 Jarvis 访问，然后重新同步。",
-              "Jarvis couldn’t read reminders. In System Settings → Privacy & Security → Reminders, allow Jarvis access, then sync again.")
+            t("上次未能读取提醒事项。请在「系统设置 → 隐私与安全性 → 提醒事项」允许 MemoraX Work 访问，然后重新同步。",
+              "MemoraX Work couldn’t read reminders. In System Settings → Privacy & Security → Reminders, allow MemoraX Work access, then sync again.")
         case "reminders_read":
             t("暂时无法读取提醒事项，请在提醒事项中确认列表可见后重试。",
               "Couldn’t load reminders. Check that the list is visible in Reminders and retry.")
         case "permission","source_read":
             switch source {
-            case "apple-notes":t("请检查「系统设置 → 隐私与安全性 → 自动化 → Jarvis」中的备忘录权限，然后重试。","Check Notes access under System Settings → Privacy & Security → Automation → Jarvis and retry.")
-            case "apple-weather":t("请确认「Jarvis Weather」快捷指令可运行，或改用城市名。","Check that the Jarvis Weather shortcut runs, or use a city name.")
+            case "apple-notes":t("请检查「系统设置 → 隐私与安全性 → 自动化 → MemoraX Work」中的备忘录权限，然后重试。","Check Notes access under System Settings → Privacy & Security → Automation → MemoraX Work and retry.")
+            case "apple-weather":t("请确认天气快捷指令可运行，或改用城市名。","Check that the weather shortcut runs, or use a city name.")
             default:t("无法读取来源，请核对访问权限后重试。","Couldn’t read the source. Check access and retry.")
             }
         case "scope" where source=="apple-reminders":
@@ -349,7 +353,7 @@ struct ExtraSourcePanel:View {
         case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
         case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
         case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")
-        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 Jarvis。","Bundled WeCom tool missing. Reinstall Jarvis.")
+        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 MemoraX Work。","Bundled WeCom tool missing. Reinstall MemoraX Work.")
         case "wecom_identity":t("无法验证文档授权人。请核对身份读取权限或取消文档索引。","Cannot identify the document user. Check identity permissions or deselect Documents.")
         case "wecom_cursor":t("本次数据未读完，已保留原有记录。请减少所选项目后重试。","Incomplete result. The last snapshot was retained. Try a narrower selection.")
         case "network":t("无法连接服务，请确认网络后重试。","Cannot reach the service. Check your network and retry.")

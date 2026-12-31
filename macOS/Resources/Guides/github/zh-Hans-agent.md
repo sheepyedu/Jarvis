@@ -7,7 +7,7 @@
 
 ## 用户操作
 
-1. 在 Jarvis 里，打开「连接器 → GitHub → 设置连接」。选「访问令牌」，点「前往服务商」。浏览器会打开 GitHub 的令牌设置页面。
+1. 在 MemoraX Work 里，打开「连接器 → GitHub → 设置连接」。选「访问令牌」，点「前往服务商」。浏览器会打开 GitHub 的令牌设置页面。
 
 2. 在 GitHub 网页上，登录后点头像，进入 Settings → Developer settings → Personal access tokens → Fine-grained tokens，点 Generate new token。
 
@@ -15,15 +15,15 @@
 
 4. 在令牌创建页，找到 Repository access，选 Only select repositories，逐个添加目标仓库。按下方说明设置只读权限，核对后点 Generate token，复制新生成的令牌。
 
-5. 在 Jarvis 里，把令牌粘贴到 GitHub personal access token 输入框，点「验证并保存」。令牌和密码一样，请只在专用输入框里使用。
+5. 在 MemoraX Work 里，把令牌粘贴到 GitHub personal access token 输入框，点「验证并保存」。令牌和密码一样，请只在专用输入框里使用。
 
-6. 在 Jarvis 里，点「读取范围」。若已出现列表，直接确认显示的是刚才登录的账号。搜索「所有者/仓库名」，核对后勾选。
+6. 在 MemoraX Work 里，点「读取范围」。若已出现列表，直接确认显示的是刚才登录的账号。搜索「所有者/仓库名」，核对后勾选。
 
-7. 在 Jarvis 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
+7. 在 MemoraX Work 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
 
 ## 命令行补充
 
-请用户在 Jarvis 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。
+请用户在 MemoraX Work 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。
 
 ## 需要的权限
 
@@ -35,21 +35,21 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github bind --include OWNER/REPO
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli github probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli github discover
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli github bind --include OWNER/REPO
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli github sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli github status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli github status
 ```
 
 比较 login、selected 和 active_repos，再用 github repos 核对各仓库的 last_ok 与 error。缺少私有库时复查组织审批。

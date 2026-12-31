@@ -11,11 +11,11 @@
 
 2. 在 Orca 的工作区里，打开一条已有聊天，或先完成一次简短问答。确认能在会话列表里看到它。
 
-3. 在 Jarvis 里，打开「连接器 → Orca」，开启右上角的「连接 Orca」。这项选择只在当前 Mac 生效。
+3. 在 MemoraX Work 里，打开「连接器 → Orca」，开启右上角的「连接 Orca」。这项选择只在当前 Mac 生效。
 
-4. 在 Jarvis 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
+4. 在 MemoraX Work 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
 
-5. 在 Jarvis 里，要接着聊天时，进入「Work → Desktop → Orca」，先选设备，再核对工作区和会话名称。发送后消息会进入所选的原会话。
+5. 在 MemoraX Work 里，同步完成后，核对 Orca 卡片上的最近同步时间。
 
 ## 命令行补充
 
@@ -31,19 +31,19 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli orca probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli orca sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli orca status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli orca status
 ```
 
 核对 providers 中的本机来源和刷新时间，再用 `orca list` 查一条熟悉的会话。未命中时用 --all 检查是否只有元数据。

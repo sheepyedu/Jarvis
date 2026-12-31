@@ -19,12 +19,26 @@ import Foundation
         try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: root) }
         #if JARVIS_ASSISTANT_FIXTURE
+        if CommandLine.arguments.contains("--home-delivery") {
+            try await homeDelivery(root.appendingPathComponent("delivery"))
+            return
+        }
+        if CommandLine.arguments.contains("--home-routing") {
+            try await DispatchChecks.run(root: root)
+            try await ChannelChecks.run(root: root)
+            try await NotificationChecks.run(root: root)
+            try await QuestionChecks.run(root: root)
+            try await agentDispatchFlow(root: root)
+            return
+        }
         try MultiAccountChecks.run(root: root)
         if CommandLine.arguments.contains("--accounts-only") { return }
         if CommandLine.arguments.count == 1 || CommandLine.arguments.contains("--recovery-only") || CommandLine.arguments.contains("--hooks-only") {
             try await ModelInputHookChecks.run(root)
             try await HookObservationChecks.run(root)
             if CommandLine.arguments.contains("--hooks-only") { return }
+            try await sentAttachments(root.appendingPathComponent("attachments"))
+            try await concurrentChats(root.appendingPathComponent("concurrent"))
         }
         if CommandLine.arguments.contains("--recovery-only") {
             try TransactionChecks.run(root: root)
@@ -52,18 +66,6 @@ import Foundation
             return
         }
         #endif
-        if CommandLine.arguments.contains("--codex-guide-existing-test") {
-            try await ChannelChecks.guided(.codex, seeded:true)
-            return
-        }
-        if let provider = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-guide") }) {
-            try await ChannelChecks.guided(provider)
-            return
-        }
-        if let selected = WorkAgent.allCases.first(where: { CommandLine.arguments.contains("--" + $0.rawValue + "-single-window") }) {
-            try await ChannelChecks.singleWindow(root:root,provider:selected)
-            return
-        }
         let base = root.appendingPathComponent("manifest/desktop")
         let time = Date()
         let row = DreamEvidence(ref: "sample", source: "notes", date: time, title: "title", text: "body", mine: true)
@@ -103,7 +105,6 @@ import Foundation
         try DreamInputChecks.run(root: root)
         try EditChecks.run(root: root)
         try SetupChecks.changes(root)
-        try await WorkScopeChecks.run(root: root)
         try await ConsolidationChecks.run(root: root)
         try TransactionChecks.run(root: root)
         try await NotificationChecks.run(root: root)
@@ -114,6 +115,7 @@ import Foundation
         try await DispatchChecks.run(root: root)
         try await ChannelChecks.run(root: root)
         try await queueTest(root.appendingPathComponent("queued/desktop"))
+        try await homeDelivery(root.appendingPathComponent("delivery"))
         try await firstRun(root: root.appendingPathComponent("first"))
         #if JARVIS_ASSISTANT_FIXTURE
             try await FirstDreamChecks.run(root)
@@ -122,6 +124,373 @@ import Foundation
         #endif
         try await authorization(root: root.appendingPathComponent("revoke"))
         print("PASS: evidence windows, edits, dispatch, stdio, initial memories, resume, reviews and scope")
+    }
+
+    @MainActor static func sentAttachments(_ root: URL) async throws {
+        let desktop = root.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: desktop)
+        app.homeAccess = .selected
+        app.chatInput.agent = .codex
+        app.chatInput.options = .standard(.codex)
+        let a = root.appendingPathComponent("A/对照.csv")
+        let b = root.appendingPathComponent("B/对照.csv")
+        for (url, row) in [(a, "青禾,31"), (b, "冬桐,12")] {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(row.utf8).write(to: url)
+        }
+        for files in [[a], [b, a]] {
+            app.chatInput.attach(files)
+            app.draft = "WORKER_CODEX"
+            app.send(records: [])
+            for _ in 0..<300 where app.chatInput.pendingTransfers > 0 || app.pending != nil {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            guard app.chatInput.pendingTransfers == 0, app.chatInput.files.isEmpty, app.pending == nil, app.failed == nil,
+                  app.activeChat?.entries.last?.text == "HOME_FIXTURE" else { throw WorkIssue.noAnswer }
+        }
+        let saved = JarvisStore(dataFolder: desktop)
+        saved.openChat(app.chatID)
+        let entries = saved.activeChat?.entries ?? []
+        // A bookmark may resolve /var as /private/var. Compare the files themselves.
+        func sameFile(_ actual: URL?, _ expected: URL) -> Bool {
+            var left = stat(), right = stat()
+            guard let actual, stat(actual.path, &left) == 0, stat(expected.path, &right) == 0 else { return false }
+            return left.st_dev == right.st_dev && left.st_ino == right.st_ino
+        }
+        guard entries.count == 4, entries[0].attachments == ["对照.csv"],
+              entries[2].attachments == ["对照.csv", "对照.csv"],
+              sameFile(entries[0].attachment(at: 0)?.url, a),
+              sameFile(entries[2].attachment(at: 0)?.url, b),
+              sameFile(entries[2].attachment(at: 1)?.url, a) else { throw WorkIssue.failed }
+        var temporary = Entry(user: true, text: "")
+        temporary.setAttachments([a, b], temporary: [a], pastedImage: "粘贴图片")
+        precondition(temporary.attachment(at: 0) == nil && sameFile(temporary.attachment(at: 1)?.url, b))
+        print("PASS J37 sent attachments survive replies and reload, including duplicate filenames and temporary slots")
+    }
+
+    @MainActor static func concurrentChats(_ root: URL) async throws {
+        let desktop = root.appendingPathComponent("desktop")
+        let app = JarvisStore(dataFolder: desktop)
+        app.homeAccess = .selected
+        app.chatInput.agent = .codex
+        app.chatInput.options = .standard(.codex)
+        defer { app.cancelAllChats() }
+
+        func waitFor(_ label: String, _ ready: () -> Bool) async throws {
+            for _ in 0..<400 {
+                if ready() { return }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            print("FAIL multi-chat", label)
+            throw WorkIssue.timeout
+        }
+        func start(_ tag: String) throws -> UUID {
+            app.startNewChat()
+            precondition(app.pending == nil && app.liveChat == nil && app.guideDriver == nil)
+            let file = root.appendingPathComponent(tag + "/same.csv")
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("FILE_TOKEN_\(tag)".utf8).write(to: file)
+            app.chatInput.attach([file])
+            app.draft = "MULTICHAT_" + tag
+            app.send(records: [])
+            let id = app.chatInput.address
+            guard app.isChatPending(id), app.pending == id,
+                  app.chatInput.pendingTransfers == 1, app.activeChat == nil else { throw WorkIssue.failed }
+            return id
+        }
+        func finish(_ chat: UUID, tag: String) throws {
+            app.openChat(chat)
+            guard app.liveChat?.text == "LIVE_" + tag else { throw WorkIssue.noAnswer }
+            app.draft = "FINISH_" + tag
+            guard app.enqueueHome(), let item = app.upNext.first, app.canGuide(item) else { throw WorkIssue.failed }
+            app.guide(item)
+        }
+        // Switch before the first bitmap job has even entered its decoder.
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=")!
+        app.chatInput.loadImage(png)
+        let parked = app.chatInput.attachments
+        precondition(parked.pendingTransfers == 1)
+        let a = try start("A")
+        let b = try start("B")
+        precondition(app.unsentChats.contains { $0.id == a } && app.chatInput.pendingTransfers == 1)
+        try await waitFor("parked image and overlapping file preparation") {
+            parked.pendingTransfers == 0 && app.chatInput.pendingTransfers == 0 && app.unsentChats.count == 1
+        }
+        precondition(app.chatID == b && app.unsentChats[0].input.attachments === parked)
+        precondition(parked.files.count == 1 && app.chatInput.files.isEmpty)
+        precondition(a != b && app.isChatPending(a) && app.isChatPending(b))
+        let request = app.homeRuns[b]
+        app.draft = "keep this draft"
+        app.send(records: [])
+        precondition(app.homeRuns[b] === request && app.activeChat?.entries.count == 1 && app.draft == "keep this draft")
+        try await waitFor("both streams") {
+            app.liveFrame(for: a)?.text == "LIVE_A" && app.liveFrame(for: b)?.text == "LIVE_B"
+                && app.homeRuns[a]?.driver?.canGuide == true && app.homeRuns[b]?.driver?.canGuide == true
+        }
+        let mobile = ChatLog()
+        let accepted = await app.sendFromMobile(mobile, message: "WORKER_CODEX", memories: [], records: [], singleAction: true)
+        precondition(accepted)
+        precondition(app.isChatPending(mobile.id) && app.chatID == b && app.chatInput.address == b)
+        try await waitFor("independent mobile reply") { !app.isChatPending(mobile.id) }
+        precondition(app.desk.chats.first { $0.id == mobile.id }?.entries.last?.text == "HOME_FIXTURE")
+        precondition(app.draft == "keep this draft" && app.liveChat?.text == "LIVE_B")
+        // A notification can park a landing draft while both chats stream.
+        // A reminder reply must start fresh even when that draft has files.
+        app.startNewChat()
+        let savedFile = root.appendingPathComponent("B/same.csv")
+        let memory = UUID()
+        app.draft = "parked"
+        app.chosen = [memory]
+        app.chatInput.attach([savedFile])
+        precondition(ReplyDestination.home(b).reveal(in: app))
+        guard let saved = app.unsentChats.first?.id else { throw WorkIssue.failed }
+        app.ask("WORKER_CODEX")
+        precondition(app.chatInput.files.isEmpty && app.chosen.isEmpty)
+        app.send(records: [])
+        guard let reminder = app.chatID else { throw WorkIssue.failed }
+        try await waitFor("independent reminder") { !app.isChatPending(reminder) }
+        precondition(app.activeChat?.entries.last?.text == "HOME_FIXTURE")
+        app.resumeUnsentChat(saved)
+        precondition(app.draft == "parked" && app.chosen == [memory] && app.chatInput.files == [savedFile])
+        app.draft = ""
+        app.chosen = []
+        app.chatInput.removeFiles()
+        try finish(a, tag: "A")
+        app.openChat(b)
+        try await waitFor("background reply") { !app.isChatPending(a) }
+        precondition(app.pending == b && app.liveChat?.text == "LIVE_B" && app.draft == "keep this draft")
+        try finish(b, tag: "B")
+        try await waitFor("second reply") { !app.hasPendingChats }
+        let reloaded = JarvisStore(dataFolder: desktop)
+        for (id, tag) in [(a, "A"), (b, "B")] {
+            reloaded.openChat(id)
+            let entries = reloaded.activeChat?.entries ?? []
+            guard entries.map(\.text) == ["MULTICHAT_" + tag, "FINISH_" + tag, "REPLY_" + tag],
+                  let file = entries[0].attachment(at: 0)?.url,
+                  try String(contentsOf: file, encoding: .utf8) == "FILE_TOKEN_" + tag else { throw WorkIssue.failed }
+        }
+
+        app.resumeUnsentChat(app.unsentChats[0].id)
+        precondition(app.chatInput.attachments === parked && app.chatInput.files.count == 1)
+        app.chatInput.removeFiles()
+        app.openChat(a)
+        app.chatInput.loadImage(png)
+        app.openChat(b)
+        try await waitFor("named draft") { app.inputDrafts[a]?.attachments.pendingTransfers == 0 }
+        precondition(app.chatInput.files.isEmpty)
+        app.openChat(a)
+        precondition(app.chatInput.files.count == 1 && app.chatInput.error == nil)
+        app.chatInput.removeFiles()
+
+        let stopped = try start("A")
+        let background = try start("B")
+        try await waitFor("restart streams") {
+            app.liveFrame(for: stopped)?.text == "LIVE_A" && app.liveFrame(for: background)?.text == "LIVE_B"
+        }
+        app.openChat(stopped)
+        app.cancel()
+        precondition(!app.isChatPending(stopped) && app.liveChat == nil && app.isChatPending(background))
+        app.draft = "WORKER_CODEX"
+        app.send(records: [])
+        try await waitFor("same-chat replacement") { !app.isChatPending(stopped) }
+        precondition(app.activeChat?.entries.map(\.text) == ["MULTICHAT_A", "WORKER_CODEX", "HOME_FIXTURE"])
+        app.startNewChat()
+        let broken = root.appendingPathComponent("invalid.csv")
+        try Data([0]).write(to: broken)
+        app.chatInput.attach([broken])
+        app.send(records: [])
+        try await waitFor("attachment failure") { app.pending == nil }
+        precondition(app.chatID == nil && app.chatInput.files == [broken] && app.chatInput.error != nil)
+        app.chatInput.removeFiles()
+        app.draft = "QA_PROVIDER_FAILURE"
+        app.send(records: [])
+        try await waitFor("provider failure") { app.pending == nil }
+        precondition(app.failed != nil && app.activeChat?.entries.last?.failure != nil)
+        app.openChat(background)
+        precondition(app.failed == nil && app.liveChat?.text == "LIVE_B")
+        let foreground = try start("A")
+        try await waitFor("foreground submitted") { app.activeChat?.id == foreground }
+        app.removeChat(background)
+        precondition(!app.isChatPending(background) && app.isChatPending(foreground) && app.activeChat?.id == foreground)
+        app.cancel()
+
+        app.homeAccess = .full
+        for _ in 0..<2 {
+            app.startNewChat()
+            app.draft = "cancel on revoke"
+            app.send(records: [])
+        }
+        precondition(app.homeRuns.count == 2)
+        app.homeAccess = .selected
+        precondition(!app.hasPendingChats)
+
+        // Cancel before the file reader gets its first turn. A replacement
+        // owns the same address and file, even if the old task resumes later.
+        let folder = app.saveChatFolder(name: "Preflight")!
+        app.startNewChat(in: folder)
+        let placeholder = app.chatInput.address
+        app.chatInput.attach([savedFile])
+        app.draft = "DO_NOT_PUBLISH"
+        app.send(records: [])
+        let preparing = app.homeRuns[placeholder]
+        precondition(preparing?.preparation != nil && app.chatInput.pendingTransfers == 1)
+        app.send(records: [])
+        precondition(app.homeRuns[placeholder] === preparing)
+        app.cancel()
+        precondition(app.pending == nil && app.chatInput.pendingTransfers == 0 && app.chatInput.files == [savedFile])
+        app.draft = "WORKER_CODEX"
+        app.send(records: [])
+        precondition(app.homeRuns[placeholder] !== preparing)
+        app.startNewChat()
+        app.draft = "keep in front"
+        try await waitFor("preparation replacement in background") { !app.isChatPending(placeholder) }
+        let committed = JarvisStore(dataFolder: desktop)
+        let sent = committed.desk.chats.first { $0.id == placeholder }
+        precondition(sent?.entries.map(\.text) == ["WORKER_CODEX", "HOME_FIXTURE"])
+        precondition(committed.desk.chatFolders?.first(where: { $0.id == folder })?.members == [.home(placeholder)])
+        precondition(app.chatID == nil && app.draft == "keep in front" && !app.unsentChats.contains { $0.id == placeholder })
+
+        // Model edits inherit materials from their originating channel, never
+        // from whichever conversation happens to be visible.
+        let library = MemoryStore(folder: root.appendingPathComponent("memory"))
+        app.homeAccess = .full
+        app.desk.chats[app.desk.chats.firstIndex { $0.id == a }!].materialRefs = ["materialA"]
+        app.desk.chats[app.desk.chats.firstIndex { $0.id == b }!].materialRefs = ["materialB"]
+        app.openChat(b)
+        let origin = app.desk.chats.first { $0.id == a }!
+        let chain = AgentChain(chat: a, question: origin.entries[0].id, app: app)
+        _ = try AssistantChannel.execute("memory_create", args: ["category": "knowledge", "title": "From A", "body": "A"],
+                                         app: app, memories: library, chain: chain)
+        _ = try AssistantChannel.execute("todo_create", args: ["text": "Follow up A"],
+                                         app: app, memories: library, chain: chain)
+        precondition(library.records.first { $0.title == "From A" }?.exposedSources == ["materialA"])
+        let proofs = app.desk.todos.first { $0.text == "Follow up A" }?.proofs ?? []
+        precondition(proofs.contains { $0.appID == "jarvis" })
+        precondition(proofs.filter { $0.appID == MaterialDream.source }.map(\.id) == ["materialA"])
+        print("PASS concurrent file prompts, live streams, steering, reload, reentry, stop/restart, failure, deletion and access revocation")
+    }
+
+    @MainActor static func homeDelivery(_ root: URL) async throws {
+        precondition(WorkBridge.resolve("codex")?.hasSuffix("mock-assistant") == true)
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
+        let library = MemoryStore(folder: root.appendingPathComponent("memory"))
+        app.assistantLibrary = library
+        app.homeAccess = .selected
+        app.chatInput.agent = .codex
+        app.chatInput.options = .standard(.codex)
+        let chat = ChatLog()
+        app.desk.chats = [chat]
+        app.openChat(chat.id)
+        let start = Date().addingTimeInterval(-1)
+        func userInputs() throws -> [String] {
+            let batch = try DreamInputs.read(root: root, sources: ["jarvis"], start: start,
+                                             end: Date().addingTimeInterval(1), project: root)
+            precondition(batch.unavailable.isEmpty)
+            return batch.rows.filter { $0.mine == true && $0.sessionRef != nil }.map(\.text)
+        }
+        func waitForDelivery() async throws {
+            for _ in 0..<400 {
+                if app.pending == nil && app.chatInput.pendingTransfers == 0 { return }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            throw WorkIssue.timeout
+        }
+
+        // The raw draft fits. Escaping the backslashes in the JSON request doubles its size.
+        let escaped = String(repeating: "\\", count: 260_000)
+        app.draft = escaped
+        app.send(records: [])
+        precondition(app.pending == nil && app.draft == escaped && app.activeChat?.entries.isEmpty == true)
+
+        // An input filter can exceed the byte budget even with a short draft.
+        let hooks = JarvisHookRegistry.shared
+        hooks.setTesting([.modelInput])
+        await hooks.register(point: .modelInput, id: "home-oversize") { payload in
+            var out = payload
+            out.body = Data(repeating: 65, count: HomeChat.requestByteLimit + 1)
+            return out
+        }
+        app.draft = "short"
+        app.send(records: [])
+        try await waitForDelivery()
+        let mobile = ChatLog()
+        let mobileAccepted = await app.sendFromMobile(mobile, message: "short", memories: [], records: [], singleAction: true)
+        precondition(!mobileAccepted && !app.isChatPending(mobile.id) && !app.desk.chats.contains { $0.id == mobile.id })
+        hooks.setTesting([])
+        await hooks.unregister(point: .modelInput, id: "home-oversize")
+        precondition(app.draft == "short" && app.activeChat?.entries.isEmpty == true && app.chatInput.error != nil)
+
+        // Only expanding the text file pushes this request over the limit.
+        let file = root.appendingPathComponent("notes.txt")
+        try Data(repeating: 65, count: 90_000).write(to: file)
+        let memory = MemoryRecord(title: "Delivery", body: "Reference", category: .knowledge)
+        precondition(library.save(memory))
+        app.chatInput.files = [file]
+        app.send(records: [])
+        app.draft = "edited during file preparation"
+        try await waitForDelivery()
+        precondition(app.draft == "edited during file preparation" && app.chatInput.files == [file])
+        app.draft = String(repeating: "a", count: 440_000)
+        app.quoteCode("let value = 1", language: "swift")
+        app.chosen = [memory.id]
+        app.chatInput.temporaryFiles.insert(file)
+        let original = app.draft
+        app.send(records: library.records)
+        precondition(app.chatInput.pendingTransfers > 0 && app.activeChat?.entries.isEmpty == true)
+        try await waitForDelivery()
+        precondition(app.draft == original && app.composer.references.count == 1 &&
+            app.chosen == [memory.id] && app.chatInput.files == [file] && app.chatInput.temporaryFiles.contains(file))
+
+        // Drain the same rejected request without overwriting a new draft in the composer.
+        app.homeRuns[chat.id] = .init()
+        precondition(app.enqueueHome())
+        app.homeRuns[chat.id] = nil
+        app.draft = "new draft"
+        app.drainHome(chat.id)
+        precondition(app.chatInput.pendingTransfers > 0)
+        try await waitForDelivery()
+        guard let card = app.upNext.first else { throw WorkIssue.failed }
+        precondition(app.upNext.count == 1 && card.text == original && card.files == [file] && card.memories == [memory.id])
+        precondition(app.draft == "new draft" && app.chatInput.files.isEmpty && app.chosen.isEmpty)
+        let rejected = try userInputs()
+        precondition(rejected.isEmpty && app.activeChat?.entries.isEmpty == true)
+
+        app.draft = ""
+        app.dequeueHome(card, edit: true)
+        precondition(app.draft == original && app.chosen == [memory.id] && app.chatInput.files == [file])
+        app.draft = "WORKER_CODEX"
+        app.send(records: library.records)
+        try await waitForDelivery()
+        let accepted = try userInputs()
+        precondition(app.activeChat?.entries.map(\.text) == ["WORKER_CODEX", "HOME_FIXTURE"])
+        precondition(accepted == ["WORKER_CODEX"] && app.upNext.isEmpty && app.draft.isEmpty)
+        print("PASS Home delivery preserves oversized drafts and queue cards, only successful retry reaches Dreaming")
+
+        // A file-capable client gets the complete code through one private file.
+        // With tools disabled the same draft must not silently lose its code.
+        app.openChat()
+        let folder = root.appendingPathComponent("HomeRunFixture")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        app.chatInput.folder = folder
+        app.draft = "QA_CODE_FILE"
+        for i in 0..<15 {
+            app.quoteCode("// FILENAME_BOUNDARY \(i)\n" + String(repeating: "let abc = 1\n", count: 2350),
+                          language: "swift")
+        }
+        let quoted = app.draft
+        precondition(quoted.utf8.count < HomeChat.requestByteLimit)
+        app.send(records: library.records)
+        try await waitForDelivery()
+        precondition(app.draft == quoted && app.pending == nil && app.chatID == nil)
+        app.homeAccess = .full
+        app.send(records: library.records)
+        try await waitForDelivery()
+        precondition(app.activeChat?.entries.map(\.text) == [quoted, "FILE_OK"])
+        let path = try String(contentsOf: folder.appendingPathComponent("observed-quote-path"), encoding: .utf8)
+        precondition(!FileManager.default.fileExists(atPath: path))
+        let inputs = try userInputs()
+        precondition(inputs.count == 2 && inputs.contains("QA_CODE_FILE"))
+        print("PASS Home long code references use a temporary file, preserve all cards and only import the user body")
     }
 
     @MainActor static func queueTest(_ home: URL) async throws {
@@ -321,7 +690,8 @@ import Foundation
             let args = try client.arguments()
             let prompt = try client.prompt(question: "hello", history: [], attachments: [], english: false)
             precondition(prompt.contains("PAGE_ONE") == (scope == .full))
-            precondition(prompt.contains("work_send") == (scope == .full))
+            precondition(!prompt.contains("work_send"))
+            precondition(prompt.contains("agent_spawn") == (scope == .full))
             precondition(args.joined().contains("--assistant-channel") == (scope == .full))
             precondition(JarvisModel.options.allSatisfy(args.contains))
         }
@@ -351,4 +721,62 @@ import Foundation
         let result = try engine.command("dream_status", args: [:], app: app, memories: library)
         precondition(result["status"] as? String == "failed" && library.records.isEmpty)
     }
+
+    #if JARVIS_ASSISTANT_FIXTURE
+    @MainActor static func agentDispatchFlow(root: URL) async throws {
+        let fm = FileManager.default
+        let area = root.appendingPathComponent("flow-e2e", isDirectory: true)
+        let desk = area.appendingPathComponent("desktop", isDirectory: true)
+        let memDir = area.appendingPathComponent("memory", isDirectory: true)
+        let workspace = area.appendingPathComponent("Workspace", isDirectory: true)
+        for dir in [desk, memDir, workspace] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        let app = JarvisStore(dataFolder: desk)
+        let memory = MemoryStore(folder: memDir)
+        app.assistantLibrary = memory
+        app.homeAccess = .full
+        app.account = WorkAccount(signedIn: true)
+        app.chatInput.folder = workspace
+        app.chatInput.agent = .codex
+
+        func waitIdle(_ label: String) async throws {
+            for _ in 0..<600 {
+                if !app.hasPendingChats && !app.agentHub.busy { return }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            preconditionFailure("timeout: \(label)")
+        }
+
+        // 1. Multi-round JarvisStore.send -> Round 1 (Codex + Claude) -> Round 2 callback (Antigravity) -> Round 3 synthesis.
+        app.draft = "FLOW_TEST"
+        app.send(records: memory.records)
+        guard let chatID = app.chatID else { preconditionFailure("missing chatID") }
+        // The failing chain and the successful chain run at the same time.
+        app.openChat()
+        app.draft = "FLOW_TEST_AUTH"
+        app.send(records: memory.records)
+        guard let authChatID = app.chatID, authChatID != chatID,
+              app.isChatPending(chatID), app.isChatPending(authChatID) else { preconditionFailure("missing concurrent chain") }
+        try await waitIdle("two Home agent chains")
+        guard let thread = app.desk.chats.first(where: { $0.id == chatID }) else { preconditionFailure("missing chat") }
+        let replies = thread.entries.filter { !$0.user }
+        precondition(replies.map(\.text) == ["FIRST_DISPATCH", "SECOND_DISPATCH", "CHAIN_DONE"], "unexpected replies: \(replies.map(\.text))")
+        let attached = replies.flatMap { $0.agentReceipts ?? [] }
+        let runs = app.agentHub.runs(for: chatID)
+        precondition(runs.count == 3 && runs.allSatisfy { $0.status == .succeeded })
+        precondition(attached.count == 3 && Set(attached) == Set(runs.map(\.id)), "each ticket ID attaches once without duplicates")
+        precondition(app.activeDisplayAgentRuns(for: chatID).isEmpty && !app.isWaitingForAgentSynthesis(chat: chatID))
+        precondition(Set((app.desk.agentRuns ?? []).filter { $0.chat == chatID }.map(\.id)) == Set(runs.map(\.id)))
+
+        // 2. Authorization failure triggers denyContinuation and still attaches the failed receipt to the refusal Entry.
+        guard let authThread = app.desk.chats.first(where: { $0.id == authChatID }) else { preconditionFailure("missing auth chat") }
+        let authRuns = app.agentHub.runs(for: authChatID)
+        precondition(authRuns.count == 1 && authRuns[0].status == .failed && authRuns[0].failure == "authorization")
+        let authReplies = authThread.entries.filter { !$0.user }
+        precondition(authReplies.count == 2 && authReplies.last?.agentReceipts == [authRuns[0].id],
+                     "denyContinuation entry attaches failed agent receipt")
+        print("PASS end-to-end concurrent JarvisStore.send multi-round AgentChain callbacks, zero duplicate receipts and denyContinuation receipts")
+    }
+    #endif
 }

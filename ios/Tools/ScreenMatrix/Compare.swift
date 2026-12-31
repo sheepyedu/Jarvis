@@ -11,7 +11,7 @@ let after = URL(fileURLWithPath:CommandLine.arguments[2])
 let rgb = CGColorSpaceCreateDeviceRGB()
 let font = CTFontCreateWithName("PingFangSC-Semibold" as CFString, 20, nil)
 let navigation = CommandLine.arguments.contains("--navigation")
-let roles = navigation ? ["Jarvis","Work","记忆","设置"] : ["Work 审批","同步冲突","延迟操作"]
+let roles = navigation ? ["MemoraX Work","Work","记忆","设置"] : ["Work 审批","同步冲突","延迟操作"]
 var metrics = ["case\tappearance\tbefore_pt\tafter_pt"]
 func blueSpan(_ image:CGImage) -> Int {
     let width=402,height=874

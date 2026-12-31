@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension View {
+    // Constrain the reading column, leaving each enclosing scroll view full width.
+    func briefingColumn() -> some View {
+        frame(maxWidth: 895).frame(maxWidth: .infinity)
+    }
+}
+
 /// Generated pages and the dashboard share a fixed action row. Keep the controls visible
 /// even if the report, task list or daily notes are longer than a window.
 struct BriefingDesk<Dashboard: View>: View {
@@ -27,11 +34,11 @@ struct BriefingDesk<Dashboard: View>: View {
     private var actionsLabel: String {
         if busy { return app.t("停止生成", "Stop generating") }
         if entry != nil { return app.t("重新生成", "Regenerate") }
-        return kind == .guide ? app.t("生成待办指南", "Plan with Jarvis") : app.t("交给 Jarvis 复盘", "Review with Jarvis")
+        return kind == .guide ? app.t("生成待办指南", "Plan with MemoraX Work") : app.t("交给 MemoraX Work 复盘", "Review with MemoraX Work")
     }
     private var enabled: Bool { ready && !facts.isEmpty && book.issues[key] != .read }
     private var description: String {
-        if busy { return app.t("Jarvis 正在整理…", "Jarvis is writing…") }
+        if busy { return app.t("MemoraX Work 正在整理…", "MemoraX Work is writing…") }
         if let issue = book.issues[key] { return issue.text(app.english) }
         if !ready {
             return kind == .guide
@@ -62,20 +69,21 @@ struct BriefingDesk<Dashboard: View>: View {
                             open
                                 ? (kind == .review ? app.t("活动与手记", "Activity & notes") : app.t("返回清单", "Task list"))
                                 : title,
-                            systemImage: open ? "chevron.left" : "text.document")
+                            deskIcon: open ? "chevron.left" : "text.document")
                     }.buttonStyle(QuietPill(compact: true)).fixedSize()
                 }
                 if kind == .review || open {
                     Button(action: save) {
                         if entry == nil {
-                            Label(app.t("保存到记忆", "Save to memory"), systemImage: "bookmark")
+                            Label(app.t("保存到记忆", "Save to memory"), deskIcon: "bookmark")
                         } else {
-                            Image(systemName: "bookmark")
+                            Image(deskIcon: "bookmark")
                         }
                     }.buttonStyle(QuietPill(compact: true))
-                        .accessibilityLabel(app.t("保存到私密生活记忆", "Save as private life memory"))
-                        .help(app.t("保存到私密生活记忆", "Save as private life memory"))
+                        .accessibilityLabel(app.t("保存为私密记忆", "Save as a private memory"))
+                        .help(app.t("保存为私密记忆", "Save as a private memory"))
                         .disabled(!open && !ready)
+                        .deskMeasure("保存到记忆", .control)
                 }
                 if open {
                     ToolGlyph("trash", app.t("删除本地生成稿", "Delete local draft")) { deleting = true }.disabled(busy)
@@ -84,9 +92,9 @@ struct BriefingDesk<Dashboard: View>: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if kind == .review {
                         Text(app.t("每天 22:00 生成日报 · 每周日 22:00 生成周报", "Daily at 22:00 · Weekly on Sundays at 22:00"))
-                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                            .deskFont(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                     }
-                    Text(description).font(.caption)
+                    Text(description).deskFont(.caption)
                         .foregroundStyle(book.issues[key] == nil ? Color.secondary : Color.orange)
                         .lineLimit(2).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 }
@@ -96,10 +104,13 @@ struct BriefingDesk<Dashboard: View>: View {
                     } else {
                         pending = BriefingRequest(key: key, prompt: kind.prompt(facts, english: app.english))
                     }
-                }.disabled(!busy && !enabled).tourTarget(.daily, when:kind == .review)
-            }
+                }.disabled(!busy && !enabled)
+                    .deskMeasure("生成简报", .control)
+            }.deskActionGroup()
             .padding(.horizontal, 5).padding(.vertical, 5)
             .overlay(alignment: .top) { Divider().opacity(0.4).offset(y: -4) }
+            .deskMeasure("复盘操作栏", .region)
+            .briefingColumn()
         }
         .animation(reduce ? nil : .smooth(duration: 0.2), value: open)
         .onChange(of: key, initial: true) { _, next in
@@ -125,12 +136,12 @@ struct BriefingDesk<Dashboard: View>: View {
         .onChange(of: facts) { _, _ in
             if kind == .review && pending != nil { pending = nil }
         }
-        .sheet(item: $pending) { request in
+        .deskSheet(item: $pending) { request in
             BriefingPreview(request: request, replacing: book.pages[request.key] != nil)
         }
-        .alert(app.t("删除这份本地生成稿？", "Delete this local copy?"), isPresented: $deleting) {
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("删除", "Delete"), role: .destructive) { book.remove(key) }
+        .deskAlert(app.t("删除这份本地生成稿？", "Delete this local copy?"), isPresented: $deleting) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("删除", "Delete"), role: .destructive) { book.remove(key) }
         } message: {
             Text(app.t("保留原始待办、手记和已保存的记忆。", "Tasks, notes and saved memories will remain."))
         }
@@ -139,23 +150,26 @@ struct BriefingDesk<Dashboard: View>: View {
     private func save() {
         let label = open ? title : app.t("复盘", "Review")
         let date = day.formatted(Date.FormatStyle().year().month().day().locale(app.locale))
-        let ok = memory.add(title: label + " · " + date, body: open ? entry?.body ?? facts : facts, category: .life)
-        app.flash(ok ? app.t("已保存为私密生活记忆", "Saved as a private life memory") : app.t("无法保存", "Could not save"))
+        let ok = memory.save(MemoryRecord(
+            title: label + " · " + date, body: open ? entry?.body ?? facts : facts,
+            category: .knowledge, source: "MemoraX Work", isPrivate: true))
+        app.flash(ok ? app.t("已保存为私密记忆", "Saved as a private memory") : app.t("无法保存", "Could not save"),
+                  kind: ok ? .success : .warning)
     }
 }
 
 private struct BriefingPreview: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     let request: BriefingRequest
     let replacing: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 BriefingGlyph(symbol: "sparkles", color: .indigo)
-                Text(request.key.kind.name(app.english)).font(.title2.weight(.semibold))
+                Text(request.key.kind.name(app.english)).deskFont(.title2.weight(.semibold))
                 Spacer()
-                Text("Codex").font(.callout).foregroundStyle(.secondary)
+                Text("Codex").deskFont(.callout).foregroundStyle(.secondary)
             }
             Text(
                 app.t(
@@ -165,10 +179,10 @@ private struct BriefingPreview: View {
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if replacing {
                 Text(app.t("生成成功后会替换这一天的旧稿。", "On success, this will replace the previous version for this date."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
-            ScrollView {
-                Text(verbatim: request.prompt).textSelection(.enabled).lineSpacing(5)
+            DeskScrollView {
+                Text(verbatim: request.prompt).deskSelectableText().lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(15)
             }.background(.primary.opacity(0.042), in: .rect(cornerRadius: 14))
             HStack {
@@ -176,16 +190,16 @@ private struct BriefingPreview: View {
                     Button(app.t("转为对话草稿", "Edit in chat")) {
                         dismiss()
                         app.ask(request.prompt)
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(app.t("确认并发送", "Confirm and send")) {
                     dismiss()
                     BriefingStore.shared.start(request)
-                }.buttonStyle(.borderedProminent)
-            }
-        }.padding(24).sheetBounds(width: 560, height: 506).sheetTint(.indigo)
+                }.buttonStyle(.deskPrimary)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 560, height: 506)
     }
 }
 
@@ -199,30 +213,32 @@ struct BriefingReader: View {
         ToolGlyph("doc.on.doc", app.t("复制全文", "Copy brief")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(page.body, forType: .string)
-            app.flash(app.t("已复制", "Copied"))
+            app.flash(app.t("已复制", "Copied"), kind: .success)
         }
     }
     private var heading: some View {
         HStack(spacing: 10) {
-            Image(systemName: kind == .review ? "book.pages.fill" : "sparkles")
+            Image(deskIcon: kind == .review ? "book.pages.fill" : "sparkles")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(
                     LinearGradient(
                         colors: [.cyan, .indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text("Jarvis · " + title).font(.system(size: 17, weight: .semibold))
+            Text("MemoraX Work · " + title).deskFont(.system(size: 17, weight: .semibold))
             Spacer()
             copy
         }.padding(.horizontal, 10)
     }
 
     var body: some View {
-        ScrollView {
+        DeskScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
                 WorkReply(source: page.body, english: app.english, numberedSections: true)
                     .equatable().padding(.horizontal, 12).padding(.vertical, 17)
-            }.padding(3)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.padding(3).briefingColumn()
+        }
+        .deskScrollGutters(kind == .weekly ? 16 : DeskInsets.side)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -259,7 +275,7 @@ struct BriefingArticle: View {
             number % 3 == 1 ? [.cyan, .blue] : number % 3 == 2 ? [.blue, .indigo] : [.indigo, .purple]
         return HStack(alignment: .top, spacing: 14) {
             Text(String(format: "%02d", number))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .deskFont(.system(size: 12, weight: .semibold, design: .rounded))
                 .monospacedDigit().foregroundStyle(.white)
                 .frame(width: 30, height: 30)
                 .background(

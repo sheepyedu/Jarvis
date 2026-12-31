@@ -8,8 +8,6 @@ enum JarvisHookPoint: String, CaseIterable, Sendable {
     case dreamBeforePass = "dream.before_pass"
     case dreamAfterCommit = "dream.after_commit"
     case chatBeforeSend = "chat.before_send"
-    case workBeforeDispatch = "work.before_dispatch"
-    case workAfterResult = "work.after_result"
     case modelInput = "model.input"
     case chatStarted = "chat.started"
     case chatFinished = "chat.finished"
@@ -24,14 +22,12 @@ enum JarvisHookPoint: String, CaseIterable, Sendable {
         case .dreamBeforePass: 4
         case .dreamAfterCommit: 8
         case .chatBeforeSend: 16
-        case .workBeforeDispatch: 32
-        case .workAfterResult: 64
-        case .modelInput: 128
-        case .chatStarted: 256
-        case .chatFinished: 512
-        case .memoryChanged: 1024
-        case .homeToolStarted: 2048
-        case .homeToolFinished: 4096
+        case .modelInput: 32
+        case .chatStarted: 64
+        case .chatFinished: 128
+        case .memoryChanged: 256
+        case .homeToolStarted: 512
+        case .homeToolFinished: 1024
         }
     }
 
@@ -198,7 +194,7 @@ actor JarvisHookRegistry {
         return result
     }
 
-    /// Existing post-sync and post-Work hooks retain their completion semantics.
+    /// Existing post-sync hooks retain their completion semantics.
     nonisolated func emit(point: JarvisHookPoint, payload: JarvisHookPayload) async {
         if point.queued { notify(point: point, payload: payload); return }
         for handler in snapshot(for: point) { _ = try? await handler(payload) }

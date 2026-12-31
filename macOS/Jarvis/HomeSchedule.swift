@@ -9,7 +9,7 @@ enum HomeSchedule {
             "frequency":["type":"string","enum":TodoSchedule.Repeat.allCases.map(\.rawValue)] as WorkBridge.Dict
         ]
         return ["type":"function","name":"jarvis_schedule",
-                "description":"Offer a local Jarvis scheduled prompt for confirmation. Supply either minutes from now or at, never both. Runs without chat history or tools. Returns the actual saved ID only after the user confirms.",
+                "description":"Offer a local MemoraX Work scheduled prompt for confirmation. Supply either minutes from now or at, never both. Runs without chat history or tools. Returns the actual saved ID only after the user confirms.",
                 "inputSchema":["type":"object","properties":properties,"required":["prompt","frequency"],"additionalProperties":false] as WorkBridge.Dict]
     }
     static func decode(_ args:WorkBridge.Dict,now:Date=Date())->TodoSchedule? {
@@ -29,9 +29,9 @@ enum HomeSchedule {
     }
     static func confirmation(_ job:TodoSchedule,en:Bool)->AgentQuestion {
         let when=job.date.formatted(date:.abbreviated,time:.standard)+" · "+job.frequency.title(en)
-        let title=(en ? "Save this task in Jarvis?" : "将定时任务保存到 Jarvis？")+"\n"+when+"\n"+job.prompt
+        let title=(en ? "Save this task in MemoraX Work?" : "将定时任务保存到 MemoraX Work？")+"\n"+when+"\n"+job.prompt
         return AgentQuestion(id:"save",title:title,choices:[
-            .init(label:en ? "Save":"保存",detail:en ? "Runs on this Mac while Jarvis is open. May use quota." : "由本机 Jarvis 运行，可能消耗额度。"),
+            .init(label:en ? "Save":"保存",detail:en ? "Runs on this Mac while MemoraX Work is open. May use quota." : "由本机 MemoraX Work 运行，可能消耗额度。"),
             .init(label:en ? "Cancel":"取消",detail:en ? "Do not schedule":"不创建任务")
         ],allowsText:false)
     }
@@ -54,11 +54,11 @@ struct HomeRunBar:View {
         let running=app.pending==chat && app.liveGoal != nil
         if let goal,goal.status != "cleared" {
             HStack(spacing:9) {
-                Image(systemName:"target").foregroundStyle(.tint)
+                Image(deskIcon:"target").foregroundStyle(.tint)
                 VStack(alignment:.leading,spacing:2) {
                     Text(verbatim:goal.objective).lineLimit(2).help(goal.objective)
                     Text("Goal · "+(goal.status=="active" && !running ? app.t("已中断","Interrupted") : goal.label(app.english))+" · \(goal.tokensUsed) tokens")
-                        .foregroundStyle(.secondary).font(.caption)
+                        .foregroundStyle(.secondary).deskFont(.caption)
                 }
                 Spacer()
                 if goal.status != "complete" {
@@ -66,19 +66,19 @@ struct HomeRunBar:View {
                 }
                 Button(app.t("移除","Clear")) {control("clear")}
             }.disabled(app.pending != nil && !running)
-                .font(.callout).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
+                .deskFont(.callout).padding(10).background(.indigo.opacity(0.08),in:.rect(cornerRadius:12))
         }
         let related=planner.jobs.filter{$0.homeChat==chat}
         if let first=related.first(where:{$0.enabled || $0.running}) ?? related.max(by:{ $0.date<$1.date }) {
             HStack {
                 Button {edit(first)} label:{
-                    Label(first.prompt,systemImage:"clock").lineLimit(1)
+                    Label(first.prompt,deskIcon:"clock").lineLimit(1)
                 }.disabled(first.running)
                 Spacer()
                 Text(first.running ? app.t("执行中","Running") : first.enabled ? first.date.formatted() :
                      first.failed ? app.t("执行失败","Failed") : first.lastRun==nil ? app.t("已停用","Disabled") : app.t("已执行","Ran"))
                 Button(app.t("查看定时任务","Schedules")) {planner.showScheduled=true;app.mode = .tasks}
-            }.font(.callout).buttonStyle(.borderless).padding(.horizontal,5)
+            }.deskFont(.callout).buttonStyle(.borderless).padding(.horizontal,5)
         }
     }
 }

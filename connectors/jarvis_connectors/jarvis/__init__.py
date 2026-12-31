@@ -8,14 +8,14 @@ from .. import accounts
 SOURCES = ("messages", "whatsapp", "browser", "usage", "calendar")
 LOCAL_PROVIDERS = ("orca", "claude", "antigravity")
 JOBS = (*SOURCES, "github", "codex", "codex-remote", "local_agents", "feishu", *LOCAL_PROVIDERS)
-NAME = "Jarvis 连接器"
+NAME = "MemoraX Work 连接器"
 APP = next(
     (
         p
         for p in Path(__file__).resolve().parents
-        if p.suffix == ".app" and (p / "Contents/MacOS/Jarvis").is_file()
+        if p.suffix == ".app" and (p / "Contents/MacOS/MemoraX Work").is_file()
     ),
-    Path.home() / "Applications/Jarvis.app",
+    Path.home() / "Applications/MemoraX Work.app",
 )
 BUNDLE = "local.jarvis.desktop"
 LABEL = "local.jarvis.connector.sync"

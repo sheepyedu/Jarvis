@@ -30,7 +30,7 @@ def bound(base, name):
     if not (local / "settings.json").is_file() or (local / "paused").exists():
         return False
     if not (local / "use-token").exists():
-        return True
+        return kind != "feishu" or not (local / "cli-disconnected").exists()
     ref = folder / "connectors/connections" / (kind + ":default.ref")
     if any(p.is_symlink() for p in (ref, ref.parent, ref.parent.parent)):
         return False

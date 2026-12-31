@@ -41,7 +41,14 @@ def route(path):
 
 class OfficialCLI:
     def __init__(self, home=DEFAULT_HOME):
+        from .global_cli import binding, resolve
+
         self.home = Path(home)
+        self.bound = None if (self.home / "use-token").exists() else binding(self.home)
+        if self.bound:
+            binary, _ = resolve()
+            self.cli = [binary, "--profile", self.bound["profile"]]
+            return
         binary = self.home / "lark-cli"
         profile = "jarvis"
         if accounts.provider == "feishu":
@@ -51,12 +58,16 @@ class OfficialCLI:
         self.cli = [str(binary), "--profile", profile]
 
     def call(self, *args):
+        from .global_cli import environment
+
         for attempt in range(3):
             try:
                 p = subprocess.run(
                     [*self.cli, *args],
                     check=False,
                     capture_output=True,
+                    stdin=subprocess.DEVNULL,
+                    env=environment(),
                     timeout=65,
                     cwd=self.home,
                 )
@@ -69,7 +80,9 @@ class OfficialCLI:
                 if not re.fullmatch(r"[a-z_0-9]+", kind + code):
                     kind, code = "error", ""
                 reason = kind + " " + code
-                if kind in ("missing_scope", "not_configured") or code in (
+                if kind == "invalid_argument" and self.bound:
+                    raise Problem("login_required")
+                if kind in ("missing_scope", "not_configured", "user_unauthorized") or code in (
                     "99991679",
                     "99991403",
                 ):
@@ -82,7 +95,7 @@ class OfficialCLI:
         raise Problem(reason.strip())
 
     def identity(self):
-        data = self.call("whoami")
+        data = self.call("whoami", "--as", "user")
         user = data.get("onBehalfOf") or {}
         if (
             data.get("brand") != "feishu"
@@ -91,6 +104,8 @@ class OfficialCLI:
             or not data.get("appId")
         ):
             raise Problem("login_required")
+        if self.bound and (data["appId"], user["openId"]) != (self.bound["app"], self.bound["user"]):
+            raise Problem("account_changed")
         return data["appId"], user["openId"], user.get("userName") or "我"
 
     def get(self, path, **params):
@@ -99,6 +114,8 @@ class OfficialCLI:
         )
         if resp.get("identity") != "user":
             raise Problem("invalid_identity")
+        if self.bound:
+            self.identity()  # Discard chat pages if another client changed the profile.
         return resp["data"]
 
 

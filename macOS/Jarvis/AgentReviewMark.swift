@@ -15,8 +15,7 @@ struct ArchiveSuggestion: Identifiable, Equatable {
     var includesReminder: Bool { !todos.isEmpty || records.contains { $0.privateReminder != nil } }
 
     static func pending(_ records: [MemoryRecord], _ desk: PersonalDesk) -> [Self] {
-        let live = records.filter { !$0.isFrozen }
-        let tasks = live.filter { $0.category == .tasks && $0.state < 4 }
+        let tasks = records.filter(\.isOpenTask)
         let open = desk.todos.filter { $0.finished == nil && $0.privateTaskID == nil }
         let todoKeys = Dictionary(open.map { ($0.id, $0.actionGroup.map(Key.group) ?? .todo($0.id)) },
                                   uniquingKeysWith: { a,_ in a })
@@ -28,9 +27,10 @@ struct ArchiveSuggestion: Identifiable, Equatable {
         var keyedRows = Dictionary(grouping: tasks) { row in
             row.isPrivate ? Key.task(row.id) : paired[row.id] ?? .task(row.id)
         }
-        for row in live where row.category == .projects && row.state < 3 && row.finishProposal != nil {
+        lazy var links = TaskSync.OpenTaskLinks(openTasks: tasks)
+        for row in records where row.category == .projects && !row.isFrozen && row.state < 3 && row.finishProposal != nil {
             // A new action linked after the suggestion makes the project ineligible.
-            guard !tasks.contains(where: { row.links.contains($0.id) || $0.links.contains(row.id) }) else { continue }
+            guard !links.blocksCompletion(of: row) else { continue }
             keyedRows[.project(row.id)] = [row]
         }
         var result: [Self] = []
@@ -96,22 +96,22 @@ struct AutoArchiveButton: View {
         let count = ArchiveSuggestion.pending(memory.records, app.desk).count
         Button { presented = true } label: {
             HStack(spacing: 6) {
-                Image(systemName: "checkmark.seal")
+                Image(deskIcon: "checkmark.seal")
                 Text(app.t("自动归档", "Auto-archive"))
                 Text(String(count)).monospacedDigit().contentTransition(.numericText())
                     .foregroundStyle(count > 0 ? app.accent : Color.secondary)
             }
         }.buttonStyle(QuietPill(compact: true)).fixedSize()
-            .help(app.t("核对 Jarvis 发现的已完成工作", "Review work Jarvis thinks is complete"))
+            .help(app.t("核对 MemoraX Work 发现的已完成工作", "Review work MemoraX Work thinks is complete"))
             .accessibilityIdentifier("archive.open")
-            .sheet(isPresented: $presented) { AutoArchiveSheet() }
+            .deskSheet(isPresented: $presented) { AutoArchiveSheet() }
     }
 }
 
 struct AutoArchiveSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var issue: String?
     private func resolve(_ selection: [ArchiveSuggestion], completed: Bool) {
         do {
@@ -129,32 +129,32 @@ struct AutoArchiveSheet: View {
             HStack {
                 SheetHeading(app.t("自动归档", "Auto-archive") + "  \(rows.count)", "checkmark.seal", tone: .indigo)
                 Spacer()
-                Button(app.t("关闭", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
-            Text(app.t("Jarvis 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
-                       "Review work Jarvis thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(app.t("MemoraX Work 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
+                       "Review work MemoraX Work thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
+                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
-                ContentUnavailableView(app.t("暂无待确认的工作", "Nothing to review"), systemImage: "checkmark.seal",
+                ContentUnavailableView(app.t("暂无待确认的工作", "Nothing to review"), deskIcon: "checkmark.seal",
                     description: Text(app.t("下次整理发现完成线索时，你可以在这里核对。", "Suggestions from future reviews will appear here.")))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .multilineTextAlignment(.center)
             } else {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(spacing: 10) {
                         ForEach(rows) { entry in suggestion(entry) }
                     }.padding(.trailing, 3)
-                }
+                }.deskSheetScroll()
             }
-            if let issue { Text(issue).font(.callout).foregroundStyle(.orange) }
+            if let issue { Text(issue).deskFont(.callout).foregroundStyle(.orange) }
             HStack {
-                Text(app.t("同一件事只计一次", "Linked items count once")).font(.caption).foregroundStyle(.secondary)
+                Text(app.t("同一件事只计一次", "Linked items count once")).deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(app.t("全部确认完成", "Confirm all") + "  \(rows.count)") { resolve(rows, completed: true) }
-                    .buttonStyle(.borderedProminent).disabled(rows.isEmpty)
+                    .buttonStyle(.deskPrimary).disabled(rows.isEmpty)
                     .accessibilityIdentifier("archive.acceptAll")
-            }
-        }.padding(24).sheetBounds(width: 590, height: 520).sheetTint(.indigo)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 520)
     }
     private func suggestion(_ entry: ArchiveSuggestion) -> some View {
         let candidate = entry.proposal
@@ -162,25 +162,27 @@ struct AutoArchiveSheet: View {
             entry.includesReminder ? app.t("任务与待办", "Task & to-do") : app.t("任务", "Task")
         return VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label(label, systemImage: entry.isProject ? "folder" : "checklist").foregroundStyle(app.accent)
-                if entry.isPrivate { Image(systemName: "lock.fill") }
+                let category: MemoryCategory = entry.isProject ? .projects : .tasks
+                category.artworkLabel(label).foregroundStyle(app.accent)
+                if entry.isPrivate { Image(deskIcon: "lock.fill") }
                 Spacer()
                 Text(candidate.at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale)))
-            }.font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: entry.title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            }.deskFont(.caption).foregroundStyle(.secondary)
+            Text(verbatim: entry.title).deskFont(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if !candidate.reason.isEmpty {
-                Text(verbatim: candidate.reason).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: candidate.reason).deskFont(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             HStack {
                 Text(candidate.sources.map { id in
                     id == "wechat" ? app.t("微信", "WeChat") : TrackingPolicy.name(id, app.english)
-                }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }.joined(separator: " · ")).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Button(app.t("仍需跟进", "Keep open")) { resolve([entry], completed: false) }
                 Button(app.t("确认完成", "Confirm")) { resolve([entry], completed: true) }
                     .accessibilityIdentifier("archive.confirm")
-            }.controlSize(.small)
-        }.padding(15).background(.primary.opacity(0.043), in: .rect(cornerRadius: 14))
+            }.deskActionGroup()
+        }.padding(15)
+        .deskCard(14, lightFill: Color.primary.opacity(0.043), lightBorder: Color.clear)
     }
 }

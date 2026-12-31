@@ -37,111 +37,22 @@ enum BriefingWave {
     }
 }
 
-/// A few tapered, crossing strands. Unlike the full window light ring, these are
-/// designed for the narrow strips above a chart or behind a button title.
-struct BriefingThreads: View {
-    var compact = false
-    var active = false
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.controlActiveState) private var window
-    @Environment(\.colorScheme) private var scheme
-    private let colors = [
-        Color(red: 0.20, green: 0.92, blue: 1),
-        Color(red: 0.26, green: 0.48, blue: 1),
-        Color(red: 0.63, green: 0.4, blue: 1),
-        Color(red: 0.94, green: 0.52, blue: 1),
-    ]
-
-    var body: some View {
-        TimelineView(
-            .animation(
-                minimumInterval: active ? 1.0 / 60 : 1.0 / 30,
-                paused: reduce || window == .inactive || !compact)
-        ) { frame in
-            let seconds = frame.date.timeIntervalSinceReferenceDate
-            let t = reduce || !compact ? 1.65 : seconds * 1.63
-            Canvas { ctx, size in
-                let w = size.width
-                let h = size.height
-                let shades = Gradient(colors: colors)
-                let gradient = GraphicsContext.Shading.linearGradient(
-                    shades, startPoint: .zero, endPoint: .init(x: w, y: h * 0.4))
-                let luminous = compact || scheme == .dark
-                let n = compact ? 10 : 21
-                var points = [CGPoint](repeating: .zero, count: BriefingWave.count)
-                for i in 0...n {
-                    let v = Double(i) / Double(n)
-                    let phase = v * .pi
-                    var line = Path()
-                    BriefingWave.fill(&points, at: t, strand: v, compact: compact, size: size)
-                    line.addLines(points)
-                    let shine = 0.5 + 0.5 * sin(phase * 3.8 + t)
-                    if i % 3 == 0 {
-                        ctx.opacity = luminous ? 0.11 : 0.075
-                        ctx.stroke(line, with: gradient, lineWidth: 5.6)
-                    }
-                    ctx.opacity = luminous ? 0.4 + 0.48 * shine : 0.22 + 0.43 * shine
-                    ctx.stroke(line, with: gradient, lineWidth: i % 3 == 0 ? 1.17 : 0.65)
-                    if luminous && (i == 2 || i == n - 1) {
-                        ctx.opacity = 0.36 + 0.40 * shine
-                        ctx.stroke(line, with: .color(.white), lineWidth: 0.58)
-                    }
-                }
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-
 struct BriefingAction: View {
     var label: String
     var running: Bool
     var action: () -> Void
-    @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var hovered = false
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: running ? "stop.fill" : "sparkles")
+                Image(deskIcon: running ? "stop.fill" : "sparkles")
                     .font(.system(size: 15, weight: .medium))
                     .symbolEffect(.pulse, options: .repeating, isActive: running && !reduce)
-                Text(label).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-            }.foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
-                .padding(.horizontal, 36)
-                .frame(minWidth: 218, minHeight: 46)
-                .background {
-                    ZStack {
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.1, green: 0.30, blue: 0.58),
-                                Color(red: 0.13, green: 0.12, blue: 0.27),
-                                Color(red: 0.24, green: 0.13, blue: 0.45),
-                            ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        BriefingThreads(compact: true, active: hovered || running)
-                            .mask(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: .white, location: 0),
-                                        .init(color: .white.opacity(0.16), location: 0.31),
-                                        .init(color: .white.opacity(0.12), location: 0.6),
-                                        .init(color: .white, location: 1),
-                                    ], startPoint: .leading, endPoint: .trailing))
-                    }.clipShape(Capsule())
-                        .overlay(
-                            Capsule().strokeBorder(
-                                LinearGradient(
-                                    colors: [.cyan, .white.opacity(0.38), .indigo, .purple, .pink.opacity(0.7)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
-                }
-                .contentShape(Capsule())
-                .shadow(color: .indigo.opacity(hovered ? 0.32 : 0.2), radius: hovered ? 13 : 8, y: 3)
-                .shadow(color: .cyan.opacity(hovered ? 0.16 : 0.08), radius: 9, x: -4, y: 0)
-                .scaleEffect(hovered && !reduce ? 1.024 : 1)
-                .opacity(enabled ? 1 : 0.66)
+                Text(label).deskFont(.system(size: 14, weight: .semibold)).lineLimit(1)
+            }
+            .frame(minWidth: 196)
         }
-        .buttonStyle(.plain).onHover { hovered = $0 && enabled }
-        .animation(reduce ? nil : .smooth(duration: 0.21), value: hovered)
+        .buttonStyle(DeskMonochromeStyle())
     }
 }
 
@@ -153,19 +64,16 @@ struct BriefingSurface: ViewModifier {
         let border = RoundedRectangle(cornerRadius: 22, style: .continuous)
         content
             .background {
-                border.fill(dark ? Color(white: 0.187) : Color.white)
-                    .overlay {
-                        if accent {
-                            LinearGradient(
-                                colors: [
-                                    .cyan.opacity(dark ? 0.07 : 0.035), .indigo.opacity(dark ? 0.06 : 0.038),
-                                    .purple.opacity(dark ? 0.13 : 0.055),
-                                ], startPoint: .leading, endPoint: .trailing
-                            ).clipShape(border)
-                        }
-                    }
+                if accent {
+                    LinearGradient(
+                        colors: [
+                            .cyan.opacity(dark ? 0.07 : 0.035), .indigo.opacity(dark ? 0.06 : 0.038),
+                            .purple.opacity(dark ? 0.13 : 0.055),
+                        ], startPoint: .leading, endPoint: .trailing
+                    ).clipShape(border)
+                }
             }
-            .overlay(border.strokeBorder(.primary.opacity(dark ? 0.064 : 0.084)).allowsHitTesting(false))
+            .deskCard(22, lightFill: Color.white, lightBorder: Color.primary.opacity(0.084))
             .shadow(color: .black.opacity(dark ? 0.06 : 0.025), radius: 8, y: 3)
     }
 }
@@ -174,7 +82,7 @@ struct BriefingGlyph: View {
     let symbol: String
     let color: Color
     var body: some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+        Image(deskIcon: symbol).font(.system(size: 14, weight: .medium))
             .foregroundStyle(color).frame(width: 30, height: 30)
             .background(color.opacity(0.115), in: .rect(cornerRadius: 10))
             .accessibilityHidden(true)
@@ -196,7 +104,7 @@ struct BriefingListArt: View {
             VStack(spacing: 7) {
                 ForEach(0..<3, id: \.self) { i in
                     HStack(spacing: 6) {
-                        Image(systemName: i == 0 ? "checkmark.circle.fill" : "circle")
+                        Image(deskIcon: i == 0 ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(i == 0 ? .indigo : Color.secondary.opacity(0.7))
                         Capsule().fill(.secondary.opacity(0.28)).frame(width: i == 1 ? 30 : 24, height: 3)
@@ -213,7 +121,7 @@ struct BriefingListArt: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.45)))
                 .rotationEffect(.degrees(6)).shadow(color: .indigo.opacity(0.14), radius: 9, y: 4)
                 .offset(x: 6, y: 3)
-            Image(systemName: "sparkles").foregroundStyle(.white)
+            Image(deskIcon: "sparkles").foregroundStyle(.white)
                 .frame(width: 29, height: 29)
                 .background(
                     LinearGradient(
@@ -435,7 +343,7 @@ struct BriefingInboxArt: View {
             RoundedRectangle(cornerRadius: 15).fill(.regularMaterial)
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.53)))
                 .overlay(
-                    Image(systemName: "sparkles").font(.system(size: 21, weight: .medium)).foregroundStyle(
+                    Image(deskIcon: "sparkles").font(.system(size: 21, weight: .medium)).foregroundStyle(
                         scheme == .dark ? .white : .indigo)
                 )
                 .frame(width: 83, height: 46).offset(y: 11)

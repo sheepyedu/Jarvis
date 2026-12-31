@@ -38,21 +38,21 @@ extension ChatLog {
 }
 
 struct ConversationSettingsDetail: View {
-    @ObservedObject var work: WorkSession
+    @ObservedObject var work: HomeComposer
     let en: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(en ? "Conversation settings" : "本次对话配置", systemImage: "lock.fill").font(.headline)
+                Label(en ? "Conversation settings" : "本次对话配置", deskIcon: "lock.fill").deskFont(.headline)
                 Spacer()
-                Button(en ? "Done" : "完成") { work.panel = nil }.keyboardShortcut(.cancelAction)
+                DeskPanelClose(en ? "Close" : "关闭") { work.panel = nil }
             }
             Divider()
             HStack(spacing: 8) {
                 WorkBadge(agent: work.agent, size: 20)
                 Text(work.agent.title).fontWeight(.medium)
             }
-            Text(verbatim: work.modelName).font(.title3.weight(.semibold)).fixedSize(
+            Text(verbatim: work.modelName).deskFont(.title3.weight(.semibold)).fixedSize(
                 horizontal: false, vertical: true
             ).textSelection(.enabled)
             if !work.options.model.isEmpty && work.modelName != work.options.model {
@@ -72,7 +72,7 @@ struct ConversationSettingsDetail: View {
                     ? "These settings are fixed after the first message. Start a new chat to choose another configuration."
                     : "首条消息发出后，此对话的客户端、模型、思考强度和速度已锁定。新建对话可以重新选择。"
             )
-            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(20).frame(width: 390)
+            .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(DeskSurfaceStyle.titledInsets()).frame(width: 390)
     }
 }

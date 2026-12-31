@@ -32,8 +32,6 @@ struct RootTabView: View {
                 switch item {
                 case .history: ChatHistory()
                 case .voice: MobileVoiceSheet()
-                case .work: WorkDetail()
-                case .launch: WorkLaunchSheet()
                 case .guides: MobileGuidesView()
                 case .lessons: TourLibrary()
                 case .conflict: SyncConflictSheet()
@@ -53,7 +51,7 @@ struct RootTabView: View {
             .jarvisSheet()
         }
         .alert(
-            app.pushPreview?.title ?? "Jarvis",
+            app.pushPreview?.title ?? "MemoraX Work",
             isPresented: Binding(
                 get: { app.pushPreview != nil && scene == .active }, set: { if !$0 { app.pushPreview = nil } })
         ) {
@@ -104,7 +102,6 @@ struct RootTabView: View {
             Group {
                 switch tab {
                 case .jarvis: HomeDeskView()
-                case .work: MobileWorkView()
                 case .memory: MobileMemoryView().id(memoryRoot)
                 case .settings: MobileSettingsView()
                 }

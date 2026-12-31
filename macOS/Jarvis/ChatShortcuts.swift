@@ -54,23 +54,19 @@ private struct ChatReturnModifier:ViewModifier {
     }
 }
 
-/// A single click and a double click are mutually exclusive, including on dispatch
-/// rows where immediately opening a sheet would swallow the second click.
-struct RecentChatStyle:PrimitiveButtonStyle {
-    let rename:()->Void
-    let renameLabel:String
-    func makeBody(configuration:Configuration)->some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .gesture(TapGesture(count:2).exclusively(before:TapGesture(count:1)).onEnded { result in
-                switch result {
-                case .first: rename()
-                case .second: configuration.trigger()
-                }
-            })
-            .accessibilityElement(children:.combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction {configuration.trigger()}
-            .accessibilityAction(named:Text(renameLabel)){rename()}
+/// Repeated clicks on the same selection must not reload its draft.
+struct RecentChatButton<Label: View>: View {
+    let selected: Bool
+    let open: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button {
+            if !selected { open() }
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .deskButtonCursors(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

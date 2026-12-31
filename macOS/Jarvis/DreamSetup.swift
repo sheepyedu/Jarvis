@@ -109,7 +109,7 @@ struct DreamSetup: Codable, Equatable {
         firstPanel = .sources
     }
     func confirmFirstScope(_ ids:Set<String>,engine:DreamingEngine?=nil) -> Bool {
-        guard needsFirstDream, pending == nil, homeAccess == .full, !ids.isEmpty else {return false}
+        guard needsFirstDream, !hasPendingChats, homeAccess == .full, !ids.isEmpty else {return false}
         let current = (engine ?? .shared).loadSources()
         guard current == ids else {return false}
         firstSelection=ids
@@ -136,7 +136,7 @@ struct DreamSetup: Codable, Equatable {
             }
             if days != nil {
                 guard firstPanel == .confirm, !firstSelection.isEmpty, engine.loadSources() == firstSelection,
-                      firstAccount == dreamAccountStamp, homeAccess == .full, pending == nil,
+                      firstAccount == dreamAccountStamp, homeAccess == .full, !hasPendingChats,
                       firstSignature == DreamSetup.fingerprint(firstSelection,root:home.deletingLastPathComponent())
                 else {firstPanel = .sources;return false}
             }

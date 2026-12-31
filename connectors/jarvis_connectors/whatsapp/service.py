@@ -49,7 +49,7 @@ def build():
         info = {
             "CFBundleExecutable": "JarvisWhatsApp",
             "CFBundleIdentifier": BUNDLE,
-            "CFBundleName": "Jarvis WhatsApp",
+            "CFBundleName": "MemoraX Work WhatsApp",
             "CFBundleVersion": "1",
             "CFBundlePackageType": "APPL",
             "LSUIElement": True,

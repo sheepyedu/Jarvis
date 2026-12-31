@@ -84,14 +84,11 @@ import SwiftUI
         for topic in MemoryCategory.allCases where topic != .people {
             state.navigate(.topic(topic))
             precondition(state.focusedTopic == topic)
-            let dark = topic == .tasks || topic == .life
+            let dark = topic == .tasks || topic == .knowledge
             try await render(topic.rawValue + (dark ? "-pinned-dark" : "-pinned"), 1020, 670)
         }
         state.sidebar = SidebarLayout()
         state.section = .jarvis
-        state.mode = .review
-        try await render("review")
-        try await render("review-dark")
         state.mode = .tasks
         try await render("tasks-empty-dark")
         let prior = state.desk.todos
@@ -135,7 +132,7 @@ import SwiftUI
             TodoOrigins(title: first.text, reason: first.insight?.reason, proofs: first.proofs!, english: false))
         var edited = SidebarLayout()
         edited.toggle(.topic(.people))
-        edited.toggle(.topic(.life))
+        edited.toggle(.topic(.knowledge))
         try await sheet("sidebar-editor", SidebarEditor(layout: edited))
         try checkPortraits(at: test)
         state.memoryCategory = nil
@@ -155,8 +152,8 @@ import SwiftUI
         try await sheet("todo-results", AutoArchiveSheet())
         try await sheet("todo-schedule", ScheduleEditor(planner:state.planner,job:TodoSchedule(prompt:"今日工作清单")))
         try await render("tasks-list-dark")
-        for page in [BriefingKind.guide, .review] {
-            let key = BriefingKey(page, day: Date(), home: test)
+        for page in [BriefingKind.guide, .weekly] {
+            let key = BriefingKey(page, day: page == .guide ? Date() : ReportWeek.lastDue(at: Date()).sunday, home: test)
             let text =
                 page == .guide
                 ? """
@@ -180,8 +177,12 @@ import SwiftUI
             try fm.createDirectory(at: key.url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(BriefingPage(body: text)).write(to: key.url)
             BriefingStore.shared.load(key)
-            state.mode = page == .guide ? .tasks : .review
-            try await render(page == .guide ? "guide-sample-dark" : "report-sample-dark")
+            if page == .guide {
+                state.mode = .tasks
+                try await render("guide-sample-dark")
+            } else {
+                try await sheet("report-sample-dark", WeeklyHistory())
+            }
         }
         state.desk.todos = prior
         state.english = true
@@ -203,9 +204,6 @@ import SwiftUI
         state.mode = .tasks
         state.persist(JournalTodo(text: "Check visual layouts", due: Date(), priority: true))
         try await render("tasks", 1020, 670)
-        state.handoff("Review this plan")
-        precondition(state.workDraft == "Review this plan" && state.section == .work)
-        try await render("work-small", 1020, 670)
         state.section = .connectors
         try await render("connections-small", 1020, 670)
         precondition(JarvisStore(dataFolder: test).desk.todos.count == 1)
@@ -213,6 +211,6 @@ import SwiftUI
         try checkDesk(state, catalog)
         try checkSignalInputs(at: test)
         try checkAurora(out)
-        print("Preview, data, scope and handoff checks passed")
+        print("Preview, data, scope checks passed")
     }
 }

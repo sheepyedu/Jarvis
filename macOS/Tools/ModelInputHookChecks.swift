@@ -48,12 +48,11 @@ import Foundation
         await registry.unregister(point: .modelInput, id: "second")
         precondition(registry.counts[.modelInput]?.failures == 1)
 
-        for source in ["memory", "workFeedback"] {
+        do {
             var turn = client
-            turn.memoryOnly = source == "memory"
-            turn.workFeedback = source == "workFeedback" ? "synthetic receipt" : nil
+            turn.memoryOnly = true
             await install { payload in
-                precondition(payload.source == source)
+                precondition(payload.source == "memory")
                 throw WorkIssue.launch
             }
             do {

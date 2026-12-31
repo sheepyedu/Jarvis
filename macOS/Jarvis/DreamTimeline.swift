@@ -54,8 +54,9 @@ struct TimelineEvent: Identifiable {
         case "wechat": return english ? "WeChat" : "微信"
         case "audio": return english ? "Audio" : "录音"
         case "notes": return english ? "Journal" : "日记"
+        case MaterialDream.source: return english ? "Materials" : "资料"
         case "todos": return english ? "To-dos" : "待办"
-        case "jarvis": return "Jarvis"
+        case "jarvis": return "MemoraX Work"
         default:
             if let extra=ExtraSource.info(id) { return english ? extra.en:extra.zh }
             return (ConnectorAccount(id)?.info ?? ConnectorInfo.catalog.first { $0.id == id })?.title(english) ?? id
@@ -65,6 +66,17 @@ struct TimelineEvent: Identifiable {
     @MainActor static func evidence(
         _ ref: String, history: DreamHistory, app: JarvisStore, selection: Set<String>? = nil
     ) async throws -> DreamEvidence {
+        if let stamp = history.seen[ref], stamp.source == MaterialDream.source {
+            guard app.homeAccess == .full,
+                  let file = try await app.materials.store.dreamFiles().first(where: { MaterialDream.reference($0) == ref }),
+                  MaterialDream.approved(file, history: history),
+                  let row = await MaterialDream.evidence(file, store: app.materials.store),
+                  DreamStamp.signature(row) == stamp.signature, app.homeAccess == .full,
+                  app.materials.store.current([file.record]),
+                  MaterialDream.approved(file, history: try DreamHistory.read(app.home))
+            else { throw MemoryTools.Issue.unavailable }
+            return row
+        }
         var args: [String: Any] = ["ref": ref]
         if let date = history.seen[ref]?.at { args["day"] = DreamHistory.stamp(date) }
         let result = try await DreamingEngine.evidence(args, app: app, selection: selection, localDisplay: true)
@@ -134,9 +146,9 @@ struct DreamTimeline: View {
                 let missing = unavailable.map { TimelineEvent.source($0, app.english) }.joined(separator: " · ")
                 Label(
                     app.t("以下来源暂不可用  \(missing)", "Unavailable sources  \(missing)"),
-                    systemImage: "exclamationmark.circle"
+                    deskIcon: "exclamationmark.circle"
                 )
-                .lineLimit(1).help(missing).font(.callout).foregroundStyle(.secondary)
+                .lineLimit(1).help(missing).deskFont(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if raw && app.homeAccess != .full {
@@ -173,7 +185,7 @@ struct DreamTimeline: View {
         .onChange(of: scope) { _, _ in reset() }
         .onChange(of: source) { _, _ in limit = 30 }
         .onChange(of: query) { _, _ in limit = 30 }
-        .sheet(item: $selected) { event in
+        .deskSheet(item: $selected) { event in
             TimelineEvidence(event: event, history: history)
         }
     }
@@ -186,50 +198,44 @@ struct DreamTimeline: View {
     }
 
     private func controls(_ sources: [String], count: Int) -> some View {
-        HStack(spacing: 11) {
-            Picker(app.t("时间线", "Timeline"), selection: $raw) {
-                Text(app.t("整理事件", "Highlights")).tag(false)
-                Text(app.t("原始记录", "Source records")).tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: app.english ? 216 : 166)
+        let selected = source.flatMap { sources.contains($0) ? $0 : nil }
+        let all = app.t("全部来源", "All sources")
+        let title = selected.map { TimelineEvent.source($0, app.english) } ?? all
+        return HStack(spacing: 11) {
+            DeskPageTabs(app.t("时间线", "Timeline"), selection: $raw, [
+                .init(false, app.t("整理事件", "Highlights")),
+                .init(true, app.t("原始记录", "Source records"))
+            ]).layoutPriority(1)
             Text(String(count)).monospacedDigit().foregroundStyle(.secondary)
             Spacer(minLength: 0)
             MemorySearch(text: $query, hint: app.t("搜索当天内容", "Search this day"))
                 .frame(minWidth: 125, idealWidth: 190, maxWidth: 230)
-            Menu {
-                Picker(app.t("来源", "Source"), selection: $source) {
-                    Text(app.t("全部来源", "All sources")).tag(String?.none)
-                    ForEach(sources, id: \.self) { id in
-                        Text(TimelineEvent.source(id, app.english)).tag(Optional(id))
-                    }
+            DeskMenu(indicator: true) {
+                DeskMenuChoice(all, selected: selected == nil) { source = nil }
+                ForEach(sources, id: \.self) { id in
+                    DeskMenuChoice(TimelineEvent.source(id, app.english), selected: selected == id) { source = id }
                 }
             } label: {
-                Text(
-                    source.flatMap { sources.contains($0) ? TimelineEvent.source($0, app.english) : nil }
-                        ?? app.t("全部来源", "All sources")
-                ).lineLimit(1)
-            }.menuStyle(.borderlessButton).frame(maxWidth: 132).disabled(sources.isEmpty)
+                Text(title).lineLimit(1)
+            }.frame(maxWidth: 132).disabled(sources.isEmpty)
+                .accessibilityLabel(app.t("来源", "Source")).accessibilityValue(title)
             if raw {
-                Button {
-                    reload += 1
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.plain).help(app.t("重新读取当天记录", "Reload this day"))
-                .disabled(app.homeAccess != .full)
+                ToolGlyph("arrow.clockwise", app.t("重新读取当天记录", "Reload this day")) { reload += 1 }
+                    .disabled(app.homeAccess != .full)
             }
         }
     }
 
     private func notice(_ icon: String, _ text: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 30, weight: .light))
-            Text(text).font(.headline)
+            Image(deskIcon: icon).font(.system(size: 30, weight: .light))
+            Text(text).deskFont(.headline)
         }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func stream(_ events: [TimelineEvent]) -> some View {
         ScrollViewReader { reader in
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 2).id("first")
                     ForEach(events.prefix(limit)) { event in
@@ -242,17 +248,18 @@ struct DreamTimeline: View {
                     }
                 }.padding(.trailing, 8)
             }
+            .deskPageScrollGutters()
             .onChange(of: events.first?.id) { _, _ in reader.scrollTo("first", anchor: .top) }
             .scrollBounceBehavior(.basedOnSize)
         }
     }
 
     private func timelineRow(_ event: TimelineEvent) -> some View {
-        let tint = event.raw == nil ? app.accent : MemoryCategory.life.illustrationTint
+        let tint = event.raw == nil ? app.accent : MemoryPalette.knowledge
         let names = event.sources.map { TimelineEvent.source($0, app.english) }.joined(separator: " · ")
         return HStack(alignment: .top, spacing: 11) {
             Text(event.date, format: .dateTime.hour().minute())
-                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                .deskFont(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
                 .frame(width: app.english ? 76 : 54, alignment: .trailing)
                 .padding(.top, 15)
             VStack(spacing: 4) {
@@ -266,13 +273,13 @@ struct DreamTimeline: View {
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 10) {
-                        Text(event.title.isEmpty ? names : (event.raw?.displayTitle(app.english) ?? event.title)).font(.headline).lineLimit(2)
+                        Text(event.title.isEmpty ? names : (event.raw?.displayTitle(app.english) ?? event.title)).deskFont(.headline).lineLimit(2)
                         Spacer(minLength: 4)
                         if event.replay { MemoryChip(title: app.t("回放", "Replay"), color: .orange) }
                         if let stage = event.stage, stage == .late {
                             MemoryChip(title: stage.label(app.english), color: .teal)
                         }
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        Image(deskIcon: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
                     if !event.detail.isEmpty {
                         Text(event.raw?.displayDetail(app.english) ?? event.detail).lineSpacing(3).lineLimit(3)
@@ -284,14 +291,14 @@ struct DreamTimeline: View {
                         if !event.refs.isEmpty {
                             Label(
                                 app.t("核对来源 \(event.refs.count)", "View sources (\(event.refs.count))"),
-                                systemImage: "doc.text.magnifyingglass"
+                                deskIcon: "doc.text.magnifyingglass"
                             ).fixedSize()
                         }
-                    }.font(.callout).foregroundStyle(.secondary)
+                    }.deskFont(.callout).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
                 .padding(15).modifier(MemoryPanel(radius: 15)).contentShape(Rectangle())
-            }.buttonStyle(.plain).padding(.bottom, 12)
+            }.deskButtonCursors(.plain).padding(.bottom, 12)
         }.fixedSize(horizontal: false, vertical: true)
     }
 
@@ -324,7 +331,7 @@ struct DreamTimeline: View {
 
 struct TimelineEvidence: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     let event: TimelineEvent
     let history: DreamHistory
     @State private var page = 0
@@ -336,19 +343,14 @@ struct TimelineEvidence: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(app.t("事件与来源", "Event and sources")).font(.title3.weight(.semibold))
+                Text(app.t("事件与来源", "Event and sources")).deskFont(.title3.weight(.semibold))
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(.glass).keyboardShortcut(.cancelAction).accessibilityLabel(app.t("关闭", "Close"))
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if event.raw == nil {
-                        Text(event.raw?.displayTitle(app.english) ?? event.title).font(.headline)
+                        Text(event.raw?.displayTitle(app.english) ?? event.title).deskFont(.headline)
                         Text(event.date, format: .dateTime.year().month().day().hour().minute()).foregroundStyle(
                             .secondary)
                         if !event.detail.isEmpty { Text(event.raw?.displayDetail(app.english) ?? event.detail).lineSpacing(4) }
@@ -356,23 +358,15 @@ struct TimelineEvidence: View {
                     }
                     if let ref {
                         HStack {
-                            Label(app.t("原始记录", "Source record"), systemImage: "doc.text.magnifyingglass")
-                                .font(.headline)
+                            Label(app.t("原始记录", "Source record"), deskIcon: "doc.text.magnifyingglass")
+                                .deskFont(.headline)
                             Spacer()
                             if event.refs.count > 1 {
-                                Button {
-                                    page -= 1
-                                } label: {
-                                    Image(systemName: "chevron.left")
-                                }
-                                .disabled(page == 0).accessibilityLabel(app.t("上一条", "Previous"))
+                                ToolGlyph("chevron.left", app.t("上一条", "Previous")) { page -= 1 }
+                                    .disabled(page == 0)
                                 Text("\(page + 1) / \(event.refs.count)").monospacedDigit()
-                                Button {
-                                    page += 1
-                                } label: {
-                                    Image(systemName: "chevron.right")
-                                }
-                                .disabled(page + 1 == event.refs.count).accessibilityLabel(app.t("下一条", "Next"))
+                                ToolGlyph("chevron.right", app.t("下一条", "Next")) { page += 1 }
+                                    .disabled(page + 1 == event.refs.count)
                             }
                         }
                         if app.homeAccess != .full {
@@ -384,7 +378,9 @@ struct TimelineEvidence: View {
                                 if item.mine == true { Text(app.t("· 我", "· Me")) }
                             }.foregroundStyle(.secondary)
                             if !item.title.isEmpty { Text(item.displayTitle(app.english)).fontWeight(.medium) }
-                            if !item.text.isEmpty { Text(item.displayDetail(app.english)).lineSpacing(4) }
+                            if item.source == MaterialDream.source {
+                                MaterialPages(row: item).id(item.ref)
+                            } else if !item.text.isEmpty { Text(item.displayDetail(app.english)).lineSpacing(4) }
                         } else if failed == ref {
                             Text(app.t("未找到原始记录，请检查来源是否仍已连接。", "Record unavailable. Check the source connection."))
                                 .foregroundStyle(.secondary)
@@ -394,9 +390,9 @@ struct TimelineEvidence: View {
                         Text(ref).font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
-            }
+            }.deskSheetScroll(.top)
         }
-        .padding(22).sheetBounds(width: 540, height: 430).sheetTint(.indigo)
+        .padding(DeskSurfaceStyle.titledInsets()).sheetBounds(width: 540, height: 430)
         .task(id: ref) {
             guard let ref, app.homeAccess == .full, event.raw == nil, cached[ref] == nil else { return }
             failed = nil
@@ -428,7 +424,7 @@ extension MemoryRecord {
     }
     func readingSource(_ english: Bool) -> String {
         let n = evidenceIDs.count
-        if n == 0 { return source }
+        if n == 0 { return Self.sourceLabel(source) }
         return english ? "Dreaming · \(n) source records" : "Dreaming · \(n) 条依据"
     }
 }

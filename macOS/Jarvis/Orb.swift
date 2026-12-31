@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Mirrors the installed bundle's icon in every place that identifies the app.
+struct WorkAppIcon: View {
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable().interpolation(.high).scaledToFit()
+            .accessibilityHidden(true)
+    }
+}
+
 /// A closed ribbon built from parallel, gently twisted contours.
 struct Prism: View {
     private static func points(_ numbers:[CGFloat]) -> [CGPoint] {

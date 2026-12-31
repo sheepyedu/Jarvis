@@ -13,8 +13,6 @@ struct MobileSyncDelta {
 @MainActor final class MobileTestBackend {
     var desk = PersonalDesk()
     var memories: [MemoryRecord] = []
-    var work: [String: MobileJSON] = [:]
-    var lines: [String: [MobileJSON]] = [:]
     var dream = DreamHistory()
     var triggers = [String]()
 }
@@ -44,7 +42,6 @@ struct MobileSyncDelta {
     private let test: MobileTestBackend?
     private weak var app: JarvisStore?
     private weak var memory: MemoryStore?
-    private weak var work: WorkSession?
     private var subscriptions = Set<AnyCancellable>()
     private var dirty = true
     private var peopleRequests = [String: PeopleView.ActivityRequest]()
@@ -71,25 +68,13 @@ struct MobileSyncDelta {
         let tools: [String]?
     }
     private var previousChats = [UUID: ChatRevision]()
-    private var previousWork = [String: String]()
     private var sequenceBase = [UUID: (UUID, Int)]()
-    private struct Gate {
-        let node: JarvisNode
-        let run, id, question: String
-        let worker: WorkerQuestion?
-        var packet: MobileJSON {
-            var row: MobileJSON = ["id": id, "question": question, "run": run, "owner": node.actorID,
-                                   "choices": ["approved", "denied"]]
-            row["dispatch"] = worker?.dispatch
-            row["sender"] = worker?.sender
-            return row
-        }
+    private struct LiveReply {
+        let request: UUID
+        var text = ""
+        var tools = [String]()
     }
-    private var gates = [UUID: [Gate]]()
-    private var gateRefresh = Date.distantPast
-    private var lastLive = ""
-    private var lastLiveTools = [String]()
-    private var pending: UUID?
+    private var liveReplies = [UUID: LiveReply]()
     private var started = false
     private var stateDirty = false
     var syncCursor: Int64 { checkpoint.cursor }
@@ -115,11 +100,10 @@ struct MobileSyncDelta {
         } catch { storageError = true }
     }
 
-    func bind(app: JarvisStore, memories: MemoryStore, work: WorkSession) {
+    func bind(app: JarvisStore, memories: MemoryStore) {
         guard test == nil else { return }
         self.app = app
         self.memory = memories
-        self.work = work
         subscriptions.removeAll()
         BriefingStore.shared.$pages.dropFirst().sink { [weak self] _ in self?.reviewDirty = true }
             .store(in: &subscriptions)
@@ -163,18 +147,12 @@ struct MobileSyncDelta {
         previousReview = nil
         reviewNextCheck = .distantPast
         previousChats.removeAll()
-        previousWork.removeAll()
         sequenceBase.removeAll()
-        gates.removeAll()
-        gateRefresh = .distantPast
-        lastLive = ""
-        lastLiveTools.removeAll()
-        pending = nil
+        liveReplies.removeAll()
         if started { checkpoint.cursor += 1; stateDirty = true; try? flush() }
         started = false
         app = nil
         memory = nil
-        work = nil
     }
 
     func lock(deviceID: String) {
@@ -410,36 +388,27 @@ struct MobileSyncDelta {
             previousChats = current
             dirty = false
         }
-        let active = app?.pending
-        if pending != active {
-            if let previous = pending {
-                var done: MobileJSON = ["chat_id": previous.uuidString, "failed": app?.failed == previous]
-                done["tools"] = desk.chats.first { $0.id == previous }?.entries.last?.tools
-                emit("chat.done", done)
-            }
-            pending = active
-            lastLive = ""
-            lastLiveTools.removeAll()
+        var active = app?.homeRuns.compactMapValues { $0.preparation == nil ? $0.request : nil } ?? [:]
+        if let voice = app?.voice, let chat = voice.turnChatID { active[chat] = voice.turn }
+        for (id, reply) in liveReplies where active[id] == nil {
+            var done: MobileJSON = ["chat_id": id.uuidString, "failed": app?.failedRequests[id] == reply.request]
+            done["tools"] = desk.chats.first { $0.id == id }?.entries.last?.tools
+            liveReplies[id] = nil
+            emit("chat.done", done)
         }
-        if let active, let frame = app?.liveChat {
-            let text = frame.text, tools = frame.activity.completedTools
-            if text != lastLive || tools != lastLiveTools {
-                let append = text.hasPrefix(lastLive)
-                let fragment = append ? String(text.dropFirst(lastLive.count)) : text
-                emit("chat.delta", ["chat_id": active.uuidString, "text": fragment, "reset": !append, "tools": tools])
-                lastLive = text
-                lastLiveTools = tools
-            }
+        for (id, request) in active {
+            let previous = liveReplies[id]
+            let sameRequest = previous?.request == request
+            let last = sameRequest ? previous?.text ?? "" : ""
+            let frame = app?.liveFrame(for: id)
+            let text = frame?.text ?? "", tools = frame?.activity.completedTools ?? []
+            guard !sameRequest || text != last || tools != previous?.tools else { continue }
+            liveReplies[id] = LiveReply(request: request, text: text, tools: tools)
+            guard frame != nil || previous != nil else { continue }
+            let append = sameRequest && text.hasPrefix(last)
+            let fragment = append ? String(text.dropFirst(last.count)) : text
+            emit("chat.delta", ["chat_id": id.uuidString, "text": fragment, "reset": !append, "tools": tools])
         }
-        let sessions = workList()
-        var hashes = [String: String]()
-        for row in sessions {
-            guard let id = row.mobileString("session_id") else { continue }
-            hashes[id] = MobileCrypto.digest(try row.mobileData())
-            if started && hashes[id] != previousWork[id] { emit("work.update", row) }
-        }
-        for id in previousWork.keys where hashes[id] == nil { emit("work.delete", ["session_id": id]) }
-        previousWork = hashes
         if reviewDirty {
             let current = try review([:], cached: true)
             let hash = MobileCrypto.digest(try current.mobileData())
@@ -453,7 +422,7 @@ struct MobileSyncDelta {
 
     private static let mutations: Set<String> = [
         "todo.create", "todo.update", "todo.delete", "todo.resolve_proposal", "memory.create", "memory.update",
-        "memory.organize", "chat.send", "chat.steer", "work.launch", "work.steer", "work.answer_gate",
+        "memory.organize", "chat.send", "chat.steer",
         "dream.action", "dream.trigger", "push.test", "voice.start"
     ]
 
@@ -462,11 +431,11 @@ struct MobileSyncDelta {
     func handle(_ request: MobileJSON, device: MobilePairedDevice, sid: String, now: Date = Date()) async throws -> MobileJSON {
         guard !device.revoked else { throw MobileError.revoked }
         guard let op = request.mobileString("op"), let body = request["body"] as? MobileJSON else { throw MobileError.malformed }
-        if op == "work.list" || op == "sync.snapshot" || op == "sync.delta" { await refreshGates() }
+        guard op == "work.list" || !op.hasPrefix("work.") else { throw MobileError.unsupported }
         try refresh()
         let session = device.id + "/" + sid
         let opID = request.mobileString("op_id") ?? body.mobileString("op_id")
-        let mutation = Self.mutations.contains(op) || (["work.stop", "chat.stop"].contains(op) && opID != nil)
+        let mutation = Self.mutations.contains(op) || (op == "chat.stop" && opID != nil)
         let base = request.mobileInt("base_rev") ?? body.mobileInt("base_rev")
         var receiptKey: String?
         if mutation {
@@ -483,7 +452,7 @@ struct MobileSyncDelta {
                 result["deduped"] = true
                 return result
             }
-            if op == "work.launch" || op == "chat.send" {
+            if op == "chat.send" {
                 let ts = request.mobileInt("ts") ?? body.mobileInt("queued_at_ms")
                 if let ts, now.timeIntervalSince1970 - Double(ts) / 1000 > 300, body.mobileBool("confirmed") != true {
                     return ["needs_confirm": true, "status": "needs_confirm"]
@@ -525,13 +494,13 @@ struct MobileSyncDelta {
             case "todo.create", "todo.update", "todo.delete", "todo.resolve_proposal":
                 result = try editTodo(op, body, base: base)
             case "chat.list", "chat.get", "chat.send", "chat.stop", "chat.steer":
-                result = try chat(op, body, device: device, unlocked: unlocked)
-            case "work.list", "work.stream", "work.launch", "work.stop", "work.steer", "work.answer_gate":
-                result = try await workRPC(op, body, device: device)
+                result = try await chat(op, body, device: device, unlocked: unlocked)
             case "dream.status", "dream.action", "dream.trigger":
                 result = try dream(op, body, now: now)
             case "review.get":
                 result = try review(body)
+            case "work.list":
+                result = ["work_sessions": [MobileJSON]()]
             case "push.test":
                 guard let sendPush else { throw MobileError.unavailable }
                 result = try await sendPush(device.id)
@@ -567,12 +536,12 @@ struct MobileSyncDelta {
     private func snapshot(_ device: MobilePairedDevice, body: MobileJSON) throws -> MobileJSON {
         var state = try paged(["chats": desk.chats.map(chatRow), "todos": safeTodos.map(todoRow),
             "memories": records.filter { !$0.isPrivate && !$0.isFrozen }.map(memoryRow),
-            "work_sessions": workList()], body: body, budget: 260_000)
+            "work_sessions": [MobileJSON]()], body: body, budget: 260_000)
         state["preferences"] = preferences
         state["dream_digest"] = dreamStatus()
         state["daily_review"] = try review([:], cached: true)
         state["sync_cursor"] = syncCursor
-        let capabilities = ["chat", "todo", "memory", "work", "dream", "review", "voice"] +
+        let capabilities = ["chat", "todo", "memory", "dream", "review", "voice"] +
             (device.allowPrivateMemory ? ["private_memory"] : [])
         state["capabilities"] = capabilities
         state["max_mobile_access"] = device.maxAccess.wire
@@ -753,7 +722,7 @@ struct MobileSyncDelta {
 
         let creating = op == "memory.create"
         let id = try creating ? UUID() : uuid(body, "memory_id")
-        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "Jarvis")
+        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "MemoraX Work")
         if !creating {
             guard let record = records.first(where: { $0.id == id && !$0.isFrozen }) else { throw MobileError.not_found }
             row = record
@@ -821,7 +790,7 @@ struct MobileSyncDelta {
         return row
     }
 
-    private func chat(_ op: String, _ body: MobileJSON, device: MobilePairedDevice, unlocked: Bool) throws -> MobileJSON {
+    private func chat(_ op: String, _ body: MobileJSON, device: MobilePairedDevice, unlocked: Bool) async throws -> MobileJSON {
         if op == "chat.list" { return try paged(["chats": desk.chats.map(chatRow)], body: body) }
         let newChat = op == "chat.send" && body.mobileBool("new_chat") == true
         let id = try newChat ? UUID() : uuid(body, "chat_id")
@@ -857,14 +826,15 @@ struct MobileSyncDelta {
             return row
         case "chat.stop":
             if let app {
-                guard app.pending == id else { throw MobileError.not_found }
-                app.cancel()
+                guard app.isChatPending(id) else { throw MobileError.not_found }
+                app.cancel(chat: id)
+                liveReplies[id] = nil
             }
             emit("chat.done", ["chat_id": id.uuidString, "stopped": true])
         case "chat.steer":
             let message = try text(body, "text")
             if let app {
-                guard app.pending == id, let driver = app.guideDriver, driver.canGuide,
+                guard let driver = app.homeRuns[id]?.driver, driver.canGuide,
                       log.entries.last(where: \.user)?.scope != "full" || (device.maxAccess == .full && unlocked),
                       driver.guide(message, receipt: { _ in }) else { throw MobileError.busy }
             } else if let i = test?.desk.chats.firstIndex(where: { $0.id == id }) {
@@ -882,21 +852,11 @@ struct MobileSyncDelta {
                   ids.allSatisfy({ id in records.contains { $0.id == id && !$0.isFrozen && !$0.isPrivate } })
             else { throw MobileError.unauthorized }
             if let app {
-                guard app.pending == nil, !app.voice.active, !app.firstRunning, !app.storageProblem,
-                      app.chatInput.pendingTransfers == 0, selected || app.effectiveHomeAccess.rawValue == scope
-                else { throw MobileError.busy }
-                // Do not discard local files, memories, draft text or sidebar selection.
-                let old = (app.chatID, app.chatInput.address, app.draft, app.chosen, app.chatInput.files, app.chatInput.error)
-                defer {
-                    app.chatID = old.0
-                    app.chatInput.address = old.1
-                    (app.draft, app.chosen, app.chatInput.files, app.chatInput.error) = (old.2, old.3, old.4, old.5)
-                }
-                app.chatID = original?.id
-                app.chatInput.address = id
-                (app.draft, app.chosen, app.chatInput.files) = (message, ids, [])
-                app.send(records: records.filter { !$0.isPrivate }, singleAction: selected)
-                guard app.pending == id else { throw MobileError.unavailable }
+                guard !app.isChatPending(id), app.voice.activeChatID != id, !app.firstRunning, !app.storageProblem,
+                      selected || app.effectiveHomeAccess.rawValue == scope else { throw MobileError.busy }
+                guard await app.sendFromMobile(log, message: message, memories: ids,
+                                               records: records.filter { !$0.isPrivate }, singleAction: selected)
+                else { throw MobileError.unavailable }
             } else if let test {
                 log.entries.append(Entry(user: true, text: message, scope: scope))
                 test.desk.chats.removeAll { $0.id == id }
@@ -907,266 +867,6 @@ struct MobileSyncDelta {
         }
         dirty = true
         return ["chat_id": id.uuidString]
-    }
-
-    private var sessions: [WorkSession] {
-        guard let work else { return [] }
-        var seen = Set<UUID>()
-        return ([work] + WorkTabs.shared.all + Array(work.workers.values)).filter {
-            ($0 === work || $0.memoryApp === app) && seen.insert($0.address).inserted
-        }
-    }
-    /// Resolve runtime decisions exclusively against runs owned by the live
-    /// Mac session. A phone never gets to supply a node, run or dispatch target.
-    private func refreshGates() async {
-        guard app != nil, Date().timeIntervalSince(gateRefresh) >= 5 else { return }
-        gateRefresh = Date()
-        let timestamp = gateRefresh
-        var current = [UUID: [Gate]]()
-        for session in sessions where session.sharing {
-            let node = session.node
-            guard let runs = try? await node.call("run.list")["items"] as? [MobileJSON] else { continue }
-            for row in runs where row.mobileString("owner") == node.actorID {
-                guard let run = row.mobileString("id"), !Task.isCancelled else { continue }
-                if let questions = try? await WorkerQuestion.pending(node, run: run) {
-                    for q in questions {
-                        current[node.id, default: []].append(Gate(node: node, run: run, id: q.id, question: q.question, worker: q))
-                    }
-                }
-                if let items = try? await node.call("gate.list", ["run": run])["items"] as? [MobileJSON] {
-                    for item in items where item.mobileString("state") == "pending" {
-                        guard let id = item.mobileString("id"), let question = item.mobileString("question") else { continue }
-                        current[node.id, default: []].append(Gate(node: node, run: run, id: id, question: question, worker: nil))
-                    }
-                }
-            }
-        }
-        if timestamp == gateRefresh && app != nil { gates = current }
-    }
-
-    // Acknowledged steering appears as another user line in the same turn.
-    // Use the initial request in that run, never the latest activity or the sync clock.
-    private func workStarted(_ session: WorkSession) -> Date? {
-        if let launch = session.job { return launch.started }
-        if var index = session.lines.lastIndex(where: { $0.mine }) {
-            while index > 0 && session.lines[index - 1].mine { index -= 1 }
-            let request = session.lines[index]
-            let journal = session.journals[request.id]
-            return request.sentAt ?? journal?.activity?.started ?? journal?.primary?.started
-        }
-        return session.latest?.primary?.started
-    }
-
-    private func workList() -> [MobileJSON] {
-        if let test { return test.work.keys.sorted().compactMap { test.work[$0] } }
-        let active = sessions
-        let ids = Set(active.map(\.address))
-        var result = active.map { item -> MobileJSON in
-            var gates = AgentQuestions.shared.queue.filter {
-                $0.destination.id == item.address && [.work, .cli].contains($0.destination.kind)
-            }.flatMap { request in
-                request.questions.filter { !$0.secret && !$0.externalOnly }.map { question -> MobileJSON in
-                    ["id": request.id.uuidString + "/" + question.id, "question": question.title,
-                     "choices": question.choices.map(\.label), "allows_text": question.allowsText]
-                }
-            }
-            gates += (self.gates[item.address] ?? []).map(\.packet)
-            var row: MobileJSON = ["id": item.address.uuidString, "session_id": item.address.uuidString,
-                "agent": item.agent.rawValue, "title": String(item.tabTitle.prefix(128)), "model": item.options.model,
-                "cwd": item.remoteDirectory ?? item.folder?.path ?? "", "is_remote": item.remoteServerID != nil,
-                "access": MobileAccess(rawValue: item.access.rawValue)?.wire ?? "readOnly", "live": item.active,
-                "status": gates.isEmpty ? (item.active ? "running" : item.error == nil ? "idle" : "failed") : "waiting",
-                "gates": gates, "last_seq": item.lines.count, "host_name": item.hostLabel]
-            row["host_id"] = item.remoteServerID
-            row["started_at"] = workStarted(item)?.formatted(.iso8601)
-            row["updated"] = item.lines.last?.sentAt?.formatted(.iso8601)
-            return row
-        }
-        for row in WorkHistory.shared.rows.filter({ !ids.contains($0.id) && $0.desktop == nil }).prefix(200) {
-            var summary: MobileJSON = ["id": row.id.uuidString, "session_id": row.id.uuidString, "agent": row.agent.rawValue,
-                "title": row.displayTitle, "cwd": row.folder?.path ?? "", "status": "idle", "live": false,
-                "updated": row.time.formatted(.iso8601), "archived": row.archived == true]
-            summary["started_at"] = desk.dispatchReceipts?.first(where: { $0.id == row.id })?.started.formatted(.iso8601)
-            result.append(summary)
-        }
-        return result
-    }
-
-    private func stream(_ id: UUID, body: MobileJSON) async throws -> MobileJSON {
-        let direction = body.mobileString("direction") ?? "hydrate"
-        let seq = max(0, Int(body.mobileInt("seq") ?? 0)), limit = max(1, min(200, Int(body.mobileInt("limit") ?? 60)))
-        let lines: [MobileJSON]
-        var live = ""
-        var floor = 0, remoteOlder = false
-        if let test, let found = test.lines[id.uuidString] { lines = found }
-        else if let session = sessions.first(where: { $0.address == id }) {
-            // Give remote transcripts a stable sequence origin, leaving room for
-            // previously evicted rows that the native pager prepends on demand.
-            if session.remoteServerID != nil, let first = session.lines.first {
-                if let (anchor, position) = sequenceBase[id], let index = session.lines.firstIndex(where: { $0.id == anchor }) {
-                    floor = max(0, position - index - 1)
-                } else if session.remoteHasOlder { floor = max(0, session.remoteOldestSeq - 1) }
-                if direction == "older", seq <= floor + limit + 1, session.remoteHasOlder {
-                    await session.loadOlderRemoteHistory()
-                    guard session.address == id, let offset = session.lines.firstIndex(where: { $0.id == first.id }) else {
-                        throw MobileError.unavailable
-                    }
-                    floor = max(0, floor - offset)
-                }
-                if let anchor = session.lines.first { sequenceBase[id] = (anchor.id, floor + 1) }
-                remoteOlder = session.remoteHasOlder
-            }
-            live = String(session.liveText.suffix(12000))
-            lines = session.lines.enumerated().map { index, row -> MobileJSON in
-                var item: MobileJSON = ["id": row.id.uuidString, "seq": floor + index + 1, "text": row.text, "mine": row.mine]
-                item["sent_at"] = row.sentAt?.formatted(.iso8601)
-                return item
-            }
-        } else if let app, WorkHistory.shared.rows.contains(where: { $0.id == id && $0.desktop == nil }) {
-            let file = app.home.appendingPathComponent("work-history-v1/" + id.uuidString + ".json")
-            let saved = try JSONDecoder().decode(WorkSession.UpdateSnapshot.self, from: Data(contentsOf: file))
-            guard saved.current.address == id else { throw MobileError.not_found }
-            lines = saved.current.lines.enumerated().map { index, row -> MobileJSON in
-                var packet: MobileJSON = ["id": row.id?.uuidString ?? String(index), "seq": index + 1,
-                                          "mine": row.mine, "text": row.text]
-                packet["sent_at"] = row.sentAt?.formatted(.iso8601)
-                return packet
-            }
-        } else { throw MobileError.not_found }
-        let start: Int, end: Int
-        switch direction {
-        case "hydrate": end = lines.count; start = max(0, end - limit)
-        case "older": end = min(lines.count, max(0, seq - floor - 1)); start = max(0, end - limit)
-        case "after": start = min(lines.count, max(0, seq - floor)); end = min(lines.count, start + limit)
-        default: throw MobileError.malformed
-        }
-        var bytes = 0, page = [MobileJSON]()
-        for i in 0..<(end - start) {
-            let index = direction == "after" ? start + i : end - i - 1
-            var row = lines[index]
-            if let text = row.mobileString("text"), text.utf8.count > 180000 {
-                row["text"] = String(decoding: text.utf8.prefix(180000), as: UTF8.self)
-                row["truncated"] = true
-            }
-            let size = try row.mobileData().count
-            if bytes + size > 290000 { break }
-            page.append(row)
-            bytes += size
-        }
-        if direction != "after" { page.reverse() }
-        let oldest = page.first?.mobileInt("seq") ?? 0, latest = page.last?.mobileInt("seq") ?? 0
-        return ["lines": page, "session_id": id.uuidString, "oldest_seq": oldest, "latest_seq": latest,
-                "last_seq": floor + lines.count, "has_older": remoteOlder || oldest > floor + 1, "live_text": live,
-                "has_more": direction == "after" ? start + page.count < lines.count : remoteOlder || oldest > floor + 1]
-    }
-
-    private func workRPC(_ op: String, _ body: MobileJSON, device: MobilePairedDevice) async throws -> MobileJSON {
-        if op == "work.list" { return try paged(["work_sessions": workList()], body: body) }
-        if op == "work.launch" {
-            guard let agent = body.mobileString("agent").flatMap(WorkAgent.init(rawValue:)),
-                  let access = MobileAccess(wire: body.mobileString("access") ?? "readOnly"), access.rank <= device.maxAccess.rank,
-                  let level = WorkAccess(rawValue: access.rawValue), WorkAccess.options(for: agent).contains(level)
-            else { throw MobileError.invalid_access }
-            let prompt = try text(body, "prompt", 128000)
-            let cwd = body.mobileString("cwd") ?? app?.projectRoot.path ?? "/"
-            guard RemoteServerProfile.validPath(cwd), body["model"] == nil || WorkOptions.valid(body.mobileString("model") ?? "")
-            else { throw MobileError.malformed }
-            let enabled = test != nil ? Set<String>() : Set(ConnectorHub.shared.items.filter { $0.dreamEnabled && !$0.issue }.map(\.id))
-            guard let scope = WorkMemoryScope(arguments: body, enabled: enabled) else { throw MobileError.invalid_access }
-            if let test {
-                let id = UUID().uuidString, started = Date().formatted(.iso8601)
-                test.work[id] = ["id": id, "session_id": id, "agent": agent.rawValue, "cwd": cwd, "access": access.wire,
-                                 "title": String(prompt.prefix(64)), "live": true, "status": "running",
-                                 "started_at": started, "updated": started]
-                test.lines[id] = [["id": UUID().uuidString, "seq": 1, "text": prompt, "mine": true, "sent_at": started]]
-                return ["session_id": id, "started_at": started]
-            }
-            guard let app, let work, !app.storageProblem, !app.firstRunning, WorkTabs.shared.other.count < 24,
-                  let defaults = UserDefaults(suiteName: "local.jarvis.mobile.work." + device.id)
-            else { throw MobileError.busy }
-            // WorkSession.access writes its own defaults. Isolate these choices
-            // from the local user's permission and model preferences.
-            let session = WorkSession(defaults: defaults, execute: work.execute)
-            session.memoryApp = app
-            session.agent = agent
-            if let host = body.mobileString("host_id") {
-                guard let profile = RemoteHostStore.shared.profile(host), profile.allowWorkChat, profile.sshEnabled,
-                      scope.mode == .off, session.selectHost(profile, directory: cwd) === session else { throw MobileError.invalid_access }
-            } else {
-                let path = (cwd as NSString).expandingTildeInPath
-                var directory: ObjCBool = false
-                guard FileManager.default.fileExists(atPath: path, isDirectory: &directory), directory.boolValue else {
-                    throw MobileError.not_found
-                }
-                session.folder = URL(fileURLWithPath: path, isDirectory: true)
-                session.changeMemory(scope)
-            }
-            session.access = level
-            guard session.access == level else { throw MobileError.invalid_access }
-            var options = session.remoteServerID == nil ? WorkOptions.load(agent, work.defaults) : session.options
-            if let model = body.mobileString("model") { options.model = model }
-            session.options = options
-            guard session.submit(prompt, english: app.english) else { throw MobileError.unavailable }
-            WorkTabs.shared.other.append(session)
-            var receipt: MobileJSON = ["session_id": session.address.uuidString]
-            receipt["started_at"] = workStarted(session)?.formatted(.iso8601)
-            return receipt
-        }
-        let id = try uuid(body, "session_id")
-        if op == "work.stream" { return try await stream(id, body: body) }
-        if let test {
-            guard let row = test.work[id.uuidString], let access = MobileAccess(wire: row.mobileString("access") ?? ""),
-                  access.rank <= device.maxAccess.rank else { throw MobileError.invalid_access }
-            if op == "work.stop" { test.work[id.uuidString]?["live"] = false; test.work[id.uuidString]?["status"] = "stopped" }
-            else if op == "work.steer" {
-                let seq = (test.lines[id.uuidString]?.count ?? 0) + 1
-                test.lines[id.uuidString]?.append(["seq": seq, "mine": true, "text": try text(body, "text")])
-            } else {
-                guard let gate = body.mobileString("gate_id"), let gates = row["gates"] as? [MobileJSON],
-                      gates.contains(where: { $0.mobileString("id") == gate }), body.mobileString("choice") != nil
-                else { throw MobileError.not_found }
-                test.work[id.uuidString]?["gates"] = gates.filter { $0.mobileString("id") != gate }
-            }
-        } else {
-            guard let session = sessions.first(where: { $0.address == id }),
-                  let access = MobileAccess(rawValue: session.access.rawValue), access.rank <= device.maxAccess.rank
-            else { throw MobileError.invalid_access }
-            switch op {
-            case "work.stop": session.cancel()
-            case "work.steer":
-                guard session.steer(try text(body, "text")) else { throw MobileError.busy }
-            default:
-                let gate = try text(body, "gate_id", 1024), choice = try text(body, "choice")
-                if let resolved = gates[id]?.first(where: { $0.id == gate && $0.node == session.node }) {
-                    guard session.sharing, ["approved", "denied", "approve", "deny", "allow"].contains(choice) else {
-                        throw MobileError.unauthorized
-                    }
-                    let allow = ["approved", "approve", "allow"].contains(choice)
-                    if let prompt = resolved.worker {
-                        try await prompt.decide(allow: allow)
-                    } else {
-                        _ = try await resolved.node.call("gate.resolve", ["run": resolved.run, "id": gate,
-                            "decision": allow ? "approved" : "denied", "reason": "Owner decision"], host: true)
-                    }
-                    gates[id]?.removeAll { $0.id == gate }
-                    return ["session_id": id.uuidString, "accepted": true]
-                }
-                let inbox = AgentQuestions.shared
-                guard let request = inbox.queue.first(where: { r in
-                    r.destination.id == id && [.cli, .work].contains(r.destination.kind) &&
-                        gate.hasPrefix(r.id.uuidString + "/")
-                }), !request.sending, let q = request.questions.first(where: { request.id.uuidString + "/" + $0.id == gate }),
-                      !q.externalOnly, !q.secret, q.accepts(choice)
-                else { throw MobileError.not_found }
-                inbox.update(request.id, q.id, choice, choice: true)
-                if request.questions.allSatisfy({ !$0.secret && !$0.externalOnly && ($0.id == q.id || $0.accepts(request.drafts[$0.id] ?? "")) }) {
-                    _ = inbox.focus(request.id)
-                    await inbox.submit(request.id)
-                    if inbox.queue.contains(where: { $0.id == request.id }) { throw MobileError.unavailable }
-                }
-            }
-        }
-        return ["session_id": id.uuidString, "accepted": true]
     }
 
     private var history: DreamHistory { test?.dream ?? DreamRuntime.shared.history }

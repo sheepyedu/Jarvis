@@ -13,7 +13,7 @@ if [[ "${1:-}" = "--offline-views" ]]; then
     sed '/@main struct JarvisDesktop/,/^}/d' Jarvis/JarvisApp.swift >"$dir/src/JarvisApp.swift"
 else
     # Compile the production validator and enum cases, without the runtime transport.
-    cp Jarvis/IMAPAccountForm.swift "$dir/src/"
+    cp Jarvis/IMAPAccountForm.swift Jarvis/DeskTypography.swift "$dir/src/"
     { echo 'import Foundation'; sed -n '/^enum IMAPSetup {/,/^}/p; /^enum ConnectorAction: Sendable {/,/    case imap(/p' Jarvis/ConnectorHub.swift; echo '}'; } > "$dir/src/Rules.swift"
 fi
 if [[ "${1:-}" = "--form-only" ]]; then

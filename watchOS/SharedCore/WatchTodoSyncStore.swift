@@ -165,7 +165,7 @@ public final class WatchTodoSyncEngine {
     }
 
     /// Optimistically toggles completion of a todo on Apple Watch and persists an
-    /// append-only action file to `Todos/actions/<action-id>.json` for Mac Jarvis.
+    /// append-only action file to `Todos/actions/<action-id>.json` for Mac MemoraX Work.
     @discardableResult
     public func toggleCompletion(
         todoId: UUID,
@@ -257,7 +257,6 @@ public final class WatchTodoSyncEngine {
                     priority: item.priority,
                     createdAt: item.createdAt,
                     finishedAt: pending.timestamp,
-                    domain: item.domain,
                     sourceLabel: item.sourceLabel,
                     hasCompletionProposal: false
                 )
@@ -272,7 +271,6 @@ public final class WatchTodoSyncEngine {
                     priority: item.priority,
                     createdAt: item.createdAt,
                     finishedAt: nil,
-                    domain: item.domain,
                     sourceLabel: item.sourceLabel,
                     hasCompletionProposal: item.hasCompletionProposal
                 )

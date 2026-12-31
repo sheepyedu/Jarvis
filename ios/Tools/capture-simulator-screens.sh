@@ -7,7 +7,7 @@ export JARVIS_IOS_DERIVED="${JARVIS_IOS_DERIVED:-$HOME/Library/Developer/Xcode/D
 out="$(cd .. && pwd)/output/ios-visual-audit"
 mkdir -p "$out"
 bash build.sh
-app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/JarvisMobile.app"
+app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/MemoraX Work.app"
 id=local.jarvis.mobile
 device="$(xcrun simctl list devices available -j | python3 -c '
 import json, os, sys
@@ -41,12 +41,12 @@ capture() {
 }
 routes=(onboarding-welcome onboarding-pair onboarding-ready tour-home home-aurora home-chat
         home-voice-listening home-voice-high-latency home-todos home-review home-dream
-        work-list work-detail work-launch memory-overview memory-people
+        tour-review tour-memory tour-settings memory-overview memory-people
         settings guides weak-network-banner sync-conflict outbox-held diagnostics connection)
 for scheme in light dark; do
     for route in "${routes[@]}"; do capture "$route" "$scheme" zh; done
 done
-for route in home-aurora home-chat home-todos home-voice-high-latency work-list work-launch memory-overview guides; do
+for route in home-aurora home-chat home-todos home-voice-high-latency tour-memory tour-settings memory-overview guides; do
     capture "$route" dark en
 done
 xcrun swift Tools/VerifyScreens.swift "$out"

@@ -4,26 +4,36 @@ enum SidebarLink: Hashable, Identifiable {
     case page(SectionID)
     case topic(MemoryCategory)
 
-    static let core = SectionID.allCases.map(Self.page)
+    case todos
+
+    static let defaultVisible: [Self] = [.page(.jarvis), .page(.memory), .todos, .page(.connectors)]
+    static let core = defaultVisible
     static let all = core + MemoryCategory.allCases.map(Self.topic)
     var id: String {
         switch self {
+        case .todos: "todos"
         case .page(let page): page.rawValue
         case .topic(let type): "memory." + type.rawValue
         }
     }
     var symbol: String {
         switch self {
-        case .page(let page): page.icon
+        case .todos: DeskMode.tasks.icon
+        case .page(.jarvis): "square.and.pencil"
+        case .page(.memory): SectionID.memory.icon
+        case .page(.connectors): "point.topleft.down.to.point.bottomright.curvepath"
         case .topic(let type): type.icon
         }
     }
-    var tint: Color? {
-        if case .topic(let type) = self { return type.illustrationTint }
+    var memoryCategory: MemoryCategory? {
+        if case .topic(let category) = self { return category }
         return nil
     }
+    var tint: Color? { memoryCategory?.illustrationTint }
     func name(_ en: Bool) -> String {
         switch self {
+        case .todos: DeskMode.tasks.name(en)
+        case .page(.jarvis): en ? "New chat" : "新建对话"
         case .page(let page): page.title(en)
         case .topic(let type): type.name(en)
         }
@@ -31,20 +41,40 @@ enum SidebarLink: Hashable, Identifiable {
 }
 
 struct SidebarLayout: Equatable {
-    static let key = "jarvis.sidebar.items.v1"
+    static let key = "jarvis.sidebar.items.v4"
+
+    static func load(_ defaults: UserDefaults?) -> Self {
+        guard let defaults else { return Self() }
+        let current = defaults.stringArray(forKey: key)
+        let v3 = defaults.stringArray(forKey: "jarvis.sidebar.items.v3")
+        guard let ids = current ?? v3 ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v2")
+            ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
+        var layout = Self(ids: ids)
+        if current == nil && v3 == nil && !layout.visible.contains(.todos) {
+            let anchor = layout.visible.firstIndex(of: .page(.memory)) ?? layout.visible.firstIndex(of: .page(.jarvis)) ?? 0
+            layout.visible.insert(.todos, at: anchor + 1)
+        }
+        let normalized = layout.visible.map(\.id)
+        if current != normalized { defaults.set(normalized, forKey: key) }
+        return layout
+    }
     private(set) var visible: [SidebarLink]
     var hidden: [SidebarLink] { SidebarLink.all.filter { !visible.contains($0) } }
 
     init(ids: [String]? = nil) {
         var used = Set<String>()
-        let items = (ids ?? []).compactMap { key -> SidebarLink? in
+        // Preserve the original Memory position, or use the former Materials
+        // slot if the user had hidden Memory.
+        let hasMemory = ids?.contains(SectionID.memory.rawValue) == true
+        let items = (ids ?? []).compactMap { id -> SidebarLink? in
+            let key = id == "materials" && !hasMemory ? SectionID.memory.rawValue : id
             guard used.insert(key).inserted else { return nil }
             return SidebarLink.all.first { $0.id == key }
         }
-        visible = items.contains(.page(.jarvis)) ? items : SidebarLink.core
+        visible = items.contains(.page(.jarvis)) ? items : SidebarLink.defaultVisible
     }
     mutating func toggle(_ link: SidebarLink) {
-        guard link != .page(.jarvis) else { return }
+        guard link != .page(.jarvis), SidebarLink.all.contains(link) else { return }
         if let index = visible.firstIndex(of: link) {
             visible.remove(at: index)
         } else if case .topic = link, let index = visible.lastIndex(where: { $0 == .page(.memory) || $0.tint != nil })
@@ -71,14 +101,27 @@ extension JarvisStore {
         return memoryShortcut
     }
     var sidebarSelection: SidebarLink {
-        focusedTopic.map(SidebarLink.topic) ?? .page(section)
+        if section == .jarvis {
+            switch mode {
+            case .tasks: return .todos
+            case .dream: return .page(.memory)
+            case .chat: break
+            }
+        }
+        return focusedTopic.map(SidebarLink.topic) ?? .page(section)
     }
     func filterLibrary(_ type: MemoryCategory?) {
         if memoryShortcut != nil { memoryShortcut = nil }
-        if memoryCategory != type { memoryCategory = type }
+        if memoryCategory != type || showingMaterials { memoryCategory = type }
     }
     func navigate(_ link: SidebarLink) {
+        guard SidebarLink.all.contains(link) else { return }
         switch link {
+        case .todos:
+            mode = .tasks
+            section = .jarvis
+        case .page(.jarvis):
+            startNewChat()
         case .page(let page):
             filterLibrary(nil)
             section = page
@@ -108,7 +151,7 @@ extension JarvisStore {
 
 struct SidebarEditor: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var draft: SidebarLayout
     @State private var highlighted: SidebarLink?
@@ -120,17 +163,17 @@ struct SidebarEditor: View {
             SheetHeading(app.t("编辑侧边栏", "Edit sidebar"), "sidebar.left", tone: app.accent,
                          detail: app.t("拖动手柄或点箭头排序。移除入口会保留数据。",
                                        "Drag a handle or use the arrows. Hiding a link keeps your data."))
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     section(app.t("在侧边栏中", "In sidebar"), links: draft.visible)
                     if !draft.hidden.isEmpty {
                         section(app.t("可添加", "Available"), links: draft.hidden).padding(.top, 6)
                     }
                 }.padding(.trailing, 4)
-            }.scrollIndicators(.hidden)
+            }.deskSheetScroll()
             HStack(spacing: 10) {
                 Button(app.t("恢复默认", "Restore defaults")) { draft = SidebarLayout() }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(draft == SidebarLayout())
+                    .disabled(draft == SidebarLayout())
                 Spacer()
                 Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(
                     .cancelAction)
@@ -138,15 +181,15 @@ struct SidebarEditor: View {
                     app.applySidebar(draft)
                     dismiss()
                 }
-                .buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction)
-            }
-        }.padding(22).sheetBounds(width: 448, height: 555).sheetTint(app.accent)
+                .buttonStyle(DeskMonochromeStyle()).keyboardShortcut(.defaultAction)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 448, height: 555)
             .animation(reduce ? nil : .smooth(duration: 0.18), value: draft)
     }
 
     private func section(_ title: String, links: [SidebarLink]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 5)
+            Text(title).deskFont(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 5)
             VStack(spacing: 1) {
                 ForEach(links) { link in
                     row(link)
@@ -160,11 +203,17 @@ struct SidebarEditor: View {
         let index = draft.visible.firstIndex(of: link)
         let label = link.name(app.english)
         return HStack(spacing: 10) {
-            Image(systemName: link.symbol).font(.system(size: 14, weight: .medium))
-                .foregroundStyle(link.tint ?? .primary.opacity(0.75)).frame(width: 21)
+            Group {
+                if let category = link.memoryCategory {
+                    category.artwork.frame(width: 18, height: 18)
+                } else {
+                    Image(deskIcon: link.symbol).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.primary.opacity(0.75))
+                }
+            }.frame(width: 21)
             Text(label).lineLimit(1)
             if link.tint != nil {
-                Text(app.t("记忆", "Memory")).font(.caption).foregroundStyle(.tertiary)
+                Text(app.t("记忆", "Memory")).deskFont(.caption).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 5)
             if let index {
@@ -173,31 +222,30 @@ struct SidebarEditor: View {
                     Button {
                         draft.move(link, to: index + step)
                     } label: {
-                        Image(systemName: up ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 11, weight: .semibold)).frame(width: 20, height: 25).contentShape(
-                                Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Image(deskIcon: up ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 11, weight: .semibold)).frame(width: 20, height: 25)
+                    }.buttonStyle(DeskActionStyle(subdued: true))
                         .disabled(!draft.visible.indices.contains(index + step))
                         .accessibilityLabel(
                             up ? app.t("上移\(label)", "Move \(label) up") : app.t("下移\(label)", "Move \(label) down"))
                 }
             }
             if link == .page(.jarvis) {
-                Image(systemName: "lock").foregroundStyle(.tertiary).frame(width: 22).help(
+                Image(deskIcon: "lock").foregroundStyle(.tertiary).frame(width: 22).help(
                     app.t("保留首页入口", "Home stays visible"))
             } else {
                 Button {
                     draft.toggle(link)
                 } label: {
-                    Image(systemName: index == nil ? "plus.circle.fill" : "minus.circle")
+                    Image(deskIcon: index == nil ? "plus.circle.fill" : "minus.circle")
                         .font(.system(size: 16)).frame(width: 22, height: 29)
                         .foregroundStyle(index == nil ? (link.tint ?? app.accent) : .secondary)
-                }.buttonStyle(.plain)
+            }.buttonStyle(DeskActionStyle())
                     .accessibilityLabel(
                         index == nil ? app.t("添加\(label)", "Add \(label)") : app.t("移除\(label)", "Hide \(label)"))
             }
             if index != nil {
-                Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).frame(width: 22, height: 29)
+                Image(deskIcon: "line.3.horizontal").foregroundStyle(.secondary).frame(width: 22, height: 29)
                     .contentShape(Rectangle()).draggable("jarvis-sidebar:" + link.id)
                     .help(app.t("拖动排序", "Drag to reorder"))
             }

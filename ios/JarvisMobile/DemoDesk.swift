@@ -9,12 +9,12 @@ enum DemoDesk {
         let tasks: [MobileTodo] = [
             .init(
                 text: t("确认移动端的发布清单", "Check the mobile release list"), due: ago(-50), priority: true,
-                taskDomain: "Work", rev: 6, fieldRevs: ["text": 6]),
+                rev: 6, fieldRevs: ["text": 6]),
             .init(
-                text: t("把研究简报发给林澈", "Send the brief to Lin"), due: ago(80), taskDomain: "Mail",
+                text: t("把研究简报发给林澈", "Send the brief to Lin"), due: ago(80),
                 proposedCompletion: .init(reason: t("邮件已发出，附件包含最终版简报。", "Your sent mail includes the final brief."))),
             .init(text: t("整理周五的访谈记录", "Organize Friday’s interviews"), due: ago(-1400), dreamManaged: true),
-            .init(text: t("和家人确认出行时间", "Check travel dates with family"), taskDomain: t("生活", "Life")),
+            .init(text: t("和家人确认出行时间", "Check travel dates with family")),
             .init(text: t("完成首页交互走查", "Review the home screen"), finished: ago(34)),
             .init(text: t("更新实验周报", "Update the lab report"), finished: ago(176)),
             .init(text: t("同步设计资料", "Sync design assets"), finished: ago(253)),
@@ -65,7 +65,7 @@ enum DemoDesk {
                 title: t("姐姐", "Sis"), body: t("一起计划旅行", "Trip planning"), category: .people, state: 1, interactions: 13,
                 peopleGroup: .family),
             .init(
-                title: "Jarvis Mobile", body: t("完成弱网恢复与语音体验验收。", "Test voice and network recovery."),
+                title: "MemoraX Work", body: t("完成弱网恢复与语音体验验收。", "Test voice and network recovery."),
                 category: .projects, state: 1, pinned: true),
             .init(
                 title: t("城市声音档案", "City sound archive"), body: t("录制雨夜的街道", "Record a rainy evening"),
@@ -80,41 +80,8 @@ enum DemoDesk {
             .init(title: t("交互反馈", "Interaction feedback"), category: .knowledge),
             .init(
                 title: t("晨跑路线", "Morning run"), body: t("从河畔公园出发，沿南岸跑五公里。", "Five kilometers along the river."),
-                category: .life),
-            .init(title: t("周末摄影", "Weekend photography"), category: .life),
-        ]
-        let work: [MobileWorkSession] = [
-            .init(
-                agent: .codex, title: t("验证弱网下的同步恢复", "Verify sync recovery"), cwd: "~/Projects/Jarvis",
-                access: .workspaceWrite, hostName: "Mac Studio", status: "waiting", live: true,
-                gates: [
-                    .init(
-                        question: t("允许写入新的回归测试并重新运行？", "Write and run the new regression tests?"),
-                        choices: ["approve", "deny"])
-                ],
-                lines: [
-                    .init(
-                        seq: 1, text: t("检查切换网络后的重复提交。", "Check duplicate submissions after handover."), mine: true,
-                        sentAt: ago(12)),
-                    .init(seq: 2, text: "✓ SyncProjection   18/18\n✓ OfflineQueue     12/12", sentAt: ago(8)),
-                    .init(
-                        seq: 3,
-                        text: t(
-                            "已复现两端同时编辑时间的情形，准备增加回归用例。", "Reproduced concurrent date edits. A regression case is ready."),
-                        sentAt: ago(3)),
-                ],
-                startedAt: ago(12), updated: ago(3), liveText: t("等待确认后继续运行回归测试。", "Waiting to run regression tests.")),
-            .init(
-                agent: .antigravity, title: t("优化首页极光动效", "Refine aurora motion"), cwd: "~/Studio", access: .readOnly,
-                hostName: "Studio • 02", isRemote: true, status: "running", live: true, startedAt: ago(9), updated: ago(2),
-                liveText: t("正在比对浅色与深色画面…", "Comparing light and dark frames…")),
-            .init(
-                agent: .claude, title: t("整理访谈中的产品反馈", "Summarize product interviews"), cwd: "~/Research",
-                status: "running", live: true, startedAt: ago(4), updated: ago(1),
-                liveText: t("已归纳 8 条建议，正在合并相似项。", "Grouping eight suggestions.")),
-            .init(
-                agent: .dsh, title: t("生成本周实验摘要", "Write the weekly lab digest"), cwd: "~/Research", status: "done",
-                updated: ago(45), liveText: t("已生成本周摘要，包含三项后续计划。", "Report ready with three follow-ups.")),
+                category: .knowledge),
+            .init(title: t("周末摄影", "Weekend photography"), category: .knowledge),
         ]
         let digest = MobileDreamDigest(
             summary: t(
@@ -125,8 +92,8 @@ enum DemoDesk {
                 .init(
                     title: t("合并两份项目笔记", "Merge two project notes"),
                     body: t(
-                        "「移动助手」与 Jarvis Mobile 的成员和里程碑一致。",
-                        "Mobile Assistant and Jarvis Mobile share milestones and owners."))
+                        "「移动助手」与 MemoraX Work 的成员和里程碑一致。",
+                        "Mobile Assistant and MemoraX Work share milestones and owners."))
             ],
             questions: [
                 .init(
@@ -135,7 +102,7 @@ enum DemoDesk {
             ])
         let review = MobileDailyReview(
             hourlyActivity: [
-                ["id": "work", "hours": [0, 0, 0, 0, 0, 0, 1, 3, 5, 9, 13, 10, 4, 6, 11, 17, 13, 7, 5, 9, 6, 3, 1, 0]]
+                ["id": "jarvis", "hours": [0, 0, 0, 0, 0, 0, 1, 3, 5, 9, 13, 10, 4, 6, 11, 17, 13, 7, 5, 9, 6, 3, 1, 0]]
             ],
             completedTodos: tasks.filter(\.isFinished),
             dailySummary: t(
@@ -145,8 +112,8 @@ enum DemoDesk {
                 "本周推进了三个项目。下一步是与设计团队一起验收语音体验。", "Three projects moved forward. Next, review voice with the design team."
             ))
         return .init(
-            syncCursor: 42, chats: chats, todos: tasks, memories: memories, workSessions: work, dreamDigest: digest,
-            dailyReview: review, maxMobileAccess: .workspaceWrite)
+            syncCursor: 42, chats: chats, todos: tasks, memories: memories, workSessions: [], dreamDigest: digest,
+            dailyReview: review, maxMobileAccess: .readOnly)
     }
 
     static func transport(_ snapshot: SyncSnapshot) -> LoopbackTransport {

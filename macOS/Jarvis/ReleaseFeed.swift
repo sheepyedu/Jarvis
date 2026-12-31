@@ -30,6 +30,9 @@ struct ReleaseOffer: Equatable, Sendable {
 }
 
 enum ReleaseFeed {
+    static let executableName = "MemoraX Work"
+    static let appName = executableName + ".app"
+    static let executablePath = "Contents/MacOS/" + executableName
     static let bundleID = "local.jarvis.desktop"
     static let publishedManifest = URL(string: "https://syhy.work/jarvis/stable/manifest.json")!
     static let preference = "jarvis.update.feed.v1"
@@ -150,7 +153,7 @@ enum ReleaseFeed {
         let data = try read(app.appendingPathComponent("Contents/Info.plist"), limit: 1024 * 1024)
         guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
             info["CFBundleIdentifier"] as? String == bundleID,
-            info["CFBundleExecutable"] as? String == "Jarvis",
+            info["CFBundleExecutable"] as? String == executableName,
             let raw = info["CFBundleVersion"] as? String, let build = Int(raw), build > 0, String(build) == raw,
             let version = info["CFBundleShortVersionString"] as? String, validVersion(version)
         else { throw Failure.invalidApp }

@@ -39,10 +39,11 @@ struct OnboardingFlowView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkles").font(.system(size: 37, weight: .medium)).foregroundStyle(
                         VoiceAurora.gradient(scheme))
-                    Text("Jarvis").font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
+                    Text("MemoraX Work").font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
+                        .lineLimit(1).minimumScaleFactor(0.62).padding(.horizontal, 20)
                 }.allowsHitTesting(false)
             }.frame(maxHeight: .infinity)
-            Text(app.t("你的 Jarvis，随身同行", "Your Jarvis, on the go")).font(
+            Text(app.t("你的助手，随身同行", "Your assistant, on the go")).font(
                 .system(.title, design: .rounded, weight: .bold)
             )
             .multilineTextAlignment(.center)
@@ -78,7 +79,7 @@ struct OnboardingFlowView: View {
             Text(
                 app.demo
                     ? app.t("预览使用本机示例，不会向 Mac 发送任务。", "Sample data stays on this phone. No tasks are sent.")
-                    : app.t("聊天、待办和工作进展将加密同步。", "Chats, to-dos and Work sync over an encrypted connection.")
+                    : app.t("聊天、待办和记忆将加密同步。", "Chats, to-dos and memories sync over an encrypted connection.")
             )
             .foregroundStyle(.secondary).multilineTextAlignment(.center)
             if !app.demo {

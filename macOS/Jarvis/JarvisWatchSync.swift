@@ -12,7 +12,6 @@ struct WatchSyncedTodoItem: Codable, Identifiable, Equatable, Sendable {
     let priority: Bool
     let createdAt: Date
     let finishedAt: Date?
-    let domain: String?
     let sourceLabel: String?
     let hasCompletionProposal: Bool
 }
@@ -364,7 +363,6 @@ final class JarvisWatchSync: ObservableObject {
                 priority: todo.priority,
                 createdAt: todo.created,
                 finishedAt: todo.finished,
-                domain: todo.taskDomain,
                 sourceLabel: todo.insight?.source,
                 hasCompletionProposal: todo.proposedCompletion != nil
             )
@@ -576,12 +574,12 @@ struct WatchSyncSettingsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "applewatch.radiowaves.left.and.right")
+                Image(deskIcon: "applewatch.radiowaves.left.and.right")
                     .font(.headline)
                     .foregroundStyle(app.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(app.t("Jarvis Pulse · Apple Watch 同步", "Jarvis Pulse · Apple Watch Sync"))
-                        .font(.headline)
+                    Text(app.t("MemoraX Work · Apple Watch 同步", "MemoraX Work · Apple Watch Sync"))
+                        .deskFont(.headline)
                     Text(
                         watch.containerAvailable
                             ? app.t(
@@ -593,7 +591,7 @@ struct WatchSyncSettingsCard: View {
                                 "iCloud Drive container not found. Check iCloud Drive sign-in or choose a folder."
                             )
                     )
-                    .font(.caption)
+                    .deskFont(.caption)
                     .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -614,7 +612,7 @@ struct WatchSyncSettingsCard: View {
                                 "To-do snapshot: \(watch.lastExportedOpenCount) open · \(watch.lastExportedTodayCount) today"
                             )
                         )
-                        .font(.caption)
+                        .deskFont(.caption)
                         if watch.recordingStats.clipCount > 0 {
                             let keptMin = Int((watch.recordingStats.keptSeconds / 60.0).rounded())
                             let monMin = Int((watch.recordingStats.monitoredSeconds / 60.0).rounded())
@@ -624,11 +622,11 @@ struct WatchSyncSettingsCard: View {
                                     "Pulse dialogue clips: \(watch.recordingStats.clipCount) · \(monMin)m → \(keptMin)m (-\(watch.recordingStats.savedPercent)% noise)"
                                 )
                             )
-                            .font(.caption)
+                            .deskFont(.caption)
                             .foregroundStyle(.teal)
                         }
                         Text(verbatim: (watch.documentsURL.path as NSString).abbreviatingWithTildeInPath)
-                            .font(.caption2)
+                            .deskFont(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -638,11 +636,11 @@ struct WatchSyncSettingsCard: View {
                 }
 
                 Toggle(
-                    app.t("同步私密待办到 Jarvis Pulse 手表端", "Include private to-dos on Jarvis Pulse"),
+                    app.t("同步私密待办到 MemoraX Work 手表端", "Include private to-dos on MemoraX Work"),
                     isOn: $watch.config.includePrivateTodos
                 )
                 .toggleStyle(.checkbox)
-                .font(.caption)
+                .deskFont(.caption)
                 .onChange(of: watch.config.includePrivateTodos) { _, _ in
                     watch.syncNow(app: app, memories: memories, forceExport: true)
                 }
@@ -653,30 +651,27 @@ struct WatchSyncSettingsCard: View {
                         if applied > 0 {
                             app.flash(app.t("已同步待办并处理 \(applied) 条手表操作", "Synced to-dos and applied \(applied) watch updates"))
                         } else {
-                            app.flash(app.t("已更新 Jarvis Pulse 待办快照", "Updated Jarvis Pulse to-do snapshot"))
+                            app.flash(app.t("已更新 MemoraX Work 待办快照", "Updated MemoraX Work to-do snapshot"))
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(QuietPill(compact: true))
 
                     Button(app.t("容器设置", "Container")) {
                         containerDraft = watch.config.containerID
                         editingContainer = true
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(QuietPill(compact: true))
 
                     Button(app.t("在访达中打开", "Show in Finder")) {
                         try? FileManager.default.createDirectory(at: watch.documentsURL, withIntermediateDirectories: true)
                         NSWorkspace.shared.activateFileViewerSelecting([watch.documentsURL])
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
+                    .buttonStyle(QuietPill(compact: true))
+                }.deskActionGroup()
 
                 if let err = watch.lastError {
                     Text(err)
-                        .font(.caption2)
+                        .deskFont(.caption2)
                         .foregroundStyle(.orange)
                 }
             }
@@ -684,10 +679,9 @@ struct WatchSyncSettingsCard: View {
         .padding(inConnectorPanel ? 14 : 0)
         .background(inConnectorPanel ? AnyShapeStyle(.quaternary.opacity(0.44)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 16))
         .modifier(ConditionalSheetInset(active: !inConnectorPanel))
-        .alert(app.t("设置 Jarvis Pulse iCloud 容器", "Jarvis Pulse iCloud Container"), isPresented: $editingContainer) {
-            TextField("iCloud.com.jarvis.pulse", text: $containerDraft)
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("保存", "Save")) {
+        .deskAlert(app.t("设置 MemoraX Work iCloud 容器", "MemoraX Work iCloud Container"), isPresented: $editingContainer, input: ("iCloud.com.jarvis.pulse", $containerDraft)) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("保存", "Save"), isDefault: true) {
                 let trimmed = containerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty {
                     watch.config.containerID = trimmed
@@ -697,8 +691,8 @@ struct WatchSyncSettingsCard: View {
             }
         } message: {
             Text(app.t(
-                "需与 Xcode 中为 Jarvis Pulse 手表端配置的 iCloud 容器标识一致（默认 iCloud.com.jarvis.pulse）。",
-                "Match the iCloud container identifier configured for Jarvis Pulse in Xcode (default: iCloud.com.jarvis.pulse)."
+                "需与 Xcode 中为 MemoraX Work 手表端配置的 iCloud 容器标识一致（默认 iCloud.com.jarvis.pulse）。",
+                "Match the iCloud container identifier configured for MemoraX Work in Xcode (default: iCloud.com.jarvis.pulse)."
             ))
         }
     }

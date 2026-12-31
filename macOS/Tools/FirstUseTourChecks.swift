@@ -133,9 +133,16 @@ private struct MovingTourTargets: View {
         let app=JarvisStore(dataFolder:desktop,sidebarDefaults:setup)
         app.prepareFirstDream()
         precondition(app.section == .connectors && app.firstPanel == nil)
-        precondition(TourSpace.work.steps[2] == .team && TourSpace.work.steps[3] == .board)
+        precondition(TourSpace(rawValue: "work") == nil)
         precondition(TourSpace.connectors.steps.count == 7 && TourSpace.connectors.steps.last == .connected)
+        precondition(TourStep(rawValue: "daily") == nil && TourStep.weekly.space == .memory)
+        for oldStep in ["daily", "weekly"] {
+            setup.set(oldStep, forKey: "jarvis.tour.jarvis.v1")
+            precondition(flow.pending(.jarvis) == .dream)
+        }
+        setup.removeObject(forKey: "jarvis.tour.jarvis.v1")
         let segments = ConnectorGroup.allCases
+        precondition(segments == [.active, .connected, .available, .imports])
         let picker = CGRect(x: 20, y: 5, width: 100 * segments.count, height: 28)
         let selected = TourStep.available.focusRect(picker)
         precondition(selected == CGRect(x: 20 + 100 * segments.firstIndex(of: .available)!, y: 5, width: 100, height: 28))
@@ -224,12 +231,12 @@ private struct MovingTourTargets: View {
                 sheet.contentView=nil
             }
             app.firstPanel = .permissions
-            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app")),
+            try await captureExtra(FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/MemoraX Work.app")),
                                    CGSize(width:562,height:645),"permissions")
             app.firstPanel = nil
             try await captureExtra(JarvisActivityHistory(),CGSize(width:650,height:515),"activity")
             for space in TourSpace.allCases {
-                app.section = space == .connectors ? .connectors : (space == .work ? .work : (space == .memory ? .memory:.jarvis))
+                app.section = space == .connectors ? .connectors : (space == .memory ? .memory : .jarvis)
                 app.mode = .chat
                 if space == .connectors {
                     app.firstPanel = .permissions

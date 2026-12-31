@@ -20,24 +20,7 @@ struct ReplyDestination: Codable, Hashable {
                 app.openChat(id)
             }
         } else {
-            WorkHistory.shared.load(app.home)
-            let tabs = WorkTabs.shared
-            if kind == .desktop, let row=WorkHistory.shared.rows.first(where:{$0.desktop?.receipt==self}) {
-                return WorkHistory.shared.open(row.id,in:app) != nil
-            }
-            guard let work = tabs.all.first(where: { $0.address == id }) ?? (kind == .desktop ? nil : WorkHistory.shared.open(id,in:app)) else { return false }
-            if kind == .desktop {
-                let session = work.desktop
-                guard let found = session.turns.keys.first(where: { Self.desktop(id, $0) == self }),
-                    session.selected == found || session.targets.contains(where: { $0.id == found && $0.available })
-                else { return false }
-                session.selected = found
-                work.surface = .desktop
-            } else {
-                work.surface = kind == .cli ? .cli : .chat
-            }
-            tabs.selected = work === WorkSession.shared ? nil : work.tab
-            app.section = .work
+            return false
         }
         app.showSearch = false
         app.showSettings = false
@@ -106,23 +89,11 @@ struct ReplyDestination: Codable, Hashable {
         save()
     }
     func latest(_ target: ReplyDestination) -> UUID? { latestUnread[target] }
+    func unread(home: UUID) -> Bool { latestUnread[.home(home)] != nil }
     func unread(home: UUID?, work: UUID?) -> Bool {
         if let home { return latestUnread[.home(home)] != nil }
         if let work { return unreadWork.contains(work) }
         return hasUnreadWorker
-    }
-}
-
-struct ReplyDot: View {
-    @ObservedObject private var inbox = ReplyInbox.shared
-    @EnvironmentObject private var app: JarvisStore
-    var home: UUID? = nil
-    var work: UUID? = nil
-    var body: some View {
-        if inbox.unread(home: home, work: work) {
-            Circle().fill(.blue).frame(width: 8, height: 8)
-                .accessibilityLabel(app.t("有未读回复", "Unread reply"))
-        }
     }
 }
 

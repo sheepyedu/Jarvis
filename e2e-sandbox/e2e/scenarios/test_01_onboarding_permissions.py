@@ -75,7 +75,7 @@ def run(ctx) -> dict:
     ctx.screenshot("02-authorized", surface="main")
 
     destinations = [("jarvis", mode) for mode in ("chat", "todos", "review", "dream")]
-    destinations.extend((section, None) for section in ("work", "connectors", "memory"))
+    destinations.extend((section, None) for section in ("connectors", "memory"))
     for i, (section, mode) in enumerate(destinations, start=3):
         ctx.navigate(section, mode)
         state = ctx.state()
@@ -97,10 +97,10 @@ def run(ctx) -> dict:
             lambda visible=visible: ctx.state()["hasSheet"] is visible,
         )
         if visible:
-            ctx.screenshot("10-settings", surface="sheet", different_from="09-memory")
+            ctx.screenshot("09-settings", surface="sheet", different_from="08-memory")
         else:
             ctx.screenshot(
-                "11-settings-closed", surface="main", different_from="10-settings"
+                "10-settings-closed", surface="main", different_from="09-settings"
             )
     for visible in (True, False):
         ctx.navigate("jarvis", "chat", hudVisible=visible)
@@ -109,7 +109,7 @@ def run(ctx) -> dict:
             ctx.state()["hudVisible"] is visible,
         )
         if visible:
-            ctx.screenshot("12-hud", surface="main", different_from="03-chat")
+            ctx.screenshot("11-hud", surface="main", different_from="03-chat")
     state = ctx.state()
     if "tccPromptCount" in state:
         ctx.check("No native permission requests", state["tccPromptCount"] == 0)

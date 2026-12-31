@@ -68,38 +68,38 @@ enum ChatTransfer {
     }
 }
 
-// Share one decoder across every Home/Work editor. A burst of TIFFs may be
+// Share one decoder across editor imports. A burst of TIFFs may be
 // small on the pasteboard yet occupy hundreds of MB per decoded bitmap.
 @MainActor private enum ChatImageQueue {
     static let countLimit = 32
     static let byteLimit = 64 * 1024 * 1024
     private static var reserved = 0
-    private static var jobs: [() async -> Void] = []
+    private static var jobs = 0
 
-    static func submit(to editor: WorkSession, bytes: Int = 0,
-                       operation: @escaping @MainActor (WorkSession) async -> Void) {
-        guard editor.files.count + editor.pendingTransfers < countLimit, jobs.count < countLimit,
+    static func submit(to editor: HomeComposer, bytes: Int = 0,
+                       operation: @escaping @MainActor (HomeComposer, HomeComposer.DraftFiles) async -> Void) {
+        guard editor.files.count + editor.pendingTransfers < countLimit, jobs < countLimit,
               bytes <= 24 * 1024 * 1024, bytes <= byteLimit - reserved else {
             editor.error = JarvisLanguage.text("附件数量或大小超限，请分批添加", "Too many or oversized attachments. Add in smaller batches.")
             return
         }
-        let owner = editor.address
+        // Order imports within one draft. Other drafts can read their drop
+        // providers independently; only bitmap decoding needs serialization.
+        let owner = editor.attachments
+        let prior = owner.tail
         reserved += bytes
-        editor.pendingTransfers += 1
-        jobs.append { [weak editor] in
+        jobs += 1
+        owner.pendingTransfers += 1
+        owner.tail = Task { [weak editor] in
             defer {
                 reserved -= bytes
-                editor?.pendingTransfers -= 1
+                jobs -= 1
+                owner.pendingTransfers -= 1
+                if owner.pendingTransfers == 0 { owner.tail = nil }
             }
-            guard let editor, editor.address == owner else { return }
-            await operation(editor)
-        }
-        guard jobs.count == 1 else { return }
-        Task {
-            while let next = jobs.first {
-                await next()
-                jobs.removeFirst()
-            }
+            await prior?.value
+            guard let editor, !owner.discarded else { return }
+            await operation(editor, owner)
         }
     }
 
@@ -131,13 +131,13 @@ enum ChatTransfer {
     }
 }
 
-@MainActor extension WorkSession {
+@MainActor extension HomeComposer {
     private static func convertImage(_ url: URL) -> Bool {
         !url.hasDirectoryPath && ["heic", "heif", "tif", "tiff", "bmp"].contains(url.pathExtension.lowercased())
     }
-    private func importBitmap(_ data: Data? = nil, file: URL? = nil) async {
-        let owner = address
-        let png = await Task.detached(priority: .userInitiated) { () -> Data? in
+    private actor BitmapDecoder {
+        static let shared = BitmapDecoder()
+        func decode(_ data: Data?, file: URL?) -> Data? {
             autoreleasepool {
                 if let data { return ChatTransfer.png(data) }
                 guard let file, let attrs = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
@@ -146,12 +146,16 @@ enum ChatTransfer {
                 else { return nil }
                 return ChatTransfer.png(content)
             }
-        }.value
-        guard address == owner else { return }
-        if let png { pasteImage(png) } else { error = JarvisLanguage.text("图片无法解码或尺寸过大", "Invalid or oversized image") }
+        }
+    }
+    private func importBitmap(_ data: Data? = nil, file: URL? = nil, into owner: DraftFiles) async {
+        let png = await BitmapDecoder.shared.decode(data, file: file)
+        guard !owner.discarded else { return }
+        if let png { pasteImage(png, into: owner) }
+        else { owner.error = JarvisLanguage.text("图片无法解码或尺寸过大", "Invalid or oversized image") }
     }
     func loadImage(_ data: Data) {
-        ChatImageQueue.submit(to: self, bytes: data.count) { editor in await editor.importBitmap(data) }
+        ChatImageQueue.submit(to: self, bytes: data.count) { editor, draft in await editor.importBitmap(data, into: draft) }
     }
     func intake(_ urls: [URL]) {
         for url in urls where url.isFileURL && !files.contains(url) {
@@ -160,7 +164,7 @@ enum ChatTransfer {
                 break
             }
             if Self.convertImage(url) {
-                ChatImageQueue.submit(to: self) { editor in await editor.importBitmap(file: url) }
+                ChatImageQueue.submit(to: self) { editor, draft in await editor.importBitmap(file: url, into: draft) }
             } else {
                 attach([url])
             }
@@ -168,7 +172,6 @@ enum ChatTransfer {
         requestFocus()
     }
     func dropped(_ providers: [NSItemProvider]) -> Bool {
-        let owner = address
         var claimed = false
         for provider in providers {
             guard
@@ -177,18 +180,18 @@ enum ChatTransfer {
                 })
             else { continue }
             claimed = true
-            ChatImageQueue.submit(to: self) { editor in
+            ChatImageQueue.submit(to: self) { editor, owner in
                 let data = await ChatImageQueue.Drop().read(provider, type: type)
-                guard editor.address == owner else { return }
+                guard !owner.discarded else { return }
                 if type == UTType.fileURL.identifier, let data,
                    let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
-                    if Self.convertImage(url) { await editor.importBitmap(file: url) }
-                    else { editor.attach([url]) }
-                    editor.requestFocus()
+                    if Self.convertImage(url) { await editor.importBitmap(file: url, into: owner) }
+                    else { owner.attach([url]) }
+                    if editor.attachments === owner { editor.requestFocus() }
                 } else if let data, type != UTType.fileURL.identifier {
-                    await editor.importBitmap(data)
+                    await editor.importBitmap(data, into: owner)
                 } else {
-                    editor.error = JarvisLanguage.text("无法读取拖入的文件", "Drop unavailable")
+                    owner.error = JarvisLanguage.text("无法读取拖入的文件", "Drop unavailable")
                 }
             }
         }
@@ -197,14 +200,14 @@ enum ChatTransfer {
 }
 
 struct ChatDropZone: ViewModifier {
-    @ObservedObject var work: WorkSession
+    @ObservedObject var work: HomeComposer
     @EnvironmentObject var app: JarvisStore
     @State private var targeted = false
     func body(content: Content) -> some View {
         content.contentShape(Rectangle())
             .onDrop(of: [UTType.fileURL, UTType.image], isTargeted: $targeted) { providers in
-                guard !app.firstRunning else {return false}
-                if work.homeEditor { app.composing = true }
+                guard !app.firstRunning else { return false }
+                app.composing = true
                 return work.dropped(providers)
             }.overlay {
                 if targeted {
@@ -214,7 +217,7 @@ struct ChatDropZone: ViewModifier {
                                 .indigo, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                         )
                         .overlay {
-                            Label(app.t("松开以添加附件", "Drop to attach"), systemImage: "paperclip").padding(12)
+                            Label(app.t("松开以添加附件", "Drop to attach"), deskIcon: "paperclip").padding(12)
                                 .background(.regularMaterial, in: Capsule())
                         }
                         .allowsHitTesting(false)
@@ -247,10 +250,10 @@ struct ChatLandingKeys: NSViewRepresentable {
                     let input = app.chatInput
                     if !ChatTransfer.paste(.general, files: input.intake, image: input.loadImage) {
                         guard let text = NSPasteboard.general.string(forType: .string) else { return event }
-                        app.draft += text
+                        app.composer.text += text
                     }
                 } else if flags.isEmpty && event.characters == "/" {
-                    app.draft += "/"
+                    app.composer.text += "/"
                 } else {
                     return event
                 }

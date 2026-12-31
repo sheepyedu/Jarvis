@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6AE16BF1EE352715010E3693"
-               BuildableName = "JarvisWatch.app"
+               BuildableName = "MemoraX Work.app"
                BlueprintName = "JarvisWatch"
                ReferencedContainer = "container:JarvisWatch.xcodeproj">
             </BuildableReference>
@@ -36,7 +36,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6AE16BF1EE352715010E3693"
-            BuildableName = "JarvisWatch.app"
+            BuildableName = "MemoraX Work.app"
             BlueprintName = "JarvisWatch"
             ReferencedContainer = "container:JarvisWatch.xcodeproj">
          </BuildableReference>

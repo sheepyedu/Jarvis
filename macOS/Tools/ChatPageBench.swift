@@ -24,7 +24,7 @@ import SwiftUI
             let folder = base.appendingPathComponent("memory")
             try fm.createDirectory(at: folder,withIntermediateDirectories:true)
             let records = (0..<220).map { i -> MemoryRecord in
-                var m = MemoryRecord(title: i < 66 ? "同事\(i)" : "评审进度 \(i)", body:"记录测试条目与改版计划。", category: i < 66 ? .people : [.projects,.tasks,.knowledge,.life][i % 4], interactions: max(2,98-i))
+                var m = MemoryRecord(title: i < 66 ? "同事\(i)" : "评审进度 \(i)", body:"记录测试条目与改版计划。", category: i < 66 ? .people : [.projects,.tasks,.knowledge][i % 3], interactions: max(2,98-i))
                 m.id = UUID(uuidString:String(format:"00000000-0000-4000-8000-%012d",i+1))!
                 if i < 66 { m.peopleGroup = .friends }
                 return m
@@ -63,12 +63,6 @@ import SwiftUI
         } else {
             app.desk.chats=[sample,long]
         }
-        let work=WorkSession.shared
-        // Keep external catalog discovery and PTY startup out of the UI benchmark.
-        work.desktop.opening=true
-        work.desktop.agent=nil
-        work.folder=home
-        work.lines=sample.entries.map { WorkLine(mine:$0.user,text:$0.text) }
         app.openChat(nil)
         let size=CGSize(width:1260,height:798)
         let window=NSWindow(contentRect:.zero,styleMask:.borderless,backing:.buffered,defer:false)
@@ -99,7 +93,7 @@ import SwiftUI
                 CATransaction.flush()
                 maxStall=max(maxStall,(CACurrentMediaTime()-last)*1000-8)
             }
-            if key.hasPrefix("chat-") || key=="work" {
+            if key.hasPrefix("chat-") {
                 func inspect(_ v:NSView) {
                     if let s=v as? NSScrollView,s.bounds.width>490,s.bounds.height>240,let doc=s.documentView {
                         let gap=doc.isFlipped ? doc.bounds.height-s.documentVisibleRect.maxY : s.documentVisibleRect.minY
@@ -134,16 +128,12 @@ import SwiftUI
             try await measure(cycle,"home"){ app.openChat(nil) }
             try await measure(cycle,"chat-\(sample.entries.count)"){ app.openChat(sample.id) }
             try await measure(cycle,"todos"){ app.mode = .tasks }
-            try await measure(cycle,"review"){ app.mode = .review }
             try await measure(cycle,"dream"){ app.mode = .dream }
             try await measure(cycle,"memory"){ app.navigate(.page(.memory)) }
             for category in MemoryCategory.allCases {
                 try await measure(cycle,"memory-"+category.rawValue){ app.navigate(.topic(category)) }
             }
             try await measure(cycle,"connectors"){ app.section = .connectors }
-            try await measure(cycle,"work"){ app.section = .work; work.surface = .chat }
-            try await measure(cycle,"terminal"){ work.surface = .cli }
-            try await measure(cycle,"desktop"){ work.surface = .desktop }
             try await measure(cycle,"chat-\(long.entries.count)"){ app.openChat(long.id) }
         }
         window.contentView=nil

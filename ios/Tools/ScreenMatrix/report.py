@@ -45,11 +45,10 @@ def evaluate(raw,out,partial=False):
         root=(observed['onboarding']=='-' and observed['panel']=='-' and
               not plan['route'].startswith(('editor-', 'alert-')))
         if root:
-            titles=['Jarvis','Work']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
-            expectedTab = ('work' if plan['route'] in ('work-list','tour-work','tour-gate') else
-                           'memory' if plan['route'] in ('memory-overview','tour-memory','memory-search','memory-projects') else
+            titles=['MemoraX Work']+(['记忆','设置'] if plan['locale']=='zh' else ['Memory','Settings'])
+            expectedTab = ('memory' if plan['route'] in ('memory-overview','tour-memory','memory-search','memory-projects') else
                            'settings' if plan['route'] in ('settings','tour-settings') else 'jarvis')
-            expectedTitle=dict(zip(('jarvis','work','memory','settings'),titles))[expectedTab]
+            expectedTitle=dict(zip(('jarvis','memory','settings'),titles))[expectedTab]
             plan['expected'].update(nativeBar='UITabBar',barTitles='|'.join(titles),barSelection=expectedTitle)
             for name in ['nativeBar','barTitles','barSelection']:
                 if observed.get(name)!=plan['expected'][name]:errors.append('state.'+name)

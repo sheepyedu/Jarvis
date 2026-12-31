@@ -34,6 +34,9 @@ def install_cli(binary):
 
 def auth(action):
     cli = OfficialCLI()
+    if cli.bound:
+        # This legacy command may only mutate Jarvis-owned CLI credentials.
+        raise Problem("use_connector_settings")
     if not Path(cli.cli[0]).is_file():
         raise Problem("install_cli_first")
     if action == "init":

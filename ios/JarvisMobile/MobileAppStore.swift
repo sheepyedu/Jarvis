@@ -5,26 +5,24 @@ import Security
 import OSLog
 
 enum AppTab: String, CaseIterable {
-    case jarvis, work, memory, settings
+    case jarvis, memory, settings
     var icon: String {
         switch self {
         case .jarvis: "sparkles"
-        case .work: "terminal"
         case .memory: "square.stack.3d.up"
         case .settings: "gearshape"
         }
     }
     func name(_ en: Bool) -> String {
         switch self {
-        case .jarvis: "Jarvis"
-        case .work: "Work"
+        case .jarvis: "MemoraX Work"
         case .memory: en ? "Memory" : "记忆"
         case .settings: en ? "Settings" : "设置"
         }
     }
 }
 enum Panel: String, Identifiable {
-    case voice, history, launch, work, guides, lessons, conflict, held, diagnostics, people, pairing, connection, hosts
+    case voice, history, guides, lessons, conflict, held, diagnostics, people, pairing, connection, hosts
     var id: String { rawValue }
 }
 
@@ -92,11 +90,9 @@ struct SavedMac: Codable, Identifiable, Equatable {
     var learned: Set<TourArea> = []
     private var savedDrafts: [String: String] = [:]
     var todoDraft = ""
-    var workDraft = ""
     @ObservationIgnored private var loadID = UUID()
     var draft = ""
     var selectedChat: String?
-    var selectedWork: String?
     var demo = false
     var route = ""
     var invitation: PairingURI?
@@ -167,7 +163,6 @@ struct SavedMac: Codable, Identifiable, Equatable {
                     queue.pending.contains { $0.id == row.id }
                 }
     }
-    var activeWork: MobileWorkSession? { data.workSessions.first { $0.id == selectedWork } }
     @ObservationIgnored private var session = UUID()
     @ObservationIgnored private var statesTask: Task<Void, Never>?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
@@ -232,8 +227,6 @@ struct SavedMac: Codable, Identifiable, Equatable {
         case "onboarding-ready": onboarding = 2
         case "tour-home": showTour(0)
         case "tour-voice": showTour(1)
-        case "tour-work": showTour(5)
-        case "tour-gate": showTour(8)
         case "tour-memory": showTour(6)
         case "tour-todo": showTour(2)
         case "tour-review": showTour(3)
@@ -245,10 +238,6 @@ struct SavedMac: Codable, Identifiable, Equatable {
         case "home-todos": desk = .tasks
         case "home-review": desk = .review
         case "home-dream": desk = .dream
-        case "work-list", "work-detail", "work-launch":
-            tab = .work
-            selectedWork = data.workSessions.first?.id
-            panel = path == "work-list" ? nil : path == "work-detail" ? .work : .launch
         case "memory-overview", "memory-people":
             tab = .memory
             if path == "memory-people" { panel = .people }
@@ -275,13 +264,10 @@ struct SavedMac: Codable, Identifiable, Equatable {
                     _ = try? queue.enqueue(op: "todo.create", body: ["text": .string(text)])
                 }
             } else {
-                tab = .work
+                tab = .jarvis
                 _ = try? queue.enqueue(
-                    op: "work.launch",
-                    body: [
-                        "agent": "codex", "cwd": "~/Projects/Jarvis", "access": "workspaceWrite",
-                        "prompt": .string(t("更新项目依赖并运行回归测试", "Update dependencies and run regression tests")),
-                    ], now: Date().addingTimeInterval(-1080))
+                    op: "dream.trigger", body: ["kind": "incremental"],
+                    highRisk: true, now: Date().addingTimeInterval(-1080))
                 panel = .held
             }
         default: break
@@ -345,11 +331,9 @@ struct SavedMac: Codable, Identifiable, Equatable {
         queue = .init()
         draft = ""
         savedDrafts.removeAll()
-        workDraft = ""
         todoDraft = ""
         loadID = UUID()
         selectedChat = nil
-        selectedWork = nil
         thread = nil
         stream.removeAll()
         review = nil
@@ -463,7 +447,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
         case MobileProtocolError.revoked:
             return t("Mac 已撤销授权，请重新配对。", "Mac access was revoked. Pair again.")
         case MobileTransportError.hostOffline:
-            return t("中继尚未连接到 Mac。请打开 Mac 上的 Jarvis 并启用手机连接。", "The relay cannot reach your Mac. Open Jarvis and enable mobile access.")
+            return t("中继尚未连接到 Mac。请打开 Mac 上的 MemoraX Work 并启用手机连接。", "The relay cannot reach your Mac. Open MemoraX Work and enable mobile access.")
         case MobileTransportError.timeout:
             return t("连接超时。请确认 Mac 在线并重新生成配对码。", "Connection timed out. Check that your Mac is online and generate a new code.")
         case let urlError as URLError:
@@ -597,6 +581,10 @@ struct SavedMac: Codable, Identifiable, Equatable {
         let preview = MobilePreviewCache(url: record.previewURL, deviceID: record.id,
                                          macIK: record.host.ik, identity: identity)
         let engine = try SyncOutboxEngine(fileURL: record.url, transport: receipts, preview: preview)
+        // Retire old launch/approval requests before the first reconnect can replay them.
+        for item in engine.pending where item.op.hasPrefix("work.") {
+            try engine.discard(id: item.id)
+        }
         let deferred = pendingRoute?.deviceID == record.id ? pendingRoute : nil
         let resumedStep = mac?.id == record.id && deferred == nil ? tour : nil
         resetSession()
@@ -730,6 +718,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
 
     @discardableResult
     func submit(_ op: String, _ body: MobileBody, rev: Int? = nil, risk: Bool = false) -> String? {
+        guard !op.hasPrefix("work.") else { return nil }
         do {
             let id = try queue.enqueue(op: op, body: body, baseRev: rev, highRisk: risk)
             haptic()
@@ -756,7 +745,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
                 for item in sent { try applyDemo(item) }
             } else {
                 if sent.contains(where: { $0.op.hasPrefix("chat.") }), let id = selectedChat { await loadChat(id) }
-                if sent.contains(where: { $0.op.hasPrefix("work.") || $0.op.hasPrefix("dream.") }) {
+                if sent.contains(where: { $0.op.hasPrefix("dream.") }) {
                     try await engine.synchronize()
                 }
             }
@@ -773,39 +762,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
     private func applyDemo(_ item: OutboxMutation) throws {
         var snapshot = data
         let body = item.body
-        if item.op == "work.launch", let prompt = body["prompt"]?.string {
-            snapshot.workSessions.insert(
-                .init(
-                    agent: MobileWorkAgent(rawValue: body["agent"]?.string ?? "") ?? .codex,
-                    title: prompt, cwd: body["cwd"]?.string ?? "",
-                    access: MobileAccessLevel(rawValue: body["access"]?.string ?? "") ?? .readOnly,
-                    status: "running", live: true, lines: [.init(seq: 1, text: prompt, mine: true, sentAt: Date())],
-                    startedAt: Date(), updated: Date(),
-                    liveText: t("正在分析任务…", "Analyzing task…")), at: 0)
-        } else if let index = snapshot.workSessions.firstIndex(where: { $0.id == body["session_id"]?.string }) {
-            var row = snapshot.workSessions[index]
-            switch item.op {
-            case "work.stop":
-                row.live = false
-                row.status = "stopped"
-                row.gates = []
-                row.liveText = t("已停止", "Stopped")
-            case "work.answer_gate":
-                guard let gate = row.gates.first(where: { $0.id == body["gate_id"]?.string }) else { return }
-                row.gates.removeAll { $0.id == gate.id }
-                let allowed = body["choice"]?.string == "approve"
-                row.live = allowed
-                row.status = allowed ? "running" : "stopped"
-                row.liveText = allowed
-                    ? t("已允许，正在运行回归测试。", "Approved. Running the tests.")
-                    : t("已拒绝，未写入或运行测试。", "Denied. No tests were written or run.")
-            case "work.steer":
-                row.lines.append(
-                    .init(seq: row.lines.count + 1, text: body["text"]?.string ?? "", mine: true, sentAt: Date()))
-            default: break
-            }
-            snapshot.workSessions[index] = row
-        } else if item.op == "dream.trigger" {
+        if item.op == "dream.trigger" {
             snapshot.dreamDigest?.at = Date()
             snapshot.dreamDigest?.nextRun = Date().addingTimeInterval(7200)
             notify(t("演示整理已完成", "Demo review complete"))
@@ -840,12 +797,6 @@ struct SavedMac: Codable, Identifiable, Equatable {
         stream[id] = nil
     }
 
-    static func validWorkFolder(_ path: String) -> Bool {
-        // Same path grammar as RemoteServerProfile.validPath on Mac. Empty uses Mac default.
-        let value = path.clean
-        return value.isEmpty || ((value == "~" || value.hasPrefix("~/") || value.hasPrefix("/")) &&
-            value.utf8.count <= 4096 && value.rangeOfCharacter(from: .controlCharacters) == nil)
-    }
     func discard(_ item: OutboxMutation, includingDependents: Bool = false) throws {
         try queue.discard(id: item.id, includingDependents: includingDependents)
         if item.op == "chat.send", item.body["new_chat"] == true {
@@ -925,7 +876,7 @@ struct SavedMac: Codable, Identifiable, Equatable {
     func navigate(_ route: String) {
         let parts = route.split(separator: "/").map(String.init)
         guard let first = parts.first else { return }
-        guard ["chat", "dream", "dreaming", "work", "settings"].contains(first) else { return }
+        guard ["chat", "dream", "dreaming", "settings"].contains(first) else { return }
         if tour != nil { finishLesson() }
         panel = nil
         switch first {
@@ -936,10 +887,6 @@ struct SavedMac: Codable, Identifiable, Equatable {
         case "dream", "dreaming":
             tab = .jarvis
             desk = .dream
-        case "work":
-            tab = .work
-            selectedWork = parts.dropFirst().first
-            panel = selectedWork == nil ? nil : .work
         case "settings": tab = .settings
         default: break
         }

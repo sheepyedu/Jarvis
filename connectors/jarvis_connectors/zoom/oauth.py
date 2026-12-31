@@ -121,7 +121,7 @@ def login(profile, client, manual=False):
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(
-                '<title>Jarvis Zoom</title><script>history.replaceState(null,"","/done")</script>Jarvis 已收到 Zoom 授权响应，请查看应用中的验证结果。'.encode()
+                '<title>MemoraX Work Zoom</title><script>history.replaceState(null,"","/done")</script>MemoraX Work 已收到 Zoom 授权响应，请查看应用中的验证结果。'.encode()
             )
 
     with HTTPServer(("127.0.0.1", PORT), Handler) as server:

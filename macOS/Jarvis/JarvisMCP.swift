@@ -5,7 +5,7 @@ import Foundation
 /// by the host, never by a model argument. Dreaming uses snapshot IDs and evidence.
 enum JarvisMCP {
     typealias Object = [String: Any]
-    // Home, Work and Dreaming build *authorized* definitions before serializing.
+    // Home, background agents, and Dreaming build *authorized* definitions before serializing.
     // Never combine capabilities from unrelated endpoints.
     enum Transport { case mcp, dynamic }
     static func publish(_ tools: [Object], as transport: Transport = .mcp) -> [Object] {
@@ -24,9 +24,9 @@ enum JarvisMCP {
         }
     }
     static let privacy =
-        "isPrivate defaults to false, independent of memoryDomain. Keep ordinary work progress, tasks, meetings, technical plans, colleagues and partners non-private, even in personal chats or notes. Mark only friends or family, personal or sensitive matters, private conversations, explicitly confidential nonpublic facts, purely personal life or protected sources private. Work excludes private cards. The authorized audio service can read and edit them. Never save passwords or tokens. Set memoryDomain by the facts."
+        "isPrivate defaults to false, independent of memoryDomain. Keep ordinary work progress, tasks, meetings, technical plans, colleagues and partners non-private, even in personal chats or notes. Mark only friends or family, personal or sensitive matters, private conversations, explicitly confidential nonpublic facts, purely personal life or protected sources private. The authorized audio service can read and edit them. Never save passwords or tokens. Set the memoryDomain retrieval scope by the facts."
     static let guidance =
-        "isPrivate 控制访问范围，独立于 memoryDomain，默认 false。常规工作信息（项目进度、任务、会议、技术方案、一般协作）及工作上的同事与合作方均设为 false，即使来自个人对话或笔记。仅以下情况设为 true：私交朋友与家人、个人隐私（健康、财务、情感、敏感身份、私人私密谈话）、明确未公开的保密信息、纯私人生活记录，以及程序指定的受保护来源。私密卡不对 Work 开放，已获完整记忆授权的录音服务可以查询和更新。不保存密码或令牌，另按事实归属填写 memoryDomain（work、life、mixed）。人物标题只写完整姓名或已知称呼，班级、单位、身份和角色放进字段，不擅自补全未知姓名。"
+        "isPrivate 控制访问范围，独立于 memoryDomain，默认 false。常规工作信息（项目进度、任务、会议、技术方案、一般协作）及工作上的同事与合作方均设为 false，即使来自个人对话或笔记。仅以下情况设为 true：私交朋友与家人、个人隐私（健康、财务、情感、敏感身份、私人私密谈话）、明确未公开的保密信息、纯私人生活记录，以及程序指定的受保护来源。已获完整记忆授权的录音服务可以查询和更新私密卡。不保存密码或令牌，另按事实填写记忆的检索范围 memoryDomain（work、life、mixed）。人物标题只写完整姓名或已知称呼，班级、单位、身份和角色放进字段，不擅自补全未知姓名。"
     static func restricted(_ source: String) -> Bool { source == "wechat" || source == "wechat-export" }
     static let writes = ["memory_create", "memory_update", "todo_create", "todo_update"]
     static let id: Object = ["type": "string", "minLength": 1, "description": "Use the ID returned by this session."]
@@ -55,16 +55,18 @@ enum JarvisMCP {
         switch name {
         case "memory_create":
             accepted = [
-                "title", "category", "body", "fields", "peopleGroup", "state", "importance", "taskDomain",
-                "memoryDomain", "due", "isPrivate",
+                "title", "category", "body", "fields", "peopleGroup", "projectType", "projectCategoryID",
+                "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
+                "state", "importance", "memoryDomain", "due", "isPrivate",
             ]
         case "memory_update":
             accepted = [
-                "body", "appendBody", "fields", "peopleGroup", "state", "importance", "taskDomain", "memoryDomain",
-                "due", "isPrivate", "frozen",
+                "body", "appendBody", "fields", "peopleGroup", "projectType", "projectCategoryID",
+                "sector", "investmentStage", "epistemicKind", "derivedFrom", "evidenceQuotes", "projectProfile",
+                "state", "importance", "memoryDomain", "due", "isPrivate", "frozen",
             ]
-        case "todo_create": accepted = ["text", "priority", "taskDomain", "due"]
-        default: accepted = ["text", "priority", "taskDomain", "due", "done"]
+        case "todo_create": accepted = ["text", "priority", "due"]
+        default: accepted = ["text", "priority", "due", "done"]
         }
         fields = fields.filter { accepted.contains($0.key) }
         if memory {
@@ -113,7 +115,7 @@ enum JarvisMCP {
                 continue
             }
             let purpose = [
-                "memory_create": "Propose one new card (people, projects, tasks, knowledge or life).",
+                "memory_create": "Propose one new card (people, projects, tasks or knowledge).",
                 "memory_update": "Propose changes to an existing memory. Use body or appendBody.",
                 "todo_create": "Propose one new action for the user.",
                 "todo_update": "Propose a change to a to-do. Completion requires user confirmation.",
@@ -202,9 +204,26 @@ enum JarvisMCP {
         for key in ["offset", "limit", "text_offset"] {
             guard let raw = a[key] else { continue }
             guard let n = raw as? Int, CFGetTypeID(raw as CFTypeRef) != CFBooleanGetTypeID(),
-                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...1_000_000).contains(n))
+                key == "offset" ? n == 0 : (key == "limit" ? n > 0 : (0...Int(Int32.max)).contains(n))
             else { throw DreamInspector.Rejection("\(key): for a single id omit offset and use next_text_offset as text_offset.") }
             if key != "text_offset" { a[key] = nil }
+        }
+        if let rawLine = a["start_line"] {
+            guard let n = rawLine as? Int, CFGetTypeID(rawLine as CFTypeRef) != CFBooleanGetTypeID(), n >= 1 else {
+                throw DreamInspector.Rejection("start_line: use a 1-based positive line number.")
+            }
+        }
+        if let rawCap = a["max_chars"] {
+            guard let n = rawCap as? Int, CFGetTypeID(rawCap as CFTypeRef) != CFBooleanGetTypeID(),
+                  (400...DreamV4Index.maxEvidenceWindowChars).contains(n)
+            else {
+                throw DreamInspector.Rejection("max_chars: use an integer between 400 and \(DreamV4Index.maxEvidenceWindowChars).")
+            }
+        }
+        if let rawNum = a["numbered"] {
+            guard rawNum is Bool, CFGetTypeID(rawNum as CFTypeRef) == CFBooleanGetTypeID() else {
+                throw DreamInspector.Rejection("numbered: use a boolean.")
+            }
         }
         return a
     }
@@ -216,7 +235,7 @@ enum JarvisMCP {
         else {
             throw DreamInspector.Rejection("ids: supply a nonempty list of event IDs or refs.")
         }
-        if let field = Set(args.keys).subtracting(["ids", "offset", "limit", "text_offset"]).sorted().first {
+        if let field = Set(args.keys).subtracting(["ids", "offset", "limit", "text_offset", "max_chars", "numbered"]).sorted().first {
             throw DreamInspector.Rejection("ids: omit \(field) when reading a list. Use id for an individual event.")
         }
         func number(_ field: String, _ fallback: Int) throws -> Int {
@@ -293,15 +312,45 @@ struct DreamActions {
         }
         let schema = JarvisMCP.action(name, requireEvidence: JarvisMCP.needsEvidence(contract.stage))
         let fields = schema["properties"] as! Object
+        // Normalize harmless empty optional entries before field validation so fast models aren't blocked by blanks.
+        var normalizedArgs = args
+        if var fdict = normalizedArgs["fields"] as? [String: Any] {
+            for (k, v) in fdict {
+                if let s = v as? String, s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    fdict.removeValue(forKey: k)
+                }
+            }
+            normalizedArgs["fields"] = fdict.isEmpty ? nil : fdict
+        }
+        if let arr = normalizedArgs["derivedFrom"] as? [Any], arr.isEmpty { normalizedArgs["derivedFrom"] = nil }
+        if let arr = normalizedArgs["evidenceQuotes"] as? [Any], arr.isEmpty { normalizedArgs["evidenceQuotes"] = nil }
+        if let profile = normalizedArgs["projectProfile"] as? Object, profile.isEmpty { normalizedArgs["projectProfile"] = nil }
+        let args = normalizedArgs
+
         for key in schema["required"] as! [String] where args[key] == nil {
             throw Reject("\(name).\(key): field required.")
         }
         for (field, value) in args {
             guard let spec = fields[field] as? Object else {
-                throw Reject("\(name).\(field): unsupported field. Check tools/list.")
+                throw Reject("\(name).\(field): unsupported field. Allowed keys: \(fields.keys.sorted().joined(separator: ", ")).")
             }
             if field == "evidence" { continue }
             do { try AssistantEdits.validate([field: value], JarvisMCP.shape([field: spec], [])) } catch {
+                if field == "fields" {
+                    throw Reject("\(name).fields: must be an object with string keys \"0\"..\"5\" and non-empty string values (<=4000 chars). Omit unknown keys.")
+                }
+                if field == "evidenceQuotes" {
+                    throw Reject("\(name).evidenceQuotes: each item requires {source, title, quote (<=400 chars)} with optional location/ref/id only.")
+                }
+                if field == "projectProfile" {
+                    throw Reject("\(name).projectProfile: allowed keys are summary (<=200 chars), background (<=4000), productTech (<=100 chars), marketCompetition (<=4000), keyQuestions ([{question, suggestedAction?, source?}]).")
+                }
+                if field == "investmentStage" {
+                    throw Reject("\(name).investmentStage: must be one of \(InvestmentStage.allCases.map(\.rawValue).joined(separator: ", ")).")
+                }
+                if field == "epistemicKind" {
+                    throw Reject("\(name).epistemicKind: must be one of fact, inference, preference, opinion.")
+                }
                 throw Reject("\(name).\(field): invalid type, length or value. Check tools/list.")
             }
         }
@@ -336,9 +385,39 @@ struct DreamActions {
                 if args["importance"] != nil && !["tasks", "knowledge"].contains(domain) {
                     throw Reject("importance: tasks or knowledge only.")
                 }
+                if args["projectType"] != nil && domain != "projects" { throw Reject("projectType: projects only.") }
+                if args["projectCategoryID"] != nil && domain != "projects" {
+                    throw Reject("projectCategoryID: projects only.")
+                }
+                if args["investmentStage"] != nil && domain != "projects" {
+                    throw Reject("investmentStage: projects only.")
+                }
+                if args["projectProfile"] != nil && domain != "projects" {
+                    throw Reject("projectProfile: projects only.")
+                }
+                if args["sector"] != nil && !["projects", "knowledge"].contains(domain) {
+                    throw Reject("sector: projects or knowledge only.")
+                }
+                if let sector = args["sector"] as? String,
+                   !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    _ = try DreamV4Guards.validateSubSector(sector, existingSectors: contract.existingSectors ?? [])
+                }
+                if let ek = args["epistemicKind"] as? String, MemoryEpistemicKind.parse(ek) == .fact, evidence.isEmpty {
+                    throw Reject("epistemicKind: fact requires verified evidence IDs.")
+                }
+                if let profile = args["projectProfile"] as? Object {
+                    if let summary = profile["summary"] as? String,
+                       summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                        throw Reject("projectProfile.summary: exceeds \(DreamV4Guards.maxProjectSummaryChars) characters.")
+                    }
+                    if let tech = profile["productTech"] as? String,
+                       tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                        throw Reject("projectProfile.productTech: exceeds \(DreamV4Guards.maxProductTechChars) characters.")
+                    }
+                }
                 if args["peopleGroup"] != nil && domain != "people" { throw Reject("peopleGroup: people only.") }
-                if (args["due"] != nil || args["taskDomain"] != nil) && domain != "tasks" {
-                    throw Reject("due / taskDomain: tasks only.")
+                if args["due"] != nil && domain != "tasks" {
+                    throw Reject("due: tasks only.")
                 }
                 if let state = args["state"] as? Int, let category = MemoryCategory(rawValue: domain),
                     !category.states.indices.contains(state)
@@ -355,13 +434,65 @@ struct DreamActions {
         } else {
             var value = args
             value["evidence"] = nil
-            if name == "memory_create",
-                (value["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            {
-                throw Reject("memory_create.body: supply a factual description.")
+            if name == "memory_create" {
+                let domain = value["category"] as? String ?? ""
+                if (value["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw Reject("memory_create.title: supply a non-empty title.")
+                }
+                if (value["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw Reject("memory_create.body: supply a factual description.")
+                }
+                if value["importance"] != nil && !["tasks", "knowledge"].contains(domain) {
+                    throw Reject("memory_create.importance: tasks or knowledge only; omit importance for \(domain).")
+                }
+                if value["peopleGroup"] != nil && domain != "people" {
+                    throw Reject("memory_create.peopleGroup: people only; omit for \(domain).")
+                }
+                if value["projectType"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectType: projects only; omit for \(domain).")
+                }
+                if value["projectCategoryID"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectCategoryID: projects only; omit for \(domain).")
+                }
+                if value["investmentStage"] != nil && domain != "projects" {
+                    throw Reject("memory_create.investmentStage: projects only; omit for \(domain).")
+                }
+                if value["projectProfile"] != nil && domain != "projects" {
+                    throw Reject("memory_create.projectProfile: projects only; omit for \(domain).")
+                }
+                if value["due"] != nil && domain != "tasks" {
+                    throw Reject("memory_create.due: tasks only; omit for \(domain).")
+                }
+                if value["due"] != nil && (value["fields"] as? [String: String])?["3"] != nil {
+                    throw Reject("memory_create.due: do not set both due and fields[\"3\"].")
+                }
+                if value["sector"] != nil && !["projects", "knowledge"].contains(domain) {
+                    throw Reject("memory_create.sector: projects or knowledge only; omit for \(domain).")
+                }
+                if let state = value["state"] as? Int, let cat = MemoryCategory(rawValue: domain),
+                   !cat.states.indices.contains(state) {
+                    throw Reject("memory_create.state: must be 0...\(cat.states.count - 1) for \(domain).")
+                }
+                if let sector = value["sector"] as? String,
+                   !sector.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    _ = try DreamV4Guards.validateSubSector(sector, existingSectors: contract.existingSectors ?? [])
+                }
+                if let ek = value["epistemicKind"] as? String, MemoryEpistemicKind.parse(ek) == .fact, evidence.isEmpty {
+                    throw Reject("epistemicKind: fact requires verified evidence IDs.")
+                }
+                if let profile = value["projectProfile"] as? Object {
+                    if let summary = profile["summary"] as? String,
+                       summary.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProjectSummaryChars {
+                        throw Reject("projectProfile.summary: exceeds \(DreamV4Guards.maxProjectSummaryChars) characters.")
+                    }
+                    if let tech = profile["productTech"] as? String,
+                       tech.trimmingCharacters(in: .whitespacesAndNewlines).count > DreamV4Guards.maxProductTechChars {
+                        throw Reject("projectProfile.productTech: exceeds \(DreamV4Guards.maxProductTechChars) characters.")
+                    }
+                }
             }
             do { try AssistantEdits.validateCreation(name: name, args: value) } catch {
-                throw Reject("\(name): verify category-specific fields, dates and nonempty text.")
+                throw Reject("\(name): validation failed (\(error)). Check category-specific fields, ISO dates (YYYY-MM-DD), and non-empty text.")
             }
         }
         let id = key(name, args)

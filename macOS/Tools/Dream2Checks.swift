@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SQLite3
 
@@ -16,16 +17,27 @@ import SQLite3
     static func main() async {
         DreamHarness.runIfRequested()
         do {
+            if CommandLine.arguments.dropFirst().first == "--frozen" { try FrozenReadback.run(); return }
             let fm = FileManager.default
             let root = fm.temporaryDirectory.appendingPathComponent("Dream2Checks-" + UUID().uuidString)
             try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: root) }
             try expect(WorkBridge.resolve("codex")?.hasSuffix("/mock-assistant") == true, "fixture CLI required")
+            try relatedMemories()
+            try taskPairLookups()
+            try archiveSuggestions()
+            try await localOrganizing(root)
             try deadlines(root)
             try progressLabels()
             try schedule()
             try await deferredPeriodEnd(root)
             try deltaTools()
+            try deltaOverviewGroups()
+            try await materialFormats(root)
+            try await materialDelivery(root)
+            try await materialLifecycle(root)
+            try await materialBoundaries(root)
+            try await materialChallenges(root)
             try coverage()
             try inspection()
             try await edits(root)
@@ -35,11 +47,280 @@ import SQLite3
             try await notifications(root)
             try manifest(root)
             try await tickets(root)
+            try flowRouting(root)
+            try projectClassification(root)
             print("PASS Dreaming 2.0 offline regression suite")
         } catch {
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func relatedMemories() throws {
+        var source = MemoryRecord(title: "Task", body: "", category: .tasks)
+        let incoming = MemoryRecord(title: "Incoming", body: "", category: .projects, links: [source.id])
+        let outgoing = MemoryRecord(title: "Outgoing", body: "", category: .projects)
+        let unrelated = MemoryRecord(title: "Other", body: "", category: .projects)
+        let projects = [incoming, unrelated, outgoing]
+        try expect(source.related(in: projects) == [incoming], "reverse link with no outgoing links")
+        source.links = [outgoing.id, UUID(), outgoing.id, incoming.id]
+        try expect(source.related(in: projects) == [incoming, outgoing], "preserve scope and order across duplicate links")
+        try expect(source.related(in: []).isEmpty, "no visible candidates")
+    }
+
+    static func taskPairLookups() throws {
+        let muted = MemoryRecord(title: "Muted", body: "", category: .tasks)
+        let done = MemoryRecord(title: "Completed", body: "", category: .tasks, state: 4)
+        let other = MemoryRecord(title: "Other", body: "", category: .tasks)
+        var todo = JournalTodo(text: "Shared")
+        let second = JournalTodo(text: "Second")
+        let pairs = [
+            TaskPair(muted, todo: todo.id, fromTodo: false, muted: true),
+            TaskPair(done, todo: todo.id, fromTodo: false),
+            TaskPair(other, todo: todo.id, fromTodo: false),
+            TaskPair(done, todo: second.id, fromTodo: false),
+        ]
+        let index = DreamTaskPairIndex(pairs)
+        try expect(index.pairedTaskIDs == [muted.id, done.id, other.id], "keep even muted tasks")
+        try expect(index.taskID(for: todo) == done.id, "first unmuted pair includes completed tasks")
+        todo.privateTaskID = UUID()
+        try expect(index.taskID(for: todo) == todo.privateTaskID, "private task takes precedence")
+        let direct = JournalTodo(id: done.id, text: "Direct")
+        for todos in [["t1": todo, "t2": second], ["t1": todo, "t2": second, "t3": direct]] {
+            let origins = index.origins(in: todos)
+            for row in [muted, done, other] {
+                let paired = pairs.first { $0.task == row.id && $0.muted != true }?.todo
+                let expected = todos.first { $0.value.id == paired || $0.value.id == row.id }?.key
+                try expect(origins[row.id] == expected, "first matching todo in catalog order")
+            }
+        }
+    }
+
+    static func archiveSuggestions() throws {
+        let proposal = TodoCompletionProposal(signature: "review", at: now, reason: "Delivered", sources: [])
+        var desk = PersonalDesk()
+        var task = MemoryRecord(title: "Follow up", body: "", category: .tasks, isPrivate: true, state: 3)
+        let direct = MemoryRecord(title: "Direct", body: "", category: .projects, state: 2,
+                                  links: [task.id], finishProposal: proposal)
+        let reverse = MemoryRecord(title: "Reverse", body: "", category: .projects, finishProposal: proposal)
+        let independent = MemoryRecord(title: "Independent", body: "", category: .projects, finishProposal: proposal)
+        var rows = [direct, reverse, independent]
+        let shown = ArchiveSuggestion.pending(rows, desk)
+        try expect(shown.count == 3, "projects initially eligible")
+
+        // A private task linked after opening the sheet blocks both projects on revalidation.
+        task.links = [reverse.id]
+        rows.append(task)
+        do {
+            try ArchiveSuggestion.resolve(shown, complete: true, rows: &rows, desk: &desk, at: now)
+            throw Failure(check: "stale project suggestion accepted")
+        } catch DreamTransaction.Failure.conflict {}
+        try expect(ArchiveSuggestion.pending(rows, desk).map(\.id) == [.project(independent.id)], "both link directions")
+        var stale = rows
+        try expect(TaskSync.clearObsoleteSuggestions(&stale) &&
+            stale.filter { $0.finishProposal != nil }.map(\.id) == [independent.id], "same rule when clearing proposals")
+
+        // The undo view has the original edges. A project merge can put the
+        // project-to-task edge on a different card in the committed graph.
+        var undoView = [direct, reverse, independent]
+        undoView[0].links = []
+        try expect(TaskSync.clearObsoleteSuggestions(&undoView, openWorkIn: rows) &&
+            undoView.filter { $0.finishProposal != nil }.map(\.id) == [independent.id] &&
+            undoView.allSatisfy { $0.links.isEmpty }, "final graph invalidates both directions without copying links")
+
+        rows[3].frozenAt = now
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "frozen tasks do not block projects")
+        rows[3].frozenAt = nil
+        rows[3].state = 4
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "completed tasks do not block projects")
+    }
+
+    static func projectClassification(_ root: URL) throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("types/desktop"))
+        let folder = root.appendingPathComponent("types/memory")
+        let memory = MemoryStore(folder: folder)
+        let legacy = MemoryRecord(title: "Investment club", body: "Book review", category: .projects, state: 1)
+        let decoded = try JSONDecoder().decode(MemoryRecord.self, from: JSONEncoder().encode(legacy))
+        let investments = TopicRefinement(projectType: .investment)
+        let other = TopicRefinement(projectType: .unclassified)
+        try expect(other.matches(decoded) && !investments.matches(decoded), "no classification by keyword")
+        try expect(investments.applying(to: decoded).state == 1, "type independent of progress")
+        let args: Object = ["category": "projects", "title": "Orion", "body": "Invested in Orion", "projectType": "investment"]
+        try AssistantEdits.validateCreation(name: "memory_create", args: args)
+        for invalid in [["category": "knowledge"], ["projectType": "unknown"]] {
+            let malformed = args.merging(invalid) { _, new in new }
+            try expect((try? AssistantEdits.validateCreation(name: "memory_create", args: malformed)) == nil, "invalid type")
+        }
+        _ = try AssistantEdits.apply(name: "memory_create", args: args, app: app, memories: memory, dreaming: true)
+        guard var row = memory.records.first else { throw Failure(check: "missing project") }
+        try expect(investments.matches(row) && !other.matches(row), "structured investment type")
+        row.selectProjectType(.unclassified)
+        memory.save(row)
+        let reopened = MemoryStore(folder: folder)
+        guard let saved = reopened.records.first else { throw Failure(check: "missing saved project") }
+        _ = try AssistantEdits.apply(name: "memory_update", args: [
+            "id": saved.id.uuidString, "expectedRevision": AssistantEdits.revision(saved),
+            "projectType": "investment", "appendBody": "New evidence"
+        ], app: app, memories: reopened, dreaming: true)
+        try expect(reopened.records.first.map {
+            other.matches($0) && $0.projectTypeManual == true && $0.body.contains("New evidence")
+        } == true, "manual correction survives reload and Dreaming update")
+        print("PASS project filters, legacy records, structured types and manual precedence")
+    }
+
+    static func flowRouting(_ root: URL) throws {
+        let app = JarvisStore(dataFolder: root.appendingPathComponent("flow/desktop"))
+        let memory = MemoryStore(folder: root.appendingPathComponent("flow/memory"))
+        app.assistantLibrary = memory
+        let person = MemoryRecord(title: "Lookup", body: "Notes", category: .people)
+        memory.save(person)
+        app.draft = "draft"
+        app.searchDestination = .memory(person.id)
+        app.finishSearch()
+        try expect(app.searchMemoryID == person.id && app.memoryCategory == .people && app.draft == "draft", "memory search navigation")
+        app.section = .jarvis
+        var hidden = person
+        hidden.isPrivate = true
+        memory.save(hidden)
+        app.searchDestination = .memory(person.id)
+        app.finishSearch()
+        try expect(app.section == .jarvis && app.searchMemoryID == nil, "private memory not opened")
+        for agent in WorkAgent.allCases {
+            let ids = Set(ChatCommand.palette(home: true, agent: agent).map(\.id))
+            try expect(ids.isDisjoint(with: ["work", "agents", "board"]), "no Work command")
+        }
+        let names = AssistantChannel.definitions.compactMap { $0["name"] as? String }
+        try expect(!names.contains { $0.hasPrefix("work_") } && names.contains("dream_status"), "no Work tools")
+        app.draft = "/work keep private"
+        app.send(records: [])
+        try expect(app.pending == nil && app.draft == "/work keep private" && app.chatInput.error != nil, "retired command stays local")
+        print("PASS search routing, privacy and retired Work commands and tools")
+    }
+
+    static func localOrganizing(_ root: URL) async throws {
+        let base = root.appendingPathComponent("on-device")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let folder = base.appendingPathComponent("memory")
+        let store = MemoryStore(folder: folder)
+        var clock = Date()
+        var calls = 0
+        let runtime = DreamRuntime(engine: DreamingEngine(clock: { clock }, sources: { [] }, replay: true,
+            sourceRoot: base, answer: { _ in
+                calls += 1
+                return #"{"summary":"Obsidian","edits":[]}"#
+            }))
+        guard let category = store.createProjectCategory(name: "Obsidian", keywords: ["wrong"]) else {
+            throw Failure(check: "category creation")
+        }
+        let project = MemoryRecord(title: "Pinecone", body: "Telescope", category: .projects, state: 2)
+        var locked = MemoryRecord(title: "Locked", body: "Telescope", category: .projects, state: 3)
+        locked.selectProjectCategory(ProjectCategory.unclassifiedID)
+        try expect(store.save(project) && store.save(locked), "local work queued")
+        guard let edited = store.createProjectCategory(name: "Sky", keywords: [" Telescope ", "telescope"], editing: category) else {
+            throw Failure(check: "edit rules")
+        }
+        try expect(edited.id == category.id && edited.keywords == ["Telescope"] && edited.createdAt == category.createdAt &&
+            store.createProjectCategory(name: "Old", keywords: [], editing: category) == nil, "stable rules and stale edit rejected")
+        let repair = PendingMemoryChange(title: "Await confirmation", actionKind: .repairNeeded, sourceRef: "test")
+        store.enqueuePendingChange(repair)
+        try expect(runtime.setInterval(0, app: app), "set manual only")
+        clock = clock.addingTimeInterval(86400)
+        runtime.tick(app: app, memories: store)
+        try expect((try DreamHistory.read(app.home)).manualOnly == true && runtime.nextTrigger == nil &&
+            !runtime.canStart(at: clock, manual: false) && !store.localWork.isEmpty, "manual-only survives relaunch")
+        runtime.triggerImmediateOrganize(app: app, memories: store)
+        let active = store.records.first { $0.id == project.id }
+        try expect(active?.resolvedProjectCategoryID == edited.id && active?.state == 2 &&
+            store.records.first(where: { $0.id == locked.id })?.resolvedProjectCategoryID == ProjectCategory.unclassifiedID &&
+            store.pendingChanges == [repair] && runtime.history.cursor == nil && calls == 0 && app.notify?.title.contains("1") == true,
+            "unconfigured manual, no fake connector checkpoint, repair retained")
+        try expect(MemoryCategory.projects.states.map { $0.0 } == ["规划中","进行中","遇阻","已完成","已归档"] &&
+            InvestmentStage.allCases.count == 9, "stage and state indices")
+        try expect(runtime.setInterval(1, app: app), "reenable interval")
+        var note = TopicActions.draft(.knowledge, linkedTo: project)
+        note.title = "Mosaic"
+        let person = MemoryRecord(title: "Rae", body: "Optics", category: .people)
+        try expect(store.save(note) && store.save(person) && store.addLink(between: project.id, and: person.id), "links")
+        let index = TopicIndex(store.records)
+        let filter = TopicRefinement(project: .project(project.id))
+        try expect(filter.includes(note, index: index) && filter.includes(person, index: index) &&
+            !TopicRefinement(project: .independent).includes(note, index: index), "linked knowledge and people both directions")
+        runtime.tick(app: app, memories: store)
+        try expect(!store.localWork.isEmpty, "not due yet")
+        clock = clock.addingTimeInterval(62)
+        runtime.tick(app: app, memories: store)
+        try expect(MemoryStore(folder: folder).pendingChanges == [repair] && calls == 0 &&
+            store.usageStats.organizeCount == 2, "automatic offline and durable, no model")
+        guard let live = store.records.first(where: { $0.id == project.id }) else { throw Failure(check: "live project") }
+        try expect(store.archive(live) && !store.archive(live) && !store.save(live), "archive rejects stale editors")
+        guard let archived = store.allRecords.first(where: { $0.id == live.id && $0.isFrozen }) else {
+            throw Failure(check: "archived row")
+        }
+        try expect(!store.records.contains { $0.links.contains(project.id) } &&
+            LocalMemorySummary.render(store.allRecords, label: "local")?.contains("Pinecone") != true, "archive hides and invalidates summary")
+        try store.restoreArchived(archived, app: app)
+        try expect(!store.permanentlyRemoveArchived(archived) && store.localWork.contains { $0.recordID == project.id }
+            && TopicIndex(store.records)[note].contains { $0.id == project.id }, "restore links, reject stale purge")
+        try expect(store.archive(store.records.first { $0.id == project.id }!) &&
+            store.permanentlyRemoveArchived(store.allRecords.first { $0.id == project.id }!) &&
+            !store.allRecords.contains { $0.id == project.id || $0.links.contains(project.id) }, "archive purge unlinks")
+        let reminder = JournalTodo(text: "Mint standalone")
+        app.persist(reminder)
+        try DreamTransaction.syncTasks(app: app, library: store, at: clock)
+        guard let mirror = store.records.first(where: { $0.id == reminder.id }) else { throw Failure(check: "mirror") }
+        try expect(store.archive(mirror, app: app), "stored archive")
+        try DreamTransaction.syncTasks(app: app, library: store, at: clock)
+        try expect(!store.records.contains { $0.title == reminder.text }, "dormant pair does not recreate a task")
+        let frozen = store.allRecords.first { $0.id == reminder.id }!
+        try DreamTransaction.deleteArchived(frozen, app: app, library: store)
+        try DreamTransaction.syncTasks(app: app, library: store, at: clock)
+        try expect(!store.allRecords.contains { $0.title == reminder.text } && app.desk.todos.contains { $0.id == reminder.id },
+                   "permanent removal keeps native reminder without recreating its mirror")
+        app.discardTodo(reminder)
+        // An initialized V4 scan distinguishes mirrored edits from new evidence.
+        let day = Calendar.current.startOfDay(for: Date())
+        clock = day.addingTimeInterval(12 * 3600)
+        var history = DreamHistory()
+        history.initialStart = day
+        history.cursor = clock.addingTimeInterval(-3600)
+        history.nextDaily = day
+        history.deltaModeEnabled = true
+        try history.save(app.home)
+        app.homeAccess = .full
+        try expect(store.add(title: "Third", body: "On device"), "queued initialized")
+        app.desk.activity = [JarvisChange(target: note.id, area: "memory", action: "edit", details: [], viaAssistant: false)]
+        app.desk.activity?[0].at = clock.addingTimeInterval(-120)
+        try await runtime.advance(to: clock, app: app, library: store, manual: true)
+        try expect(calls == 0 && store.localWork.isEmpty && runtime.history.cursor == history.cursor, "no empty delta")
+        app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "Obsidian", time: clock.addingTimeInterval(-60))])]
+        try expect(store.add(title: "Fourth", body: "Mixed"), "queued mixed")
+        try await runtime.advance(to: clock, app: app, library: store, manual: true)
+        try expect(calls > 0 && runtime.history.entries.contains { $0.stage == .increment }, "new evidence still runs V4")
+        // Interrupt the three changed files in the local transaction. The
+        // desktop can remain untouched and no revocation cleanup should run.
+        for fileIndex in [0, 2, 3] {
+            let area = root.appendingPathComponent("local-interrupt-\(fileIndex)")
+            let desk = JarvisStore(dataFolder: area.appendingPathComponent("desktop"))
+            let memory = area.appendingPathComponent("memory")
+            let lib = MemoryStore(folder: memory)
+            let service = DreamRuntime(engine: DreamingEngine(clock: { clock }, sources: { [] }, replay: true))
+            guard let match = lib.createProjectCategory(name: "Scope", keywords: ["Telescope"]), lib.save(project)
+            else { throw Failure(check: "local interrupt fixture") }
+            let tickets = area.appendingPathComponent("dreaming/tickets")
+            try FileManager.default.createDirectory(at: tickets, withIntermediateDirectories: true)
+            DreamTransaction.interruptAfterFile = fileIndex
+            service.triggerImmediateOrganize(app: desk, memories: lib)
+            DreamTransaction.interruptAfterFile = nil
+            try expect(DreamTransaction.hasPending(home: desk.home), "local interruption \(fileIndex)")
+            try DreamTransaction.recover(home: desk.home)
+            let recovered = MemoryStore(folder: memory)
+            try expect(recovered.pendingChanges.isEmpty && recovered.records.first?.resolvedProjectCategoryID == match.id &&
+                recovered.usageStats.organizeCount == 1 && FileManager.default.fileExists(atPath: tickets.path),
+                "recover classifications and edits without revocation cleanup")
+        }
+        print("PASS local-only automatic and manual work, mixed V4, stable categories, links, archive and purge")
     }
 
     static func deadlines(_ root: URL) throws {
@@ -199,6 +480,189 @@ import SQLite3
         return value
     }
 
+    static func materialFormats(_ root: URL) async throws {
+        let store = MaterialStore(root: root.appendingPathComponent("format-copies"))
+        let head = String(repeating: "甲", count: 800)
+        let tail = String(repeating: "乙", count: 799) + "🚀"
+        try expect(MaterialDream.excerpt(head + tail) == head + tail, "1600 Unicode characters")
+        let expected = head + "中间内容" + tail
+        try expect(MaterialDream.excerpt(head + "中" + tail) == head + "中" + tail, "1601 characters retain middle")
+        for ext in ["txt", "md", "markdown", "csv", "tsv", "json"] {
+            let url = root.appendingPathComponent("report." + ext)
+            try Data((head + "中间内容" + tail).utf8).write(to: url)
+            _ = try await store.upload(url)
+            try FileManager.default.removeItem(at: url)
+        }
+        let b64 = Data("Safe observation\npassword=example\nperson@example.org".utf8).base64EncodedString()
+        let msg = "Subject: Omitted\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64
+        let body = try MaterialDocument.read(Data(msg.utf8), ext: "eml")
+        try expect(body.contains("Safe observation") && body.contains("[redacted]") &&
+            !body.contains("example") && !body.contains("Omitted"), "mail body before redaction")
+        let mime = "Content-Type: multipart/mixed;\n boundary=\"fixture\"\n\n--fixture\nContent-Disposition: attachment\n\nOmitted\n--fixture\nContent-Type: text/plain\nContent-Transfer-Encoding: quoted-printable\n\nReady=20to=\n=20ship\n--fixture--"
+        let part = try MaterialDocument.read(Data(mime.utf8), ext: "eml")
+        try expect(part.contains("Ready to ship") && !part.contains("Omitted"), "folded MIME, skipped attachments")
+        let html = "<html><body><p>Only visible</p><script>HiddenActive()</script><p>正文</p></body></html>"
+        let extracted = try MaterialDocument.read(Data(html.utf8), ext: "html")
+        try expect(extracted.contains("Only visible") && extracted.contains("正文") && !extracted.contains("HiddenActive"),
+                   "HTML text without embedded script")
+        let clipped = "<html><body><p>safe</p><p>pass<b>word</b>=omitted</p><div>recover</div><a href=\"bad"
+        let recovered = try MaterialDocument.read(Data(clipped.utf8), ext: "html")
+        try expect(recovered.contains("recover") && recovered.contains("[redacted]") && !recovered.contains("omitted"),
+                   "recover clipped HTML without splitting inline sensitive text")
+        let doc = NSAttributedString(string: "Project Orion")
+        let docx = try doc.data(from: NSRange(location: 0, length: doc.length),
+                                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
+        func save(_ data: Data, _ format: String, _ name: String) async throws {
+            _ = try await store.importFeishu(data: data, title: name, format: format, account: "test",
+                kind: format == "docx" ? "document" : "meeting", sourceID: name, revision: "1")
+        }
+        try await save(docx, "docx", "Orion")
+        try await save(Data("Approved".utf8), "md", "Summary")
+        for blank in [false, true] {
+            var box = CGRect(x: 0, y: 0, width: 320, height: 240)
+            let data = NSMutableData()
+            let context = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
+            context.beginPDFPage(nil)
+            if !blank {
+                context.textPosition = CGPoint(x: 10, y: 120)
+                CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "Meeting notes",
+                    attributes: [.font: NSFont.systemFont(ofSize: 14)])), context)
+            }
+            context.endPDFPage()
+            context.closePDF()
+            try await save(data as Data, "pdf", blank ? "Blank" : "Minutes")
+        }
+        let rows = try await MaterialDream.pending(in: store, before: .distantFuture, history: DreamHistory())
+        try expect(rows.count == 9 && rows.filter { $0.text == expected }.count == 6,
+                   "only eligible formats with text enter Dreaming: \(rows.map(\.title))")
+        try expect(rows.contains { $0.text.contains("Project Orion") } && rows.contains { $0.text == "Approved" }
+            && rows.contains { $0.text.contains("[Page 1]\nMeeting notes") }, "Feishu DOCX, Markdown and PDF")
+        let row = rows.first { $0.title == "report.txt" }!
+        let index = try DreamDeltaIndex.build(rows: [row], deltas: [
+            .init(ref: row.ref, source: row.source, occurred: row.date, discovered: row.date,
+                  changeKind: .new, isLate: false, signature: DreamStamp.signature(row), revision: nil)
+        ], end: row.date.addingTimeInterval(1), coverage: [])
+        defer { index.cleanUp() }
+        let output = try DreamDeltaReader.query(file: index.file, method: "evidence_get", args: ["id": "e1"])
+        let first = (output["items"] as? [Object])?.first
+        try expect(first?["text"] as? String == expected && first?["next_text_offset"] == nil, "model sees full tail")
+        print("PASS material formats, offline copies, blank PDF, Unicode excerpt and model readback")
+    }
+
+    static func materialDelivery(_ root: URL) async throws {
+        let base = root.appendingPathComponent("deliver")
+        let app = JarvisStore(dataFolder: base.appendingPathComponent("desktop"))
+        let store = app.materials.store
+        let memory = base.appendingPathComponent("memory")
+        let library = MemoryStore(folder: memory)
+        let url = root.appendingPathComponent("project.md")
+        func upload(_ text: String) async throws -> MaterialRecord {
+            try Data(text.utf8).write(to: url)
+            return try await store.upload(url).record
+        }
+        let original = try await upload("Proposal")
+        let current = try await upload("Orion ships in May")
+        let ref = MaterialDream.reference(current)
+        app.account = WorkAccount(signedIn: true)
+        try expect(MaterialDream.reference(original) != ref, "different references for different revisions")
+        let day = Calendar.current.startOfDay(for: current.updatedAt.addingTimeInterval(10 * 86400))
+        var clock = day.addingTimeInterval(10 * 3600)
+        var history = DreamHistory()
+        history.deltaModeEnabled = true
+        history.initialStart = original.updatedAt.addingTimeInterval(-3600)
+        history.cursor = original.updatedAt
+        history.nextDaily = day
+        try history.save(app.home)
+        var calls = 0
+        var replaceInFlight = false
+        var simulateFailure = true
+        let engine = DreamingEngine(book: BriefingStore { _ in "# Review\n\n## Summary\nOK" },
+            clock: { clock }, sources: { [] }, replay: true, sourceRoot: base, answer: { prompt in
+                if simulateFailure { throw Failure(check: "mock model unavailable") }
+                calls += 1
+                try expect(prompt.contains("materials"), "material-only delta")
+                if replaceInFlight { _ = try await upload("Revised to June") }
+                if calls == 1 {
+                    return #"{"summary":"Release","edits":[{"tool":"memory_create","arguments":{"category":"knowledge","title":"Orion release","body":"Orion ships in May"},"evidence":["e1"]}]}"#
+                }
+                return #"{"summary":"No new card","edits":[]}"#
+            })
+        let runtime = DreamRuntime(engine: engine)
+        func study(_ record: MaterialRecord) async throws {
+            let approval = MaterialApproval([record], history: try DreamHistory.read(app.home), app: app)
+            try await runtime.study(approval, app: app, library: library)
+        }
+        // Scheduled, ordinary manual and restarted passes are never study consent.
+        try await runtime.advance(to: clock, app: app, library: library)
+        try expect(calls == 0 && (try DreamHistory.read(app.home)).seen[ref] == nil, "no automatic material upload")
+        let moved = base.appendingPathComponent("moved")
+        try FileManager.default.moveItem(at: current.fileURL, to: moved)
+        do { try await study(current); throw Failure(check: "missing copy accepted") }
+        catch MaterialDocument.Problem.noText {}
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .unreadable, "unreadable version")
+        try FileManager.default.moveItem(at: moved, to: current.fileURL)
+        clock = day.addingTimeInterval(12 * 3600)
+        do {
+            try await study(current)
+            throw Failure(check: "expected the model failure to propagate")
+        } catch let failure as Failure where failure.check == "mock model unavailable" {}
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .failed && runtime.history.seen[ref] == nil,
+                   "model failure is visible without consuming the document")
+        simulateFailure = false
+        clock = day.addingTimeInterval(14 * 3600)
+        let blankURL = root.appendingPathComponent("blank.txt")
+        try Data("  \n\t  ".utf8).write(to: blankURL)
+        let blank = try await store.upload(blankURL).record
+        do {
+            _ = try await app.materials.prepareApproval([blank, original, current], app: app)
+            throw Failure(check: "J05 stale selection must not be silently filtered")
+        } catch MaterialStore.Failure.changedDuringRead {}
+        let empty = try await app.materials.prepareApproval([blank], app: app)
+        try expect(empty == nil && app.materials.notice.contains("blank.txt") && calls == 0,
+                   "J05 all blank files stay local, without a consent sheet")
+        guard let approval = try await app.materials.prepareApproval([blank, current], app: app) else {
+            throw Failure(check: "J05 mixed batch rejected")
+        }
+        try expect(approval.files == [current] && approval.skipped == [blank], "J05 exact filtered consent")
+        try await runtime.study(approval, app: app, library: library)
+        let saved = try DreamHistory.read(app.home)
+        try expect(saved.seen[MaterialDream.reference(blank)] == nil && calls == 1,
+                   "J05 only the readable version reached the model")
+        print("PASS J05 blank and mixed preflight, exact one-time analysis")
+        try expect(MaterialProcessing.status(current, runtime: runtime) == .done && runtime.failedMaterials[ref] == nil,
+                   "processed version clears transient failure")
+        let cards = MemoryStore(folder: memory).records
+        try expect(calls == 1 && saved.seen[ref]?.at == current.updatedAt, "confirmed after long offline period")
+        try expect(cards.count == 1 && cards.first?.body == "Orion ships in May" && cards.first?.source.contains(ref) == true,
+                   "persisted card and citation")
+        let cited = try await TimelineEvent.evidence(ref, history: saved, app: app)
+        let interrupted = try DreamManifest.sync(home: app.home, at: clock, rows: [cited], seen: [:])
+        try expect(interrupted.pending == 1, "interrupted manifest")
+        try expect(cited.text == "Orion ships in May", "local citation shows current copy")
+        _ = try await upload("Orion ships in May")
+        clock = day.addingTimeInterval(16 * 3600)
+        try await DreamRuntime(engine: engine).advance(to: clock, app: app, library: library)
+        try expect(calls == 1 && (try DreamManifest.totals(home: app.home)).pending == 0,
+                   "repair stale counter without repeating a committed upload")
+        let updated = try await upload("Under review")
+        replaceInFlight = true
+        clock = day.addingTimeInterval(18 * 3600)
+        do {
+            try await study(updated)
+            throw Failure(check: "stale draft committed")
+        } catch is CancellationError {}
+        try expect(try DreamHistory.read(app.home).seen[ref]?.at == current.updatedAt, "stale draft discarded")
+        let stale = try await DreamingEngine.evidence(["ref": ref], app: app)
+        try expect((stale["items"] as? [Object])?.isEmpty == true, "no stale alias to replacement revision")
+        replaceInFlight = false
+        clock = day.addingTimeInterval(22 * 3600)
+        try await runtime.advance(to: clock, app: app, library: library)
+        let final = try DreamHistory.read(app.home)
+        let pending = try await MaterialDream.pending(in: store, before: clock, history: final)
+        try expect(calls == 2 && pending.count == 1 && library.records.count == 1, "evening cannot re-use approval")
+        print("PASS explicit material study, revision isolation, offline retry, dedup and evening no-send")
+    }
+
     static func deltaTools() throws {
         let rows = (0..<6).map(row)
         func item(_ i: Int, _ kind: DreamDeltaIndex.ChangeKind, late: Bool = false) -> DreamDeltaIndex.DeltaItem {
@@ -235,6 +699,48 @@ import SQLite3
         try expect(try scalar(index.file, "SELECT count(*) FROM deleted_delta WHERE ref='\(rows[5].ref)'") == 1
             && index.row(rows[5].ref) == nil, "deleted_delta storage")
         print("PASS delta overview, search, context, evidence and tombstone exclusion")
+    }
+
+    static func deltaOverviewGroups() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        // The same storage bucket spans multiple days, sources and topics.
+        let events: [(String, String?)] = [
+            ("mail", "a"), ("notes", nil), ("notes", "b"),
+            ("mail", "a"), ("notes", "b"), ("notes", "b"), ("mail", "a"),
+        ]
+        let rows = events.enumerated().map { i, event in
+            let (source, directKey) = event
+            let date = (i < 3 ? yesterday : today).addingTimeInterval(Double(i + 1) * 60)
+            return DreamEvidence(ref: DreamInputs.reference(source, "overview-\(i)"), source: source,
+                date: date, title: source, text: "Event \(i)", mine: false, directKey: directKey)
+        }
+        let end = today.addingTimeInterval(3600)
+        let deltas = rows.dropLast().map { row in
+            DreamDeltaIndex.DeltaItem(ref: row.ref, source: row.source, occurred: row.date, discovered: end,
+                changeKind: .new, isLate: false, signature: DreamStamp.signature(row), revision: nil)
+        }
+        let index = try DreamDeltaIndex.build(rows: rows, deltas: deltas, end: end, coverage: [])
+        defer { index.cleanUp() }
+        func check(_ args: Object, _ field: String, _ expected: [(String, Int)], next: Int? = nil) throws {
+            let page = try DreamDeltaReader.query(file: index.file, method: "timeline_overview", args: args)
+            guard let groups = page["items"] as? [Object], groups.count == expected.count,
+                  page["next_offset"] as? Int == next else { throw Failure(check: "overview page \(args)") }
+            for (group, (key, count)) in zip(groups, expected) {
+                try expect(group[field] as? String == key && group["count"] as? Int == count,
+                    "overview \(args) expected \(key) with \(count) events")
+            }
+        }
+        try check([:], "day", [(DreamHistory.stamp(yesterday), 3), (DreamHistory.stamp(today), 3)])
+        try check(["group_by": "source"], "source", [("mail", 2), ("notes", 4)])
+        try check(["group_by": "conversation"], "topic", [("g3", 3), ("g1", 2), ("g2", 1)])
+        try check(["group_by": "people"], "topic", [("g3", 3), ("g1", 2)])
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1],
+            "source", [("notes", 4)], next: 1)
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1, "offset": 1],
+            "source", [("mail", 3)])
+        print("PASS delta overview groups, direct threads and pagination")
     }
 
     static func coverage() throws {

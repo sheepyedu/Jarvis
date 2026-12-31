@@ -74,10 +74,13 @@ import SwiftUI
             var t = MemoryRecord(
                 title: i < titles.count ? titles[i] : "展览材料 \(i)", body: "请和美术馆核对交付情况。", category: .tasks,
                 updated: Date().addingTimeInterval(-Double(i)), state: i < 2 ? 1 : i < 4 ? 2 : 4)
-            t.taskDomain = i % 3 == 0 ? "life" : "work"
             t.importance = i < 1 ? 2 : i < 4 ? 1 : 0
             series.append(t)
         }
+        var project = MemoryRecord(title: "云杉科技", body: "投资项目与尽调记录", category: .projects)
+        project.selectProjectType(.investment)
+        series.append(project)
+        series.append(MemoryRecord(title: "内部读书会", body: "下次活动安排", category: .projects))
         precondition(memory.commitConsolidation(series))
         let tasks = series.filter { $0.category == .tasks }
         let board = TaskSections(tasks, focused: false)
@@ -120,6 +123,18 @@ import SwiftUI
             try await render(MemoryView(), "overview")
             app.filterLibrary(.people)
             try await render(MemoryView(), "people")
+            app.filterLibrary(.projects)
+            try await render(MemoryView(), "projects")
+            try await render(
+                ScrollView {
+                    VStack(spacing: 24) {
+                        HStack(alignment: .top) {
+                            ChatEntryView(item: Entry(user: true, text: "1\n2\n3\n4\n5"))
+                            ChatEntryView(item: Entry(user: true, text: "1\n2\n3\n4\n5\n6\n7\n8"))
+                        }
+                        ChatEntryView(item: Entry(user: true, text: String(repeating: "自动换行文本 ", count: 100)))
+                    }
+                }, "folding")
             app.filterLibrary(.tasks)
             try await render(MemoryView(), "tasks")
             app.navigate(.page(.jarvis))
@@ -132,7 +147,7 @@ import SwiftUI
                 }, "header")
         }
         print(
-            "PASS: 10 native layouts, 33 people, 25 tasks, collapsed and expanded lane bounds, header and local-day counting."
+            "PASS: 14 native layouts, 33 people, 25 tasks, collapsed and expanded lane bounds, header and local-day counting."
         )
     }
 }

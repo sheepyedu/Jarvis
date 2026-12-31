@@ -7,9 +7,11 @@ python3 Tools/project.py
 xcodebuild -quiet -project JarvisMobile.xcodeproj -scheme JarvisMobile \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -configuration Debug -derivedDataPath "$JARVIS_IOS_DERIVED" build
-app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/JarvisMobile.app"
-service="$app/PlugIns/JarvisNotificationService.appex"
-test -x "$app/JarvisMobile"
-test -x "$service/JarvisNotificationService"
+app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/MemoraX Work.app"
+service="$app/PlugIns/MemoraX Work Notifications.appex"
+test -x "$app/MemoraX Work"
+test -x "$service/MemoraX Work Notifications"
+test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = "MemoraX Work"
+test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
 test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$service/Info.plist")" = com.apple.usernotifications.service
 printf 'Built app: %s\nEmbedded service: %s\n' "$app" "$service"

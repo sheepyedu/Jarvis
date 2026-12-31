@@ -70,7 +70,7 @@ def gmail_login(path, profile):
         timeout_seconds=480,
         prompt="select_account consent" if accounts.active else "consent",
         authorization_prompt_message=None,
-        success_message="Jarvis received the response. You can close this tab.",
+        success_message="MemoraX Work received the response. You can close this tab.",
     )
     if not creds.refresh_token or set(creds.granted_scopes or creds.scopes) != {SCOPE}:
         raise RuntimeError("scope_or_refresh_token")
@@ -147,7 +147,7 @@ def notion_form(profile):
             if self.headers.get("Host") != host or self.path != path:
                 return self.send_error(404)
             self.reply(
-                "<h2>Jarvis · Notion</h2><form method=post autocomplete=off><label>Notion token <input type=password name=token autocomplete=off required></label><button>保存到本机钥匙串</button></form>"
+                "<h2>MemoraX Work · Notion</h2><form method=post autocomplete=off><label>Notion token <input type=password name=token autocomplete=off required></label><button>保存到本机钥匙串</button></form>"
             )
 
         def do_POST(self):

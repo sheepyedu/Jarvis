@@ -83,7 +83,7 @@ import SwiftUI
             precondition(RecordingFolder(id,saved:nil)?.scan().found == files.count)
         }
         let pending = SystemPermissionStatus(probe:{.init(notifications:true,disk:.denied,calendar:false,accessibility:false)})
-        try await render("jarvis","permissions",PermissionChecklist(status:pending,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app"))
+        try await render("jarvis","permissions",PermissionChecklist(status:pending,applicationURL:URL(fileURLWithPath:"/Applications/MemoraX Work.app"))
             .padding(24),570)
         let jobs = ["messages","whatsapp","browser","usage","calendar","github","codex","feishu","orca","claude","antigravity"]
         try await render("jarvis","background",range("jarvis",jobs.map{row($0)},[0,3,4,6]),580)
@@ -126,9 +126,6 @@ import SwiftUI
                           ("claude","index"),("eml","reread")] {
             try await render(id,name,ConnectorPanel(id:id),680)
         }
-        let activity=configured.filter {["usage","browser","calendar","codex","claude","antigravity","orca"].contains($0.id)}
-        try await render("usage","review", ReviewSourcesSheet(items:activity,
-            initial:ReviewActivitySelection("usage,calendar,browser,codex")){_ in preconditionFailure("Unexpected save")},676)
         precondition(sources == ConnectorInfo.managedSources.union(["jarvis"]))
         print("PASS",sources.count,"sources",names.count,"offscreen examples")
     }

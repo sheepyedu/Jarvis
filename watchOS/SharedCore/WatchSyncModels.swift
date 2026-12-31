@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS Jarvis)
+// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS MemoraX Work)
 
 public enum WatchSyncContract {
     public static let schemaVersion = 1
@@ -222,7 +222,6 @@ public struct WatchTodoItem: Codable, Identifiable, Equatable, Sendable {
     public let priority: Bool
     public let createdAt: Date
     public let finishedAt: Date?
-    public let domain: String?
     public let sourceLabel: String?
     public let hasCompletionProposal: Bool
 
@@ -245,7 +244,6 @@ public struct WatchTodoItem: Codable, Identifiable, Equatable, Sendable {
         priority: Bool = false,
         createdAt: Date = Date(),
         finishedAt: Date? = nil,
-        domain: String? = nil,
         sourceLabel: String? = nil,
         hasCompletionProposal: Bool = false
     ) {
@@ -255,7 +253,6 @@ public struct WatchTodoItem: Codable, Identifiable, Equatable, Sendable {
         self.priority = priority
         self.createdAt = createdAt
         self.finishedAt = finishedAt
-        self.domain = domain
         self.sourceLabel = sourceLabel
         self.hasCompletionProposal = hasCompletionProposal
     }

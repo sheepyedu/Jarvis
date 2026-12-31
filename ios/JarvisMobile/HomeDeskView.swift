@@ -16,14 +16,14 @@ struct HomeDeskView: View {
                 Spacer()
                 Button(action: newChat) {
                     HStack(spacing: 6) {
-                        Text("Jarvis").font(.system(size: 21, weight: .semibold, design: .rounded))
+                        Text("MemoraX Work").font(.system(size: 21, weight: .semibold, design: .rounded))
                         if app.demo {
                             Text(app.t("演示", "Demo")).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                         }
-                    }.padding(.horizontal, 12).hitArea()
+                    }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 12).hitArea()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(app.t("Jarvis，新建聊天", "Jarvis, new chat"))
+                .accessibilityLabel(app.t("MemoraX Work，新建聊天", "MemoraX Work, new chat"))
                 .accessibilityIdentifier("home.newChat")
                 Spacer()
                 GlyphButton("square.and.pencil", app.t("新建聊天", "New chat"), floating: true, action: newChat)

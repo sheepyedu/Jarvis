@@ -73,7 +73,7 @@ export JARVIS_SANDBOX_ROOT="$(mktemp -d)/worlds"
 | --- | --- | --- |
 | `fresh` | 空桌面、记忆与连接器，首次授权和首次整理待启动 | First launch, onboarding and first Dreaming pass |
 | `daily-rich` | 双语聊天、待办、日报与周报，15 条记忆含私密与冻结各一条 | Three chats, active and completed tasks, daily and weekly reviews, 14 active memories plus one frozen |
-| `remote-cluster` | GPU Server、Dev Server、Offline Lab，跨机协作组、带中文和空格的媒体路径 | Two live simulator nodes, an offline profile, linked Work history and PNG/WAV/MP4 attachments |
+| `remote-cluster` | GPU Server、Dev Server、Offline Lab，带中文和空格的媒体路径 | Two live simulator nodes, an offline profile and PNG/WAV/MP4 attachments |
 | `privacy-filter` | 飞书、企微、本地和远端 Codex、Gmail、Notion 各有一对待过滤样本 | Six fail-closed sources. Each pending batch includes one ordinary and one sensitive record |
 | `edge-faults` | 周日月末、深夜提醒、后台聊天、截断文件、额度恢复 | Sunday month end, outstanding reminders, delayed chat, damaged fixtures and a quota retry |
 
@@ -127,7 +127,7 @@ Live additional-source sync, OAuth and WeCom sign-in are disabled in the sandbox
 python3 -B -m unittest discover -s tests -v
 python3 -B ../macOS/Tools/check-voice-turns.py
 ./sandbox test 01 02 03 --strict
-./sandbox test all --strict --repeat 2 --release-app /path/to/Jarvis.app --report-dir "$PWD/review"
+./sandbox test all --strict --repeat 2 --release-app /path/to/MemoraX Work.app --report-dir "$PWD/review"
 python3 -B e2e/verify_report.py "$PWD/review" --full --repeat 2
 ./sandbox test 06 --strict --release-app /path/to/Jarvis.zip
 ```
@@ -138,7 +138,6 @@ python3 -B e2e/verify_report.py "$PWD/review" --full --repeat 2
 | 02 | 六个合成来源、敏感标记、关键词、断线拒绝、重新投递 | Provider fixtures → production Store.sync → Swift gateway → SQLite |
 | 03 | 跨夜整理、额度故障恢复、免打扰与晨间通知 | Swift Dreaming, scripted MCP client, saved history and navigation |
 | 04 | 回声、敲击、停顿、打断、转向与并行聊天 | WAV samples, injected transcripts and agent receipts |
-| 05 | 双节点、断线恢复、文件与多智能体隔离 | Local daemons, PTY, media and collaboration |
 | 06 | 发布工程、签名、资源与测试接口隔离 | Production source and actual .app or .zip |
 | 07 | 取消、重复发送、中文与表情、保存与重启 | Real chat store, rotated control credential |
 | 08 | 静音、过期音频、手动播放、权限收回 | Local and Codex voice controllers |

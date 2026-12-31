@@ -20,7 +20,7 @@ def native(*args):
         raise RuntimeError("reader_missing")
     verify(target)
     result = subprocess.run(
-        [str(target / "Contents/MacOS/Jarvis"), "--connector", *map(str, args)],
+        [str(target / "Contents/MacOS/MemoraX Work"), "--connector", *map(str, args)],
         timeout=300 if "authorize" in args else 90,
         check=True,
         capture_output=True,

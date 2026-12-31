@@ -37,6 +37,33 @@ import SQLite3
         precondition(ConnectorBridge.binding(root,"notion",legacy:false))
         try Data("off".utf8).write(to:receipt)
         precondition(!ConnectorBridge.binding(root,"notion",legacy:true))
+        // Import-only CLI access must not start chat sync. A disconnect also
+        // disables scheduled reads when a previous range file still exists.
+        let isolated = test.appendingPathComponent("cli")
+        let slot = ConnectorAccount("account-feishu-2")!
+        let directory = slot.directory(isolated).appendingPathComponent("feishu")
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        let primary = isolated.appendingPathComponent("feishu")
+        try fm.createDirectory(at: primary, withIntermediateDirectories: true)
+        let cliBinding = Data(#"{"profile":"demo","app":"cli_test","user":"test"}"#.utf8)
+        for folder in [primary, directory] {
+            try cliBinding.write(to: folder.appendingPathComponent("global-cli.json"))
+        }
+        for id in ["feishu", slot.id] {
+            let info = ConnectorBridge.inspect(root: isolated).first { $0.id == id }!
+            precondition(info.connected && info.feishuImportOnly && !info.awaitingSelection && info.group == .connected)
+            precondition(!info.enabled && !info.dreamEnabled && !info.timed && !info.scheduled)
+            precondition(info.lastSync == nil && !info.issue)
+        }
+        precondition(!slot.readable(isolated))
+        try Data("{}".utf8).write(to: directory.appendingPathComponent("settings.json"))
+        precondition(slot.readable(isolated))
+        let feishuWithChats = ConnectorBridge.inspect(root: isolated).first { $0.id == slot.id }!
+        precondition(feishuWithChats.connected && !feishuWithChats.feishuImportOnly && feishuWithChats.enabled)
+        try Data().write(to: directory.appendingPathComponent("cli-disconnected"))
+        precondition(!slot.readable(isolated))
+        try Data().write(to: primary.appendingPathComponent("cli-disconnected"))
+        precondition(!ConnectorBridge.inspect(root: isolated).contains { $0.provider == "feishu" && $0.connected })
         let hub = ConnectorHub(defaults: defaults, root: root)
         func finish(_ model: ConnectorHub) async throws {
             for _ in 0..<250 {
@@ -101,7 +128,7 @@ import SQLite3
         let baseIDs=ConnectorInfo.managedSources.union(nativeIDs)
         precondition(nativeIDs==["apple-notes","apple-reminders","apple-weather","wecom"])
         precondition(hub.items.contains { $0.id == "wecom" && $0.matches("企业微信") && !$0.connected })
-        precondition(hub.items.contains { $0.id == "jarvis-pulse" && $0.matches("Jarvis Pulse") && $0.matches("Apple Watch") && !$0.connected })
+        precondition(hub.items.contains { $0.id == "jarvis-pulse" && $0.matches("MemoraX Work") && $0.matches("Apple Watch") && !$0.connected })
         precondition(Set(hub.items.map(\.id))==baseIDs && hub.items.count==baseIDs.count && hub.members.count==21)
         precondition(Set(hub.items.filter(\.enabled).map(\.id)) == ["messages","browser"])
         precondition(hub.items.allSatisfy { $0.id != "jarvis" })

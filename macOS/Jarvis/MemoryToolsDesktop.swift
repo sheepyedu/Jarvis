@@ -10,9 +10,9 @@ extension MemoryTools {
             let created: Date
             let finished, due: Date?
             let priority: Bool
-            let taskDomain: String?
             let revision: String?
-            enum CodingKeys: String, CodingKey { case id, text, created, finished, due, priority, taskDomain }
+            let fromMaterial: Bool
+            enum CodingKeys: String, CodingKey { case id, text, created, finished, due, priority }
             init(from decoder: Decoder) throws {
                 let fields = try decoder.container(keyedBy: CodingKeys.self)
                 id = try fields.decode(UUID.self, forKey: .id)
@@ -21,8 +21,9 @@ extension MemoryTools {
                 due = try fields.decodeIfPresent(Date.self, forKey: .due)
                 finished = try fields.decodeIfPresent(Date.self, forKey: .finished)
                 priority = try fields.decode(Bool.self, forKey: .priority)
-                taskDomain = try fields.decodeIfPresent(String.self, forKey: .taskDomain)
-                revision = (try? JournalTodo(from: decoder)).map { AssistantEdits.revision($0) }
+                let row = try? JournalTodo(from: decoder)
+                revision = row.map { AssistantEdits.revision($0) }
+                fromMaterial = row?.proofs?.contains { $0.appID == MaterialDream.source } == true
             }
         }
         struct Tracking: Decodable {
@@ -83,7 +84,7 @@ extension MemoryTools {
         } else if let desk = try load("desktop/desk-v1.json", as: Desktop.self) {
             switch kind {
             case "todos":
-                for todo in desk.todos.sorted(by: {
+                for todo in desk.todos.filter({ !$0.fromMaterial }).sorted(by: {
                     $0.created == $1.created ? $0.id.uuidString < $1.id.uuidString : $0.created > $1.created
                 }) {
                     guard
@@ -92,7 +93,6 @@ extension MemoryTools {
                     var attrs: Object = [
                         "id": todo.id.uuidString, "priority": todo.priority, "done": todo.finished != nil,
                     ]
-                    attrs["taskDomain"] = todo.taskDomain
                     if includePrivate, let revision = todo.revision { attrs["revision"] = revision }
                     if let date = todo.finished { attrs["finished"] = Self.iso(date) }
                     if let date = todo.due { attrs["due"] = Self.iso(date) }

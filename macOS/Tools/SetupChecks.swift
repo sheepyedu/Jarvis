@@ -136,15 +136,6 @@ extension SetupChecks {
         precondition(copy.latest(destination)==next)
         copy.seen(destination,through:next)
         precondition(copy.latest(destination)==nil && !copy.complete(destination,next))
-        let desktop=WorkDesktopSession()
-        desktop.draft="A"
-        desktop.agent = .claude
-        precondition(desktop.draft.isEmpty)
-        desktop.draft="B"
-        desktop.agent = .codex
-        precondition(desktop.draft=="A" && desktop.canSend && desktop.targets.isEmpty)
-        desktop.composeNew()
-        precondition(desktop.draft=="A" && !desktop.opening)
         let full=DreamCompletion.digest(Data("calendar\u{0}event-id".utf8))
         let evidence=TodoProof(id:full,appID:"calendar",date:Date(),summary:"meeting",excerpt:"",mine:nil)
         let todo=JournalTodo(text:"review date",proofs:[evidence])

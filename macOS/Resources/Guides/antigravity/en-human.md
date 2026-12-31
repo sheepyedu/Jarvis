@@ -1,6 +1,6 @@
 # Antigravity
 
-Find Antigravity work sessions by project and date. If only a summary was saved on this Mac, that summary is what Jarvis can use.
+Find Antigravity work sessions by project and date. If only a summary was saved on this Mac, that summary is what MemoraX Work can use.
 
 ## What to do
 
@@ -8,15 +8,15 @@ Find Antigravity work sessions by project and date. If only a summary was saved 
 
 2. In the Antigravity workspace, find a finished conversation and note its title and last reply time. If you are new, complete a short exchange first.
 
-3. In Jarvis, open Connectors → Antigravity. Check the interval next to Scheduled sync. Jarvis checks local conversations every 20 minutes by default.
+3. In MemoraX Work, open Connectors → Antigravity. Check the interval next to Scheduled sync. MemoraX Work checks local conversations every 20 minutes by default.
 
 ![Check the sync interval](../../GuideImages/antigravity/schedule.png)
 
-4. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
+4. In MemoraX Work, click Sync now. Check what MemoraX Work will read and the period covered, then click Sync and wait for the time on the card to update.
 
 ![Confirm the Antigravity session index](../../GuideImages/antigravity/confirm.png)
 
-5. In Jarvis, return to Home and ask about the discussion using the workspace name and date.
+5. In MemoraX Work, return to Home and ask about the discussion using the workspace name and date.
 
 ## Permissions
 
@@ -26,10 +26,10 @@ Find Antigravity work sessions by project and date. If only a summary was saved 
 
 ## Access and limits
 
-Sync records local conversation locations and update times. To send a message, choose the target conversation in Work → Desktop.
+Sync records local conversation locations and update times.
 
 ## Verification
 
-In Antigravity, switch back to the original workspace and wait for the conversation to appear in local history. Click Sync now in Jarvis and check the time.
+In Antigravity, switch back to the original workspace and wait for the conversation to appear in local history. Click Sync now in MemoraX Work and check the time.
 
-In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.
+In MemoraX Work, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

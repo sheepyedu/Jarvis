@@ -1,5 +1,5 @@
 [Unit]
-Description=Jarvis encrypted relay
+Description=MemoraX Work encrypted relay
 Wants=network-online.target
 After=network-online.target
 

@@ -9,8 +9,11 @@ import UserNotifications
         await store.start()
         guard let link = store.transport as? LoopbackTransport else { fatalError("Missing loopback") }
         precondition(store.data.memories.allSatisfy { !$0.isPrivate })
+        precondition(Set(store.data.memories.map(\.category)) == [.people, .projects, .tasks, .knowledge])
         store.simulatePush()
-        precondition(store.pushPreview?.kind == .workDone && store.pushPreview?.route == "work")
+        precondition(store.pushPreview?.kind == .chatReply && store.pushPreview?.route == "chat")
+        precondition(AppTab(rawValue: "work") == nil && TourArea.area(5) == nil && TourArea.area(8) == nil)
+        precondition(store.submit("work.launch", [:]) == nil && store.queue.pending.isEmpty)
 
         // An unauthenticated outer payload must never become a route, badge or visible alert.
         let input = UNMutableNotificationContent()
@@ -21,7 +24,7 @@ import UserNotifications
         let service = NotificationService()
         var callbacks = 0
         service.didReceive(UNNotificationRequest(identifier: "test", content: input, trigger: nil)) { alert in
-            precondition(alert.title == "Jarvis" && alert.body != input.body)
+            precondition(alert.title == "MemoraX Work" && alert.body != input.body)
             precondition(alert.userInfo["route"] == nil && alert.badge == nil)
             callbacks += 1
         }
@@ -42,14 +45,14 @@ import UserNotifications
         await store.drain()
         precondition(store.conflicts.isEmpty)
         precondition(store.data.todos.contains { $0.id == row.entityID && $0.text == row.clientPatch["text"]?.string })
-        let beforeWork = store.data.workSessions.count
+        precondition(store.data.workSessions.isEmpty)
         store.openRoute("outbox-held")
         await store.drain()
-        precondition(store.held.count == 1 && store.data.workSessions.count == beforeWork)
+        precondition(store.held.count == 1 && store.held.first?.op == "dream.trigger")
         try store.queue.confirm(id: store.held[0].id)
         await store.drain()
-        precondition(store.held.isEmpty && store.data.workSessions.count == beforeWork + 1)
-        let previous = await link.executions.filter { $0.op == "work.launch" }
+        precondition(store.held.isEmpty)
+        let previous = await link.executions.filter { $0.op == "dream.trigger" }
         precondition(previous.count == 1)
         await link.dropNextReplies(1)
         let opID = try store.queue.enqueue(op: "todo.create", body: ["text": "check idempotence"])
@@ -58,27 +61,8 @@ import UserNotifications
         await store.drain()
         let committed = await link.executions.filter { $0.opId == opID }
         precondition(committed.count == 1 && store.queue.pending.isEmpty)
-        print("PASS • Reconnect, field conflict, held Work confirmation and lost receipt deduplication")
+        print("PASS • Reconnect, field conflict, held Dreaming confirmation and lost receipt deduplication")
 
-        let declined = MobileAppStore(arguments: ["JarvisMobile", "--demo", "--locale", "en"])
-        await declined.start()
-        let deniedTask = declined.data.workSessions.first { !$0.gates.isEmpty }!
-        try declined.queue.enqueue(op: "work.answer_gate", body: [
-            "session_id": .string(deniedTask.id), "gate_id": .string(deniedTask.gates[0].id), "choice": "deny",
-        ])
-        await declined.drain()
-        let resolved = declined.data.workSessions.first { $0.id == deniedTask.id }!
-        precondition(resolved.gates.isEmpty && resolved.status == "stopped" && !resolved.live)
-        print("PASS • Denied demo Work does not report continued execution")
-
-        let gateSession = store.data.workSessions.first { !$0.gates.isEmpty }!
-        try store.queue.enqueue(
-            op: "work.answer_gate",
-            body: [
-                "session_id": .string(gateSession.id), "gate_id": .string(gateSession.gates[0].id), "choice": "approve",
-            ])
-        await store.drain()
-        precondition(store.data.workSessions.first { $0.id == gateSession.id }?.gates.isEmpty == true)
         let memory = store.data.memories.first { !$0.pinned }!
         try store.queue.enqueue(op: "memory.organize", body: ["ids": [.string(memory.id)], "action": "pin"])
         await store.drain()
@@ -94,7 +78,7 @@ import UserNotifications
             try await Task.sleep(for: .milliseconds(100))
         }
         precondition(store.data.chats.first { $0.id == chatID }?.entries.last?.user == false)
-        print("PASS • Work gate, memory pin, to-do proposal and streamed demo chat")
+        print("PASS • Memory pin, to-do proposal and streamed demo chat")
 
         store.panel = nil
         store.setHints(true)
@@ -110,18 +94,17 @@ import UserNotifications
             precondition(store.tour == nil && store.learned.contains(area))
         }
         store.setHints(true)
-        store.visit(.work)
+        store.visit(.settings)
         store.finishLesson(skipAll: true)
         store.visit(.memory)
         precondition(store.tour == nil && !store.autoHints)
         store.panel = .lessons
         store.showTour(6)
         precondition(store.tour == 6 && store.panel == nil && !store.autoHints)
-        store.navigate("work/" + gateSession.id)
-        precondition(store.tour == nil && store.panel == .work && store.selectedWork == gateSession.id)
+        store.navigate("work/retired")
+        precondition(store.tour == 6 && store.panel == nil && store.tab == .memory)
         store.draft = "unsent"
         store.todoDraft = "remind"
-        store.workDraft = "unfinished"
         store.navigate("chat/" + chatID)
         precondition(store.desk == .chat && store.panel == nil && store.draft.isEmpty)
         store.draft = "existing thread"
@@ -129,10 +112,8 @@ import UserNotifications
         store.chooseChat(nil)
         precondition(store.draft == "unsent" && store.desk == .chat)
         store.chooseChat(chatID)
-        precondition(store.draft == "existing thread" && store.todoDraft == "remind" && store.workDraft == "unfinished")
-        precondition(["", "~", "~/Projects/Jarvis", "/Applications"].allSatisfy(MobileAppStore.validWorkFolder))
-        precondition(!MobileAppStore.validWorkFolder("relative") && !MobileAppStore.validWorkFolder("/a\nb"))
-        print("PASS • 7 contextual lessons, 10 targets, once-only, skip, replay, push navigation, isolated drafts and Work paths")
+        precondition(store.draft == "existing thread" && store.todoDraft == "remind")
+        print("PASS • Contextual lessons, skip, replay, push navigation, isolated drafts and retired routes")
 
         let offline = MobileAppStore(arguments: ["JarvisMobile", "--demo"])
         await offline.start()
@@ -151,7 +132,7 @@ import UserNotifications
         try offline.discard(offline.held[0], includingDependents: true)
         precondition(offline.queue.pending.isEmpty && offline.selectedChat == nil && offline.draft == "third draft")
         offline.useDemo()
-        precondition(offline.draft.isEmpty && offline.workDraft.isEmpty && offline.todoDraft.isEmpty)
+        precondition(offline.draft.isEmpty && offline.todoDraft.isEmpty)
         print("PASS • stale chat confirmation, dependent discard and clearing on session change")
         let routing = MobileAppStore(arguments: ["JarvisMobile", "--demo"])
         let fakeHost = MobileHost(relay: nil, lan: URL(string: "ws://127.0.0.1:47910"), ik: Data(repeating: 1, count: 32),
@@ -289,7 +270,7 @@ import UserNotifications
         let url = root.appendingPathComponent("outbox.json")
         let source = try SyncOutboxEngine(fileURL: url, preview: cache)
         try source.install(.init(syncCursor: 14, todos: [.init(text: "previous")],
-                                 memories: [.init(title: "excluded", category: .life, isPrivate: true)]))
+                                 memories: [.init(title: "excluded", category: .knowledge, isPrivate: true)]))
         try source.enqueue(op: "todo.create", body: ["text": "pending"])
         await source.flushPreview()
         source.detach()

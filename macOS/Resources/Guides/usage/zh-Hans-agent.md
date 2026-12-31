@@ -7,13 +7,13 @@
 
 ## 用户操作
 
-1. 在 Jarvis 里，打开「连接器 → 应用使用」。这项数据来自 macOS，先按下方说明完成完全磁盘访问授权。
+1. 在 MemoraX Work 里，打开「连接器 → 应用使用」。这项数据来自 macOS，先按下方说明完成完全磁盘访问授权。
 
-2. 在 Jarvis 里，重新打开「应用使用」，查看同步间隔。想回顾的日期应在最近七天内。
+2. 在 MemoraX Work 里，重新打开「应用使用」，查看同步间隔。想回顾的日期应在最近七天内。
 
-3. 在 Jarvis 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
+3. 在 MemoraX Work 里，点「立即同步」。读完弹窗里列出的内容和时间范围，点「同步」，等卡片上的时间更新。
 
-4. 在 Jarvis 里，进入「复盘 → 活动分布」，点「选择来源」，在「复盘来源」里勾选「应用前台时段」，点「完成」。核对刚才开始使用应用的时段。
+4. 在 MemoraX Work 里，同步完成后，核对「应用使用」卡片上的最近同步时间。
 
 ## 命令行补充
 
@@ -21,7 +21,7 @@
 
 ## 需要的权限
 
-从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Jarvis.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。
+从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/MemoraX Work.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 MemoraX Work 主程序。
 
 历史模式需要读取本机系统活动记录。单次查询前台应用无需历史权限。无需屏幕录制、辅助功能或账号。
 
@@ -33,19 +33,19 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis usage probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis usage sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis usage status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis usage status
 ```
 
 在 cache 中核对 last_ok、last_error 和 total。缺少历史库或系统格式不兼容时，加大权限也不能恢复记录。

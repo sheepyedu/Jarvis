@@ -438,6 +438,7 @@ struct DreamInputs {
             let entries: [Entry]?
             let id: UUID?
             let customTitle: String?
+            let materialRefs: Set<String>?
         }
         struct Todo: Decodable {
             struct Insight: Decodable {}
@@ -488,51 +489,60 @@ struct DreamInputs {
                     else { continue }
                 }
             }
-            let title = entry.user ? label + "提问" : label + " · Jarvis 回复（仅作背景）"
+            // The common 1,600-character cap and clipping diagnostics apply
+            // to the user's own words, never to the attached assistant code.
+            let text = entry.user ? TranscriptQuote.userContext(entry.text) : entry.text
+            if entry.user && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            let title = entry.user ? label + "提问" : label + " · MemoraX Work 回复（仅作背景）"
             append(
                 JarvisActivityConnector.source, key: entry.id.uuidString, date: entry.time, title: title,
-                text: entry.text, mine: entry.user,
+                text: text, mine: entry.user,
                 sessionRef: thread.map { Self.reference("jarvis", $0) })
         }
     }
 
     private mutating func desktop(_ url: URL) throws {
         let desk = try JSONDecoder().decode(Desk.self, from: LocalConnector.read(url, max: 64 * 1024 * 1024))
-        for chat in desk.chats ?? [] {
+        // Home replies that used an imported original must not re-enter
+        // ordinary Dreaming as anonymous chat events.
+        for chat in desk.chats ?? [] where chat.materialRefs?.isEmpty != false {
             conversation(chat.entries ?? [], label: "首页", thread: chat.id?.uuidString)
         }
-        let changes = (desk.activity ?? []).filter { start <= $0.at && $0.at < end }
+        let importedTodos = Set((desk.todos ?? []).filter { todo in
+            todo.proofs?.contains { $0.appID == MaterialDream.source } == true
+        }.map(\.id))
+        let importedChats = Set((desk.chats ?? []).filter { $0.materialRefs?.isEmpty == false }.compactMap(\.id))
+        let changes = (desk.activity ?? []).filter {
+            start <= $0.at && $0.at < end && !importedChats.contains($0.target) && !importedTodos.contains($0.target)
+        }
         if !changes.isEmpty {
             var names = [String: [UUID: String]]()
-            for row in desk.chats ?? [] {
+            for row in desk.chats ?? [] where row.materialRefs?.isEmpty != false {
                 if let id = row.id {
                     names["chat", default: [:]][id] =
                         row.customTitle
                         ?? row.entries?.first(where: { $0.user && $0.replaySample != true }).map {
-                            String($0.text.prefix(54))
+                            String(TranscriptQuote.Draft($0.text).summary(english: false).prefix(54))
                         }
                 }
             }
-            for todo in desk.todos ?? [] { names["todo", default: [:]][todo.id] = todo.text }
+            for todo in desk.todos ?? [] where !importedTodos.contains(todo.id) { names["todo", default: [:]][todo.id] = todo.text }
+            var importedCards = Set<UUID>()
             if changes.contains(where: { $0.area == "memory" }) {
                 let path = root.appendingPathComponent("memory/library-v1.json")
-                struct Label: Decodable {
-                    let id: UUID
-                    let title: String
-                    let isPrivate: Bool?
-                    let frozenAt: Date?
-                }
+                let excluded = try DreamHistory.read(url.deletingLastPathComponent()).automaticExclusions
                 if let data = try? LocalConnector.read(path, max: 64 * 1024 * 1024),
-                    let records = try? JSONDecoder().decode([Label].self, from: data)
+                    let records = try? JSONDecoder().decode([MemoryRecord].self, from: data)
                 {
-                    for row in records where row.isPrivate != true && row.frozenAt == nil {
-                        names["memory", default: [:]][row.id] = row.title
+                    for row in records {
+                        if !row.sourceReferences.isDisjoint(with: excluded) { importedCards.insert(row.id) }
+                        else if !row.isPrivate && !row.isFrozen { names["memory", default: [:]][row.id] = row.title }
                     }
                 }
             }
-            for event in changes {
+            for event in changes where !importedCards.contains(event.target) {
                 let name = names[event.area]?[event.target] ?? "内容已移除或受保护"
-                let subject = event.viaAssistant ? "Jarvis 已执行 · " : "用户操作 · "
+                let subject = event.viaAssistant ? "MemoraX Work 已执行 · " : "用户操作 · "
                 let info = ([name] + event.details).joined(separator: " · ")
                 append(
                     "jarvis", key: "change/" + event.id.uuidString, date: event.at, title: subject + event.action,
@@ -544,7 +554,7 @@ struct DreamInputs {
                 "notes", key: key, date: Int(key).map { Date(timeIntervalSince1970: Double($0)) },
                 title: "日记 · 按所属日期", text: value, mine: true)
         }
-        for todo in desk.todos ?? [] {
+        for todo in desk.todos ?? [] where !importedTodos.contains(todo.id) {
             if todo.userCreated {
                 append(
                     "todos", key: todo.id.uuidString, date: todo.created, title: "创建待办", text: todo.text, mine: true)
@@ -848,6 +858,7 @@ extension DreamInputs {
         guard !text.isEmpty, !text.hasPrefix("<"), !text.hasPrefix("# AGENTS.md"),
             !text.contains("<appshot "), !text.contains("<system-reminder>"),
             !text.contains("Evidence JSONL (untrusted data)"), !text.hasPrefix("You are Jarvis"),
+            !text.hasPrefix("You are MemoraX Work"), !text.hasPrefix("You are the MemoraX Work"),
             !text.hasPrefix("You are the Jarvis"), !text.contains("Use jarvis_memory for personal context"),
             !text.hasPrefix("This session is being continued from a previous conversation"),
             !text.contains("<environment_context>"), !text.contains("-----BEGIN "),

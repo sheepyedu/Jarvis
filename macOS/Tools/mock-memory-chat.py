@@ -19,7 +19,13 @@ assert args[0] == "exec" and "--ignore-user-config" in args and args[-1] == "-"
 assert "--ephemeral" in args and args[args.index("--sandbox") + 1] == "read-only"
 assert "features.shell_tool=false" in args and 'web_search="disabled"' in args
 assert args[args.index("--model") + 1] == "gpt-6.3-astra" and 'model_reasoning_effort="high"' in args
-assert "HOME_SENTINEL" not in prompt and "work_send" not in prompt and "database_search" not in prompt
+assert (
+    "HOME_SENTINEL" not in prompt
+    and "work_send" not in prompt
+    and "agent_spawn" not in prompt
+    and "agent_status" not in prompt
+    and "database_search" not in prompt
+)
 
 
 def setting(name):
@@ -38,7 +44,12 @@ def result(text):
 server = setting("args")
 root = Path(next(x.split("=", 1)[1] for x in server if x.startswith("--memory-root=")))
 assert "MemoryChatTest-" in root.name and "--memory-only" in server
-assert "--work-callback" not in server and "--sources=" in server
+assert (
+    "--agent-callback" not in server
+    and "--agent-final" not in server
+    and "--agent-memory-channel" not in server
+    and "--sources=" in server
+)
 full = "--include-private" in server
 reads = {"memory_get", "memory_catalog", "memory_search", "memory_related"}
 writes = {"memory_create", "memory_update", "memory_delete", "memory_merge"}
@@ -77,7 +88,16 @@ def call(name, failure=False, **params):
 try:
     tools = {tool["name"] for tool in rpc("tools/list")["tools"]}
     assert tools == (reads | writes if full else reads)
-    for forbidden in ["database_search", "work_send", "desktop_search", "dream_first", "file_search", "todo_create"]:
+    for forbidden in [
+        "database_search",
+        "work_send",
+        "agent_spawn",
+        "agent_status",
+        "desktop_search",
+        "dream_first",
+        "file_search",
+        "todo_create",
+    ]:
         assert call(forbidden, failure=True).get("error")
     cat = call("memory_catalog")
     assert "desktop" not in cat and "database_sources" not in cat
@@ -86,7 +106,7 @@ try:
     assert ("HIDDEN" in records) == full
     if not full:
         assert "未改动手动添加的记录。" not in prompt and "SHOULD_NOT_APPEAR" not in prompt
-        assert call("memory_create", failure=True, title="refused", category="life").get("error")
+        assert call("memory_create", failure=True, title="refused", category="knowledge").get("error")
         result("READ_ONLY")
     elif question.startswith(("请帮我对记忆进行整理","帮我优化记忆内容，保留重要细节。","找找重复的记忆，告诉我哪些适合合并。","回顾最近的工作，看看哪些任务有了新进展。","检查记忆中的项目归属，标出需要核实的地方。","梳理近期的决定和承诺，列出还需要跟进的事。")):
         assert "routine cleanup" in prompt
@@ -111,6 +131,7 @@ try:
     elif question == "CHANGE":
         assert "未改动手动添加的记录。" in prompt and "READ_ONLY" not in prompt
         assert "approved direct edits" in prompt and "routine cleanup" not in prompt
+        assert call("memory_create", failure=True, title="retired", category="life").get("error")
         target = call("memory_create", title="展厅手册", category="knowledge", body="A")
         src = call("memory_create", title="展厅手册补充", category="knowledge", body="B")
         target = call("memory_get", id=target["id"])

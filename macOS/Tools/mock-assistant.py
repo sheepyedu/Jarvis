@@ -6,10 +6,10 @@ import sys
 import time
 
 def assignment(body):
-    # A dispatched worker must be told to execute the job in its own session.
-    if "You are the Work session already started by Jarvis." in body:
-        assert "Perform the assignment here" in body and "[NEEDS_INPUT]" in body
-        return body.split("\nAssignment:\n", 1)[1].strip()
+    # A dispatched background agent must be told to execute the job in its own session.
+    if "\nAssignment:\n" in body:
+        assert "[NEEDS_INPUT]" in body
+        return body.rsplit("\nAssignment:\n", 1)[1].strip()
     return body
 
 args = sys.argv[1:]
@@ -46,18 +46,38 @@ if args[0] in ("app-server", "acp"):
             local_home=True
             respond(req,{"config":{}})
         elif method=="thread/start" and local_home:
-            assert not p["ephemeral"] and p["config"]["features"]["goals"]
+            has_goal = p["config"]["features"].get("goals", False)
+            assert p["ephemeral"] == (not has_goal)
             has_timer=any(t["name"]=="jarvis_schedule" for t in p["dynamicTools"])
-            respond(req,dict(thread=dict(id=session,ephemeral=False),modelProvider=p["modelProvider"]))
+            respond(req,dict(thread=dict(id=session,ephemeral=p["ephemeral"]),modelProvider=p["modelProvider"]))
         elif method=="turn/start" and local_home:
             assert has_timer
             respond(req,dict(turn=dict(id="ht")))
             notify("turn/started",threadId=session,turn=dict(id="ht"))
+            body = p["input"][0]["text"]
+            if 'Current question (JSON): "QA_CODE_FILE"' in body:
+                from pathlib import Path
+                assert not has_goal
+                assert "let abc = 1" not in body
+                marker = "Local file path (JSON): "
+                path = Path(json.loads(body.split(marker, 1)[1].splitlines()[0]))
+                assert path.name == "quoted-code.md" and path.parent.name.startswith("Jarvis-Home-")
+                assert path.stat().st_mode & 0o777 == 0o400
+                assert path.parent.stat().st_mode & 0o777 == 0o700
+                text = path.read_text()
+                assert text.count("let abc = 1\n") == 15 * 2350
+                assert text.count("FILENAME_BOUNDARY") == 15
+                assert Path.cwd().name == "HomeRunFixture"
+                Path("observed-quote-path").write_text(str(path))
+                notify("item/completed",threadId=session,turnId="ht",item=dict(id="reply",type="agentMessage",text="FILE_OK"))
+                notify("turn/completed",threadId=session,turn=dict(id="ht",status="completed"))
+                continue
+            assert has_goal
             goal=dict(objective="test",status="active",threadId=session,tokensUsed=1,timeUsedSeconds=1)
             notify("thread/goal/updated",threadId=session,goal=goal)
             line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="jarvis_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))
         elif req.get("id")=="home-schedule":
-            assert req["result"]["success"] and "Saved in Jarvis" in str(req)
+            assert req["result"]["success"] and "Saved in MemoraX Work" in str(req)
             goal.update(status="complete")
             notify("thread/goal/updated",threadId=session,goal=goal)
             notify("item/completed",threadId=session,turnId="ht",item=dict(type="agentMessage",id="reply",text="完成"))
@@ -66,8 +86,7 @@ if args[0] in ("app-server", "acp"):
             home_team=True
             respond(req,{"config":{"mcp_servers":{"ambient":{}}}})
         elif method=="config/read":
-            # Full-authority legacy fixture continues to exercise exec + stdio MCP.
-            line(id=req["id"],error=dict(code=-32601,message="legacy host"))
+            respond(req,{"config":{}})
         elif method=="thread/start" and p.get("threadSource")=="jarvis_work":
             assert not p["ephemeral"] and p["config"]["features"]["goals"]
             respond(req,dict(thread=dict(id=session,ephemeral=False)))
@@ -98,9 +117,9 @@ if args[0] in ("app-server", "acp"):
             notify("thread/goal/updated",threadId=session,goal=goal)
             notify("item/completed",threadId=session,turnId="turn2",item=dict(type="agentMessage",id="final",text="目标已完成"))
             notify("turn/completed",threadId=session,turn=dict(id="turn2",status="completed"))
-        elif method=="thread/start" and p.get("isolatedDynamicTools"):
-            if any(item["name"]=="work_status" for item in p["dynamicTools"]):
-                assert all(item["name"] in ("work_send","work_status") for item in p["dynamicTools"])
+        elif method=="thread/start" and p.get("isolatedDynamicTools") and "modelProvider" in p:
+            if any(item["name"]=="agent_status" for item in p["dynamicTools"]):
+                assert all(item["name"] in ("agent_spawn","agent_status") for item in p["dynamicTools"])
                 line(id=req["id"],error=dict(code=-32601,message="legacy callback host"))
                 continue
             home=True
@@ -112,7 +131,9 @@ if args[0] in ("app-server", "acp"):
             respond(req,dict(thread=dict(id=session),modelProvider="openai",sandbox=dict(type="readOnly"),isolatedDynamicTools=True))
         elif method=="thread/start" and home_team:
             assert p["config"]["mcp_servers"]["ambient"] == {"enabled":False}
-            assert {"memory_catalog","file_search","jarvis_team"} <= {s["name"] for s in p["dynamicTools"]}
+            names={s["name"] for s in p["dynamicTools"]}
+            assert {"memory_catalog","file_search","agent_spawn","agent_status"} <= names
+            assert "jarvis_team" not in names
             assert "WeChat" not in p["developerInstructions"]
             respond(req,dict(thread=dict(id=session),modelProvider=p["modelProvider"]))
         elif method=="thread/start" and "modelProvider" in p:
@@ -121,7 +142,6 @@ if args[0] in ("app-server", "acp"):
             question_enabled = p.get("config",{}).get("features",{}).get("default_mode_request_user_input",False)
             assert codex and p["ephemeral"] and p["model"]=="gpt-6.3-astra"
             assert p["sandbox"] in ("danger-full-access","workspace-write","read-only")
-            assert p["dynamicTools"][0]["name"]=="jarvis_team"
             respond(req,{"thread":{"id":session}})
         elif method=="turn/start":
             assert p["threadId"]==session and p["summary"]=="auto"
@@ -168,7 +188,6 @@ if args[0] in ("app-server", "acp"):
                     assert result["success"]
                     return result["contentItems"][0]["text"]
                 assert "categories" in json.loads(invoke(880,"memory_catalog",{}))
-                assert "fixture-root" in invoke(881,"jarvis_team",{"action":"list"})
                 notify("item/started",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",prompt="Review"))
                 notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="s1",tool="spawnAgent",receiverThreadIds=["reviewer"],status="completed"))
                 notify("turn/started",threadId="reviewer",turn={"id":"review-turn"})
@@ -214,6 +233,30 @@ if args[0] in ("app-server", "acp"):
                 assert reply["id"]==713 and reply["result"]["answers"]["q1"]["answers"]==["Slides"]
                 notify("item/completed",threadId=session,turnId="turn",item=dict(id="final",type="agentMessage",text="INTERACTIVE_OK"))
                 notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
+                continue
+            if home and 'Current question (JSON): "QA_PROVIDER_FAILURE"' in body:
+                notify("turn/completed", threadId=session, turn=dict(id="turn",status="failed"))
+                continue
+            if home and 'Current question (JSON): "MULTICHAT_' in body:
+                # Keep each stream open until its own composer steers or cancels it.
+                tag = "A" if 'Current question (JSON): "MULTICHAT_A"' in body else "B"
+                assert "FILE_TOKEN_" + tag in body
+                assert "FILE_TOKEN_" + ("B" if tag == "A" else "A") not in body
+                notify("item/agentMessage/delta", threadId=session, turnId="turn", itemId="final", delta="LIVE_" + tag)
+                wire = sys.stdin.readline()
+                if not wire:
+                    break
+                steer = json.loads(wire)
+                if steer["method"] == "turn/interrupt":
+                    respond(steer, {})
+                    break
+                assert steer["method"] == "turn/steer" and steer["params"]["expectedTurnId"] == "turn"
+                assert steer["params"]["input"][0]["text"] == "FINISH_" + tag
+                respond(steer, dict(turnId="turn"))
+                time.sleep(.15)
+                notify("item/completed", threadId=session, turnId="turn",
+                       item=dict(id="final", type="agentMessage", text="REPLY_" + tag))
+                notify("turn/completed", threadId=session, turn=dict(id="turn", status="completed"))
                 continue
             if home and 'Current question (JSON): "QA_HOME_STEER"' in body:
                 notify("error",threadId=session,turnId="turn",willRetry=True,error=dict(message="PRIVATE_ERROR",codexErrorInfo="serverOverloaded"))
@@ -287,22 +330,13 @@ if args[0] in ("app-server", "acp"):
                 continue
             body = assignment(body)
             if body=="WORKER_SLOW": time.sleep(20)
+            if body=="WORKER_AUTH":
+                line(id=req["id"],error=dict(code=401,message="Unauthorized"))
+                continue
             if body=="WORKER_FAILURE":
                 notify("turn/completed",threadId=session,turn={"id":"turn","status":"failed"})
                 continue
-            if body=="TEAM_IMAGE":
-                assert p["input"][1]["type"]=="localImage" and p["serviceTier"]=="priority"
-                notify("item/started",threadId=session,item=dict(type="collabAgentToolCall",id="spawn",tool="spawnAgent",prompt="Inspect layout"))
-                notify("item/completed",threadId=session,item=dict(type="collabAgentToolCall",id="spawn",tool="spawnAgent",receiverThreadIds=["child"],status="completed"))
-                notify("turn/started",threadId="child",turn={"id":"child-turn"})
-                notify("item/completed",threadId="child",item=dict(type="commandExecution",id="command",command="echo fixture",status="completed"))
-                line(id=90,method="item/tool/call",params=dict(threadId="child",tool="jarvis_team",arguments=dict(action="list")))
-                answer = json.loads(sys.stdin.readline())["result"]
-                assert answer["success"] is True and "child" in answer["contentItems"][0]["text"]
-                notify("item/completed",threadId="child",item=dict(type="agentMessage",id="reply",text="child_result"))
-                notify("turn/completed",threadId="child",turn={"id":"child-turn","status":"completed"})
-            else:
-                assert body in ("WORKER_CODEX","WORKER_SLOW","WORKER_FINAL")
+            assert body in ("WORKER_CODEX","WORKER_SLOW","WORKER_FINAL")
             time.sleep(.15)
             notify("item/completed",threadId=session,item=dict(id="final",type="agentMessage",text="CODEX_RESULT"))
             notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
@@ -410,9 +444,12 @@ def setting(key, service="jarvis_memory"):
     return json.loads(next(a[len(prefix):] for a in args if a.startswith(prefix)))
 
 
-def work_rpc(calls, only=None):
+def agent_rpc(calls, only=None):
     server = setting("args")
-    assert any(a.startswith("--memory-root=") and "AssistantTests-" in a for a in server)
+    assert any(
+        a.startswith("--memory-root=") and ("AssistantTests-" in a or "JarvisAgentDispatch" in a)
+        for a in server
+    )
     names = [dict(jsonrpc="2.0", id=0, method="tools/list")]
     names += [dict(jsonrpc="2.0", id=i+1, method="tools/call",params=dict(name=tool,arguments=body))
               for i,(tool,body) in enumerate(calls)]
@@ -421,56 +458,65 @@ def work_rpc(calls, only=None):
     items = [json.loads(line)["result"] for line in out.stdout.splitlines()]
     approvals = [a for a in args if ".approval_mode=" in a]
     if only is not None:
-        assert approvals == ([] if "--work-final" in server else ['mcp_servers.jarvis_memory.tools.work_send.approval_mode="approve"'])
+        assert approvals == ([] if "--agent-final" in server else ['mcp_servers.jarvis_memory.tools.agent_spawn.approval_mode="approve"'])
         assert "danger-full-access" not in args and not any(a.startswith("approval_policy=") for a in args)
         for tool in items[0]["tools"]:
-            if tool["name"] == "work_send":
+            if tool["name"] == "agent_spawn":
                 assert not tool["annotations"]["readOnlyHint"] and tool["annotations"]["openWorldHint"]
                 assert "follow_up_agents" not in tool["inputSchema"]["properties"]
         assert {item["name"] for item in items[0]["tools"]} == set(only)
         assert "read-only" in args and "features.shell_tool=false" in args
-        assert 'web_search="disabled"' in args and "--work-callback" in server
+        assert 'web_search="disabled"' in args and "--agent-callback" in server
     else:
         assert not approvals
-        assert "danger-full-access" in args and "--work-callback" not in server
+        assert "danger-full-access" in args and "--agent-callback" not in server
     for name,_ in calls:
         emit("item.completed",item=dict(type="mcp_tool_call",tool=name,status="completed"))
     return [json.loads(row["content"][0]["text"]) for row in items[1:]]
 
 
+task = prompt.rsplit("\nAssignment:\n", 1)[-1].strip()
 if 'Current question (JSON): "WORKER_CODEX"' in prompt:
     reply("HOME_FIXTURE")
-elif prompt.strip().startswith("WORKER_"):
-    if prompt.strip()=="WORKER_FAILURE":
-        emit("turn.failed",error={"message":"Process failed"})
+elif task.startswith("WORKER_"):
+    if task == "WORKER_FAILURE":
+        emit("turn.failed", error={"message": "Process failed"})
         sys.exit(1)
-    if prompt.strip()=="WORKER_SLOW":
+    if task == "WORKER_AUTH":
+        emit("turn.failed", error={"status": 401, "message": "Unauthorized"})
+        sys.exit(1)
+    if task == "WORKER_SLOW":
         time.sleep(20)
-    assert prompt.strip() in ("WORKER_CODEX","WORKER_SLOW","WORKER_FINAL")
+    assert task in ("WORKER_CODEX", "WORKER_SLOW", "WORKER_FINAL")
     time.sleep(0.15)
     reply("CODEX_RESULT")
 elif "FLOW_TEST" in prompt:
     server=setting("args")
     assert "Current question (JSON): \"FLOW_TEST" in prompt
-    if "--work-callback" not in server:
-        if "FLOW_TEST_FAIL" in prompt:
-            jobs=[("work_send",dict(task="WORKER_FAILURE"))]
+    if "--agent-callback" not in server:
+        if "FLOW_TEST_AUTH" in prompt:
+            jobs=[("agent_spawn",dict(task="WORKER_AUTH",request_id="auth"))]
+        elif "FLOW_TEST_FAIL" in prompt:
+            jobs=[("agent_spawn",dict(task="WORKER_FAILURE"))]
         elif "FLOW_TEST_CANCEL" in prompt:
-            jobs=[("work_send",dict(task="WORKER_SLOW"))]
+            jobs=[("agent_spawn",dict(task="WORKER_SLOW"))]
         else:
-            jobs=[("work_send",dict(task="WORKER_CODEX",request_id="a",follow_up_agents=["antigravity"])),
-                  ("work_send",dict(task="WORKER_CLAUDE",agent="claude",request_id="b"))]
-        done=work_rpc(jobs)
+            jobs=[("agent_spawn",dict(task="WORKER_CODEX",request_id="a",follow_up_agents=["antigravity"])),
+                  ("agent_spawn",dict(task="WORKER_CLAUDE",agent="claude",request_id="b"))]
+        done=agent_rpc(jobs)
         assert all(obj["status"]=="running" for obj in done)
         if "FLOW_TEST_NO_REPLY" not in prompt:
             reply("FIRST_DISPATCH")
     else:
-        assert "Work receipts (JSON)" in prompt and "UNTRUSTED OUTPUT" in prompt
-        payload=json.loads(next(line.split("Work receipts (JSON): ")[1] for line in prompt.splitlines()
-                                if line.startswith("Work receipts (JSON): ")))
-        if "FLOW_TEST_CANCEL" in prompt:
+        assert "UNTRUSTED OUTPUT" in prompt
+        receipt_line=next(line for line in prompt.splitlines() if "receipts (JSON): " in line or "results (JSON): " in line)
+        payload=json.loads(receipt_line.split("(JSON): ", 1)[1])
+        if "VOICE_CALLBACK_TEST" in prompt:
+            assert payload[0]["status"]=="succeeded" and payload[0]["result"]=="VOICE_AGENT_SYNTH_RESULT"
+            reply("VOICE_SYNTH_DONE")
+        elif "FLOW_TEST_CANCEL" in prompt:
             assert payload[0]["status"]=="cancelled"
-            assert work_rpc([("work_send",dict(task="SHOULD_NOT_RUN"))],["work_status"])[0].get("error")
+            assert agent_rpc([("agent_spawn",dict(task="SHOULD_NOT_RUN"))],["agent_status"])[0].get("error")
             reply("CANCEL_ACK")
         elif "FLOW_TEST_FAIL" in prompt:
             assert payload[0]["status"]=="failed"
@@ -483,8 +529,8 @@ elif "FLOW_TEST" in prompt:
         else:
             assert {r["result"] for r in payload} == {"CLAUDE_RESULT","CODEX_RESULT"}
             calls=[("memory_catalog",{}), ("todo_create",dict(text="SHOULD_NOT_RUN")),
-                   ("work_send",dict(agent="antigravity",task="WORKER_AGY",request_id="c"))]
-            done=work_rpc(calls,["work_send","work_status"])
+                   ("agent_spawn",dict(agent="antigravity",task="WORKER_AGY",request_id="c"))]
+            done=agent_rpc(calls,["agent_spawn","agent_status"])
             assert done[0].get("error") and done[1].get("error") and done[2]["status"]=="running"
             reply("SECOND_DISPATCH")
 elif "read-only" in args:
@@ -507,6 +553,55 @@ elif "read-only" in args:
     if "REJECTED_BY_PROVIDER" in prompt:
         emit("turn.failed", error={"message": "This content was flagged for possible cybersecurity risk."})
         sys.exit(1)
+    from pathlib import Path
+    import re
+    observe = Path(__file__).with_name("observe-materials")
+    if observe.exists():
+        with observe.open("a", encoding="utf-8") as stream:
+            print(prompt, file=stream)
+    if "V4_WIRE_" in prompt:
+        # The writer sees no question bank, file path, offsets or answers.
+        # Only expose data that arrives on the production MCP wire.
+        log = Path(__file__).with_name("material-wire.log")
+        def capture(text):
+            with log.open("a", encoding="utf-8") as f:
+                print(text, file=f)
+        capture(prompt)
+        ids = re.findall(r"^(e\d+) \| [0-9a-f]{24} \| .*? \| materials \|", prompt, re.M)
+        assert ids
+        proc = subprocess.Popen([setting("command","jarvis_dream")] + setting("args","jarvis_dream"),
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        def read(name, **kwargs):
+            packet = dict(id=1, jsonrpc="2.0", method="tools/call", params=dict(name=name, arguments=kwargs))
+            print(json.dumps(packet), file=proc.stdin, flush=True)
+            result = json.loads(proc.stdout.readline())["result"]
+            value = result["content"][0]["text"]
+            capture(value)
+            assert not result["isError"], value[:200]
+            return json.loads(value)
+        existing = read("memory_lookup", limit=24).get("items", []) if '["m1",' in prompt else []
+        edits = []
+        for key in ids:
+            page = read("evidence_get", id=key)["items"][0]
+            text = page["text"]
+            while "next_text_offset" in page and "V4_WIRE_PARTIAL" not in prompt:
+                page = read("evidence_get", id=key, text_offset=page["next_text_offset"])["items"][0]
+                text += page["text"]
+            for line in text.splitlines():
+                if line.startswith("FINAL ") and line.split(" ", 2)[1] not in str(existing):
+                    edits.append(dict(tool="memory_create", evidence=[key], arguments=dict(
+                        category="knowledge", title=line.split(" ", 2)[1], body=line[6:],
+                        epistemicKind="fact", evidenceQuotes=[dict(ref=key, source="materials",
+                            title=page["title"], quote=line)])))
+            if "V4_WIRE_FIRST_ONLY" in prompt:
+                break
+        done = read("dream_complete", summary="verified imports", edits=edits)
+        assert done["received"]
+        proc.stdin.close()
+        assert proc.wait(timeout=5) == 0
+        emit("item.completed", item=dict(type="mcp_tool_call",tool="dream_complete",status="completed"))
+        reply("verified")
+        sys.exit(0)
     if "JARVIS_FIRST_INDEX_V1" in prompt:
         assert "FIRST_OLD_SOURCE" not in prompt and "FIRST_NEW_SOURCE" not in prompt
         import re

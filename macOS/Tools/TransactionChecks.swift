@@ -5,7 +5,7 @@ import Foundation
     private static func update(_ app: JarvisStore, _ library: MemoryStore, _ marker: String) throws -> String {
         let row = try AssistantEdits.apply(
             name: "memory_create",
-            args: ["title": "Memory " + marker, "body": "Private synthetic text", "category": "life"],
+            args: ["title": "Memory " + marker, "body": "Private synthetic text", "category": "knowledge"],
             app: app, memories: library, dreaming: true)
         _ = try AssistantEdits.apply(
             name: "todo_create", args: ["text": "Follow up " + marker], app: app, memories: library, dreaming: true)

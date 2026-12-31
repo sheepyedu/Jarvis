@@ -497,7 +497,7 @@ class WorldChecks(unittest.TestCase):
                     "sandbox",
                     "test",
                     "01",
-                    "05",
+                    "07",
                     "--strict",
                     "--repeat",
                     "2",
@@ -509,7 +509,7 @@ class WorldChecks(unittest.TestCase):
         ):
             self.assertEqual(CLI.main(), 0)
             forwarded = call.call_args[0][1]
-            self.assertEqual(forwarded[3:5], ["01", "05"])
+            self.assertEqual(forwarded[3:5], ["01", "07"])
             self.assertIn("--strict", forwarded)
             self.assertEqual(forwarded[forwarded.index("--repeat") + 1], "2")
             self.assertEqual(Path(forwarded[forwarded.index("--release-app") + 1]).name, "release.zip")

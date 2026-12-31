@@ -1,8 +1,8 @@
-# Jarvis Pulse · Apple Watch
+# MemoraX Work · Apple Watch
 
 [1.03（72）安装、配对及使用流程](RELEASE-1.03.md)
 
-Jarvis Pulse 是独立的 watchOS 应用。手表和 Mac 通过同一 iCloud 云盘容器（默认 `iCloud.com.jarvis.pulse`）交换文件，无需经过 iPhone 或移动端中继。录音文件和待办 JSON 使用 iCloud 云盘存储，未加上移动端 RPC 的应用层加密。请仅在合适的账号和设备上开启同步。
+MemoraX Work 是独立的 watchOS 应用。手表和 Mac 通过同一 iCloud 云盘容器（默认 `iCloud.com.jarvis.pulse`）交换文件，无需经过 iPhone 或移动端中继。录音文件和待办 JSON 使用 iCloud 云盘存储，未加上移动端 RPC 的应用层加密。请仅在合适的账号和设备上开启同步。
 
 ## 从手表开始
 
@@ -14,7 +14,7 @@ Jarvis Pulse 是独立的 watchOS 应用。手表和 Mac 通过同一 iCloud 云
 
 ## 在 Mac 上连接
 
-- 使用同一 Apple 账号启用 iCloud 云盘。在 Mac 端「连接器 → Jarvis Pulse」中核对容器 ID，开启同步，点「立即同步待办」。在手表待办页点「刷新」。首次同步前，手表可在本地暂存录音。
+- 使用同一 Apple 账号启用 iCloud 云盘。在 Mac 端「连接器 → MemoraX Work · Apple Watch 同步」中核对容器 ID，开启同步，点「立即同步待办」。在手表待办页点「刷新」。首次同步前，手表可在本地暂存录音。
 - 在 Mac 上连接录音后，连接器可读取 `.m4a` 和时间线文件。手表显示「已上传」只表明 iCloud 文件上传状态，Mac 处理进度请在连接器中查看。
 - 默认不导出私密待办。Mac 快照最多显示 80 条未完成和 10 条今日完成。表盘内容受系统隐私显示策略和 WidgetKit 刷新频率影响。
 - 使用自定义容器时，先确保 Xcode 签名、App、Widget 与 Mac 容器标识一致。Mac 的自定义文件夹适合本地联调，只有双方都能访问同一文件时才能跨设备同步。
@@ -41,7 +41,7 @@ Documents/
 
 真机需可签名且具有 iCloud Documents 能力的开发团队及匹配的容器。将 `watchOS/Signing.xcconfig.example` 复制为 `watchOS/Signing.local.xcconfig`，填写团队、包名及容器。执行 `python3 watchOS/Tools/project.py` 后用 Xcode 打开 `watchOS/JarvisWatch.xcodeproj`，确认两个目标的签名及容器，选择配对的手表运行。
 
-从 Jarvis 仓库根目录运行以下命令。
+从 MemoraX Work 仓库根目录运行以下命令。
 
 ```sh
 # 本地核心、Mac 真实桥接、音频时间线、模拟器与设备 SDK 构建

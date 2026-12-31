@@ -56,18 +56,18 @@ import UserNotifications
         var now = time(10)
         try taskLinks(in: folder.appendingPathComponent("task-links"), at: now)
         let project = MemoryRecord(title: "桌面体验升级", body: "整理功能，完成体验评审和验收。", category: .projects, state: 1)
-        func task(_ title: String, _ domain: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
+        func task(_ title: String, _ state: Int, _ priority: Int, _ deadline: Date? = nil)
             -> MemoryRecord
         {
             MemoryRecord(
-                title: title, body: "", category: .tasks, state: state, importance: priority, taskDomain: domain,
+                title: title, body: "", category: .tasks, state: state, importance: priority,
                 deadline: deadline)
         }
-        let first = task("确认发布范围", "work", 1, 2, time(14))
-        let future = task("完成季度规划", "work", 2, 1, time(9, 0, 1))
-        let closed = task("交付更新说明", "work", 4, 1)
-        let personal = task("取回修好的相机", "life", 1, 1, time(18))
-        let standalone = JournalTodo(text: "预约周末徒步", created: now, taskDomain: "life")
+        let first = task("确认发布范围", 1, 2, time(14))
+        let future = task("完成季度规划", 2, 1, time(9, 0, 1))
+        let closed = task("交付更新说明", 4, 1)
+        let personal = task("取回修好的相机", 1, 1, time(18))
+        let standalone = JournalTodo(text: "预约周末徒步", created: now)
         try check(
             memory.save(project) && memory.save(first, assigning: .project(project.id))
                 && memory.save(future, assigning: .project(project.id))
@@ -146,8 +146,7 @@ import UserNotifications
             w.close()
         }
         try await render(MemoryView(), "tasks", 1110)
-        try await render(SharingGuide(),"sharing-guide",625,535)
-        try await render(SharedWorkspacePanel(work:WorkSession.shared),"sharing",644,876)
+        // Bulletin board / SharingGuide removed with multi-agent board retirement.
         try await render(DreamIntervalPicker().padding(20),"interval",122,440)
         try await render(TodoDesk(),"todos-unified",780,970)
         let sampleMoments = (0...5).map { DreamMoment(at:time(10+$0),title:String($0),detail:"moment-\($0)",refs:[],sources:[]) }
@@ -214,10 +213,16 @@ import UserNotifications
         try check(ReportWeek.history(home: home) == [week, older], "historical archive newest first")
         app.offerReport(week, at: now)
         try check(app.weeklyPopup == week, "in-app weekly popup")
+        let archive = ReportWeek.archive(home: home, history: try DreamHistory.read(home), records: memory.records)
+        try check(archive.compactMap(\.week) == [week, older], "both memory digests link to the original reports")
+        app.navigate(.topic(.tasks))
         app.showReport(week)
-        try check(app.reportSelection == week && app.reportArchive && app.mode == .review, "popup opens correct week")
+        try check(app.reportSelection == week && app.reportArchive && app.section == .memory
+            && app.memoryCategory == nil && app.memoryShortcut == nil, "popup opens the correct week in Memory")
+        app.showReport(older)
+        try check(app.reportSelection == older, "memory history can open a previous report")
         app.offerReport(week, at: now)
-        try check(app.weeklyPopup == nil, "acknowledged popup stays dismissed")
+        try check(app.weeklyPopup == nil, "reading an older report must not reactivate this week's popup")
         try await render(WeeklyHistory(), "weekly", 590, 870)
         try await render(DreamDesk(), "dream", 820)
         let suite = "jarvis.org." + UUID().uuidString
@@ -285,6 +290,26 @@ import UserNotifications
         let read = JarvisStore(dataFolder: home)
         read.openChat(log.id)
         try check(read.chatInput.configuration == config, "reload conversation after restart")
+        let isolatedSuite = "jarvis.org.composer." + UUID().uuidString
+        let isolatedDefaults = UserDefaults(suiteName: isolatedSuite)!
+        defer { isolatedDefaults.removePersistentDomain(forName: isolatedSuite) }
+        let standaloneComposer = HomeComposer(defaults: isolatedDefaults)
+        standaloneComposer.agent = .claude
+        let claudeOpts = WorkOptions(model: "sonnet", effort: "medium", tier: "")
+        standaloneComposer.options = claudeOpts
+        standaloneComposer.bindConfiguration(config)
+        standaloneComposer.agent = .codex
+        standaloneComposer.options = .standard(.codex)
+        standaloneComposer.pickEngine(.codex, editor: .constant(""))
+        try check(
+            standaloneComposer.configurationLocked && standaloneComposer.agent == .antigravity
+                && standaloneComposer.options == config.options,
+            "HomeComposer.bindConfiguration locks agent, options and pickEngine")
+        standaloneComposer.bindConfiguration(nil)
+        try check(
+            !standaloneComposer.configurationLocked && standaloneComposer.agent == .claude
+                && standaloneComposer.options == claudeOpts,
+            "HomeComposer.bindConfiguration(nil) unlocks back to preferred provider")
         let legacy = ChatLog(entries: [
             Entry(user: true, text: "A", provider: "codex", model: "old-model"),
             Entry(user: true, text: "B", provider: "antigravity", model: "b"),
@@ -292,18 +317,6 @@ import UserNotifications
         try check(
             legacy.boundConfiguration?.agent == .codex && legacy.boundConfiguration?.options.model == "old-model",
             "mixed legacy conversation retains original provider")
-        let worker = WorkSession(defaults: defaults, execute: { _, _, _, _, _ in "ok" })
-        worker.update(agent: .antigravity, directory: folder)
-        worker.options = model
-        try check(worker.submit("demo", english: false, attachments: []), "start synthetic Work conversation")
-        for _ in 0..<30 where worker.active { try await wait(20) }
-        worker.pickEngine(.claude, editor: .constant(""))
-        worker.options = .standard(.codex)
-        let restored = WorkSession(defaults: defaults)
-        try restored.resumeUpdate(worker.updateSnapshot())
-        try check(worker.configuration == config && restored.configuration == config, "Work lock and update restore")
-        worker.reset()
-        try check(!worker.configurationLocked, "Work reset releases lock")
         let events = [
             DreamEvidence(ref: "1", source: "browser", date: time(8), title: "", text: "", mine: true),
             DreamEvidence(ref: "2", source: "claude", date: time(10), title: "", text: "", mine: false),
@@ -317,7 +330,7 @@ import UserNotifications
                     DreamEvidence(ref: "3", source: "orca", date: time(9, 51), title: "", text: "", mine: true)
                 ], at: time(10)) == time(9, 51), "recent agent input")
         let hidden = MemoryRecord(
-            title: "本地私密提醒", body: "", category: .tasks, isPrivate: true, importance: 2, taskDomain: "life")
+            title: "本地私密提醒", body: "", category: .tasks, isPrivate: true, importance: 2)
         memory.save(hidden)
         try sync()
         var privateItem = TaskSync.visible(memory.records, app.desk, at: now, finished: false).first {
@@ -330,16 +343,16 @@ import UserNotifications
             "private reminders stay out of public storage")
         _ = try AssistantEdits.apply(
             name: "memory_create",
-            args: ["category": "tasks", "title": "整理材料", "due": "2026-05-31", "taskDomain": "work"], app: app,
+            args: ["category": "tasks", "title": "整理材料", "due": "2026-05-31"], app: app,
             memories: memory)
         _ = try AssistantEdits.apply(
-            name: "todo_create", args: ["text": "修剪花草", "taskDomain": "life", "priority": true], app: app,
+            name: "todo_create", args: ["text": "修剪花草", "priority": true], app: app,
             memories: memory)
         try sync()
         try check(
             app.desk.todos.contains { $0.text == "整理材料" && $0.due == time(0, 0, 1).addingTimeInterval(-1) }
-                && memory.records.contains { $0.title == "修剪花草" && $0.taskDomain == "life" && $0.importance == 2 },
-            "AI tools preserve due date, domain and priority in both directions")
+                && memory.records.contains { $0.title == "修剪花草" && $0.importance == 2 },
+            "AI tools preserve due date and priority in both directions")
         let simulated = JarvisStore(dataFolder: folder.appendingPathComponent("other/desktop"))
         let local = MemoryStore(folder: folder.appendingPathComponent("other/memory"))
         simulated.assistantLibrary = local
@@ -443,7 +456,7 @@ extension OrganizationChecks {
             return (app, memory)
         }
         let task = MemoryRecord(title: "提交季度预算", body: "", category: .tasks, source: "原始来源",
-                                state: 2, importance: 1, taskDomain: "work", deadline: now.addingTimeInterval(86400))
+                                state: 2, importance: 1, deadline: now.addingTimeInterval(86400))
         let (app, memory) = stores("delete")
         try check(memory.save(task), "create an independent task")
         let reminder = JournalTodo(text: task.title)
@@ -497,6 +510,16 @@ extension OrganizationChecks {
         desk.todos = []
         _ = TaskSync.reconcile(&rows, &desk, at: now)
         try check(rows.first?.id == task.id, "a reopened reminder does not own the underlying task")
+
+        let restricted = MemoryRecord(title: "核对行程", body: "", category: .tasks, state: 1, importance: 2, memoryDomain: "work")
+        var separate = restricted
+        separate.id = UUID()
+        separate.memoryDomain = "life"
+        rows = [restricted, separate]
+        desk = PersonalDesk()
+        _ = TaskSync.reconcile(&rows, &desk, at: now)
+        try check(TaskSync.visible(rows, desk, at: now, finished: false).count == 2,
+                  "identical tasks with different access scopes stay independent")
 
         for shared in [false, true] {
             var a = MemoryRecord(title: "提交预算表", body: "甲", category: .tasks, state: 1, importance: 2)

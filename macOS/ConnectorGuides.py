@@ -6,19 +6,19 @@ from Tools.connector_human import PAGES, render
 
 OUT = Path(__file__).parent / "Resources/Guides"
 LOCAL = {"browser", "messages", "whatsapp", "usage"}
-HELPER = "`~/Applications/Jarvis.app`"
+HELPER = "`~/Applications/MemoraX Work.app`"
 
 LOCAL_GRANT = (
     f"从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 {HELPER} "
-    "开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。"
+    "开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 MemoraX Work 主程序。"
     f"|Select this source in Connectors. Test access first. If macOS denies it, verify {HELPER}, "
-    "grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. "
+    "grant only MemoraX Work Full Disk Access under System Settings → Privacy & Security, then retry. "
     "All four sources share this application."
 )
 BACKGROUND = "后台更新可选，开启前确认范围。|Background refresh is optional. Confirm the scope first."
 SETUP = (
-    "所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。"
-    "|Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path."
+    "所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。"
+    "|Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path."
 )
 VERIFY = {
     "browser": (
@@ -95,7 +95,7 @@ def guide(
     directory.mkdir(parents=True, exist_ok=True)
 
     def cli(cmd):
-        return '"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli ' + cmd
+        return '"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli ' + cmd
 
     steps = "\n".join(cli(s) for s in commands.split("|"))
     check = cli(check)
@@ -124,7 +124,7 @@ def guide(
         action = "\n\n".join(f"{n}. {t(step)}" for n, step in enumerate(PAGES[key][1], 1))
         if key=="github":
             grant=t("令牌或 gh 需获准读取目标仓库的元数据、内容、议题、拉取请求及相关讨论。私有仓库可能需要组织批准。|The token or gh needs read access to metadata, contents, issues, pull requests and relevant discussions. Private access may need approval.")
-        if key=="calendar": grant+="\n\n"+t("授权对象为 `~/Applications/Jarvis.app`。|Grant access to `~/Applications/Jarvis.app`.")
+        if key=="calendar": grant+="\n\n"+t("授权对象为 `~/Applications/MemoraX Work.app`。|Grant access to `~/Applications/MemoraX Work.app`.")
         note = "\n\n" + t(agent_note) if agent_note else ""
         if key in LOCAL:
             note += "\n\n" + t(
@@ -232,9 +232,9 @@ guide(
     f"|Check that local data exists and test access. If macOS denies access, go to System Settings → Privacy & Security → Full Disk Access. "
     f"Click +, press ⌘⇧G and enter {HELPER}. Verify the app and enable only this helper. Relaunch if prompted and check again. "
     "This grant is broader than the selected data. Do not grant it to Terminal or a general Python interpreter.\n\nCalendar Full Access is separate.",
-    "每个来源分别选择范围、控制是否用于 Jarvis。停用全部来源时，可在系统设置撤销助手权限。"
+    "每个来源分别选择范围、控制是否用于 MemoraX Work。停用全部来源时，可在系统设置撤销助手权限。"
     "确认旧读取器已停用后再单独撤销其授权。"
-    "|Each source has its own scope and Use in Jarvis setting. Once you stop using all sources, you can revoke the helper’s permission in System Settings. "
+    "|Each source has its own scope and Use in MemoraX Work setting. Once you stop using all sources, you can revoke the helper’s permission in System Settings. "
     "Revoke legacy grants separately after retiring the old readers.",
     "jarvis status|jarvis self-check",
     "jarvis status",
@@ -281,8 +281,8 @@ for key, title, about, how, permissions in [
             "|Use Linked Devices in WhatsApp on your phone to scan the QR code in the official Mac client. Wait for chats to appear. Test access, then preview and select chats and exclusions before syncing."
         ),
         (
-            "需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，Jarvis 无需二维码、验证码或备份密钥。"
-            "|Local access to WhatsApp chat storage. Link the device in WhatsApp. Jarvis needs no QR code, verification code or backup key."
+            "需要读取 WhatsApp 本地聊天库。关联设备在官方客户端完成，MemoraX Work 无需二维码、验证码或备份密钥。"
+            "|Local access to WhatsApp chat storage. Link the device in WhatsApp. MemoraX Work needs no QR code, verification code or backup key."
         ),
     ),
     (
@@ -337,16 +337,16 @@ guide(
     "读取 Apple 日历的日程、时间和地点。|Read titles, times and locations from Apple Calendar.",
     "先在 Mac 日历中确认目标账号已同步。授权后核对日历 ID 和日期范围，选择后同步。"
     "|Confirm the account is synced to Calendar on this Mac. Authorize access, then select calendar IDs and the date range to sync.",
-    "在「系统设置 → 隐私与安全性 → 日历」允许 Jarvis「完全访问」。仅添加权限不能读取日程。无需完全磁盘访问权限或 Apple 密码。"
-    "|In System Settings → Privacy & Security → Calendars, grant Jarvis Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.",
+    "在「系统设置 → 隐私与安全性 → 日历」允许 MemoraX Work「完全访问」。仅添加权限不能读取日程。无需完全磁盘访问权限或 Apple 密码。"
+    "|In System Settings → Privacy & Security → Calendars, grant MemoraX Work Full Access. Add-only access cannot read events. No Full Disk Access or Apple password is required.",
     "系统授权含写入能力，连接器只读。首次未限定时包含所有可见日历，默认日期为今天前后各 30 天。日程不能证明出席。"
     "|The system grant includes writing. The connector only reads. First sync covers all visible calendars unless limited, defaulting to today plus 30 days on either side. Events do not prove attendance.",
     "calendar authorize|calendar probe|calendar list|calendar sync --include CALENDAR_ID",
     "calendar status",
     "jarvis_connectors/mac/CALENDAR.md",
     agent_note=(
-        "首次授权由 Jarvis.app 发起。核对列表后用 --include 逐项传入所选日历 ID。默认快照可以从桌面刷新。"
-        "|Jarvis requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app."
+        "首次授权由 MemoraX Work.app 发起。核对列表后用 --include 逐项传入所选日历 ID。默认快照可以从桌面刷新。"
+        "|MemoraX Work requests access directly. Check the list and repeat --include for each selected calendar ID. Refresh the default snapshot from the app."
     ),
 )
 
@@ -355,7 +355,7 @@ guide(
     "飞书|Feishu",
     "整理选定组织的单聊、群聊和消息时间。|Read selected direct and group messages with timestamps.",
     "使用应用中的浏览器授权，填入自建应用的 App ID 与 App Secret，完成授权后读取会话并选择范围。已有 CLI 和临时令牌为备选。"
-    "|Use Browser OAuth in Jarvis with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.",
+    "|Use Browser OAuth in MemoraX Work with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.",
     "授权目标飞书应用读取会话、单聊和群聊消息、群成员与基础用户信息。核对身份与离线续期项。组织可能要求管理员审批。无需发信、编辑或管理群聊。"
     "|Allow the selected Feishu app to read chats, direct and group messages, members and basic user details. Check identity and offline renewal grants. The organization may require approval. No sending, editing or chat administration.",
     "飞书授权可能比所选会话更宽。只同步当前账号可见且选中的会话。更换组织须重新核对身份。"
@@ -365,7 +365,7 @@ guide(
     "jarvis_connectors/feishu/ONBOARDING.md",
     agent_note=(
         "请用户本人完成授权。登录后逐一核对会话，重复 --include 传入完整范围。首次同步读取所选会话的可见历史。授权失效时回到浏览器重新授权。"
-        "|Have the user authorize in Jarvis. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires."
+        "|Have the user authorize in MemoraX Work. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires."
     ),
 )
 
@@ -373,8 +373,8 @@ guide(
     "github",
     "GitHub|GitHub",
     "关联仓库提交说明、拉取请求、议题、评审和发布。|Link commit messages, pull requests, issues, reviews and releases.",
-    "请用户在 Jarvis 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。"
-    "|Use an access token in Jarvis and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.",
+    "请用户在 MemoraX Work 中保存访问令牌，核对仓库全名、私有及协作仓库。也可选择已有的 GitHub CLI 登录。"
+    "|Use an access token in MemoraX Work and confirm repository names including shared and private repositories. An existing GitHub CLI login is optional.",
     "只读仓库元数据、内容、议题、拉取请求与相关讨论。|Read metadata, contents, issues, pull requests and relevant discussions.",
     "不下载源码或补丁，不回写仓库。|No source or patches are downloaded. Repositories are read only.",
     "github probe|github discover|github bind --include OWNER/REPO|github sync",
@@ -491,8 +491,8 @@ guide(
     "gmail",
     "Gmail|Gmail",
     "读取 Gmail 邮件快照。|Read a bounded Gmail snapshot.",
-    "通过 Jarvis 完成一种授权即可。使用应用专用密码时跳过 OAuth 登录。"
-    "|Choose one sign-in method in Jarvis. Skip OAuth when using an app password.",
+    "通过 MemoraX Work 完成一种授权即可。使用应用专用密码时跳过 OAuth 登录。"
+    "|Choose one sign-in method in MemoraX Work. Skip OAuth when using an app password.",
     "应用专用密码用于 TLS IMAP 收件箱读取。OAuth 仅请求 `gmail.readonly`。凭据由本机钥匙串保管。"
     "|App passwords are used over TLS IMAP for the inbox. OAuth requests `gmail.readonly`. Credentials are saved in Keychain.",
     "OAuth 授权范围大于收件箱。请核对账号和同步数量。|OAuth covers more than the inbox. Verify the account and record count.",
@@ -500,8 +500,8 @@ guide(
     "status",
     "docs/onboarding/gmail.md",
     agent_note=(
-        "没有应用专用密码入口时，请用户在 Jarvis 里选择 Google 桌面客户端 JSON 并在浏览器中授权。密码与授权均在 Jarvis 应用内完成，请勿通过命令行参数传递。"
-        "|If app passwords are unavailable, select a Google desktop client JSON in Jarvis and authorize in the browser. Handle credentials inside Jarvis rather than passing them on the command line."
+        "没有应用专用密码入口时，请用户在 MemoraX Work 里选择 Google 桌面客户端 JSON 并在浏览器中授权。密码与授权均在 MemoraX Work 应用内完成，请勿通过命令行参数传递。"
+        "|If app passwords are unavailable, select a Google desktop client JSON in MemoraX Work and authorize in the browser. Handle credentials inside MemoraX Work rather than passing them on the command line."
     ),
 )
 
@@ -530,8 +530,8 @@ guide(
     "eml",
     "本地邮件|Mail Files",
     "将选定邮件文件导入本地快照。|Import selected mail files into a local snapshot.",
-    "从邮件客户端导出 .eml 文件，在 Jarvis 选择文件并确认。桌面首次只导入所选的一封。"
-    "|Export a .eml file in your mail client. Choose the file in Jarvis and confirm. Desktop import initially reads one message.",
+    "从邮件客户端导出 .eml 文件，在 MemoraX Work 选择文件并确认。桌面首次只导入所选的一封。"
+    "|Export a .eml file in your mail client. Choose the file in MemoraX Work and confirm. Desktop import initially reads one message.",
     "只允许读取选定文件。命令行另可选择目录并限制数量。无需邮箱账号、网络授权或完全磁盘访问权限。"
     "|Allow access only to the selected file. The CLI also accepts a directory and count limit. No mailbox login, network grant or Full Disk Access is needed.",
     "解析包含附件字节，仅保留附件名。默认配置绑定同一路径，切换文件请在命令行使用新配置。原始邮件保持不变。"
@@ -584,15 +584,15 @@ guide(
 )
 
 guide(
-    "jarvis-pulse", "Jarvis Pulse|Jarvis Pulse",
-    "从 Apple Watch 独立端 Jarvis Pulse 的 iCloud 容器同步已过滤噪音的人声交流片段与双向待办，通过 Astra 6.3 原生听取并按精确交流时间线加入整理。|Sync on-watch speech-filtered dialogue clips and 2-way to-dos from Jarvis Pulse via iCloud Drive, transcribe natively with Astra 6.3, and restore exact wall-clock timelines in Dreaming.",
+    "jarvis-pulse", "MemoraX Work · Apple Watch 同步|MemoraX Work · Apple Watch Sync",
+    "从 Apple Watch 独立端 MemoraX Work 的 iCloud 容器同步已过滤噪音的人声交流片段与双向待办，通过 Astra 6.3 原生听取并按精确交流时间线加入整理。|Sync on-watch speech-filtered dialogue clips and 2-way to-dos from MemoraX Work via iCloud Drive, transcribe natively with Astra 6.3, and restore exact wall-clock timelines in Dreaming.",
     "打开连接器。|Open the connector.",
-    "需允许读取 Jarvis Pulse 的 iCloud Drive 共享目录，并同意以本人的 Codex 账号向 Astra 6.3 发送人声片段与衔接文字，可能消耗额度。手表待办同步默认不含私密待办，无需提供 Apple 密码。|Allow access to the Jarvis Pulse iCloud Drive folder and sending kept dialogue clips to Astra 6.3 via your Codex account. Usage may apply. Watch to-do sync excludes private items by default and never asks for your Apple password.",
-    "手表端自动过滤环境噪音、商场喧哗与背景媒体，按完整交流过程封存时间命名片段及精确时间线 sidecar。默认每 20 分钟检查，关闭「用于 Jarvis」可停止后续发送，原件、逐字稿与记忆会保留。|On-watch filtering removes ambient noise, mall babble and background media, storing complete time-named dialogue clips with exact timeline sidecars. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads while keeping local originals, transcripts and memories.",
+    "需允许读取 MemoraX Work 的 iCloud Drive 共享目录，并同意以本人的 Codex 账号向 Astra 6.3 发送人声片段与衔接文字，可能消耗额度。手表待办同步默认不含私密待办，无需提供 Apple 密码。|Allow access to the MemoraX Work iCloud Drive folder and sending kept dialogue clips to Astra 6.3 via your Codex account. Usage may apply. Watch to-do sync excludes private items by default and never asks for your Apple password.",
+    "手表端自动过滤环境噪音、商场喧哗与背景媒体，按完整交流过程封存时间命名片段及精确时间线 sidecar。默认每 20 分钟检查，关闭「用于 MemoraX Work」可停止后续发送，原件、逐字稿与记忆会保留。|On-watch filtering removes ambient noise, mall babble and background media, storing complete time-named dialogue clips with exact timeline sidecars. Default checks run every 20 minutes. Disable Use in MemoraX Work to stop new uploads while keeping local originals, transcripts and memories.",
     "jarvis-pulse probe|jarvis-pulse connect --confirm-audio|jarvis-pulse sync",
     "jarvis-pulse status",
     "jarvis_connectors/jarvis_pulse/ONBOARDING.md",
-    agent_note="仅在用户同意后绑定。完整记忆访问在 Jarvis 的 Jarvis Pulse 连接器面板中启用，通过应用专用通道操作，不要从命令行重置已有绑定。支持自动读取 .jarvis-audio.json 还原真实交流时间戳并统计端侧过滤省流比例。|Bind only after consent. Enable full memory access in the Jarvis Pulse connector panel. Use the app channel and do not reset an existing grant from the CLI. Automatically reads .jarvis-audio.json sidecars for exact wall-clock timestamps and noise-reduction statistics.",
+    agent_note="仅在用户同意后绑定。完整记忆访问在 MemoraX Work 的 Apple Watch 同步面板中启用，通过应用专用通道操作，不要从命令行重置已有绑定。支持自动读取 .jarvis-audio.json 还原真实交流时间戳并统计端侧过滤省流比例。|Bind only after consent. Enable full memory access in the MemoraX Work connector panel. Use the app channel and do not reset an existing grant from the CLI. Automatically reads .jarvis-audio.json sidecars for exact wall-clock timestamps and noise-reduction statistics.",
     verify="核对完成数、等待数、跳过数、端侧省流统计和逐字稿。跳过的录音不计入成功。无可辨交流时可以为零句。|Check completed, waiting, incomplete, watch filter savings and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.",
 )
 
@@ -601,10 +601,10 @@ guide(
     "从 iCloud 归档录音，通过 Astra 6.3 原生听取对话，按录音时间加入整理。|Archive iCloud audio and send it to Astra 6.3 for native listening. Dreaming uses recording time.",
     "打开连接器。|Open the connector.",
     "需允许读取所选目录，并同意以本人的 Codex 账号向 Astra 6.3 发送音频和衔接文字，可能消耗额度。无需提供 Apple 密码或麦克风权限。|Allow folder access and sending audio and overlap context to Astra 6.3 via your Codex account. Usage may apply. No Apple password or microphone access.",
-    "完整授权下可独立查询所有记忆（含私密及冷冻项），向模型发送相关片段，核对逐字稿后新增或修改记忆，无需等待首次 Dreaming。旧授权保持原范围。默认每 20 分钟检查，关闭「用于 Jarvis」可停止后续发送。|Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in Jarvis to stop new uploads.",
+    "完整授权下可独立查询所有记忆（含私密及冷冻项），向模型发送相关片段，核对逐字稿后新增或修改记忆，无需等待首次 Dreaming。旧授权保持原范围。默认每 20 分钟检查，关闭「用于 MemoraX Work」可停止后续发送。|Full access permits reading even private and frozen memories, sending relevant excerpts and adding or updating memories after transcript verification, independently of First Dreaming. Existing grants retain their scope. Default checks run every 20 minutes. Disable Use in MemoraX Work to stop new uploads.",
     "just-press-record probe|just-press-record connect --confirm-audio|just-press-record sync",
     "just-press-record status",
     "jarvis_connectors/just_press_record/ONBOARDING.md",
-    agent_note="仅在用户同意后绑定。完整记忆访问在 Jarvis 的录音连接器中启用，通过应用专用通道操作，不要从命令行重置已有绑定。首段 10 分钟，按场景改用 15、8、4 分钟，重叠 60 秒。只用原生音频。|Bind only after consent. Enable full access in the recording connector. Use the app channel and do not reset an existing grant from the CLI. First clip 10 minutes, then 15, 8 or 4 by scene with 60 seconds overlap. Native audio only.",
+    agent_note="仅在用户同意后绑定。完整记忆访问在 MemoraX Work 的录音连接器中启用，通过应用专用通道操作，不要从命令行重置已有绑定。首段 10 分钟，按场景改用 15、8、4 分钟，重叠 60 秒。只用原生音频。|Bind only after consent. Enable full access in the recording connector. Use the app channel and do not reset an existing grant from the CLI. First clip 10 minutes, then 15, 8 or 4 by scene with 60 seconds overlap. Native audio only.",
     verify="核对完成数、等待数、跳过数和逐字稿。跳过的录音不计入成功。无可辨交流时可以为零句。|Check completed, waiting, incomplete and transcript counts. Skipped files do not count as successful. Zero lines is valid when no conversation was identifiable.",
 )

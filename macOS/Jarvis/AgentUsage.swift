@@ -151,7 +151,7 @@ struct AgentUsageRow: View {
         case 10080: window = app.t("周", "Week")
         case 300: window = app.t("5 小时", "5 hours")
         case 1440: window = app.t("每天", "Daily")
-        default: window = limit.minutes == 0 ? limit.id : "\(limit.minutes) min"
+        default: window = limit.minutes == 0 ? limit.id + app.t(" · 周期未提供", " · Period unavailable") : "\(limit.minutes) min"
         }
         if agent == .antigravity && limit.group?.isEmpty != false && window != limit.id {
             return limit.id + " · " + window
@@ -225,6 +225,6 @@ struct AgentUsageRow: View {
             if limits.isEmpty && !account.unlimited && account.credits == nil {
                 Text(app.t("客户端未返回剩余额度", "Remaining quota not reported by the client")).foregroundStyle(.secondary)
             }
-        }.font(.caption).padding(.leading, 25).frame(maxWidth: .infinity, alignment: .leading)
+        }.deskFont(.caption).padding(.leading, 25).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

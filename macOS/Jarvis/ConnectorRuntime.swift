@@ -19,7 +19,7 @@ struct ConnectorRuntime: Sendable {
     static func resolve(home: URL) -> Self? {
         guard installed,
             home.standardizedFileURL.path == FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
-            let binary = Bundle.main.executableURL, binary.lastPathComponent == "Jarvis",
+            let binary = Bundle.main.executableURL, binary.lastPathComponent == ReleaseFeed.executableName,
             let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         else { return nil }
         return Self(base: resources, executable: binary, version: version)
@@ -33,7 +33,8 @@ struct ConnectorRuntime: Sendable {
             !ConnectorBridge.unifiedSchedule(file).isEmpty,
             let data = try? Data(contentsOf: file),
             let job = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-            (job["ProgramArguments"] as? [String])?.contains("batch") == true else {return}
+            let arguments = job["ProgramArguments"] as? [String],
+            !arguments.starts(with: [binary.path, "--connector", "timed"]) else { return }
         let process = Process()
         process.executableURL = binary
         process.arguments = ["--connector","--cli","jarvis","upgrade-schedule"]
@@ -84,6 +85,8 @@ struct ConnectorRuntime: Sendable {
             "PYTHON_KEYRING_BACKEND": "keyring.backends.macOS.Keyring",
             "TMPDIR": NSTemporaryDirectory(),
         ]
+        // Keep the runtime PATH fixed. Only the Feishu resolver searches user paths.
+        environment["JARVIS_FEISHU_PATH"] = ProcessInfo.processInfo.environment["PATH"]
         if isatty(STDIN_FILENO) == 1 { environment["TERM"] = "xterm-256color" }
         umask(0o077)
         // Keep the signed launcher alive for TCC attribution. Propagate cancellation.

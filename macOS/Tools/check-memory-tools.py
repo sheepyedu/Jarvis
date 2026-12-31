@@ -57,7 +57,7 @@ def build(directory):
     shutil.copytree(ROOT / "Jarvis", swift)
     ui = (swift / "JarvisApp.swift").read_text()
     root = directory / "Root.swift"
-    root.write_text(ui[:ui.index("@main struct JarvisDesktop")] + ui[ui.index("private struct DesktopUI"):])
+    root.write_text(ui[:ui.index("@main struct JarvisDesktop")] + ui[ui.index("struct DeskWindowBounds"):])
     exe = directory / "server"
     subprocess.run(
         [
@@ -122,7 +122,8 @@ def fixtures(root):
     )
     rows[1].update(body="🪷 " * 4096 + "结尾")
     rows[2].update(links=[IDS[0]])
-    rows[4].update(body="PRIVATE_TEST")
+    # The retired category is a private on-disk fixture, never an allowed tool argument.
+    rows[4].update(body="PRIVATE_TEST", state=3, fields={"0": "PRIVATE_TEST_FIELD"})
     save("memory/library-v1.json", rows)
     save(
         "desktop/desk-v1.json",
@@ -298,6 +299,8 @@ def exercise(exe, root):
         ]
     )
     assert restricted[0]["count"] == 5 and not restricted[0]["database_sources"]
+    visible = {"people": 2, "projects": 1, "tasks": 1, "knowledge": 1}
+    assert {c["category"]: c["count"] for c in restricted[0]["categories"]} == visible
     assert restricted[1]["next_offset"] == 2 and restricted[2]["items"][0]["id"] == IDS[2]
     assert restricted[3]["error"] == "not_found"
     assert [r["id"] for r in restricted[4]["items"]] == [IDS[1], IDS[2]]
@@ -324,7 +327,11 @@ def exercise(exe, root):
         scope,
     )
     assert full[0]["count"] == 6 and set(full[0]["database_sources"]) == set(SOURCES)
-    assert "PRIVATE_TEST" in full[1]["text"] and len(full[2]["items"]) == 3
+    assert {c["category"]: c["count"] for c in full[0]["categories"]} == dict(visible, knowledge=2)
+    assert full[1]["category"] == "knowledge" and full[1]["private"] is True
+    assert full[1]["stateIndex"] == 0 and "原状态：观测" in full[1]["text"]
+    assert "活动与场景：PRIVATE_TEST_FIELD" in full[1]["text"]
+    assert "PRIVATE_TEST" in full[1]["text"].splitlines() and len(full[2]["items"]) == 3
     assert all(len(result["items"]) == 1 for result in full[3:8])
     for source, result in zip(SOURCES, full[8:]):
         assert result.get("source") == source, (source, result)
@@ -349,6 +356,7 @@ def exercise(exe, root):
             ("database_search", {"source": "gmail", "day": "2026-02-31"}),
             ("database_search", {"source": "gmail"}),
             ("memory_search", {"include_private": True}),
+            ("memory_search", {"category": "life"}),
         ],
         scope,
     )

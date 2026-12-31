@@ -1,9 +1,10 @@
 import SwiftUI
 
-// Port of Orca's native-chat/viewport/find query, kept-match and tab-switch behavior.
+// In-conversation find query, kept-match and tab-switch behavior.
 // Search text and selection live only in this process. Never persist excerpts or transcripts.
 struct TranscriptFind {
-    enum Scope: Hashable { case home(UUID?), work(UUID) }
+    static let request = Notification.Name("Jarvis.FindInConversation")
+    enum Scope: Hashable { case home(UUID?) }
     enum Row: Hashable, Sendable { case message(UUID), live }
     struct Source: Equatable, Sendable {
         let row: Row
@@ -108,7 +109,6 @@ extension View {
 }
 
 private struct TranscriptFindKeys: NSViewRepresentable {
-    let scope:TranscriptFind.Scope
     var open: Bool
     var show: () -> Void
     var close: () -> Void
@@ -134,10 +134,9 @@ private struct TranscriptFindKeys: NSViewRepresentable {
     static func dismantleNSView(_ view: Surface, coordinator: ()) { view.remove(); view.handle = nil }
     func updateNSView(_ view: Surface, context: Context) {
         view.handle = { event in
-            if case .work(let address)=scope,WorkTabs.shared.current.address != address {return false}
             let flags = event.modifierFlags.intersection([.command,.control,.option,.shift])
             let key = event.charactersIgnoringModifiers?.lowercased()
-            if flags == .command && key == "f" { show(); return true }
+            if flags == [.shift, .command] && key == "f" { show(); return true }
             guard open else { return false }
             if flags.isEmpty && event.keyCode == 53 { close(); return true }
             if key == "g" && (flags == .command || flags == [.command,.shift]) {
@@ -169,14 +168,25 @@ struct TranscriptFindPanel: ViewModifier {
         content.environment(\.findHighlight, saved.open ? cursor.active?.location.row : nil)
             .environment(\.findJump, jump)
             .background {
-                TranscriptFindKeys(scope:scope,open:saved.open,show:show,close:close,step:step).frame(width:0,height:0)
+                TranscriptFindKeys(open:saved.open,show:show,close:close,step:step).frame(width:0,height:0)
             }
             .overlay(alignment:.topTrailing) {
                 if saved.open { bar.padding(8) }
             }
+            .onReceive(NotificationCenter.default.publisher(for: TranscriptFind.request)) { note in
+                if (note.object as? TranscriptFind.Scope) == scope { show() }
+            }
             .onAppear { saved = TranscriptFind.Memory.load(scope) }
+            .onChange(of: scope) { old, next in
+                TranscriptFind.Memory.save(saved, for: old)
+                jump = nil
+                cursor = TranscriptFind.Selection()
+                displayed = []
+                saved = TranscriptFind.Memory.load(next)
+                seek = saved.open && !saved.query.isEmpty
+            }
             .onDisappear { TranscriptFind.Memory.save(saved, for:scope) }
-            .task(id:request) {
+            .task(id: SearchTask(scope: scope, query: request)) {
                 let job = Task.detached(priority:.userInitiated) { request.matches() }
                 let hits = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
                 guard !Task.isCancelled else { return }
@@ -186,6 +196,11 @@ struct TranscriptFindPanel: ViewModifier {
                 else if !request.query.isEmpty { saved.selected = cursor.active?.location }
             }
     }
+    private struct SearchTask: Equatable {
+        let scope: TranscriptFind.Scope
+        let query: TranscriptFind.Search
+    }
+
     private func show() {
         if !saved.open { saved.open = true; seek = !saved.query.isEmpty }
         DispatchQueue.main.async { if saved.open { focused = true } }
@@ -221,28 +236,33 @@ struct TranscriptFindPanel: ViewModifier {
     private var bar: some View {
         VStack(alignment:.leading,spacing:7) {
             HStack(spacing:8) {
-                Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                TextField(english ? "Find in chat" : "在对话中查找",text:Binding(
-                    get:{saved.query}, set:{ text in
-                        guard text != saved.query else {return}
-                        saved.query = text
-                        saved.selected = nil
-                        seek = true
-                    }))
-                    .textFieldStyle(.plain).focused($focused).accessibilityIdentifier("chat.find.query")
-                    .onSubmit { step(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
+                HStack(spacing: 7) {
+                    Image(deskIcon:"magnifyingglass").foregroundStyle(.secondary).allowsHitTesting(false)
+                    TextField(english ? "Find in chat" : "在对话中查找",text:Binding(
+                        get:{saved.query}, set:{ text in
+                            guard text != saved.query else {return}
+                            saved.query = text
+                            saved.selected = nil
+                            seek = true
+                        }))
+                        .textFieldStyle(.plain).focused($focused).focusEffectDisabled()
+                        .accessibilityIdentifier("chat.find.query")
+                        .onSubmit { step(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
+                }
+                .deskSearchSurface(focus: $focused)
                 Text(cursor.active == nil ? (saved.query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
                      ? "0/0" : (english ? "No results" : "无结果")) : "\(cursor.current + 1)/\(cursor.results.count)")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                    .deskFont(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                 Divider().frame(height:15)
-                Button { step(-1) } label: { Image(systemName:"chevron.up") }
-                    .disabled(cursor.active == nil).help(english ? "Previous · ⇧⌘G" : "上一处 · ⇧⌘G")
-                Button { step(1) } label: { Image(systemName:"chevron.down") }
-                    .disabled(cursor.active == nil).help(english ? "Next · ⌘G" : "下一处 · ⌘G")
-                Button(action:close) { Image(systemName:"xmark") }.help(english ? "Close · Esc" : "关闭 · Esc")
+                Button { step(-1) } label: { Image(deskIcon:"chevron.up") }
+                    .deskBarControl(side: 24).disabled(cursor.active == nil).help(english ? "Previous · ⇧⌘G" : "上一处 · ⇧⌘G")
+                Button { step(1) } label: { Image(deskIcon:"chevron.down") }
+                    .deskBarControl(side: 24).disabled(cursor.active == nil).help(english ? "Next · ⌘G" : "下一处 · ⌘G")
+                Button(action:close) { Image(deskIcon:"xmark") }.deskBarControl(side: 24).help(english ? "Close · Esc" : "关闭 · Esc")
             }
+            .deskSearchRegion()
             if let hit = cursor.active, displayed.indices.contains(hit.source) {
-                excerpt(hit).font(.callout).lineLimit(1).truncationMode(.middle)
+                excerpt(hit).deskFont(.callout).lineLimit(1).truncationMode(.middle)
             }
         }.buttonStyle(.plain).padding(11).frame(maxWidth:350)
             .background(.regularMaterial,in:.rect(cornerRadius:12))

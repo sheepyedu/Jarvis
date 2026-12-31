@@ -40,8 +40,10 @@ import UserNotifications
             let notices = DreamNotifications(client: client, defaults: defaults)
             let app = JarvisStore(dataFolder: root.appendingPathComponent(suite))
             notices.attach(app: app)
-            for kind: ReplyDestination.Kind in [.cli, .work] {
-                let route = ReplyDestination(kind: kind, id: UUID())
+            for kind: ReplyDestination.Kind in [.home] {
+                let chat = ChatLog(entries: [Entry(user: true, text: "QUESTION")])
+                app.desk.chats = [chat]
+                let route = ReplyDestination(kind: kind, id: chat.id)
                 let driver = WorkRPC(folder: root, prompt: "INTERACTIVE_WIRE_CHECK")
                 driver.inputDestination = route
                 let task = Task {
@@ -86,22 +88,9 @@ import UserNotifications
                     answer == "INTERACTIVE_OK" && inbox.queue.isEmpty
                         && notices.presentation(token: token, now: Date()).isEmpty)
             }
-            var snapshots = [String]()
-            var active = true
-            let observer = DesktopObservation(destination: nil, active: { active }, publish: { snapshots.append($0) })
-            let marker = WorkLine(mine: true, text: "[Jarvis JVR-q]")
-            let words = WorkLine(mine: false, text: "First chunk\nJVR-")
-            observer.orca([words], key: "JVR-q")
-            observer.orca([marker, words, WorkLine(mine: true, text: "another user"), words], key: "JVR-q")
-            precondition(snapshots.isEmpty)
-            for _ in 0..<2 { observer.orca([marker, words], key: "JVR-q") }
-            observer.orca([marker, WorkLine(mine: false, text: "Second chunk")], key: "JVR-q")
-            active = false
-            observer.orca([marker, words], key: "JVR-q")
-            precondition(snapshots == ["First chunk", "Second chunk"])
             precondition(DiskProbe.check() == .unknown)
             print(
-                "PASS: questions in chat and terminal via stdio, numeric/string IDs, stale/duplicate/resolved requests, return routing, privacy, Orca partials"
+                "PASS: questions in chat via stdio, numeric/string IDs, stale/duplicate/resolved requests, return routing and privacy"
             )
         #endif
     }

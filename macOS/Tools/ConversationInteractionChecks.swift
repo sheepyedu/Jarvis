@@ -21,7 +21,6 @@ import SwiftUI
         app.english = false
         app.homeAccess = .full
         app.chatInput.toolsEnabled = true
-        WorkHistory.shared.load(desktop)
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         let editor = WorkTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 54))
         editor.hint = "Message"
@@ -106,87 +105,15 @@ import SwiftUI
         let chat = ChatLog(entries: [Entry(user: true, text: "复核展览材料")])
         app.desk.chats = [chat]
         app.openChat(chat.id)
-        var job = WorkLaunch(
-            id: UUID(), parent: UUID(), chat: chat.id, profile: WorkLaunch.profileID(app.home),
-            question: chat.entries[0].id,
-            round: 1, request: nil, signature: "example", provider: "codex", directory: workspace, level: "full",
-            text: "核对展览清单")
-        job.status = .succeeded
-        job.classifyReply("已填入任务草稿，尚未发送或启动执行。")
-        precondition(job.failure == "draft_only" && job.status == .failed)
-        job.classifyReply("[NEEDS_INPUT]请提供文件。")
-        precondition(job.failure == "needs_input" && job.result == "请提供文件。")
-        WorkSession.shared.launches = [job]
-        app.desk.dispatchTitles = [job.id: "旧版标题"]
-        WorkHistory.shared.importDispatches([job], in: app)
-        let migrated = WorkHistory.shared.rows.first { $0.id == job.id }!
-        precondition(migrated.displayTitle == "旧版标题" && migrated.fromJarvis == true)
-        let ep = app.collaborationEndpoint(chat.id)
-        let driver = WorkSession(defaults: ep.defaults, execute: { _, _, _, _, _ in "ok" })
-        driver.memoryApp = app
-        driver.update(agent: .codex, directory: workspace)
-        driver.lines = [WorkLine(mine: true, text: "检查链接")]
-        WorkTabs.shared.other = [driver]
-        precondition(ep.connect(driver))
-        await WorkGroupBoards.flush()
-        WorkHistory.shared.remember(driver)
-        let token = UUID()
-        precondition(ep.beginHomeTurn(token))
-        let receipt = await ep.peer("send", driver.route.id, "check", "test-1")
-        precondition(receipt.hasPrefix("running") || receipt.hasPrefix("queued"))
-        while driver.active { try await Task.sleep(for: .milliseconds(10)) }
-        precondition(driver.lines.last?.text == "ok")
-        ep.endHomeTurn(token)
-        var team = ep.peerGroup!
-        team.name = "展览筹备"
-        WorkHistory.shared.rename(team, in: app)
-        let list = RecentConversation.merged(
-            app.recentChats, WorkHistory.shared.rows, archived: false)
-        let tree = RecentConversation.branches(list)
-        precondition(tree.count == 2 && tree.first(where: { $0.group?.name == team.name })?.items.count == 2)
-        let custom = "展览核对"
-        app.renameRecent(.home(chat),to:" 临时标题 \n")
-        precondition(app.desk.chats.first?.title=="临时标题")
-        app.renameRecent(.home(chat),to:"")
-        precondition(app.desk.chats.first?.title==chat.title)
-        let workEntry=WorkHistory.shared.rows.first{$0.id==driver.address}!
-        app.renameRecent(.work(workEntry),to:custom)
-        WorkHistory.shared.remember(driver)
-        precondition(WorkHistory.shared.rows.first{$0.id==driver.address}?.displayTitle==custom)
-        app.renameRecent(.work(migrated),to:"核对回执")
-        precondition(WorkHistory.shared.rows.first{$0.id == job.id}?.displayTitle == "核对回执" && job.text=="核对展览清单")
-        app.renameRecent(.work(migrated),to:"")
-        precondition(WorkHistory.shared.rows.first{$0.id == job.id}?.customTitle == nil)
-        print("PASS title edits and reset across Home, grouped Work and dispatch labels without rewriting instructions")
         var log = WorkJournal("main", task: "PRIVATE")
         log.members.append(.init(id: "child-one", parent: log.root, name: "Research"))
         precondition(log.homeActivity?.children.count == 1 && log.homeActivity?.primary?.task.isEmpty == true)
         var client = HomeChat(access: .full, sources: [], directory: workspace)
         client.fixture = root
-        client.collaboration = { _, _, _, _ in "ok" }
         let host = try ChatHost(client)
         let tools =
             host.thread(.standard(.codex), directory: workspace, inherited: [:])["dynamicTools"] as! [[String: Any]]
-        precondition(tools.contains { $0["name"] as? String == "jarvis_team" })
-        client.workFeedback = "[]"
-        precondition(client.team == nil)
-        WorkHistory.shared.flush()
-        let dir = desktop.appendingPathComponent("work-history-v1")
-        let file = dir.appendingPathComponent("index.json")
-        let bytes = try Data(contentsOf: file)
-        var previous = try JSONDecoder().decode([WorkRecent].self, from: bytes)
-        for i in previous.indices {
-            previous[i].peerGroup = nil
-            previous[i].groupIndexed = nil
-        }
-        try JSONEncoder().encode(previous).write(to: file)
-        let restored = WorkHistory()
-        restored.load(desktop)
-        for _ in 0..<100 where restored.rows.first?.groupIndexed != true {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        precondition(restored.rows.first?.peerGroup?.id == team.id)
-        precondition(restored.rows.first{$0.id==driver.address}?.displayTitle==custom)
+        precondition(!tools.contains { ($0["name"] as? String)?.hasPrefix("work_") == true })
         precondition(ChatReturn.accepts([],marked:false,repeating:false))
         precondition(!ChatReturn.accepts([],marked:true,repeating:false))
         precondition(!ChatReturn.accepts([],marked:false,repeating:true))
@@ -207,10 +134,6 @@ import SwiftUI
         editor.picker={_ in true};enter()
         precondition(submits==2)
         print("PASS IME, modifiers, Shift+Return newline, Return / keypad submit once, held key and suggestion precedence")
-        restored.flush()
-        print(
-            "PASS launch receipts, cross-session delivery, grouped independent chats, legacy group index, child isolation and callback scope"
-        )
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         func render<V: View>(_ body: V, _ size: NSSize, _ file: String) async throws {
@@ -241,17 +164,7 @@ import SwiftUI
         try await render(
             ChatLibraryView(delete: .constant(nil)).padding(8), CGSize(width: 240, height: 260), "sidebar")
         try await render(Conversation().padding(), CGSize(width: 850, height: 540), "conversation")
-        app.draft = "HOME_PRIVATE_DRAFT"
-        precondition(ep.sharing && driver.sharing && !ep.boardSyncIssue && !driver.boardSyncIssue)
-        let incoming = ep.receive("HOME_PEER_PING", from: driver.route, request: "pair-reverse")
-        precondition(incoming.hasPrefix("running") || incoming.hasPrefix("queued"))
-        for _ in 0..<400 where ep.active { try await Task.sleep(for: .milliseconds(30)) }
-        precondition(ep.receipts.values.contains { $0.state == "done" && $0.reply == "HOME_PEER_OK" })
-        precondition(app.draft == "HOME_PRIVATE_DRAFT" && app.activeChat?.entries.last?.text == "HOME_PEER_OK")
-        let entryCount = app.activeChat?.entries.count
-        let replay = ep.receive("HOME_PEER_PING", from: driver.route, request: "pair-reverse")
-        precondition(replay.hasPrefix("done") && app.activeChat?.entries.count == entryCount)
-        print("PASS Home board, incoming Work reply, independent draft and receipt replay")
+        checkQuotedCommands(app, in: window.contentView!, chat: chat.id)
         app.openChat(restoring: false)
         app.assistantLibrary = memory
         app.account = WorkAccount(signedIn: true)
@@ -264,8 +177,7 @@ import SwiftUI
         precondition(answer?.text == "TEAM_HOST_PASS", "no Home team response")
         precondition(answer?.team?.children.map(\.id) == ["reviewer"])
         precondition(answer?.activity?.steps.contains(where: { $0.detail?.contains("count = ") == true }) == true)
-        let entries = RecentConversation.merged(app.recentChats, WorkHistory.shared.rows, archived: false)
-        precondition(entries.count == 4 && entries.filter{$0.id == job.id}.count == 1)
+        precondition(app.recentChats.contains { $0.id == app.chatID })
         // Present a readable example in the offscreen preview only.
         if let index = app.desk.chats.firstIndex(where: { $0.id == app.chatID }) {
             app.desk.chats[index].entries[0].text = "帮我核对展览清单里的链接。"
@@ -275,61 +187,54 @@ import SwiftUI
         if let id = answer?.activity?.id { ChatDisclosure.shared.toggle(id) }
         try await render(Conversation().padding(), CGSize(width: 850, height: 700), "home-team")
         print("PASS full Home app-server protocol, memory result, child activity, no extra sidebar entry")
-        let workLog = WorkHistory.shared
-        let owner = WorkSession.shared
-        owner.memoryApp = app
-        let tabs = WorkTabs.shared
-        let legacy = workLog.open(job.id, in: app)!
-        precondition(legacy.lines.count == 2 && legacy.lines.first?.origin?.id == job.id)
-        precondition(legacy.surface == .chat && !legacy.active && legacy.memoryScope.mode == .off)
-        precondition(legacy.lines.last?.text == job.result && legacy.job == nil)
-        tabs.close(legacy)
-
-        let task = WorkLaunch(
-            id: UUID(), parent: UUID(), chat: chat.id, profile: WorkLaunch.profileID(app.home),
-            question: chat.entries[0].id, round: 1, request: nil, signature: "fixture", provider: "codex",
-            directory: workspace, level: owner.dispatchAccess(.codex).rawValue,
-            text: "请核对展览清单。", memoryScope: WorkMemoryScope(mode: .off))
-        var callbacks = [UUID]()
-        let existingTabs = tabs.all.count
-        precondition(owner.dispatch(task, english: false) { callbacks.append($0) })
-        precondition(tabs.all.count == existingTabs)
-        let live = workLog.open(task.id, in: app)!
-        precondition(live === owner.workers[task.id] && live.active && live.surface == .chat)
-        precondition(workLog.open(task.id, in: app) === live && tabs.all.count == existingTabs + 1)
-        precondition(live.enqueue("哪一项还需要确认？", english: false))
-        workLog.renameSession(task.id, to: "展览核对结果", in: app)
-        workLog.archive(task.id, true)
-        for _ in 0..<500 where live.active || !live.followUps.isEmpty { try await Task.sleep(for:.milliseconds(30)) }
-        precondition(callbacks == [task.id] && live.lines.count == 4 && live.lines.last?.text == "还需要确认说明牌的印刷尺寸。")
-        precondition(live.job == nil && live.coordinator == nil && live.memoryScope.mode == .off)
-        precondition(live.lines.compactMap(\.origin).map(\.id) == [task.id])
-        precondition(owner.launches.first(where:{$0.id == task.id})?.result == "已核对清单，仍有一项待确认。")
-        tabs.close(live)
-        workLog.flush()
-        workLog.load(root.appendingPathComponent("other-profile"))
-        workLog.load(desktop)
-        workLog.importDispatches(owner.launches, in: app)
-        let archived = RecentConversation.merged(app.archivedChats, workLog.rows, archived:true)
-        let recent = RecentConversation.merged(app.recentChats, workLog.rows, archived:false)
-        precondition(archived.filter{$0.id == task.id}.count == 1 && !recent.contains{$0.id == task.id})
-        precondition(workLog.rows.first{$0.id == task.id}?.displayTitle == "展览核对结果")
-        workLog.archive(task.id, false)
-        let reopened = workLog.open(task.id, in: app)!
-        precondition(reopened.lines.count == 4 && reopened.lines.first?.origin?.id == task.id)
-        precondition(reopened.submit("再帮我总结一下。", english:false))
-        for _ in 0..<500 where reopened.active { try await Task.sleep(for:.milliseconds(30)) }
-        precondition(reopened.lines.last?.text == "确认说明牌尺寸后，就可以交付印刷。")
-        precondition(reopened.lines.count == 6 && callbacks == [task.id] && owner.workers.isEmpty)
-        precondition(workLog.rows.filter{$0.id == task.id && $0.archived != true}.count == 1)
-        try await render(WorkView().padding(), CGSize(width: 920, height: 740), "dispatch-chat")
-        try await render(ChatLibraryView(delete:.constant(nil)).padding(8), CGSize(width: 260, height: 326), "dispatch-sidebar")
-        tabs.close(reopened)
-        print("PASS migrated receipt, single active tab, queue, single callback, archive, rename, reload and normal follow-up")
-
         try renderDream(out)
         print("PASS offscreen UI and Metal motion")
     }
+
+    static func checkQuotedCommands(_ app: JarvisStore, in view: NSView, chat: UUID) {
+        func findEditor(_ view: NSView) -> WorkTextView? {
+            if let editor = view as? WorkTextView { return editor }
+            for child in view.subviews {
+                if let editor = findEditor(child) { return editor }
+            }
+            return nil
+        }
+        guard let editor = findEditor(view) else { preconditionFailure("Missing conversation editor") }
+        func submit(_ text: String) {
+            editor.string = text
+            editor.send()
+        }
+        for count in 0...2 {
+            app.draft = ""
+            for _ in 0..<count { app.quoteCode("let value = 1", language: "swift") }
+            let references = app.composer.references.map(\.id)
+            for pending in [false, true] {
+                app.homeRuns[chat] = pending ? .init() : nil
+                submit("/search")
+                precondition(app.showSearch && app.upNext.isEmpty && app.pending == (pending ? chat : nil))
+                app.showSearch = false
+                submit("/terminal test")
+                precondition(app.chatInput.error != nil && app.commandText == "/terminal test")
+                precondition(app.composer.references.map(\.id) == references && app.upNext.isEmpty)
+                app.chatInput.error = nil
+            }
+            submit("  /STOP  ")
+            precondition(app.pending == nil && app.upNext.isEmpty && app.composer.text.isEmpty)
+        }
+
+        app.homeRuns[chat] = .init()
+        app.draft = ""
+        app.quoteCode("/stop\n/search\n/terminal test", language: "text")
+        submit("解释这些命令")
+        precondition(app.pending == chat && !app.showSearch && app.upNext.count == 1)
+        let queued = app.upNext[0]
+        let message = TranscriptQuote.Draft(queued.text)
+        precondition(message.text == "解释这些命令" && message.references.first?.markdown.contains("/stop") == true)
+        app.dequeueHome(queued)
+        app.cancel()
+        print("PASS quoted commands, busy and idle routing, retained drafts and inert quoted commands")
+    }
+
     static func renderDream(_ out: URL) throws {
         guard let gpu = AuroraGPU.shared else { throw CocoaError(.featureUnsupported) }
         let size = CGSize(width: 840, height: 560)

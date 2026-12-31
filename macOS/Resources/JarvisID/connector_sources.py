@@ -220,7 +220,7 @@ def oauth_login(kind, payload, transport=fetch, open_browser=None):
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(
-                '<title>Jarvis OAuth</title><script>history.replaceState(null,"","/done")</script>Jarvis 已收到授权响应，请返回应用完成连接。'.encode()
+                '<title>MemoraX Work OAuth</title><script>history.replaceState(null,"","/done")</script>MemoraX Work 已收到授权响应，请返回应用完成连接。'.encode()
             )
 
     with HTTPServer(("127.0.0.1", 0), Handler) as server:

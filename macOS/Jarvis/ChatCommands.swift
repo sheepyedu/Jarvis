@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared by the Home and Work editors. Application actions are never passed to a provider as raw slash text.
+/// Application actions are never passed to a provider as raw slash text.
 struct ChatCommand: Identifiable, Hashable {
     let id: String
     let zh: String
@@ -26,48 +26,14 @@ struct ChatCommand: Identifiable, Hashable {
             ][hint] ?? hint : hint
         return "/" + id + (hint.isEmpty ? "" : "  <\(suffix)>")
     }
-    // Orca distinguishes composer actions from terminal-only commands.
-    // Cross-checked with the installed Codex 0.179.0 picker and Claude's catalog.
-    static func terminalCommands(_ agent: WorkAgent) -> [Self] {
-        guard !agent.usesACP else { return [] }
-        var names = [("config", "配置客户端", "Open client settings")]
-        if agent == .codex {
-            names += [
-                ("keymap", "设置终端快捷键", "Remap shortcuts"),
-                ("vim", "切换 Vim 模式", "Toggle Vim mode"),
-                ("ide", "选择编辑器上下文", "Choose IDE context"),
-                ("experimental", "管理实验功能", "Manage experimental features"),
-                ("hooks", "查看生命周期钩子", "View lifecycle hooks"),
-                ("presets", "选择预设", "Choose a preset"),
-                ("theme", "选择高亮主题", "Select a color theme"),
-                ("title", "设置终端标题", "Set the terminal title"),
-                ("statusline", "配置底部状态栏", "Configure the status line"),
-                ("export", "导出终端会话", "Export a terminal conversation"),
-                ("import", "导入客户端设置", "Import settings"),
-                ("warnings", "查看警告", "Inspect warnings"),
-                ("worktree", "管理工作树", "Manage worktrees"),
-                ("voice", "语音选项", "Voice options"),
-                ("feedback", "打开反馈表单", "Open feedback"),
-                ("rename", "命名终端会话", "Name a terminal session"),
-                ("approve", "查看待审批项", "Review pending approvals"),
-                ("app", "查看客户端打开选项", "Review client hand-off"),
-                ("daemon", "后台服务选项", "Background service options"),
-                ("rc", "远程控制选项", "Remote control options"),
-                ("tui", "终端界面选项", "Terminal interface settings"),
-                ("cd", "切换终端目录", "Change terminal folder"),
-            ]
-        }
-        return names.map { ChatCommand($0.0, "交互终端 · " + $0.1, "Interactive CLI · " + $0.2, "terminal.fill") }
-    }
-
     /// AGY interprets a whitespace-delimited slash word anywhere in the input.
-    /// Escape copied context and attachments using the Orca ACP dialect convention.
+    /// Escape copied context and attachments using the ACP dialect convention.
     static func literalACP(_ text: String) -> String {
         text.replacingOccurrences(of: #"(^|[\s\u0085])/(?=[^\s\u0085/]+(?![^\s\u0085]))"#,
                                  with: "$1/\u{200b}", options: .regularExpression)
     }
 
-    static func palette(home: Bool, agent: WorkAgent) -> [Self] {
+    static func palette(home: Bool = true, agent: WorkAgent) -> [Self] {
         var rows: [Self] = [
             .init("side", "在独立分支中提问，保留当前对话", "Ask a question in a separate branch", "arrow.triangle.branch", "问题"),
             .init(
@@ -97,36 +63,9 @@ struct ChatCommand: Identifiable, Hashable {
             .init("help", "查看快捷键和命令说明", "Keyboard shortcuts and commands", "questionmark.circle"),
             .init("clear", "切换到空白会话，保留原记录", "Open an empty chat and keep the original", "eraser"),
         ]
-        if !home {
-            rows += [
-                .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
-                .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
-                .init("orca", "连接本机或已配对机器的 Orca 会话", "Open local or paired Orca sessions", "server.rack"),
-                .init("terminal", "打开 Jarvis 交互终端", "Open the interactive CLI", "terminal"),
-                .init("raw", "切换对话和 CLI 记录", "Toggle the CLI log", "text.justify"),
-                .init("diff", "查看工作区中已跟踪文件的差异", "View tracked workspace changes", "plus.forwardslash.minus"),
-                .init("review", "审查当前工作区的修改", "Review changes in the workspace", "checkmark.seal"),
-                .init("init", "准备项目说明草稿", "Draft project instructions", "doc.badge.plus"),
-            ]
-            rows.append(.init("goal", "设置目标，支持暂停、继续和清除", "Set a goal, pause, resume or clear it", "target", "目标"))
-            if agent != .antigravity {
-                rows.append(.init("schedule","在此会话定时运行任务","Schedule a task in this session","calendar","任务"))
-            }
-            rows.append(.init("timer","设置 Work 定时任务","Schedule a Work task","clock"))
-            rows += terminalCommands(agent)
-        } else {
-            rows += [
-                .init("work", "带着草稿和附件进入 Work", "Move this draft to Work", "terminal"),
-                .init("review", "打开每日复盘", "Open the daily review", "sun.horizon"),
-                .init("agents", "多智能体分组与协作", "Multi-agent groups", "person.2"),
-                .init("board","查看组内公告与协作进度","Open your group bulletin board","rectangle.and.paperclip"),
-            ]
-        }
-        if home {
-            if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
-            rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
-            if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
-        }
+        if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
+        rows.append(.init("timer","在 MemoraX Work 设置定时任务","Schedule a MemoraX Work task","clock"))
+        if agent != .antigravity {rows.append(.init("schedule","在 MemoraX Work 设置定时任务","Schedule a MemoraX Work task","calendar"))}
         if agent == .antigravity {
             rows += [
                 .init("schedule","交给反重力的定时任务命令","Use Antigravity’s native scheduler","calendar","任务"),
@@ -142,19 +81,21 @@ struct ChatCommand: Identifiable, Hashable {
             ]
         }
         rows += [
-            .init("memory", "选择或搜索 Jarvis 记忆", "Select or search Jarvis memories", "book.closed"),
-            .init("search", "打开 Jarvis 全局搜索", "Search Jarvis", "magnifyingglass"),
-            .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", "checkmark.circle"),
-            .init("todos", "打开待办列表", "Show to-dos", "checklist"),
-            .init("recap", "打开每日复盘与生成入口", "Open reviews and generation", "sun.horizon"),
+            .init("memory", "选择或搜索 MemoraX Work 记忆", "Select or search MemoraX Work memories", SectionID.memory.icon),
+            .init("search", "打开 MemoraX Work 全局搜索", "Search MemoraX Work", "magnifyingglass"),
+            .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", DeskMode.tasks.icon),
+            .init("todos", "打开待办列表", "Show to-dos", DeskMode.tasks.icon),
             .init("dream", "打开整理进度与记录", "View Dreaming activity", "moon.stars"),
-            .init("connectors", "管理数据来源与授权", "Manage sources and permissions", "cable.connector"),
-            .init("settings", "打开 Jarvis 设置", "Open settings", "gearshape"),
+            .init("connectors", "管理数据来源与授权", "Manage sources and permissions", SectionID.connectors.icon),
+            .init("settings", "打开 MemoraX Work 设置", "Open settings", "gearshape"),
         ]
         return rows
     }
+    static let retired: Set<String> = [
+        "work", "agents", "agent", "team", "subagents", "board", "bulletin", "orca", "terminal", "desktop", "raw", "diff", "review", "recap",
+    ]
     static let aliases = [
-        "bulletin":"board", "team":"agents", "sessions": "resume", "status": "context", "agent": "agents", "subagents": "agents", "memories": "memory",
+        "sessions": "resume", "status": "context", "memories": "memory",
         "files": "attach", "provider": "model", "reasoning": "effort", "access": "permissions", "fast": "speed",
         "models": "model", "mcps": "mcp", "branch": "fork",
     ]
@@ -168,7 +109,8 @@ struct ChatCommand: Identifiable, Hashable {
             case .antigravity: paths = [".agents/skills", ".gemini/skills", ".gemini/antigravity/skills"]
             }
             var rows = [Self]()
-            var used = Set(palette(home: false, agent: agent).map(\.id) + palette(home: true, agent: agent).map(\.id))
+            var used = Set(palette(home: true, agent: agent).map(\.id))
+            used.formUnion(Self.retired)
             for root in [folder, WorkBridge.home].compactMap({ $0 }) {
                 for path in paths {
                     let url = agent == .dsh && root == WorkBridge.home
@@ -234,47 +176,24 @@ struct ChatCommand: Identifiable, Hashable {
         case "goal":
             return (english ? "Work toward the following goal and verify the result.\n" : "请围绕以下目标执行，并核对验收结果。\n")
                 + argument
-        case "init":
-            return english
-                ? "Read this workspace and draft project instructions for review, without overwriting files."
-                : "阅读当前工作区并起草项目说明供我审核，不覆盖任何文件。"
-        case "review":
-            return
-                (english
-                ? "Review the changes here. List issues and tests in priority order. Do not edit files.\n"
-                : "请审查工作区改动，按优先级说明问题与测试，不修改文件。\n") + argument
         default: return nil
         }
     }
 }
 
 enum ChatPanel: String, Identifiable {
-    case models, usage, mcp, skills, context, resume, permissions, help, diff
+    case models, usage, mcp, skills, context, resume, help
     var id: String { rawValue }
 }
 
-extension WorkSession {
+extension HomeComposer {
     var catalog: [ChatCommand] {
-        var used=Set<String>()
-        let current=providerFolder==folder && providerCatalogAgent==agent ? providerCatalog : []
-        let localSkills = remoteServerID == nil ? installedSkills : []
-        return (ChatCommand.palette(home:homeEditor,agent:agent)+current+localSkills)
-            .filter{used.insert($0.id.lowercased()).inserted}
+        var used = ChatCommand.retired
+        let current = providerFolder == folder && providerCatalogAgent == agent ? providerCatalog : []
+        return (ChatCommand.palette(agent: agent) + current + installedSkills)
+            .filter { used.insert($0.id.lowercased()).inserted }
     }
     var skillCatalog: [ChatCommand] { catalog.filter(\.skill) }
-    func branch(into destination: WorkSession) {
-        destination.changeMemory(memoryScope)
-        destination.toolsEnabled = toolsEnabled
-        destination.lines = lines
-        destination.output = output
-        destination.journals = journals
-        if !lines.isEmpty {
-            destination.bindConfiguration(configuration ?? ConversationConfiguration(agent, options))
-        } else {
-            destination.options = options
-        }
-        destination.copyContext(from: self)
-    }
 }
 
 extension JarvisStore {
@@ -284,9 +203,6 @@ extension JarvisStore {
         case "todos":
             section = .jarvis
             mode = .tasks
-        case "recap":
-            section = .jarvis
-            mode = .review
         case "dream":
             section = .jarvis
             mode = .dream

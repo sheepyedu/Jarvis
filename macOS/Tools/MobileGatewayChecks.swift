@@ -281,32 +281,29 @@ private struct MobileCheckFailure: Error { let reason: String }
 
     private static func mutations(_ phone: MobileCheckClient, _ backend: MobileTestBackend,
                                   _ gateway: MobileGateway, _ root: URL) async throws {
-        let create = UUID().uuidString, launch = UUID().uuidString
-        let task: MobileJSON = ["agent": "codex", "access": "readOnly", "cwd": "/tmp", "memory_scope": "off", "prompt": "Test work"]
-        var ids = Set<String>(), jobs = Set<String>(), retries = 0
+        let create = UUID().uuidString
+        var ids = Set<String>(), retries = 0
         for _ in 0..<5 {
             let todo = try await phone.request("todo.create", ["text": "One"], opID: create)
-            let work = try await phone.request("work.launch", task, opID: launch)
             if let id = todo.mobileString("todo_id") { ids.insert(id) }
-            if let id = work.mobileString("session_id") { jobs.insert(id) }
-            if todo.mobileBool("deduped") == true && work.mobileBool("deduped") == true { retries += 1 }
+            if todo.mobileBool("deduped") == true { retries += 1 }
         }
         try check(backend.desk.todos.count == 1 && ids.count == 1, "five todo creates produce one todo")
-        try check(backend.work.count == 1 && jobs.count == 1 && retries == 4, "five launches produce one Work session and four original receipts")
-        guard let id = ids.first, let job = jobs.first, let device = gateway.store.device(phone.id) else { throw MobileError.not_found }
+        try check(retries == 4, "duplicate creates return original receipts")
+        guard let id = ids.first, let device = gateway.store.device(phone.id) else { throw MobileError.not_found }
         let restarted = MobileSyncCoordinator(root: root, backend: backend)
         let result = try await restarted.handle(["op": "todo.create", "op_id": create, "body": ["text": "One"]], device: device, sid: "second")
         try check(result.mobileBool("deduped") == true && result.mobileString("todo_id") == id && backend.desk.todos.count == 1, "receipt replay survives coordinator restart")
-        let stale = try await restarted.handle(["op": "work.launch", "ts": Int64(Date().addingTimeInterval(-400).timeIntervalSince1970 * 1000),
-            "op_id": UUID().uuidString, "body": task], device: device, sid: "second")
-        try check(stale.mobileBool("needs_confirm") == true && backend.work.count == 1, "stale offline work held for confirmation")
-        var escalated = task
-        escalated["access"] = "fullAccess"
-        let rejection = try await phone.request("work.launch", escalated, opID: UUID().uuidString)
-        try check(rejection.mobileString("error") == "invalid_access" && backend.work.count == 1, "permission escalation denied")
-        escalated["access"] = "bogus"
-        let unknown = try await phone.request("work.launch", escalated, opID: UUID().uuidString)
-        try check(unknown.mobileString("error") == "invalid_access", "unknown permissions fail closed")
+        let workList = try await restarted.handle(["op": "work.list", "op_id": UUID().uuidString, "body": MobileJSON()],
+                                                  device: device, sid: "second")
+        try check((workList["work_sessions"] as? [MobileJSON])?.isEmpty == true, "work.list returns empty work_sessions for older phone clients")
+        for op in ["work.launch", "work.stream", "work.stop", "work.steer", "work.answer_gate"] {
+            do {
+                _ = try await restarted.handle(["op": op, "op_id": UUID().uuidString, "body": MobileJSON()],
+                                               device: device, sid: "second")
+                try check(false, "retired RPC accepted: \(op)")
+            } catch MobileError.unsupported {}
+        }
         let due = Date(timeIntervalSince1970: 1_900_000_000)
         backend.desk.todos[0].due = due
         let merged = try await phone.request("todo.update", ["todo_id": id, "patch": ["text": "Phone"]], opID: UUID().uuidString, base: 1)
@@ -327,17 +324,6 @@ private struct MobileCheckFailure: Error { let reason: String }
         let events = page["events"] as? [MobileJSON] ?? []
         try check(!events.isEmpty && events.enumerated().allSatisfy { $0.element.mobileInt("seq") == Int64($0.offset + 1) },
                   "ordered contiguous delta page")
-        let stream = try await phone.request("work.stream", ["session_id": job, "direction": "hydrate", "limit": 1])
-        try check((stream["lines"] as? [MobileJSON])?.first?.mobileString("text") == "Test work", "Work hydration")
-        _ = try await phone.request("work.steer", ["session_id": job, "text": "Guidance"], opID: UUID().uuidString)
-        let after = try await phone.request("work.stream", ["session_id": job, "direction": "after", "seq": 1])
-        let older = try await phone.request("work.stream", ["session_id": job, "direction": "older", "seq": 2])
-        try check((after["lines"] as? [MobileJSON])?.first?.mobileInt("seq") == 2 &&
-            (older["lines"] as? [MobileJSON])?.first?.mobileInt("seq") == 1, "Work exclusive older and after boundaries")
-        backend.work[job]?["gates"] = [["id": "gate"]]
-        let gate = try await phone.request("work.answer_gate", ["session_id": job, "gate_id": "gate", "choice": "allow"], opID: UUID().uuidString)
-        _ = try await phone.request("work.stop", ["session_id": job])
-        try check(gate.mobileBool("accepted") == true && backend.work[job]?.mobileBool("live") == false, "answer gate and stop work")
         let chatID = UUID().uuidString
         let question = try await phone.request("chat.send", ["new_chat": true, "text": "Question"], opID: chatID)
         _ = try await phone.request("chat.send", ["new_chat": true, "text": "Question"], opID: chatID)
@@ -392,7 +378,7 @@ private struct MobileCheckFailure: Error { let reason: String }
     private static func privacy(_ phone: MobileCheckClient, _ backend: MobileTestBackend,
                                 _ gateway: MobileGateway, _ root: URL) async throws {
         let canary = "PRIVATE-CANARY-37cc"
-        let privateRow = MemoryRecord(title: canary, body: canary, category: .life, isPrivate: true)
+        let privateRow = MemoryRecord(title: canary, body: canary, category: .knowledge, isPrivate: true)
         backend.memories.append(privateRow)
         backend.desk.todos.append(JournalTodo(text: canary, privateTaskID: privateRow.id))
         let created = try await phone.request("memory.create", ["title": "Public", "category": "knowledge", "body": "Base"], opID: UUID().uuidString)
@@ -485,7 +471,7 @@ private struct MobileCheckFailure: Error { let reason: String }
         let backend = MobileTestBackend()
         backend.desk.todos = [JournalTodo(text: "From the Mac", finished: Date())]
         backend.memories = [MemoryRecord(title: "Public", body: "Visible", category: .people, peopleGroup: .family),
-                            MemoryRecord(title: "Secret", body: "Private", category: .life, isPrivate: true)]
+                            MemoryRecord(title: "Secret", body: "Private", category: .knowledge, isPrivate: true)]
         let tools = ["memory_search", "todo_create"]
         let chat = ChatLog(entries: [Entry(user: true, text: "Question"), Entry(user: false, text: "Answer", tools: tools)])
         backend.desk.chats = [chat]
@@ -528,16 +514,8 @@ private struct MobileCheckFailure: Error { let reason: String }
         let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         app.assistantLibrary = memory
-        var executed = 0, actual: WorkAccess?
-        let defaults = UserDefaults(suiteName: "local.jarvis.check." + UUID().uuidString)!
-        let work = WorkSession(defaults: defaults) { _, _, _, access, _ in
-            executed += 1
-            actual = access
-            return "Completed in isolated executor"
-        }
-        work.memoryApp = app
         let sync = MobileSyncCoordinator(root: root)
-        sync.bind(app: app, memories: memory, work: work)
+        sync.bind(app: app, memories: memory)
         defer { sync.detach() }
         let device = MobilePairedDevice(id: UUID().uuidString, name: "iPhone", clientIK: Data(), clientPK: Data(),
             pushKey: Data(), pairedAt: Date(), lastSeenAt: Date(), maxAccess: .workspace)
@@ -574,14 +552,36 @@ private struct MobileCheckFailure: Error { let reason: String }
         let invalid = try? await rpc("memory.update", ["memory_id": personID, "patch": ["people_group": "unknown"]], base: 2)
         try check(invalid == nil && memory.records.first?.peopleGroup == .friends, "unknown people groups never overwrite a saved group")
 
-        let chat = ChatLog(entries: [Entry(user: true, text: "Question"), Entry(user: false, text: "Answer")])
-        app.desk.chats = [chat]
-        app.pending = chat.id
+        let question = Entry(user: true, text: "Question", attachments: ["对照.csv"],
+                             attachmentBookmarks: [Data("local-only".utf8)])
+        let chat = ChatLog(entries: [question, Entry(user: false, text: "Answer")])
+        let second = ChatLog(entries: [Entry(user: true, text: "Second")])
+        app.desk.chats = [chat, second]
+        app.openChat(second.id)
+        app.homeRuns[chat.id] = .init()
+        app.homeRuns[second.id] = .init()
         try sync.refresh()
+        let start = sync.syncCursor
+        app.homeRuns[chat.id]?.frame = ChatFrame(text: "one")
+        app.homeRuns[second.id]?.frame = ChatFrame(text: "two")
+        try sync.refresh()
+        app.openChat(chat.id)
+        app.homeRuns[second.id]?.frame?.text += "!"
+        let deltas = try await rpc("sync.delta", ["since_seq": start])
+        let frames = (deltas["events"] as? [MobileJSON] ?? []).compactMap { event -> MobileJSON? in
+            event.mobileString("op") == "chat.delta" ? event["body"] as? MobileJSON : nil
+        }
+        func fragments(_ id: UUID) -> [String] {
+            frames.filter { $0.mobileString("chat_id") == id.uuidString }.compactMap { $0.mobileString("text") }
+        }
+        try check(fragments(chat.id) == ["one"] && fragments(second.id) == ["two", "!"],
+                  "mobile keeps separate cursors across simultaneous streams and sidebar changes")
+        _ = try await rpc("chat.stop", ["chat_id": second.id.uuidString])
+        try check(app.pending == chat.id && !app.isChatPending(second.id), "stop only the background chat")
         let beforeTools = sync.syncCursor
         let tools = ["memory_search", "todo_create"]
         app.desk.chats[0].entries[1].tools = tools
-        app.pending = nil
+        app.homeRuns[chat.id] = nil
         let chatChanges = try await rpc("sync.delta", ["since_seq": beforeTools])
         let events = chatChanges["events"] as? [MobileJSON] ?? []
         for op in ["chat.update", "chat.done"] {
@@ -590,37 +590,12 @@ private struct MobileCheckFailure: Error { let reason: String }
         }
         let history = try await rpc("chat.get", ["chat_id": chat.id.uuidString, "limit": 1])
         try check((history["entries"] as? [MobileJSON])?.first?["tools"] as? [String] == tools, "native paginated chat includes ordered tool names")
+        let prior = try await rpc("chat.get", ["chat_id": chat.id.uuidString, "before_seq": 2])
+        let sent = (prior["entries"] as? [MobileJSON])?.first
+        try check(sent?["attachments"] as? [String] == ["对照.csv"] && sent?["attachmentBookmarks"] == nil,
+                  "chat history sends attachment names without local bookmarks")
 
-        let started = Date(timeIntervalSince1970: 1_800_000_000)
-        let steered = started.addingTimeInterval(35)
-        let beforeWork = sync.syncCursor
-        work.lines = [WorkLine(sentAt: started.addingTimeInterval(-900), mine: true, text: "Older task"),
-                      WorkLine(sentAt: started.addingTimeInterval(-800), mine: false, text: "Older reply"),
-                      WorkLine(sentAt: started, mine: true, text: "Current task"),
-                      WorkLine(sentAt: steered, mine: true, text: "Guidance")]
-        work.active = true
-        let workSnapshot = try await rpc("sync.snapshot", [:])
-        let summary = (workSnapshot["work_sessions"] as? [MobileJSON])?.first { $0.mobileString("id") == work.address.uuidString }
-        try check(summary?.mobileString("started_at") == started.formatted(.iso8601) &&
-            summary?.mobileString("updated") == steered.formatted(.iso8601), "Work start tracks the current turn independently of steering")
-        let workChanges = try await rpc("sync.delta", ["since_seq": beforeWork])
-        let session = (workChanges["events"] as? [MobileJSON])?.first { $0.mobileString("op") == "work.update" }?["body"] as? MobileJSON
-        try check(session?.mobileString("started_at") == started.formatted(.iso8601) &&
-            session?.mobileString("updated") == steered.formatted(.iso8601), "Work deltas carry distinct start and update timestamps")
-        work.active = false
-        let operation = UUID().uuidString
-        let task: MobileJSON = ["prompt": "Verify isolated Work", "agent": "codex", "cwd": root.path,
-                                "access": "workspaceWrite", "memory_scope": "off"]
-        var id = ""
-        for _ in 0..<5 {
-            let receipt = try await rpc("work.launch", task, opID: operation)
-            id = receipt.mobileString("session_id") ?? ""
-        }
-        guard let child = WorkTabs.shared.other.first(where: { $0.address.uuidString == id }) else { throw MobileError.not_found }
-        defer { WorkTabs.shared.other.removeAll { $0 === child } }
-        try await wait { !child.active }
-        try check(executed == 1 && actual == .workspace && child.lines.last?.text == "Completed in isolated executor" &&
-            defaults.string(forKey: "jarvis.work.access.codex") == nil, "native WorkSession executes once at the authorized level, Mac defaults untouched")
+        try check((snapshot["work_sessions"] as? [MobileJSON])?.isEmpty == true, "Work sessions stay off the phone")
         _ = try await rpc("todo.delete", ["todo_id": local.id.uuidString], base: 3)
         try check(app.desk.todos.isEmpty && !app.storageProblem, "live native deletion persisted")
     }
@@ -694,7 +669,7 @@ private struct MobileCheckFailure: Error { let reason: String }
             relay.headers.contains("Bearer " + token), "real authenticated HTTP POST to mock relay")
         try check(relay.raw.range(of: Data(canary.utf8)) == nil && relay.body.range(of: Data(token.utf8)) == nil &&
             Set(wire.keys) == Set(["rid", "device_id", "enc", "fallback_title", "fallback_body", "sandbox"]) &&
-            wire.mobileString("fallback_title") == "Jarvis", "zero plaintext canaries and strict push field allowlist")
+            wire.mobileString("fallback_title") == "MemoraX Work", "zero plaintext canaries and strict push field allowlist")
         let key = try MobileCrypto.pushKey(MobileCrypto.agree(phone.key, invite.macPK), macIK: invite.macIK, clientIK: phone.ik)
         let enc = wire.mobileString("enc") ?? ""
         try check(try MobileEncryptedPush.decrypt(enc, deviceID: phone.id, pushKey: key) == message &&

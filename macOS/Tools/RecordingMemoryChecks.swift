@@ -28,7 +28,7 @@ import Foundation
         app.homeAccess = .selected
         let privateCard = MemoryRecord(title: "试验室海棠", body: "内部代号", category: .projects, isPrivate: true)
         let old = MemoryRecord(title: "冷冻术语", body: "旧资料", category: .knowledge, isPrivate: true, frozenAt: Date())
-        let personal = MemoryRecord(title: "生活示例", body: "个人资料", category: .life, isPrivate: true)
+        let personal = MemoryRecord(title: "生活示例", body: "个人资料", category: .knowledge, isPrivate: true)
         precondition(store.commitConsolidation([privateCard, old, personal]))
         let folder = root.appendingPathComponent(RecordingSync.id)
         let settings = folder.appendingPathComponent("settings.json")

@@ -9,11 +9,11 @@
 
 1. 在浏览器里，切到准备接入的个人资料，访问一个容易辨认的网页。打开「历史记录」，确认能看到这个网页和访问时间。
 
-2. 在 Jarvis 里，打开「连接器 → 浏览器」，点「设置连接」和「读取范围」。遇到访问提示或看不到 Safari 时，按下方步骤开通完全磁盘访问，再点「重新读取」。
+2. 在 MemoraX Work 里，打开「连接器 → 浏览器」，点「设置连接」和「读取范围」。遇到访问提示或看不到 Safari 时，按下方步骤开通完全磁盘访问，再点「重新读取」。
 
-3. 在 Jarvis 里，按名称核对每个 Chrome、Edge 或 Brave 个人资料，只勾选你要接入的账号。需要 Safari 时单独勾上 Safari。
+3. 在 MemoraX Work 里，按名称核对每个 Chrome、Edge 或 Brave 个人资料，只勾选你要接入的账号。需要 Safari 时单独勾上 Safari。
 
-4. 在 Jarvis 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
+4. 在 MemoraX Work 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
 
 ## 命令行补充
 
@@ -21,7 +21,7 @@
 
 ## 需要的权限
 
-从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/Jarvis.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 Jarvis 主程序。
+从「连接器」直接打开需要的来源。先测试读取。若系统拒绝，只给经核实的 `~/Applications/MemoraX Work.app` 开启「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，再重试。四项共用同一个 MemoraX Work 主程序。
 
 只需读取所选本地历史库。按浏览器分别检查，能读时无需增加权限。无需登录凭据或扩展。
 
@@ -35,21 +35,21 @@ PROFILE 使用 discover 返回的完整标识，保留引号以兼容空格。�
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser probe --profile "PROFILE"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser bind --include "PROFILE"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser discover
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser probe --profile "PROFILE"
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser bind --include "PROFILE"
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser status
 ```
 
 在 status 中对照 selection 的每个配置与最近成功时间。部分配置报错时，先检查对应的配置标识、历史文件和授权。

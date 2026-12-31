@@ -7,49 +7,49 @@
 
 ## 用户操作
 
-1. 在 Jarvis 里，点侧边栏的「连接器」，搜索一个应用名。点名称打开详情，先看「用户指南」里的读取范围和准备事项。
+1. 在 MemoraX Work 里，点侧边栏的「连接器」，搜索一个应用名。点名称打开详情，先看「用户指南」里的读取范围和准备事项。
 
-2. 在 Jarvis 里，先打开「设置 → 通用 → 系统权限」，点「刷新检查」。按下面的授权步骤开启这个来源用到的权限。回到来源卡片，点「设置连接」登录或勾选范围。卡片上只有「立即同步」时，点它核对资料。
+2. 在 MemoraX Work 里，先打开「设置 → 通用 → 系统权限」，点「刷新检查」。按下面的授权步骤开启这个来源用到的权限。回到来源卡片，点「设置连接」登录或勾选范围。卡片上只有「立即同步」时，点它核对资料。
 
-3. 在 Jarvis 里，回到「连接器」列表，点右上角的刷新按钮。找到刚才的来源，确认最近同步时间和开关状态。
+3. 在 MemoraX Work 里，回到「连接器」列表，点右上角的刷新按钮。找到刚才的来源，确认最近同步时间和开关状态。
 
-4. 在 Jarvis 里，点已连接来源的同步方式。定时同步默认每 20 分钟一次，可点间隔菜单另选时间，或用「自定义…」填写分钟数。选「按需同步」后，由你手动更新。
+4. 在 MemoraX Work 里，点已连接来源的同步方式。定时同步默认每 20 分钟一次，可点间隔菜单另选时间，或用「自定义…」填写分钟数。选「按需同步」后，由你手动更新。
 
-5. 在 Jarvis 里，希望退出应用后也能同步时，点「同步与权限 → 后台同步 → 读取范围」。从可选列表中勾选所有想保留的后台来源。
+5. 在 MemoraX Work 里，希望退出应用后也能同步时，点「同步与权限 → 后台同步 → 读取范围」。从可选列表中勾选所有想保留的后台来源。
 
-6. 在 Jarvis 里，点「保存计划」，核对清单后点「确认」。列表里已暂停或设为按需同步的来源仍按各自设置运行。
+6. 在 MemoraX Work 里，点「保存计划」，核对清单后点「确认」。列表里已暂停或设为按需同步的来源仍按各自设置运行。
 
 ## 命令行补充
 
-安装 `~/Applications/Jarvis.app` 后无需安装任何单独助手。进入需要的来源，按各自指南检查、选择范围并同步。从旧版升级时，授权后点「迁移旧任务」验证并切换。
+安装 `~/Applications/MemoraX Work.app` 后无需安装任何单独助手。进入需要的来源，按各自指南检查、选择范围并同步。从旧版升级时，授权后点「迁移旧任务」验证并切换。
 
 后台更新可选，只纳入明确选择的来源，默认每 20 分钟检查一次，间隔可调。
 
 ## 需要的权限
 
-先检查本地数据是否存在并测试读取。若系统拒绝访问，在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中点加号，按 ⌘⇧G 输入 `~/Applications/Jarvis.app`，核对来源后仅开启该助手，按系统提示重启后复查。此权限覆盖范围大于所选数据，不要授予终端或通用 Python。
+先检查本地数据是否存在并测试读取。若系统拒绝访问，在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中点加号，按 ⌘⇧G 输入 `~/Applications/MemoraX Work.app`，核对来源后仅开启该助手，按系统提示重启后复查。此权限覆盖范围大于所选数据，不要授予终端或通用 Python。
 
 日历的「完全访问」单独授权。
 
-每个来源分别选择范围、控制是否用于 Jarvis。停用全部来源时，可在系统设置撤销助手权限。确认旧读取器已停用后再单独撤销其授权。
+每个来源分别选择范围、控制是否用于 MemoraX Work。停用全部来源时，可在系统设置撤销助手权限。确认旧读取器已停用后再单独撤销其授权。
 
 无需构建。先按来源指南验证手动读取。用户选择后台后，按完整范围配置 `jarvis deploy`，每项重复 `--include`，取值为 messages、whatsapp、browser、usage、calendar、feishu、github、codex、orca、claude、antigravity。用 `jarvis pause` 暂停整个统一后台。
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis status
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis self-check
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis self-check
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis status
 ```
 
 分别核对来源的最近成功时间和读取范围。助手已安装或计划已登记，仍需确认每一项实际读到了数据或返回了有效的空结果。

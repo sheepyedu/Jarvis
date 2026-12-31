@@ -162,8 +162,10 @@ def run(ctx) -> dict:
     ctx.metrics["quiet_hours_decision"] = decision
 
     # Start the click from a different section so a no-op cannot satisfy navigation.
-    ctx.navigate("work")
-    ctx.check("Work is visible before catch-up", ctx.state()["section"] == "work")
+    ctx.navigate("connectors")
+    ctx.check(
+        "Connectors is visible before catch-up", ctx.state()["section"] == "connectors"
+    )
     _clock(ctx, tomorrow.replace(hour=8, minute=30).isoformat())
     _trigger(ctx, "noticeCheck")
     morning = ctx.eventually(
