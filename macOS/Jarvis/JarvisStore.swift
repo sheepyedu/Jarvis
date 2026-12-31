@@ -1440,13 +1440,20 @@ struct PersonalDesk: Codable, Equatable {
         }
     }
     nonisolated static func context(_ r: MemoryRecord) -> String {
+        context(r, includeTaskArea: true)
+    }
+    nonisolated static func attachmentPreview(_ r: MemoryRecord) -> String {
+        context(r, includeTaskArea: false)
+    }
+    private nonisolated static func context(_ r: MemoryRecord, includeTaskArea: Bool) -> String {
         let values = r.category.prompts.enumerated().compactMap { i, p in
             r.fields[String(i)].map { p.1 + " · " + $0 }
         }
         if r.category == .projects || r.category == .tasks {
             var parts = ["\(r.category.name(JarvisLanguage.english)) · \(r.topicStatus(JarvisLanguage.english)) · \(r.id.uuidString)", r.title]
             if r.category == .tasks {
-                parts.append("\(r.topicArea.label(JarvisLanguage.english)) · \(r.topicRank.label(JarvisLanguage.english))")
+                let rank = r.topicRank.label(JarvisLanguage.english)
+                parts.append(includeTaskArea ? "\(r.topicArea.label(JarvisLanguage.english)) · \(rank)" : rank)
             }
             if let due=r.taskDeadline {parts.append("Due · " + due.formatted(.iso8601))}
             parts += values.map { String($0.prefix(200)) }

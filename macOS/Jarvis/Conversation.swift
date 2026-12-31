@@ -377,7 +377,7 @@ struct Conversation: View {
                             }
                             .font(.callout).padding(.horizontal, 10).padding(.vertical, 5)
                             .background((row == nil ? Color.orange : app.accent).opacity(0.12), in: Capsule())
-                        }.buttonStyle(.plain).help(row.map(JarvisStore.context) ?? unavailable)
+                        }.buttonStyle(.plain).help(row.map(JarvisStore.attachmentPreview) ?? unavailable)
                             .accessibilityLabel(
                                 app.t("移除附件", "Remove attachment") + " · " + (row?.title ?? unavailable)
                             )
@@ -1011,7 +1011,7 @@ struct ContextPicker: View {
                                         VStack(alignment: .leading, spacing: 6) {
                                             Text(r.category.name(app.english)).font(.caption).foregroundStyle(
                                                 .secondary)
-                                            Text(JarvisStore.context(r)).lineLimit(picks.contains(r.id) ? nil : 3)
+                                            Text(JarvisStore.attachmentPreview(r)).lineLimit(picks.contains(r.id) ? nil : 3)
                                                 .multilineTextAlignment(.leading)
                                         }
                                         Spacer()
