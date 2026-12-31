@@ -59,9 +59,9 @@ import Foundation
             let model = DreamPass(
                 app, lib, stage: stage, start: start, end: date, replay: true, rows: [DreamEvidence(ref: "ev", source: "github", date: date.addingTimeInterval(-3), title: "update", text: "task", mine: true)], history: DreamHistory(),
                 answer: { prompt in
-                    precondition(prompt.contains("merges") && prompt.contains("deletions"))
+                    precondition(prompt.contains("merges") && prompt.contains("deletions") && !prompt.contains("taskDomain"))
                     return """
-                        {"summary":"Condensed","edits":[],"patches":[{"id":"m4","importance":2,"taskDomain":"life","evidence":["e1"]}],
+                        {"summary":"Condensed","edits":[],"patches":[{"id":"m4","importance":2,"evidence":["e1"]}],
                          "identityReview":[{"left":"m1","right":"m2","verdict":"same","reason":"same project"}],"merges":[{"keep":"m1","from":["m2"],"body":"one updated goal","reason":"same project"}],
                          "deletions":[{"id":"m3","reason":"expired"},{"id":"m4","reason":"not safe"},{"id":"m6","reason":"pinned"},{"id":"m7","reason":"manual"},{"id":"m8","reason":"recent"}]}
                         """
@@ -76,7 +76,7 @@ import Foundation
             precondition(rows.count == 4 && rows[one.id]?.pinned == true && rows[one.id]?.body == "one updated goal")
             precondition(rows[link.id]?.links == [one.id] && rows[one.id]?.links == [task.id])
             precondition(rows[one.id]?.isPrivate == true && Set(rows[one.id]!.evidenceIDs) == [key1, key2])
-            precondition(rows[task.id]?.importance == 2 && rows[task.id]?.taskDomain == "life")
+            precondition(rows[task.id]?.importance == 2)
             precondition(rows[pinned.id] == nil && rows[manual.id] == nil && rows[recent.id] == recent)
             precondition(rows[one.id]?.activityDate == old)
             let current = rows[one.id]!

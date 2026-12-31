@@ -51,7 +51,7 @@ struct RootTabView: View {
             .jarvisSheet()
         }
         .alert(
-            app.pushPreview?.title ?? "Jarvis",
+            app.pushPreview?.title ?? "MemoraX Work",
             isPresented: Binding(
                 get: { app.pushPreview != nil && scene == .active }, set: { if !$0 { app.pushPreview = nil } })
         ) {

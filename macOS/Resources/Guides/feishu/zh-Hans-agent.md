@@ -13,17 +13,17 @@
 
 3. 在飞书应用的「凭证与基础信息」页，复制以 `cli_` 开头的 App ID 和 App Secret。
 
-4. 在 Jarvis 里，打开「连接器 → 飞书 → 设置连接」，选择「浏览器授权」，填入 App ID 与 App Secret。
+4. 在 MemoraX Work 里，打开「连接器 → 飞书 → 设置连接」，选择「浏览器授权」，填入 App ID 与 App Secret。
 
-5. 在 Jarvis 里，点「在浏览器授权飞书」，在弹出的飞书网页核对权限并同意授权。授权成功后凭据会加密存入本机钥匙串并自动续期。
+5. 在 MemoraX Work 里，点「在浏览器授权飞书」，在弹出的飞书网页核对权限并同意授权。授权成功后凭据会加密存入本机钥匙串并自动续期。
 
-6. 在 Jarvis 里，点「读取范围」。核对账号和组织后，搜索群名或联系人并勾选想整理的对话。遇到同名群，先核对会话标识。
+6. 在 MemoraX Work 里，点「读取范围」。核对账号和组织后，搜索群名或联系人并勾选想整理的对话。遇到同名群，先核对会话标识。
 
-7. 在 Jarvis 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
+7. 在 MemoraX Work 里，点「保存并同步」，核对新增和移除的数量，再点「确认」。以后更改范围时，仍要保留的项目也要勾上。移出范围的本地副本可能会被清理。
 
 ## 命令行补充
 
-在「飞书 CLI」选择本机全局 lark-cli 配置，让用户核对账号并在浏览器完成授权。点击「完成配置」即可导入资料。需要同步聊天时才点击「选择同步会话」。断开 Jarvis 连接时保留全局登录。也可使用上述浏览器授权或临时令牌。
+使用应用中的浏览器授权，填入自建应用的 App ID 与 App Secret，完成授权后读取会话并选择范围。已有 CLI 和临时令牌为备选。
 
 ## 需要的权限
 
@@ -39,20 +39,20 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu discover
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu bind --include CHAT_ID
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu status
 ```
 
 检查绑定、最近同步时间和 errors。外部会话可能只部分成功。未出现目标会话时，先检查组织和应用授权。

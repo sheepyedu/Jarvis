@@ -276,13 +276,13 @@ class RunnerChecks(unittest.TestCase):
             str(release.REPO / "connectors/tools/check_distribution.py")
         )["validate_archive"]
         for name, kind in (
-            ("Jarvis.app/../escape", stat.S_IFREG),
-            ("Jarvis.app/alias", stat.S_IFLNK),
-            ("Jarvis.app/contents", stat.S_IFREG),
+            ("MemoraX Work.app/../escape", stat.S_IFREG),
+            ("MemoraX Work.app/alias", stat.S_IFLNK),
+            ("MemoraX Work.app/contents", stat.S_IFREG),
             ("bad", stat.S_IFREG),
         ):
             with zipfile.ZipFile(self.directory / "bad.zip", "w") as archive:
-                archive.writestr("Jarvis.app/Contents", b"path")
+                archive.writestr("MemoraX Work.app/Contents", b"path")
                 member = zipfile.ZipInfo(name)
                 member.external_attr = (kind | 0o600) << 16
                 archive.writestr(member, b"bad")

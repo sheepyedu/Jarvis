@@ -129,7 +129,7 @@ def run(ctx) -> dict:
         violations,
     )
 
-    app = ctx.release_app or mac / ".build/Derived/Build/Products/Release/Jarvis.app"
+    app = ctx.release_app or mac / ".build/Derived/Build/Products/Release/MemoraX Work.app"
     app = app.expanduser().resolve()
     if ctx.release_app:
         ctx.check("Explicit distribution exists", app.exists())
@@ -157,13 +157,13 @@ def run(ctx) -> dict:
     ctx.metrics["distribution_exit_code"] = audit.returncode
     ctx.check("Distribution audit passed", audit.returncode == 0, audit.stderr[-2000:])
     hits = []
-    for name in ("MacOS/Jarvis", "Info.plist"):
+    for name in ("MacOS/MemoraX Work", "Info.plist"):
         if app.suffix == ".zip":
             with zipfile.ZipFile(app) as archive:
-                data = archive.read(f"Jarvis.app/Contents/{name}")
+                data = archive.read(f"MemoraX Work.app/Contents/{name}")
         else:
             data = (app / "Contents" / name).read_bytes()
-        if name == "MacOS/Jarvis":
+        if name == "MacOS/MemoraX Work":
             ctx.metrics["release_sha256"] = hashlib.sha256(data).hexdigest()
         if not data:
             hits.append(f"{name} is empty")
@@ -174,7 +174,7 @@ def run(ctx) -> dict:
             ctx.check(
                 "Production bundle and executable identity",
                 info["CFBundleIdentifier"] == "local.jarvis.desktop"
-                and info["CFBundleExecutable"] == "Jarvis",
+                and info["CFBundleExecutable"] == "MemoraX Work",
             )
             data += plistlib.dumps(info)
         for mark in FORBIDDEN:

@@ -411,7 +411,7 @@ extension WorkJournal {
     // a child message nor part of the conversation's execution transcript.
     var homeActivity: WorkJournal? {
         guard !children.isEmpty else { return nil }
-        var copy = WorkJournal(primary?.name ?? "Jarvis")
+        var copy = WorkJournal(primary?.name ?? "MemoraX Work")
         copy.identify(root)
         copy.members[0].phase = primary?.phase ?? .unknown
         copy.members[0].started = primary?.started ?? copy.members[0].started

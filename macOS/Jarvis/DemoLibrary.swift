@@ -106,7 +106,7 @@ import SwiftUI
 
 struct DemoLibrarySheet: View {
     @EnvironmentObject private var owner: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @State private var sample: DemoLibrary?
     @State private var generation = UUID()
     @State private var failed = false
@@ -115,11 +115,11 @@ struct DemoLibrarySheet: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                Label(owner.t("测试库", "Demo library"), systemImage: "testtube.2")
-                    .font(.headline).foregroundStyle(MemoryPalette.project)
+                Label(owner.t("测试库", "Demo library"), deskIcon: "testtube.2")
+                    .deskFont(.headline).foregroundStyle(MemoryPalette.project)
                 Text(owner.t("虚构数据 · 仅限本机 · 退出后清除所有改动",
                              "Fictional data · Offline · Changes are discarded on exit"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(owner.t("重置测试库", "Reset demo")) {
                     guard clear() else { return }
@@ -137,14 +137,18 @@ struct DemoLibrarySheet: View {
                     .id(sample.id)
             } else if failed {
                 ContentUnavailableView(owner.t("测试库载入失败", "Could not load demo library"),
-                    systemImage: "exclamationmark.triangle",
+                    deskIcon: "exclamationmark.triangle",
                     description: Text(owner.t("请检查可用磁盘空间后重试。", "Check available disk space and retry.")))
             } else {
                 ProgressView(owner.t("正在本机创建测试库…", "Preparing a local demo library…"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(20).sheetBounds(width: 1130, height: 760)
+        // The owner can be smaller than the screen. Let the board shrink
+        // inside it so reset and exit never sit outside the child window.
+        .padding(20)
+        .frame(minWidth: 0, idealWidth: 1130, maxWidth: 1130,
+               minHeight: 0, idealHeight: 760, maxHeight: 760)
         .task(id: generation) {
             failed = false
             do {

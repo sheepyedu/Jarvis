@@ -86,7 +86,11 @@ import SwiftUI
     func requestFocus() { focusRequest += 1 }
 
     func attach(_ urls: [URL]) {
-        for url in urls where url.isFileURL && !files.contains(url) {
+        for input in urls where input.isFileURL {
+            // Pasted and dropped directories may arrive without a trailing slash.
+            let url = !input.hasDirectoryPath && (try? input.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                ? input.appendingPathComponent("", isDirectory: true) : input
+            guard !files.contains(url) else { continue }
             guard files.count < 32 else {
                 error = JarvisLanguage.text("最多 32 个附件", "32 attachments maximum")
                 return

@@ -50,7 +50,7 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
         }
     }
     @discardableResult func test(deviceID: String) async throws -> MobileJSON {
-        try await post(.init(kind: "sync_alert", title: "Jarvis", body: "加密通知已送达 · Encrypted test", route: "settings"),
+        try await post(.init(kind: "sync_alert", title: "MemoraX Work", body: "加密通知已送达 · Encrypted test", route: "settings"),
                        deviceID: deviceID)
     }
     func post(_ payload: MobileNotificationPayload, deviceID: String) async throws -> MobileJSON {
@@ -58,7 +58,7 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
         let enc = try MobileEncryptedPush.encrypt(payload, deviceID: deviceID, pushKey: device.pushKey)
         var request = try MobileRelayPolicy.request(store, path: "/v1/push/send")
         let body: MobileJSON = ["rid": MobileCrypto.deviceID(store.macIK, device.clientIK), "device_id": deviceID,
-            "enc": enc, "fallback_title": "Jarvis", "fallback_body": "有新的进展", "sandbox": store.apns.useSandbox]
+            "enc": enc, "fallback_title": "MemoraX Work", "fallback_body": "有新的进展", "sandbox": store.apns.useSandbox]
         request.httpBody = try body.mobileData()
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpMethod = "POST"
@@ -396,7 +396,7 @@ private final class MobileRelayPolicy: NSObject, URLSessionTaskDelegate {
         }
         voice.backgroundDone = { [weak self] id, chat in
             guard let self else { return }
-            let payload = MobileNotificationPayload(kind: "chat_reply", title: "Jarvis", body: "回复已就绪 · Reply ready",
+            let payload = MobileNotificationPayload(kind: "chat_reply", title: "MemoraX Work", body: "回复已就绪 · Reply ready",
                                                     route: "chat/" + chat.uuidString)
             Task { _ = try? await self.push.post(payload, deviceID: id) }
         }
@@ -1043,7 +1043,8 @@ enum MobileRelayDeployment {
     static func readyURL(_ data: Data, host: String) throws -> String {
         let expected = "https://" + host.lowercased()
         for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).reversed() {
-            guard line.hasPrefix("Jarvis Relay ready ("), let url = line.split(separator: " ").last,
+            guard line.hasPrefix("MemoraX Work Relay ready (") || line.hasPrefix("Jarvis Relay ready ("),
+                  let url = line.split(separator: " ").last,
                   url.lowercased() == expected, MobileCrypto.endpoint(expected) != nil else { continue }
             return expected
         }

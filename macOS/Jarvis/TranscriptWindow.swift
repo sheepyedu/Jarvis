@@ -47,8 +47,8 @@ struct OlderMessages: View {
     @Environment(\.findJump) private var jump
     var body: some View {
         Button(action:load) {
-            Label(en ? "Load earlier messages (\(offset))" : "加载更早的消息（\(offset)）",systemImage:"chevron.up")
-                .font(.callout)
+            Label(en ? "Load earlier messages (\(offset))" : "加载更早的消息（\(offset)）",deskIcon:"chevron.up")
+                .deskFont(.callout)
         }.buttonStyle(.borderless).frame(maxWidth:.infinity)
          .accessibilityIdentifier("chat.history.earlier")
          .onScrollVisibilityChange(threshold:0.5) { shown in
@@ -58,14 +58,26 @@ struct OlderMessages: View {
     }
 }
 
-/// Short, bounded tails lay out eagerly so a newly inserted split pane has
-/// measured content immediately. Earlier history remains virtualized.
+private enum MeasureTranscriptBlocks: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var measureTranscriptBlocks: Bool {
+        get { self[MeasureTranscriptBlocks.self] }
+        set { self[MeasureTranscriptBlocks.self] = newValue }
+    }
+}
+
+/// A paged conversation needs the actual height of each answer, including
+/// its Markdown blocks. Standalone document readers can still load lazily.
 struct TranscriptStack<Content:View>:View {
     let count:Int
     let spacing:CGFloat
     @ViewBuilder var content:()->Content
+    @Environment(\.measureTranscriptBlocks) private var measured
     var body:some View {
-        if count<=TranscriptWindow.batch {VStack(alignment:.leading,spacing:spacing,content:content)}
+        if measured || count<=TranscriptWindow.batch {VStack(alignment:.leading,spacing:spacing,content:content)}
         else { LazyVStack(alignment:.leading,spacing:spacing,content:content) }
     }
 }

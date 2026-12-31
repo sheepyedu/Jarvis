@@ -23,6 +23,7 @@ def device():
 def stage(work):
     for name in ("JarvisMobile", "JarvisNotificationService", "Packages/JarvisMobileCore/Sources"):
         shutil.copytree(IOS / name, work / name)
+    shutil.copy2(IOS.parent / "macOS/Jarvis/MemoryArtwork.swift", work / "JarvisMobile/MemoryArtwork.swift")
     (work / "Tools").mkdir()
     shutil.copy2(IOS / "Tools/project.py", work / "Tools/project.py")
     shutil.copy2(HERE / "NavigationUITests.swift", work / "NavigationUITests.swift")

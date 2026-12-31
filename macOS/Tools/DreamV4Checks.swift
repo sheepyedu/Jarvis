@@ -108,11 +108,11 @@ import SQLite3
         let fact = try JSONDecoder().decode(DailyKeyEvent.self, from: Data(#"{"title":"已确认","epistemicKind":"fact"}"#.utf8))
         try expect(unclassified.epistemicKind == nil && fact.epistemicKind == .fact, "J52 absent and explicit event kinds")
         var prediction = MemoryRecord(title: "未确认预测", body: "预计下月量产，仍待确认", category: .knowledge, updated: now)
-        let local = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
-        try expect(local.count == 1 && local[0].epistemicKind == nil, "J52 unlabeled local fallback")
+        let local = MemoryOverviewView.recentMemories([prediction])
+        try expect(local.count == 1 && local[0].resolvedEpistemicKind == nil, "J52 unlabeled recent memory")
         prediction.epistemicKind = .inference
-        let explicit = MemoryOverviewView.resolvedKeyEvents(now: now, history: DreamHistory(), records: [prediction], preview: false)
-        try expect(explicit.first?.epistemicKind == .inference, "J52 retain an explicit user label")
+        let explicit = MemoryOverviewView.recentMemories([prediction])
+        try expect(explicit.first?.resolvedEpistemicKind == .inference, "J52 retain an explicit user label")
         print("PASS J45 project profile changes, J52 optional event kinds, J62 transactional project links")
     }
 
@@ -300,7 +300,6 @@ import SQLite3
         if important { fields["priority"] = true }
         if let due { fields["due"] = due.formatted(.iso8601) }
         if clear { fields["priority"] = false; fields["due"] = "" }
-        if scenario == "combined" { fields["taskDomain"] = "work" }
         let edits: [Object] = reuse ? [["tool": "todo_create", "arguments": fields, "evidence": ["e1"]]] : []
         var patches = [Object]()
         if !reuse && scenario != "unchanged" {
@@ -308,6 +307,10 @@ import SQLite3
             fields["id"] = privacy ? key(task) : pass.todos.first { $0.value.id == original.id }!.key
             fields["evidence"] = ["e1"]
             patches.append(fields)
+        }
+        if scenario == "combined" {
+            // Domains belong to the memory card, independently of shared reminder fields.
+            patches.append(["id": key(task), "memoryDomain": "work", "evidence": ["e1"]])
         }
         let response: Object = [
             "summary": "更新发货安排", "edits": edits, "patches": patches,
@@ -336,7 +339,7 @@ import SQLite3
                     && (!reuse || desk.taskPairs?.first?.createdTask == false), context + " persistent pairing")
             }
             if scenario == "combined" {
-                try expect(row.taskDomain == "work" && todo.taskDomain == "work", context + " domain")
+                try expect(row.memoryDomain == "work", context + " memory domain")
             }
             if var expected = synchronized {
                 expected.links = edges

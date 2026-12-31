@@ -255,8 +255,8 @@ struct IdentityAvatar: View {
                 LinearGradient(
                     colors: [Color(red: 0.44, green: 0.47, blue: 0.68), Color(red: 0.23, green: 0.23, blue: 0.32)],
                     startPoint: .topLeading, endPoint: .bottomTrailing)
-                Text(String((app.userName.isEmpty ? "J" : app.userName).prefix(1)).uppercased())
-                    .font(.system(size: size * 0.41, weight: .semibold, design: .rounded))
+                Text(String((app.userName.isEmpty ? "M" : app.userName).prefix(1)).uppercased())
+                    .deskFont(.system(size: size * 0.41, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white).lineLimit(1)
             }
         }

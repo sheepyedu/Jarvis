@@ -557,7 +557,7 @@ enum DreamHarness {
             detail.removeFirst(op.count + 1)
         }
         let valid = ["title","body","appendBody","category","evidence","state","fields","isPrivate","due",
-                     "importance","taskDomain","memoryDomain","peopleGroup","projectType","projectCategoryID",
+                     "importance","memoryDomain","peopleGroup","projectType","projectCategoryID",
                      "sector","investmentStage","epistemicKind","derivedFrom","evidenceQuotes","projectProfile",
                      "dailyDigest","sectorOverviews","weeklyDigest","summary","decisions","items",
                      "moments","edits","patches","id","ids","read","frozen","done","text","completionReason",
@@ -568,7 +568,6 @@ enum DreamHarness {
         if detail.hasPrefix("This record is frozen") { return "frozen_record" }
         if detail.hasPrefix("Use an array") { return "batch_shape" }
         if detail.hasPrefix("Expected fields") { return "row_shape" }
-        if detail.hasPrefix("due / taskDomain") { return "task_fields" }
         if detail.contains("unsupported field.") { return "unsupported_field" }
         return "needs_correction"
     }

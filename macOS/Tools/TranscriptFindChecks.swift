@@ -70,6 +70,7 @@ private struct Fixture: View {
             precondition(keys.handle?(event) == handled)
         }
         let bottom=scroll.documentVisibleRect.minY
+        key("f", .command, 3, handled: false)
         key("f",[.shift,.command],3)
         try await settle()
         let first=scroll.documentVisibleRect.minY

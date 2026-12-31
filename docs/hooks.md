@@ -4,7 +4,7 @@
 
 Open **Connectors → Hook**. **Privacy filter** keeps the existing local HTTP service, pairing, source selection and recheck settings. **Hook tests** are independent and start off at launch. Turning them on or stopping them leaves the privacy filter unchanged.
 
-Enable **Model input** and select **Run sample** to send the fixed text `Jarvis Hook sample` through the local chain without invoking a model. The text passes unchanged unless a trusted handler is installed. Enable individual event groups, use the app, then expand **Counts by hook**. Stop tests when finished. Counters are in memory only. Quitting resets tests and counts. A turn in progress retains the input chain captured at its start.
+Enable **Model input** and select **Run sample** to send the fixed text `MemoraX Work Hook sample` through the local chain without invoking a model. The text passes unchanged unless a trusted handler is installed. Enable individual event groups, use the app, then expand **Counts by hook**. Stop tests when finished. Counters are in memory only. Quitting resets tests and counts. A turn in progress retains the input chain captured at its start.
 
 | Group | Points | Coverage |
 |---|---|---|

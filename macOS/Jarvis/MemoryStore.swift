@@ -2,7 +2,22 @@ import Combine
 import SwiftUI
 
 enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
-    case people, projects, tasks, knowledge, life
+    case people, projects, tasks, knowledge
+
+    // Retired values are accepted only when reading saved data. Raw values
+    // used by create/update tools and navigation stay strictly four-way.
+    init?(storedValue: String) {
+        self.init(rawValue: storedValue == "life" ? "knowledge" : storedValue)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        guard let category = Self(storedValue: try container.decode(String.self)) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown memory category")
+        }
+        self = category
+    }
+
     var id: String { rawValue }
     func name(_ english: Bool) -> String {
         switch self {
@@ -10,16 +25,14 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
         case .projects: return english ? "Projects" : "项目"
         case .tasks: return english ? "Tasks" : "任务"
         case .knowledge: return english ? "Knowledge" : "知识"
-        case .life: return english ? "Life" : "生活"
         }
     }
     var icon: String {
         switch self {
         case .people: return "person.2.fill"
         case .projects: return "folder.fill"
-        case .tasks: return "checkmark.circle.fill"
+        case .tasks: return "checkmark.circle"
         case .knowledge: return "book.closed.fill"
-        case .life: return "leaf.fill"
         }
     }
     var color: Color {
@@ -28,7 +41,6 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
         case .projects: return Color(red: 0.34, green: 0.58, blue: 0.71)
         case .tasks: return .orange
         case .knowledge: return .purple
-        case .life: return .teal
         }
     }
 
@@ -55,11 +67,6 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
                 ("适用范围", "Scope"), ("证据与反例", "Evidence & counterexamples"), ("备选方案", "Alternatives"),
                 ("取舍原因", "Rationale"), ("失效条件", "Invalidation"),
             ]
-        case .life:
-            return [
-                ("活动与场景", "Activity & setting"), ("频率", "Frequency"), ("时间与地点", "Time & place"),
-                ("习惯与变化", "Habits & changes"),
-            ]
         }
     }
 
@@ -83,10 +90,6 @@ enum MemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
             return [
                 ("笔记", "Note"), ("事实", "Fact"), ("经验", "Experience"), ("偏好", "Preference"), ("观点", "Opinion"),
                 ("决策", "Decision"), ("推断", "Inference"),
-            ]
-        case .life:
-            return [
-                ("个人记录", "Personal note"), ("计划", "Plan"), ("自述", "Reported"), ("观测", "Observed"), ("趋势", "Trend"),
             ]
         }
     }
@@ -115,6 +118,20 @@ enum ProjectType: String, Codable, CaseIterable, Sendable {
 }
 
 struct MemoryRecord: Codable, Identifiable, Equatable {
+    // Generated task sources identify mirrored records during sync. Continue
+    // recognizing the old marker without rewriting a user's source notes.
+    static let todoSource = "MemoraX Work · To-do"
+    var isTodoSource: Bool { source == Self.todoSource || source == "Jarvis · To-do" }
+    static func sourceLabel(_ value: String) -> String {
+        switch value {
+        case "Jarvis": "MemoraX Work"
+        case "Jarvis · To-do": todoSource
+        case "Jarvis 对话": "MemoraX Work 对话"
+        case "Jarvis Chat": "MemoraX Work Chat"
+        case "Jarvis Pulse": "MemoraX Work · Apple Watch"
+        default: value
+        }
+    }
     var id = UUID()
     var title: String
     var body: String
@@ -142,9 +159,7 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
     var dreamManaged: Bool? = nil
     var evidenceTrail: [String]? = nil
     var originNotes: [String]? = nil
-    // nil is an unclassified legacy record. Sorting must not silently assign a domain.
     var importance: Int? = nil
-    var taskDomain: String? = nil
     var projectType: ProjectType? = nil
     var projectTypeManual: Bool? = nil
     var resolvedProjectType: ProjectType { projectType ?? .unclassified }
@@ -305,12 +320,102 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
 
 extension MemoryRecord {
     func related(in list: [MemoryRecord]) -> [MemoryRecord] {
-        list.filter { links.contains($0.id) || $0.links.contains(id) }
+        guard !list.isEmpty else { return [] }
+        let outgoing = Set(links)
+        return list.filter { outgoing.contains($0.id) || $0.links.contains(id) }
     }
 
     func formattedDate(_ en: Bool) -> String {
         (occurred ?? updated).formatted(
             Date.FormatStyle().month(.abbreviated).day().locale(Locale(identifier: en ? "en_US" : "zh_CN")))
+    }
+}
+
+// The old journal and Knowledge use the same numeric field and state keys
+// with different meanings. Convert them once at the decoding boundary, also
+// for backups, read-only tools and the optimistic disk comparison.
+extension MemoryRecord {
+    private enum LegacyTaskKeys: String, CodingKey { case taskDomain }
+
+    init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try row.decode(UUID.self, forKey: .id),
+            title: try row.decode(String.self, forKey: .title),
+            body: try row.decode(String.self, forKey: .body),
+            category: try row.decode(MemoryCategory.self, forKey: .category),
+            updated: try row.decode(Date.self, forKey: .updated),
+            source: try row.decode(String.self, forKey: .source),
+            isPrivate: try row.decode(Bool.self, forKey: .isPrivate),
+            state: try row.decode(Int.self, forKey: .state),
+            fields: try row.decode([String: String].self, forKey: .fields),
+            links: try row.decode([UUID].self, forKey: .links),
+            pinned: try row.decode(Bool.self, forKey: .pinned),
+            occurred: try row.decodeIfPresent(Date.self, forKey: .occurred),
+            contactKey: try row.decodeIfPresent(String.self, forKey: .contactKey),
+            interactions: try row.decodeIfPresent(Int.self, forKey: .interactions),
+            peopleGroup: try row.decodeIfPresent(PeopleGroup.self, forKey: .peopleGroup),
+            formerNames: try row.decodeIfPresent([String].self, forKey: .formerNames),
+            heatOverride: try row.decodeIfPresent(Int.self, forKey: .heatOverride),
+            photo: try row.decodeIfPresent(Data.self, forKey: .photo),
+            samplePortraitIndex: try row.decodeIfPresent(Int.self, forKey: .samplePortraitIndex),
+            frozenAt: try row.decodeIfPresent(Date.self, forKey: .frozenAt),
+            dreamManaged: try row.decodeIfPresent(Bool.self, forKey: .dreamManaged),
+            evidenceTrail: try row.decodeIfPresent([String].self, forKey: .evidenceTrail),
+            originNotes: try row.decodeIfPresent([String].self, forKey: .originNotes),
+            importance: try row.decodeIfPresent(Int.self, forKey: .importance),
+            projectType: try row.decodeIfPresent(ProjectType.self, forKey: .projectType),
+            projectTypeManual: try row.decodeIfPresent(Bool.self, forKey: .projectTypeManual),
+            deadline: try row.decodeIfPresent(Date.self, forKey: .deadline),
+            lastActivity: try row.decodeIfPresent(Date.self, forKey: .lastActivity),
+            memoryDomain: try row.decodeIfPresent(String.self, forKey: .memoryDomain),
+            privateReminder: try row.decodeIfPresent(JournalTodo.self, forKey: .privateReminder),
+            reminderArchivedInto: try row.decodeIfPresent(UUID.self, forKey: .reminderArchivedInto),
+            reviewedByAgent: try row.decodeIfPresent(Date.self, forKey: .reviewedByAgent),
+            finishProposal: try row.decodeIfPresent(TodoCompletionProposal.self, forKey: .finishProposal),
+            rejectedFinish: try row.decodeIfPresent(String.self, forKey: .rejectedFinish),
+            createdAt: try row.decodeIfPresent(Date.self, forKey: .createdAt),
+            projectCategoryID: try row.decodeIfPresent(String.self, forKey: .projectCategoryID),
+            projectCategoryManual: try row.decodeIfPresent(Bool.self, forKey: .projectCategoryManual),
+            sector: try row.decodeIfPresent(String.self, forKey: .sector),
+            sectorManual: try row.decodeIfPresent(Bool.self, forKey: .sectorManual),
+            investmentStage: try row.decodeIfPresent(InvestmentStage.self, forKey: .investmentStage),
+            epistemicKind: try row.decodeIfPresent(MemoryEpistemicKind.self, forKey: .epistemicKind),
+            derivedFrom: try row.decodeIfPresent([String].self, forKey: .derivedFrom),
+            evidenceQuotes: try row.decodeIfPresent([MemoryEvidenceQuote].self, forKey: .evidenceQuotes),
+            changeLog: try row.decodeIfPresent([MemoryChangeEntry].self, forKey: .changeLog),
+            supersededBy: try row.decodeIfPresent(UUID.self, forKey: .supersededBy),
+            exposedSources: try row.decodeIfPresent([String].self, forKey: .exposedSources),
+            userLockedFields: try row.decodeIfPresent([String].self, forKey: .userLockedFields),
+            projectProfile: try row.decodeIfPresent(ProjectMemoryProfile.self, forKey: .projectProfile)
+        )
+        // Older tasks used the removed selector as an access boundary too.
+        // Retain that restriction without writing the old field back on save.
+        if category == .tasks {
+            let legacy = try decoder.container(keyedBy: LegacyTaskKeys.self)
+            switch try legacy.decodeIfPresent(String.self, forKey: .taskDomain) {
+            case "life" where memoryDomain == "work": memoryDomain = "mixed"
+            case "life" where memoryDomain == nil: memoryDomain = "life"
+            case "work" where memoryDomain == nil: memoryDomain = "work"
+            default: break
+            }
+        }
+        if category == .knowledge, try row.decode(String.self, forKey: .category) == "life" {
+            let labels = ["0": "活动与场景", "1": "频率", "2": "时间与地点", "3": "习惯与变化"]
+            let states = [1: "计划", 2: "自述", 3: "观测", 4: "趋势"]
+            var details: [String] = []
+            if let name = states[state] { details.append("原状态：" + name) }
+            for key in fields.keys.sorted() {
+                if let text = fields[key], !text.isEmpty { details.append((labels[key] ?? key) + "：" + text) }
+            }
+            if !details.isEmpty {
+                body += (body.isEmpty ? "" : "\n\n") + details.joined(separator: "\n")
+            }
+            fields = [:]
+            state = 0
+            // Keep legacy personal entries out of work-only queries.
+            if memoryDomain != "mixed" { memoryDomain = "life" }
+        }
     }
 }
 
@@ -448,7 +553,7 @@ final class MemoryStore: ObservableObject {
     }
 
     @discardableResult
-    func add(title: String, body: String, category: MemoryCategory = .knowledge, source: String = "Jarvis") -> Bool {
+    func add(title: String, body: String, category: MemoryCategory = .knowledge, source: String = "MemoraX Work") -> Bool {
         save(MemoryRecord(title: title, body: body, category: category, source: source, isPrivate: false))
     }
 
@@ -805,7 +910,6 @@ final class MemoryStore: ObservableObject {
         let linksChanged = Set(old.links) != Set(item.links) || membershipChanged
         let deadlineChanged = old.taskDeadline != item.taskDeadline
         let otherChanged = old.importance != item.importance
-            || old.taskDomain != item.taskDomain
             || old.peopleGroup != item.peopleGroup
             || old.epistemicKind != item.epistemicKind
             || old.pinned != item.pinned
@@ -963,7 +1067,7 @@ final class MemoryStore: ObservableObject {
             rows[i].updated = now
             rows[i].appendChange(MemoryChangeEntry(at: now, kind: .reclassified, actor: .dreaming,
                 summary: english ? "Automatically classified as \(name)" : "自动归类至「\(name)」",
-                before: english ? "Unclassified" : "未分类项目", after: name, source: "Jarvis"))
+                before: english ? "Unclassified" : "未分类项目", after: name, source: "MemoraX Work"))
             changed = true
         }
         if changed, !commit(rows) { throw DreamTransaction.Failure.storage }
@@ -1533,7 +1637,7 @@ final class MemoryStore: ObservableObject {
         case "github": return "GitHub"
         case "just-press-record", "recording", "audio", "录音", "语音录音":
             return english ? "Just Press Record" : "录音"
-        case "jarvis-pulse", "pulse": return "Jarvis Pulse"
+        case "jarvis-pulse", "pulse", "jarvis pulse": return "MemoraX Work · Apple Watch"
         case "messages", "imessage", "信息": return english ? "Messages" : "信息"
         case "whatsapp": return "WhatsApp"
         case "browser", "safari", "chrome", "浏览器": return english ? "Browser" : "浏览器"
@@ -1550,7 +1654,9 @@ final class MemoryStore: ObservableObject {
         case "antigravity": return "Antigravity"
         case "orca": return "Orca"
         case "usage": return english ? "App Usage" : "应用使用"
-        case "jarvis", "jarvis 对话", "jarvis chat": return english ? "Jarvis Chat" : "Jarvis 对话"
+        case "jarvis", "jarvis 对话", "jarvis chat", "memorax work", "memorax work 对话", "memorax work chat":
+            return english ? "MemoraX Work Chat" : "MemoraX Work 对话"
+        case "jarvis · to-do", "memorax work · to-do": return MemoryRecord.todoSource
         case "todos", "done", "待办": return english ? "To-Dos" : "待办"
         case "notes", "笔记": return english ? "Notes" : "笔记"
         case "dreaming": return "Dreaming"
@@ -1681,7 +1787,7 @@ enum MemoryPreview {
             rows.append(
                 MemoryRecord(
                     id: id(i), title: title, body: description, category: category, updated: date,
-                    source: pair("演示资料", "Sample"), isPrivate: category == .life, state: state,
+                    source: pair("演示资料", "Sample"), state: state,
                     fields: role.isEmpty ? [:] : ["0": role], links: links.map(id),
                     pinned: [0, 8, 9, 10].contains(i), occurred: date))
         }
@@ -1740,10 +1846,11 @@ enum MemoryPreview {
                 "比较了哑光与亮面纸在窗边的反光表现，展览优先选用哑光纸。",
                 "Window tests showed less glare on matte paper, our first choice for the exhibition."), 5, [4, 8])
         row(
-            .life, pair("周末城市漫步", "Weekend city walks"),
+            .knowledge, pair("周末城市漫步", "Weekend city walks"),
             pair(
                 "沿江步道到旧仓库，带相机和便携录音笔。",
-                "Follow the river path to the old warehouse. Pack a camera and a field recorder."), 1, [1, 5])
+                "Follow the river path to the old warehouse. Pack a camera and a field recorder."), 0, [1, 5])
+        rows[11].isPrivate = true
         row(
             .projects, pair("河畔小志", "Riverside zine"),
             pair("用街区口述史和老照片做第一期。", "The first issue pairs neighborhood oral histories with old photographs."), 0,
@@ -1775,10 +1882,8 @@ enum MemoryPreview {
             )
         )
         rows[9].importance = 2
-        rows[9].taskDomain = "work"
         rows[10].importance = 2
         rows[13].importance = 1
-        rows[13].taskDomain = "work"
         rows[14].importance = 0
         // Fictional direct message totals over 30 days, used only by the sample.
         for (i, count) in [264, 24, 1, 106, 6, 151, 4, 36].enumerated() {

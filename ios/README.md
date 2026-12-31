@@ -1,4 +1,4 @@
-# Jarvis Mobile
+# MemoraX Work
 
 原生 SwiftUI iPhone 客户端，最低支持 iOS 18。应用、通知服务和 Mac 之间的协议见 [移动端契约](../docs/MOBILE_CONTRACT.md)。客户端和扩展共用 [JarvisMobileCore](Packages/JarvisMobileCore/README.md)。Mac 和中继的部署步骤见 [中继说明](../relay/README.md)，手机上的「设置 → 操作指南」提供可搜索的中英文版本。
 
@@ -12,7 +12,7 @@ bash Tools/check-app.sh
 bash Tools/capture-simulator-screens.sh
 ```
 
-- `build.sh` 生成 `JarvisMobile.xcodeproj` 和共享 scheme，构建应用及内嵌通知服务，检查两个可执行文件与扩展类型。默认产物位于 `~/Library/Developer/Xcode/DerivedData/JarvisMobile-local/Build/Products/Debug-iphonesimulator/JarvisMobile.app`。可通过 `JARVIS_IOS_DERIVED` 指定构建目录，通过 `DEVELOPER_DIR` 指向其他 Xcode。
+- `build.sh` 生成 `JarvisMobile.xcodeproj` 和共享 scheme，构建应用及内嵌通知服务，检查两个可执行文件与扩展类型。默认产物位于 `~/Library/Developer/Xcode/DerivedData/JarvisMobile-local/Build/Products/Debug-iphonesimulator/MemoraX Work.app`。可通过 `JARVIS_IOS_DERIVED` 指定构建目录，通过 `DEVELOPER_DIR` 指向其他 Xcode。
 - `Tools/check-app.sh` 用模拟器 SDK 编译实际的状态管理、通知服务、语音控制器和 Core，在模拟器内运行独立检查程序。覆盖加密推送往返、无效密文安全回退与超时单次交付、断网重连、字段冲突、五分钟延迟确认、丢回执去重、Work 应答、记忆置顶、待办采纳、演示聊天、引导步骤，以及 16/24 kHz 合成 PCM 双向处理、打断与挂断。检查程序不接触线上账号。如果构建目录在桌面等受保护路径，建议设定 `JARVIS_STAGE_CHECKS=1`，将检查程序临时装进目标模拟器，执行后移除临时测试包。
 - `Tools/capture-simulator-screens.sh` 动态查找 iPhone 18 Pro，等待开机完成后安装应用。按路由分别启动，等待渲染，核对截图前后 PID 并结束应用。通过 `JARVIS_SIMULATOR` 指定其他已安装 iPhone 名称或 UDID，通过 `JARVIS_CAPTURE_DELAY` 延长每次启动后的等待时间。脚本始终指定目标模拟器，其他已开机的模拟器不受影响。
 - `Tools/VerifyScreens.swift` 通过 ImageIO 解码原始 PNG，检查分辨率、画面亮度与重复场景。在 视觉验收目录 (`output/ios-visual-audit/`) 生成 逐张清单 (`output/ios-visual-audit/manifest.json`)、启动记录 (`output/ios-visual-audit/captures.tsv`) 和六张 `review-01.jpg` 至 `review-06.jpg` 联系表。清单记录文件名、路由、外观、语言、尺寸、字节数、SHA-256、UDID 和 PID。
@@ -36,11 +36,11 @@ xcodebuild -project ios/JarvisMobile.xcodeproj -scheme JarvisMobile \
 
 ## 原生标签栏
 
-底部四个标签使用 SwiftUI `TabView` 和 `Tab`，保留中英文标签与系统选中态。iOS 26 及以上采用系统浮动风格，支持随内容向下滚动收缩。引导期间保持展开。点首页顶部的 Jarvis 标题或右侧新建按钮可以打开新聊天，推荐问题位于输入框下方。
+底部三个标签使用 SwiftUI `TabView` 和 `Tab`，保留中英文标签与系统选中态。iOS 26 及以上采用系统浮动风格，支持随内容向下滚动收缩。引导期间保持展开。点首页顶部的 MemoraX Work 标题或右侧新建按钮可以打开新聊天，推荐问题位于输入框下方。
 
 ## 导航和显示
 
-首页点顶部 Jarvis 或右上角编辑按钮进入新对话。未发送的内容随聊天保留，推荐语只预填输入框。记忆分类页点「‹ 全部」或再次选择底栏的「记忆」即可清空筛选并回到总览。切换到其他标签后再回来会保留原分类。私密记忆仅在 Mac 端管理。
+首页点顶部 MemoraX Work 或右上角编辑按钮进入新对话。未发送的内容随聊天保留，推荐语只预填输入框。记忆分类页点「‹ 全部」或再次选择底栏的「记忆」即可清空筛选并回到总览。切换到其他标签后再回来会保留原分类。私密记忆仅在 Mac 端管理。
 
 内容卡片统一用 `tile(padding:)` 设置底色、边框和圆角，状态通过标题、图标和标签区分。系统标签栏、浮动按钮和输入框在新版系统使用原生玻璃，打开减少透明度时保留清晰边界。可运行[导航点击测试](Tools/NavigationUITests/README.md)和[视觉回归](Tools/ScreenMatrix/README.md)。
 
@@ -56,7 +56,7 @@ xcodebuild -project ios/JarvisMobile.xcodeproj -scheme JarvisMobile \
 
 - 各 Mac 使用独立 UUID、身份密钥、公开的固定主机信息和受完整文件保护的发件箱。设备身份和访问令牌存入应用钥匙串，推送密钥使用共享访问组。中继 API 只收路由信息、认证材料和密文。通知注册在无令牌模式使用独立的随机凭据，禁止从会话或推送密钥派生注册材料。
 - 使用 Core 的 `CalmStatusReveal` 延迟网络提示。连接中断超过 15 秒时提示离线。低风险更新自动重试，延迟超过五分钟的高风险操作必须重新确认。客户端按字段提交补丁，并按回执的 `chat_id` 关联离线创建的聊天。Work 的权限同时受 Mac 上限和智能体可用选项约束。
-- 手机记忆总览展示五类普通记忆，私密记忆只在 Mac 上查看。切换标签时保留当前搜索和分类。再次点击已选中的「记忆」会清空搜索、退出详情并回到总览。
+- 手机记忆总览展示人物、项目、任务和知识四类普通记忆，私密记忆只在 Mac 上查看。切换标签时保留当前搜索和分类。再次点击已选中的「记忆」会清空搜索、退出详情并回到总览。
 - 语音使用 `AVAudioSession` 的语音聊天模式和带语音处理的 `AVAudioEngine`，转换为单声道 PCM16。Codex 使用 24 kHz，本地引擎使用 16 kHz。打断先同步停止本机播放，再由单一发送队列传递事件。模拟器使用合成输入，演示内容通过本地加密回环生成。RTT 是到 Mac 的往返时间，界面同时显示连接路径、网络质量和抖动，不推测各中继分段时延。
 - 人物分组取决于主机返回的 `people_group`，缺省由 Core 归入朋友。在线 Work 计时使用主机提供的 `started_at`。旧主机缺少该字段时只展示最近活动时间。工具详情仅在主机提供 `tools` 时显示。
 - Metal 着色器与点坐标帧沿用 Mac 的 `Aurora.swift`。触摸与键盘驱动光环，减少动态效果时保持静帧，低电量或 Metal 不可用时使用 Canvas。复盘山景根据查看设备当前时间自动切换清晨、白天、黄昏或夜晚。
@@ -89,7 +89,7 @@ xcrun simctl launch --terminate-running-process 'iPhone 18 Pro' local.jarvis.mob
 | 页面 | 明暗两套中文路由 | 额外英文路由 |
 |---|---|---|
 | 入门 | `onboarding-welcome`, `onboarding-pair`, `onboarding-ready`, `tour-home` | — |
-| Jarvis | `home-aurora`, `home-chat`, `home-voice-listening`, `home-voice-high-latency`, `home-todos`, `home-review`, `home-dream` | `home-aurora`, `home-chat`, `home-todos`, `home-voice-high-latency` |
+| MemoraX Work | `home-aurora`, `home-chat`, `home-voice-listening`, `home-voice-high-latency`, `home-todos`, `home-review`, `home-dream` | `home-aurora`, `home-chat`, `home-todos`, `home-voice-high-latency` |
 | Work | `work-list`, `work-detail`, `work-launch` | `work-list`, `work-launch` |
 | 记忆 | `memory-overview`, `memory-people` | `memory-overview` |
 | 设置和同步 | `settings`, `guides`, `weak-network-banner`, `sync-conflict`, `outbox-held`, `diagnostics`, `connection` | `guides` |
@@ -98,7 +98,7 @@ xcrun simctl launch --terminate-running-process 'iPhone 18 Pro' local.jarvis.mob
 
 - `JarvisMobileApp.swift`、`MobileAppStore.swift`、`DemoDesk.swift` 和 `RootTabView.swift` 负责启动、连接与同步、隔离的演示数据和页面路由。
 - `OnboardingFlowView.swift`、`PairingView.swift`、`FirstUseTourOverlay.swift`、`MobileGuidesView.swift` 提供连接与指引。
-- `HomeDeskView.swift`、`MobileChatView.swift`、`MobileTodoView.swift`、`MobileReviewView.swift`、`MobileDreamView.swift`、`MobileVoiceSheet.swift` 和 `VoiceController.swift` 实现 Jarvis 工作台。
+- `HomeDeskView.swift`、`MobileChatView.swift`、`MobileTodoView.swift`、`MobileReviewView.swift`、`MobileDreamView.swift`、`MobileVoiceSheet.swift` 和 `VoiceController.swift` 实现 MemoraX Work 工作台。
 - `MobileWorkView.swift`、`WorkLaunchSheet.swift`、`MobileMemoryView.swift`、`MobileSettingsView.swift`、`SyncConflictSheet.swift` 和 `PushDelivery.swift` 提供 Work、记忆、设置和通知处理。
-- `Visuals/` 包含 `MobileAuroraView.swift`、`MobileBriefingArt.swift`、`MobileTheme.swift`、`MobileVoiceEmblem.swift`。应用图标沿用 Mac 的 Jarvis 图标资源。
+- `Visuals/` 包含 `MobileAuroraView.swift`、`MobileBriefingArt.swift`、`MobileTheme.swift`、`MobileVoiceEmblem.swift`。应用图标沿用 Mac 的 MemoraX Work 图标资源。
 - `JarvisNotificationService/` 包含通知服务、Info.plist 和签名权限文件。项目配置由 `Tools/project.py` 重新生成，修改构建设定时请优先改生成器。

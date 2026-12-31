@@ -39,10 +39,11 @@ struct OnboardingFlowView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "sparkles").font(.system(size: 37, weight: .medium)).foregroundStyle(
                         VoiceAurora.gradient(scheme))
-                    Text("Jarvis").font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
+                    Text("MemoraX Work").font(.system(size: 53, weight: .semibold, design: .rounded)).tracking(-1.5)
+                        .lineLimit(1).minimumScaleFactor(0.62).padding(.horizontal, 20)
                 }.allowsHitTesting(false)
             }.frame(maxHeight: .infinity)
-            Text(app.t("你的 Jarvis，随身同行", "Your Jarvis, on the go")).font(
+            Text(app.t("你的助手，随身同行", "Your assistant, on the go")).font(
                 .system(.title, design: .rounded, weight: .bold)
             )
             .multilineTextAlignment(.center)

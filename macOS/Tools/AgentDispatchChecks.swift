@@ -661,7 +661,7 @@ import Foundation
         privateRec.isPrivate = true
         var frozenRec = MemoryRecord(title: "live-frozen-memo", body: "Old archived thesis", category: .knowledge, memoryDomain: "work")
         frozenRec.frozenAt = Date()
-        let lifeRec = MemoryRecord(title: "live-life-note", body: "Weekend dinner", category: .life, memoryDomain: "life")
+        let lifeRec = MemoryRecord(title: "live-life-note", body: "Weekend dinner", category: .knowledge, memoryDomain: "life")
         try require(library.commitConsolidation([workRec, privateRec, frozenRec, lifeRec]), "seed live channel memory")
 
         let grant = WorkMemoryGrant(app, scope: .standard, owner: chat.id, turn: UUID())

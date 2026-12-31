@@ -7,7 +7,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         func title(_ en: Bool) -> String {
             switch self {
             case .work: return en ? "Work memories" : "工作记忆"
-            case .combined: return en ? "All non-private" : "工作与生活（非私密）"
+            case .combined: return en ? "All non-private" : "全部非私密记忆"
             case .selected: return en ? "Selected connectors" : "指定连接器"
             case .off: return en ? "Off" : "不使用记忆"
             }
@@ -72,8 +72,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         guard ids.isSubset(of: enabled.union(["jarvis"])) else { return false }
         switch mode {
         case .work:
-            return record.memoryDomain != "mixed" && record.memoryDomain != "life" && record.taskDomain != "life"
-                && record.category != .life && (record.memoryDomain == "work" || record.taskDomain == "work")
+            return record.memoryDomain == "work"
         case .combined: return true
         case .selected:
             // Free-form source labels are not authority. Only original connector rows
@@ -162,9 +161,12 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
                 record.readingBody + "\n"
                     + record.fields.keys.sorted().compactMap { record.fields[$0] }.joined(separator: "\n"))
         }
-        for todo in app.desk.todos
-        where todo.privateTaskID == nil && (scope.mode == .combined || todo.taskDomain == "work") {
-            add("todos", todo.text, todo.finished == nil ? "open" : "completed")
+        // Standalone reminders have no work grant. Scoped task memories
+        // are already checked against the grant and source access above.
+        if scope.mode == .combined {
+            for todo in app.desk.todos where todo.privateTaskID == nil {
+                add("todos", todo.text, todo.finished == nil ? "open" : "completed")
+            }
         }
         result = [
             "items": Array(rows.dropFirst(skip).prefix(6)),

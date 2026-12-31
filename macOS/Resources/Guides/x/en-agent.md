@@ -11,9 +11,9 @@
 
 2. In Finder, download the original ZIP file when ready and keep it zipped.
 
-3. In Jarvis, open Connectors → X → Set up (click Load choices if categories are hidden), enter the archive owner’s handle and select the categories you want (posts, replies, likes, bookmarks).
+3. In MemoraX Work, open Connectors → X → Set up (click Load choices if categories are hidden), enter the archive owner’s handle and select the categories you want (posts, replies, likes, bookmarks).
 
-4. In Jarvis, click Choose file, select your X archive ZIP, verify the handle and categories, then click Import & sync and confirm.
+4. In MemoraX Work, click Choose file, select your X archive ZIP, verify the handle and categories, then click Import & sync and confirm.
 
 ## CLI notes
 
@@ -29,18 +29,18 @@ To refresh, have the user download and import a new ZIP. Changing categories doe
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli x status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli x status
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli x status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli x status
 ```
 
 Verify the handle, import time, selected categories and read and new counts. A repeat import may add no new records.

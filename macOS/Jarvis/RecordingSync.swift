@@ -176,9 +176,9 @@ struct RecordingControls<Leading: View>: View {
                                     worker.setMemory(false, hub: hub)
                                 }
                             })
-                    ).toggleStyle(.checkbox).font(.callout).disabled(worker.busy && !full)
+                    ).toggleStyle(.checkbox).deskFont(.callout).disabled(worker.busy && !full)
                     if full {
-                        Text(accessInfo).font(.caption).foregroundStyle(.secondary).fixedSize(
+                        Text(accessInfo).deskFont(.caption).foregroundStyle(.secondary).fixedSize(
                             horizontal: false, vertical: true)
                     } else if item.connected
                         && ConnectorBridge.statusFile(
@@ -186,19 +186,19 @@ struct RecordingControls<Leading: View>: View {
                             as? Bool == true
                     {
                         Text(app.t("保留此前的非私密术语辅助授权。", "Your earlier non-private spelling grant remains active."))
-                            .font(.caption)
+                            .deskFont(.caption)
                     }
                     if worker.failed && item.connected {
                         Text(
                             app.t(
                                 "本次录音操作未完成，请核对授权和同步状态。",
                                 "Recording operation incomplete. Check authorization and sync status.")
-                        ).font(.caption).foregroundStyle(.orange)
+                        ).deskFont(.caption).foregroundStyle(.orange)
                     }
                 }
-                .alert(app.t("允许录音服务读写记忆？", "Allow recording memory access?"), isPresented: $confirmMemory) {
-                    Button(app.t("取消", "Cancel"), role: .cancel) {}
-                    Button(app.t("允许", "Allow")) { worker.setMemory(true, hub: hub) }
+                .deskAlert(app.t("允许录音服务读写记忆？", "Allow recording memory access?"), isPresented: $confirmMemory) {
+                    DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+                    DeskAlertButton(app.t("允许", "Allow")) { worker.setMemory(true, hub: hub) }
                 } message: {
                     Text(accessInfo)
                 }
@@ -209,17 +209,17 @@ struct RecordingControls<Leading: View>: View {
                         "未找到 Codex。请先安装支持原生音频的 Codex 客户端，在「设置 → 智能体接入」确认登录和模型权限后重试。",
                         "Install an audio-capable Codex client. Check sign-in and model access in Settings → Agent setup, then retry."
                     ),
-                    systemImage: "exclamationmark.triangle"
-                ).font(.callout).foregroundStyle(.orange)
+                    deskIcon: "exclamationmark.triangle"
+                ).deskFont(.callout).foregroundStyle(.orange)
             }
             HStack(spacing: 8) {
                 leading()
                 actions.disabled(hub.busyID != nil)
             }
         }
-        .alert(app.t("允许 Astra 6.3 听取录音？", "Allow Astra 6.3 to process audio?"), isPresented: $confirm) {
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(ready ? app.t("连接并听取", "Connect and listen") : app.t("连接并等待", "Connect and wait")) {
+        .deskAlert(app.t("允许 Astra 6.3 听取录音？", "Allow Astra 6.3 to process audio?"), isPresented: $confirm) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(ready ? app.t("连接并听取", "Connect and listen") : app.t("连接并等待", "Connect and wait")) {
                 worker.run(hub: hub, app: app, connect: true, folder: folder, fullMemory: full)
             }
         } message: {
@@ -231,7 +231,7 @@ struct RecordingControls<Leading: View>: View {
                 )
             let access = full ? accessInfo + "\n" : ""
             let defaultLabel = item.id == RecordingSync.pulseID
-                ? "iCloud Drive / Jarvis Pulse / Recordings"
+                ? "iCloud Drive / MemoraX Work / Recordings"
                 : "iCloud Drive / Just Press Record"
             let path = folder?.path ?? defaultLabel
             let message = app.t(
@@ -245,7 +245,7 @@ struct RecordingControls<Leading: View>: View {
     @ViewBuilder private var actions: some View {
         if worker.busy || item.recordingRunning {
             ProgressView().controlSize(.small)
-            Text(app.t("正在听取…", "Listening…")).font(.callout)
+            Text(app.t("正在听取…", "Listening…")).deskFont(.callout)
         } else if item.selected {
             if item.recordingLocation?.custom == true {
                 Button(app.t("恢复默认", "Use default")) {
@@ -268,9 +268,9 @@ struct RecordingControls<Leading: View>: View {
             if item.connected && !ready {
                 Label(
                     app.t("已连接，首次 Dreaming 开始后转写", "Connected · transcription starts with First Dream"),
-                    systemImage: "clock"
+                    deskIcon: "clock"
                 )
-                .foregroundStyle(.secondary).font(.callout)
+                .foregroundStyle(.secondary).deskFont(.callout)
             } else {
                 Button(item.connected
                     ? (item.recordingInterrupted ? app.t("继续转写", "Resume transcription") : app.t("立即同步", "Sync now"))
@@ -281,7 +281,7 @@ struct RecordingControls<Leading: View>: View {
                         folder = nil
                         confirm = true
                     }
-                }.buttonStyle(ConnectorPrimary())
+                }.buttonStyle(DeskMonochromeStyle())
             }
         }
     }
@@ -323,11 +323,11 @@ struct RecordingSummary: View {
                 Spacer()
                 Button(app.t("逐字稿", "Transcripts")) { open("transcripts") }
                 Button(app.t("原始录音", "Originals")) { open("originals") }
-            }.font(.caption).buttonStyle(.link)
+            }.deskFont(.caption).buttonStyle(.link)
             if waiting + undated > 0 {
                 Text(app.t("等待下载或写入 \(waiting) 份 · 时间未知 \(undated) 份",
                            "Waiting for download or save \(waiting) · Undated \(undated)"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
             }
             if let monitored = info["watch_monitored_sec"] as? Double,
                let kept = info["watch_kept_sec"] as? Double,
@@ -336,23 +336,23 @@ struct RecordingSummary: View {
                 let watchClips = info["watch_clips"] as? Int ?? 0
                 Text(
                     app.t(
-                        "Jarvis Pulse 人声过滤 · \(watchClips) 段 · 监听 \(Int((monitored / 60).rounded())) 分钟 → 仅处理 \(Int((kept / 60).rounded())) 分钟（省 \(saved)%）",
-                        "Jarvis Pulse speech filter · \(watchClips) clips · \(Int((monitored / 60).rounded()))m → \(Int((kept / 60).rounded()))m (-\(saved)%)"
+                        "MemoraX Work 人声过滤 · \(watchClips) 段 · 监听 \(Int((monitored / 60).rounded())) 分钟 → 仅处理 \(Int((kept / 60).rounded())) 分钟（省 \(saved)%）",
+                        "MemoraX Work speech filter · \(watchClips) clips · \(Int((monitored / 60).rounded()))m → \(Int((kept / 60).rounded()))m (-\(saved)%)"
                     )
                 )
-                .font(.caption).foregroundStyle(.teal)
+                .deskFont(.caption).foregroundStyle(.teal)
             }
             if created + updated + skipped > 0 {
                 Text(
                     app.t(
                         "本次录音记忆 · 新增 \(created) · 修改 \(updated) · 未采用 \(skipped)",
                         "Recording memories · \(created) added · \(updated) updated · \(skipped) skipped")
-                ).font(.caption).foregroundStyle(.secondary)
+                ).deskFont(.caption).foregroundStyle(.secondary)
                 if let unmatched = info["memory_quote_mismatch"] as? Int, unmatched > 0 {
                     Text(app.t(
                         "其中 \(unmatched) 条未在本段逐字稿中匹配到原话，已保留逐字稿。",
                         "\(unmatched) proposed changes had no matching quote. The transcript is saved."
-                    )).font(.caption).foregroundStyle(.secondary)
+                    )).deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
             Text(
@@ -360,18 +360,18 @@ struct RecordingSummary: View {
                     "暂停后保留原件和逐字稿，停止发送新片段。",
                     "Switching off stops new segments and keeps originals and transcripts.")
             )
-            .font(.caption).foregroundStyle(.secondary)
+            .deskFont(.caption).foregroundStyle(.secondary)
             if let skipped = info["incomplete"] as? Int, skipped > 0 {
                 Label(
                     app.t(
                         "\(skipped) 份录音文件不完整，已保留原件。文件更新后会自动复查，也可点「立即同步」重试。",
                         "Skipped \(skipped) incomplete recordings. Originals are intact. Changed files will be checked again."
-                    ), systemImage: "exclamationmark.triangle"
+                    ), deskIcon: "exclamationmark.triangle"
                 )
-                .font(.caption).foregroundStyle(.orange)
+                .deskFont(.caption).foregroundStyle(.orange)
             }
             if !errors.isEmpty {
-                Text(diagnosis(errors) + " · " + errors).font(.caption).foregroundStyle(.orange)
+                Text(diagnosis(errors) + " · " + errors).deskFont(.caption).foregroundStyle(.orange)
             }
         }
     }

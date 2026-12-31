@@ -422,7 +422,7 @@ extension DreamEntry {
             if current.retry?.count == 2 {
                 let hint = DreamInterruption(rawValue: code)?.message(app.english)
                     ?? BriefingStore.Failure.authorization.text(app.english)
-                app.flash("Dreaming · " + hint + app.t(" 已保留进度，将自动重试。", " Progress saved. Jarvis will retry."))
+                app.flash("Dreaming · " + hint + app.t(" 已保留进度，将自动重试。", " Progress saved. MemoraX Work will retry."))
             }
         } catch { issue = "storage_error" }
     }

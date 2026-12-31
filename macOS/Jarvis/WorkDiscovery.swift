@@ -37,7 +37,7 @@ enum WorkLoginScope {
     }
     static func workArgs(_ args: [String], endpoint: ConnectorAI) -> [String] {
         let flags = [
-            "model_provider=\"jarvis_work\"", "model_providers.jarvis_work.name=\"Jarvis Work\"",
+            "model_provider=\"jarvis_work\"", "model_providers.jarvis_work.name=\"MemoraX Work\"",
             "model_providers.jarvis_work.base_url=\"\(endpoint.url)\"",
             "model_providers.jarvis_work.wire_api=\"responses\"",
             "model_providers.jarvis_work.env_key=\"JARVIS_WORK_API_KEY\"",
@@ -114,17 +114,18 @@ struct WorkDiscoveryRows: View {
     }
 
     var body: some View {
-        VStack(spacing: 9) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(app.t("本机客户端", "Local clients")).fontWeight(.semibold)
-                if let date = discovery.lastRefresh { Text(date,style:.time).font(.caption).foregroundStyle(.secondary) }
+                if let date = discovery.lastRefresh { Text(date,style:.time).deskFont(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 if discovery.checking { ProgressView().controlSize(.small) }
                 Button {
                     Task { await refresh() }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                }.buttonStyle(.borderless).disabled(discovery.checking)
+                    Image(deskIcon: "arrow.clockwise")
+                }.deskBarControl().disabled(discovery.checking)
+                    .accessibilityLabel(app.t("刷新", "Refresh"))
             }
             ForEach(WorkAgent.allCases) { agent in
                 let fallback = agent == .codex && !ConnectorAI.enabled ? app.account : nil
@@ -138,7 +139,7 @@ struct WorkDiscoveryRows: View {
                     Button {
                         login = agent
                     } label: {
-                        Label(status, systemImage: ready ? "checkmark.circle.fill" : "circle.dashed")
+                        Label(status, deskIcon: ready ? "checkmark.circle.fill" : "circle.dashed")
                             .foregroundStyle(ready ? Color.green : Color.secondary)
                     }.buttonStyle(.plain)
                 }.help(WorkBridge.resolve(agent.command) ?? agent.command)
@@ -151,7 +152,7 @@ struct WorkDiscoveryRows: View {
                         if let account = discovery.accounts[agent] {
                             AgentUsageRow(agent: agent, account: account)
                         } else {
-                            Text(app.t("未提供", "Unavailable")).font(.caption).foregroundStyle(.secondary)
+                            Text(app.t("未提供", "Unavailable")).deskFont(.caption).foregroundStyle(.secondary)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -162,7 +163,7 @@ struct WorkDiscoveryRows: View {
                 if Date().timeIntervalSince(discovery.lastRefresh ?? .distantPast) > 60 { await refresh() }
                 #endif
             }
-            .sheet(item: $login, onDismiss:{ Task { await refresh() } }) {
+            .deskSheet(item: $login, onDismiss:{ Task { await refresh() } }) {
                 WorkLoginView(agent: $0).environmentObject(app)
             }
     }

@@ -9,6 +9,7 @@ import UserNotifications
         await store.start()
         guard let link = store.transport as? LoopbackTransport else { fatalError("Missing loopback") }
         precondition(store.data.memories.allSatisfy { !$0.isPrivate })
+        precondition(Set(store.data.memories.map(\.category)) == [.people, .projects, .tasks, .knowledge])
         store.simulatePush()
         precondition(store.pushPreview?.kind == .chatReply && store.pushPreview?.route == "chat")
         precondition(AppTab(rawValue: "work") == nil && TourArea.area(5) == nil && TourArea.area(8) == nil)
@@ -23,7 +24,7 @@ import UserNotifications
         let service = NotificationService()
         var callbacks = 0
         service.didReceive(UNNotificationRequest(identifier: "test", content: input, trigger: nil)) { alert in
-            precondition(alert.title == "Jarvis" && alert.body != input.body)
+            precondition(alert.title == "MemoraX Work" && alert.body != input.body)
             precondition(alert.userInfo["route"] == nil && alert.badge == nil)
             callbacks += 1
         }
@@ -269,7 +270,7 @@ import UserNotifications
         let url = root.appendingPathComponent("outbox.json")
         let source = try SyncOutboxEngine(fileURL: url, preview: cache)
         try source.install(.init(syncCursor: 14, todos: [.init(text: "previous")],
-                                 memories: [.init(title: "excluded", category: .life, isPrivate: true)]))
+                                 memories: [.init(title: "excluded", category: .knowledge, isPrivate: true)]))
         try source.enqueue(op: "todo.create", body: ["text": "pending"])
         await source.flushPreview()
         source.detach()

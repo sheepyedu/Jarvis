@@ -4,8 +4,7 @@ import SwiftUI
 struct MemoryArchiveSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.deskDismiss) private var dismiss
 
     @State private var deleting: MemoryRecord?
     @State private var query = ""
@@ -43,18 +42,7 @@ struct MemoryArchiveSheet: View {
                     )
                 )
                 Spacer(minLength: 12)
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(Color.primary.opacity(0.06), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(app.t("关闭", "Close"))
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
 
             if !frozenRecords.isEmpty {
@@ -66,46 +54,31 @@ struct MemoryArchiveSheet: View {
                     .frame(maxWidth: .infinity)
 
                     if availableCategories.count > 1 {
-                        Menu {
-                            Button {
+                        DeskMenu(indicator: true) {
+                            DeskMenuChoice(app.t("全部分类", "All categories"), selected: selectedCategory == nil) {
                                 selectedCategory = nil
-                            } label: {
-                                if selectedCategory == nil {
-                                    Label(app.t("全部分类", "All categories"), systemImage: "checkmark")
-                                } else {
-                                    Text(app.t("全部分类", "All categories"))
-                                }
                             }
-                            Divider()
+                            DeskMenuSeparator()
                             ForEach(availableCategories) { category in
-                                Button {
+                                DeskMenuChoice(categoryLabel(category), selected: selectedCategory == category) {
                                     selectedCategory = category
-                                } label: {
-                                    let title = categoryLabel(category)
-                                    if selectedCategory == category {
-                                        Label(title, systemImage: "checkmark")
-                                    } else {
-                                        Text(title)
-                                    }
                                 }
                             }
                         } label: {
                             Label(
                                 selectedCategory.map(categoryLabel) ?? app.t("全部分类", "All"),
-                                systemImage: "line.3.horizontal.decrease.circle"
+                                deskIcon: "line.3.horizontal.decrease.circle"
                             )
-                            .font(.callout)
+                            .deskFont(.callout)
                         }
                         .fixedSize()
                     }
                 }
             }
 
-            Divider().opacity(0.6)
-
             if frozenRecords.isEmpty {
                 ContentUnavailableView {
-                    Label(app.t("归档库为空", "Archive is empty"), systemImage: "archivebox")
+                    Label(app.t("归档库为空", "Archive is empty"), deskIcon: "archivebox")
                 } description: {
                     Text(
                         app.t(
@@ -117,7 +90,7 @@ struct MemoryArchiveSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if filtered.isEmpty {
                 ContentUnavailableView {
-                    Label(app.t("没有匹配的归档记忆", "No matching archived memories"), systemImage: "magnifyingglass")
+                    Label(app.t("没有匹配的归档记忆", "No matching archived memories"), deskIcon: "magnifyingglass")
                 } actions: {
                     Button(app.t("清除筛选", "Clear filters")) {
                         query = ""
@@ -126,7 +99,7 @@ struct MemoryArchiveSheet: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(spacing: 10) {
                         ForEach(filtered) { row in
                             archiveRow(row)
@@ -134,6 +107,7 @@ struct MemoryArchiveSheet: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .deskSheetScroll()
                 .scrollBounceBehavior(.basedOnSize)
             }
 
@@ -144,22 +118,19 @@ struct MemoryArchiveSheet: View {
                         frozenRecords.count == 1 ? "1 archived memory" : "\(frozenRecords.count) archived memories"
                     )
                 )
-                .font(.caption)
+                .deskFont(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 Spacer()
-                Button(app.t("完成", "Done")) { dismiss() }
-                    .buttonStyle(QuietPill(compact: true))
             }
         }
-        .padding(22)
+        .padding(DeskSurfaceStyle.contentInset)
         .sheetBounds(width: 600, height: 520)
-        .sheetTint(.secondary)
-        .alert(app.t("彻底删除这条记忆？", "Permanently delete memory?"),
+        .deskAlert(app.t("彻底删除这条记忆？", "Permanently delete memory?"),
                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                presenting: deleting) { row in
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("彻底删除", "Delete permanently"), role: .destructive) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("彻底删除", "Delete permanently"), role: .destructive) {
                 do {
                     try DreamTransaction.deleteArchived(row, app: app, library: store)
                     app.flash(app.t("记忆已彻底删除", "Memory deleted permanently"))
@@ -175,29 +146,28 @@ struct MemoryArchiveSheet: View {
 
     private func archiveRow(_ row: MemoryRecord) -> some View {
         let tint = row.category.illustrationTint
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(row.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .deskFont(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                     if row.isPrivate {
-                        Image(systemName: "lock.fill")
-                            .font(.caption2)
+                        Image(deskIcon: "lock.fill")
+                            .deskFont(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
 
                 if !row.previewText.isEmpty {
                     Text(row.previewText)
-                        .font(.callout)
+                        .deskFont(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
 
                 HStack(spacing: 7) {
-                    MemoryChip(title: categoryLabel(row.category), color: tint, icon: row.category.icon)
+                    MemoryChip(title: categoryLabel(row.category), color: tint, artwork: row.category.artwork)
                     if let frozenAt = row.frozenAt {
                         Text(
                             app.t("归档于 ", "Archived ")
@@ -205,14 +175,14 @@ struct MemoryArchiveSheet: View {
                                     Date.FormatStyle().year().month(.twoDigits).day(.twoDigits).locale(app.locale)
                                 )
                         )
-                        .font(.caption)
+                        .deskFont(.caption)
                         .foregroundStyle(.secondary)
                     }
                     let sourceName = MemoryStore.sourceDisplayName(row.source, english: app.english)
                     if !sourceName.isEmpty {
                         Text("·").foregroundStyle(.tertiary)
                         Text(sourceName)
-                            .font(.caption)
+                            .deskFont(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -221,26 +191,22 @@ struct MemoryArchiveSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(role: .destructive) { deleting = row } label: {
-                Label(app.t("彻底删除", "Delete permanently"), systemImage: "trash")
+                Label(app.t("彻底删除", "Delete permanently"), deskIcon: "trash")
                     .labelStyle(.iconOnly).frame(width: 24, height: 24)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(DeskActionStyle())
             .help(app.t("彻底删除", "Delete permanently"))
             Button {
                 restore(row)
             } label: {
-                Label(app.t("恢复至活跃库", "Restore"), systemImage: "arrow.uturn.backward")
-                    .font(.system(size: 12, weight: .medium))
+                Label(app.t("恢复至活跃库", "Restore"), deskIcon: "arrow.uturn.backward")
+                    .deskFont(.system(size: 12, weight: .medium))
             }
             .buttonStyle(QuietPill(compact: true))
             .fixedSize()
         }
         .padding(14)
-        .background(
-            Color(nsColor: .controlBackgroundColor).opacity(scheme == .dark ? 0.55 : 0.85),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .deskCard(12, lightFill: Color(nsColor: .controlBackgroundColor).opacity(0.85), lightBorder: Color.primary.opacity(0.08))
     }
 
     private func categoryLabel(_ category: MemoryCategory) -> String {

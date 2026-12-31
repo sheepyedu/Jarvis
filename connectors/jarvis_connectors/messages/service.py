@@ -40,8 +40,8 @@ def build():
                 {
                     "CFBundleExecutable": "JarvisMessages",
                     "CFBundleIdentifier": BUNDLE,
-                    "CFBundleName": "Jarvis Messages",
-                    "CFBundleDisplayName": "Jarvis Messages",
+                    "CFBundleName": "MemoraX Work Messages",
+                    "CFBundleDisplayName": "MemoraX Work Messages",
                     "CFBundleVersion": "1",
                     "CFBundlePackageType": "APPL",
                     "LSUIElement": True,

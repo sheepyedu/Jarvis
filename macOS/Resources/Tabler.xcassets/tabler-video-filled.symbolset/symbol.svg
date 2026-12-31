@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3300" height="2200" viewBox="0 0 3300 2200">
+<g id="Guides">
+  <line id="Baseline-S" x1="200" y1="696" x2="3100" y2="696" stroke="black"/>
+  <line id="Capline-S" x1="200" y1="625" x2="3100" y2="625" stroke="black"/>
+  <line id="Baseline-M" x1="200" y1="1196" x2="3100" y2="1196" stroke="black"/>
+  <line id="Capline-M" x1="200" y1="1125" x2="3100" y2="1125" stroke="black"/>
+  <line id="Baseline-L" x1="200" y1="1696" x2="3100" y2="1696" stroke="black"/>
+  <line id="Capline-L" x1="200" y1="1625" x2="3100" y2="1625" stroke="black"/>
+  <line id="left-margin-Regular-M" x1="1300" y1="1080" x2="1300" y2="1240" stroke="black"/>
+  <line id="right-margin-Regular-M" x1="1420" y1="1080" x2="1420" y2="1240" stroke="black"/>
+</g>
+<g id="Symbols">
+  <g id="Regular-M" transform="matrix(0.12 0 0 -0.12 1300 1208.5)">
+    <path d="M838 582Q826 584 815 578L625 483V317L815 222Q824 217 835.0 217.5Q846 218 855.0 223.5Q864 229 869.5 238.5Q875 248 875 259V541Q875 557 864.5 568.5Q854 580 838 582ZM208 692Q175 692 146.0 675.0Q117 658 100.0 629.0Q83 600 83 567V233Q83 200 100.0 171.0Q117 142 146.0 125.0Q175 108 208 108H542Q575 108 604.0 125.0Q633 142 650.0 171.0Q667 200 667 233V567Q667 600 650.0 629.0Q633 658 604.0 675.0Q575 692 542 692Z"/>
+  </g>
+</g>
+</svg>

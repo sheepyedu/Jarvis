@@ -20,21 +20,21 @@ import Foundation
     defaults.removeObject(forKey: SidebarLayout.key)
     defaults.set(["jarvis", "memory", "memory.life", "connectors", "work"], forKey: "jarvis.sidebar.items.v2")
     precondition(SidebarLayout.load(defaults).visible == [
-        .page(.jarvis), .page(.memory), .todos, .review, .topic(.life), .page(.connectors)
+        .page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)
     ])
     defaults.removeObject(forKey: SidebarLayout.key)
     // A v3 user can have reordered shortcuts and explicitly hidden both Todos and Review.
     defaults.set(["memory.life", "work", "connectors", "jarvis"], forKey: "jarvis.sidebar.items.v3")
     let custom = SidebarLayout.load(defaults)
-    precondition(custom.visible == [.topic(.life), .page(.connectors), .page(.jarvis)])
-    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory.life", "connectors", "jarvis"])
+    precondition(custom.visible == [.page(.connectors), .page(.jarvis)])
+    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["connectors", "jarvis"])
     precondition(SidebarLayout.load(defaults) == custom)
     print("PASS v1–v3 migration, custom order and hidden shortcuts")
 
     defaults.set(["work", "materials", "jarvis", "memory.life"], forKey: SidebarLayout.key)
     let migrated = SidebarLayout.load(defaults)
-    precondition(migrated.visible == [.page(.memory), .page(.jarvis), .topic(.life)])
-    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory", "jarvis", "memory.life"])
+    precondition(migrated.visible == [.page(.memory), .page(.jarvis)])
+    precondition(defaults.stringArray(forKey: SidebarLayout.key) == ["memory", "jarvis"])
     precondition(SidebarLayout.load(defaults) == migrated)
     defaults.set(["materials", "work", "jarvis", "memory"], forKey: SidebarLayout.key)
     precondition(SidebarLayout.load(defaults).visible == [.page(.jarvis), .page(.memory)])
@@ -71,7 +71,7 @@ import Foundation
     let folders = JarvisStore(dataFolder: folderRoot)
     precondition(folders.desk.chatFolders == nil)
     let first = folders.saveChatFolder(name: " One ")!
-    let second = folders.saveChatFolder(name: "Two")!
+    let second = folders.saveChatFolder(name: "Two", icon: "kanban")!
     precondition(folders.saveChatFolder(name: "one") == nil && folders.saveChatFolder(name: " ") == nil)
     folders.startNewChat(in: first)
     let chat = ChatLog(id: folders.chatInput.address, entries: [Entry(user: true, text: "filed chat")])
@@ -82,9 +82,13 @@ import Foundation
     folders.fileChat(.home(chat.id), in: second)
     precondition(folders.saveChatFolder(name: "Two renamed", id: second) == second)
     let reopened = JarvisStore(dataFolder: folderRoot)
+    precondition(reopened.desk.chatFolders?.first?.symbol == "folder")
+    precondition(reopened.desk.chatFolders?.last?.symbol == "kanban")
     precondition(reopened.desk.chatFolders?.first?.members == [.work(chat.id)])
     precondition(reopened.desk.chatFolders?.last?.name == "Two renamed")
     precondition(reopened.desk.chatFolders?.last?.members == [.home(chat.id)])
+    precondition(reopened.saveChatFolder(name: "Two renamed", icon: "folder", id: second) == second)
+    precondition(reopened.desk.chatFolders?.last?.icon == nil)
     reopened.startNewChat(in: second)
     reopened.draft = "draft inside folder"
     reopened.openChat(chat.id)

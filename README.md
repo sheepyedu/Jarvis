@@ -1,16 +1,16 @@
 <p align="center"><strong>English</strong>　 · 　<a href="README.zh-CN.md">简体中文</a></p>
 
-![Jarvis for Mac](docs/assets/en-cover.png)
+![MemoraX Work for Mac](docs/assets/en-cover.png)
 
 <!-- DEMO_VIDEO_START -->
-<p align="center"><strong>Jarvis in action</strong>　·　1:44　·　1080p60　·　English audio and captions</p>
+<p align="center"><strong>MemoraX Work in action</strong>　·　1:44　·　1080p60　·　English audio and captions</p>
 
 https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 
 <!-- DEMO_VIDEO_END -->
 
 <p align="center">
-  <strong>Before you even ask.</strong> Most AI waits for a prompt. Jarvis is a local-first personal AI agent that connects your context, builds deep personal knowledge, prepares daily briefings, prioritizes your to-dos — and delegates complex follow-ups to background agents right inside Home chat.
+  <strong>Before you even ask.</strong> Most AI waits for a prompt. MemoraX Work is a local-first personal AI agent that connects your context, builds deep personal knowledge, prepares daily briefings, prioritizes your to-dos — and delegates complex follow-ups to background agents right inside Home chat.
 </p>
 
 <p align="center">
@@ -27,16 +27,16 @@ https://github.com/user-attachments/assets/52e054a1-2859-4aae-a3ff-e69bda23b9db
 </p>
 
 > [!IMPORTANT]
-> **The host requires an Apple Silicon Mac running macOS 26 or later.** Jarvis uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
+> **The host requires an Apple Silicon Mac running macOS 26 or later.** MemoraX Work uses **Codex CLI** to power its core agent — an active **Codex subscription** is recommended for the best Home chat, background Dreaming, and automation experience.
 
-## Why Jarvis
+## Why MemoraX Work
 
 | Capability | What sets it apart |
 | :--- | :--- |
-| **Proactive before you ask** | Never set a manual reminder. Jarvis catches deadlines straight from your mail and chats and surfaces timely alerts automatically. |
+| **Proactive before you ask** | Never set a manual reminder. MemoraX Work catches deadlines straight from your mail and chats and surfaces timely alerts automatically. |
 | **All-in-one connectors** | Feishu, Gmail, Notion, GitHub, Calendar, WhatsApp, Messages, meetings, browser history, and Codex / Claude sessions — unified in one place. |
 | **Native audio &amp; video (Astra 6.3)** | Listens directly to raw audio for tone, hesitation, and fleeting ideas — not just rigid transcripts — and files insights straight into your projects. |
-| **Background Dreaming &amp; deep personal knowledge** | Every 2 hours, Jarvis quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
+| **Background Dreaming &amp; deep personal knowledge** | Every 2 hours, MemoraX Work quietly links people, projects, and commitments into editable local memory and an interactive People Map. |
 | **AI-prioritized to-dos &amp; inline background Agents** | Orders what matters today, tracks completion proposals, and delegates multi-step research or verification to background agents directly inside Home chat. |
 | **Daily &amp; weekly briefings** | 24-hour cross-source activity heatmap plus automated daily and weekly briefs — all private on your Mac. |
 
@@ -60,7 +60,7 @@ The desktop uses Flow and a single Swift V4 memory store. The old research host,
 
 ## New in 1.03
 
-Use chat, tasks, briefings and memory on iPhone through your own relay. Jarvis Pulse exchanges Watch tasks and recordings with the Mac over iCloud Drive.
+Use chat, tasks, briefings and memory on iPhone through your own relay. MemoraX Work exchanges Watch tasks and recordings with the Mac over iCloud Drive.
 
 | Platform | Download | Guide |
 | --- | --- | --- |
@@ -76,16 +76,16 @@ The mobile binaries run in Xcode simulators. Physical devices require your own A
 | What you want to do | Where to start |
 | :--- | :--- |
 | **Remote Servers (SSH)** | Add an SSH host in **Settings → Remote Servers** for **Remote Codex sync** and one-click **Mobile Relay** SSH deployment. Local credentials and memory stay on your Mac. |
-| **Find a remote conversation** | Connect [Remote Codex](macOS/Resources/Guides/codex-remote/en-human.md) separately. Choose `~/.codex` on the host or a custom directory. Jarvis syncs conversation text incrementally and keeps remote references for attachments. |
+| **Find a remote conversation** | Connect [Remote Codex](macOS/Resources/Guides/codex-remote/en-human.md) separately. Choose `~/.codex` on the host or a custom directory. MemoraX Work syncs conversation text incrementally and keeps remote references for attachments. |
 | **Connect WeCom** | [Scan the bot authorization code](macOS/Resources/SourceGuides/wecom/en-human.md) on your phone. To-dos are selected initially. You can also select calendars, scheduled meetings, document indexes and bot session metadata. Employee chat text stays in WeCom. |
-| **Talk to Jarvis** | Choose Codex realtime or local speech in **Settings → Voice**, then start a conversation in Home. Interrupt playback to ask a follow-up. Local speech handles recognition and synthesis on your Mac. Your selected model still generates replies. |
+| **Talk to MemoraX Work** | Choose Codex realtime or local speech in **Settings → Voice**, then start a conversation in Home. Interrupt playback to ask a follow-up. Local speech handles recognition and synthesis on your Mac. Your selected model still generates replies. |
 | **Manage privacy and test hooks** | Open **Connectors → Hook**. Pair a trusted local program under **Privacy filter** to check selected records before storage. **Hook tests** lets you observe events or try a model input sample. Tests are off by default and reset when you quit. |
 
 ## Ahead Before You Ask
 
-Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — Jarvis pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and Calendar while proactively flagging a supplier contract due at 5 PM today.
+Skip copying and pasting background context. Ask who’s still blocking tomorrow’s mobile redesign review — MemoraX Work pulls blockers and deadlines across Feishu, Gmail, Notion, GitHub, and Calendar while proactively flagging a supplier contract due at 5 PM today.
 
-[![Jarvis pulls cross-source blockers together while flagging a contract due today](docs/assets/en-chat.png)](docs/assets/en-chat.png)
+[![MemoraX Work pulls cross-source blockers together while flagging a contract due today](docs/assets/en-chat.png)](docs/assets/en-chat.png)
 
 | Use case | Try asking |
 | :--- | :--- |
@@ -98,7 +98,7 @@ Skip copying and pasting background context. Ask who’s still blocking tomorrow
 
 Everything you work in, connected once. Control sync scope per source and configure multiple accounts independently.
 
-[![Jarvis Dark Mode Available connectors tab showing 20+ built-in connectors](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
+[![MemoraX Work Dark Mode Available connectors tab showing 20+ built-in connectors](docs/assets/en-connectors.png)](docs/assets/en-connectors.png)
 
 | Source family | Examples |
 | :--- | :--- |
@@ -113,7 +113,7 @@ Everything you work in, connected once. Control sync scope per source and config
 
 ## Native Audio &amp; Video
 
-The best ideas rarely start in a doc. Powered by **Astra 6.3**, Jarvis listens directly to original audio — catching tone, pauses, and passing sparks during lunch breaks or meetings — then files them automatically into the right project.
+The best ideas rarely start in a doc. Powered by **Astra 6.3**, MemoraX Work listens directly to original audio — catching tone, pauses, and passing sparks during lunch breaks or meetings — then files them automatically into the right project.
 
 [![Astra 6.3 listening directly to lunch-break audio and auto-filing an idea into Kitchen Prep](docs/assets/en-audio.png)](docs/assets/en-audio.png)
 
@@ -123,20 +123,20 @@ The best ideas rarely start in a doc. Powered by **Astra 6.3**, Jarvis listens d
 
 ## Dreaming
 
-While you focus on your work, Jarvis dreams in the background — turning scattered chats, emails, memos, and commits into connected long-term memory.
+While you focus on your work, MemoraX Work dreams in the background — turning scattered chats, emails, memos, and commits into connected long-term memory.
 
-![How Jarvis Works: Connectors → Local Index → Background Dreaming → Memory, To-do & Home Background Agents](docs/assets/en-architecture.png)
+![How MemoraX Work Works: Connectors → Local Index → Background Dreaming → Memory, To-do & Home Background Agents](docs/assets/en-architecture.png)
 
 | Stage | What happens |
 | :--- | :--- |
 | **First Dream** | Indexes records within your selected scope on a unified timeline, highlights recent activity, and links related people, projects, and events. |
 | **Draft and verify** | Saves cards in batches, then runs a verification pass to check evidence, deduplicate, and reconcile conflicting details. |
-| **Ongoing sync** | Checks for new or revised records every two hours by default. Adjust the interval in Dreaming. After a long absence, Jarvis prioritizes the last 48 hours. |
+| **Ongoing sync** | Checks for new or revised records every two hours by default. Adjust the interval in Dreaming. After a long absence, MemoraX Work prioritizes the last 48 hours. |
 | **Daily &amp; weekly briefs** | Summarizes what moved, what shipped, and what still needs follow-up — with full weekly history. |
 
 ### Not folders. People &amp; living projects.
 
-Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.
+Browse **People, Projects, Tasks, and Knowledge**. Forget a project name? Jump into the **People** constellation and work backward from anyone involved. Open any project card to see owners, blockers, and linked tasks immediately.
 
 <table>
 <tr>
@@ -148,13 +148,13 @@ Browse **People, Projects, Tasks, Knowledge, and Life**. Forget a project name? 
 
 ## To-dos &amp; Background Agents
 
-A personal agent doesn’t stop at a static checklist. Jarvis lines up what matters today in priority order, proposes completion when delivery evidence appears across your sources, and lets you spawn bounded background agents directly inside Home chat whenever a question needs parallel research or deeper verification.
+A personal agent doesn’t stop at a static checklist. MemoraX Work lines up what matters today in priority order, proposes completion when delivery evidence appears across your sources, and lets you spawn bounded background agents directly inside Home chat whenever a question needs parallel research or deeper verification.
 
 [![Dark Mode to-do list prioritized for today](docs/assets/en-tasks.png)](docs/assets/en-tasks.png)
 
 - **AI-prioritized to-dos &amp; scheduled briefings** — sort what can’t slip today, track completion proposals from real evidence, and schedule recurring personal briefings.
-- **Inline background Agents in Home chat** — when a request benefits from parallel lookup, drafting, or verification, Jarvis launches background agents right inside the conversation with live progress cards and cancel controls.
-- **Automatic callback synthesis** — background agents report structured results back to Jarvis Home chat (and full-access voice sessions), so you get one concise, synthesized answer.
+- **Inline background Agents in Home chat** — when a request benefits from parallel lookup, drafting, or verification, MemoraX Work launches background agents right inside the conversation with live progress cards and cancel controls.
+- **Automatic callback synthesis** — background agents report structured results back to MemoraX Work Home chat (and full-access voice sessions), so you get one concise, synthesized answer.
 - **Scoped read-only agent memory** — background agents read only the memory scope approved for that turn; private and frozen cards stay protected on your Mac.
 
 ## Daily &amp; Weekly Review
@@ -177,7 +177,9 @@ End every evening knowing what moved, and every weekend seeing how far you came 
 - **Independent permissions** for Home access levels, local files, and connectors let you turn access on or off at will.
 - **Model and filter access** · Your selected model may receive task context. A paired filter can read pending records from selected sources. Model input hooks cover supported text paths only. Images, direct file access and realtime audio fall outside that scope.
 
-## How to Install Jarvis
+## How to Install MemoraX Work
+
+[Build this version from source](#build-from-source) to get **MemoraX Work.app**. The upstream 1.07 downloads below still use their original filenames and app name.
 
 ### 1. Download and move to Applications
 
@@ -214,7 +216,7 @@ Because Jarvis is not yet Apple-notarized, macOS asks for a one-time confirmatio
 ### 3. Connect Codex CLI and start your first Dream
 
 1. Make sure **Codex CLI** is installed and signed in on your Mac (an active **Codex subscription** is recommended).
-2. Open Jarvis, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or Notion).
+2. Open MemoraX Work, go to **Connectors → Available**, and connect your first everyday source (such as Codex, Feishu, Gmail, or Notion).
 3. Start your first **Dreaming** run. Within minutes, browse the organized cards in **Memory** and refine anything directly in conversation.
 
 ### Try the bundled demo library
@@ -239,7 +241,7 @@ cd ../macOS
 CONFIGURATION=Release ./build.sh
 ```
 
-The built app is written to `macOS/.build/Derived/Build/Products/Release/Jarvis.app`. For local MemoraX sign-in testing, use `./build.sh` as the last command to build `Debug/Jarvis.app`. Once the script has prepared the embedded connector runtime, you can also run Debug directly from Xcode.
+The built app is written to `macOS/.build/Derived/Build/Products/Release/MemoraX Work.app`. For local MemoraX sign-in testing, use `./build.sh` as the last command to build `Debug/MemoraX Work.app`. Once the script has prepared the embedded connector runtime, you can also run Debug directly from Xcode.
 
 <details>
 <summary><strong>Run checks &amp; explore the source</strong></summary>
@@ -279,6 +281,6 @@ Checks use temporary home directories and synthetic inputs. Swift and GUI test e
 
 ## License
 
-Jarvis is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
+MemoraX Work is available under the [MIT License](LICENSE). Bundled third-party software retains its own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 <p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.08">Release notes</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">Report an issue</a>　·　<a href="README.zh-CN.md">简体中文</a></p>

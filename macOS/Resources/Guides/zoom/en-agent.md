@@ -9,19 +9,19 @@
 
 1. In the Zoom desktop app, open recording settings and check the computer recording location. Wait for conversion and check Finder for the meeting chat, captions or recording files.
 
-2. In Jarvis, open Connectors → Zoom. Check the detected `~/Documents/Zoom` folder and file count. If correct, click Connect and sync and confirm.
+2. In MemoraX Work, open Connectors → Zoom. Check the detected `~/Documents/Zoom` folder and file count. If correct, click Connect and sync and confirm.
 
-3. In Jarvis, if files are elsewhere, choose Set up → Recording folder → Change folder. Select the dedicated Zoom folder, click Sync this folder and confirm.
+3. In MemoraX Work, if files are elsewhere, choose Set up → Recording folder → Change folder. Select the dedicated Zoom folder, click Sync this folder and confirm.
 
 4. On the Zoom App Marketplace, prepare the public client ID using the instructions below.
 
-5. In Jarvis, open Connectors → Zoom → Set up → Cloud. Paste the public client ID into Zoom OAuth Client ID and click Authorize in browser.
+5. In MemoraX Work, open Connectors → Zoom → Set up → Cloud. Paste the public client ID into Zoom OAuth Client ID and click Authorize in browser.
 
-6. On the Zoom sign-in page, sign in, review the app and access requested and approve. When the browser returns to the local page, check the sign-in result in Jarvis.
+6. On the Zoom sign-in page, sign in, review the app and access requested and approve. When the browser returns to the local page, check the sign-in result in MemoraX Work.
 
-7. In Jarvis, choose a range of 1 to 30 recent days. Select Include Team Chat if you also want chat history.
+7. In MemoraX Work, choose a range of 1 to 30 recent days. Select Include Team Chat if you also want chat history.
 
-8. In Jarvis, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether Jarvis can retrieve the saved sign-in from Keychain next time.
+8. In MemoraX Work, click Sync, review the scope and click Confirm. When it finishes, click Check background access to see whether MemoraX Work can retrieve the saved sign-in from Keychain next time.
 
 ## CLI notes
 
@@ -41,22 +41,22 @@ Team Chat · `team_chat:read:list_user_sessions`, `team_chat:read:list_user_mess
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom probe --local
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom sync --local
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom login --client-id CLIENT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom probe --days 7
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom sync --days 7
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom probe --local
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom sync --local
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom login --client-id CLIENT_ID
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom probe --days 7
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom sync --days 7
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli zoom status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli zoom status
 ```
 
 Review last_ok, last_error, dates and chat settings separately for zoom-local and zoom. If the schedule is empty, check that the account hosts the meetings.

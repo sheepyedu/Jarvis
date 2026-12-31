@@ -128,7 +128,7 @@ struct FirstUseTourOverlay: View {
         switch step {
         case 0:
             return (
-                "bubble.left.and.text.bubble.right", t("和 Jarvis 聊聊", "Chat with Jarvis"),
+                "bubble.left.and.text.bubble.right", t("和 MemoraX Work 聊聊", "Chat with MemoraX Work"),
                 t(
                     "试着问「今天有哪些事要跟进？」也可以点输入框下方的推荐问题。",
                     "Ask “What needs my attention today?” or tap a suggestion below the message field.")
@@ -161,7 +161,7 @@ struct FirstUseTourOverlay: View {
             )
         case 6:
             return (
-                "square.stack.3d.up", t("管理五类记忆", "Manage memory"),
+                "square.stack.3d.up", t("管理四类记忆", "Manage memory"),
                 t(
                     "输入关键词，或点分类查看卡片。再点一次底部「记忆」可清空搜索并返回总览。",
                     "Browse by category or search. Tap the selected Memory tab again to clear search and return to the overview.")

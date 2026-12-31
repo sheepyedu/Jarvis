@@ -303,7 +303,7 @@ final class AuroraGPU {
 
 import os
 
-/// The MSL and point-space frame above are shared verbatim with Mac Jarvis.
+/// The MSL and point-space frame above are shared verbatim with Mac MemoraX Work.
 struct MobileAuroraView: View {
     var focused = false
     var typing = 0

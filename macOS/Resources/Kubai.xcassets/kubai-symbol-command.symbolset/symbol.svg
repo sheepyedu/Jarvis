@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3300" height="2200" viewBox="0 0 3300 2200">
+<g id="Guides">
+  <line id="Baseline-S" x1="200" y1="696" x2="3100" y2="696" stroke="black"/>
+  <line id="Capline-S" x1="200" y1="625" x2="3100" y2="625" stroke="black"/>
+  <line id="Baseline-M" x1="200" y1="1196" x2="3100" y2="1196" stroke="black"/>
+  <line id="Capline-M" x1="200" y1="1125" x2="3100" y2="1125" stroke="black"/>
+  <line id="Baseline-L" x1="200" y1="1696" x2="3100" y2="1696" stroke="black"/>
+  <line id="Capline-L" x1="200" y1="1625" x2="3100" y2="1625" stroke="black"/>
+  <line id="left-margin-Regular-M" x1="1300" y1="1080" x2="1300" y2="1240" stroke="black"/>
+  <line id="right-margin-Regular-M" x1="1420" y1="1080" x2="1420" y2="1240" stroke="black"/>
+</g>
+<g id="Symbols">
+  <g id="Regular-M" transform="matrix(5 0 0 5 1300 1100.5)">
+    <path d="M14 6Q14 2 18 2Q22 2 22 6Q22 10 18 10H16V14H18Q22 14 22 18Q22 22 18 22Q14 22 14 18V16H10V18Q10 22 6 22Q2 22 2 18Q2 14 6 14H8V10H6Q2 10 2 6Q2 2 6 2Q10 2 10 6V8H14V6ZM14 10H10V14H14ZM8 8V6Q8 4 6 4Q4 4 4 6Q4 8 6 8ZM16 6V8H18Q20 8 20 6Q20 4 18 4Q16 4 16 6ZM8 16H6Q4 16 4 18Q4 20 6 20Q8 20 8 18ZM16 16V18Q16 20 18 20Q20 20 20 18Q20 16 18 16Z"/>
+  </g>
+</g>
+</svg>

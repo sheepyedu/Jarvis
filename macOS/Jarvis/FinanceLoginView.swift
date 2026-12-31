@@ -15,6 +15,7 @@ struct FinanceLoginWindow<Model: FinanceLoginModel, Desk: View>: View {
                     .onAppear { prepareDesktop() }
             } else {
                 FinanceLoginView(session: session)
+                    .progressViewStyle(DeskProgressStyle())
             }
         }
         .background {
@@ -80,7 +81,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             DeskBackground()
             ViewThatFits(in: .vertical) {
                 signInContent(state)
-                ScrollView { signInContent(state).frame(maxWidth: .infinity) }
+                DeskScrollView { signInContent(state).frame(maxWidth: .infinity) }
             }
             .padding(.top, 36).padding(.bottom, 20)
         }
@@ -93,16 +94,16 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable().interpolation(.high).frame(width: 72, height: 72)
                 .accessibilityHidden(true)
-            Text(app.t("欢迎使用 Jarvis", "Welcome to Jarvis"))
-                .font(.system(size: 25, weight: .bold)).padding(.top, 10)
+            Text(app.t("欢迎使用 MemoraX Work", "Welcome to MemoraX Work"))
+                .deskFont(.system(size: 25, weight: .bold)).padding(.top, 10)
                 .accessibilityAddTraits(.isHeader)
             message(state)
-                .font(.system(size: 14)).multilineTextAlignment(.center)
+                .deskFont(.system(size: 14)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             #if DEBUG
             if FinanceConfig.current?.isTrial == true {
                 Text(app.t("联调版退出应用后需重新登录。", "Sign in again after quitting this test build."))
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             #endif
@@ -110,16 +111,16 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             if state.canEnterGuest {
                 if session.signInAvailable {
                     guestButton(state)
-                        .buttonStyle(.link).padding(.top, 14)
+                        .deskButtonCursors(.link).padding(.top, 14)
                 }
                 Text(app.t("游客与登录账号共用本机数据", "Guests and signed-in accounts share data on this Mac."))
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .deskFont(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             } else if state.canCancelLogin {
                 Button(app.t("取消登录", "Cancel sign-in")) {
                     if session.state == state { session.cancel() }
                 }
-                .buttonStyle(.link).keyboardShortcut(.cancelAction)
+                .deskButtonCursors(.link).keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("finance.cancel").padding(.top, 14)
             }
         }
@@ -134,22 +135,21 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
     }
 
     private var languagePicker: some View {
-        Menu {
-            Picker(app.t("界面语言", "Language"), selection: $app.english) {
-                Text("简体中文").tag(false)
-                Text("English").tag(true)
-            }.pickerStyle(.inline)
+        DeskMenu(indicator: true) {
+            DeskMenuChoice("简体中文", selected: !app.english) { app.english = false }
+            DeskMenuChoice("English", selected: app.english) { app.english = true }
         } label: {
-            Label(app.t("简体中文", "English"), systemImage: "globe")
+            Label(app.t("简体中文", "English"), deskIcon: "globe")
         }
-        .menuStyle(.borderlessButton).fixedSize().tint(Color.secondary)
+        .fixedSize().foregroundStyle(.secondary)
+        .accessibilityLabel(app.t("界面语言", "Language")).accessibilityValue(app.t("简体中文", "English"))
         .accessibilityIdentifier("finance.language").padding(.trailing, 18).padding(.top, 8)
     }
 
     @ViewBuilder private func message(_ state: FinanceLoginState) -> some View {
         switch state {
         case .waiting:
-            Text(app.t("授权完成后，Jarvis 会自动回到前台。", "Jarvis will return to the foreground after authorization.")).foregroundStyle(.secondary)
+            Text(app.t("授权完成后，MemoraX Work 会自动回到前台。", "MemoraX Work will return to the foreground after authorization.")).foregroundStyle(.secondary)
         case .failed(.configuration, _):
             Text(FinanceFailure.configuration.message(english: app.english)).foregroundStyle(.secondary)
         case let .failed(reason, _):
@@ -164,10 +164,10 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
         switch state {
         case .failed(.configuration, _):
             guestButton(state)
-                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                .buttonStyle(.deskPrimary).controlSize(.large).keyboardShortcut(.defaultAction)
         case .signedOut, .failed:
             Button { session.performLoginAction(for: state) } label: {
-                Text(actionLabel(state)).font(.system(size: 15, weight: .semibold))
+                Text(actionLabel(state)).deskFont(.system(size: 15, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(LoginActionStyle(accent: app.accent))
@@ -176,7 +176,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
         default:
             HStack(spacing: 9) {
                 ProgressView().controlSize(.small)
-                Text(progressLabel(state)).font(.system(size: 14, weight: .semibold))
+                Text(progressLabel(state)).deskFont(.system(size: 14, weight: .semibold))
             }
             .foregroundStyle(.secondary).frame(maxWidth: 306, minHeight: 44)
             .background(.quaternary, in: .rect(cornerRadius: 12))
@@ -209,5 +209,6 @@ private struct LoginActionStyle: ButtonStyle {
         configuration.label.foregroundStyle(.white)
             .background(accent.opacity(configuration.isPressed ? 0.76 : 1), in: .rect(cornerRadius: 12))
             .contentShape(.rect(cornerRadius: 12))
+            .deskHandCursor()
     }
 }

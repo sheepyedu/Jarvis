@@ -56,11 +56,13 @@ DERIVED_DIR="$TMP/Derived" bash "$ROOT/build.sh" >/dev/null
 DERIVED_DIR="$TMP/Derived" SDK=watchos bash "$ROOT/build.sh" >/dev/null
 
 # Verify Info.plist has concrete expanded iCloud container key (no unexpanded $(VAR))
-PLIST="$TMP/Derived/Build/Products/Debug-watchos/JarvisWatch.app/Info.plist"
+PLIST="$TMP/Derived/Build/Products/Debug-watchos/MemoraX Work.app/Info.plist"
 python3 - "$PLIST" <<'PY'
 import plistlib, sys
 info = plistlib.loads(open(sys.argv[1], "rb").read())
 containers = info.get("NSUbiquitousContainers") or {}
+assert info["CFBundleDisplayName"] == "MemoraX Work"
+assert all(entry["NSUbiquitousContainerName"] == "MemoraX Work" for entry in containers.values())
 assert containers and all("$(" not in k for k in containers), f"Unexpanded iCloud container key: {containers}"
 assert "audio" in (info.get("UIBackgroundModes") or []), "Missing audio background mode"
 assert info.get("WKWatchOnly") is True, "Standalone watch-only app must set WKWatchOnly=true"
@@ -68,4 +70,4 @@ assert "WKRunsIndependentlyOfCompanionApp" not in info, "Must not combine WKWatc
 print("PASS Watch Info.plist verified:", list(containers.keys()))
 PY
 
-echo "ALL JARVIS WATCH CHECKS PASSED"
+echo "ALL MEMORAX WORK WATCH CHECKS PASSED"

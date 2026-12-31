@@ -86,7 +86,7 @@ enum ConnectorSetupDefaults {
 
 struct ConnectorSetup: View {
     @EnvironmentObject var app: JarvisStore
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     let item: ConnectorInfo
     var materialKind: String? = nil
     var cliPurpose: String? = nil
@@ -206,23 +206,23 @@ struct ConnectorSetup: View {
             return t("请核对登录账号和授权范围，确认该账号可以打开要同步的内容。","Check the signed-in account and permissions for the selected content.")
         case "http_429","rate_limited": return t("请求过于频繁，稍后再试。","Too many requests. Try again later.")
         case "browser_bound_permission":
-            return t("已保存配置。请给 Jarvis 开启完全磁盘访问，重新打开 Jarvis 后点「立即同步」。","Profiles saved. Allow Full Disk Access for Jarvis, reopen it, then click Sync now.")
+            return t("已保存配置。请给 MemoraX Work 开启完全磁盘访问，重新打开 MemoraX Work 后点「立即同步」。","Profiles saved. Allow Full Disk Access for MemoraX Work, reopen it, then click Sync now.")
         case "browser_bound_busy":
             return t("已保存配置。浏览器正占用历史记录，稍后点「立即同步」。","Profiles saved. The browser history is busy. Try Sync now again shortly.")
         case "browser_bound_format":
-            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查 Jarvis 更新。","Profiles saved. Check for a Jarvis update to read this history format.")
+            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查 MemoraX Work 更新。","Profiles saved. Check for a MemoraX Work update to read this history format.")
         case "browser_bound_unavailable":
             return t("已保存配置。请在浏览器打开这些个人资料，确认有本地历史记录，再点「立即同步」。","Profiles saved. Open them in your browser, check for local history and click Sync now.")
         case "messages_missing","whatsapp_missing","whatsapp_unavailable","messages_unavailable":
             return id=="whatsapp" ? t("请打开 Mac 版 WhatsApp，完成手机配对，等会话出现在 Mac 后再读取范围。","Open WhatsApp on your Mac, link your phone and wait for conversations before loading choices.")
             : t("请在 Mac 的「信息」里登录，等会话同步到这台 Mac 后再读取范围。","Sign in to Messages and wait for conversations to sync to this Mac, then load choices.")
         case "local_permission","history_permission":
-            return t("请在「完全磁盘访问」里打开 Jarvis，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for Jarvis, reopen the app as prompted, then click Load choices.")
+            return t("请在「完全磁盘访问」里打开 MemoraX Work，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for MemoraX Work, reopen the app as prompted, then click Load choices.")
         case "sync_busy": return t("来源正在写入数据。稍等片刻后再试。","The source is being updated. Try again shortly.")
         case "unsupported_schema","unsupported_store","unknown_store":
-            return t("当前版本无法读取这种本地记录格式。请检查 Jarvis 更新。","This local data format is not supported. Check for a Jarvis update.")
+            return t("当前版本无法读取这种本地记录格式。请检查 MemoraX Work 更新。","This local data format is not supported. Check for a MemoraX Work update.")
         case "calendar_denied","calendar_write_only":
-            return t("请在「系统设置 → 隐私与安全性 → 日历」给 Jarvis 完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for Jarvis and load choices again.")
+            return t("请在「系统设置 → 隐私与安全性 → 日历」给 MemoraX Work 完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for MemoraX Work and load choices again.")
         case "calendar_not_determined":
             return t("回到日历卡片申请权限，在 Mac 提示里选「允许完全访问」。","Request access on the Calendar card and allow full access in the Mac prompt.")
         case "calendar_restricted":
@@ -230,7 +230,7 @@ struct ConnectorSetup: View {
         case "calendar_unavailable":
             return t("请先在 Mac 的「日历」中检查日程是否已同步，再重新读取。","Check that events are visible in Calendar on this Mac, then reload.")
         case "PermissionError", "OperationalError", "history_unavailable":
-            return t("检查来源是否有数据，以及 Jarvis 的磁盘或日历权限。", "Check local data, disk or calendar access.")
+            return t("检查来源是否有数据，以及 MemoraX Work 的磁盘或日历权限。", "Check local data, disk or calendar access.")
         default: return t("未完成。请按指南核对来源、网络和权限。", "Check source, network and permissions.")
         }
     }
@@ -365,7 +365,7 @@ struct ConnectorSetup: View {
                     let extra = materialKind == "meeting"
                         ? "vc:meeting.search:read vc:meeting.meetingevent:read vc:note:read vc:record:readonly minutes:minutes.artifacts:read"
                         : "search:docs:read wiki:node:retrieve"
-                    Text(verbatim: shared + extra).textSelection(.enabled).font(.caption.monospaced())
+                    Text(verbatim: shared + extra).deskSelectableText().font(.caption.monospaced())
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Picker("", selection: $mode) {
@@ -385,25 +385,25 @@ struct ConnectorSetup: View {
                 TextField("App ID · cli_…", text: $account)
                 SecureField("App Secret", text: $secret)
                 HStack(spacing: 8) {
-                    Text(t("回调地址：", "Redirect URL:")).font(.caption).foregroundStyle(.secondary)
+                    Text(t("回调地址：", "Redirect URL:")).deskFont(.caption).foregroundStyle(.secondary)
                     Text(verbatim: "http://127.0.0.1:56330/feishu/callback")
-                        .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        .font(.system(size: 11, design: .monospaced)).deskSelectableText()
                     Button(t("复制", "Copy")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString("http://127.0.0.1:56330/feishu/callback", forType: .string)
-                    }.buttonStyle(.link).font(.caption)
+                    }.deskButtonCursors(.link).deskFont(.caption)
                 }
                 if materialsAuthorized != nil {
                     Text(t("在飞书应用的安全设置中添加上方重定向地址。已有浏览器授权时可留空两项，直接补充授权。",
                            "Add the redirect URL in Security Settings. Leave both fields blank to extend an existing browser grant."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .deskFont(.caption).foregroundStyle(.secondary)
                 } else {
                     Text(t("在飞书应用的「安全设置 → 重定向 URL」添加上方地址，并开通 6 项只读权限及 offline_access。授权后自动续期，开箱即用。", "Add the redirect URL above under Security Settings in your Feishu app and enable the 6 read scopes plus offline_access. Renews automatically once authorized."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .deskFont(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
                     Button(t("在浏览器授权飞书", "Authorize in browser")) { perform("feishu_oauth") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.deskPrimary)
                         .disabled((account.isEmpty || secret.isEmpty) &&
                                   !(materialsAuthorized != nil && usesToken && account.isEmpty && secret.isEmpty))
                     Link(t("打开飞书开放平台", "Open Feishu Console"), destination: URL(string: "https://open.feishu.cn/app")!)
@@ -449,7 +449,7 @@ struct ConnectorSetup: View {
                 if let slot = ConnectorAccount(item.id) {
                     Text(t("请使用已单独登录的 CLI 配置。也可以切换到上方的授权方式。", "Use a separately signed-in CLI profile, or choose another sign-in method above."))
                     Text(verbatim: "GH_CONFIG_DIR=\"$HOME/Library/Application Support/Jarvis/\(slot.relative)/github/gh\"")
-                        .font(.caption.monospaced()).textSelection(.enabled)
+                        .font(.caption.monospaced()).deskSelectableText()
                 } else {
                     Text(t("使用本机已登录的 gh。切换前确认当前账号。", "Confirm the signed-in gh account before switching."))
                 }
@@ -469,10 +469,10 @@ struct ConnectorSetup: View {
                 TextField(t("Gmail 邮箱地址", "Gmail address"), text: $account)
                 SecureField(t("16 位 Google 应用专用密码", "16-character Google app password"), text: $secret)
                 Text(t("个人 Gmail 默认已开启 IMAP，开启两步验证后生成 16 位应用专用密码即可连接；如账号未提供该选项，请切换至「Google OAuth 配置」。", "Personal Gmail has IMAP enabled by default. Turn on 2-Step Verification and create a 16-character app password, or switch to Google OAuth JSON if unavailable."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button(t("验证并保存", "Verify & save")) { perform("gmail_app") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.deskPrimary)
                         .disabled(account.isEmpty || secret.isEmpty)
                     Link(t("生成 Google 应用专用密码", "Create Google app password"), destination: URL(string: "https://myaccount.google.com/apppasswords")!)
                 }
@@ -481,7 +481,7 @@ struct ConnectorSetup: View {
                     t(
                         "导入 Google 桌面应用 OAuth 配置。如为测试应用，请确认当前邮箱在测试用户中。仅在 Google 网页完成登录，允许只读邮件。",
                         "Choose a Google desktop OAuth configuration. For a test app, make sure your email is an approved test user. Sign in on Google and allow read-only mail."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .deskFont(.caption).foregroundStyle(.secondary)
                 fileField("google")
                 Link(t("打开 Google 客户端管理", "Open Google clients"), destination: URL(string:"https://console.cloud.google.com/auth/clients")!)
                 Button(t("使用 Google 登录", "Sign in with Google")) { perform("google") }.disabled(path.isEmpty)
@@ -508,8 +508,8 @@ struct ConnectorSetup: View {
                             Button(t("恢复默认","Use default")) {path=RecordingFolder.standard(id)?.path ?? ""}
                         }
                         Spacer()
-                        Button(t("同步此目录", "Sync this folder")) {path=location.url.path;ask("folder")}.buttonStyle(.borderedProminent)
-                    }
+                        Button(t("同步此目录", "Sync this folder")) {path=location.url.path;ask("folder")}.buttonStyle(.deskPrimary)
+                    }.deskActionGroup()
                 } else {Button(t("修改目录","Change folder")){pick("folder")}}
             }
         }
@@ -517,14 +517,14 @@ struct ConnectorSetup: View {
             Button(t("重新配置邮箱", "Configure mailbox")) { imap = true }
         }
         if cloud && !(id == "zoom" && mode == 1) {
-            Text(t("连接后先同步，再检查钥匙串能否静默读取。检查通过后仍需核对下次自动同步时间。","After connecting, sync first and check silent Keychain access. Verify the next automatic sync separately.")).font(.callout).foregroundStyle(.secondary)
+            Text(t("连接后先同步，再检查钥匙串能否静默读取。检查通过后仍需核对下次自动同步时间。","After connecting, sync first and check silent Keychain access. Verify the next automatic sync separately.")).deskFont(.callout).foregroundStyle(.secondary)
             Divider()
             HStack {
-                Button(t("同步", "Sync")) { ask("sync") }.buttonStyle(.borderedProminent)
+                Button(t("同步", "Sync")) { ask("sync") }.buttonStyle(.deskPrimary)
                     .disabled(editingHub.busyID != nil || (!item.connected && !connectedThisVisit && item.lastSync == nil))
                 Button(t("检查后台授权", "Check background access")) { perform("check") }
                     .disabled(!item.connected && !connectedThisVisit && item.lastSync == nil)
-            }
+            }.deskActionGroup()
         }
         if materialsAuthorized == nil && (social || cloud) && (item.connected || connectedThisVisit) && !(id == "feishu" ? mode == 2 : social && mode == 1) {
             Button(t("移除本机凭据", "Remove saved credential"), role: .destructive) { ask("disconnect") }.buttonStyle(
@@ -543,29 +543,30 @@ struct ConnectorSetup: View {
         if id == "jarvis" {
             Text(
                 t(
-                    "勾选退出 Jarvis 后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
-                    "Select sources to refresh after quitting Jarvis. Per-source switches and modes take precedence. Default 20 minutes."
+                    "勾选退出 MemoraX Work 后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
+                    "Select sources to refresh after quitting MemoraX Work. Per-source switches and modes take precedence. Default 20 minutes."
                 ))
         }
         if id == "x" {
             TextField(t("X 用户名", "X handle"), text: $account)
             fileField("zip")
             Text(t("直接选择 X 官方导出的 ZIP 数据包即可导入。", "Select your official X data archive ZIP to import directly."))
-                .font(.caption).foregroundStyle(.secondary)
+                .deskFont(.caption).foregroundStyle(.secondary)
             Link(t("前往 X 申请官方数据存档", "Request official X data archive"), destination: URL(string: "https://x.com/settings/download_your_data")!)
         }
         if let result {
-            if social, let who=result.account { Label(who,systemImage:"person.crop.circle").font(.headline) }
+            if social, let who=result.account { Label(who,deskIcon:"person.crop.circle").deskFont(.headline) }
             if result.dynamic == true {
                 Text(t("原范围包含未来新增项。保存后会改成下方固定清单。", "Saving replaces the dynamic selection with a fixed list."))
                     .foregroundStyle(.orange)
             }
             HStack {
                 TextField(t("搜索名称或标识", "Search name or ID"), text: $query)
+                    .deskSearchRegion()
                 Text(t("已选 \(selected.count)", "\(selected.count) selected")).monospacedDigit()
                 Button(t("全选结果", "Select results")) { selected.formUnion(visible.map(\.id)) }
                 Button(t("清空", "Clear")) { selected.removeAll() }
-            }
+            }.deskActionGroup()
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(visible) { r in
                     Toggle(
@@ -576,7 +577,7 @@ struct ConnectorSetup: View {
                         HStack {
                             Text(verbatim: label(r)).lineLimit(1).truncationMode(.middle)
                             Spacer()
-                            Text(verbatim: r.detail).foregroundStyle(.secondary).font(.caption)
+                            Text(verbatim: r.detail).foregroundStyle(.secondary).deskFont(.caption)
                         }.contentShape(Rectangle())
                     }.toggleStyle(.checkbox).help(r.id).padding(.vertical, 7)
                     Divider()
@@ -589,7 +590,7 @@ struct ConnectorSetup: View {
             HStack(spacing: 12) {
                 ConnectorLogo(id: id, size: 40)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(id == "jarvis" ? t("后台同步", "Background sync") : item.title(app.english)).font(.title2.bold())
+                    Text(id == "jarvis" ? t("后台同步", "Background sync") : item.title(app.english)).deskFont(.title2.bold())
                     Text(t("设置仅保存在这台 Mac", "Settings stay on this Mac")).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -598,8 +599,7 @@ struct ConnectorSetup: View {
                         .disabled(busy)
                 }
             }
-            Divider()
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     authFields
                     if choices && (!feishuCLI || result != nil) {
@@ -614,7 +614,7 @@ struct ConnectorSetup: View {
                         selection
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
-            }.disabled(busy)
+            }.deskSheetScroll().disabled(busy)
             if busy {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -625,17 +625,16 @@ struct ConnectorSetup: View {
             }
             if let other = editingHub.busyID, other != item.id {
                 Text(t("另一项同步正在进行。你可以先核对设置，等同步结束后再保存。", "Another sync is running. Review settings now and save when it finishes."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
             if !feedback.isEmpty {
-                Label(feedback, systemImage: failed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(
+                Label(feedback, deskIcon: failed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(
                     failed ? Color.orange : Color.green
-                ).textSelection(.enabled)
+                ).deskSelectableText()
                 if failed, let permissionURL {
                     Link(id=="calendar" ? t("打开日历权限", "Open Calendar access") : t("打开完全磁盘访问", "Open Full Disk Access"), destination:permissionURL)
                 }
             }
-            Divider()
             HStack {
                 Button(materialsAuthorized != nil ? t("取消", "Cancel") : feishuCLI ? t("关闭", "Close") : t("完成", "Done")) {
                     dismiss()
@@ -647,13 +646,13 @@ struct ConnectorSetup: View {
                             ? t("保存计划", "Save schedule")
                             : id == "x" ? t("导入并同步", "Import & sync") : t("保存并同步", "Save & sync")
                     ) { ask("apply") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.deskPrimary)
                     .disabled(
                         editingHub.busyID != nil || result == nil || (selected.isEmpty && id != "jarvis")
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
-            }.disabled(busy)
-        }.padding(24).sheetBounds(width: 580, height: 500).sheetTint(.teal).controlSize(.regular).textFieldStyle(.roundedBorder)
+            }.disabled(busy).deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 580, height: 500).controlSize(.regular).textFieldStyle(.desk)
             .interactiveDismissDisabled(busy)
             .onChange(of: mode) { _, _ in
                 if id == "feishu" { result = nil; selected = []; feedback = "" }
@@ -683,17 +682,17 @@ struct ConnectorSetup: View {
                 days = item.zoomDays ?? 7
                 chat = item.zoomChat
             }
-            .alert(
+            .deskAlert(
                 t("确认更改", "Confirm changes"),
                 isPresented: Binding(get: { !pending.isEmpty }, set: { if !$0 { pending = "" } })
             ) {
                 let op = pending
-                Button(t("取消", "Cancel"), role: .cancel) {}
-                Button(t("确认", "Confirm")) { perform(op) }
+                DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+                DeskAlertButton(t("确认", "Confirm")) { perform(op) }
             } message: {
                 Text(warning)
             }
-            .sheet(isPresented: $imap) {
+            .deskSheet(isPresented: $imap) {
                 ConnectorIMAP { action in
                     ConnectorHub.shared.perform(action, id: id, project: app.projectRoot, english: app.english)
                     dismiss()

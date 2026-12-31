@@ -109,13 +109,12 @@ import UserNotifications
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView:DreamDesk().environmentObject(app).environmentObject(memories))
         window.orderBack(nil)
-        defer { window.orderOut(nil) }
-        for _ in 0..<40 where window.attachedSheet == nil || app.dreamMessageID != nil {
+        defer { window.close() }
+        for _ in 0..<40 where window.presentedDeskPanel == nil || app.dreamMessageID != nil {
             try await Task.sleep(for:.milliseconds(100))
         }
-        guard app.dreamMessageID == nil, let sheet = window.attachedSheet,
+        guard app.dreamMessageID == nil, window.presentedDeskPanel != nil,
               try DreamHistory.read(app.home).attention?.first?.read != nil else { throw Failure.sheet }
         print("PASS cold notification identifier -> original Dreaming detail sheet -> acknowledged digest")
-        window.endSheet(sheet)
     }
 }

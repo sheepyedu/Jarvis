@@ -126,13 +126,8 @@ enum ToolPresentation {
         }
         return rows.isEmpty ? nil : String(rows.joined(separator:"\n").prefix(6144))
     }
-}
 
-struct ToolActivityDetail:View {
-    let text:String
-    let en:Bool
-    @State private var open=false
-    private var readable: String {
+    static func readable(_ text: String, en: Bool) -> String {
         let rows = text.components(separatedBy:"\n")
         guard let first = rows.first, let name = HomeTool(rawValue:first) else { return text }
         let labels = ["directory":"搜索目录","query":"关键词","source":"来源","category":"类别","items":"本页命中",
@@ -155,9 +150,15 @@ struct ToolActivityDetail:View {
         }
         return lines.joined(separator:"\n")
     }
+}
+
+struct ToolActivityDetail:View {
+    let text:String
+    let en:Bool
+    @State private var open=false
     private var bodyText: AttributedString {
         var value=AttributedString()
-        let lines=readable.components(separatedBy:"\n")
+        let lines=ToolPresentation.readable(text, en: en).components(separatedBy:"\n")
         let patch = lines.contains{$0.hasPrefix("@@ ")} ||
             (lines.contains{$0.hasPrefix("+")} && lines.contains{$0.hasPrefix("-")})
         for (index,line) in lines.enumerated() {
@@ -173,23 +174,20 @@ struct ToolActivityDetail:View {
     }
     var body:some View {
         DisclosureGroup(isExpanded:$open) {
-            if open {
-                HStack {
-                    Spacer()
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text,forType:.string)
-                    } label:{Label(en ? "Copy details":"复制详情",systemImage:"doc.on.doc")}
-                        .buttonStyle(.borderless).font(.caption)
-                }
-                Text(bodyText).font(.system(.caption,design:.monospaced))
+            HStack {
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text,forType:.string)
+                } label:{Label(en ? "Copy details":"复制详情",deskIcon:"doc.on.doc")}
+                    .buttonStyle(.borderless).deskFont(.caption)
+            }
+            Text(bodyText).font(.system(.caption,design:.monospaced))
                 .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
                 .padding(9).background(.quaternary.opacity(0.55),in:.rect(cornerRadius:8))
-            }
         } label: {
             Text(verbatim:open ? (en ? "Execution details":"执行详情") : String(text.prefix(140)).components(separatedBy:"\n").first ?? "")
                 .font(.system(.caption,design:.monospaced)).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(.secondary)
-        }.padding(.leading,21)
+        }.disclosureGroupStyle(DeskDisclosureStyle()).padding(.leading,21)
     }
 }

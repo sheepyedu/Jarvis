@@ -63,7 +63,7 @@ enum FirstDreamChecks {
         let contract=DreamCompletion.Contract(key:"test",attempt:1,kind:.organize,stage:.initial,indexed:true,total:112310,sources:18)
         var staging=try FirstDreamStaging(folder:folder,contract:contract)
         let edits:[Object]=(0..<119).map { i in
-            let cat=MemoryCategory.allCases[i%5].rawValue
+            let cat=MemoryCategory.allCases[i % MemoryCategory.allCases.count].rawValue
             let args:Object=["category":cat,"title":"Entry \(i)","body":"Grounded fact \(i)"]
             return ["tool":"memory_create","arguments":args,"evidence":["e\(i+1)"]]
         }
@@ -80,7 +80,7 @@ enum FirstDreamChecks {
         var copy=resumed
         let final=try copy.accept(["summary":"ready","edits":[]],allowed:refs,final:true)
         precondition((final["edits"] as? [Object])?.count==119)
-        print("PASS: no count quotas, 119 grounded proposals across five categories retained after one invalid field and restart")
+        print("PASS: no count quotas, 119 grounded proposals across all categories retained after one invalid field and restart")
     }
 
     @MainActor static func batches(_ root:URL)throws {
@@ -98,7 +98,7 @@ enum FirstDreamChecks {
         var authorized=true
         let writer=FirstBatchWriter(app:app,library:library,run:"fixture",timeline:timeline,history:DreamHistory(),allowed:{authorized})
         let facts:[Object]=(1...120).map{i in
-            ["category":MemoryCategory.allCases[i%5].rawValue,"title":"Record \(i)","body":"Fact \(i)","evidence":["e\(i)"]]
+            ["category":MemoryCategory.allCases[i % MemoryCategory.allCases.count].rawValue,"title":"Record \(i)","body":"Fact \(i)","evidence":["e\(i)"]]
         }
         let read=Set(events.map(\.ref))
         var unknown = facts[0]
@@ -118,7 +118,7 @@ enum FirstDreamChecks {
         let history=try DreamHistory.read(home)
         precondition(history.firstBatches?.count==6 && history.cursor==nil && history.seen.isEmpty)
         let replay=FirstBatchWriter(app:app,library:library,run:"fixture",timeline:timeline,history:history,allowed:{authorized})
-        precondition(replay.unchanged.count==120 && Set(library.allRecords.map(\.category)).count==5)
+        precondition(replay.unchanged.count==120 && Set(library.allRecords.map(\.category)) == Set(MemoryCategory.allCases))
         var row=library.allRecords.first{$0.category == .people}!
         let ix=Int(row.title.split(separator:" ").last!)!-1
         row.body="My correction"

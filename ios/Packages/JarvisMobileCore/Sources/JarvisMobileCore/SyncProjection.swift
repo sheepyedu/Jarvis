@@ -144,6 +144,12 @@ extension SyncSnapshot {
             if let isPrivate = patch["is_private"]?.bool { value.isPrivate = isPrivate }
             if let fields = patch["fields"] { value.fields = try fields.decode([String: String].self) }
             if let state = patch["state"]?.int { value.state = state }
+            // Old queued intents must retain the exact payload of their original op_id.
+            if patch["category"] == "life" { value.migrateLegacyLife() }
+            if value.category == .tasks, let domain = patch["task_domain"]?.string {
+                if value.memoryDomain == nil { value.memoryDomain = patch["memory_domain"]?.string }
+                value.migrateTaskScope(domain)
+            }
             if let pinned = patch["pinned"]?.bool { value.pinned = pinned }
             value.updated = at
             if let rev {

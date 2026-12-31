@@ -38,8 +38,8 @@ struct LocalConnector: Codable, Identifiable, Sendable {
                     : "请选择本版配套的原始连接器 ZIP 文件。不支持源码包、重新打包的文件和数据导出文件。"
             case .invalid:
                 return en
-                    ? "Use a Markdown guide or a Jarvis v1 JSON file. See the template for the required fields."
-                    : "请选择 Markdown 指南或符合模板的 Jarvis v1 JSON 文件。"
+                    ? "Use a Markdown guide or a MemoraX Work v1 JSON file. See the template for the required fields."
+                    : "请选择 Markdown 指南或符合模板的 MemoraX Work v1 JSON 文件。"
             case .size:
                 return en
                     ? "Keep guides under 128 KB and snapshots under 2 MB (up to 500 entries)."

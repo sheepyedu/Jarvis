@@ -44,7 +44,7 @@ public enum MobileAppearance: String, CaseIterable, Codable, Sendable {
 }
 
 public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, Sendable {
-    case people, projects, tasks, knowledge, life
+    case people, projects, tasks, knowledge
     public var id: String { rawValue }
     public func name(_ english: Bool) -> String {
         switch self {
@@ -52,7 +52,6 @@ public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, S
         case .projects: return english ? "Projects" : "项目"
         case .tasks: return english ? "Tasks" : "任务"
         case .knowledge: return english ? "Knowledge" : "知识"
-        case .life: return english ? "Life" : "生活"
         }
     }
     public var icon: String {
@@ -61,7 +60,6 @@ public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, S
         case .projects: return "folder.fill"
         case .tasks: return "checkmark.circle.fill"
         case .knowledge: return "book.closed.fill"
-        case .life: return "leaf.fill"
         }
     }
     #if canImport(SwiftUI)
@@ -71,7 +69,6 @@ public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, S
             case .projects: return Color(red: 0.34, green: 0.58, blue: 0.71)
             case .tasks: return .orange
             case .knowledge: return .purple
-            case .life: return .teal
             }
         }
 
@@ -100,11 +97,6 @@ public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, S
                 ("适用范围", "Scope"), ("证据与反例", "Evidence & counterexamples"), ("备选方案", "Alternatives"),
                 ("取舍原因", "Rationale"), ("失效条件", "Invalidation"),
             ]
-        case .life:
-            return [
-                ("活动与场景", "Activity & setting"), ("频率", "Frequency"), ("时间与地点", "Time & place"),
-                ("习惯与变化", "Habits & changes"),
-            ]
         }
     }
 
@@ -128,10 +120,6 @@ public enum MobileMemoryCategory: String, Codable, CaseIterable, Identifiable, S
             return [
                 ("笔记", "Note"), ("事实", "Fact"), ("经验", "Experience"), ("偏好", "Preference"), ("观点", "Opinion"),
                 ("决策", "Decision"), ("推断", "Inference"),
-            ]
-        case .life:
-            return [
-                ("个人记录", "Personal note"), ("计划", "Plan"), ("自述", "Reported"), ("观测", "Observed"), ("趋势", "Trend"),
             ]
         }
     }

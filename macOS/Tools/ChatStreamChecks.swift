@@ -76,7 +76,96 @@ import SwiftUI
         w.effectiveAppearance.performAsCurrentDrawingAppearance { v.cacheDisplay(in: box, to: rep) }
         try rep.representation(using: .png, properties: [:])!.write(to: url)
     }
+
+    static func readers(_ view: NSView) -> [NSTextView] {
+        if let text = view as? NSTextView, !text.isEditable, text.isSelectable { return [text] }
+        return view.subviews.flatMap { readers($0) }
+    }
+
+    // A correct scroll offset and viewport rectangle can still leave all
+    // characters above the last code block unpainted until the first scroll.
+    static func checkInitialReply(in window: NSWindow) async throws {
+        let line = "这是一条用于测量对话区域排版和页面滚动开销的示例回复。**这段话有粗体**，some text in English 和中文混排。"
+        let group = "### 示例标题\n\n" + String(repeating: line, count: 3) + "\n\n- 简单列表一\n- 简单列表二\n\n"
+        let code = "~~~text\n" + String(repeating: "│    目录 子目录\n", count: 8) + "~~~\n\n"
+        let source = String(repeating: group, count: 6) + code + line + "\n\n" + line + "\n\n结束。"
+        let host = NSHostingView(rootView: ScrollViewReader { proxy in
+            DeskScrollView {
+                VStack(spacing: 22) {
+                    RichReply(blocks: WorkMarkdown(source).blocks, english: false, points: 14)
+                    Color.clear.frame(height: 58).id("end")
+                }.padding(14).frame(width: 760).environment(\.chatFontSize, 14)
+            }
+            .modifier(WorkScrollFollow(proxy: proxy, target: "end", revision: 1, en: false))
+        })
+        host.sizingOptions = []
+        window.setContentSize(NSSize(width: 760, height: 570))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        try await wait(180)
+        host.layoutSubtreeIfNeeded()
+        guard let text = readers(host).first(where: { $0.string.contains("示例标题") }), let manager = text.textLayoutManager,
+              let range = manager.textViewportLayoutController.viewportRange,
+              let first = manager.textLayoutFragment(for: range.location) else {
+            throw Check.failed("missing initial text viewport")
+        }
+        let visible = text.bounds.intersection(text.visibleRect)
+        try check(visible.minY > 0 && first.layoutFragmentFrame.minY <= visible.minY + 24,
+                  "initial viewport includes the prose above the code block without scrolling")
+    }
+
+    static func checkReply(in window: NSWindow) throws {
+        guard let view = window.contentView else { throw Check.failed("missing reply") }
+        let texts = readers(view)
+        let bodies = texts.filter { $0.identifier?.rawValue != "chat.attachment" && !($0 is ReplyTableTextView) }
+        guard bodies.count == 1, let text = bodies.first, let manager = text.textLayoutManager else {
+            throw Check.failed("expected one TextKit 2 reader for the mixed reply")
+        }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let tables = texts.compactMap { $0 as? ReplyTableTextView }
+        guard tables.count == 1, let table = tables.first else {
+            throw Check.failed("expected one selectable surface for all rows")
+        }
+        let rows = (table.string as NSString).range(of: "标题\n4\n表格\n2")
+        try check(rows.location != NSNotFound, "both data rows are in the same text storage")
+        table.setSelectedRange(rows)
+        try check(table.writeSelection(to: board, types: table.writablePasteboardTypes)
+                  && board.string(forType: .string) == "标题\t4\n表格\t2", "selected cells copy as tab-separated rows")
+        board.clearContents()
+        text.selectAll(nil)
+        try check(text.writeSelection(to: board, types: text.writablePasteboardTypes)
+                  && text.textLayoutManager === manager, "native selection keeps the TextKit 2 stack")
+        let copy = board.string(forType: .string) ?? ""
+        try check(copy.hasPrefix("验收结果") && copy.contains("首页")
+                  && copy.contains("标题\t4\n表格\t2") && copy.contains("print('边生成边显示')")
+                  && copy.hasSuffix("补充说明，正在核对 清单。") && !copy.contains("\u{FFFC}"),
+                  "selection includes list, table, code and trailing prose")
+    }
+
+    static func transcriptLineHeights() throws {
+        let fits = DeskFontFamily.allCases.allSatisfy { chinese in
+            DeskFontFamily.allCases.allSatisfy { english in
+                let faces = DeskTypeface(chinese: chinese, english: english)
+                return ChatTypography.sizes.allSatisfy { size in
+                    let points = CGFloat(size)
+                    let options = TextOptions(points: points, typeface: faces, font: .system(size: points),
+                                              limit: 5, alignment: .leading, supportsFiles: false)
+                    let style = options.paragraph(points)
+                    let standard = (points * 1.3 * 2).rounded() / 2
+                    let required = faces == DeskTypeface() ? standard :
+                        max(standard, faces.minimumLineHeight(for: .systemFont(ofSize: points)))
+                    return style.minimumLineHeight == required && style.maximumLineHeight >= required &&
+                        style.lineSpacing >= 0 && required + style.lineSpacing == points * ChatTypography.leading
+                }
+            }
+        }
+        try check(fits, "native chat fits both typefaces without exceeding the five-line fold budget")
+    }
+
     static func run() async throws {
+        try transcriptLineHeights()
+        try await ReaderChecks.run()
         try agyLaunchChecks()
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).resolvingSymlinksInPath()
@@ -172,12 +261,19 @@ import SwiftUI
             defer: false)
         richWindow.isReleasedWhenClosed = false
         richWindow.contentView = NSHostingView(
-            rootView: StreamText(text: input).padding(24).frame(
+            rootView: StreamText(text: input).modifier(ChatTypography()).padding(24).frame(
                 maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
             ).background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, .dark))
         richWindow.setContentSize(.init(width: 664, height: 508))
         try await wait(320)
         try capture(richWindow, out.appendingPathComponent("rich-live.png"))
+        try checkReply(in: richWindow)
+        richWindow.contentView = NSHostingView(
+            rootView: WorkReply(source: input, english: false).modifier(ChatTypography()).padding(24))
+        try await wait(180)
+        richWindow.contentView?.layoutSubtreeIfNeeded()
+        try checkReply(in: richWindow)
+        try await checkInitialReply(in: richWindow)
         richWindow.close()
 
         let stream = ChatStream()

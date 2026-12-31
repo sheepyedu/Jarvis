@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WebKit
 
 // These transparent markers exist only in the window test build. They follow
 // SwiftUI layout, so a click exercises the button even if its position changes.
@@ -51,7 +52,46 @@ extension View {
         app.desk.chats = [chat, ChatLog(entries: [legacy])]
     }
 
-    static func checkAttachmentButtons(in window: NSWindow, app: JarvisStore) async throws {
+    /// Locate the real rendered attachment. Use a native mouse event so the
+    /// reader's trusted-click and current-session checks remain in force.
+    static func attachmentHit(_ entry: Entry, part: String, in window: NSWindow) async throws -> (WKWebView, CGPoint) {
+        func reader(_ view: NSView?) -> WKWebView? {
+            if let web = view as? ReaderSurface.View { return web }
+            for child in view?.subviews ?? [] {
+                if let web = reader(child) { return web }
+            }
+            return nil
+        }
+        let bounds = """
+        const row = Array.from(document.querySelectorAll('article.user')).find(el => el.dataset.id === message);
+        const button = row?.querySelector('button[data-action=attachment][data-value="0"]');
+        const item = button?.querySelector(part === 'clip' ? 'svg' : 'span');
+        if (!item) return [];
+        item.scrollIntoView({block:'nearest',inline:'nearest'});
+        const rect = item.getBoundingClientRect();
+        const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+        return rect.width && document.elementFromPoint(x,y)?.closest('button') === button ? [x,y] : [];
+        """
+        for _ in 0..<150 {
+            if let web = reader(window.contentView), web.alphaValue > 0 {
+                let point: [NSNumber] = await withCheckedContinuation { continuation in
+                    web.callAsyncJavaScript(bounds, arguments: ["message": entry.id.uuidString, "part": part],
+                                            in: nil, in: .defaultClient) { result in
+                        continuation.resume(returning: (try? result.get() as? [NSNumber]) ?? [])
+                    }
+                }
+                if point.count == 2 {
+                    let y = CGFloat(truncating: point[1])
+                    let location = web.convert(CGPoint(x: CGFloat(truncating: point[0]), y: web.isFlipped ? y : web.bounds.height - y), to: nil)
+                    if window.contentView?.hitTest(location) === web { return (web, location) }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        throw Failure.failed("missing reader attachment " + part)
+    }
+
+    static func checkAttachmentButtons(in window: NSWindow, app: JarvisStore, memory: MemoryStore) async throws {
         guard app.desk.chats.count == 2 else { throw Failure.failed("missing saved chats") }
         let chat = app.desk.chats[0], other = app.desk.chats[1]
         let questions = chat.entries.filter(\.user)
@@ -65,46 +105,64 @@ extension View {
               TranscriptFile(path: attachments[0].0, location: "", attachment: bookmark)
                 .resolve(in: files[1].deletingLastPathComponent()) == nil
         else { throw Failure.failed("a single attachment granted directory access") }
-        func expectError(_ id: String) async throws {
-            app.notify = nil
-            try await click(id, in: window)
-            try await wait("missing attachment error " + id) { app.notify?.isEmpty == false }
-            guard window.attachedSheet == nil else { throw Failure.failed("opened unrelated file") }
+        func readerClick(_ entry: Entry, _ part: String) async throws {
+            let (web, point) = try await attachmentHit(entry, part: part, in: window)
+            try press(point, in: window, reader: web)
+        }
+        func expectError(_ entry: Entry, _ part: String) async throws {
+            let previous = app.notify?.id
+            try await readerClick(entry, part)
+            try await wait("missing attachment error " + part) {
+                app.notify?.id != previous && app.notify?.title.isEmpty == false
+            }
+            guard window.presentedDeskPanel == nil else { throw Failure.failed("opened unrelated file") }
         }
         app.openChat(chat.id)
-        let first = "name-\(questions[0].id)-0"
-        try await wait("original chat") { target(first, window.contentView) != nil }
+        _ = try await attachmentHit(questions[0], part: "name", in: window)
         app.openChat(other.id)
-        try await expectError("name-\(legacy.id)-0")
+        try await expectError(legacy, "name")
         app.mode = .tasks
         try await wait("switch page") { target("completed", window.contentView) != nil }
         app.openChat(chat.id)
-        for (question, sample) in zip(questions, attachments) {
-            for part in ["name", "clip"] {
-                try await click("\(part)-\(question.id)-0", in: window)
-                try await wait("wrong CSV for \(part) \(sample.0)") {
-                    target("preview-content-" + sample.1, window.attachedSheet?.contentView) != nil
+        func checkPreviews(in window: NSWindow, native: Bool) async throws {
+            for (question, sample) in zip(questions, attachments) {
+                for part in ["name", "clip"] {
+                    if native { try await click("\(part)-\(question.id)-0", in: window) }
+                    else { try await readerClick(question, part) }
+                    try await wait("wrong CSV for \(part) \(sample.0)") {
+                        target("preview-content-" + sample.1, window.presentedDeskPanel?.contentView) != nil
+                    }
+                    guard let panel = window.presentedDeskPanel else { throw Failure.failed("missing preview panel") }
+                    try await click("panel-close", in: panel)
+                    try await wait("preview dismissal") { window.presentedDeskPanel == nil }
                 }
-                guard let sheet = window.attachedSheet else { throw Failure.failed("missing preview sheet") }
-                try await click("preview-close", in: sheet)
-                try await wait("preview dismissal") { window.attachedSheet == nil }
             }
         }
+        try await checkPreviews(in: window, native: false)
+        let fallback = NSWindow(contentRect: window.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        fallback.alphaValue = 0
+        fallback.ignoresMouseEvents = true
+        fallback.contentView = NSHostingView(rootView: VStack {
+            ForEach(questions) { entry in ChatEntryView(item: entry) }
+        }.environmentObject(app).environmentObject(memory))
+        fallback.orderFrontRegardless()
+        defer { fallback.orderOut(nil) }
+        try await checkPreviews(in: fallback, native: true)
         let original = files[0]
         try FileManager.default.removeItem(at: original)
-        try await expectError(first)
+        try await expectError(questions[0], "name")
         try Data("同名替代文件".utf8).write(to: original)
-        try await expectError("clip-\(questions[0].id)-0")
+        try await expectError(questions[0], "clip")
         // Keep the same file identity but make its contents undecodable by the text preview.
         let handle = try FileHandle(forWritingTo: files[1])
         try handle.write(contentsOf: Data([0xff]))
         try handle.close()
-        try await click("name-\(questions[1].id)-0", in: window)
-        try await wait("missing preview failure") { target("preview-failed", window.attachedSheet?.contentView) != nil }
-        guard let sheet = window.attachedSheet else { throw Failure.failed("missing error sheet") }
-        try await click("preview-close", in: sheet)
-        try await wait("error dismissal") { window.attachedSheet == nil }
-        print("PASS J37 home and Documents CSVs, single-file scope, relaunch, chat/page switch, four preview hits, legacy/missing/replaced/invalid errors")
+        try await readerClick(questions[1], "name")
+        try await wait("missing preview failure") { target("preview-failed", window.presentedDeskPanel?.contentView) != nil }
+        guard let sheet = window.presentedDeskPanel else { throw Failure.failed("missing error panel") }
+        try await click("panel-close", in: sheet)
+        try await wait("error dismissal") { window.presentedDeskPanel == nil }
+        print("PASS J37 home and Documents CSVs, single-file scope, relaunch, chat/page switch, four preview hits per renderer, legacy/missing/replaced/invalid errors")
     }
 
     // Mount the real desk and editor without starting account discovery, sync
@@ -112,7 +170,7 @@ extension View {
     struct Fixture: View {
         @ObservedObject var app: JarvisStore
         var body: some View {
-            DeskSurface().sheet(item: $app.editTodo) { draft in
+            DeskSurface().deskSheet(item: $app.editTodo) { draft in
                 TodoEditor(item: filled(draft))
             }
         }
@@ -131,7 +189,7 @@ extension View {
         var body: some View {
             Button("Analyze") { showing = true }.windowTarget("material-open")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .sheet(isPresented: $showing) {
+                .deskSheet(isPresented: $showing, fitsOwner: true) {
                     if removing {
                         MaterialRemovalSheet(record: request.files[0], confirm: confirmed)
                     } else {
@@ -153,10 +211,10 @@ extension View {
             let fixture = ApprovalFixture(request: request) { count += 1 }
             window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
             try await click("material-open", in: window)
-            try await wait("approval sheet") { window.attachedSheet != nil }
-            guard let sheet = window.attachedSheet, count == 0 else { throw Failure.failed("premature approval") }
+            try await wait("approval sheet") { window.presentedDeskPanel != nil }
+            guard let sheet = window.presentedDeskPanel, count == 0 else { throw Failure.failed("premature approval") }
             try await click(action, in: sheet)
-            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
+            try await wait(action + " sheet dismissal") { window.presentedDeskPanel == nil }
             guard count == (action == "material-once" ? 1 : 0) else { throw Failure.failed("approval action count") }
         }
         var removals = 0
@@ -165,10 +223,10 @@ extension View {
             let fixture = ApprovalFixture(request: request, confirmed: { removals += 1 }, removing: true)
             window.contentView = NSHostingView(rootView: fixture.environmentObject(app))
             try await click("material-open", in: window)
-            try await wait("removal sheet") { window.attachedSheet != nil }
-            guard let sheet = window.attachedSheet, removals == 0 else { throw Failure.failed("premature removal") }
+            try await wait("removal sheet") { window.presentedDeskPanel != nil }
+            guard let sheet = window.presentedDeskPanel, removals == 0 else { throw Failure.failed("premature removal") }
             try await click(action, in: sheet)
-            try await wait(action + " sheet dismissal") { window.attachedSheet == nil }
+            try await wait(action + " sheet dismissal") { window.presentedDeskPanel == nil }
             guard removals == (action == "removal-confirm" ? 1 : 0) else { throw Failure.failed("removal action count") }
         }
         print("PASS real removal sheet cancels without deleting and confirms once")
@@ -261,21 +319,34 @@ extension View {
             var role: CFTypeRef?
             let ownApp = AXUIElementCreateApplication(getpid())
             guard AXUIElementCopyAttributeValue(ownApp, kAXRoleAttribute as CFString, &role) == .success,
-                  let hit = content.accessibilityHitTest(window.convertPoint(toScreen: point)) as AnyObject?,
+                  // DeskSheetSurface wraps the actual accessibility host.
+                  let host = content.subviews.first(where: { button.isDescendant(of: $0) }),
+                  let hit = host.accessibilityHitTest(window.convertPoint(toScreen: point)) as AnyObject?,
                   hit.accessibilityIdentifier?() == "materials.confirmRemoval",
                   hit.accessibilityRole?() == .button, hit.isAccessibilityEnabled?() == true,
                   hit.accessibilityPerformPress?() == true
             else { throw Failure.failed("removal button accessibility press") }
             return
         }
+        try press(point, in: window)
+    }
+
+    static func press(_ point: CGPoint, in window: NSWindow, reader: WKWebView? = nil) throws {
         // The inactive application queue can discard synthetic events while
         // locked. Dispatch both halves locally to the real window for hit testing.
         for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard let event = NSEvent.mouseEvent(
                 with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
-            ), event.window === window else { throw Failure.failed(id) }
-            window.sendEvent(event)
+            ), event.window === window else { throw Failure.failed("window event") }
+            // An inactive window discards clicks for WebKit. Deliver to the
+            // hit-tested view, leaving its native gesture handling intact.
+            if let reader {
+                if kind == .leftMouseDown { reader.mouseDown(with: event) }
+                else { reader.mouseUp(with: event) }
+            } else {
+                window.sendEvent(event)
+            }
         }
     }
 
@@ -326,11 +397,11 @@ extension View {
         switch phase {
         case "create":
             try await click("add", in: window)
-            try await wait("editor") { window.attachedSheet != nil && app.editTodo?.text == "" }
-            guard let sheet = window.attachedSheet else { throw Failure.failed("sheet") }
+            try await wait("editor") { window.presentedDeskPanel != nil && app.editTodo?.text == "" }
+            guard let sheet = window.presentedDeskPanel else { throw Failure.failed("panel") }
             try await click("save", in: sheet)
             try await wait("saved row") {
-                window.attachedSheet == nil && target("toggle", window.contentView) != nil
+                window.presentedDeskPanel == nil && target("toggle", window.contentView) != nil
                     && app.desk.taskPairs?.count == 1
             }
             try verify(false, first: true)
@@ -348,7 +419,7 @@ extension View {
             }
             try await wait("missing completed row") { target("toggle", window.contentView) != nil }
             try verify(true)
-            try await checkAttachmentButtons(in: window, app: app)
+            try await checkAttachmentButtons(in: window, app: app, memory: memory)
             try await checkMaterialButtons(in: window, app: app)
         default: throw Failure.failed("phase")
         }

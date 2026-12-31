@@ -16,7 +16,7 @@ import SwiftUI
             app.assistantLibrary = store
             app.english = false
             app.account = WorkAccount(signedIn: true)
-            precondition(store.save(MemoryRecord(title: "HIDDEN", body: "manual", category: .life, isPrivate: true)))
+            precondition(store.save(MemoryRecord(title: "HIDDEN", body: "manual", category: .knowledge, isPrivate: true)))
             precondition(store.add(title: "OLD", body: "not needed"))
             app.desk.chats = [ChatLog(entries: [Entry(user: true, text: "HOME_SENTINEL")])]
             app.chatID = app.desk.chats.first!.id

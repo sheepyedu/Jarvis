@@ -72,7 +72,7 @@ import os
         bridge.bind(library)
         var activities = 0
         library.onActivity = { _ in activities += 1 }
-        precondition(library.save(MemoryRecord(title: "private", body: "hidden", category: .life, isPrivate: true)))
+        precondition(library.save(MemoryRecord(title: "private", body: "hidden", category: .knowledge, isPrivate: true)))
         do {
             try DreamTransaction.commit(app: app, library: library) { _, staged in
                 precondition(staged.add(title: "discard", body: "shadow"))

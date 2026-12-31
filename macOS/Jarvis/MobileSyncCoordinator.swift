@@ -721,7 +721,7 @@ struct MobileSyncDelta {
 
         let creating = op == "memory.create"
         let id = try creating ? UUID() : uuid(body, "memory_id")
-        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "Jarvis")
+        var row = MemoryRecord(id: id, title: "", body: "", category: .knowledge, source: "MemoraX Work")
         if !creating {
             guard let record = records.first(where: { $0.id == id && !$0.isFrozen }) else { throw MobileError.not_found }
             row = record
