@@ -193,7 +193,7 @@ private final class VoicePipe: @unchecked Sendable {
     private var terminating = false
     private var pipe: VoicePipe?
     private var session = UUID()
-    private var turn = UUID()
+    private(set) var turn = UUID()
     private var access: HomeAccess = .selected
     private var client: HomeChat?
     private var host: ChatHost?
@@ -226,7 +226,6 @@ private final class VoicePipe: @unchecked Sendable {
     private var transcriptDone = false
     private var reply: HomeChat.Reply?
     private var isPreparing = false
-    private var appOwnedPending = false
     private weak var activeDriver: WorkRPC?
     private var pendingFollowUp: String?
     private(set) var finishingInChat = false
@@ -469,7 +468,7 @@ private final class VoicePipe: @unchecked Sendable {
             app.flash(app.t("上一段语音任务仍在聊天中处理。", "The previous voice request is still running in chat."))
             return
         }
-        guard !active, app.chatID == nil || app.pending != app.chatID, app.mode == .chat, app.section == .jarvis else { return }
+        guard !active, app.pending == nil, app.mode == .chat, app.section == .jarvis else { return }
         #if JARVIS_SANDBOX
         if SandboxRuntime.enabled {
             do { try SandboxRuntime.shared.startVoice(app: app, memories: memory, engine: settings.engine) }
@@ -506,7 +505,7 @@ private final class VoicePipe: @unchecked Sendable {
                 fail(app.t("请在系统设置中允许 Jarvis 使用麦克风。", "Allow Jarvis to use the microphone in System Settings."))
                 return
             }
-            guard app.chatID == nil || app.pending != app.chatID, app.effectiveHomeAccess == access, app.chatID == origin,
+            guard app.pending == nil, app.effectiveHomeAccess == access, app.chatID == origin,
                   app.mode == .chat, app.section == .jarvis else { stop(); return }
             settings.refreshDevices()
             if settings.selectedDeviceMissing {
@@ -559,15 +558,6 @@ private final class VoicePipe: @unchecked Sendable {
         }.store(in: &guards)
         app.chatChanging.sink { [weak self] value in
             if value != self?.activeChatID { self?.stop() }
-        }.store(in: &guards)
-        app.$pending.dropFirst().sink { [weak self] pending in
-            guard let self, active || finishingInChat else { return }
-            if let pending, let id = activeChatID, pending == id, pending != turnChatID { stop() }
-            if pending == nil, appOwnedPending, stream != nil {
-                Task { @MainActor [weak self] in
-                    if let self, self.store?.pending == nil, self.appOwnedPending, self.stream != nil { self.cancel() }
-                }
-            }
         }.store(in: &guards)
     }
 
@@ -927,12 +917,6 @@ private final class VoicePipe: @unchecked Sendable {
         phase = activeEngine == .codex && !drained ? .speaking : .thinking
         liveChat = next.snapshot
         turnChatID = id
-        if app.pending == nil {
-            app.pending = id
-            appOwnedPending = true
-        } else {
-            appOwnedPending = false
-        }
         if access == .full {
             client?.channelID = turn
             if activeEngine == .codex, let client { host = try? ChatHost(client) }
@@ -1458,8 +1442,6 @@ private final class VoicePipe: @unchecked Sendable {
         liveUserTranscript = ""
         liveAssistantText = ""
         turnChatID = nil
-        if current != nil, appOwnedPending, let app = store, app.pending == activeChatID { app.pending = nil }
-        appOwnedPending = false
         if finishingInChat {
             let id = activeChatID
             let app = store
@@ -1642,7 +1624,7 @@ private final class VoicePipe: @unchecked Sendable {
     // Substitute only the microphone and bridge. Keep the production turn lifecycle,
     // scoped ChatHost, ChatStream watcher and (for local speech) HomeChat.run.
     func openFixture(app: JarvisStore, memory: MemoryStore, engine: VoiceEngineKind) throws {
-        precondition(!active && (app.chatID == nil || app.pending != app.chatID))
+        precondition(!active && app.pending == nil)
         store = app
         library = memory
         activeEngine = engine
@@ -1797,7 +1779,7 @@ private final class VoicePipe: @unchecked Sendable {
                 if removed { self?.onChange?() }
                 if completedCleanly, !Task.isCancelled, let app, !app.storageProblem {
                     DreamNotifications.shared.completed(.home(plan.chat), turn: plan.id)
-                    if app.pending == nil, app.chatID == plan.chat, !app.upNext.isEmpty,
+                    if !app.isChatPending(plan.chat), app.chatID == plan.chat, !app.upNext.isEmpty,
                         !(self?.hasPending(for: plan.chat) ?? false)
                     {
                         app.drainHome(plan.chat)

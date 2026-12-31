@@ -555,13 +555,33 @@ private struct MobileCheckFailure: Error { let reason: String }
         let question = Entry(user: true, text: "Question", attachments: ["对照.csv"],
                              attachmentBookmarks: [Data("local-only".utf8)])
         let chat = ChatLog(entries: [question, Entry(user: false, text: "Answer")])
-        app.desk.chats = [chat]
-        app.pending = chat.id
+        let second = ChatLog(entries: [Entry(user: true, text: "Second")])
+        app.desk.chats = [chat, second]
+        app.openChat(second.id)
+        app.homeRuns[chat.id] = .init()
+        app.homeRuns[second.id] = .init()
         try sync.refresh()
+        let start = sync.syncCursor
+        app.homeRuns[chat.id]?.frame = ChatFrame(text: "one")
+        app.homeRuns[second.id]?.frame = ChatFrame(text: "two")
+        try sync.refresh()
+        app.openChat(chat.id)
+        app.homeRuns[second.id]?.frame?.text += "!"
+        let deltas = try await rpc("sync.delta", ["since_seq": start])
+        let frames = (deltas["events"] as? [MobileJSON] ?? []).compactMap { event -> MobileJSON? in
+            event.mobileString("op") == "chat.delta" ? event["body"] as? MobileJSON : nil
+        }
+        func fragments(_ id: UUID) -> [String] {
+            frames.filter { $0.mobileString("chat_id") == id.uuidString }.compactMap { $0.mobileString("text") }
+        }
+        try check(fragments(chat.id) == ["one"] && fragments(second.id) == ["two", "!"],
+                  "mobile keeps separate cursors across simultaneous streams and sidebar changes")
+        _ = try await rpc("chat.stop", ["chat_id": second.id.uuidString])
+        try check(app.pending == chat.id && !app.isChatPending(second.id), "stop only the background chat")
         let beforeTools = sync.syncCursor
         let tools = ["memory_search", "todo_create"]
         app.desk.chats[0].entries[1].tools = tools
-        app.pending = nil
+        app.homeRuns[chat.id] = nil
         let chatChanges = try await rpc("sync.delta", ["since_seq": beforeTools])
         let events = chatChanges["events"] as? [MobileJSON] ?? []
         for op in ["chat.update", "chat.done"] {

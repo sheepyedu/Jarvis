@@ -113,10 +113,24 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
 
     private var tasks: [UUID: Task<Void, Never>] = [:]
     private var cancelledIDs: Set<UUID> = []
+    // A completed child is still live state until its parent has finished
+    // replaying requests and collecting results. Only evict history.
+    private var activeParents = Set<UUID>()
+    private static let historyLimit = 64
+
+    private func retained(_ items: [AgentLaunch]) -> [AgentLaunch] {
+        var excess = items.count - Self.historyLimit
+        guard excess > 0 else { return items }
+        return items.filter { item in
+            guard excess > 0, item.status != .running, !activeParents.contains(item.parent) else { return true }
+            excess -= 1
+            return false
+        }
+    }
 
     func restore(from app: JarvisStore) {
         var seen = Set(launches.map(\.id))
-        for var item in (app.desk.agentRuns ?? []).suffix(64) where item.matches(app.home, chat: item.chat) {
+        for var item in (app.desk.agentRuns ?? []).suffix(Self.historyLimit) where item.matches(app.home, chat: item.chat) {
             guard app.desk.chats.contains(where: {
                 $0.id == item.chat && $0.entries.contains(where: { $0.id == item.question })
             }),
@@ -131,9 +145,7 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
             }
             launches.append(item)
         }
-        if launches.count > 64 {
-            launches = Array(launches.suffix(64))
-        }
+        launches = retained(launches)
     }
 
     func runs(for chat: UUID) -> [AgentLaunch] {
@@ -163,11 +175,12 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
         }
         var all = (app.desk.agentRuns ?? []).filter { $0.id != launch.id }
         all.append(receipt)
-        app.desk.agentRuns = Array(all.suffix(64))
+        app.desk.agentRuns = retained(all)
     }
 
-    private static func options(for agent: WorkAgent, app: JarvisStore) -> WorkOptions {
-        if agent == app.chatInput.agent { return app.chatInput.options }
+    private static func options(for agent: WorkAgent, chat: UUID, app: JarvisStore) -> WorkOptions {
+        if let configuration = app.desk.chats.first(where: { $0.id == chat })?.boundConfiguration,
+           agent == configuration.agent { return configuration.options }
         var loaded = WorkOptions.load(agent, app.chatInput.defaults, home: true)
         if agent == .codex, ConnectorAI.enabled, let custom = try? ConnectorAI.read().model {
             loaded.model = custom
@@ -190,17 +203,13 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
             ? nil
             : WorkMemoryGrant(app, scope: scope, owner: item.chat, turn: item.id)
 
-        launches.append(item)
+        activeParents.insert(item.parent)
+        launches = retained(launches + [item])
         persist(item, app: app)
-        while launches.count > 64,
-            let index = launches.firstIndex(where: { $0.status != .running && $0.parent != item.parent })
-        {
-            launches.remove(at: index)
-        }
 
         let id = item.id
         let customExecutor = executor
-        let options = Self.options(for: agent, app: app)
+        let options = Self.options(for: agent, chat: item.chat, app: app)
         let root = app.home.deletingLastPathComponent()
         let useInheritedAPI =
             agent == .codex && !ConnectorAI.enabled
@@ -433,6 +442,7 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
     }
 
     func cancelChain(_ parent: UUID) {
+        activeParents.remove(parent)
         for item in launches where item.parent == parent && item.status == .running {
             cancel(id: item.id)
         }
@@ -542,7 +552,7 @@ struct AgentLaunch: Identifiable, Codable, Equatable, Sendable {
         self.home = app.home
         self.store = app
         self.hub = app.agentHub
-        self.defaultAgent = app.chatInput.agent
+        self.defaultAgent = app.desk.chats.first { $0.id == chat }?.boundConfiguration?.agent ?? app.chatInput.agent
         let fallback = app.projectRoot
         self.defaultDirectory = (app.chatInput.folder ?? fallback).standardizedFileURL
     }

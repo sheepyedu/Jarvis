@@ -88,10 +88,7 @@ import Combine
     }
 
     private static func lockDesktop(_ app: JarvisStore) {
-        app.voice.cancel()
-        app.voice.agentCallbacks.cancelAll()
-        if app.pending != nil { app.cancel() }
-        app.agentHub.cancelAll()
+        app.cancelAllChats()
         ChatPreviewWindows.shared.closeAll()
         // Keep shared files, but never resume an old Feishu authorization on the next sign-in.
         app.materials.pending = nil

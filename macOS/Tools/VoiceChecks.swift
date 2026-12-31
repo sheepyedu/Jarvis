@@ -311,10 +311,10 @@ struct VoiceOptionLabels: PreferenceKey {
             try open()
             app.removeChat(id)
             try require(!voice.active && app.activeChat == nil, "removeChat")
-            // Voice in a new chat must stay unlocked while a different chat owns app.pending.
+            // Voice in a new chat must stay unlocked while another chat is running.
             let background = UUID()
             app.desk.chats.insert(ChatLog(id: background), at: 0)
-            app.pending = background
+            app.homeRuns[background] = .init()
             app.openChat()
             try voice.openFixture(app: app, memory: memory, engine: engine)
             guard let voiceChat = voice.activeChatID, voiceChat != background else {
@@ -330,9 +330,9 @@ struct VoiceOptionLabels: PreferenceKey {
                 try require(voice.turnChatID == voiceChat && app.activeChat?.entries.last?.interrupted == nil,
                             "local follow-up steers without hard interrupt")
             }
-            try require(app.pending == background && voice.turnChatID == voiceChat && app.isChatPending(voiceChat),
+            try require(app.isChatPending(background) && voice.turnChatID == voiceChat && app.isChatPending(voiceChat),
                         "background pending preserved during voice turn")
-            app.pending = nil
+            app.homeRuns.removeAll()
             await Task.yield()
             try require(voice.active && voice.turnChatID == voiceChat, "background completion keeps voice alive")
             voice.stop()
@@ -361,7 +361,7 @@ struct VoiceOptionLabels: PreferenceKey {
         defer { voice.cancel() }
         for (index, result) in ["", "嗯", "请暂停", "mute"].enumerated() {
             let other = UUID()
-            if index == 3 { app.pending = other }
+            if index == 3 { app.homeRuns[other] = .init() }
             voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
             try await wait("completed answer before local barge-in") { voice.fixtureReplyReady }
             let token = voice.fixtureTurn
@@ -393,9 +393,9 @@ struct VoiceOptionLabels: PreferenceKey {
             try require(voice.active && voice.phase == .listening && voice.liveChat == nil &&
                         voice.liveUserTranscript.isEmpty && app.activeChat?.entries.count == (index + 1) * 2,
                         "late reply, recognition withdrawal or mute reopened a completed turn")
-            try require(index == 3 ? app.pending == other : app.pending == nil, "wrong pending owner")
+            try require(index == 3 ? app.isChatPending(other) : app.pending == nil, "wrong pending owner")
         }
-        app.pending = nil
+        app.homeRuns.removeAll()
         voice.receiveFixture(["type":"final", "text":"帮我汇总一下本周的更新 VOICE_0"])
         try require(voice.phase == .thinking && app.pending == app.chatID, "thinking without audio")
         voice.receiveFixture(["type":"final", "text":"请停止。"])
@@ -584,12 +584,12 @@ struct VoiceOptionLabels: PreferenceKey {
         let chat = ChatLog(entries: [question])
         app.desk.chats.insert(chat, at: 0)
         app.openChat(chat.id)
-        app.pending = chat.id
+        app.homeRuns[chat.id] = .init()
         app.agentHub.executor = { _, _, _, _, _, _ in
             try await Task.sleep(for: .seconds(30))
             return ("SHOULD_BE_CANCELLED", nil)
         }
-        defer { app.agentHub.executor = nil; app.pending = nil }
+        defer { app.agentHub.executor = nil; app.homeRuns.removeAll() }
         let plan = AgentChain(chat: chat.id, question: question.id, app: app)
         let spawned = try AssistantChannel.execute(
             "agent_spawn",
@@ -603,7 +603,7 @@ struct VoiceOptionLabels: PreferenceKey {
             "agent_status", args: ["id": runID], app: app, memories: memory, chain: plan)
         try require(status["id"] as? String == runID && status["status"] as? String == "running",
                     "voice agent_status tracks active background agent")
-        app.pending = nil
+        app.homeRuns.removeAll()
         var callbackClient = HomeChat(access: .full, sources: [], directory: workspace)
         callbackClient.fixture = area
         voice.agentCallbacks.take(plan, client: callbackClient, app: app, library: memory)
@@ -622,7 +622,7 @@ struct VoiceOptionLabels: PreferenceKey {
         let chat2 = ChatLog(entries: [question2])
         app.desk.chats.insert(chat2, at: 0)
         app.openChat(chat2.id)
-        app.pending = chat2.id
+        app.homeRuns[chat2.id] = .init()
         app.agentHub.executor = { _, _, _, _, _, _ in
             try await Task.sleep(for: .milliseconds(80))
             return ("VOICE_AGENT_SYNTH_RESULT", nil)
@@ -636,7 +636,7 @@ struct VoiceOptionLabels: PreferenceKey {
               spawned2["status"] as? String == "running" else {
             throw Failure.check("voice completion agent_spawn failed: \(spawned2)")
         }
-        app.pending = nil
+        app.homeRuns.removeAll()
         voice.agentCallbacks.take(plan2, client: callbackClient, app: app, library: memory)
         try require(voice.agentCallbacks.hasPending(for: chat2.id) &&
                     voice.agentCallbacks.displayTicketIDs(for: chat2.id) == [run2UUID],

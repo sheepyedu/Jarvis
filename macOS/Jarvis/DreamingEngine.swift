@@ -154,7 +154,7 @@ enum JarvisModel {
         return choice
     }
     func startIfReady(app: JarvisStore, memories: MemoryStore) {
-        guard app.homeAccess == .full, app.account?.signedIn == true, app.pending == nil,
+        guard app.homeAccess == .full, app.account?.signedIn == true, !app.hasPendingChats,
             ConnectorHub.shared.lastRefresh != nil, !ConnectorHub.shared.refreshing,
             job == nil, clock() >= retryAfter
         else { return }
@@ -506,7 +506,7 @@ enum JarvisModel {
         let history=try DreamHistory.read(home)
         var setup=try DreamSetup.load(home)
         guard setup.runID != nil,setup.stage == .authorized, history.cursor != nil,
-              app.homeAccess == .full,!library.error,!app.storageProblem,app.pending==nil,
+              app.homeAccess == .full,!library.error,!app.storageProblem,!app.hasPendingChats,
               history.entries.last(where:{$0.stage == .initial})?.id==original.id,
               !scope.isEmpty,scope==loadSources().intersection(Set(setup.confirmedIDs ?? [])) else{
             throw MemoryTools.Issue.unavailable

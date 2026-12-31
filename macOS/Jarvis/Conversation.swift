@@ -57,7 +57,7 @@ struct Conversation: View {
         app.chatAttachments(in: memory.records)
     }
     private var composerPrompt: String {
-        if busy && app.chatID == app.pending {
+        if busy {
             return app.t("回车排队，纯文本可在支持时引导当前轮…","Return to queue. Steer with text when available…")
         }
         if app.chosen.count == 1, let row = attached.first {
@@ -70,12 +70,14 @@ struct Conversation: View {
         }
         return app.t("问问 Jarvis", "Ask Jarvis")
     }
-    var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
-    private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
+    var busy: Bool { app.pending != nil && !voiceHere }
     private var hasDraft: Bool {
         !app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty
     }
-    private var voiceVisible: Bool { app.voice.active || app.voice.phase != .idle }
+    private var voiceVisible: Bool {
+        (app.voice.activeChatID == nil || app.voice.activeChatID == app.chatID)
+            && (app.voice.active || app.voice.phase != .idle)
+    }
     private var voiceHere: Bool { app.voice.active && app.voice.activeChatID == app.chatID }
     private func toggleVoice() {
         if isLanding && !app.composing { begin() }
@@ -313,7 +315,7 @@ struct Conversation: View {
             .keyboardShortcut(app.section != .jarvis || app.activeChat == nil ? nil : KeyboardShortcut("l", modifiers: .command))
             .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
-                .disabled(busyHere).padding(.trailing, 10)
+                .disabled(busy).padding(.trailing, 10)
         }
         .background {
             Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
@@ -420,27 +422,27 @@ struct Conversation: View {
             .accessibilityLabel(app.t("首页问答权限", "Chat access"))
             .accessibilityValue(scope.title(app.english))
             .help(scope.detail(app.english))
-            .disabled(busy)
+            .disabled(app.hasPendingChats)
             .popover(isPresented: $showScope, arrowEdge: .bottom) {
                 HomeAccessPicker()
             }
             WorkModelMenu(work: input, en: app.english, compact: true)
-                .disabled(busyHere)
-            if busy && app.pending == app.chatID {
+                .disabled(busy)
+            if busy, let chat = app.pending {
                 if ready {
                     Button { submit() } label: {
                         Label(app.t("排队","Queue"),systemImage:"text.append")
                     }.buttonStyle(.borderless)
                 }
                 Button {
-                    app.cancel()
+                    app.cancel(chat: chat)
                 } label: {
                     Image(systemName: "stop.fill").frame(width: 34, height: 34).background(
                         .primary.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain).help(app.t("停止", "Stop"))
             } else {
-                VoiceComposerActionButton(ready: ready, routing: false, busy: busyHere || input.pendingTransfers > 0,
+                VoiceComposerActionButton(ready: ready, routing: false, busy: input.pendingTransfers > 0,
                                           active: app.voice.active, hasDraft: hasDraft, onSend: submit, onToggleVoice: toggleVoice)
             }
         }
@@ -502,7 +504,7 @@ struct Conversation: View {
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
     }
     func submit() {
-        if busy, app.pending == app.chatID,
+        if busy,
             app.draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "/stop"
         {
             app.draft = ""
@@ -529,7 +531,7 @@ struct Conversation: View {
                 app.draft=rest.isEmpty ? "/goal ":raw
                 if rest.isEmpty {input.requestFocus();return}
             case "new", "clear":
-                app.openChat()
+                app.openChat(restoring: false)
                 app.composing = true
                 return
             case "fork", "side", "btw":
@@ -636,7 +638,7 @@ private struct HomeTranscript: View {
     var body: some View {
         let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
         let projects = [app.transcriptFolder].compactMap { $0 }
-        let waiting = app.pending != nil && app.pending == chat && app.chatID == chat &&
+        let waiting = chat != nil && app.pending == chat &&
             app.section == .jarvis && app.mode == .chat && !app.firstRunning && !voiceHere
         let showLive = waiting || voiceHere
         let liveFrame = voiceHere ? app.voice.liveChat : (waiting ? app.liveChat : nil)

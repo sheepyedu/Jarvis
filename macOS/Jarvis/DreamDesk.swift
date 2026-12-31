@@ -171,7 +171,7 @@ struct DreamDesk: View {
         runtime.running != nil || runtime.paused
             || (!requiresSetup
                 && (hub.lastRefresh == nil || hub.refreshing || app.homeAccess != .full
-                    || (!resuming && app.account?.signedIn != true) || app.pending != nil))
+                    || (!resuming && app.account?.signedIn != true) || app.hasPendingChats))
     }
     private func startNow() {
         setup = false
@@ -217,7 +217,7 @@ struct DreamDesk: View {
                     }
                 }.disabled(
                     runtime.paused || runtime.running != nil || app.homeAccess != .full
-                        || (!resuming && app.account?.signedIn != true) || app.pending != nil)
+                        || (!resuming && app.account?.signedIn != true) || app.hasPendingChats)
             }
             Divider()
             DreamNotificationSettings(english: app.english)
@@ -446,21 +446,21 @@ struct DreamDesk: View {
         }
     }
     private var canReply:Bool {
-        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && app.pending==nil
+        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
             && app.homeAccess == .full && app.account?.signedIn==true
     }
     private func sendReply(_ msg:DreamMessage) {
         guard canReply else{return}
         let response = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        app.ask(t(
+            "关于你此前的提醒「\(msg.title)」，我的答复是「\(response)」。请核对相关信息并按我的答复更新。",
+            "My answer to your reminder “\(msg.title)” is “\(response)”. Check the relevant information and update accordingly."
+        ))
+        app.send(records: memories.records)
+        guard app.pending != nil, !app.storageProblem else { return }
         runtime.resolve(msg.id, response: response, app: app)
         selectedMessage = nil
         text = ""
-        app.openChat()
-        app.draft = t(
-            "关于你此前的提醒「\(msg.title)」，我的答复是「\(response)」。请核对相关信息并按我的答复更新。",
-            "My answer to your reminder “\(msg.title)” is “\(response)”. Check the relevant information and update accordingly."
-        )
-        app.send(records: memories.records)
     }
     private func reply(_ msg: DreamMessage) -> some View {
         VStack(alignment: .leading, spacing: 15) {

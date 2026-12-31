@@ -214,6 +214,27 @@ if args[0] in ("app-server", "acp"):
                 notify("item/completed",threadId=session,turnId="turn",item=dict(id="final",type="agentMessage",text="INTERACTIVE_OK"))
                 notify("turn/completed",threadId=session,turn=dict(id="turn",status="completed"))
                 continue
+            if home and 'Current question (JSON): "MULTICHAT_' in body:
+                # Keep each stream open until its own composer steers or cancels it.
+                tag = "A" if 'Current question (JSON): "MULTICHAT_A"' in body else "B"
+                assert "FILE_TOKEN_" + tag in body
+                assert "FILE_TOKEN_" + ("B" if tag == "A" else "A") not in body
+                notify("item/agentMessage/delta", threadId=session, turnId="turn", itemId="final", delta="LIVE_" + tag)
+                wire = sys.stdin.readline()
+                if not wire:
+                    break
+                steer = json.loads(wire)
+                if steer["method"] == "turn/interrupt":
+                    respond(steer, {})
+                    break
+                assert steer["method"] == "turn/steer" and steer["params"]["expectedTurnId"] == "turn"
+                assert steer["params"]["input"][0]["text"] == "FINISH_" + tag
+                respond(steer, dict(turnId="turn"))
+                time.sleep(.15)
+                notify("item/completed", threadId=session, turnId="turn",
+                       item=dict(id="final", type="agentMessage", text="REPLY_" + tag))
+                notify("turn/completed", threadId=session, turn=dict(id="turn", status="completed"))
+                continue
             if home and 'Current question (JSON): "QA_HOME_STEER"' in body:
                 notify("error",threadId=session,turnId="turn",willRetry=True,error=dict(message="PRIVATE_ERROR",codexErrorInfo="serverOverloaded"))
                 steer=json.loads(sys.stdin.readline())

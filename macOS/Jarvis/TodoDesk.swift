@@ -201,7 +201,7 @@ private struct TodoWorkspace: View {
             Button { app.sendToJarvis(item) } label: {
                 Image(systemName:"paperplane.fill").font(.system(size:14)).foregroundStyle(.blue)
                     .frame(width:29,height:29).background(.blue.opacity(0.10),in:Circle())
-            }.buttonStyle(.plain).disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
+            }.buttonStyle(.plain)
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
                 .accessibilityLabel(app.t("发送给 Jarvis","Send to Jarvis"))
                 .help(app.t("把这条待办附加到 Jarvis 输入框，编辑后再发送。","Attach this to-do to your Jarvis draft. Send when ready."))

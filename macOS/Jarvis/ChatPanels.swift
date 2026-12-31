@@ -90,7 +90,7 @@ private struct ChatToolSheet: View {
                         Toggle(t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools"),
                                isOn: $work.toolsEnabled
                         )
-                        .toggleStyle(.switch).disabled(app.pending != nil)
+                        .toggleStyle(.switch).disabled(app.hasPendingChats)
                         Text((work.toolsEnabled ? app.homeAccess : .selected).title(app.english)).font(.headline)
                         if work.toolsEnabled && app.homeAccess != .selected {
                             let tools: [HomeTool] =

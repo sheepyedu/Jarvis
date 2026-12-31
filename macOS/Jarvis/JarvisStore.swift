@@ -399,7 +399,6 @@ struct PersonalDesk: Codable, Equatable {
         }
     }
     @Published var showLogin = false
-    @Published private(set) var liveChat: ChatFrame?
     lazy var planner = TodoPlanner(home:home)
     private let inputSession: HomeComposer
     // The home workspace is assigned once at initialization. Rendering a link
@@ -410,14 +409,12 @@ struct PersonalDesk: Codable, Equatable {
         return inputSession
     }
     let agentHub = AgentHub()
-    var agentChain: AgentChain?
-    @Published private(set) var waitingForAgents: Date?
     let voice = HomeVoiceController()
     private var voiceChanges = Set<AnyCancellable>()
     private var chatChanges: AnyCancellable?
     struct PendingInput {
         let text: String
-        let files: [URL]
+        let attachments: HomeComposer.DraftFiles
         let memories: [UUID]
         let provider: WorkAgent
     }
@@ -457,18 +454,42 @@ struct PersonalDesk: Codable, Equatable {
             sidebarDefaults?.set(homeAccess.rawValue, forKey: HomeAccess.key)
             if homeAccess != oldValue { loadedMemoryChat?.cancel() }
             if !homeAccess.includesHistory(from: oldValue.rawValue) {
-                voice.cancel()
-                voice.agentCallbacks.cancelAll()
-                if pending != nil { cancel() }
-                agentHub.cancelAll()
+                cancelAllChats()
             }
         }
     }
-    @Published private(set) var runningTool: HomeTool?
-    private var currentRequest: UUID?
-    @Published var pending: UUID?
-    func isChatPending(_ id: UUID) -> Bool { pending == id || voice.turnChatID == id }
-    @Published var failed: UUID?
+    // Each submission owns its task and stream, including any later agent rounds.
+    // A replacement in the same chat must never accept an old callback.
+    @MainActor @Observable final class HomeRun {
+        let request = UUID()
+        @ObservationIgnored var task: Task<Void, Never>?
+        var chain: AgentChain?
+        var turn: UUID?
+        weak var driver: WorkRPC?
+        var frame: ChatFrame?
+        var tool: HomeTool?
+        var goal: WorkGoal?
+        var team: WorkJournal?
+        var waitingForAgents = false
+    }
+    @Published var homeRuns = [UUID: HomeRun]()
+    private(set) var failedRequests = [UUID: UUID]()
+    var hasPendingChats: Bool { !homeRuns.isEmpty || voice.turnChatID != nil }
+    func isChatPending(_ id: UUID) -> Bool { homeRuns[id] != nil || voice.turnChatID == id }
+    func liveFrame(for chat: UUID) -> ChatFrame? {
+        voice.turnChatID == chat ? voice.liveChat : homeRuns[chat]?.frame
+    }
+
+    // Foreground projections are for the composer. Global operations use hasPendingChats.
+    private var currentRun: HomeRun? { chatID.flatMap { homeRuns[$0] } }
+    var pending: UUID? { chatID.flatMap { isChatPending($0) ? $0 : nil } }
+    var failed: UUID? { chatID.flatMap { failedRequests[$0] != nil ? $0 : nil } }
+    var liveChat: ChatFrame? { chatID.flatMap { liveFrame(for: $0) } }
+    var runningTool: HomeTool? { currentRun?.tool }
+    var guideDriver: WorkRPC? { currentRun?.driver }
+    var liveGoal: WorkGoal? { currentRun?.goal }
+    var liveTeam: WorkJournal? { currentRun?.team }
+
     @Published var notify: String?
     @Published var editTodo: JournalTodo?
     @Published private var localAccount: WorkAccount?
@@ -502,6 +523,12 @@ struct PersonalDesk: Codable, Equatable {
     func adoptDreamDesk(_ value: PersonalDesk) {
         adoptingDesk = true
         defer { adoptingDesk = false }
+        // A committed revocation can remove chats in bulk. Release the same
+        // per-chat state as a sidebar deletion, only after the transaction won.
+        if value.chats.count < desk.chats.count {
+            let retained = Set(value.chats.map(\.id))
+            for chat in desk.chats where !retained.contains(chat.id) { discardChatState(chat.id) }
+        }
         desk = value
     }
     @Published var storageProblem = false
@@ -515,11 +542,6 @@ struct PersonalDesk: Codable, Equatable {
         loadedMemoryChat = session
         return session
     }
-    private var sendTask: Task<Void, Never>?
-    private var activeHomeTurn: UUID?
-    private(set) weak var guideDriver: WorkRPC?
-    @Published private(set) var liveGoal:WorkGoal?
-    @Published private(set) var liveTeam: WorkJournal?
     struct FollowUp: Identifiable {
         let id = UUID()
         let chat: UUID
@@ -541,7 +563,7 @@ struct PersonalDesk: Codable, Equatable {
             && chatInput.folder == card.directory && chatInput.options == card.model
     }
     var canQueue: Bool {
-        pending == chatID && pending != nil && upNext.count < 24 && chatInput.pendingTransfers == 0
+        pending != nil && upNext.count < 24 && chatInput.pendingTransfers == 0
             && draft.utf8.count <= 512000
     }
     @discardableResult func enqueueHome() -> Bool {
@@ -577,23 +599,27 @@ struct PersonalDesk: Codable, Equatable {
         }
         followUps.remove(at:i)
         if !followUps.contains(where: { $0.chat == card.chat }) { pausedChats.remove(card.chat) }
-        if !edit {
-            for file in card.files where !chatInput.files.contains(file)
-                && !followUps.contains(where: { $0.files.contains(file) })
-                && !inputDrafts.values.contains(where: { $0.files.contains(file) }) {
-                if chatInput.temporaryFiles.remove(file) != nil { try? FileManager.default.removeItem(at:file) }
-            }
+        if !edit { releaseTemporaryFiles(card.files) }
+    }
+    private func releaseTemporaryFiles(_ files: [URL]) {
+        for file in files where chatInput.temporaryFiles.contains(file)
+            && !chatInput.files.contains(file)
+            && !followUps.contains(where: { $0.files.contains(file) })
+            && !inputDrafts.values.contains(where: { $0.attachments.files.contains(file) })
+            && !unsentChats.contains(where: { $0.input.attachments.files.contains(file) }) {
+            chatInput.temporaryFiles.remove(file)
+            try? FileManager.default.removeItem(at: file)
         }
     }
     func drainHome(_ chat: UUID) {
-        guard pending == nil, !storageProblem, chatID == chat, let item = upNext.first,
+        guard !isChatPending(chat), !storageProblem, chatID == chat, let item = upNext.first,
             sameContext(item), !item.guiding, !item.uncertain, chatInput.pendingTransfers == 0 else { return }
         // Preserve a partially typed draft while starting the next isolated turn.
         let composing = (draft,chosen,chatInput.files)
         defer { (draft,chosen,chatInput.files) = composing }
         (draft,chosen,chatInput.files) = (item.text,item.memories,item.files)
         send(records:assistantLibrary?.records ?? [])
-        if pending == chat {
+        if isChatPending(chat) {
             pausedChats.remove(chat)
             followUps.removeAll { $0.id == item.id }
         }
@@ -604,12 +630,17 @@ struct PersonalDesk: Codable, Equatable {
             && guideDriver?.canGuide == true
     }
     func guide(_ item: FollowUp) {
-        guard canGuide(item), let driver = guideDriver,
+        guard canGuide(item), let run = currentRun, let driver = run.driver,
               let i = followUps.firstIndex(where: { $0.id == item.id && !$0.guiding && !$0.uncertain }) else { return }
         followUps[i].guiding = true
         let sent = driver.guide(item.text) { [weak self] accepted in
             Task { @MainActor in
-                guard let self, let index = self.followUps.firstIndex(where: { $0.id == item.id }) else { return }
+                guard let self, let index = self.followUps.firstIndex(where: { $0.id == item.id && $0.guiding }) else { return }
+                guard self.homeRuns[item.chat] === run else {
+                    self.followUps[index].guiding = false
+                    self.followUps[index].uncertain = true
+                    return
+                }
                 if accepted == true {
                     self.followUps.remove(at:index)
                     if let t = self.desk.chats.firstIndex(where: { $0.id == item.chat }) {
@@ -620,6 +651,7 @@ struct PersonalDesk: Codable, Equatable {
                 } else {
                     self.followUps[index].guiding = false
                     self.followUps[index].uncertain = accepted == nil
+                    guard self.chatID == item.chat else { return }
                     self.flash(accepted == nil
                         ? self.t("引导未确认，已暂停自动发送。","Guidance unconfirmed. Queue paused.")
                         : self.t("当前轮未接受引导，消息已保留。","Guidance declined. Message retained."))
@@ -679,18 +711,10 @@ struct PersonalDesk: Codable, Equatable {
         chatChanges = inputSession.objectWillChange.sink { [weak self] _ in self?.sidebarState.editorRevision &+= 1 }
         inputSession.$toolsEnabled.removeDuplicates().dropFirst().sink { [weak self] enabled in
             guard let self, !enabled else { return }
-            self.voice.agentCallbacks.cancelAll()
-            self.agentHub.cancelAll()
-            if self.pending != nil { self.cancel() }
+            self.cancelAllChats()
         }.store(in: &voiceChanges)
         voice.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &voiceChanges)
-        voice.$liveChat.dropFirst().sink { [weak self] frame in
-            // stop() clears active before publishing the final nil, but still owns this chat.
-            guard let self, let id = voice.activeChatID, id == chatID,
-                  pending == nil || pending == id, voice.active || voice.finishingInChat || frame == nil else { return }
-            liveChat = frame
-        }.store(in: &voiceChanges)
         identityChanges = GitHubIdentity.shared.$login.dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -746,19 +770,18 @@ struct PersonalDesk: Codable, Equatable {
     @Published private(set) var unsentChats = [UnsentChat]()
 
     func resumeUnsentChat(_ id: UUID) {
-        guard !firstRunning, chatInput.pendingTransfers == 0,
-              let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
+        guard !firstRunning, let i = unsentChats.firstIndex(where: { $0.id == id }) else { return }
         let saved = unsentChats.remove(at: i)
         if parkedDraftID == id { parkedDraftID = nil }
         startNewChat(in: saved.folderID)
         draft = saved.input.text
         chosen = saved.input.memories
-        chatInput.files = saved.input.files
+        chatInput.attachments = saved.input.attachments
         if !chatInput.configurationLocked { chatInput.agent = saved.input.provider }
     }
 
     func startNewChat(in folderID: UUID? = nil) {
-        guard !firstRunning, chatInput.pendingTransfers == 0 else { return }
+        guard !firstRunning else { return }
         openChat(restoring: false)
         draftFolderID = desk.chatFolders?.first { $0.id == folderID }?.id
         composing = true
@@ -766,11 +789,11 @@ struct PersonalDesk: Codable, Equatable {
     }
 
     @discardableResult private func saveUnsentChat() -> UUID? {
-        guard chatID == nil, !draft.isEmpty || !chatInput.files.isEmpty || !chosen.isEmpty else { return nil }
-        let input = PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
+        guard chatID == nil, !draft.isEmpty || chatInput.unsettled || !chosen.isEmpty else { return nil }
+        let input = PendingInput(text: draft, attachments: chatInput.attachments, memories: chosen, provider: chatInput.agent)
         let saved = UnsentChat(folderID: draftFolderID, input: input)
         unsentChats.insert(saved, at: 0)
-        chatInput.files = []
+        chatInput.attachments = .init()
         draft = ""
         chosen = []
         return saved.id
@@ -781,7 +804,7 @@ struct PersonalDesk: Codable, Equatable {
     }
 
     func sendToJarvis(_ todo:JournalTodo) {
-        guard pending==nil, chatInput.pendingTransfers==0, !firstRunning else{return}
+        guard !firstRunning else{return}
         let task = todo.privateTaskID ?? desk.taskPairs?.first(where: {
             $0.todo == todo.id && $0.muted != true
         })?.task ?? todo.id
@@ -794,7 +817,7 @@ struct PersonalDesk: Codable, Equatable {
         }
     }
     func branchChat(at message:UUID) {
-        guard let chat=activeChat,let index=chat.entries.firstIndex(where:{$0.id==message}),chatInput.pendingTransfers==0 else{return}
+        guard let chat=activeChat,let index=chat.entries.firstIndex(where:{$0.id==message}) else{return}
         let item=chat.entries[index]
         var prefix=Array(chat.entries.prefix(index+(item.user ? 0:1)))
         for i in prefix.indices { prefix[i].id = UUID(); prefix[i].agentReceipts = nil }
@@ -808,14 +831,9 @@ struct PersonalDesk: Codable, Equatable {
         saveUnsentChat()
         draftFolderID = nil
         if id == nil || id != voice.activeChatID { voice.stop() }
-        if let old = chatID {
-            if !draft.isEmpty || !chosen.isEmpty || !chatInput.files.isEmpty || inputDrafts[old] != nil {
-                inputDrafts[old] = draft.isEmpty && chosen.isEmpty && chatInput.files.isEmpty
-                    ? nil : PendingInput(text: draft, files: chatInput.files, memories: chosen, provider: chatInput.agent)
-            }
-            if !chatInput.files.isEmpty { chatInput.files = [] }
-        } else {
-            chatInput.removeFiles()
+        if let old = chatID, !draft.isEmpty || !chosen.isEmpty || chatInput.unsettled {
+            inputDrafts[old] = PendingInput(text: draft, attachments: chatInput.attachments, memories: chosen,
+                                            provider: chatInput.agent)
         }
         var restore = id.flatMap { inputDrafts.removeValue(forKey: $0) }
         if id == nil, restoring, let key = parkedDraftID,
@@ -826,13 +844,12 @@ struct PersonalDesk: Codable, Equatable {
             parkedDraftID = nil
         }
         if id == nil || chatInput.address != id { chatInput.address = id ?? UUID() }
-        if chatInput.error != nil { chatInput.error = nil }
+        chatInput.attachments = restore?.attachments ?? .init()
         chatID = id
         let expand = id == nil && restore != nil
         if composing != expand { composing = expand }
         if draft != (restore?.text ?? "") { draft = restore?.text ?? "" }
         if chosen != (restore?.memories ?? []) { chosen = restore?.memories ?? [] }
-        if let files = restore?.files, !files.isEmpty { chatInput.files = files }
         if !chatInput.configurationLocked, let prior = restore?.provider {
             chatInput.agent = prior
         }
@@ -840,7 +857,9 @@ struct PersonalDesk: Codable, Equatable {
         if section != .jarvis { section = .jarvis }
     }
     func ask(_ prompt: String, memoryID: UUID? = nil) {
-        openChat()
+        // A supplied prompt starts a fresh draft. Only an explicit return to
+        // the landing page should resume input parked by a notification.
+        openChat(restoring: false)
         composing = true
         draft = prompt
         if let memoryID { chosen = [memoryID] }
@@ -850,7 +869,7 @@ struct PersonalDesk: Codable, Equatable {
     /// park their own drafts through openChat, so the new request has no unrelated history.
     func openTopicChat(_ row: MemoryRecord) {
         guard !row.isFrozen, row.category == .projects || row.category == .tasks else { return }
-        if chatID != nil { openChat() }
+        if chatID != nil { openChat(restoring: false) }
         section = .jarvis
         mode = .chat
         composing = true
@@ -865,8 +884,8 @@ struct PersonalDesk: Codable, Equatable {
     var effectiveHomeAccess: HomeAccess { chatInput.toolsEnabled ? homeAccess : .selected }
 
     /// Re-resolve IDs on each display and send. Never copy memory content into the user's instructions.
-    func chatAttachments(in records: [MemoryRecord]) -> [MemoryRecord] {
-        chosen.prefix(5).compactMap { id in
+    func chatAttachments(in records: [MemoryRecord], ids: [UUID]? = nil) -> [MemoryRecord] {
+        (ids ?? chosen).prefix(5).compactMap { id in
             // Resolve a just-created reminder even before TaskSync has written its mirror.
             guard let row = records.first(where: { $0.id == id }) else {
                 guard let todo = desk.todos.first(where: { $0.id == id && $0.privateTaskID == nil }) else { return nil }
@@ -989,18 +1008,19 @@ struct PersonalDesk: Codable, Equatable {
         guard canWrite, !storageProblem else { return false }
         return persist(item, reviewingDream: true)
     }
-    func removeChat(_ id: UUID) {
-        if voice.activeChatID == id { voice.cancel() }
-        voice.agentCallbacks.cancel(chat: id)
-        if id == pending { cancel() }
+    private func discardChatState(_ id: UUID) {
+        cancel(chat: id)
+        failedRequests[id] = nil
         for item in followUps where item.chat == id { dequeueHome(item) }
         agentHub.forgetChat(id, home: home)
         if chatID == id { openChat() }
         if let old = inputDrafts.removeValue(forKey: id) {
-            for url in old.files where chatInput.temporaryFiles.remove(url) != nil {
-                try? FileManager.default.removeItem(at: url)
-            }
+            old.attachments.discarded = true
+            releaseTemporaryFiles(old.attachments.files)
         }
+    }
+    func removeChat(_ id: UUID) {
+        discardChatState(id)
         var next = desk
         next.agentRuns?.removeAll { $0.chat == id }
         next.chats.removeAll { $0.id == id }
@@ -1008,43 +1028,44 @@ struct PersonalDesk: Codable, Equatable {
         desk = next
     }
     func cancel() {
-        voice.cancel()
-        let activeChat = pending
-        if let activeChat, followUps.contains(where: { $0.chat == activeChat }) { pausedChats.insert(activeChat) }
-        waitingForAgents = nil
-        if let goal = guideDriver?.snapshot.goal, let activeChat,
-           let index = desk.chats.firstIndex(where: { $0.id == activeChat }),
-           let row = desk.chats[index].entries.lastIndex(where: { $0.user }) {
+        if let chatID { cancel(chat: chatID) }
+        else if voice.activeChatID == nil { voice.cancel() }
+    }
+
+    func cancel(chat id: UUID) {
+        if voice.activeChatID == id { voice.cancel() }
+        // Revoke ownership synchronously, before any task or driver can resume.
+        let run = homeRuns.removeValue(forKey: id)
+        if followUps.contains(where: { $0.chat == id }) { pausedChats.insert(id) }
+        if let goal = run?.driver?.snapshot.goal,
+           let index = desk.chats.firstIndex(where: { $0.id == id }),
+           let row = desk.chats[index].entries.lastIndex(where: { $0.user && $0.guidance != true }) {
             desk.chats[index].entries[row].goal = goal
         }
-        agentChain?.abandon()
-        agentChain = nil
-        if let target = activeChat ?? chatID {
-            agentHub.cancelChat(target)
-            voice.agentCallbacks.cancel(chat: target)
-        }
-        sendTask?.cancel()
-        guideDriver = nil
-        for i in followUps.indices where followUps[i].guiding {
+        run?.chain?.abandon()
+        run?.task?.cancel()
+        agentHub.cancelChat(id)
+        voice.agentCallbacks.cancel(chat: id)
+        for i in followUps.indices where followUps[i].chat == id && followUps[i].guiding {
             followUps[i].guiding = false
             followUps[i].uncertain = true
         }
-        liveChat = nil
-        liveGoal = nil
-        liveTeam = nil
-        activeHomeTurn = nil
-        sendTask = nil
-        currentRequest = nil
-        runningTool = nil
-        pending = nil
     }
+
+    func cancelAllChats() {
+        voice.cancel()
+        voice.agentCallbacks.cancelAll()
+        for id in Array(homeRuns.keys) { cancel(chat: id) }
+        agentHub.cancelAll()
+    }
+
     func activeDisplayAgentRuns(for chat: UUID) -> [AgentLaunch] {
         var ordered = [UUID]()
         var seen = Set<UUID>()
         func append(_ ids: [UUID]) {
             for id in ids where seen.insert(id).inserted { ordered.append(id) }
         }
-        if let chain = agentChain, chain.chat == chat {
+        if let chain = homeRuns[chat]?.chain {
             append(chain.unattachedTicketIDs)
         }
         append(voice.agentCallbacks.displayTicketIDs(for: chat))
@@ -1053,7 +1074,7 @@ struct PersonalDesk: Codable, Equatable {
     }
 
     func isWaitingForAgentSynthesis(chat: UUID) -> Bool {
-        (waitingForAgents != nil && pending == chat) || voice.agentCallbacks.hasPending(for: chat)
+        homeRuns[chat]?.waitingForAgents == true || voice.agentCallbacks.hasPending(for: chat)
     }
 
     // Do not forward retired local commands (including their arguments) to a provider.
@@ -1064,29 +1085,47 @@ struct PersonalDesk: Codable, Equatable {
         return true
     }
 
-    func send(records: [MemoryRecord],singleAction:Bool = false) {
+    func send(records: [MemoryRecord], singleAction: Bool = false) {
         guard !rejectRetiredCommand() else { return }
-        let raw = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = raw.isEmpty && !chatInput.files.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
-        guard pending == nil, !text.isEmpty, chatInput.pendingTransfers == 0 else { return }
-        voice.stop()
-        let bound = activeChat?.boundConfiguration
-        if chatInput.configuration != bound { chatInput.bindConfiguration(bound) }
-        let agent = chatInput.agent
-        let selection = chatInput.options
-        if let issue = chatInput.imageInputIssue(chatInput.files,english:english) { chatInput.error=issue; return }
+        submit(activeChat ?? ChatLog(id: chatInput.address), message: draft, memories: chosen,
+               records: records, singleAction: singleAction, editor: chatInput)
+    }
+
+    // A phone request must not switch the Mac's chat, claim a draft folder,
+    // stop its microphone or take ownership of local attachments.
+    func sendFromMobile(_ chat: ChatLog, message: String, memories: [UUID], records: [MemoryRecord], singleAction: Bool) {
+        if let (name, _) = ChatCommand.parts(message.trimmingCharacters(in: .whitespacesAndNewlines)),
+           ChatCommand.retired.contains(name.lowercased()) { return }
+        let editor = HomeComposer(defaults: chatInput.defaults)
+        editor.folder = chatInput.folder
+        editor.choices = chatInput.choices
+        submit(chat, message: message, memories: memories, records: records, singleAction: singleAction, editor: editor)
+    }
+
+    private func submit(_ chat: ChatLog, message: String, memories: [UUID], records: [MemoryRecord],
+                        singleAction: Bool, editor: HomeComposer) {
+        let raw = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = raw.isEmpty && !editor.files.isEmpty ? t("请查看所选附件。", "Please inspect the attachments.") : raw
+        guard !isChatPending(chat.id), !text.isEmpty, editor.pendingTransfers == 0 else { return }
+        if editor === inputSession { voice.stop() }
+        let bound = chat.boundConfiguration
+        if editor.configuration != bound { editor.bindConfiguration(bound) }
+        let agent = editor.agent
+        let selection = editor.options
+        if let issue = editor.imageInputIssue(editor.files,english:english) { editor.error=issue; return }
         if agent == .codex && account?.signedIn == false && WorkDiscovery.shared.accounts[agent]?.inheritedAPI != true
         {
             showLogin = true
             return
         }
-        let attached = chatAttachments(in: records)
-        guard attached.count == chosen.count else {
+        let attached = chatAttachments(in: records, ids: memories)
+        guard attached.count == memories.count else {
             flash(t("有附件已失效或当前权限不足，请检查后再发送。", "Check unavailable or restricted memories before sending."))
             return
         }
         let hub = ConnectorHub.shared
-        let request = UUID()
+        let run = HomeRun()
+        let request = run.request
         let access:HomeAccess = singleAction ? .selected : effectiveHomeAccess
         let liveLibrary = assistantLibrary
         let channel =
@@ -1094,14 +1133,14 @@ struct PersonalDesk: Codable, Equatable {
             ? AssistantChannel(root: home.deletingLastPathComponent(), id: request) : nil
         var client = HomeChat(
             access: access, sources: hub.items.filter { $0.dreamEnabled && !$0.issue }.map(\.id),
-            directory: chatInput.folder ?? projectRoot)
+            directory: editor.folder ?? projectRoot)
         client.provider = agent
         client.settings = selection
         client.useEnvironment =
             agent == .codex && !ConnectorAI.enabled && WorkDiscovery.shared.accounts[agent]?.inheritedAPI == true
-        let fileURLs = chatInput.files
+        let fileURLs = editor.files
         do { client.files = try WorkFiles(fileURLs, agent) } catch {
-            chatInput.error = t("请检查附件大小或读取权限，已保留草稿。", "Attachment too large or inaccessible. Draft retained.")
+            editor.error = t("请检查附件大小或读取权限，已保留草稿。", "Attachment too large or inaccessible. Draft retained.")
             return
         }
         #if JARVIS_MEMORY_TEST
@@ -1120,7 +1159,7 @@ struct PersonalDesk: Codable, Equatable {
                 }
             }
         }
-        var thread = activeChat ?? ChatLog(id: chatInput.address)
+        var thread = chat
         if !attached.isEmpty {
             guard let history = try? DreamHistory.read(home), !DreamTransaction.hasPending(home: home) else { return }
             let refs = Set(attached.flatMap { $0.sourceReferences })
@@ -1164,27 +1203,27 @@ struct PersonalDesk: Codable, Equatable {
                 client.goalScope=scope
             }
         }
-        let temp = chatInput.temporaryFiles.intersection(fileURLs)
+        let temp = editor.temporaryFiles.intersection(fileURLs)
         var question = Entry(
             user: true, text: text, contextCount: attached.count, scope: access.rawValue, provider: agent.rawValue,
             model: selection.model)
         question.setAttachments(fileURLs, temporary: temp, pastedImage: t("粘贴图片", "Pasted image"))
-        chatInput.temporaryFiles.subtract(temp)
-        chatInput.removeFiles(fileURLs, cleanup: false)
-        chatInput.error = nil
+        editor.temporaryFiles.subtract(temp)
+        editor.removeFiles(fileURLs, cleanup: false)
+        editor.error = nil
         thread.archivedAt = nil
         thread.configuration = ConversationConfiguration(agent, selection)
         thread.entries.append(question)
-        currentRequest = request
-        runningTool = nil
         desk.chats = [thread] + desk.chats.filter { $0.id != id }
-        chatID = id
-        pending = id
-        failed = nil
-        draft = ""
-        chosen = []
+        if editor === inputSession {
+            chatID = id
+            draft = ""
+            chosen = []
+        }
+        failedRequests[id] = nil
         let chain = channel == nil ? nil : AgentChain(chat: id, question: question.id, app: self)
-        agentChain = chain
+        run.chain = chain
+        homeRuns[id] = run
         let language = english
         // One pair per user's request, including all returning background agent rounds.
         let hooks = JarvisHookRegistry.shared
@@ -1192,24 +1231,20 @@ struct PersonalDesk: Codable, Equatable {
         if hooks.hasHandlers(.chatStarted) {
             hooks.notify(point: .chatStarted, payload: .init(source: "home", metadata: ["id": request.uuidString]))
         }
-        sendTask = Task { [self] in
+        run.task = Task { [self] in
             var success = false
             defer {
                 if let finishTest, hooks.testID(for: .chatFinished) == finishTest {
-                    let completed = success && currentRequest == request && !storageProblem
+                    let completed = success && homeRuns[id] === run && !storageProblem
                     let status = Task.isCancelled ? "cancelled" : completed ? "succeeded" : "incomplete"
                     hooks.notify(point: .chatFinished, payload: .init(source: "home",
                         metadata: ["id": request.uuidString, "status": status]))
                 }
                 for url in temp { try? FileManager.default.removeItem(at: url) }
                 chain?.abandon()
-                if currentRequest == request {
-                    agentChain = nil
-                    currentRequest = nil
-                    runningTool = nil
-                    pending = nil
-                    sendTask = nil
-                    waitingForAgents = nil
+                run.task = nil
+                if homeRuns[id] === run {
+                    homeRuns[id] = nil
                     if success && !Task.isCancelled && !storageProblem {
                         DreamNotifications.shared.completed(.home(id), turn: request)
                     }
@@ -1227,9 +1262,9 @@ struct PersonalDesk: Codable, Equatable {
                 while true {
                     try Task.checkCancellation()
                     let answer = try await homeTurn(
-                        next, input, library: liveLibrary, chain: chain, request: request, questionID: question.id)
+                        next, input, library: liveLibrary, chat: id, run: run, questionID: question.id)
                     try Task.checkCancellation()
-                    guard currentRequest == request,
+                    guard homeRuns[id] === run,
                         let index = desk.chats.firstIndex(where: { $0.id == id })
                     else { return }
                     for tool in answer.tools where !tools.contains(tool) { tools.append(tool) }
@@ -1242,10 +1277,10 @@ struct PersonalDesk: Codable, Equatable {
                     let entryID = replyEntry.id
                     desk.chats[index].entries.append(replyEntry)
                     guard let chain, chain.hasAgents else { success = true; return }
-                    runningTool = .agentStatus
-                    waitingForAgents = Date()
+                    run.tool = .agentStatus
+                    run.waitingForAgents = true
                     guard let receipts = try await chain.collect() else {
-                        if currentRequest == request { waitingForAgents = nil }
+                        guard homeRuns[id] === run, !Task.isCancelled else { return }
                         let extra = chain.takeUnattachedReceipts()
                         if !extra.isEmpty,
                            let chatIdx = desk.chats.firstIndex(where: { $0.id == id }),
@@ -1257,9 +1292,9 @@ struct PersonalDesk: Codable, Equatable {
                         success = !chain.cancelled
                         return
                     }
-                    if currentRequest == request { waitingForAgents = nil }
+                    run.waitingForAgents = false
                     try Task.checkCancellation()
-                    guard currentRequest == request, let originIndex = desk.chats.firstIndex(where: { $0.id == id })
+                    guard homeRuns[id] === run, let originIndex = desk.chats.firstIndex(where: { $0.id == id })
                     else { return }
                     guard chain.accepts(self) else {
                         let remaining = chain.takeAllUnattachedReceipts()
@@ -1297,10 +1332,10 @@ struct PersonalDesk: Codable, Equatable {
                     input = try next.prompt(
                         question: text, history: thread.entries.filter { $0.id != question.id },
                         attachments: Array(attached), english: language)
-                    runningTool = nil
+                    run.tool = nil
                 }
             } catch {
-                guard !Task.isCancelled, currentRequest == request else { return }
+                guard !Task.isCancelled, homeRuns[id] === run else { return }
                 if error is CancellationError, let chain, !chain.accepts(self) {
                     if let i = desk.chats.firstIndex(where: { $0.id == id }) {
                         let remaining = chain.takeAllUnattachedReceipts()
@@ -1327,74 +1362,73 @@ struct PersonalDesk: Codable, Equatable {
                             scope: access.rawValue, tools: tools,
                             provider: agent.rawValue, model: selection.model,
                             agentReceipts: remaining.isEmpty ? nil : remaining))
-                    failed = id
+                    failedRequests[id] = request
                     return
                 }
                 if let i = desk.chats.firstIndex(where: { $0.id == id }),
                    let j = desk.chats[i].entries.lastIndex(where: { $0.id == question.id }) {
                     desk.chats[i].entries[j].failure = ChatFailure(error)
                 }
-                failed = id
+                failedRequests[id] = request
             }
         }
     }
     private func homeTurn(
-        _ client: HomeChat, _ prompt: String, library: MemoryStore?, chain: AgentChain?, request: UUID, questionID: UUID
+        _ client: HomeChat, _ prompt: String, library: MemoryStore?, chat: UUID, run: HomeRun, questionID: UUID
     ) async throws -> HomeChat.Reply {
         let turn = UUID()
-        activeHomeTurn = turn
+        run.turn = turn
+        let chain = run.chain
         let spawnedBefore = chain?.totalSpawned ?? 0
         var client = client
-        if client.agentFeedback == nil, client.access == .full, !client.memoryOnly, let chat = pending {
+        if client.agentFeedback == nil, client.access == .full, !client.memoryOnly {
             client.scheduleSave={ [weak self] draft in
-                guard let self,self.currentRequest==request,self.activeHomeTurn==turn,
-                      self.effectiveHomeAccess == .full,self.pending==chat,!self.storageProblem else{return false}
+                guard let self, self.homeRuns[chat] === run, run.turn == turn,
+                      self.effectiveHomeAccess == .full, !self.storageProblem else { return false }
                 var job=draft
                 job.homeChat=chat
                 return self.planner.save(job)
             }
         }
         if client.agentFeedback == nil {
-            let destination = pending.map { ReplyDestination.home($0) }
+            let destination = ReplyDestination.home(chat)
             client.onDriver = { [weak self] driver in
                 driver.host?.observesHomeTools = true
                 driver.inputDestination = destination
                 Task { @MainActor in
-                    guard let self, self.activeHomeTurn == turn, self.currentRequest == request else { return }
-                    self.guideDriver = driver
+                    guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+                    run.driver = driver
                 }
             }
         } else {
             client.onDriver = { $0.host?.observesHomeTools = true }
         }
         let stream = ChatStream()
-        liveChat = stream.snapshot
-        let watch = stream.watch(additionalVersion: { [weak self] in self?.guideDriver?.version ?? -1 }) { [weak self] frame in
-            guard let self, self.currentRequest == request, self.activeHomeTurn == turn else { return }
-            self.liveChat = frame
-            if let driver=self.guideDriver {
-                if self.chatID == self.pending { self.chatInput.applyCatalog(driver) }
-                let journal=driver.snapshot
-                self.liveGoal=journal.goal
-                self.liveTeam = journal.homeActivity
+        run.frame = stream.snapshot
+        let watch = stream.watch(additionalVersion: { run.driver?.version ?? -1 }) { [weak self] frame in
+            guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+            run.frame = frame
+            if let driver = run.driver {
+                if self.chatID == chat { self.chatInput.applyCatalog(driver) }
+                let journal = driver.snapshot
+                run.goal = journal.goal
+                run.team = journal.homeActivity
             }
         }
         defer {
             watch.cancel()
-            if activeHomeTurn == turn {
-                activeHomeTurn = nil
-                guideDriver = nil
-                liveGoal = nil
-                liveChat = nil
-                liveTeam = nil
-            }
+            run.turn = nil
+            run.driver = nil
+            run.goal = nil
+            run.frame = nil
+            run.team = nil
         }
         let channel = client.channelID.map { AssistantChannel(root: home.deletingLastPathComponent(), id: $0) }
         try channel?.open()
         let server = Task { @MainActor [weak self] in
             if let self, let channel, let library {
                 await channel.serve(app: self, memories: library, chain: chain) {
-                    self.currentRequest == request && self.activeHomeTurn == turn
+                    self.homeRuns[chat] === run && run.turn == turn
                 }
             }
         }
@@ -1408,12 +1442,12 @@ struct PersonalDesk: Codable, Equatable {
                     payload: .init(source: client.provider.rawValue, scope: client.access.rawValue,
                                    metadata: ["turn": turn.uuidString]))
                 try Task.checkCancellation()
-                guard currentRequest == request, activeHomeTurn == turn else { throw CancellationError() }
+                guard homeRuns[chat] === run, run.turn == turn else { throw CancellationError() }
             }
             var reply = try await client.run(prompt, stream: stream) { [weak self] tool in
                 Task { @MainActor in
-                    guard let self, self.currentRequest == request, self.activeHomeTurn == turn else { return }
-                    self.runningTool = tool
+                    guard let self, self.homeRuns[chat] === run, run.turn == turn else { return }
+                    run.tool = tool
                 }
             }
             reply.activity = stream.finish()
@@ -1430,11 +1464,11 @@ struct PersonalDesk: Codable, Equatable {
                 tools: [HomeTool.agentSpawn.rawValue], activity: stream.finish()
             )
         } catch {
-            if client.agentFeedback == nil, currentRequest == request, let pending,
-               let i = desk.chats.firstIndex(where: { $0.id == pending }),
+            if client.agentFeedback == nil, homeRuns[chat] === run, run.turn == turn,
+               let i = desk.chats.firstIndex(where: { $0.id == chat }),
                let j = desk.chats[i].entries.lastIndex(where: { $0.id == questionID }) {
                 desk.chats[i].entries[j].activity = stream.finish(.failed)
-                desk.chats[i].entries[j].goal=guideDriver?.snapshot.goal
+                desk.chats[i].entries[j].goal = run.driver?.snapshot.goal
             }
             throw error
         }

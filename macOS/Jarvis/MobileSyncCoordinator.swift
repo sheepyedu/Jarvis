@@ -69,9 +69,12 @@ struct MobileSyncDelta {
     }
     private var previousChats = [UUID: ChatRevision]()
     private var sequenceBase = [UUID: (UUID, Int)]()
-    private var lastLive = ""
-    private var lastLiveTools = [String]()
-    private var pending: UUID?
+    private struct LiveReply {
+        let request: UUID
+        var text = ""
+        var tools = [String]()
+    }
+    private var liveReplies = [UUID: LiveReply]()
     private var started = false
     private var stateDirty = false
     var syncCursor: Int64 { checkpoint.cursor }
@@ -145,9 +148,7 @@ struct MobileSyncDelta {
         reviewNextCheck = .distantPast
         previousChats.removeAll()
         sequenceBase.removeAll()
-        lastLive = ""
-        lastLiveTools.removeAll()
-        pending = nil
+        liveReplies.removeAll()
         if started { checkpoint.cursor += 1; stateDirty = true; try? flush() }
         started = false
         app = nil
@@ -387,26 +388,26 @@ struct MobileSyncDelta {
             previousChats = current
             dirty = false
         }
-        let active = app?.pending
-        if pending != active {
-            if let previous = pending {
-                var done: MobileJSON = ["chat_id": previous.uuidString, "failed": app?.failed == previous]
-                done["tools"] = desk.chats.first { $0.id == previous }?.entries.last?.tools
-                emit("chat.done", done)
-            }
-            pending = active
-            lastLive = ""
-            lastLiveTools.removeAll()
+        var active = app?.homeRuns.mapValues(\.request) ?? [:]
+        if let voice = app?.voice, let chat = voice.turnChatID { active[chat] = voice.turn }
+        for (id, reply) in liveReplies where active[id] == nil {
+            var done: MobileJSON = ["chat_id": id.uuidString, "failed": app?.failedRequests[id] == reply.request]
+            done["tools"] = desk.chats.first { $0.id == id }?.entries.last?.tools
+            liveReplies[id] = nil
+            emit("chat.done", done)
         }
-        if let active, let frame = app?.liveChat {
-            let text = frame.text, tools = frame.activity.completedTools
-            if text != lastLive || tools != lastLiveTools {
-                let append = text.hasPrefix(lastLive)
-                let fragment = append ? String(text.dropFirst(lastLive.count)) : text
-                emit("chat.delta", ["chat_id": active.uuidString, "text": fragment, "reset": !append, "tools": tools])
-                lastLive = text
-                lastLiveTools = tools
-            }
+        for (id, request) in active {
+            let previous = liveReplies[id]
+            let sameRequest = previous?.request == request
+            let last = sameRequest ? previous?.text ?? "" : ""
+            let frame = app?.liveFrame(for: id)
+            let text = frame?.text ?? "", tools = frame?.activity.completedTools ?? []
+            guard !sameRequest || text != last || tools != previous?.tools else { continue }
+            liveReplies[id] = LiveReply(request: request, text: text, tools: tools)
+            guard frame != nil || previous != nil else { continue }
+            let append = sameRequest && text.hasPrefix(last)
+            let fragment = append ? String(text.dropFirst(last.count)) : text
+            emit("chat.delta", ["chat_id": id.uuidString, "text": fragment, "reset": !append, "tools": tools])
         }
         if reviewDirty {
             let current = try review([:], cached: true)
@@ -825,14 +826,15 @@ struct MobileSyncDelta {
             return row
         case "chat.stop":
             if let app {
-                guard app.pending == id else { throw MobileError.not_found }
-                app.cancel()
+                guard app.isChatPending(id) else { throw MobileError.not_found }
+                app.cancel(chat: id)
+                liveReplies[id] = nil
             }
             emit("chat.done", ["chat_id": id.uuidString, "stopped": true])
         case "chat.steer":
             let message = try text(body, "text")
             if let app {
-                guard app.pending == id, let driver = app.guideDriver, driver.canGuide,
+                guard let driver = app.homeRuns[id]?.driver, driver.canGuide,
                       log.entries.last(where: \.user)?.scope != "full" || (device.maxAccess == .full && unlocked),
                       driver.guide(message, receipt: { _ in }) else { throw MobileError.busy }
             } else if let i = test?.desk.chats.firstIndex(where: { $0.id == id }) {
@@ -850,21 +852,11 @@ struct MobileSyncDelta {
                   ids.allSatisfy({ id in records.contains { $0.id == id && !$0.isFrozen && !$0.isPrivate } })
             else { throw MobileError.unauthorized }
             if let app {
-                guard app.pending == nil, !app.voice.active, !app.firstRunning, !app.storageProblem,
-                      app.chatInput.pendingTransfers == 0, selected || app.effectiveHomeAccess.rawValue == scope
-                else { throw MobileError.busy }
-                // Do not discard local files, memories, draft text or sidebar selection.
-                let old = (app.chatID, app.chatInput.address, app.draft, app.chosen, app.chatInput.files, app.chatInput.error)
-                defer {
-                    app.chatID = old.0
-                    app.chatInput.address = old.1
-                    (app.draft, app.chosen, app.chatInput.files, app.chatInput.error) = (old.2, old.3, old.4, old.5)
-                }
-                app.chatID = original?.id
-                app.chatInput.address = id
-                (app.draft, app.chosen, app.chatInput.files) = (message, ids, [])
-                app.send(records: records.filter { !$0.isPrivate }, singleAction: selected)
-                guard app.pending == id else { throw MobileError.unavailable }
+                guard !app.isChatPending(id), app.voice.activeChatID != id, !app.firstRunning, !app.storageProblem,
+                      selected || app.effectiveHomeAccess.rawValue == scope else { throw MobileError.busy }
+                app.sendFromMobile(log, message: message, memories: ids,
+                                   records: records.filter { !$0.isPrivate }, singleAction: selected)
+                guard app.isChatPending(id) else { throw MobileError.unavailable }
             } else if let test {
                 log.entries.append(Entry(user: true, text: message, scope: scope))
                 test.desk.chats.removeAll { $0.id == id }

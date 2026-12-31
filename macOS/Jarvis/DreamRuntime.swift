@@ -50,7 +50,7 @@ extension DreamEntry {
         let snapshot = try DreamHistory.read(app.home)
         try approval.consume(app, history: snapshot)
         guard task == nil, engine.job == nil, materialJob == nil, !retiring,
-              !paused, app.pending == nil, !app.storageProblem, !library.error else {
+              !paused, !app.hasPendingChats, !app.storageProblem, !library.error else {
             throw MemoryTools.Issue.unavailable
         }
         history = snapshot
@@ -96,9 +96,8 @@ extension DreamEntry {
         materialJob?.cancel()
         task?.cancel()
         engine.job?.cancel()
-        if app.pending != nil { app.cancel() }
+        app.cancelAllChats()
         app.loadedMemoryChat?.cancel()
-        app.agentHub.cancelAll()
         _ = await materialJob?.result
         await task?.value
         await engine.job?.value
@@ -288,7 +287,7 @@ extension DreamEntry {
     // Never block local edits on network readiness or an account probe.
     private func handleOfflineWork(_ app: JarvisStore, _ library: MemoryStore, manual: Bool, now: Date) -> Bool {
         guard !library.localWork.isEmpty, !retiring, materialJob == nil, task == nil, engine.job == nil,
-              !paused, issue != "history_unreadable", app.pending == nil,
+              !paused, issue != "history_unreadable", !app.hasPendingChats,
               manual || (history.manualOnly != true && library.localWork.contains {
                   history.following($0.at, calendar: cal) <= now
               }) else { return false }
@@ -326,7 +325,7 @@ extension DreamEntry {
             app.flash(app.t("请先开启完全访问权限后再立即整理。", "Allow Full Access before organizing now."))
             return
         }
-        if app.pending != nil {
+        if app.hasPendingChats {
             app.flash(app.t("当前有对话正在回复，请等待回复完成后再立即整理。", "Wait for the current reply to finish before organizing now."))
             return
         }
@@ -376,7 +375,7 @@ extension DreamEntry {
         let connectorsReady = (ConnectorHub.shared.lastRefresh != nil && !ConnectorHub.shared.refreshing)
             || (allowWithoutConnectorRefresh && history.cursor != nil)
         guard profile == app.home, !paused, !retiring, materialJob == nil, task == nil, engine.job == nil, app.homeAccess == .full,
-              app.pending == nil, connectorsReady,
+              !app.hasPendingChats, connectorsReady,
               canStart(at: now, manual: manual) else { return }
         if history.cursor == nil {
             do {
@@ -441,7 +440,7 @@ extension DreamEntry {
         if app.account?.signedIn != true || history.retry != nil || issue == "authorization" {
             await app.loadAccount()
         }
-        guard !Task.isCancelled, !paused, app.homeAccess == .full, app.pending == nil else { return }
+        guard !Task.isCancelled, !paused, app.homeAccess == .full, !app.hasPendingChats else { return }
         guard app.account?.signedIn == true else {
             let unavailable = app.account?.signedIn == nil || WorkBridge.resolve("codex") == nil
             recordFailure(unavailable ? DreamInterruption.startup.rawValue : "authorization", app: app)

@@ -279,7 +279,7 @@ extension JarvisStore {
         #if JARVIS_PREVIEW
             return
         #else
-            guard !app.storageProblem, app.pending == nil else { return }
+            guard !app.storageProblem, !app.hasPendingChats else { return }
             if running {
                 if force { queued = true }
                 return

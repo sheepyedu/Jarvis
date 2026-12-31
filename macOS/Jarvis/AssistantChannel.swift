@@ -259,7 +259,7 @@ struct AssistantChannel: Sendable {
                             readWindows[ref, default: []].append(text)
                             return ref
                         }
-                        if !refs.isEmpty, let owner = app.pending,
+                        if !refs.isEmpty, let owner = chain?.chat,
                            let i = app.desk.chats.firstIndex(where: { $0.id == owner }) {
                             let prior = app.desk.chats[i].materialRefs ?? []
                             app.desk.chats[i].materialRefs = prior.union(refs)
@@ -301,7 +301,7 @@ struct AssistantChannel: Sendable {
         case "review_generate", "review_status", "dream_status", "dream_first":
             return try DreamingEngine.shared.command(name, args: args, app: app, memories: memories)
         default:
-            return try AssistantEdits.apply(name: name, args: args, app: app, memories: memories)
+            return try AssistantEdits.apply(name: name, args: args, app: app, memories: memories, chat: chain?.chat)
         }
     }
 }

@@ -154,9 +154,9 @@ import Foundation
         app.draft = "not sent"
         try reject { _ = try capture() }
         app.draft = ""
-        app.pending = UUID()
+        app.homeRuns[UUID()] = .init()
         try reject { _ = try capture() }
-        app.pending = nil
+        app.homeRuns.removeAll()
         let file = try capture()
         try expect(
             try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600, "snapshot permissions")

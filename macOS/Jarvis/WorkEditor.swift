@@ -162,9 +162,9 @@ import SwiftUI
     }
 }
 extension HomeComposer {
-    func pasteImage(_ data: Data) {
-        guard files.count < 32, data.count < 24 * 1024 * 1024, !data.isEmpty else {
-            error = JarvisLanguage.text("图片或附件数量超限", "Attachment limit")
+    func pasteImage(_ data: Data, into draft: DraftFiles) {
+        guard draft.files.count < 32, data.count < 24 * 1024 * 1024, !data.isEmpty else {
+            draft.error = JarvisLanguage.text("图片或附件数量超限", "Attachment limit")
             return
         }
         #if JARVIS_SANDBOX
@@ -178,8 +178,8 @@ extension HomeComposer {
             try data.write(to: url, options: .withoutOverwriting)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             temporaryFiles.insert(url)
-            attach([url])
-        } catch { self.error = JarvisLanguage.text("无法读取剪贴板图片", "Clipboard image unavailable") }
+            draft.attach([url])
+        } catch { draft.error = JarvisLanguage.text("无法读取剪贴板图片", "Clipboard image unavailable") }
     }
 }
 

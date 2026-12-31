@@ -232,7 +232,18 @@ import UniformTypeIdentifiers
         let material = copies.first { MaterialDream.reference($0) == ref }!
         let evidence = try await TimelineEvent.evidence(ref, history: app.memoryRuntime.history, app: app)
         precondition(evidence.text.contains(project.evidenceQuotes!.first!.quote))
+        let retired = ChatLog(entries: [Entry(user: true, text: "Source")], materialRefs: [ref])
+        let kept = ChatLog(entries: [Entry(user: true, text: "Other")])
+        app.desk.chats += [retired, kept]
+        app.openChat(retired.id)
+        app.draft = "Retire with source"
+        let receiver = app.chatInput.attachments
+        app.openChat(kept.id)
+        app.draft = "Keep this draft"
+        precondition(app.inputDrafts[retired.id]?.attachments === receiver)
         _ = try await app.memoryRuntime.revoke(material, app: app, library: memory)
+        precondition(app.inputDrafts[retired.id] == nil && receiver.discarded)
+        precondition(app.chatID == kept.id && app.draft == "Keep this draft")
         precondition(!memory.allRecords.contains { $0.id == project.id } && app.materials.records.count == copies.count - 1)
         try sample.clear()
         precondition(!fm.fileExists(atPath: sample.root.path))
