@@ -23,12 +23,16 @@ import SQLite3
             try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: root) }
             try expect(WorkBridge.resolve("codex")?.hasSuffix("/mock-assistant") == true, "fixture CLI required")
+            try relatedMemories()
+            try taskPairLookups()
+            try archiveSuggestions()
             try await localOrganizing(root)
             try deadlines(root)
             try progressLabels()
             try schedule()
             try await deferredPeriodEnd(root)
             try deltaTools()
+            try deltaOverviewGroups()
             try await materialFormats(root)
             try await materialDelivery(root)
             try await materialLifecycle(root)
@@ -50,6 +54,79 @@ import SQLite3
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func relatedMemories() throws {
+        var source = MemoryRecord(title: "Task", body: "", category: .tasks)
+        let incoming = MemoryRecord(title: "Incoming", body: "", category: .projects, links: [source.id])
+        let outgoing = MemoryRecord(title: "Outgoing", body: "", category: .projects)
+        let unrelated = MemoryRecord(title: "Other", body: "", category: .projects)
+        let projects = [incoming, unrelated, outgoing]
+        try expect(source.related(in: projects) == [incoming], "reverse link with no outgoing links")
+        source.links = [outgoing.id, UUID(), outgoing.id, incoming.id]
+        try expect(source.related(in: projects) == [incoming, outgoing], "preserve scope and order across duplicate links")
+        try expect(source.related(in: []).isEmpty, "no visible candidates")
+    }
+
+    static func taskPairLookups() throws {
+        let muted = MemoryRecord(title: "Muted", body: "", category: .tasks)
+        let done = MemoryRecord(title: "Completed", body: "", category: .tasks, state: 4)
+        let other = MemoryRecord(title: "Other", body: "", category: .tasks)
+        var todo = JournalTodo(text: "Shared")
+        let second = JournalTodo(text: "Second")
+        let pairs = [
+            TaskPair(muted, todo: todo.id, fromTodo: false, muted: true),
+            TaskPair(done, todo: todo.id, fromTodo: false),
+            TaskPair(other, todo: todo.id, fromTodo: false),
+            TaskPair(done, todo: second.id, fromTodo: false),
+        ]
+        let index = DreamTaskPairIndex(pairs)
+        try expect(index.pairedTaskIDs == [muted.id, done.id, other.id], "keep even muted tasks")
+        try expect(index.taskID(for: todo) == done.id, "first unmuted pair includes completed tasks")
+        todo.privateTaskID = UUID()
+        try expect(index.taskID(for: todo) == todo.privateTaskID, "private task takes precedence")
+        let direct = JournalTodo(id: done.id, text: "Direct")
+        for todos in [["t1": todo, "t2": second], ["t1": todo, "t2": second, "t3": direct]] {
+            let origins = index.origins(in: todos)
+            for row in [muted, done, other] {
+                let paired = pairs.first { $0.task == row.id && $0.muted != true }?.todo
+                let expected = todos.first { $0.value.id == paired || $0.value.id == row.id }?.key
+                try expect(origins[row.id] == expected, "first matching todo in catalog order")
+            }
+        }
+    }
+
+    static func archiveSuggestions() throws {
+        let proposal = TodoCompletionProposal(signature: "review", at: now, reason: "Delivered", sources: [])
+        var desk = PersonalDesk()
+        var task = MemoryRecord(title: "Follow up", body: "", category: .tasks, isPrivate: true, state: 3)
+        let direct = MemoryRecord(title: "Direct", body: "", category: .projects, state: 2,
+                                  links: [task.id], finishProposal: proposal)
+        let reverse = MemoryRecord(title: "Reverse", body: "", category: .projects, finishProposal: proposal)
+        let independent = MemoryRecord(title: "Independent", body: "", category: .projects, finishProposal: proposal)
+        var rows = [direct, reverse, independent]
+        let shown = ArchiveSuggestion.pending(rows, desk)
+        try expect(shown.count == 3, "projects initially eligible")
+
+        // A private task linked after opening the sheet blocks both projects on revalidation.
+        task.links = [reverse.id]
+        rows.append(task)
+        do {
+            try ArchiveSuggestion.resolve(shown, complete: true, rows: &rows, desk: &desk, at: now)
+            throw Failure(check: "stale project suggestion accepted")
+        } catch DreamTransaction.Failure.conflict {}
+        try expect(ArchiveSuggestion.pending(rows, desk).map(\.id) == [.project(independent.id)], "both link directions")
+        var stale = rows
+        try expect(TaskSync.clearObsoleteSuggestions(&stale) &&
+            stale.filter { $0.finishProposal != nil }.map(\.id) == [independent.id], "same rule when clearing proposals")
+
+        rows[3].frozenAt = now
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "frozen tasks do not block projects")
+        rows[3].frozenAt = nil
+        rows[3].state = 4
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "completed tasks do not block projects")
     }
 
     static func projectClassification(_ root: URL) throws {
@@ -614,6 +691,48 @@ import SQLite3
         try expect(try scalar(index.file, "SELECT count(*) FROM deleted_delta WHERE ref='\(rows[5].ref)'") == 1
             && index.row(rows[5].ref) == nil, "deleted_delta storage")
         print("PASS delta overview, search, context, evidence and tombstone exclusion")
+    }
+
+    static func deltaOverviewGroups() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        // The same storage bucket spans multiple days, sources and topics.
+        let events: [(String, String?)] = [
+            ("mail", "a"), ("notes", nil), ("notes", "b"),
+            ("mail", "a"), ("notes", "b"), ("notes", "b"), ("mail", "a"),
+        ]
+        let rows = events.enumerated().map { i, event in
+            let (source, directKey) = event
+            let date = (i < 3 ? yesterday : today).addingTimeInterval(Double(i + 1) * 60)
+            return DreamEvidence(ref: DreamInputs.reference(source, "overview-\(i)"), source: source,
+                date: date, title: source, text: "Event \(i)", mine: false, directKey: directKey)
+        }
+        let end = today.addingTimeInterval(3600)
+        let deltas = rows.dropLast().map { row in
+            DreamDeltaIndex.DeltaItem(ref: row.ref, source: row.source, occurred: row.date, discovered: end,
+                changeKind: .new, isLate: false, signature: DreamStamp.signature(row), revision: nil)
+        }
+        let index = try DreamDeltaIndex.build(rows: rows, deltas: deltas, end: end, coverage: [])
+        defer { index.cleanUp() }
+        func check(_ args: Object, _ field: String, _ expected: [(String, Int)], next: Int? = nil) throws {
+            let page = try DreamDeltaReader.query(file: index.file, method: "timeline_overview", args: args)
+            guard let groups = page["items"] as? [Object], groups.count == expected.count,
+                  page["next_offset"] as? Int == next else { throw Failure(check: "overview page \(args)") }
+            for (group, (key, count)) in zip(groups, expected) {
+                try expect(group[field] as? String == key && group["count"] as? Int == count,
+                    "overview \(args) expected \(key) with \(count) events")
+            }
+        }
+        try check([:], "day", [(DreamHistory.stamp(yesterday), 3), (DreamHistory.stamp(today), 3)])
+        try check(["group_by": "source"], "source", [("mail", 2), ("notes", 4)])
+        try check(["group_by": "conversation"], "topic", [("g3", 3), ("g1", 2), ("g2", 1)])
+        try check(["group_by": "people"], "topic", [("g3", 3), ("g1", 2)])
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1],
+            "source", [("notes", 4)], next: 1)
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1, "offset": 1],
+            "source", [("mail", 3)])
+        print("PASS delta overview groups, direct threads and pagination")
     }
 
     static func coverage() throws {
