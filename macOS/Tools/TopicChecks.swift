@@ -99,24 +99,24 @@ enum TopicChecks {
 
         let oldTask = TopicActions.draft(.tasks)
         let decoded = try JSONDecoder().decode(MemoryRecord.self, from: JSONEncoder().encode(oldTask))
-        precondition(decoded.importance == nil && decoded.topicRank == .unassigned && decoded.topicArea == .unassigned)
+        precondition(decoded.importance == nil && decoded.topicRank == .unassigned && decoded.taskDomain == nil)
+        let domains: [String?] = ["work", "life", nil]
         let all = TopicRank.allCases.flatMap { rank in
-            TopicArea.allCases.map { area in
-                TopicRefinement(rank: rank, area: area).applying(to: TopicActions.draft(.tasks))
+            domains.map { domain in
+                var task = TopicActions.draft(.tasks)
+                task.taskDomain = domain
+                return TopicRefinement(rank: rank).applying(to: task)
             }
         }
-        precondition(all.count == 12 && all.filter(TopicRefinement().matches).count == 12)
+        precondition(all.count == 12 && all.allSatisfy(TopicRefinement().matches))
         for rank in TopicRank.allCases {
-            for area in TopicArea.allCases {
-                let filter = TopicRefinement(rank: rank, area: area)
-                let hits = all.filter(filter.matches)
-                precondition(hits.count == 1 && hits[0].topicRank == rank && hits[0].topicArea == area)
-                let note = filter.applying(to: TopicActions.draft(.knowledge))
-                precondition(filter.matches(note) && note.taskDomain == nil && note.topicRank == rank)
-            }
+            let filter = TopicRefinement(rank: rank)
+            let hits = all.filter(filter.matches)
+            precondition(hits.map(\.taskDomain) == domains && hits.allSatisfy { $0.topicRank == rank })
+            let note = filter.applying(to: TopicActions.draft(.knowledge))
+            precondition(filter.matches(note) && note.taskDomain == nil && note.topicRank == rank)
         }
         precondition(Set(TopicRank.allCases.map(\.color)).count == 4)
-        precondition(Set(TopicArea.allCases.map(\.icon)).count == 3)
         precondition(all.reversed().sorted(by: TopicOrder.priority.precedes).first?.topicRank == .important)
 
         let model = MemoryStore(folder: folder)

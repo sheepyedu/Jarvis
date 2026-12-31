@@ -11,22 +11,19 @@ struct MemoryWeeklyHistoryView: View {
     let records: [MemoryRecord]
     let onBack: () -> Void
 
-    private var digests: [WeeklyMemoryDigest] {
-        DreamingEngine.weeklyDigests(home: app.home, history: runtime.history, records: records)
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let reports = ReportWeek.archive(home: app.home, history: runtime.history, records: records)
+        return VStack(alignment: .leading, spacing: 16) {
             headerBar
 
-            if digests.isEmpty {
+            if reports.isEmpty {
                 ContentUnavailableView {
                     Label(app.t("暂无周报历史", "No weekly reports yet"), systemImage: "calendar")
                 } description: {
                     Text(
                         app.t(
-                            "每周一系统会根据上周的新增记忆自动生成周报，届时会保存在这里。",
-                            "Weekly summaries are automatically generated every Monday from last week's new memories."
+                            "开启自动整理后，Jarvis 会在每周日 22:00 根据当周记录生成周报。",
+                            "With automatic organization enabled, Jarvis generates a report from the week’s records on Sunday at 22:00."
                         )
                     )
                 }
@@ -34,8 +31,8 @@ struct MemoryWeeklyHistoryView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(digests) { digest in
-                            weeklyCard(digest)
+                        ForEach(reports) { report in
+                            weeklyCard(report)
                         }
                     }
                     .padding(.vertical, 2)
@@ -88,8 +85,8 @@ struct MemoryWeeklyHistoryView: View {
     private var scheduleNote: some View {
         Text(
             app.t(
-                "每周一根据上周的新增记忆自动生成",
-                "Auto-generated every Monday from last week's new memories"
+                "每周日 22:00 自动生成",
+                "Generated on Sundays at 22:00"
             )
         )
         .font(.callout)
@@ -97,7 +94,8 @@ struct MemoryWeeklyHistoryView: View {
         .lineLimit(1)
     }
 
-    private func weeklyCard(_ digest: WeeklyMemoryDigest) -> some View {
+    private func weeklyCard(_ report: ReportWeek.ArchiveEntry) -> some View {
+        let digest = report.digest
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
@@ -126,6 +124,12 @@ struct MemoryWeeklyHistoryView: View {
                 }
 
                 Spacer(minLength: 8)
+
+                if let week = report.week {
+                    Button(app.t("查看全文", "Read full report")) { app.showReport(week) }
+                        .buttonStyle(QuietPill(compact: true))
+                        .accessibilityIdentifier("memory.weeklyReport." + week.id)
+                }
 
                 Button {
                     exportMarkdown(digest)

@@ -21,13 +21,12 @@ enum SectionID: String, CaseIterable, Identifiable {
 }
 
 enum DeskMode: String, CaseIterable, Identifiable {
-    case chat, tasks, review, dream
+    case chat, tasks, dream
     var id: Self { self }
     func name(_ en: Bool) -> String {
         switch self {
         case .chat: en ? "Chat" : "聊天"
         case .tasks: en ? "To-do" : "待办"
-        case .review: en ? "Review" : "复盘"
         case .dream: en ? "Dreaming" : "整理"
         }
     }
@@ -35,7 +34,6 @@ enum DeskMode: String, CaseIterable, Identifiable {
         switch self {
         case .chat: "bubble.left"
         case .tasks: "checkmark.circle"
-        case .review: "sun.horizon"
         case .dream: "moon.stars"
         }
     }
@@ -335,8 +333,6 @@ struct PersonalDesk: Codable, Equatable {
     var dreamFeaturedTodo: UUID?
     var dreamDay: Date?
     var dreamStartPage = 0
-    var reviewDay: Date?
-    @Published var showReviewSources = false
     @Published var weeklyPopup: ReportWeek?
     @Published var reportArchive = false
     @Published var reportSelection: ReportWeek?

@@ -217,6 +217,7 @@ struct WeChatPackage: Sendable {
     private static func guideRanges(for digest: String) -> [String: Range<Int>]? {
         switch digest {
         case WeChatPackageIndex.sha256: return WeChatPackageIndex.guides
+        case GuidePackD4256A70Index.sha256: return GuidePackD4256A70Index.guides
         case GuidePack62658610Index.sha256: return GuidePack62658610Index.guides
         case Released994WeChatPackageIndex.sha256: return Released994WeChatPackageIndex.guides
         case PreviousWeChatPackageIndex.sha256: return PreviousWeChatPackageIndex.guides

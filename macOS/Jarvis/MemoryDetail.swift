@@ -130,7 +130,6 @@ struct MemoryDetail: View {
                                     MemoryChip(title: stage.label(app.english), color: stage.color)
                                 }
                                 if item.category == .projects { ProjectTypeBadge(row: item) }
-                                if item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
                                 if item.isPrivate { MemoryChip(title: app.t("私密", "Private"), icon: "lock.fill") }
                             }
                         }

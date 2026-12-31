@@ -8,7 +8,6 @@ struct DeskHome: View {
             switch app.firstRunning ? .chat : app.mode {
             case .chat: Conversation()
             case .tasks: TodoDesk()
-            case .review: DailyReview()
             case .dream: DreamDesk()
             }
         }.animation(reduce ? nil : .easeOut(duration: 0.12), value: app.mode)
@@ -345,7 +344,6 @@ struct Conversation: View {
     private var suggestions: some View {
         HStack(spacing: 10) {
             quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
-            quick("sun.horizon", app.t("回顾今天", "Review today")) { app.mode = .review }
         }
     }
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -572,9 +570,6 @@ struct Conversation: View {
                 return
             case "memory":
                 picker = ContextRoute(updates: false)
-                return
-            case "review":
-                app.mode = .review
                 return
             case "stop":
                 app.cancel()

@@ -40,6 +40,4 @@ In Jarvis, click Done to return to the list and reopen the source. Its Last succ
 
 If access is missing, enable and publish the required permissions in Feishu, then authorize again. Only Browser OAuth needs the redirect URL and offline_access setup. Review the preview and confirm the import after authorization.
 
-Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only.
-
 In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

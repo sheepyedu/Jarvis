@@ -96,7 +96,7 @@ struct BriefingDesk<Dashboard: View>: View {
                     } else {
                         pending = BriefingRequest(key: key, prompt: kind.prompt(facts, english: app.english))
                     }
-                }.disabled(!busy && !enabled).tourTarget(.daily, when:kind == .review)
+                }.disabled(!busy && !enabled)
             }
             .padding(.horizontal, 5).padding(.vertical, 5)
             .overlay(alignment: .top) { Divider().opacity(0.4).offset(y: -4) }

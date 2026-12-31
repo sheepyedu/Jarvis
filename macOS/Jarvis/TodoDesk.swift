@@ -231,7 +231,7 @@ struct TodoEditor: View {
     @State var item: JournalTodo
     private var title: String { item.text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool { !title.isEmpty && title.count <= 1600 }
-    private var tint: Color { item.taskDomain == TopicArea.life.rawValue ? .pink : app.accent }
+    private var tint: Color { app.accent }
     private func save() {
         guard valid else { return }
         var saved = item
@@ -257,16 +257,6 @@ struct TodoEditor: View {
                         .sheetInset().accessibilityLabel(app.t("待办内容", "To-do"))
                         .chatReturn { save() }
                     VStack(alignment: .leading, spacing: 11) {
-                        HStack {
-                            Label(app.t("任务类型", "Area"), systemImage: "square.grid.2x2")
-                            Spacer()
-                            Picker(app.t("任务类型", "Area"), selection: $item.taskDomain) {
-                                ForEach(TopicArea.allCases, id: \.self) { area in
-                                    Text(area.label(app.english)).tag(area.stored)
-                                }
-                            }.labelsHidden().pickerStyle(.segmented).fixedSize()
-                        }
-                        Divider()
                         Toggle(isOn: $item.priority) {
                             HStack {
                                 Label(app.t("标为重要", "Mark as important"), systemImage: item.priority ? "flag.fill" : "flag")

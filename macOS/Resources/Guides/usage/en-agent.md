@@ -13,7 +13,7 @@
 
 3. In Jarvis, click Sync now. Check what Jarvis will read and the period covered, then click Sync and wait for the time on the card to update.
 
-4. In Jarvis, open Review → Activity by hour → Sources. Select App sessions in Review sources and click Done. Check when you brought an app to the foreground.
+4. In Jarvis, check the last sync time on the App Usage card.
 
 ## CLI notes
 

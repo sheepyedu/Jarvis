@@ -311,8 +311,6 @@ struct DreamDesk: View {
                     .disabled(Calendar.current.isDateInToday(day)).accessibilityLabel(t("后一天", "Next day"))
                 }.buttonStyle(.plain).padding(.horizontal, 8).frame(height: 31)
                     .background(.quaternary.opacity(0.5), in: Capsule())
-                Button(action: openReview) { Label(t("复盘", "Review"), systemImage: "doc.text") }
-                    .buttonStyle(QuietPill(compact: true))
             } else if page == 2 {
                 Text(t("\(unread) 条待回应", "\(unread) unanswered")).font(.callout).foregroundStyle(.secondary)
             } else if let scanned = h.lastScan {
@@ -322,10 +320,6 @@ struct DreamDesk: View {
                 ).font(.caption).foregroundStyle(.secondary)
             }
         }.frame(minHeight: 32)
-    }
-    private func openReview() {
-        app.reviewDay = day
-        app.mode = .review
     }
     private var overview: some View {
         ScrollView {
@@ -359,7 +353,7 @@ struct DreamDesk: View {
                 }
                 DreamOverview(
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
-                    openReview: openReview, reply: { selectedMessage = $0 }
+                    reply: { selectedMessage = $0 }
                 )
                 .id(day)
             }.padding(.horizontal, 3).padding(.bottom, 18)

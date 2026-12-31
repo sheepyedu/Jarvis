@@ -126,9 +126,6 @@ import SwiftUI
                           ("claude","index"),("eml","reread")] {
             try await render(id,name,ConnectorPanel(id:id),680)
         }
-        let activity=configured.filter {["usage","browser","calendar","codex","claude","antigravity","orca"].contains($0.id)}
-        try await render("usage","review", ReviewSourcesSheet(items:activity,
-            initial:ReviewActivitySelection("usage,calendar,browser,codex")){_ in preconditionFailure("Unexpected save")},676)
         precondition(sources == ConnectorInfo.managedSources.union(["jarvis"]))
         print("PASS",sources.count,"sources",names.count,"offscreen examples")
     }

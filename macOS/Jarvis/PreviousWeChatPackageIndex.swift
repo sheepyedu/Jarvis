@@ -31,3 +31,14 @@ enum GuidePack62658610Index {
         "en-agent.md": 9303..<10122,
     ]
 }
+
+// Keep the original guide offsets for ZIPs issued before the Review page was retired.
+enum GuidePackD4256A70Index {
+    static let sha256 = "d4256a7022d5152081fcb0148edda1052a8fbd573896f9ddd344ba06dcfdc4b1"
+    static let guides = [
+        "zh-Hans-human.md": 1772..<7474,
+        "zh-Hans-agent.md": 7520..<8404,
+        "en-human.md": 8445..<13932,
+        "en-agent.md": 13973..<14792,
+    ]
+}

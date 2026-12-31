@@ -38,6 +38,4 @@ In Jarvis, click Done to return to the list and reopen the source. Its Last succ
 
 In Jarvis, if a number is missing, check that it appears in Messages on this Mac, then choose Set up → Reload.
 
-Choose this source in Review to count sent and received messages by hour. The activity chart contains counts only.
-
 In Jarvis, scheduled sync defaults to every 20 minutes. Click the interval on the card to change it, or choose On demand to refresh manually. Existing settings are kept.

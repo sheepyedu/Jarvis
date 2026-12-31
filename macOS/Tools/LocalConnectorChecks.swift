@@ -5,10 +5,11 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
         ("../output/0.993/Jarvis-WeChat.zip", PreviousWeChatPackageIndex.sha256),
         ("../output/0.994/Jarvis-WeChat.zip", Released994WeChatPackageIndex.sha256),
         (ProcessInfo.processInfo.environment["JARVIS_WECHAT_PACKAGE_62658610"], GuidePack62658610Index.sha256),
+        (ProcessInfo.processInfo.environment["JARVIS_WECHAT_PACKAGE_D4256A70"], GuidePackD4256A70Index.sha256),
     ]
     precondition(!WeChatPackage.approved(nil) && !WeChatPackage.approved(String(repeating: "0", count: 64)))
     precondition(WeChatPackage.approved(latest.digest))
-    precondition(Set(legacy.map { $0.1 } + [latest.digest]).count == 4)
+    precondition(Set(legacy.map { $0.1 } + [latest.digest]).count == legacy.count + 1)
     for (path, digest) in legacy {
         precondition(WeChatPackage.approved(digest))
         guard let path, FileManager.default.fileExists(atPath: path) else { continue }
@@ -24,6 +25,7 @@ private func checkWeChatGuideVersions(latest: WeChatPackage) throws {
     }
     for name in ["zh-Hans-human.md", "en-human.md"] {
         let doc = latest.guide(name) ?? ""
+        precondition(!doc.contains("复盘 →") && !doc.contains("Review →"))
         precondition(doc.contains("permission_denied") && doc.contains("example.chatlab.json"))
         precondition(doc.contains(name.hasPrefix("en-") ? "Start First Dream" : "开始首次 Dream"))
     }

@@ -150,6 +150,7 @@ struct TopicStateMenu: View {
 }
 
 struct MemoryTopicBoard: View {
+    @EnvironmentObject private var app: JarvisStore
     let type: MemoryCategory
     let items: [MemoryRecord]
     let results: [MemoryRecord]
@@ -161,6 +162,11 @@ struct MemoryTopicBoard: View {
     var highlighted: UUID? = nil
     var membership: TaskMembership = .unchanged
 
+    private var selectedProject: MemoryRecord? {
+        guard case .project(let id) = membership else { return nil }
+        return library.first { $0.category == .projects && $0.id == id }
+    }
+
     @ViewBuilder var body: some View {
         switch type {
         case .projects:
@@ -170,11 +176,16 @@ struct MemoryTopicBoard: View {
             )
             .id(state)
         case .tasks:
-            TaskAreaBoards(
-                rows: items, library: library, actions: actions, filtered: state != nil,
-                searching: searching, compact: compact, highlighted: highlighted, filter: membership
-            )
-            .id(highlighted)
+            let rows = TaskSync.taskRows(items, desk: app.desk, highlight: highlighted)
+            if rows.isEmpty {
+                ContentUnavailableView(app.t("暂无匹配任务", "No matching tasks"), systemImage: "tray")
+            } else {
+                TaskBoard(
+                    sections: TaskSections(rows, focused: state != nil || searching), index: TopicIndex(library),
+                    actions: actions, filtered: state != nil, compact: compact, project: selectedProject,
+                    highlighted: highlighted
+                ).id(highlighted)
+            }
         case .knowledge:
             KnowledgeShelf(rows: items, index: TopicIndex(library), actions: actions)
         case .life:
@@ -561,7 +572,7 @@ struct TaskBoard: View {
     let actions: TopicActions
     let filtered: Bool
     let compact: Bool
-    let area: TopicArea
+    let project: MemoryRecord?
     let highlighted: UUID?
     @State private var expanded = false
     private var revealing: Bool {
@@ -579,9 +590,8 @@ struct TaskBoard: View {
             Spacer(minLength: 1)
             if !actions.preview && lane < 2 {
                 Button {
-                    var draft = TopicActions.draft(.tasks, state: filtered ? items.first?.state : lane + 1)
-                    draft.taskDomain = area.stored
-                    actions.add(draft)
+                    let state = filtered ? items.first?.state : lane + 1
+                    actions.add(TopicActions.draft(.tasks, state: state, linkedTo: project))
                 } label: {
                     Image(systemName: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(app.t("添加任务", "Add task"))

@@ -142,8 +142,14 @@ struct ReportWeek: Identifiable, Equatable {
         return (summary, followUps)
     }
 
-    static func weeklyDigests(home: URL, history: DreamHistory, records: [MemoryRecord]) -> [WeeklyMemoryDigest] {
-        var byWeekStart = [String: WeeklyMemoryDigest]()
+    struct ArchiveEntry: Identifiable {
+        let digest: WeeklyMemoryDigest
+        let week: ReportWeek?
+        var id: String { digest.weekStart }
+    }
+
+    static func archive(home: URL, history: DreamHistory, records: [MemoryRecord]) -> [ArchiveEntry] {
+        var byWeekStart = [String: ArchiveEntry]()
         let decoder = JSONDecoder()
         for week in Self.history(home: home) {
             let key = BriefingKey(.weekly, day: week.sunday, home: home)
@@ -152,12 +158,13 @@ struct ReportWeek: Identifiable, Equatable {
                   !page.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { continue }
             let digest = makeWeeklyDigest(week: week, page: page, records: records)
-            byWeekStart[digest.weekStart] = digest
+            byWeekStart[digest.weekStart] = ArchiveEntry(digest: digest, week: week)
         }
         for stored in history.weeklyDigests?.values ?? [:].values {
             var item = stored
             item.summary = DreamV4Guards.clamp(item.summary, maxChars: DreamV4Guards.maxWeeklyDigestChars)
-            if let fromBriefing = byWeekStart[item.weekStart] {
+            let report = byWeekStart[item.weekStart]
+            if let fromBriefing = report?.digest {
                 if item.followUps.isEmpty && !fromBriefing.followUps.isEmpty {
                     item.followUps = fromBriefing.followUps
                 }
@@ -165,12 +172,9 @@ struct ReportWeek: Identifiable, Equatable {
                     item.newMemoryCount = fromBriefing.newMemoryCount
                 }
             }
-            byWeekStart[item.weekStart] = item
+            byWeekStart[item.weekStart] = ArchiveEntry(digest: item, week: report?.week)
         }
-        return byWeekStart.values.sorted {
-            if $0.weekStart != $1.weekStart { return $0.weekStart > $1.weekStart }
-            return $0.weekEnd > $1.weekEnd
-        }
+        return byWeekStart.values.sorted { $0.id > $1.id }
     }
 }
 
@@ -180,7 +184,7 @@ extension JarvisStore {
         guard week.deadline <= now, now.timeIntervalSince(week.deadline) < 604800,
             UserDefaults.standard.string(forKey: weeklyReadKey) != week.id
         else { return }
-        if reportSelection == week {
+        if reportArchive && reportSelection == week {
             dismissReport(week)
             return
         }
@@ -191,9 +195,8 @@ extension JarvisStore {
         weeklyPopup = nil
     }
     func showReport(_ week: ReportWeek) {
-        dismissReport(week)
-        section = .jarvis
-        mode = .review
+        if weeklyPopup == week { dismissReport(week) }
+        navigate(.page(.memory))
         reportSelection = week
         reportArchive = true
     }
@@ -202,7 +205,7 @@ extension JarvisStore {
 extension DreamingEngine {
     /// Builds or loads WeeklyMemoryDigest entries merging DreamHistory.weeklyDigests and BriefingStore weekly reports.
     static func weeklyDigests(home: URL, history: DreamHistory, records: [MemoryRecord]) -> [WeeklyMemoryDigest] {
-        ReportWeek.weeklyDigests(home: home, history: history, records: records)
+        ReportWeek.archive(home: home, history: history, records: records).map(\.digest)
     }
 
     /// Separate from weekly memory consolidation, which still runs after the day closes.

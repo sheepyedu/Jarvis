@@ -4,15 +4,14 @@ enum SidebarLink: Hashable, Identifiable {
     case page(SectionID)
     case topic(MemoryCategory)
 
-    case todos, review
+    case todos
 
-    static let defaultVisible: [Self] = [.page(.jarvis), .page(.memory), .todos, .review, .page(.connectors)]
+    static let defaultVisible: [Self] = [.page(.jarvis), .page(.memory), .todos, .page(.connectors)]
     static let core = defaultVisible
     static let all = core + MemoryCategory.allCases.map(Self.topic)
     var id: String {
         switch self {
         case .todos: "todos"
-        case .review: "review"
         case .page(let page): page.rawValue
         case .topic(let type): "memory." + type.rawValue
         }
@@ -20,7 +19,6 @@ enum SidebarLink: Hashable, Identifiable {
     var symbol: String {
         switch self {
         case .todos: DeskMode.tasks.icon
-        case .review: DeskMode.review.icon
         case .page(.jarvis): "square.and.pencil"
         case .page(let page): page.icon
         case .topic(let type): type.icon
@@ -33,7 +31,6 @@ enum SidebarLink: Hashable, Identifiable {
     func name(_ en: Bool) -> String {
         switch self {
         case .todos: DeskMode.tasks.name(en)
-        case .review: DeskMode.review.name(en)
         case .page(.jarvis): en ? "New chat" : "新建对话"
         case .page(let page): page.title(en)
         case .topic(let type): type.name(en)
@@ -51,9 +48,9 @@ struct SidebarLayout: Equatable {
         guard let ids = current ?? v3 ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v2")
             ?? defaults.stringArray(forKey: "jarvis.sidebar.items.v1") else { return Self() }
         var layout = Self(ids: ids)
-        if current == nil && v3 == nil {
+        if current == nil && v3 == nil && !layout.visible.contains(.todos) {
             let anchor = layout.visible.firstIndex(of: .page(.memory)) ?? layout.visible.firstIndex(of: .page(.jarvis)) ?? 0
-            layout.visible.insert(contentsOf: [SidebarLink.todos, .review].filter { !layout.visible.contains($0) }, at: anchor + 1)
+            layout.visible.insert(.todos, at: anchor + 1)
         }
         let normalized = layout.visible.map(\.id)
         if current != normalized { defaults.set(normalized, forKey: key) }
@@ -105,7 +102,6 @@ extension JarvisStore {
         if section == .jarvis {
             switch mode {
             case .tasks: return .todos
-            case .review: return .review
             case .dream: return .page(.memory)
             case .chat: break
             }
@@ -119,8 +115,8 @@ extension JarvisStore {
     func navigate(_ link: SidebarLink) {
         guard SidebarLink.all.contains(link) else { return }
         switch link {
-        case .todos, .review:
-            mode = link == .todos ? .tasks : .review
+        case .todos:
+            mode = .tasks
             section = .jarvis
         case .page(.jarvis):
             startNewChat()

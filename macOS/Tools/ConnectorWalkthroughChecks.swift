@@ -77,7 +77,6 @@ import SwiftUI
             "usage/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
             "claude/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
             "antigravity/confirm":(["立即同步","弹窗"],["sync now","confirm"]),
-            "usage/review":(["复盘","活动分布"],["review","activity"]),
             "codex/index":(["同步"],["sync"]),
             "claude/index":(["同步"],["sync"]),
             "antigravity/schedule":(["同步","间隔"],["sync","interval"]),

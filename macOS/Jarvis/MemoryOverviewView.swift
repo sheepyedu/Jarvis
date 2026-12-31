@@ -149,6 +149,8 @@ struct MemoryOverviewView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("memory.weeklyHistory")
+                .tourTarget(.weekly)
             }
 
             // Digest Body with inline clickable project links

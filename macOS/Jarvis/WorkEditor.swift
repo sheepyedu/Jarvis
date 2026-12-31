@@ -368,7 +368,7 @@ struct WorkEditor: View {
         guard word.hasPrefix("/") || word.hasPrefix("$") else { return [] }
         let q = String(word.dropFirst())
         let local = [
-            "memory", "search", "todo", "todos", "recap", "dream", "connectors", "settings",
+            "memory", "search", "todo", "todos", "dream", "connectors", "settings",
         ]
         let all: [ChatCommand]
         if word.hasPrefix("$") || category == 2 {

@@ -213,10 +213,16 @@ import UserNotifications
         try check(ReportWeek.history(home: home) == [week, older], "historical archive newest first")
         app.offerReport(week, at: now)
         try check(app.weeklyPopup == week, "in-app weekly popup")
+        let archive = ReportWeek.archive(home: home, history: try DreamHistory.read(home), records: memory.records)
+        try check(archive.compactMap(\.week) == [week, older], "both memory digests link to the original reports")
+        app.navigate(.topic(.tasks))
         app.showReport(week)
-        try check(app.reportSelection == week && app.reportArchive && app.mode == .review, "popup opens correct week")
+        try check(app.reportSelection == week && app.reportArchive && app.section == .memory
+            && app.memoryCategory == nil && app.memoryShortcut == nil, "popup opens the correct week in Memory")
+        app.showReport(older)
+        try check(app.reportSelection == older, "memory history can open a previous report")
         app.offerReport(week, at: now)
-        try check(app.weeklyPopup == nil, "acknowledged popup stays dismissed")
+        try check(app.weeklyPopup == nil, "reading an older report must not reactivate this week's popup")
         try await render(WeeklyHistory(), "weekly", 590, 870)
         try await render(DreamDesk(), "dream", 820)
         let suite = "jarvis.org." + UUID().uuidString

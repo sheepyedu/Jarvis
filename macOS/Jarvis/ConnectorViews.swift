@@ -154,7 +154,7 @@ struct ConnectorLogo: View {
 }
 
 enum ConnectorGroup: CaseIterable, Hashable {
-    case active, connected, available, imports, filter
+    case active, connected, available, imports
 
     func title(_ english: Bool) -> String {
         switch self {
@@ -162,7 +162,6 @@ enum ConnectorGroup: CaseIterable, Hashable {
         case .connected: english ? "Connected" : "已连接"
         case .available: english ? "Available" : "可使用"
         case .imports: english ? "Import" : "导入连接器"
-        case .filter: "Hook"
         }
     }
 }
@@ -210,7 +209,7 @@ struct ConnectorsView: View {
             Picker(app.t("连接状态", "Connection state"), selection: $group) {
                 ForEach(ConnectorGroup.allCases, id: \.self) { option in
                     let count = hub.items.filter { $0.group == option }.count + (option == .active ? 1:0)
-                    if option == .imports || option == .filter {
+                    if option == .imports {
                         Text(option.title(app.english)).tag(option)
                     } else {
                         Text("\(option.title(app.english))  \(count)").tag(option)
@@ -253,7 +252,6 @@ struct ConnectorsView: View {
                 .help(app.t("后台同步、完全磁盘访问和接入指南", "Background sync, Full Disk Access and setup guide"))
                 .accessibilityLabel(app.t("同步与权限", "Sync & permissions"))
                 .accessibilityIdentifier("connectors.settings")
-                ReviewSourcesButton()
                 Button {
                     hub.refresh()
                 } label: {
@@ -384,15 +382,13 @@ struct ConnectorsView: View {
             toolbar
             if group == .imports && term.isEmpty {
                 ConnectorImport(open: open)
-            } else if group == .filter && term.isEmpty {
-                ConnectorHookView()
             } else {
                 results
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: group)
-        .modifier(TourLayer(app, space:.connectors, ready: !pausedTour && selected == nil && term.isEmpty && group != .imports && group != .filter &&
+        .modifier(TourLayer(app, space:.connectors, ready: !pausedTour && selected == nil && term.isEmpty && group != .imports &&
             app.tour.needsConnectorTour(hub.items, refreshed:hub.lastRefresh != nil, scanning:hub.refreshing), navigate: { target in
             if target.panel, let item = hub.items.first(where: { $0.id == "codex" }) { selected = item }
         }))

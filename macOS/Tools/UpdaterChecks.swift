@@ -164,5 +164,13 @@ import Foundation
         try expect(try UpdateHandoff.restore(fresh, ticket: ticket) == 21, "snapshot build")
         try expect(fresh.mode == .dream && fresh.section == .jarvis && fresh.chatID == app.chatID, "navigation")
         try reject { _ = try UpdateHandoff.restore(fresh, ticket: UUID()) }
+        for page in [SectionID.jarvis, .connectors] {
+            let legacy = UpdateHandoff(ticket: UUID(), build: 21, section: page.rawValue,
+                                       mode: "review", chat: app.chatID, chosen: [])
+            try UpdateInstall.writePrivate(JSONEncoder().encode(legacy), to: UpdateHandoff.url(app.home, legacy.ticket))
+            try expect(try UpdateHandoff.restore(fresh, ticket: legacy.ticket) == 21, "Review handoff")
+            try expect(fresh.mode == .chat && fresh.section == (page == .jarvis ? .memory : page)
+                       && fresh.chatID == app.chatID, "retired Review preserves other sections and the chat")
+        }
     }
 }

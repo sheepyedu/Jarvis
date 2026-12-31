@@ -110,7 +110,6 @@ struct DreamDaySummary {
     var withheld = 0
     let moments: [TimelineEvent]
     let digest: String?
-    let review: String?
     let message: DreamMessage?
     let historyDays: Int?
     init(history: DreamHistory, day: Date, calendar: Calendar = .current) {
@@ -130,7 +129,6 @@ struct DreamDaySummary {
         let daily = runs.last { $0.stage == .daily && $0.finalPage != false }
         let incremental = runs.last { $0.stage == .increment && $0.count > 0 && $0.held != $0.count }
         digest = (daily ?? incremental)?.summary ?? moments.first?.detail
-        review = runs.last { $0.stage == .review }?.summary
         message = history.messages.last { $0.resolved == nil && includes($0.at.addingTimeInterval(-0.001)) }
         historyDays = history.baselineDays
     }
@@ -182,7 +180,6 @@ private struct DreamDayBars: View {
 struct DreamOverview: View {
     let snapshot: DreamDaySummary
     let openTimeline: () -> Void
-    let openReview: () -> Void
     let reply: (DreamMessage) -> Void
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var library: MemoryStore
@@ -228,17 +225,6 @@ struct DreamOverview: View {
                     }
                     libraryLinks
                 }.frame(minWidth: 214, idealWidth: 250, maxWidth: 275)
-            }
-            if let review = snapshot.review {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Label(t("每日复盘", "Daily review"), systemImage: "sun.horizon").font(.headline)
-                        Spacer()
-                        Button(t("阅读全文", "Read more"), action: openReview).buttonStyle(.borderless)
-                    }
-                    Text(review.replacingOccurrences(of: "## ", with: "").replacingOccurrences(of: "**", with: ""))
-                        .lineSpacing(4).lineLimit(4).foregroundStyle(.secondary).textSelection(.enabled)
-                }.padding(18).modifier(MemoryPanel(radius: 18))
             }
         }
     }

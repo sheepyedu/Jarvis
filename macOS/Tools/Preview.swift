@@ -89,9 +89,6 @@ import SwiftUI
         }
         state.sidebar = SidebarLayout()
         state.section = .jarvis
-        state.mode = .review
-        try await render("review")
-        try await render("review-dark")
         state.mode = .tasks
         try await render("tasks-empty-dark")
         let prior = state.desk.todos
@@ -155,8 +152,8 @@ import SwiftUI
         try await sheet("todo-results", AutoArchiveSheet())
         try await sheet("todo-schedule", ScheduleEditor(planner:state.planner,job:TodoSchedule(prompt:"今日工作清单")))
         try await render("tasks-list-dark")
-        for page in [BriefingKind.guide, .review] {
-            let key = BriefingKey(page, day: Date(), home: test)
+        for page in [BriefingKind.guide, .weekly] {
+            let key = BriefingKey(page, day: page == .guide ? Date() : ReportWeek.lastDue(at: Date()).sunday, home: test)
             let text =
                 page == .guide
                 ? """
@@ -180,8 +177,12 @@ import SwiftUI
             try fm.createDirectory(at: key.url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(BriefingPage(body: text)).write(to: key.url)
             BriefingStore.shared.load(key)
-            state.mode = page == .guide ? .tasks : .review
-            try await render(page == .guide ? "guide-sample-dark" : "report-sample-dark")
+            if page == .guide {
+                state.mode = .tasks
+                try await render("guide-sample-dark")
+            } else {
+                try await sheet("report-sample-dark", WeeklyHistory())
+            }
         }
         state.desk.todos = prior
         state.english = true

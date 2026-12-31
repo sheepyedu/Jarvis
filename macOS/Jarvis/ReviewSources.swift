@@ -1,30 +1,5 @@
 import SwiftUI
 
-/// Both entry points edit the same preference, independently of synchronization and
-/// the scopes granted to the Home agent or to automatic Dreaming.
-struct ReviewSourcesButton: View {
-    @EnvironmentObject private var app: JarvisStore
-    var inReview = false
-
-    var body: some View {
-        let title = inReview ? app.t("选择来源", "Sources") : app.t("复盘来源", "Review sources")
-        Button {
-            if !inReview { app.navigate(.review) }
-            app.showReviewSources = true
-        } label: {
-            ViewThatFits(in: .horizontal) {
-                Label(title, systemImage: inReview ? "slider.horizontal.3" : "chart.bar.xaxis")
-                    .fixedSize()
-                Image(systemName: inReview ? "slider.horizontal.3" : "chart.bar.xaxis")
-                    .frame(width: 16).accessibilityLabel(title)
-            }
-        }
-        .buttonStyle(QuietPill(compact: true))
-        .accessibilityIdentifier("review.sources")
-        .help(app.t("选择复盘活动分布中的来源", "Choose which sources appear in Activity by hour"))
-    }
-}
-
 struct ReviewSourcesSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @Environment(\.dismiss) private var dismiss

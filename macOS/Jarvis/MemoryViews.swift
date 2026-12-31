@@ -298,6 +298,7 @@ struct MemoryView: View {
                 MemoryPage(topic: topic, sample: $sample).id(topic).transition(.opacity)
             }
         }
+        .sheet(isPresented: $app.reportArchive) { WeeklyHistory() }
         .task(id: active && !sample && !shortcut) {
             // The count is visible before the first visit to Materials.
             if active && !sample && !shortcut { await app.materials.reload(english: app.english) }
@@ -1726,7 +1727,6 @@ struct MemoryTile: View {
                         Spacer()
                         flags
                         if item.category == .projects { ProjectTypeBadge(row: item) }
-                        if focused && item.category == .tasks { TopicDomainLabel(area: item.topicArea) }
                         if focused && (item.category == .tasks || item.category == .knowledge) {
                             TopicRankBadge(rank: item.topicRank)
                         }
