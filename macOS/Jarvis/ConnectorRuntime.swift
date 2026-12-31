@@ -17,9 +17,14 @@ struct ConnectorRuntime: Sendable {
         #endif
     }
     static func resolve(home: URL) -> Self? {
+        // A local build may use a different product name. Only ever relaunch
+        // this bundle's own executable, never a sibling installation or PATH.
         guard installed,
             home.standardizedFileURL.path == FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path,
-            let binary = Bundle.main.executableURL, binary.lastPathComponent == ReleaseFeed.executableName,
+            let binary = Bundle.main.executableURL,
+            binary.lastPathComponent == Bundle.main.infoDictionary?["CFBundleExecutable"] as? String,
+            binary.resolvingSymlinksInPath().deletingLastPathComponent().path ==
+                Bundle.main.bundleURL.resolvingSymlinksInPath().appendingPathComponent("Contents/MacOS").path,
             let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         else { return nil }
         return Self(base: resources, executable: binary, version: version)

@@ -307,6 +307,8 @@ struct HomeChat: Sendable {
             For an attached project or task, use its ID with memory_get and memory_related when dependencies, ownership or prior decisions matter. Follow relevant links in either direction, respecting the current scope. A selected excerpt does not grant its linked records to background agents.
             Cite relevant titles, sources and local dates briefly. Distinguish what the user said, what others said, and inferences.
             Never bypass a disabled source or unavailable scope by opening a raw MemoraX Work store, client database or credentials.
+            For revised briefs, verify corrections against the latest dated evidence and attached project excerpts. Identify the old and new values, cite the amendment, and recalculate affected totals and changes. Earlier answers are not evidence.
+            \(access == .memory ? "Read-only search excludes imported materials and the memories derived from them. If needed, ask the user to attach the relevant project cards or files. Do not report an old total as current when verification is unavailable." : "")
             """
         let rights =
             access == .full && agentFeedback == nil

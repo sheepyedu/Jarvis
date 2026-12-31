@@ -507,6 +507,7 @@ def main():
             "login_required",
             "install_cli_first",
             "cli_incompatible",
+            "cli_install_failed",
             "cli_setup_failed",
             "not_connected",
             "invalid_scope",

@@ -57,10 +57,17 @@ struct MaterialApprovalSheet: View {
     @EnvironmentObject private var app: JarvisStore
     let request: MaterialApproval
     let confirm: () -> Void
+    @State private var compare = false
+
+    private var fileCount: Int { request.selectedFiles.count + (compare ? request.related.count : 0) }
 
     var body: some View {
         MaterialDecision(title: app.t("确认发送并整理", "Confirm analysis"), removing: false,
-                         fileCount: request.files.count + (request.skipped.isEmpty ? 0 : 1), confirm: confirm) {
+                         fileCount: request.selectedFiles.count + (request.skipped.isEmpty ? 0 : 1) + (request.comparisons.isEmpty ? 0 : 3),
+                         confirm: {
+                             if compare { request.includeRelated() }
+                             confirm()
+                         }) {
             Text(app.t("仅本轮将下列版本的标题、正文和相关记忆发送给当前模型。读过的版本可在首页完整访问模式下回查。取消后不会自动发送。",
                        "This pass sends the listed titles, text and related memories to the current model. Home with Full Access can look up versions read in this pass. Cancel to keep them local."))
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
@@ -76,12 +83,19 @@ struct MaterialApprovalSheet: View {
                     Text(app.english ? "Recheck · \(request.repairs.count)" : "重整 \(request.repairs.count) 份")
                         .foregroundStyle(MemoryPalette.task).monospacedDigit().fixedSize()
                 }
-                Text(app.english ? (request.files.count == 1 ? "1 file" : "\(request.files.count) files") : "\(request.files.count) 份资料")
+                Text(app.english ? (fileCount == 1 ? "1 file" : "\(fileCount) files") : "\(fileCount) 份资料")
                     .monospacedDigit().fixedSize()
             }.foregroundStyle(MemoryPalette.muted)
+            if !request.related.isEmpty {
+                Toggle(app.t("一并发送下方 \(request.related.count) 份原资料，核对并更新相关项目",
+                             "Include the \(request.related.count) original files below to check and update related projects"),
+                       isOn: $compare).toggleStyle(.checkbox)
+                    .accessibilityIdentifier("materials.compare")
+            }
             DeskScrollView {
+                let originalIDs = Set(request.related.map(\.id))
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(request.files) { file in
+                    ForEach(request.selectedFiles + request.related) { file in
                         HStack(spacing: 10) {
                             Image(deskIcon: "doc.text").foregroundStyle(MemoryPalette.project)
                             VStack(alignment: .leading, spacing: 5) {
@@ -90,12 +104,26 @@ struct MaterialApprovalSheet: View {
                                     .font(.memoryNumber(11)).foregroundStyle(MemoryPalette.muted)
                             }
                             Spacer(minLength: 0)
+                            if originalIDs.contains(file.id) {
+                                Text(compare ? app.t("原资料 · 一并发送", "Original · Included") : app.t("原资料 · 不发送", "Original · Excluded"))
+                                    .foregroundStyle(.secondary).fixedSize()
+                            }
                             if request.repairs.contains(MaterialDream.reference(file)) {
                                 MemoryChip(title: app.t("撤权后重整", "Recheck"), color: MemoryPalette.task,
                                            icon: "arrow.clockwise").fixedSize()
                             }
                         }.padding(.vertical, 12)
-                        if file.id != request.files.last?.id { Divider() }
+                        Divider()
+                    }
+                    ForEach(request.comparisons) { match in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: match.title).fontWeight(.semibold)
+                            Text(app.t("原项目记忆", "Existing project")).foregroundStyle(.secondary)
+                            Text(verbatim: match.previous)
+                            Text(app.t("所选资料片段", "Selected excerpt")).foregroundStyle(.secondary)
+                            Text(verbatim: match.excerpt)
+                        }.padding(.vertical, 12).fixedSize(horizontal: false, vertical: true)
+                        Divider()
                     }
                 }.padding(.horizontal, 13)
             }

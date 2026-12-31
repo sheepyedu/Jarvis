@@ -201,9 +201,11 @@ struct FeishuMaterialImport: View {
                 HStack {
                     SheetNote(message, warning: true)
                     Spacer()
-                    if needsAccess {
-                        Button(t("前往飞书连接器", "Open Feishu connector")) { authorize(session.instance) }
-                    } else if preview == nil {
+                    if needsAccess || (preview == nil && ["timeout", "request_failed"].contains(problem)) {
+                        Button(t("连接飞书", "Connect Feishu")) { authorize(session.instance) }
+                            .buttonStyle(.deskPrimary)
+                    }
+                    if !needsAccess && preview == nil {
                         Button(t("重新加载", "Reload")) { run { try await resume() } }
                     }
                 }.sheetInset(12).disabled(busy)

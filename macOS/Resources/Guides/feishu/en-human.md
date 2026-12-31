@@ -1,6 +1,6 @@
 # Feishu
 
-In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. For Feishu CLI, sign in, verify the account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.
+In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. Choose Connect Feishu → Feishu CLI. If no compatible version is found, click Install and connect Feishu to download and verify the official CLI without npm. Follow the browser prompts, verify your account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.
 
 ## What to do
 
@@ -10,7 +10,7 @@ In Memory → Materials → Import from Feishu, select a document or notes from 
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In MemoraX Work, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
+4. In MemoraX Work, open Connectors → Feishu → Connect Feishu (Set up if already connected). Under Browser OAuth, paste the App ID and App Secret.
 
 5. In MemoraX Work, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 

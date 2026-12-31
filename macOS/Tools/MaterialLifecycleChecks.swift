@@ -2,6 +2,74 @@ import Foundation
 import SQLite3
 
 extension Dream2Checks {
+    static func materialCorrection(_ root: URL) async throws {
+        let base = root.appendingPathComponent("correction")
+        let home = base.appendingPathComponent("desktop"), folder = base.appendingPathComponent("memory")
+        let app = JarvisStore(dataFolder: home), library = MemoryStore(folder: folder)
+        let runtime = DreamRuntime(engine: DreamingEngine(sources: { [] }, replay: true, sourceRoot: base))
+        app.account = WorkAccount(signedIn: true)
+        func upload(_ name: String, _ text: String) async throws -> MaterialRecord {
+            let url = root.appendingPathComponent("V4_WIRE_" + name + ".txt")
+            try Data(text.utf8).write(to: url)
+            return try await app.materials.store.upload(url).record
+        }
+        func review(_ file: MaterialRecord) async throws -> MaterialApproval {
+            await app.materials.reload(english: false)
+            guard let request = try await app.materials.prepareApproval([file], app: app, memories: library) else {
+                throw Failure(check: "missing material consent")
+            }
+            return request
+        }
+        let original = try await upload("register", """
+            PROJECT 澈岸传感 CA-347 上期 8 本期 13 已付款 0
+            PROJECT 澈川仓配 CC-682 上期 12 本期 15
+            """)
+        try await runtime.study(review(original), app: app, library: library)
+        let prior = library.records.first { $0.title == "澈岸传感" }!
+        let other = library.records.first { $0.title == "澈川仓配" }!
+        let amendment = try await upload("correction", """
+            AMEND 澈岸传感 CA-922 去重更正 13→11 上期 8 本期 11 已付款 0
+            澈川仓配 不变
+            """)
+        let unrelated = try await upload("other", "not in this review")
+        let single = try await review(amendment)
+        try expect(single.files == [amendment] && single.comparisons.count == 2 && single.related == [original],
+                   "J88 new version only by default, exact prior files offered")
+        let noChange = try await runtime.study(single, app: app, library: library)
+        try expect(noChange.updated.isEmpty && library.records.contains(prior), "one file cannot update out-of-scope card")
+        let request = try await review(amendment)
+        request.includeRelated()
+        try expect(request.files == [amendment, original], "joint consent does not include neighbors")
+        let receipt = try await runtime.study(request, app: app, library: library)
+        let saved = MemoryStore(folder: folder)
+        guard let corrected = saved.records.first(where: { $0.id == prior.id }) else { throw Failure(check: "J88 ID changed") }
+        let ref = MaterialDream.reference(amendment)
+        try expect(receipt.updated.contains(prior.id.uuidString) && saved.records.count == 2 && saved.records.contains(other)
+                   && corrected.body.contains("13→11") && corrected.body.contains("已付款 0")
+                   && corrected.evidenceQuotes?.contains(where: { $0.ref == ref && $0.quote.contains("CA-922") }) == true
+                   && !corrected.sourceReferences.contains(MaterialDream.reference(unrelated)), "J88 scoped durable amendment and literal quote")
+        let results = try await DreamingEngine.evidence(["query": "CA-922", "ranked": true], app: app)
+        try expect((results["items"] as? [Object])?.first?["ref"] as? String == ref, "J88 full-access readback")
+        app.homeAccess = .memory
+        let client = HomeChat(access: .memory, sources: [], directory: base)
+        let attached = app.chatAttachments(in: saved.records, ids: request.comparisons.map(\.id))
+        let prompt = try client.prompt(question: "更新简报", history: [Entry(user: false, text: "原合计 28")],
+                                       attachments: attached, english: false)
+        let values = try attached.map { row -> (Int, Int) in
+            let parts = row.body.split(separator: " ")
+            guard let a = parts.firstIndex(of: "上期"), let b = parts.firstIndex(of: "本期"),
+                  let old = Int(parts[a+1]), let new = Int(parts[b+1]) else { throw Failure(check: "J88 missing baseline") }
+            return (old, new)
+        }
+        let sum = values.reduce(0) { $0 + $1.1 }
+        try expect(prompt.contains("CA-922") && prompt.contains("CC-682") && prompt.contains("原合计 28")
+                   && sum == 26 && sum - values.reduce(0) { $0 + $1.0 } == 6, "J88 corrected inputs in original read-only chat")
+        app.homeAccess = .full
+        _ = try await runtime.revoke(amendment, app: app, library: library)
+        try expect(!MemoryStore(folder: folder).records.contains { $0.id == prior.id }, "J88 revoke removes derived project")
+        print("PASS J88 isolated then joint review, real MCP patch, restart, citations, read-only attachments 26/+6, revocation")
+    }
+
     static func materialBoundaries(_ root: URL) async throws {
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
         let store = MaterialStore(root: root.appendingPathComponent("office"))
@@ -174,7 +242,7 @@ extension Dream2Checks {
         for _ in 0..<500 where !started { try await Task.sleep(for: .milliseconds(10)) }
         try expect(started, "in-flight model run")
         _ = try await waiting.revoke(old, app: app, library: library)
-        do { try await pending.value; throw Failure(check: "in-flight write succeeded") }
+        do { _ = try await pending.value; throw Failure(check: "in-flight write succeeded") }
         catch is CancellationError {}
         try noSentinel("NeverCommit811", in: base)
         try expect(try await store.list().count == 9, "only the selected file removed")

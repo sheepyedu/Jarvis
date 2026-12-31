@@ -78,10 +78,15 @@ struct FeishuCLISetup: View {
             } else {
                 if !error.isEmpty {
                     Text(failure).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if ["install_cli_first","cli_incompatible"].contains(error) {
-                        Text(verbatim: "npm install -g @larksuite/cli@latest")
-                            .deskSelectableText().font(.callout.monospaced())
-                        Link(t("查看安装说明", "Installation guide"), destination: URL(string: "https://github.com/larksuite/cli")!)
+                    if ["install_cli_first","cli_incompatible","cli_install_failed"].contains(error) {
+                        Text(t("从 GitHub 下载飞书官方 CLI，经校验后仅安装到本应用目录。无需 npm。首次配置会打开浏览器，登录后请核对账号。",
+                               "Download and verify the official CLI from GitHub for this app only. No npm required. First-time setup opens your browser. Verify the account after sign-in."))
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Button(t("安装并连接飞书", "Install and connect Feishu")) { start("install") }
+                                .buttonStyle(.deskPrimary)
+                            Link(t("查看官方安装说明", "Installation guide"), destination: URL(string: "https://github.com/larksuite/cli")!)
+                        }.deskActionGroup()
                     } else if ["missing_scope","invalid_scope"].contains(error) {
                         Link(t("打开飞书开放平台", "Open Feishu Console"), destination: console)
                     }
@@ -174,6 +179,7 @@ struct FeishuCLISetup: View {
 
     private var progressLabel: String {
         switch phase {
+        case "install": return t("正在下载并校验飞书 CLI…", "Downloading and verifying Feishu CLI…")
         case "setup": return t("请在浏览器配置飞书应用", "Set up the app in your browser")
         case "login": return t("等待飞书授权", "Waiting for authorization")
         default: return t("正在检查飞书连接…", "Checking Feishu…")
@@ -182,8 +188,10 @@ struct FeishuCLISetup: View {
 
     private var failure: String {
         switch error {
-        case "install_cli_first": return t("未找到全局飞书 CLI。安装后请重新检测。", "Install the global Feishu CLI, then check again.")
-        case "cli_incompatible": return t("请更新全局飞书 CLI 后重新检测。", "Update the global CLI and check again.")
+        case "install_cli_first": return t("未找到飞书 CLI。", "Feishu CLI was not found.")
+        case "cli_incompatible": return t("当前飞书 CLI 版本不兼容。", "This Feishu CLI version is incompatible.")
+        case "cli_install_failed": return t("未能下载、校验或安装。请检查网络与可用空间后重试，也可手动安装后重新检测。",
+                                           "Installation or verification failed. Check network and disk space, or install manually and check again.")
         case "missing_scope", "invalid_scope": return t("权限不足。请确认飞书应用已开通并发布所需权限，再重新授权。", "Enable and publish the requested permissions in Feishu, then authorize again.")
         case "account_changed": return t("飞书账号已变更。请切回原账号，再重新检测。", "Restore the original account and check again.")
         case "sync_busy": return t("另一项授权正在进行，请稍后重试。", "Another authorization is in progress. Retry shortly.")
@@ -206,11 +214,11 @@ struct FeishuCLISetup: View {
     private func start(_ action: String, profile: String? = nil, forChats: Bool = false) {
         guard task == nil else { return }
         error = ""
-        phase = ""
+        phase = action == "install" ? "install" : ""
         page = nil
         let request = SetupRequest(source: instance, operation: "feishu_cli_" + action,
             account: expectedAccount, purpose: forChats ? "chat" : purpose, profile: profile, stamp: info?.stamp)
-        if action == "status" { info = nil }
+        if action == "status" || action == "install" { info = nil }
         task = Task { @MainActor in
             defer {
                 if !Task.isCancelled {

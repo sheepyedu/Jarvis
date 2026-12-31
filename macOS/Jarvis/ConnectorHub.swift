@@ -92,6 +92,23 @@ struct ConnectorInfo: Identifiable, Sendable {
     var timing = ConnectorTiming()
     var legacySchedule = false
     var lastSync: Date?
+    var codexIndex: (threads: Int, history: Int)?
+
+    func codexSummary(_ english: Bool) -> String? {
+        guard let count = codexIndex else { return nil }
+        if count.threads == 0 {
+            return english
+                ? "No threads in the local index. Check Codex history and filters, then sync again."
+                : "本机索引没有会话。请检查 Codex 本机历史和过滤规则，再次同步。"
+        }
+        let summary = english
+            ? "\(count.threads) indexed · \(count.history) main threads with local text history"
+            : "已索引 \(count.threads) 条会话，其中 \(count.history) 条主会话有本机正文索引"
+        return summary + (english
+            ? ". Sync stores references only. Dreaming processes authorized history separately."
+            : "。同步只保存索引，记忆整理另按授权读取。")
+    }
+
     struct RemoteCodexStatus: Sendable {
         let lastSync: Date?
         let failed: Bool
@@ -338,11 +355,19 @@ enum ConnectorBridge {
                 item.issue = !receipt.problems.isEmpty
                 item.scheduled = item.connected
             case "codex":
-                let marks = rows(
-                    base.appendingPathComponent("refs.sqlite3"), "SELECT at FROM runs WHERE host='local'")
-                item.lastSync = timestamp(marks.first?.first)
-                item.connected = item.lastSync != nil
-                item.issue = errors(statusFile(base.appendingPathComponent("background.json")))
+                let marks = rows(base.appendingPathComponent("refs.sqlite3"), """
+                    SELECT r.at, count(t.id), count(t.history) FILTER (WHERE t.subagent=0 AND t.cwd IS NOT NULL)
+                    FROM runs r LEFT JOIN threads t ON t.host=r.host WHERE r.host='local' GROUP BY r.host
+                    """)
+                if let row = marks.first, let date = timestamp(row[0]),
+                   let threads = Int(row[1]), let history = Int(row[2]) {
+                    item.lastSync = date
+                    item.connected = true
+                    item.codexIndex = (threads, history)
+                }
+                let background = statusFile(base.appendingPathComponent("background.json"))
+                let started = (background["started"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1e9) }
+                item.issue = errors(background) && (started ?? .distantFuture) >= (item.lastSync ?? .distantPast)
             case "codex-remote":
                 // Derive both the card and each row from the same read. Compare dates, not ISO strings.
                 let servers = rows(
@@ -662,7 +687,7 @@ final class ConnectorHub: ObservableObject {
     @Published private(set) var lastRefresh: Date?
     @Published var notice: String?
     private(set) var noticeID: String?
-    private var lastReadFailure: ConnectorReadFailure?
+    private(set) var lastReadFailure: ConnectorReadFailure?
     private var rules = [String:ConnectorTiming]()
     private let preference = "jarvis.connector.disabled.v1"
     private let unlockedKey = "jarvis.connector.unlockedProviders.v1"
@@ -897,11 +922,12 @@ enum IMAPSetup {
 enum ConnectorReadFailure: Equatable, Sendable {
     case access, unavailable, missing, busy, schema, damaged, calendar, binding, cache, storage, unknown
     case mailNetwork, mailLogin, mailCertificate, mailOther
+    case codexMissing, codexUnavailable, missingRuntime
 
     static func isMail(_ id: String) -> Bool {
         ["gmail", "imap"].contains(ConnectorAccount.provider(id))
     }
-    static func supports(_ id: String) -> Bool { localSources.contains(id) || isMail(id) }
+    static func supports(_ id: String) -> Bool { id == "codex" || localSources.contains(id) || isMail(id) }
     static let localSources: Set<String> = ["usage","calendar","messages","browser","whatsapp","tencent-meeting","zoom"]
 
     static func browserIssue(_ codes: [String]) -> Self {
@@ -912,6 +938,9 @@ enum ConnectorReadFailure: Equatable, Sendable {
 
     static func classify(_ raw: String?, for id: String) -> Self? {
         guard let raw else { return nil }
+        if id == "codex" {
+            return raw == "no_source" ? .codexMissing : .codexUnavailable
+        }
         if isMail(id) {
             switch raw {
             case "SSLEOFError", "ConnectionError", "ConnectionResetError", "ConnectionAbortedError", "BrokenPipeError",
@@ -975,6 +1004,15 @@ enum ConnectorReadFailure: Equatable, Sendable {
         }
         let detail: (String,String)
         switch self {
+        case .missingRuntime:
+            detail = ("此应用缺少内置连接器。请使用完整安装包，无需更改系统权限。",
+                      "The bundled connector is missing. Use a complete installation. No system permission changes are needed.")
+        case .codexMissing:
+            detail = ("未找到本机 Codex 会话库。请先在这台 Mac 上完成一次对话，再回来同步。",
+                      "No local Codex history found. Finish a conversation on this Mac, then sync again.")
+        case .codexUnavailable:
+            detail = ("本次同步未完成。请确认本机 Codex 能打开历史会话，稍后重试。无需开启辅助功能或重启。",
+                      "Sync failed. Check that local Codex history opens and try again. No Accessibility access or restart is needed.")
         case .mailNetwork:
             detail = ("邮箱连接中断。请检查网络后重试。已启用定时同步的邮箱会按计划重试。",
                       "Mail connection interrupted. Check your network and retry. Scheduled sync will retry at the next interval.")
@@ -1032,14 +1070,18 @@ enum ConnectorAction: Sendable {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let task = Process()
         task.currentDirectoryURL = home
-        let runtime = ConnectorRuntime.resolve(home: home)
-        task.executableURL = runtime?.executable
+        guard let runtime = ConnectorRuntime.resolve(home: home) else {
+            onFailure?(.missingRuntime)
+            return false
+        }
+        task.executableURL = runtime.executable
         var environment = [
             "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
             "LC_ALL": "en_US.UTF-8", "GH_PROMPT_DISABLED": "1",
         ]
         if let tmp = ProcessInfo.processInfo.environment["TMPDIR"] { environment["TMPDIR"] = tmp }
+        if let fixed = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] { environment["CFFIXED_USER_HOME"] = fixed }
         task.environment = environment
         let diagnostic = id.map { ConnectorReadFailure.supports($0) } == true ? Pipe() : nil
         if let diagnostic { task.standardError = diagnostic } else { task.standardError = FileHandle.nullDevice }
@@ -1071,7 +1113,6 @@ enum ConnectorAction: Sendable {
             guard let input, input.count < 8192 else { return false }
             task.arguments = ["--connector", "--imap-setup"]
         }
-        guard task.executableURL != nil else { return false }
         let pipe = Pipe()
         if input != nil { task.standardInput = pipe }
         do {
@@ -1135,7 +1176,8 @@ extension ConnectorHub {
                 lastReadFailure = result.1
             }
             // Both single-server and bulk commands must publish the new SQLite snapshot before completion.
-            if id == "codex-remote" { await refreshAndWait() }
+            let codex = id == "codex" || id == "codex-remote"
+            if codex { await refreshAndWait() }
             if ok {
                 if case .refresh(let args) = action, id != "jarvis" {
                     if ["zoom","tencent-meeting"].contains(id), let index = args.firstIndex(of:"--folder"),
@@ -1159,6 +1201,9 @@ extension ConnectorHub {
                     notice = english ? "Readable archive. No data was imported." : "归档可读。本次仅检查，未导入内容。"
                 } else if id == "wechat" {
                     notice = english ? "WeChat snapshot refreshed on this Mac." : "已刷新本机微信快照。"
+                } else if id == "codex" {
+                    notice = items.first { $0.id == id }?.codexSummary(english)
+                        ?? (english ? "Could not verify the local index. Refresh and retry." : "未能确认本机索引，请刷新后重试。")
                 } else if case .remoteCodex(let profile, true) = action {
                     notice = english ? "Probe succeeded: \(profile.label)" : "目录探测通过：\(profile.label)"
                 } else if id == "codex-remote" {
@@ -1180,6 +1225,9 @@ extension ConnectorHub {
                 } else {
                     notice = english ? "Sync finished. Status updated above." : "同步已完成，上方已更新同步状态。"
                 }
+            } else if id == "codex" {
+                lastReadFailure = lastReadFailure ?? .codexUnavailable
+                notice = lastReadFailure?.hint("Codex", english: english)
             } else if id == "codex-remote" {
                 notice = english ? "Check SSH access, Codex path and filter status." : "操作未完成，请检查 SSH 连接、Codex 目录和过滤器状态。"
             } else if ConnectorReadFailure.supports(id),
@@ -1194,7 +1242,7 @@ extension ConnectorHub {
             }
             busyRemoteServerID = nil
             busyID = nil
-            if id != "codex-remote" { refresh() }
+            if !codex { refresh() }
         }
     }
 }

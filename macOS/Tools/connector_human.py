@@ -127,12 +127,12 @@ PAGES = {
         "在「日历」里，确认事件所在的账号已同步到 Mac。回到 MemoraX Work 重新读取范围，查看同名日历旁边的账号。|In Calendar, check that the account containing the event has synced to your Mac. Reload the choices in MemoraX Work and compare accounts beside duplicate calendar names.",
     ),
     "feishu": page(
-        "从「记忆 → 资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。使用「飞书 CLI」时，登录并核对账号，点「完成配置」即可。只有同步聊天才需要点「选择同步会话」，勾选后点「保存并同步」。以下步骤适用于浏览器授权。|In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. For Feishu CLI, sign in, verify the account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.",
+        "从「记忆 → 资料 → 飞书导入」选择文档或近 7 天的会议纪要，授权后返回预览，确认导入即可保存本机副本。单份上限 25 MiB。点「连接飞书」并选择「飞书 CLI」。若未找到兼容版本，点「安装并连接飞书」即可下载并校验官方 CLI，无需 npm。按浏览器提示配置并登录，核对账号后点「完成配置」。只有同步聊天才需要点「选择同步会话」，勾选后点「保存并同步」。以下步骤适用于浏览器授权。|In Memory → Materials → Import from Feishu, select a document or notes from the past seven days. After authorization, preview and confirm to save a local copy up to 25 MiB. Choose Connect Feishu → Feishu CLI. If no compatible version is found, click Install and connect Feishu to download and verify the official CLI without npm. Follow the browser prompts, verify your account and click Finish setup. To sync chats, click Choose chats to sync, select conversations and click Save & sync. The following steps cover Browser OAuth.",
         [
             at("飞书开放平台网页上", "On the Feishu Open Platform", "用工作账号登录「开发者后台」，新建或打开「企业自建应用」。按下方「需要的权限」申请并发布版本。|sign in to the developer console with your work account and open or create an enterprise custom app. Request the permissions below and publish a version."),
             at("飞书应用的「安全设置 → 重定向 URL」", "In the app’s Security Settings → Redirect URLs", "添加 `http://127.0.0.1:56330/feishu/callback` 并保存。|add `http://127.0.0.1:56330/feishu/callback` and save."),
             at("飞书应用的「凭证与基础信息」页", "On the app’s Credentials & Basic Info page", "复制以 `cli_` 开头的 App ID 和 App Secret。|copy the App ID beginning with `cli_` and the App Secret."),
-            app("打开「连接器 → 飞书 → 设置连接」，选择「浏览器授权」，填入 App ID 与 App Secret。|open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret."),
+            app("打开「连接器 → 飞书 → 连接飞书」（已连接时点「设置连接」），选择「浏览器授权」，填入 App ID 与 App Secret。|open Connectors → Feishu → Connect Feishu (Set up if already connected). Under Browser OAuth, paste the App ID and App Secret."),
             app("点「在浏览器授权飞书」，在弹出的飞书网页核对权限并同意授权。授权成功后凭据会加密存入本机钥匙串并自动续期。|click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically."),
             app("点「读取范围」。核对账号和组织后，搜索群名或联系人并勾选想整理的对话。遇到同名群，先核对会话标识。|click Load choices, verify your account and organization, search for groups or people and select conversations."),
             SCOPE,
@@ -328,10 +328,10 @@ PAGES = {
         ],
         [
             at(" Codex 里", "In Codex", "确认这台 Mac 能继续打开目标会话。若只在远程机器上用过 Codex，请先核对本机是否有对应历史。|check that the conversation opens on this Mac. If you worked remotely, check whether a local copy of the history exists."),
-            app("这张卡片管理 Codex 历史记录的读取范围。|use this card to control which Codex history is read."),
+            app("直接在此卡片同步。读取本机 Codex 索引无需开启辅助功能或完全磁盘访问，也无需重启。|sync directly from this card. The local Codex index does not require Accessibility, Full Disk Access or a restart."),
         ],
         "同步范围以当前用户在本机可读的记录为准，可能包括归档对话和子会话。|Available local history can include archived conversations and subagent sessions for this Mac user.",
-        "在 MemoraX Work 里，缺少新对话时，等 Codex 完成回复后再点「立即同步」，核对原会话的日期和项目名。|In MemoraX Work, click Sync now once Codex has finished replying. Check the project and date against the original conversation.",
+        "在 MemoraX Work 里，在「已连接」中核对索引总数和有本机正文索引的主会话数。若缺少新对话，等 Codex 完成回复后再点「立即同步」。整理记忆另按授权范围执行。|In MemoraX Work, check Connected for the total indexed threads and main threads with local history. If recent conversations are missing, click Sync now once Codex has finished replying. Dreaming processes authorized history separately.",
     ),
     "claude": page(
         "按项目和时间查找 Claude 在 Mac 上留下的对话，例如上周调试时讨论的文件。能否读到正文取决于 Claude 在这台 Mac 保存了哪些记录。|Find Claude conversations by project and time, such as the files discussed during last week’s debugging. The available text depends on what Claude saved on this Mac.",

@@ -342,6 +342,17 @@ def handle(request, home, progress):
                 (home / global_cli.DISCONNECTED).touch(mode=0o600)
                 (home / global_cli.BINDING).unlink()
             return {"feishu": {"state": "disconnected"}}
+        if op == "feishu_cli_install":
+            from . import installer
+
+            installer.install()
+            binary, version = global_cli.resolve()
+            info, _ = inspect(binary, home, request)
+            # Only a fresh setup may open the browser here. An existing profile
+            # must be shown before any grant changes or account binding.
+            if info["state"] == "setup":
+                info = connect(binary, home, request, progress)
+            return {"feishu": dict(info, version=version)}
         if op != "feishu_cli_connect":
             raise Problem("invalid_request")
         binary, version = global_cli.resolve()

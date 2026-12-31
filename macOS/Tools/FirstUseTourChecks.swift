@@ -284,7 +284,12 @@ private struct MovingTourTargets: View {
             try fm.createDirectory(at:dbfile.deletingLastPathComponent(),withIntermediateDirectories:true)
             var db:OpaquePointer?
             precondition(sqlite3_open(dbfile.path,&db)==SQLITE_OK)
-            precondition(sqlite3_exec(db,"CREATE TABLE runs(host TEXT, at TEXT); INSERT INTO runs VALUES('local','2026-12-23T12:00:00Z');",nil,nil,nil)==SQLITE_OK)
+            precondition(sqlite3_exec(db,"""
+                CREATE TABLE runs(host TEXT, at TEXT);
+                CREATE TABLE threads(host TEXT,id TEXT,history TEXT,subagent INTEGER,cwd TEXT);
+                INSERT INTO runs VALUES('local','2026-12-23T12:00:00Z');
+                INSERT INTO threads VALUES('local','demo','test',0,'project');
+                """,nil,nil,nil)==SQLITE_OK)
             sqlite3_close(db)
             await hub.refreshAndWait()
             precondition(hub.items.first(where:{$0.id=="codex"})?.connected == true)
