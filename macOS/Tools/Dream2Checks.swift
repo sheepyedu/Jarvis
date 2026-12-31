@@ -23,6 +23,9 @@ import SQLite3
             try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: root) }
             try expect(WorkBridge.resolve("codex")?.hasSuffix("/mock-assistant") == true, "fixture CLI required")
+            try relatedMemories()
+            try taskPairLookups()
+            try archiveSuggestions()
             try await localOrganizing(root)
             try deadlines(root)
             try progressLabels()
@@ -51,6 +54,79 @@ import SQLite3
             print("FAIL Dreaming 2.0", error)
             exit(1)
         }
+    }
+
+    static func relatedMemories() throws {
+        var source = MemoryRecord(title: "Task", body: "", category: .tasks)
+        let incoming = MemoryRecord(title: "Incoming", body: "", category: .projects, links: [source.id])
+        let outgoing = MemoryRecord(title: "Outgoing", body: "", category: .projects)
+        let unrelated = MemoryRecord(title: "Other", body: "", category: .projects)
+        let projects = [incoming, unrelated, outgoing]
+        try expect(source.related(in: projects) == [incoming], "reverse link with no outgoing links")
+        source.links = [outgoing.id, UUID(), outgoing.id, incoming.id]
+        try expect(source.related(in: projects) == [incoming, outgoing], "preserve scope and order across duplicate links")
+        try expect(source.related(in: []).isEmpty, "no visible candidates")
+    }
+
+    static func taskPairLookups() throws {
+        let muted = MemoryRecord(title: "Muted", body: "", category: .tasks)
+        let done = MemoryRecord(title: "Completed", body: "", category: .tasks, state: 4)
+        let other = MemoryRecord(title: "Other", body: "", category: .tasks)
+        var todo = JournalTodo(text: "Shared")
+        let second = JournalTodo(text: "Second")
+        let pairs = [
+            TaskPair(muted, todo: todo.id, fromTodo: false, muted: true),
+            TaskPair(done, todo: todo.id, fromTodo: false),
+            TaskPair(other, todo: todo.id, fromTodo: false),
+            TaskPair(done, todo: second.id, fromTodo: false),
+        ]
+        let index = DreamTaskPairIndex(pairs)
+        try expect(index.pairedTaskIDs == [muted.id, done.id, other.id], "keep even muted tasks")
+        try expect(index.taskID(for: todo) == done.id, "first unmuted pair includes completed tasks")
+        todo.privateTaskID = UUID()
+        try expect(index.taskID(for: todo) == todo.privateTaskID, "private task takes precedence")
+        let direct = JournalTodo(id: done.id, text: "Direct")
+        for todos in [["t1": todo, "t2": second], ["t1": todo, "t2": second, "t3": direct]] {
+            let origins = index.origins(in: todos)
+            for row in [muted, done, other] {
+                let paired = pairs.first { $0.task == row.id && $0.muted != true }?.todo
+                let expected = todos.first { $0.value.id == paired || $0.value.id == row.id }?.key
+                try expect(origins[row.id] == expected, "first matching todo in catalog order")
+            }
+        }
+    }
+
+    static func archiveSuggestions() throws {
+        let proposal = TodoCompletionProposal(signature: "review", at: now, reason: "Delivered", sources: [])
+        var desk = PersonalDesk()
+        var task = MemoryRecord(title: "Follow up", body: "", category: .tasks, isPrivate: true, state: 3)
+        let direct = MemoryRecord(title: "Direct", body: "", category: .projects, state: 2,
+                                  links: [task.id], finishProposal: proposal)
+        let reverse = MemoryRecord(title: "Reverse", body: "", category: .projects, finishProposal: proposal)
+        let independent = MemoryRecord(title: "Independent", body: "", category: .projects, finishProposal: proposal)
+        var rows = [direct, reverse, independent]
+        let shown = ArchiveSuggestion.pending(rows, desk)
+        try expect(shown.count == 3, "projects initially eligible")
+
+        // A private task linked after opening the sheet blocks both projects on revalidation.
+        task.links = [reverse.id]
+        rows.append(task)
+        do {
+            try ArchiveSuggestion.resolve(shown, complete: true, rows: &rows, desk: &desk, at: now)
+            throw Failure(check: "stale project suggestion accepted")
+        } catch DreamTransaction.Failure.conflict {}
+        try expect(ArchiveSuggestion.pending(rows, desk).map(\.id) == [.project(independent.id)], "both link directions")
+        var stale = rows
+        try expect(TaskSync.clearObsoleteSuggestions(&stale) &&
+            stale.filter { $0.finishProposal != nil }.map(\.id) == [independent.id], "same rule when clearing proposals")
+
+        rows[3].frozenAt = now
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "frozen tasks do not block projects")
+        rows[3].frozenAt = nil
+        rows[3].state = 4
+        try expect(ArchiveSuggestion.pending(rows, desk) == shown && !TaskSync.clearObsoleteSuggestions(&rows),
+                   "completed tasks do not block projects")
     }
 
     static func projectClassification(_ root: URL) throws {
