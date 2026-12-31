@@ -29,6 +29,7 @@ import SQLite3
             try schedule()
             try await deferredPeriodEnd(root)
             try deltaTools()
+            try deltaOverviewGroups()
             try await materialFormats(root)
             try await materialDelivery(root)
             try await materialLifecycle(root)
@@ -597,6 +598,48 @@ import SQLite3
         try expect(try scalar(index.file, "SELECT count(*) FROM deleted_delta WHERE ref='\(rows[5].ref)'") == 1
             && index.row(rows[5].ref) == nil, "deleted_delta storage")
         print("PASS delta overview, search, context, evidence and tombstone exclusion")
+    }
+
+    static func deltaOverviewGroups() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        // The same storage bucket spans multiple days, sources and topics.
+        let events: [(String, String?)] = [
+            ("mail", "a"), ("notes", nil), ("notes", "b"),
+            ("mail", "a"), ("notes", "b"), ("notes", "b"), ("mail", "a"),
+        ]
+        let rows = events.enumerated().map { i, event in
+            let (source, directKey) = event
+            let date = (i < 3 ? yesterday : today).addingTimeInterval(Double(i + 1) * 60)
+            return DreamEvidence(ref: DreamInputs.reference(source, "overview-\(i)"), source: source,
+                date: date, title: source, text: "Event \(i)", mine: false, directKey: directKey)
+        }
+        let end = today.addingTimeInterval(3600)
+        let deltas = rows.dropLast().map { row in
+            DreamDeltaIndex.DeltaItem(ref: row.ref, source: row.source, occurred: row.date, discovered: end,
+                changeKind: .new, isLate: false, signature: DreamStamp.signature(row), revision: nil)
+        }
+        let index = try DreamDeltaIndex.build(rows: rows, deltas: deltas, end: end, coverage: [])
+        defer { index.cleanUp() }
+        func check(_ args: Object, _ field: String, _ expected: [(String, Int)], next: Int? = nil) throws {
+            let page = try DreamDeltaReader.query(file: index.file, method: "timeline_overview", args: args)
+            guard let groups = page["items"] as? [Object], groups.count == expected.count,
+                  page["next_offset"] as? Int == next else { throw Failure(check: "overview page \(args)") }
+            for (group, (key, count)) in zip(groups, expected) {
+                try expect(group[field] as? String == key && group["count"] as? Int == count,
+                    "overview \(args) expected \(key) with \(count) events")
+            }
+        }
+        try check([:], "day", [(DreamHistory.stamp(yesterday), 3), (DreamHistory.stamp(today), 3)])
+        try check(["group_by": "source"], "source", [("mail", 2), ("notes", 4)])
+        try check(["group_by": "conversation"], "topic", [("g3", 3), ("g1", 2), ("g2", 1)])
+        try check(["group_by": "people"], "topic", [("g3", 3), ("g1", 2)])
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1],
+            "source", [("notes", 4)], next: 1)
+        try check(["scope": "all", "group_by": "source", "order": "volume", "limit": 1, "offset": 1],
+            "source", [("mail", 3)])
+        print("PASS delta overview groups, direct threads and pagination")
     }
 
     static func coverage() throws {
