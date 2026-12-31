@@ -69,7 +69,7 @@ final class FrameMeter: @unchecked Sendable {
         w.appearance = NSAppearance(named: .darkAqua)
         w.contentView = host
         w.level = .floating
-        w.title = "Jarvis · Motion benchmark"
+        w.title = "MemoraX Work · Motion benchmark"
         w.orderFrontRegardless()
         FrameMeter.shared.start = CACurrentMediaTime()
         try await Task.sleep(for: .milliseconds(6250))

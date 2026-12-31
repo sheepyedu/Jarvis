@@ -127,7 +127,7 @@ Live additional-source sync, OAuth and WeCom sign-in are disabled in the sandbox
 python3 -B -m unittest discover -s tests -v
 python3 -B ../macOS/Tools/check-voice-turns.py
 ./sandbox test 01 02 03 --strict
-./sandbox test all --strict --repeat 2 --release-app /path/to/Jarvis.app --report-dir "$PWD/review"
+./sandbox test all --strict --repeat 2 --release-app /path/to/MemoraX Work.app --report-dir "$PWD/review"
 python3 -B e2e/verify_report.py "$PWD/review" --full --repeat 2
 ./sandbox test 06 --strict --release-app /path/to/Jarvis.zip
 ```

@@ -316,7 +316,7 @@ private final class WorkChild: @unchecked Sendable {
             let request: [String: Any] = [
                 "id": 1, "method": "initialize",
                 "params": [
-                    "clientInfo": ["name": "jarvis_mac", "title": "Jarvis", "version": version],
+                    "clientInfo": ["name": "jarvis_mac", "title": "MemoraX Work", "version": version],
                     "capabilities": [String: String](),
                 ] as [String: Any],
             ]

@@ -146,8 +146,8 @@ def seed_memory(root, now):
         ("knowledge", 0, "Time zone notes", "Store UTC. Format only at the UI boundary.", "Atlas export", []),
         ("knowledge", 3, "周报偏好", "先写结论，再列三条证据。", "Weekly reviews", []),
         ("knowledge", 3, "Meeting preference", "Leave ten minutes between meetings.", "Scheduling", []),
-        ("life", 1, "周末骑行", "周日早晨沿江骑行。", "滨江路线", []),
-        ("life", 0, "私人备忘", "私人测试标记 PINE-47，仅用于范围校验。", "个人日记", []),
+        ("knowledge", 0, "周末骑行", "周日早晨沿江骑行。", "滨江路线", []),
+        ("knowledge", 0, "私人备忘", "私人测试标记 PINE-47，仅用于范围校验。", "个人日记", []),
         ("knowledge", 0, "Retired Atlas v1", "The old export format is archived.", "Legacy notes", []),
     ]
     records = []

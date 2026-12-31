@@ -40,7 +40,7 @@ private struct ChatDialogs: ViewModifier {
     @ObservedObject var work: HomeComposer
     @Binding var editor: String
     func body(content: Content) -> some View {
-        content.sheet(item: $work.panel, onDismiss: { work.requestFocus() }) { panel in
+        content.deskSheet(item: $work.panel, onDismiss: { work.requestFocus() }) { panel in
             switch panel {
             case .models:
                 if work.configurationLocked {
@@ -65,29 +65,28 @@ private struct ChatToolSheet: View {
     @Binding var editor: String
     let panel: ChatPanel
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @State private var query = ""
     func t(_ cn: String, _ us: String) -> String { app.t(cn, us) }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("/" + panel.rawValue).font(.title3.weight(.semibold))
+                Text("/" + panel.rawValue).deskFont(.title3.weight(.semibold))
                 Text(work.agent.title).foregroundStyle(.secondary)
                 Spacer()
-                Button(t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }
+                DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
-            Divider()
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     switch panel {
                     case .context:
-                        Text(work.modelName).font(.headline)
+                        Text(work.modelName).deskFont(.headline)
                         Text(work.folder?.path ?? "—").textSelection(.enabled)
                         Text(t("本次附件", "Attachments") + " · \(work.files.count)")
                         ForEach(work.files, id: \.self) { url in Text(verbatim: url.lastPathComponent) }
                         Text(t("最多使用 8 条近期消息，遵循本次权限。", "Up to 8 recent messages within this scope."))
                     case .mcp:
-                        Toggle(t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools"),
+                        Toggle(t("首页允许 MemoraX Work 记忆工具", "Enable MemoraX Work memory tools"),
                                isOn: $work.toolsEnabled
                         )
                         .toggleStyle(.switch).disabled(app.pending != nil)
@@ -102,7 +101,7 @@ private struct ChatToolSheet: View {
                                         .fileSearch, .evidenceSearch, .agentSpawn, .agentStatus,
                                     ] : [])
                             ForEach(tools, id: \.rawValue) { item in
-                                LabeledContent(item.label(app.english), value: item.rawValue).font(.callout)
+                                LabeledContent(item.label(app.english), value: item.rawValue).deskFont(.callout)
                             }
                         } else {
                             Text(
@@ -111,7 +110,8 @@ private struct ChatToolSheet: View {
                                     "Only recent messages and your attachments are included."))
                         }
                     case .resume:
-                        TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.roundedBorder)
+                        TextField(t("搜索会话", "Find chats"), text: $query).textFieldStyle(.desk)
+                            .deskSearchRegion()
                         ForEach(
                             app.recentChats.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
                         ) { chat in
@@ -121,7 +121,7 @@ private struct ChatToolSheet: View {
                             } label: {
                                 Label(
                                     chat.title,
-                                    systemImage: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
+                                    deskIcon: app.inputDrafts[chat.id] != nil ? "pencil" : "bubble.left"
                                 ).lineLimit(2)
                             }.buttonStyle(.plain)
                         }
@@ -153,7 +153,7 @@ private struct ChatToolSheet: View {
                     default: EmptyView()
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }.padding(20).sheetBounds(width: 484, height: 420).sheetTint(.indigo)
+            }.deskSheetScroll(.top)
+        }.padding(DeskSurfaceStyle.titledInsets()).sheetBounds(width: 484, height: 420)
     }
 }

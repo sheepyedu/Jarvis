@@ -22,7 +22,7 @@ export function jwtInput(env, iat) {
 export function appleRequest(env, jwt, { id, device_id, device_token, enc, sandbox }) {
   const body = JSON.stringify({
     aps: {
-      alert: { title: 'Jarvis', body: '有新的进展，点击查看' },
+      alert: { title: 'MemoraX Work', body: '有新的进展，点击查看' },
       'mutable-content': 1, sound: 'default', category: 'JARVIS_UPDATE',
     },
     jarvis_v: 1, device_id, enc,

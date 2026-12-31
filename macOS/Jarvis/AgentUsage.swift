@@ -225,6 +225,6 @@ struct AgentUsageRow: View {
             if limits.isEmpty && !account.unlimited && account.credits == nil {
                 Text(app.t("客户端未返回剩余额度", "Remaining quota not reported by the client")).foregroundStyle(.secondary)
             }
-        }.font(.caption).padding(.leading, 25).frame(maxWidth: .infinity, alignment: .leading)
+        }.deskFont(.caption).padding(.leading, 25).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

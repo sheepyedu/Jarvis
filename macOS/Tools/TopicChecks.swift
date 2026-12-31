@@ -12,7 +12,7 @@ enum TopicChecks {
             title: "展览", body: "原计划", category: .projects, state: 1, fields: ["3": "确认展厅"])
         let task = MemoryRecord(
             title: "画册", body: "核对页数", category: .tasks, state: 2, fields: ["3": "周五"],
-            importance: 2, taskDomain: "work")
+            importance: 2)
         let old = ChatLog()
         app.desk.chats = [old]
         app.openChat(old.id)
@@ -99,24 +99,17 @@ enum TopicChecks {
 
         let oldTask = TopicActions.draft(.tasks)
         let decoded = try JSONDecoder().decode(MemoryRecord.self, from: JSONEncoder().encode(oldTask))
-        precondition(decoded.importance == nil && decoded.topicRank == .unassigned && decoded.topicArea == .unassigned)
-        let all = TopicRank.allCases.flatMap { rank in
-            TopicArea.allCases.map { area in
-                TopicRefinement(rank: rank, area: area).applying(to: TopicActions.draft(.tasks))
-            }
-        }
-        precondition(all.count == 12 && all.filter(TopicRefinement().matches).count == 12)
+        precondition(decoded.importance == nil && decoded.topicRank == .unassigned)
+        let all = TopicRank.allCases.map { TopicRefinement(rank: $0).applying(to: TopicActions.draft(.tasks)) }
+        precondition(all.count == 4 && all.filter(TopicRefinement().matches).count == 4)
         for rank in TopicRank.allCases {
-            for area in TopicArea.allCases {
-                let filter = TopicRefinement(rank: rank, area: area)
-                let hits = all.filter(filter.matches)
-                precondition(hits.count == 1 && hits[0].topicRank == rank && hits[0].topicArea == area)
-                let note = filter.applying(to: TopicActions.draft(.knowledge))
-                precondition(filter.matches(note) && note.taskDomain == nil && note.topicRank == rank)
-            }
+            let filter = TopicRefinement(rank: rank)
+            let hits = all.filter(filter.matches)
+            precondition(hits.count == 1 && hits[0].topicRank == rank)
+            let note = filter.applying(to: TopicActions.draft(.knowledge))
+            precondition(filter.matches(note) && note.topicRank == rank)
         }
         precondition(Set(TopicRank.allCases.map(\.color)).count == 4)
-        precondition(Set(TopicArea.allCases.map(\.icon)).count == 3)
         precondition(all.reversed().sorted(by: TopicOrder.priority.precedes).first?.topicRank == .important)
 
         let model = MemoryStore(folder: folder)
@@ -129,12 +122,69 @@ enum TopicChecks {
         let initial = model.records.first { $0.id == row.id }!
         let reloaded = MemoryStore(folder: folder)
         let saved = reloaded.records.first { $0.id == row.id }!
-        precondition(saved.importance == 2 && saved.taskDomain == "work")
+        precondition(saved.importance == 2)
         precondition(model.canSaveDraft(row, original: initial) && !model.canSaveDraft(row, original: nil))
         model.chooseTopicState(4, for: row)
         precondition(!model.canSaveDraft(row, original: initial))
         precondition(model.remove(row.id) && !model.canSaveDraft(row, original: initial))
-        print("PASS project cap, dormancy, restoration, task progress, task domains, knowledge ranking, stale editor.")
+        print("PASS project cap, dormancy, restoration, task progress, task and knowledge ranking, stale editor.")
+    }
+
+    static func checkRetiredCategory(in folder: URL) throws {
+        precondition(MemoryCategory.allCases == [.people, .projects, .tasks, .knowledge])
+        precondition(MemoryCategory(rawValue: "life") == nil)
+        let note = MemoryRecord(title: "Old note", body: "Original", category: .knowledge, isPrivate: true,
+                                state: 1, fields: ["0": "Hike", "2": "River"], links: [UUID()], pinned: true)
+        var archived = note
+        archived.id = UUID()
+        archived.frozenAt = .now
+        let data = try JSONEncoder().encode([note, archived])
+        let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: #""knowledge""#, with: #""life""#)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("library-v1.json")
+        try Data(old.utf8).write(to: file)
+        let library = MemoryStore(folder: folder)
+        precondition(!library.error && library.matchesSavedLibrary())
+        precondition(library.records.count == 1 && library.allRecords.count == 2)
+        let row = library.records[0]
+        precondition(row.id == note.id && row.isPrivate && row.links == note.links && row.pinned)
+        precondition(row.category == .knowledge && row.state == 0 && row.fields.isEmpty)
+        precondition(row.body == "Original\n\n原状态：计划\n活动与场景：Hike\n时间与地点：River")
+        precondition(library.allRecords.contains { $0.id == archived.id && $0.isFrozen && $0.category == .knowledge })
+        precondition(library.add(title: "New note", body: "Other"))
+        let restored = MemoryStore(folder: folder)
+        precondition(restored.allRecords == library.allRecords && restored.records.contains(row))
+        print("PASS retired category imports once, preserving links, privacy, archive and note details")
+    }
+
+    static func checkRetiredTaskDomain() throws {
+        let original = MemoryRecord(title: "跟进", body: "保留原文", category: .tasks,
+                                    updated: Date(timeIntervalSince1970: 60), state: 2,
+                                    links: [UUID()], importance: 2, deadline: Date(timeIntervalSince1970: 1000))
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let cases: [(String, String?, String)] = [
+            ("work", nil, "work"), ("life", nil, "life"), ("life", "work", "mixed"),
+            ("work", "life", "life"), ("work", "mixed", "mixed")
+        ]
+        for (legacy, scope, expectedScope) in cases {
+            var json = try JSONSerialization.jsonObject(with: encoder.encode(original)) as! [String: Any]
+            json["taskDomain"] = legacy
+            json["memoryDomain"] = scope
+            let task = try decoder.decode(MemoryRecord.self, from: JSONSerialization.data(withJSONObject: json))
+            var expected = original
+            expected.memoryDomain = expectedScope
+            precondition(task == expected)
+            precondition(WorkMemoryScope.standard.permits(task, enabled: []) == (expectedScope == "work"))
+            let saved = try JSONSerialization.jsonObject(with: encoder.encode(task)) as! [String: Any]
+            precondition(saved["taskDomain"] == nil)
+        }
+        let reminder = JournalTodo(text: "独立提醒", priority: true, created: original.updated)
+        var json = try JSONSerialization.jsonObject(with: encoder.encode(reminder)) as! [String: Any]
+        json["taskDomain"] = "life"
+        let restored = try decoder.decode(JournalTodo.self, from: JSONSerialization.data(withJSONObject: json))
+        precondition(restored == reminder)
+        print("PASS legacy tasks and reminders retain content, priority, links and memory access scope")
     }
 
     static func main() async throws {
@@ -153,11 +203,9 @@ enum TopicChecks {
         var sample = MemoryPreview.records(false)
         let task = sample.first { $0.category == .tasks }!
         let project = sample.first { $0.category == .projects }!
-        let life = sample.first { $0.category == .life }!
-        let followup = TopicActions.draft(.tasks, linkedTo: life)
-        precondition(followup.state == 1 && followup.links == [life.id] && followup.isPrivate)
-        let journal = TopicActions.draft(.life)
-        precondition(journal.isPrivate && journal.occurred != nil)
+        let personal = sample.first { $0.category == .knowledge && $0.isPrivate }!
+        let followup = TopicActions.draft(.tasks, linkedTo: personal)
+        precondition(followup.state == 1 && followup.links == [personal.id] && followup.isPrivate)
         var active = task
         active.state = 2
         active.fields = ["1": "林一", "3": "周六午后", "4": "等场地方回复"]
@@ -177,24 +225,15 @@ enum TopicChecks {
         precondition(index[duplicate].count == 3)
         precondition(TopicIndex.progress(index[duplicate]) == (1, 2))
         precondition([task, active, completed, cancelled].map(TopicIndex.lane) == [0, 1, 2, 2])
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.firstWeekday = 2
-        let leap = calendar.date(from: DateComponents(year: 2024, month: 2, day: 29))!
-        var morning = life
-        morning.occurred = leap
-        var evening = life
-        evening.occurred = nil
-        evening.updated = calendar.date(byAdding: .hour, value: 17, to: leap)!
-        let dates = LifeDates([morning, evening], calendar: calendar)
-        precondition(dates.days == [leap] && dates.entries[leap]?.first?.occurred == nil)
-        let cells = dates.cells(dates.months[0])
-        precondition(cells.first! == nil && cells.count == 32 && cells.last! == leap)
+        let calendar = Calendar(identifier: .gregorian)
+        try checkRetiredTaskDomain()
+        try checkRetiredCategory(in: root.appendingPathComponent("legacy"))
 
         let size = NSSize(width: 774, height: 618)
         let frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let sections: [MemoryCategory] = [.projects, .tasks, .knowledge, .life]
+        let sections: [MemoryCategory] = [.projects, .tasks, .knowledge]
         for type in sections { app.toggleShortcut(.topic(type)) }
         func capture<V: View>(_ page: V, _ name: String, dark: Bool) async throws {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -233,25 +272,44 @@ enum TopicChecks {
         sample[sample.firstIndex(where: { $0.id == task.id })!] = active
         sample[sample.firstIndex(where: { $0.category == .knowledge })!].fields["1"] = "样张对比，两组照明测试"
         sample.append(completed)
-        sample.append(
-            MemoryRecord(
-                title: "整理周末徒步装备", body: "列出需要借用的设备。", category: .tasks, state: 1,
-                importance: 0, taskDomain: "life"))
+        let independentTask = MemoryRecord(
+            title: "整理周末徒步装备", body: "列出需要借用的设备。", category: .tasks, state: 1, importance: 0)
+        sample.append(independentTask)
         sample.append(MemoryRecord(title: "整理旧展览资料", body: "整理开幕后收到的照片。", category: .projects, state: 4))
         sample.append(MemoryRecord(title: "个人作品集", body: "初稿已确认。", category: .projects, state: 3))
         for offset in [0, 2, 8, 11, 35] {
             let date = calendar.date(byAdding: .day, value: -offset, to: Date())!
             sample.append(
                 MemoryRecord(
-                    title: "晨跑记录", body: "沿着运河跑了三公里。", category: .life,
-                    isPrivate: true, state: 3, fields: ["2": "河岸公园"], occurred: date))
+                    title: "晨跑记录", body: "沿着运河跑了三公里。", category: .knowledge,
+                    isPrivate: true, state: 0, fields: ["0": "河岸公园"], occurred: date))
         }
         for row in sample { precondition(store.save(row)) }
+        // Return from a pinned board via Materials, then inspect the regular
+        // overview and its destinations at the same compact content width.
+        app.openMaterials()
+        precondition(app.showingMaterials && app.focusedTopic == nil)
+        app.navigate(.page(.memory))
+        precondition(!app.showingMaterials && app.memoryCategory == nil && app.focusedTopic == nil)
+        try await capture(MemoryView(), "overview", dark: false)
+        try await capture(
+            MemoryFullStatsView(records: store.records, preview: false, onBack: {},
+                                onSelectCategory: { _ in }, onOpenRecord: { _ in }),
+            "full-stats", dark: true)
+        try await capture(
+            DeskPanelCard {
+                MemoryProjectDetailDrawer(initial: project, preview: false, onClose: {}).frame(width: 420)
+            }, "project-drawer", dark: false)
+        print("PASS memory overview routing, statistics and project drawer renders")
+        for type in MemoryCategory.allCases {
+            try await render(type, "library-" + type.rawValue, dark: false, pinned: false)
+        }
         for type in sections { try await render(type, type.rawValue, dark: false) }
         app.openTopicChat(task)
         try await capture(Conversation(), "task-chat", dark: false)
         app.openChat()
-        let taskEdit = store.records.first { $0.taskDomain == "life" }!
+        let taskEdit = store.records.first { $0.id == independentTask.id }!
+        precondition(store.canSaveDraft(taskEdit, original: taskEdit))
         try await capture(MemoryEditor(initial: taskEdit, editingExisting: true) { _ in }, "task-edit", dark: false)
         let actions = TopicActions(preview: false, open: { _ in }, add: { _ in })
         let projects = store.records.filter { $0.category == .projects }

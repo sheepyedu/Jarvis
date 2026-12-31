@@ -169,14 +169,14 @@ import SwiftUI
             try await render(language + "permissions-pending", PreferencePane(), width: 480)
             try await render(language + "permissions-rail", Rail().frame(width: 230, height: 586), width: 230, height: 586)
             try await render(language + "permissions-list", PermissionChecklist(applicationURL:
-                URL(fileURLWithPath: "/Applications/Jarvis.app")).padding(26).frame(width: 562), width: 562)
+                URL(fileURLWithPath: "/Applications/MemoraX Work.app")).padding(26).frame(width: 562), width: 562)
             precondition(app.firstDream?.stage == .deferred && app.firstPanel == nil && permissions.needsReview)
             app.firstDream = DreamSetup(stage: .authorized, days: 30, chosenAt: Date())
             fixture.value = .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
             await permissions.refresh()
             let local = MemoryStore(folder:app.home.deletingLastPathComponent().appendingPathComponent("memory"))
             try await render(language + "first-permissions",
-                FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/Jarvis.app"))
+                FirstDreamPanel(stage:.permissions,applicationURL:URL(fileURLWithPath:"/Applications/MemoraX Work.app"))
                     .environmentObject(local),width:562)
             try await render(language + "permissions-all-missing", PreferencePane(), width: 480)
             precondition(permissions.needsReview && app.firstDream?.stage == .authorized)

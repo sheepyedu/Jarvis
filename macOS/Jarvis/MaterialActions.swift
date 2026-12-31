@@ -1,7 +1,7 @@
 import SwiftUI
 
 private struct MaterialDecision<Details: View>: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @EnvironmentObject private var app: JarvisStore
     let title: String
     let removing: Bool
@@ -14,18 +14,20 @@ private struct MaterialDecision<Details: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 let color = removing ? MemoryPalette.danger : MemoryPalette.project
-                Image(systemName: removing ? "trash" : "paperplane")
+                Image(deskIcon: removing ? "trash" : "sparkles")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(color).frame(width: 34, height: 34)
                     .background(color.opacity(0.11), in: .rect(cornerRadius: 10))
                 Text(title).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
             details()
-            Divider()
+            if !removing { Divider() }
             HStack(spacing: 10) {
                 Spacer()
                 Button(removing ? app.t("取消", "Cancel") : app.t("暂不发送", "Not now"), role: .cancel) { dismiss() }
-                    .buttonStyle(MemoryActionStyle()).keyboardShortcut(.cancelAction)
+                    .buttonStyle(QuietPill(compact: true)).keyboardShortcut(.cancelAction)
                     #if JARVIS_TODO_WINDOW_TEST
                     .windowTarget(removing ? "removal-cancel" : "material-defer")
                     #endif
@@ -36,15 +38,15 @@ private struct MaterialDecision<Details: View>: View {
                     dismiss()
                     confirm()
                 }
-                .buttonStyle(MemoryActionStyle(kind: removing ? .destructive : .primary))
+                .buttonStyle(.deskPrimary)
                 .accessibilityIdentifier(removing ? "materials.confirmRemoval" : "materials.confirm")
                 #if JARVIS_TODO_WINDOW_TEST
                 .windowTarget(removing ? "removal-confirm" : "material-once")
                 #endif
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .font(.system(size: 13)).foregroundStyle(MemoryPalette.ink)
-        .padding(22).background(MemoryPalette.paper)
+        .padding(DeskSurfaceStyle.contentInset)
         .sheetBounds(width: 520, height: removing ? 368 : min(532, 312 + CGFloat(fileCount) * 62))
     }
 }
@@ -62,7 +64,7 @@ struct MaterialApprovalSheet: View {
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Label(request.provider == "Codex" ? "Codex" : "Codex · " + request.provider,
-                      systemImage: "person.crop.circle").lineLimit(1)
+                      deskIcon: "person.crop.circle").lineLimit(1)
                 Spacer()
                 if !request.repairs.isEmpty {
                     Text(app.english ? "Recheck · \(request.repairs.count)" : "重整 \(request.repairs.count) 份")
@@ -71,11 +73,11 @@ struct MaterialApprovalSheet: View {
                 Text(app.english ? (request.files.count == 1 ? "1 file" : "\(request.files.count) files") : "\(request.files.count) 份资料")
                     .monospacedDigit().fixedSize()
             }.foregroundStyle(MemoryPalette.muted)
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(request.files) { file in
                         HStack(spacing: 10) {
-                            Image(systemName: "doc.text").foregroundStyle(MemoryPalette.project)
+                            Image(deskIcon: "doc.text").foregroundStyle(MemoryPalette.project)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: file.name).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
                                 Text(file.updatedAt, format: .dateTime.year().month().day().hour().minute().second())
@@ -91,7 +93,6 @@ struct MaterialApprovalSheet: View {
                     }
                 }.padding(.horizontal, 13)
             }
-            .scrollIndicators(.visible)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(MemoryPalette.soft, in: .rect(cornerRadius: 10))
             .clipShape(.rect(cornerRadius: 10))
@@ -106,9 +107,9 @@ struct MaterialRemovalSheet: View {
 
     var body: some View {
         MaterialDecision(title: app.t("撤下这份资料？", "Remove this material?"), removing: true, confirm: confirm) {
-            ScrollView {
+            DeskScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Label { Text(verbatim: record.name).fontWeight(.medium) } icon: { Image(systemName: "doc.text") }
+                    Label { Text(verbatim: record.name).fontWeight(.medium) } icon: { Image(deskIcon: "doc.text") }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(MemoryPalette.soft, in: .rect(cornerRadius: 9))
                     Text(app.t("将停止进行中的整理和对话，删除本机副本、历次版本关联的记忆和待办，以及回查过该资料的首页对话。",
@@ -118,10 +119,11 @@ struct MaterialRemovalSheet: View {
                         .foregroundStyle(MemoryPalette.danger)
                     Label(app.t("原文件不变。其他资料如需重整，必须另行确认。",
                                 "Original files stay intact. Rechecking other materials requires separate approval."),
-                          systemImage: "checkmark.shield").foregroundStyle(MemoryPalette.muted)
+                          deskIcon: "checkmark.shield").foregroundStyle(MemoryPalette.muted)
                 }
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
+            .deskSheetScroll()
             .frame(maxHeight: .infinity)
         }
     }
@@ -145,6 +147,7 @@ struct MaterialPages: View {
                         if let next = window.nextOffset { offsets.append(next) }
                     }.disabled(window.nextOffset == nil)
                 }
+                .deskActionGroup()
                 Text(verbatim: window.text).lineSpacing(4)
             } else { ProgressView().controlSize(.small) }
         }.task(id: offsets.last) {

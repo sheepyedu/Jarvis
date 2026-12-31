@@ -8,7 +8,7 @@
 
 在目标工作区创建内部集成或请管理员协助，向该集成开放指定页面。在本机表单填写令牌并选择同步页数。不要向聊天窗口发送令牌。探索版尚未提供公开集成 OAuth。
 
-**授权对象**　Notion 中专供 Jarvis 使用的内部集成。仅开启读取内容（Read content），并检查其可访问的页面及下级页面。无需更新、插入、评论、用户资料或 Mac 完全磁盘访问权限。令牌保存在本机钥匙串。限制同步页数不会缩减集成的授权范围。
+**授权对象**　Notion 中专供 MemoraX Work 使用的内部集成。仅开启读取内容（Read content），并检查其可访问的页面及下级页面。无需更新、插入、评论、用户资料或 Mac 完全磁盘访问权限。令牌保存在本机钥匙串。限制同步页数不会缩减集成的授权范围。
 
 下例用 `research` 演示独立配置。若要在 Mac 客户端查看默认配置，请在各命令中省略 `--profile research`。
 
@@ -24,6 +24,6 @@
 - 本机可按[官方开发者门户](https://www.notion.so/profile/integrations) → 开发者连接 → 新连接 → API 令牌 → 目标工作区创建内部连接。关闭更新、插入、评论、代理和用户资料权限，仅勾选读取内容，再在“内容访问权限”选择一页。名称带 Read Only 不会自动关掉写权限。令牌的整个有效期内都应保持范围最小。
 - 探索版的 `--form` 输出本机一次性 URL，打开后粘贴令牌，授权表单仅绑定 127.0.0.1，空闲等待上限约 8 分钟。先调用 /users/me 验证身份。页面可见性用 `jarvis-connect probe notion` 再检查。新共享的页面可能需要等待索引。也可以直接使用终端隐藏输入。
 - 读取采用固定版本 2026-03-11 的 [Search](https://developers.notion.com/reference/post-search) 和 [Markdown 接口](https://developers.notion.com/reference/retrieve-page-markdown)，仅抓取返回的 page。搜索结果不是工作区完整清单。当前不枚举数据库全部行、不拉评论、不递归补全部分页面。
-- 发行版应由 Jarvis 注册[多工作区 OAuth 连接](https://developers.notion.com/guides/get-started/authorization)，仅申请读取。终端用户点击“连接 Notion”、在官网选择工作区和页面、批准并回到应用，无需创建集成或输入 token。服务端用一次性 state 绑定请求、核对 HTTPS 回调、保管客户端密钥并交换授权码。按工作区和安装身份隔离刷新令牌，轮换时原子保存。原生端只接收一次性交接码，避免把长期凭据置于 URL。此层待开发，现有 Notion(token) 可复用。断开时先移除连接共享或撤销，再提供本地清理选项。
+- 发行版应由 MemoraX Work 注册[多工作区 OAuth 连接](https://developers.notion.com/guides/get-started/authorization)，仅申请读取。终端用户点击“连接 Notion”、在官网选择工作区和页面、批准并回到应用，无需创建集成或输入 token。服务端用一次性 state 绑定请求、核对 HTTPS 回调、保管客户端密钥并交换授权码。按工作区和安装身份隔离刷新令牌，轮换时原子保存。原生端只接收一次性交接码，避免把长期凭据置于 URL。此层待开发，现有 Notion(token) 可复用。断开时先移除连接共享或撤销，再提供本地清理选项。
 
 宿主接口与错误处理

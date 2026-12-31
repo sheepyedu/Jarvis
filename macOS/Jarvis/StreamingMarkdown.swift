@@ -249,14 +249,23 @@ struct StreamText: View, Equatable {
     let text: String
     var compact = false
     var english = false
+    @Environment(\.chatFontSize) private var chatSize
     @StateObject private var document = LiveDocument()
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.text == rhs.text && lhs.compact == rhs.compact && lhs.english == rhs.english
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 9) {
-            ForEach(document.current(text)) { block in
-                WorkParagraph(block: block, english: english, preview: false, streaming: true).equatable()
+        let blocks = document.current(text)
+        Group {
+            if let chatSize {
+                RichReply(blocks: blocks, english: english, points: chatSize,
+                          streaming: true, gap: compact ? 6 : 9)
+            } else {
+                VStack(alignment: .leading, spacing: compact ? 6 : 9) {
+                    ForEach(blocks) { block in
+                        WorkParagraph(block: block, english: english, preview: false, streaming: true).equatable()
+                    }
+                }
             }
         }
         .lineLimit(nil).frame(maxWidth: .infinity, alignment: .leading)

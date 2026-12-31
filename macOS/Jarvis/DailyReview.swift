@@ -60,9 +60,9 @@ struct DailyReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            dateBar
+            dateBar.briefingColumn()
             BriefingDesk(kind: .review, day: date, facts: loaded ? summary : "", ready: loaded) {
-                ScrollView {
+                DeskScrollView {
                     VStack(spacing: 14) {
                         DailyRhythm(
                             signals: loaded ? signals : [], loading: !loaded,
@@ -71,17 +71,18 @@ struct DailyReview: View {
                             tick += 1
                             hub.refresh()
                         }
+                        .deskMeasure("当天活动", .region)
                         HStack(alignment: .top, spacing: 14) {
-                            progress
-                            journal
+                            progress.deskMeasure("完成情况", .region)
+                            journal.deskMeasure("今日手记", .region)
                         }
-                    }.padding(.horizontal, 4).padding(.vertical, 3)
-                }.scrollIndicators(.hidden)
+                    }.padding(.horizontal, 4).padding(.vertical, 3).briefingColumn()
+                }.deskScrollGutters()
             }
         }
-        .padding(.top, 10).frame(maxWidth: 895, maxHeight: .infinity, alignment: .top)
-        .sheet(isPresented: $app.reportArchive) { WeeklyHistory() }
-        .sheet(isPresented: $app.showReviewSources) {
+        .padding(.top, 10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .deskSheet(isPresented: $app.reportArchive) { WeeklyHistory() }
+        .deskSheet(isPresented: $app.showReviewSources) {
             ReviewSourcesSheet(items: hub.items, initial: selection) { selected = $0.stored }
         }
         .task(id: query) {
@@ -111,29 +112,30 @@ struct DailyReview: View {
     private var dateBar: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(dayLabel).font(.system(size: 23, weight: .semibold, design: .rounded)).lineLimit(1)
+                Text(dayLabel).deskFont(.system(size: 23, weight: .semibold, design: .rounded)).lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(app.t("本地时间 · 仅汇总已启用的来源", "Local time · Enabled sources only"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
             BriefingDusk().frame(minWidth: 12, maxWidth: .infinity).layoutPriority(-1)
             Button {
                 app.reportSelection = nil
                 app.reportArchive = true
             } label: {
-                Label(app.t("周报历史", "Weekly reports"), systemImage: "calendar.badge.clock").fixedSize()
+                Label(app.t("周报历史", "Weekly reports"), deskIcon: "calendar.badge.clock").fixedSize()
             }
             .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("review.week.history").tourTarget(.weekly)
-            HStack(spacing: 2) {
-                ToolGlyph("chevron.left", app.t("前一天", "Previous day")) {
+                .deskMeasure("周报历史", .control)
+            DeskBarGroup {
+                DeskBarButton("chevron.left", app.t("前一天", "Previous day")) {
                     date = calendar.date(byAdding: .day, value: -1, to: date) ?? date
                 }
                 Button(app.t("今天", "Today")) { date = Date() }
-                    .buttonStyle(.plain).padding(.horizontal, 7)
-                ToolGlyph("chevron.right", app.t("后一天", "Next day")) {
+                    .deskButtonCursors(.plain).padding(.horizontal, 7)
+                DeskBarButton("chevron.right", app.t("后一天", "Next day")) {
                     date = min(Date(), calendar.date(byAdding: .day, value: 1, to: date) ?? date)
                 }.disabled(calendar.isDateInToday(date))
-            }.padding(3).background(.primary.opacity(0.048), in: Capsule())
+            }
             DatePicker(app.t("选择日期", "Choose date"), selection: $date, in: ...Date(), displayedComponents: .date)
                 .labelsHidden().datePickerStyle(.compact)
         }
@@ -141,16 +143,17 @@ struct DailyReview: View {
         .frame(height: 88)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .modifier(BriefingSurface())
+        .deskMeasure("复盘日期栏", .region)
         .padding(.horizontal, 4)
     }
 
     private var progress: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
-                BriefingGlyph(symbol: "checkmark.circle", color: .teal)
-                Text(app.t("完成的待办", "Completed")).font(.headline)
+                BriefingGlyph(symbol: DeskMode.tasks.icon, color: .teal)
+                Text(app.t("完成的待办", "Completed")).deskFont(.headline)
                 Spacer()
-                Text("\(done.count)").font(.system(size: 19, weight: .medium, design: .rounded))
+                Text("\(done.count)").deskFont(.system(size: 19, weight: .medium, design: .rounded))
             }
             if done.isEmpty {
                 Text(app.t("这一天还没有完成记录", "No completed tasks on this date")).foregroundStyle(.secondary)
@@ -158,16 +161,16 @@ struct DailyReview: View {
             }
             ForEach(done) { todo in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.teal)
+                    Image(deskIcon: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.teal)
                     Text(todo.text).lineLimit(2)
                 }
             }
             Divider()
             HStack {
-                Label(app.t("更新记忆", "Memories updated"), systemImage: "square.stack.3d.up").foregroundStyle(
+                Label(app.t("更新记忆", "Memories updated"), deskIcon: SectionID.memory.icon).foregroundStyle(
                     .secondary)
                 Spacer()
-                Text("\(newCount)").font(.system(size: 15, weight: .medium, design: .rounded))
+                Text("\(newCount)").deskFont(.system(size: 15, weight: .medium, design: .rounded))
             }
         }.padding(18).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
             .modifier(BriefingSurface())
@@ -177,20 +180,20 @@ struct DailyReview: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
                 BriefingGlyph(symbol: "pencil.line", color: .purple)
-                Text(app.t("今日手记", "Daily notes")).font(.headline)
+                Text(app.t("今日手记", "Daily notes")).deskFont(.headline)
                 Spacer()
                 if !notes.wrappedValue.isEmpty {
-                    Text(app.t("本地手记", "On this Mac")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("本地手记", "On this Mac")).deskFont(.caption).foregroundStyle(.secondary)
                 }
             }
             TextField(app.t("今天有什么值得记住？", "What stood out today?"), text: notes, axis: .vertical)
-                .lineLimit(4...10).textFieldStyle(.plain)
-                .background {
+                .lineLimit(4...10).textFieldStyle(.desk)
+                .overlay {
                     if notes.wrappedValue.isEmpty {
                         VStack(spacing: 16) {
                             Spacer()
                             ForEach(0..<3, id: \.self) { _ in Divider().opacity(0.45) }
-                        }.allowsHitTesting(false)
+                        }.padding(10).allowsHitTesting(false)
                     }
                 }
         }.padding(18).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
@@ -218,16 +221,16 @@ struct DailyRhythm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 10) {
-                Image(systemName: "chart.bar.xaxis").font(.system(size: 18, weight: .medium)).foregroundStyle(
+                Image(deskIcon: "chart.bar.xaxis").font(.system(size: 18, weight: .medium)).foregroundStyle(
                     .indigo)
-                Text(app.t("活动分布", "Activity by hour")).font(.system(size: 16, weight: .semibold))
+                Text(app.t("活动分布", "Activity by hour")).deskFont(.system(size: 16, weight: .semibold))
                 Spacer()
                 if !signals.isEmpty {
                     Text(hoverHour.map { String(format: "%02d:00", $0) } ?? app.t("全天", "All day"))
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .deskFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
                 ReviewSourcesButton(inReview: true)
-                ToolGlyph("arrow.clockwise", app.t("重读缓存", "Reload cache"), action: reload)
+                DeskBarButton("arrow.clockwise", app.t("重读缓存", "Reload cache"), action: reload)
             }
             if signals.isEmpty {
                 Text(emptyLabel)
@@ -240,17 +243,17 @@ struct DailyRhythm: View {
                             if hour != 0 { Spacer(minLength: 0) }
                             Text(String(format: "%02d:00", hour))
                         }
-                    }.font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 153).padding(
+                    }.deskFont(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.leading, 153).padding(
                         .trailing, 52)
                 }
             }
             if !unavailable.isEmpty {
                 Text(app.t("暂不可用 · ", "Unavailable · ") + unavailable.joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .deskFont(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if !signals.isEmpty && signals.allSatisfy({ $0.count == 0 }) {
                 Text(app.t("所选来源在这一天没有匹配的记录。", "No matching records for these sources on this day."))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .deskFont(.callout).foregroundStyle(.secondary)
             }
         }.padding(.horizontal, 20).padding(.vertical, 16).modifier(BriefingSurface())
     }
@@ -261,7 +264,7 @@ struct DailyRhythm: View {
         return HStack(spacing: 8) {
             HStack(spacing: 6) {
                 ConnectorLogo(id: row.id, size: 17)
-                Text(row.title(app.english)).font(.callout).lineLimit(1).minimumScaleFactor(0.85)
+                Text(row.title(app.english)).deskFont(.callout).lineLimit(1).minimumScaleFactor(0.85)
             }.frame(width: 145, alignment: .leading).help(DaySignal.basis(row.id, english: app.english))
             HStack(spacing: 4) {
                 ForEach(row.hours.indices, id: \.self) { h in
@@ -280,7 +283,7 @@ struct DailyRhythm: View {
                         .accessibilityLabel(row.title(app.english) + String(format: " · %02d:00 · %d", h, count))
                 }
             }
-            Text(String(hoverHour.map { row.hours[$0] } ?? row.count)).font(
+            Text(String(hoverHour.map { row.hours[$0] } ?? row.count)).deskFont(
                 .system(size: 13, weight: .medium, design: .rounded)
             )
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(width: 44, alignment: .trailing)

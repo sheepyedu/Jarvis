@@ -214,7 +214,7 @@ struct ChatDropZone: ViewModifier {
                                 .indigo, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
                         )
                         .overlay {
-                            Label(app.t("松开以添加附件", "Drop to attach"), systemImage: "paperclip").padding(12)
+                            Label(app.t("松开以添加附件", "Drop to attach"), deskIcon: "paperclip").padding(12)
                                 .background(.regularMaterial, in: Capsule())
                         }
                         .allowsHitTesting(false)
@@ -247,10 +247,10 @@ struct ChatLandingKeys: NSViewRepresentable {
                     let input = app.chatInput
                     if !ChatTransfer.paste(.general, files: input.intake, image: input.loadImage) {
                         guard let text = NSPasteboard.general.string(forType: .string) else { return event }
-                        app.draft += text
+                        app.composer.text += text
                     }
                 } else if flags.isEmpty && event.characters == "/" {
-                    app.draft += "/"
+                    app.composer.text += "/"
                 } else {
                     return event
                 }

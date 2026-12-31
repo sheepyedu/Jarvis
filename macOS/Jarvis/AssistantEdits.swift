@@ -60,8 +60,7 @@ enum AssistantEdits {
                 "type": "integer", "minimum": 0, "maximum": 2,
                 "description": "Knowledge or tasks only. 0 low, 1 normal, 2 important.",
             ],
-            "taskDomain": ["type": "string", "enum": ["work", "life"], "description": "Tasks only."],
-            "memoryDomain": ["type": "string", "enum": ["work", "life", "mixed"], "description": "Information scope across all memory categories."],
+            "memoryDomain": ["type": "string", "enum": ["work", "life", "mixed"], "description": "Retrieval scope for the memory. Do not use it to group tasks."],
             "due": date,
             "peopleGroup": ["type": "string", "enum": ["friends", "family"]],
             "projectType": ["type": "string", "enum": ["investment", "unclassified"],
@@ -120,7 +119,6 @@ enum AssistantEdits {
         ]
         var todo: Object = [
             "id": id, "text": text(1600), "due": date, "priority": bool, "done": bool,
-            "taskDomain": ["type": "string", "enum": ["work", "life"]],
             "source": text(512, "Source summary for the task history. Existing evidence is retained."),
         ]
         let makeMemory = tool(
@@ -392,7 +390,8 @@ enum AssistantEdits {
         _ old: MemoryRecord?, _ id: UUID?, _ args: Object, dreaming: Bool = false
     ) throws -> MemoryRecord {
         let requested = (args["category"] as? String).flatMap(MemoryCategory.init(rawValue:))
-        guard let category = requested ?? old?.category, old == nil || old?.category == category else {
+        guard args["category"] == nil || requested != nil,
+            let category = requested ?? old?.category, old == nil || old?.category == category else {
             throw Failure.invalid
         }
         let locked = dreaming && old != nil ? Set(old?.userLockedFields ?? []) : Set<String>()
@@ -402,7 +401,7 @@ enum AssistantEdits {
             old
             ?? MemoryRecord(
                 id: id ?? UUID(), title: rawTitle, body: "", category: category,
-                source: "Jarvis", isPrivate: false)
+                source: "MemoraX Work", isPrivate: false)
         if !locked.contains("title") { item.title = rawTitle }
         if let source = args["source"] as? String { item.source = source }
         if let body = args["body"] as? String {
@@ -426,10 +425,6 @@ enum AssistantEdits {
         if let importance = args["importance"] as? Int {
             guard category == .tasks || category == .knowledge else { throw Failure.invalid }
             item.importance = importance
-        }
-        if let domain = args["taskDomain"] as? String {
-            guard category == .tasks else { throw Failure.invalid }
-            item.taskDomain = domain
         }
         if let domain = args["memoryDomain"] as? String {
             item.memoryDomain = domain
@@ -719,7 +714,6 @@ enum AssistantEdits {
         item.text = text
         if let priority = args["priority"] as? Bool { item.priority = priority }
         if let due = args["due"] as? String { item.due = try deadline(due) }
-        if let domain = args["taskDomain"] as? String { item.taskDomain = domain }
         if let done = args["done"] as? Bool { item.finished = done ? (item.finished ?? eventTime ?? Date()) : nil }
         if let source = args["source"] as? String {
             guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.invalid }
@@ -776,7 +770,6 @@ enum AssistantEdits {
             if let row = matches.first {
                 if create && id == nil && matches.count == 1 && row.text == item.text,
                     row.priority == item.priority && row.due == item.due
-                        && (item.taskDomain == nil || row.taskDomain == item.taskDomain)
                         && (row.finished == nil) == (item.finished == nil),
                     args["source"] == nil
                         || row.proofs?.contains(where: { $0.summary == args["source"] as? String }) == true

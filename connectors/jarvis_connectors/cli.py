@@ -42,7 +42,7 @@ def args():
     parser = argparse.ArgumentParser(prog="jarvis-connect")
     ops = parser.add_subparsers(dest="op", required=True)
     ops.add_parser("status")
-    ops.add_parser("jarvis", help="Jarvis 连接器 · unified macOS reader")
+    ops.add_parser("jarvis", help="MemoraX Work 连接器 · unified macOS reader")
     for kind in ("orca", "antigravity", "claude", "local-agents"):
         ops.add_parser(
             kind, help=f"Local agent references. Run jarvis-connect {kind} --help"
@@ -137,7 +137,7 @@ def run(a):
             "native_sources": {
                 "wecom": {
                     "auth": "wecom_bot_qr",
-                    "entry": "Jarvis > Connectors > WeCom",
+                    "entry": "MemoraX Work > Connectors > WeCom",
                     "read_only": True,
                     "fields": [{"name":"scope","control":"multi_select","required":True,
                                 "values":["todo","calendar","meeting","docs","sessions"]}],

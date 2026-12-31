@@ -244,9 +244,9 @@ final class DreamNotifications: NSObject, ObservableObject {
     private func content(for items: [DreamAttention.Reminder], notes: [DreamMessage], now: Date) -> UNMutableNotificationContent {
         let en = app?.english ?? JarvisLanguage.english
         let result = UNMutableNotificationContent()
-        result.title = "Jarvis"
+        result.title = "MemoraX Work"
         guard let task = items.first?.task else {
-            result.body = en ? "Open Jarvis to view a new message." : "有一条新消息，打开 Jarvis 查看。"
+            result.body = en ? "Open MemoraX Work to view a new message." : "有一条新消息，打开 MemoraX Work 查看。"
             return result
         }
         result.body = en ? "Important or upcoming to-dos are ready to review." : "本次整理有重要或即将到期的待办，点击查看。"
@@ -394,7 +394,7 @@ final class DreamNotifications: NSObject, ObservableObject {
         await refresh()
         guard !NSApp.isActive, !optedOut,access == .allowed,let id=app.firstDream?.runID else{return}
         let content=UNMutableNotificationContent()
-        content.title=app.t("Jarvis 准备就绪","Jarvis is ready")
+        content.title=app.t("MemoraX Work 准备就绪","MemoraX Work is ready")
         content.body=app.t("首次整理完成，点击查看记忆。","First Dream is complete. Open your memories.")
         let request = UNNotificationRequest(identifier:"first."+id.uuidString,content:content,trigger:nil)
         guard (try? await client.send(request)) != nil, !optedOut else { return }
@@ -409,7 +409,7 @@ final class DreamNotifications: NSObject, ObservableObject {
             await refresh()
             guard access == .allowed, !optedOut, ReplyInbox.shared.latest(destination)==turn else{return}
             let note=UNMutableNotificationContent()
-            note.title=app.t("Jarvis · 回复已就绪","Jarvis · Reply ready")
+            note.title=app.t("MemoraX Work · 回复已就绪","MemoraX Work · Reply ready")
             note.body=app.t("点击返回会话，查看完整回复。","Open the conversation to read the reply.")
             let request = UNNotificationRequest(identifier:"reply."+turn.uuidString,content:note,trigger:nil)
             try? await client.send(request)
@@ -421,8 +421,8 @@ final class DreamNotifications: NSObject, ObservableObject {
         guard access == .allowed,!optedOut,AgentQuestions.shared.queue.contains(where:{$0.id==id}) else{return}
         let note=UNMutableNotificationContent()
         guard let agent = AgentQuestions.shared.queue.first(where: { $0.id == id && $0.destination.kind == .home })?.provider else { return }
-        note.title="Jarvis · " + agent.title + app.t(" 等待回答"," needs input")
-        note.body=app.t("点击查看问题并回复。","Open Jarvis to review the question and reply.")
+        note.title="MemoraX Work · " + agent.title + app.t(" 等待回答"," needs input")
+        note.body=app.t("点击查看问题并回复。","Open MemoraX Work to review the question and reply.")
         do {
             try await client.send(UNNotificationRequest(identifier:"input."+id.uuidString,content:note,trigger:nil))
             guard AgentQuestions.shared.queue.contains(where: { $0.id == id }) else {
@@ -556,14 +556,14 @@ struct DreamNotificationSettings: View {
             case .unknown:
                 Text(t("正在检查通知权限…", "Checking notification access…"))
             case .ask:
-                Button(t("允许 Jarvis 通知…", "Allow Jarvis notifications…")) {
+                Button(t("允许 MemoraX Work 通知…", "Allow MemoraX Work notifications…")) {
                     Task { await notifications.requestFromSettings() }
                 }.disabled(notifications.requesting)
             case .denied:
                 Text(
                     t(
-                        "系统通知已关闭。可在“系统设置 → 通知 → Jarvis”中允许。",
-                        "To allow notifications, open System Settings → Notifications → Jarvis."))
+                        "系统通知已关闭。可在“系统设置 → 通知 → MemoraX Work”中允许。",
+                        "To allow notifications, open System Settings → Notifications → MemoraX Work."))
             case .allowed:
                 Toggle(
                     t("新消息通知", "New message notifications"),
@@ -578,20 +578,20 @@ struct DreamNotificationSettings: View {
                 Text(notifications.showsDetails
                      ? t("通知会显示待办、截止时间和相关建议。锁屏预览由 macOS 控制。",
                          "Shows the task, deadline and relevant advice. macOS controls lock screen previews.")
-                     : t("隐藏具体内容，点击通知后在 Jarvis 中查看。", "Open Jarvis from the notification to see details."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
+                     : t("隐藏具体内容，点击通知后在 MemoraX Work 中查看。", "Open MemoraX Work from the notification to see details."))
+                    .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false, vertical:true)
             }
             Text(t("白天（08:00–22:00）正常提醒新建议、待回答问题和重要或临期待办；夜间仅在检测到你正在工作时即时提醒，未发出的夜间提醒会在次日 08:00 后自动补发。每天最多 12 次，至少间隔 30 分钟。",
                    "Delivers new suggestions, questions and priority or upcoming tasks during daytime (08:00–22:00). Nighttime alerts fire while you are actively working; missed overnight alerts catch up after 08:00. Up to 12 daily, at least 30 minutes apart."))
-            .font(.caption).foregroundStyle(.secondary)
+            .deskFont(.caption).foregroundStyle(.secondary)
             if let check = notifications.lastCheck {
                 Text(t("上次检查","Last check") + " · " + check.at.formatted(date:.abbreviated,time:.shortened) +
                      " · " + check.label(english))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
             if notifications.failed {
-                Text(t("无法发送系统通知，消息仍可在 Jarvis 中查看。", "Notifications failed. Messages remain available in Jarvis."))
-                    .font(.caption).foregroundStyle(.orange)
+                Text(t("无法发送系统通知，消息仍可在 MemoraX Work 中查看。", "Notifications failed. Messages remain available in MemoraX Work."))
+                    .deskFont(.caption).foregroundStyle(.orange)
             }
         }
         .task { await notifications.refresh() }

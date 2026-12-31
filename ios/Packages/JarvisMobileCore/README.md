@@ -17,20 +17,20 @@ swift build --scratch-path .build/ios-simulator \
   -Xswiftc -application-extension -Xswiftc -warnings-as-errors
 ```
 
-The suite has 208 XCTest cases. Five use an ephemeral loopback WebSocket listener with Network.framework and the production URLSession client. They cover first pair, signed reauthentication, a dropped pairing response, concurrent calls that return in reverse order, events, errors and revocation. The remaining tests use local fixtures and virtual clocks. No test requires an APNs certificate, a running relay, user Keychain credentials, a Mac desk or audio hardware.
+The suite has 211 XCTest cases. Five use an ephemeral loopback WebSocket listener with Network.framework and the production URLSession client. They cover first pair, signed reauthentication, a dropped pairing response, concurrent calls that return in reverse order, events, errors and revocation. The remaining tests use local fixtures and virtual clocks. No test requires an APNs certificate, a running relay, user Keychain credentials, a Mac desk or audio hardware.
 
 | Suite | Cases |
 |---|---:|
 | PairingTests | 31 |
 | CryptoTests | 33 |
 | PushTests | 10 |
-| SyncTests | 44 |
+| SyncTests | 45 |
 | PreviewCacheTests | 9 |
 | VoiceTests | 50 |
 | RecoveryTests | 9 |
 | TransportTests | 9 |
 | LocalWireTests | 5 |
-| ModelTests | 8 |
+| ModelTests | 10 |
 
 ## App integration
 

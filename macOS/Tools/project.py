@@ -46,16 +46,17 @@ if upstream.is_dir():
              or (upstream / name).read_bytes() != (relay / name).read_bytes()]
     if stale:
         raise SystemExit('Bundled relay differs from relay/server: ' + ', '.join(stale))
-resources,bundlePhase=files('Resources',[(p,'folder' if p.is_dir() else 'image.icns' if p.suffix == '.icns' else 'text') for p in sorted(Path('Resources').iterdir()) if not p.name.startswith('.') and p.name != 'JarvisID']+[(Path('../connectors/jarvis_connectors/wechat_local.py'),'text.script.python'), (Path('.build/Connector'),'folder')],'PBXResourcesBuildPhase')
+resources,bundlePhase=files('Resources',[(p,'folder.assetcatalog' if p.suffix == '.xcassets' else 'folder' if p.is_dir() else 'image.icns' if p.suffix == '.icns' else 'text') for p in sorted(Path('Resources').iterdir()) if not p.name.startswith('.') and p.name != 'JarvisID']+[(Path('../connectors/jarvis_connectors/wechat_local.py'),'text.script.python'), (Path('.build/Connector'),'folder')],'PBXResourcesBuildPhase')
 # Local Python tools can leave builder paths in JarvisID/__pycache__. Copy just the scripts.
 identity,identityPhase=files('JarvisID',[(p,'text.script.python') for p in sorted(Path('Resources/JarvisID').glob('*.py'))],'PBXCopyFilesBuildPhase')
 objects[identityPhase].update(dstPath='JarvisID',dstSubfolderSpec=7)
 objects[resources]['children'].append(identity)
+product_name = 'MemoraX Work'
 configs=[]
 targets=[]
 for mode in ['Debug','Release']:
     configs.append(obj(mode,'XCBuildConfiguration',buildSettings=dict(SDKROOT='macosx',GCC_GENERATE_DEBUGGING_SYMBOLS='YES' if mode=='Debug' else 'NO',SWIFT_SERIALIZE_DEBUGGING_OPTIONS='NO',SUPPORTED_PLATFORMS='macosx',MACOSX_DEPLOYMENT_TARGET='26.0',SWIFT_VERSION='5.0',ALWAYS_SEARCH_USER_PATHS='NO',CLANG_ENABLE_MODULES='YES',SWIFT_OPTIMIZATION_LEVEL='-Onone' if mode=='Debug' else '-O',SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG' if mode=='Debug' else '',ONLY_ACTIVE_ARCH='YES' if mode=='Debug' else 'NO'),name=mode))
-    targets.append(obj('Jarvis '+mode,'XCBuildConfiguration',buildSettings=dict(PRODUCT_NAME='Jarvis',PRODUCT_BUNDLE_IDENTIFIER='local.jarvis.desktop',INFOPLIST_FILE='Info.plist',GENERATE_INFOPLIST_FILE='YES',INFOPLIST_KEY_CFBundleIconFile='Jarvis.icns',INFOPLIST_KEY_CFBundleDisplayName='Jarvis',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.productivity',INFOPLIST_KEY_NSHumanReadableCopyright='Jarvis',CODE_SIGN_IDENTITY='-',CODE_SIGN_ENTITLEMENTS='Jarvis.entitlements',CODE_SIGN_INJECT_BASE_ENTITLEMENTS='NO',ENABLE_HARDENED_RUNTIME='YES',MARKETING_VERSION='1.07',CURRENT_PROJECT_VERSION='76',OTHER_LDFLAGS=['$(JARVIS_ZSTD_LIBRARY)','-Wl,-needed_framework,AVKit'],SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) JARVIS_ZSTD',ENABLE_APP_SANDBOX='NO'),name=mode))
+    targets.append(obj('Jarvis '+mode,'XCBuildConfiguration',buildSettings=dict(PRODUCT_NAME=product_name,PRODUCT_MODULE_NAME='Jarvis',PRODUCT_BUNDLE_IDENTIFIER='local.jarvis.desktop',INFOPLIST_FILE='Info.plist',GENERATE_INFOPLIST_FILE='YES',INFOPLIST_KEY_CFBundleIconFile='MemoraXWork.icns',INFOPLIST_KEY_CFBundleDisplayName=product_name,INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.productivity',INFOPLIST_KEY_NSHumanReadableCopyright=product_name,CODE_SIGN_IDENTITY='-',CODE_SIGN_ENTITLEMENTS='Jarvis.entitlements',CODE_SIGN_INJECT_BASE_ENTITLEMENTS='NO',ENABLE_HARDENED_RUNTIME='YES',MARKETING_VERSION='1.07',CURRENT_PROJECT_VERSION='76',OTHER_LDFLAGS=['$(JARVIS_ZSTD_LIBRARY)','-Wl,-needed_framework,AVKit'],SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) JARVIS_ZSTD',ENABLE_APP_SANDBOX='NO'),name=mode))
     # Keep the tracked project independent of the machine's signed build configuration.
     objects[targets[-1]]['buildSettings'].update(
         JARVIS_ZSTD_LIBRARY='/opt/homebrew/opt/zstd/lib/libzstd.a',
@@ -66,9 +67,9 @@ for mode in ['Debug','Release']:
         objects[targets[-1]]['buildSettings']['ENABLE_DEBUG_DYLIB'] = 'NO'
 def config(name,rows):
     return obj('config '+name,'XCConfigurationList',buildConfigurations=rows,defaultConfigurationIsVisible=0,defaultConfigurationName="Release")
-product=obj('app','PBXFileReference',explicitFileType='wrapper.application',path='Jarvis.app',sourceTree='BUILT_PRODUCTS_DIR')
+product=obj('app','PBXFileReference',explicitFileType='wrapper.application',path=product_name+'.app',sourceTree='BUILT_PRODUCTS_DIR')
 productGroup=group("Products",[product])
-app=obj('JarvisApp','PBXNativeTarget',name='Jarvis',productName='Jarvis',productType='com.apple.product-type.application',buildConfigurationList=config('Jarvis',targets),productReference=product,buildPhases=[compilePhase,bundlePhase,identityPhase],dependencies=[],buildRules=[])
+app=obj('JarvisApp','PBXNativeTarget',name='Jarvis',productName=product_name,productType='com.apple.product-type.application',buildConfigurationList=config('Jarvis',targets),productReference=product,buildPhases=[compilePhase,bundlePhase,identityPhase],dependencies=[],buildRules=[])
 project=obj('project','PBXProject',compatibilityVersion='Xcode 14.0',developmentRegion='zh-Hans',knownRegions=['zh-Hans','en','Base'],mainGroup=group('Project',[sources,resources,productGroup]),productRefGroup=productGroup,targets=[app],buildConfigurationList=config('Project',configs))
 def encode(o):
     if isinstance(o,dict):

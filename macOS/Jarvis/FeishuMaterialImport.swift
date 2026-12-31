@@ -140,7 +140,7 @@ private struct MaterialPreview {
 
 struct FeishuMaterialImport: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     @ObservedObject private var hub = ConnectorHub.shared
     @ObservedObject private var session: FeishuMaterialSession
     private let authorize: (String) -> Void
@@ -174,9 +174,9 @@ struct FeishuMaterialImport: View {
             HStack {
                 ConnectorLogo(id: "feishu", size: 36)
                 Text(meetings ? t("导入飞书会议纪要", "Import Feishu meeting notes")
-                              : t("导入飞书文档", "Import Feishu document")).font(.title2.bold())
+                              : t("导入飞书文档", "Import Feishu document")).deskFont(.title2.bold())
                 Spacer()
-                Picker(t("账号", "Account"), selection: Binding(get: { session.instance }, set: { id in
+                DeskPicker(t("账号", "Account"), selection: Binding(get: { session.instance }, set: { id in
                     guard id != session.instance else { return }
                     session.select(id)
                     accountName = ""
@@ -189,7 +189,7 @@ struct FeishuMaterialImport: View {
                 }.labelsHidden().fixedSize().disabled(busy)
             }
             if !accountName.isEmpty {
-                Label(accountName, systemImage: "person.crop.circle").foregroundStyle(.secondary).lineLimit(1)
+                Label(accountName, deskIcon: "person.crop.circle").foregroundStyle(.secondary).lineLimit(1)
             }
             Divider()
             Group {
@@ -234,11 +234,11 @@ struct FeishuMaterialImport: View {
                 }
                 if let preview {
                     Button(t("确认导入", "Confirm import")) { run(export: true) { try await export(preview) } }
-                        .buttonStyle(.borderedProminent).disabled(busy || needsAccess)
+                        .buttonStyle(.deskPrimary).disabled(busy || needsAccess)
                 }
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(22).sheetBounds(width: 690, height: 560).sheetTint(.blue)
+        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 690, height: 560)
         .interactiveDismissDisabled(exporting)
         .onAppear { run { try await resume() } }
         .onDisappear { operation?.cancel() }
@@ -249,37 +249,38 @@ struct FeishuMaterialImport: View {
             if !meetings {
                 HStack {
                     TextField(t("搜索文档或粘贴飞书 Docx / Wiki 链接", "Search documents or paste a Feishu Docx / Wiki link"),
-                              text: $session.input).textFieldStyle(.roundedBorder).onSubmit(submit)
+                              text: $session.input).textFieldStyle(.desk).onSubmit(submit)
+                        .deskSearchRegion()
                     Button(isLink ? t("预览", "Preview") : t("搜索", "Search"), action: submit)
                 }
             }
             HStack {
                 Text(meetings ? t("最近 7 天的会议", "Meetings in the last 7 days")
                      : session.query.isEmpty ? t("最近文档", "Recent documents")
-                     : t("搜索结果 · ", "Results for ") + session.query).font(.headline).lineLimit(1)
+                     : t("搜索结果 · ", "Results for ") + session.query).deskFont(.headline).lineLimit(1)
                 Spacer()
                 Button(meetings ? t("刷新", "Refresh") : t("查看最近文档", "Show recent")) {
                     session.input = ""
                     session.query = ""
                     run { try await list() }
-                }.buttonStyle(.link)
+                }.deskButtonCursors(.link)
             }
-            ScrollView {
+            DeskScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(session.rows ?? []) { row in
                         Button { open(row.id) } label: {
                             HStack(spacing: 10) {
-                                Image(systemName: meetings ? "video" : "doc.text").foregroundStyle(.secondary)
+                                Image(deskIcon: meetings ? "video" : "doc.text").foregroundStyle(.secondary)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: row.title).lineLimit(2)
                                     if !row.detail.isEmpty {
-                                        Text(verbatim: row.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(verbatim: row.detail).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                Image(deskIcon: "chevron.right").foregroundStyle(.secondary)
                             }.padding(.vertical, 10).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        }.deskButtonCursors(.plain)
                         Divider()
                     }
                     if !session.cursor.isEmpty {
@@ -290,26 +291,26 @@ struct FeishuMaterialImport: View {
                             .foregroundStyle(.secondary).padding()
                     }
                 }
-            }.sheetInset(10)
+            }.deskScrollGutters(10).sheetInset(10)
         }
     }
 
     private func reader(_ item: MaterialPreview) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(verbatim: item.title).font(.headline).lineLimit(2)
+                Text(verbatim: item.title).deskFont(.headline).lineLimit(2)
                 Spacer()
-                Text(item.format.uppercased()).font(.caption.bold()).foregroundStyle(.secondary)
+                Text(item.format.uppercased()).deskFont(.caption.bold()).foregroundStyle(.secondary)
             }
             if meetings && item.format == "md" {
                 SheetNote(t("这是会议摘要。导入后可能替换此前导入的同一场会议的完整纪要。",
                             "This is a summary. Importing it may replace the full notes previously imported for this meeting."),
                           warning: true)
             }
-            ScrollView {
-                Text(verbatim: item.body).lineSpacing(4).textSelection(.enabled)
+            DeskScrollView {
+                Text(verbatim: item.body).lineSpacing(4).deskSelectableText()
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }.sheetInset()
+            }.deskScrollGutters(14).sheetInset()
         }
     }
 

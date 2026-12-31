@@ -11,11 +11,11 @@
 
 2. 在 Codex 里，打开一个已有项目和一条近期对话。首次使用时，可以先选一个项目文件夹，发一条简短问题并等回复完成。记下项目名和日期。
 
-3. 在 Jarvis 里，打开「连接器 → Codex」。当前 Mac 用户保存的对话由 Jarvis 自动查找。
+3. 在 MemoraX Work 里，打开「连接器 → Codex」。当前 Mac 用户保存的对话由 MemoraX Work 自动查找。
 
-4. 在 Jarvis 里，点「连接并同步」，核对读取范围后点「同步」。连接成功后，点「立即同步」可以随时更新。
+4. 在 MemoraX Work 里，点「连接并同步」，核对读取范围后点「同步」。连接成功后，点「立即同步」可以随时更新。
 
-5. 在 Jarvis 里，回到首页，用项目名和日期提问，例如「上周五在这个项目里讨论了哪两种解决办法？」
+5. 在 MemoraX Work 里，回到首页，用项目名和日期提问，例如「上周五在这个项目里讨论了哪两种解决办法？」
 
 ## 命令行补充
 
@@ -33,19 +33,19 @@
 
 ## 执行流程
 
-所有命令直接使用已安装的 Jarvis.app，无需工程或 Python。应用内复制时会填入当前安装路径。
+所有命令直接使用已安装的 MemoraX Work.app，无需工程或 Python。应用内复制时会填入当前安装路径。
 
 先核对已有绑定与权限，跳过已完成的步骤。下列命令按需选择，将大写占位符换成已确认的值。不得用首次导入示例缩小已有范围。
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex probe
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli codex probe
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli codex sync
 ```
 
 ## 验收
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli codex status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli codex status
 ```
 
 检查刷新时间，再用 codex list 核对已知会话。项目筛选不缩小初始扫描范围。仅有路径不保证正文仍可读。

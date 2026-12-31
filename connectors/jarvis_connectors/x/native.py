@@ -57,12 +57,12 @@ def install():
         (
             x
             for x in Path(__file__).resolve().parents
-            if x.suffix == ".app" and (x / "Contents/MacOS/Jarvis").exists()
+            if x.suffix == ".app" and (x / "Contents/MacOS/MemoraX Work").exists()
         ),
         None,
     )
     if bundle:
-        binary = bundle / "Contents/MacOS/Jarvis"
+        binary = bundle / "Contents/MacOS/MemoraX Work"
         script = (
             "#!/bin/sh\nset -eu\numask 077\nexec "
             + shlex.quote(str(binary))
@@ -77,7 +77,7 @@ def install():
         MANIFEST,
         {
             "name": HOST,
-            "description": "Jarvis X local receiver",
+            "description": "MemoraX Work X local receiver",
             "path": str(exe),
             "type": "stdio",
             "allowed_origins": [origin()],

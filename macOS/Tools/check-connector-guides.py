@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as temp:
                     assert token in body
 for path in docs:
     body = path.read_text()
-    assert not re.search(r"Jarvis 连接器|内置连接器|内置来源|Jarvis Connector\b", body), path
+    assert not re.search(r"(?:Jarvis|MemoraX Work) 连接器|内置连接器|内置来源|(?:Jarvis|MemoraX Work) Connector\b", body), path
     assert body.startswith("# ") and "## " in body
     member = path.parent.name
     if path.name.startswith("zh-Hans"):
@@ -122,7 +122,7 @@ for path in docs:
         r"微信|wechat|local-wx-reader|ncepu|华电邮箱", body, re.IGNORECASE
     ), path
     if member == "jarvis" or member in SOURCES:
-        assert "~/Applications/Jarvis.app" in body or member == "calendar", path
+        assert "~/Applications/MemoraX Work.app" in body or member == "calendar", path
         assert not re.search(r"Jarvis (Messages|Browser|WhatsApp)", body), path
     assert not re.search(
         r"/Users/|(?:ya29\.|1//|gh[pousr]_|ntn_|sk-)[A-Za-z0-9_-]{12,}|\d{9,}|BEGIN [A-Z]+ KEY|[a-zA-Z0-9_-]+@\S+\.\w+",
@@ -154,7 +154,7 @@ for path in docs:
         ref = re.search(r"(?:源码参考（运行时无需此文件）|Source reference \(optional\)) · `([^`]+)`", body)[1]
         assert (sources / ref).is_file(), ref
         references.add(sources / ref)
-        prefix = '"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli '
+        prefix = '"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli '
         lines = ["jarvis-connect " + line[len(prefix):] for line in body.splitlines() if line.startswith(prefix)]
         assert ".venv/bin/" not in body and "Jarvis 连接器.app" not in body
         assert lines and body.count("```") == 4

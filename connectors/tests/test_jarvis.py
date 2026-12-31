@@ -21,7 +21,7 @@ def dispatch(*args):
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     root = tmp_path / "Jarvis"
-    app = tmp_path / "Jarvis 连接器.app"
+    app = tmp_path / "MemoraX Work.app"
     app.mkdir()
     monkeypatch.setattr(service, "ROOT", root)
     monkeypatch.setattr(reader, "ROOT", root)
@@ -226,7 +226,7 @@ def test_explicit_migration_deploy_and_pause(isolated):
     ) == {"interval": 1200, "scheduled": ["usage", "messages"]}
     job = plistlib.loads(service.AGENT.read_bytes())
     assert job["ProgramArguments"] == [
-        str(service.APP / "Contents/MacOS/Jarvis"),
+        str(service.APP / "Contents/MacOS/MemoraX Work"),
         "--connector",
         "timed",
         "usage",
@@ -257,13 +257,43 @@ def test_do_not_replace_altered_jobs_or_leave_failed_plist(isolated, monkeypatch
     assert service.AGENT.exists()
 
 
+@pytest.mark.parametrize("mode", ["timed", "batch", "open"])
+def test_upgrade_previous_name_in_same_directory_only(isolated, mode):
+    service.AGENT.parent.mkdir()
+    members = ["browser", "messages"]
+    job = service.plan(members)
+    previous = service.APP.with_name("Jarvis.app")
+    if mode == "open":
+        job["ProgramArguments"] = [
+            *service.LEGACY_OPEN, str(previous), "--args", "--connector", "batch", *members
+        ]
+    else:
+        job["ProgramArguments"] = [
+            str(previous / "Contents/MacOS/Jarvis"), "--connector", mode, *members
+        ]
+    if mode != "timed":
+        job["StartInterval"] = 1200
+    args = job["ProgramArguments"]
+    index = 2 if mode == "open" else 0
+    old_path = args[index]
+    args[index] = "/another" + old_path
+    service.AGENT.write_bytes(plistlib.dumps(job))
+    with pytest.raises(RuntimeError, match="unknown_job"):
+        service.upgrade_schedule()
+    args[index] = old_path
+    service.AGENT.write_bytes(plistlib.dumps(job))
+    isolated.add(service.DOMAIN + "/" + service.LABEL)
+    assert service.upgrade_schedule() == {"changed": True, "scheduled": members}
+    assert plistlib.loads(service.AGENT.read_bytes()) == service.plan(members)
+
+
 def test_literal_arguments_and_required_receipt(isolated, monkeypatch):
     supplied = ["messages", "bind", "--include", "an id; $(other command)"]
 
     def capture(args, **kwargs):
         assert not kwargs.get("shell")
         assert args == [
-            str(service.APP / "Contents/MacOS/Jarvis"),
+            str(service.APP / "Contents/MacOS/MemoraX Work"),
             "--connector",
             *supplied,
         ]
@@ -296,7 +326,7 @@ def test_migrate_shared_schedule_or_restore(tmp_path, monkeypatch, stage):
     for m in [service, mig]:
         monkeypatch.setattr(m, "ROOT", root)
         monkeypatch.setattr(m, "AGENT", current)
-    monkeypatch.setattr(service, "APP", tmp_path / "Jarvis.app")
+    monkeypatch.setattr(service, "APP", tmp_path / "MemoraX Work.app")
     service.APP.mkdir()
     (root / "messages").mkdir(parents=True)
     (root / "messages/settings.json").write_bytes(b"{}")

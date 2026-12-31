@@ -2,12 +2,11 @@ import SwiftUI
 
 /// Slide-over / inspector `记忆详情` drawer for projects (PDF img-017) with inline metadata pickers,
 /// structured sections (记忆综述/项目背景/产品技术/市场竞争/关注问题 + `+ 建待办`),
-/// collapsible `来源与依据` & `变更记录`, grouped `关联记忆` + `+ 添加关联`,
+/// collapsible `原始资料来源` & `变更记录`, grouped `关联记忆` + `+ 添加关联`,
 /// `删除记忆`, and `加入对话问 Jarvis`.
 struct MemoryProjectDetailDrawer: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var runtime = DreamRuntime.shared
 
     let initial: MemoryRecord
@@ -20,8 +19,6 @@ struct MemoryProjectDetailDrawer: View {
     @State private var showingSectorPopover = false
     @State private var showingEvidenceSheet = false
     @State private var showingLinkPicker = false
-    @State private var sourcesExpanded = false
-    @State private var changesExpanded = false
     @State private var confirmDelete = false
 
     private var library: [MemoryRecord] {
@@ -38,12 +35,12 @@ struct MemoryProjectDetailDrawer: View {
                 drawerContent(row)
             } else {
                 VStack(spacing: 14) {
-                    drawerTopBar
+                    MemoryDetailHeader(item: initial, preview: preview, close: onClose)
                     Spacer()
                     ContentUnavailableView {
                         Label(
                             app.t("这条项目记忆已不存在", "This project memory is no longer available"),
-                            systemImage: "archivebox"
+                            deskIcon: "archivebox"
                         )
                     } actions: {
                         Button(app.t("关闭", "Close")) { onClose() }
@@ -53,7 +50,6 @@ struct MemoryProjectDetailDrawer: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(MemoryPalette.paper)
         .onAppear {
             if !preview {
                 store.recordView(initial.id)
@@ -63,38 +59,7 @@ struct MemoryProjectDetailDrawer: View {
             if !preview {
                 store.recordView(newID)
             }
-            sourcesExpanded = false
-            changesExpanded = false
         }
-    }
-
-    // MARK: - Top Chrome
-
-    private var drawerTopBar: some View {
-        HStack {
-            Text(app.t("记忆详情", "Memory Details"))
-                .font(.system(size: 16, weight: .semibold))
-            Spacer()
-            Button {
-                if showingSectorPopover {
-                    showingSectorPopover = false
-                } else {
-                    onClose()
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30)
-                    .background(MemoryPalette.soft, in: .rect(cornerRadius: 8))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .accessibilityLabel(app.t("关闭详情", "Close details"))
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
     }
 
     // MARK: - Main Drawer Body
@@ -104,80 +69,28 @@ struct MemoryProjectDetailDrawer: View {
         let people = linked.filter { $0.category == .people }
         let knowledge = linked.filter { $0.category == .knowledge }
         let tasks = linked.filter { $0.category == .tasks }.sorted(by: TaskOrder.before)
-        let others = linked.filter { $0.category == .projects || $0.category == .life }
+        let projects = linked.filter { $0.category == .projects }
 
         return VStack(spacing: 0) {
-            drawerTopBar
-            Divider()
+            MemoryDetailHeader(item: row, preview: preview) {
+                if showingSectorPopover {
+                    showingSectorPopover = false
+                } else {
+                    onClose()
+                }
+            }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    // Header tags + edit button
-                    HStack(spacing: 8) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "folder")
-                                .font(.system(size: 11.5, weight: .medium))
-                            Text(app.t("项目", "Project"))
-                                .font(.system(size: 12, weight: .medium))
-                        }
-                        .foregroundStyle(MemoryPalette.project)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(MemoryPalette.project.opacity(0.11), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-
-                        if !preview && store.isPendingDream(row.id) {
-                            Text(app.t("待整理", "Pending"))
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(MemoryPalette.task)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(MemoryPalette.task.opacity(0.11), in: .rect(cornerRadius: 6))
-                        }
-
-                        if preview {
-                            MemoryChip(title: app.t("示例", "Sample"), color: .orange)
-                        }
-
-                        Spacer()
-
-                        if !preview {
-                            Button {
-                                editingRecord = row
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 12))
-                                    Text(app.t("编辑", "Edit"))
-                                        .font(.system(size: 12.5, weight: .medium))
-                                }
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 10)
-                                .frame(height: 28)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color(nsColor: .controlBackgroundColor))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
+            DeskScrollView {
+                VStack(alignment: .leading, spacing: MemoryDetailStyle.sectionGap) {
                     // Title block
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(row.title)
-                            .font(.system(size: 21, weight: .semibold))
-                            .lineSpacing(4).foregroundStyle(MemoryPalette.ink)
-                            .textSelection(.enabled)
+                        MemoryDetailTitle(item: row, preview: preview) { editingRecord = row }
 
                         Text(
                             app.t("创建于 ", "Created ")
                                 + formatCreatedAt(row.effectiveCreatedAt)
                         )
-                        .font(.system(size: 12).monospacedDigit())
+                        .deskFont(.system(size: 12).monospacedDigit())
                         .foregroundStyle(MemoryPalette.muted)
                     }
 
@@ -193,10 +106,8 @@ struct MemoryProjectDetailDrawer: View {
                     Divider().opacity(0.6)
 
                     // Provenance & Audit collapsible rows
-                    VStack(spacing: 0) {
-                        sourcesDisclosure(row)
-                        Divider().opacity(0.6)
-                        changeHistoryDisclosure(row)
+                    MemoryDetailDisclosures(row: row, showsEmptySections: true) {
+                        showingEvidenceSheet = true
                     }
 
                     Divider().opacity(0.6)
@@ -208,10 +119,10 @@ struct MemoryProjectDetailDrawer: View {
                         people: people,
                         knowledge: knowledge,
                         tasks: tasks,
-                        others: others
+                        projects: projects
                     )
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, DeskSurfaceStyle.contentInset)
                 .padding(.vertical, 18)
             }
 
@@ -223,15 +134,9 @@ struct MemoryProjectDetailDrawer: View {
                     Button(role: .destructive) {
                         confirmDelete = true
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "trash")
-                                .font(.system(size: 13))
-                            Text(app.t("删除记忆", "Delete Memory"))
-                                .font(.system(size: 13, weight: .medium))
-                        }
-                        .foregroundStyle(MemoryPalette.danger)
+                        Label(app.t("移入归档库", "Archive"), deskIcon: "archivebox")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(QuietPill(compact: true))
                 }
 
                 Spacer()
@@ -248,41 +153,41 @@ struct MemoryProjectDetailDrawer: View {
                     onClose()
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "bubble.left.and.text.bubble.right")
-                            .font(.system(size: 13, weight: .medium))
-                        Text(app.t("加入对话问 Jarvis", "Ask Jarvis in Chat"))
-                            .font(.system(size: 13, weight: .semibold))
+                        Image(deskIcon: "bubble.left.and.text.bubble.right")
+                            .deskFont(.system(size: 13, weight: .medium))
+                        Text(app.t("加入对话问 MemoraX Work", "Ask MemoraX Work in Chat"))
+                            .deskFont(.system(size: 13, weight: .semibold))
                     }
                 }
-                .buttonStyle(MemoryActionStyle(kind: .primary))
+                .buttonStyle(.deskPrimary)
                 .disabled(chatDisabled)
                 .help(
                     blockedPrivate
                         ? app.t("私密项目需开启完全访问后才能附加到对话", "Enable Full Access to attach private projects to chat")
-                        : app.t("带此项目进入对话", "Discuss this project with Jarvis")
+                        : app.t("带此项目进入对话", "Discuss this project with MemoraX Work")
                 )
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .deskSheetFooter()
+            .padding(.top, DeskSurfaceStyle.footerInset)
         }
-        .sheet(item: $editingRecord) { record in
+        .deskSheet(item: $editingRecord) { record in
             MemoryEditor(initial: record, fixedTopic: true, editingExisting: true) { _ in }
         }
-        .sheet(item: $quickTodoDraft) { draft in
+        .deskSheet(item: $quickTodoDraft) { draft in
             ProjectQuickTodoSheet(project: row, draft: draft)
         }
-        .sheet(isPresented: $showingEvidenceSheet) {
+        .deskSheet(isPresented: $showingEvidenceSheet) {
             TimelineEvidence(event: TimelineEvent(memory: row), history: runtime.history)
         }
-        .sheet(isPresented: $showingLinkPicker) {
+        .deskSheet(isPresented: $showingLinkPicker) {
             MemoryLinkPickerSheet(source: row)
         }
-        .alert(
+        .deskAlert(
             app.t("将项目「\(row.title)」移入归档库？", "Archive project “\(row.title)”?"),
             isPresented: $confirmDelete
         ) {
-            Button(app.t("取消", "Cancel"), role: .cancel) {}
-            Button(app.t("移入归档库", "Archive"), role: .destructive) {
+            DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(app.t("移入归档库", "Archive"), role: .destructive) {
                 if store.archive(row, app: app) {
                     app.flash(app.t("已移入归档库", "Moved to Archive"))
                     onClose()
@@ -320,40 +225,26 @@ struct MemoryProjectDetailDrawer: View {
             // 项目分类
             GridRow {
                 Text(app.t("项目分类", "Category"))
-                    .font(.system(size: 13))
+                    .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .frame(width: 68, alignment: .leading)
 
                 if preview {
                     Text(currentCategory.displayName(app.english))
-                        .font(.system(size: 13.5, weight: .medium))
+                        .deskFont(.system(size: 13.5, weight: .medium))
                 } else {
-                    Menu {
+                    DeskMenu(indicator: true) {
                         ForEach(store.projectCategories) { cat in
-                            Button {
+                            DeskMenuChoice(cat.displayName(app.english), selected: cat.id == currentCategory.id) {
                                 var updated = row
                                 updated.selectProjectCategory(cat.id, manual: true)
                                 store.save(updated)
-                            } label: {
-                                if cat.id == currentCategory.id {
-                                    Label(cat.displayName(app.english), systemImage: "checkmark")
-                                } else {
-                                    Text(cat.displayName(app.english))
-                                }
                             }
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text(currentCategory.displayName(app.english))
-                                .font(.system(size: 13.5, weight: .medium))
-                                .foregroundStyle(.primary)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 9.5))
-                                .foregroundStyle(.tertiary)
-                        }
+                        Text(currentCategory.displayName(app.english))
+                            .deskFont(.system(size: 13.5, weight: .medium))
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
                     .fixedSize()
                 }
             }
@@ -361,12 +252,12 @@ struct MemoryProjectDetailDrawer: View {
             // 行业赛道
             GridRow {
                 Text(app.t("行业赛道", "Sector"))
-                    .font(.system(size: 13))
+                    .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
 
                 if preview {
                     Text(row.resolvedSector ?? app.t("未设置", "Unset"))
-                        .font(.system(size: 13.5, weight: .medium))
+                        .deskFont(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(row.resolvedSector == nil ? .secondary : .primary)
                 } else {
                     Button {
@@ -375,19 +266,17 @@ struct MemoryProjectDetailDrawer: View {
                         HStack(spacing: 4) {
                             if let sector = row.resolvedSector {
                                 Text(sector)
-                                    .font(.system(size: 13.5, weight: .medium))
-                                    .foregroundStyle(.primary)
+                                    .deskFont(.system(size: 13.5, weight: .medium))
                             } else {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 11, weight: .medium))
+                                Image(deskIcon: "plus")
+                                    .deskFont(.system(size: 11, weight: .medium))
                                 Text(app.t("设置行业赛道", "Set sector"))
-                                    .font(.system(size: 13, weight: .medium))
+                                    .deskFont(.system(size: 13, weight: .medium))
                             }
                         }
-                        .foregroundStyle(row.resolvedSector == nil ? .blue : .primary)
                     }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showingSectorPopover, arrowEdge: .bottom) {
+                    .buttonStyle(DeskTextLinkStyle(tint: row.resolvedSector == nil ? .blue : .primary))
+                    .deskPopover(isPresented: $showingSectorPopover, arrowEdge: .bottom) {
                         SectorEditPopover(
                             initialSector: row.resolvedSector ?? "",
                             suggestions: existingSectors
@@ -404,7 +293,7 @@ struct MemoryProjectDetailDrawer: View {
             // 项目状态
             GridRow {
                 Text(app.t("项目状态", "Status"))
-                    .font(.system(size: 13))
+                    .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
 
                 ProjectStatusPillMenu(row: row, preview: preview)
@@ -413,35 +302,29 @@ struct MemoryProjectDetailDrawer: View {
             // 投资阶段
             GridRow {
                 Text(app.t("投资阶段", "Stage"))
-                    .font(.system(size: 13))
+                    .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
 
                 if preview {
                     if let stage = row.investmentStage {
-                        stagePill(stage)
+                        DeskDropdownStyle(badge: stage.color.opacity(0.12)).face(stageLabel(stage))
                     } else {
                         Text(app.t("未设置", "Unset"))
-                            .font(.system(size: 13))
+                            .deskFont(.system(size: 13))
                             .foregroundStyle(.tertiary)
                     }
                 } else {
-                    Menu {
+                    DeskMenu(indicator: true, badge: row.investmentStage?.color.opacity(0.12)) {
                         ForEach(InvestmentStage.allCases) { stage in
-                            Button {
+                            DeskMenuChoice(stage.label(app.english), selected: row.investmentStage == stage) {
                                 var updated = row
                                 updated.investmentStage = stage
                                 store.save(updated)
-                            } label: {
-                                if row.investmentStage == stage {
-                                    Label(stage.label(app.english), systemImage: "checkmark")
-                                } else {
-                                    Text(stage.label(app.english))
-                                }
                             }
                         }
                         if row.investmentStage != nil {
-                            Divider()
-                            Button(app.t("清除阶段", "Clear stage")) {
+                            DeskMenuSeparator()
+                            DeskMenuAction(app.t("清除阶段", "Clear stage")) {
                                 var updated = row
                                 updated.investmentStage = nil
                                 store.save(updated)
@@ -449,13 +332,13 @@ struct MemoryProjectDetailDrawer: View {
                         }
                     } label: {
                         if let stage = row.investmentStage {
-                            stagePill(stage)
+                            stageLabel(stage)
                         } else {
                             HStack(spacing: 3) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 10.5, weight: .medium))
+                                Image(deskIcon: "plus")
+                                    .deskFont(.system(size: 10.5, weight: .medium))
                                 Text(app.t("设置阶段", "Set stage"))
-                                    .font(.system(size: 13, weight: .medium))
+                                    .deskFont(.system(size: 13, weight: .medium))
                             }
                             .foregroundStyle(
                                 row.resolvedProjectCategoryID == ProjectCategory.investmentID
@@ -464,26 +347,21 @@ struct MemoryProjectDetailDrawer: View {
                             )
                         }
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
                     .fixedSize()
                 }
             }
         }
     }
 
-    private func stagePill(_ stage: InvestmentStage) -> some View {
+    private func stageLabel(_ stage: InvestmentStage) -> some View {
         HStack(spacing: 4) {
             Circle()
                 .fill(stage.color)
                 .frame(width: 6, height: 6)
             Text(stage.label(app.english))
-                .font(.system(size: 12.5, weight: .medium))
+                .deskFont(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(stage.color)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3.5)
-        .background(stage.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     // MARK: - Structured Content Sections
@@ -501,22 +379,17 @@ struct MemoryProjectDetailDrawer: View {
             !$0.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: MemoryDetailStyle.sectionGap) {
             if let summaryText {
-                sectionBlock(title: app.t("记忆综述", "Summary")) {
-                    Text(summaryText)
-                        .font(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
+                MemoryDetailSection(title: app.t("记忆综述", "Summary")) {
+                    MemoryDetailText(text: summaryText)
                 }
             }
 
             if let backgroundText {
-                sectionBlock(
+                MemoryDetailSection(
                     title: app.t("项目背景", "Background"),
-                    trailingActionTitle: preview ? nil : app.t("建待办", "Add To-do"),
-                    onTrailingAction: {
+                    onAddTask: preview ? nil : {
                         quickTodoDraft = ProjectQuickTodoDraft(
                             title: app.t("跟进 \(row.title)：", "Follow up on \(row.title): ")
                                 + String(backgroundText.prefix(60)),
@@ -525,39 +398,26 @@ struct MemoryProjectDetailDrawer: View {
                         )
                     }
                 ) {
-                    Text(backgroundText)
-                        .font(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
+                    MemoryDetailText(text: backgroundText)
                 }
             }
 
             if let productTechText {
-                sectionBlock(title: app.t("产品技术", "Product & Tech")) {
-                    Text(productTechText)
-                        .font(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
+                MemoryDetailSection(title: app.t("产品技术", "Product & Tech")) {
+                    MemoryDetailText(text: productTechText)
                 }
             }
 
             if let marketText {
-                sectionBlock(title: app.t("市场竞争", "Market & Competition")) {
-                    Text(marketText)
-                        .font(.system(size: 14))
-                        .foregroundStyle(MemoryPalette.ink.opacity(0.85))
-                        .lineSpacing(5.5)
-                        .textSelection(.enabled)
+                MemoryDetailSection(title: app.t("市场竞争", "Market & Competition")) {
+                    MemoryDetailText(text: marketText)
                 }
             }
 
             if !questions.isEmpty {
-                sectionBlock(
+                MemoryDetailSection(
                     title: app.t("关注问题", "Key Questions"),
-                    trailingActionTitle: preview ? nil : app.t("建待办", "Add To-do"),
-                    onTrailingAction: {
+                    onAddTask: preview ? nil : {
                         let firstOpen = questions.first { $0.linkedTodoID == nil } ?? questions.first
                         let promptTitle = firstOpen?.suggestedAction ?? firstOpen?.question ?? row.title
                         quickTodoDraft = ProjectQuickTodoDraft(
@@ -571,14 +431,10 @@ struct MemoryProjectDetailDrawer: View {
                         ForEach(questions) { item in
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(item.question)
-                                        .font(.system(size: 13.5))
-                                        .foregroundStyle(.primary.opacity(0.88))
-                                        .lineSpacing(3.5)
-                                        .textSelection(.enabled)
+                                    MemoryDetailText(text: item.question)
                                     if let action = trimmed(item.suggestedAction) {
                                         Text(action)
-                                            .font(.system(size: 12))
+                                            .deskFont(.system(size: 12))
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -589,11 +445,10 @@ struct MemoryProjectDetailDrawer: View {
                                     Button {
                                         onOpenLinked?(linkedTask)
                                     } label: {
-                                        Label(app.t("已建待办", "To-do added"), systemImage: "checkmark.circle.fill")
-                                            .font(.system(size: 11.5, weight: .medium))
-                                            .foregroundStyle(.green)
+                                        Label(app.t("已建待办", "To-do added"), deskIcon: "checkmark.circle.fill")
+                                            .deskFont(.system(size: 11.5, weight: .medium))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(DeskTextLinkStyle(tint: .green))
                                 } else if !preview {
                                     Button {
                                         quickTodoDraft = ProjectQuickTodoDraft(
@@ -603,17 +458,17 @@ struct MemoryProjectDetailDrawer: View {
                                         )
                                     } label: {
                                         HStack(spacing: 2) {
-                                            Image(systemName: "plus")
-                                                .font(.system(size: 10, weight: .medium))
+                                            Image(deskIcon: DeskMode.tasks.icon)
+                                                .deskFont(.system(size: 10, weight: .medium))
                                             Text(app.t("待办", "To-do"))
-                                                .font(.system(size: 11.5, weight: .medium))
+                                                .deskFont(.system(size: 11.5, weight: .medium))
                                         }
                                         .foregroundStyle(.secondary)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 3)
                                         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(DeskActionStyle())
                                     .help(app.t("将此问题转为待办", "Create a to-do for this question"))
                                 }
                             }
@@ -627,231 +482,10 @@ struct MemoryProjectDetailDrawer: View {
                let bodyText = trimmed(row.readingBody),
                bodyText != summaryText,
                bodyText != backgroundText {
-                sectionBlock(title: app.t("补充笔记", "Additional Notes")) {
-                    WorkReply(source: bodyText, english: app.english).equatable().id(bodyText)
+                MemoryDetailSection(title: app.t("补充笔记", "Additional Notes")) {
+                    MemoryDetailText(text: bodyText, markdown: true)
                 }
             }
-        }
-    }
-
-    private func sectionBlock<Content: View>(
-        title: String,
-        trailingActionTitle: String? = nil,
-        onTrailingAction: (() -> Void)? = nil,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Spacer()
-                if let actionTitle = trailingActionTitle, let action = onTrailingAction {
-                    Button(action: action) {
-                        HStack(spacing: 3) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 10.5, weight: .medium))
-                            Text(actionTitle)
-                                .font(.system(size: 12, weight: .medium))
-                        }
-                        .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            content()
-        }
-    }
-
-    // MARK: - Provenance & Audit Disclosures
-
-    private func sourcesDisclosure(_ row: MemoryRecord) -> some View {
-        let quotes = row.evidenceQuotes ?? []
-        let summaryLabel: String = {
-            if !quotes.isEmpty {
-                let firstSrc = MemoryStore.sourceDisplayName(quotes[0].source, english: app.english)
-                return quotes.count == 1
-                    ? firstSrc
-                    : app.t("\(firstSrc) 等 \(quotes.count) 条", "\(firstSrc) +\(quotes.count - 1)")
-            }
-            if !row.source.isEmpty {
-                return MemoryStore.sourceDisplayName(row.source, english: app.english)
-            }
-            return app.t("手动记录", "Manual")
-        }()
-
-        return DisclosureGroup(isExpanded: $sourcesExpanded) {
-            VStack(alignment: .leading, spacing: 10) {
-                if quotes.isEmpty {
-                    Text(
-                        row.source.isEmpty
-                            ? app.t("手动记录，暂无原文引用。", "Manual entry with no verbatim quotes yet.")
-                            : row.readingSource(app.english)
-                    )
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                } else {
-                    ForEach(quotes) { quote in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 6) {
-                                Text(MemoryStore.sourceDisplayName(quote.source, english: app.english))
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.blue)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.blue.opacity(0.1), in: Capsule())
-
-                                Text(quote.title)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-
-                                if let loc = trimmed(quote.location) {
-                                    Text("· " + loc)
-                                        .font(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-
-                            Text(quote.quote)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(3)
-                                .textSelection(.enabled)
-                                .padding(.leading, 8)
-                                .overlay(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 1.5)
-                                        .fill(Color.primary.opacity(0.15))
-                                        .frame(width: 2.5)
-                                }
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(MemoryPalette.soft)
-                        )
-                    }
-                }
-
-                if !row.evidenceIDs.isEmpty {
-                    Button {
-                        showingEvidenceSheet = true
-                    } label: {
-                        Label(
-                            app.t("查看原始事件记录", "View original source records"),
-                            systemImage: "doc.text.magnifyingglass"
-                        )
-                        .font(.system(size: 12.5, weight: .medium))
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "quote.opening")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18)
-                Text(app.t("来源与依据", "Sources & Evidence"))
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text(summaryLabel)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-    }
-
-    private func changeHistoryDisclosure(_ row: MemoryRecord) -> some View {
-        let entries = (row.changeLog ?? []).sorted { $0.at > $1.at }
-        return DisclosureGroup(isExpanded: $changesExpanded) {
-            VStack(alignment: .leading, spacing: 9) {
-                if entries.isEmpty {
-                    Text(app.t("暂无变更记录。", "No change history yet."))
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(entries) { entry in
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(entry.kind.label(app.english))
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.primary.opacity(0.07), in: Capsule())
-
-                                Text(entry.actor.label(app.english))
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(entry.actor == .user ? .blue : .purple)
-
-                                Spacer()
-
-                                Text(entry.at, format: .dateTime.month().day().hour().minute())
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.tertiary)
-                            }
-
-                            Text(entry.summary)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-
-                            if entry.before != nil || entry.after != nil {
-                                HStack(spacing: 4) {
-                                    if let before = trimmed(entry.before) {
-                                        Text(before)
-                                            .strikethrough()
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    if entry.before != nil && entry.after != nil {
-                                        Image(systemName: "arrow.right")
-                                            .font(.system(size: 9))
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                    if let after = trimmed(entry.after) {
-                                        Text(after)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                .font(.system(size: 11.5))
-                                .lineLimit(2)
-                            }
-                        }
-                        .padding(9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.025))
-                        )
-                    }
-                }
-            }
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18)
-                Text(app.t("变更记录", "Change History"))
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text(app.t("\(entries.count) 次", "\(entries.count)"))
-                    .font(.system(size: 12.5).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
         }
     }
 
@@ -863,47 +497,16 @@ struct MemoryProjectDetailDrawer: View {
         people: [MemoryRecord],
         knowledge: [MemoryRecord],
         tasks: [MemoryRecord],
-        others: [MemoryRecord]
+        projects: [MemoryRecord]
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 6) {
-                    Text(app.t("关联记忆", "Linked Memories"))
-                        .font(.system(size: 14.5, weight: .semibold))
-                    Text("\(total)")
-                        .font(.system(size: 13).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if !preview {
-                    Button {
-                        showingLinkPicker = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 11, weight: .medium))
-                            Text(app.t("添加关联", "Add Link"))
-                                .font(.system(size: 12.5, weight: .medium))
-                        }
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
-                        .frame(height: 28)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
+            MemoryLinksHeader(count: total, preview: preview) {
+                showingLinkPicker = true
             }
 
             if total == 0 {
                 Text(app.t("暂无关联记忆。", "No linked memories yet."))
-                    .font(.system(size: 13))
+                    .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
             } else {
                 if !people.isEmpty {
@@ -930,10 +533,10 @@ struct MemoryProjectDetailDrawer: View {
                     }
                 }
 
-                if !others.isEmpty {
-                    linkedGroup(title: app.t("其他关联", "Other Linked")) {
-                        ForEach(others) { other in
-                            linkedOtherRow(project: row, other: other)
+                if !projects.isEmpty {
+                    linkedGroup(title: app.t("相关项目", "Related Projects")) {
+                        ForEach(projects) { other in
+                            linkedProjectRow(project: row, other: other)
                         }
                     }
                 }
@@ -944,7 +547,7 @@ struct MemoryProjectDetailDrawer: View {
     private func linkedGroup<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .deskFont(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
             VStack(spacing: 6) {
                 content()
@@ -961,7 +564,7 @@ struct MemoryProjectDetailDrawer: View {
                     MemoryAvatar(row: person, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(person.title)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .deskFont(MemoryDetailStyle.linkedTitle(person))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         let role = [person.topicField(1), person.topicField(0)]
@@ -969,7 +572,7 @@ struct MemoryProjectDetailDrawer: View {
                             .joined(separator: " · ")
                         if !role.isEmpty {
                             Text(role)
-                                .font(.system(size: 12))
+                                .deskFont(.system(size: 12))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -978,7 +581,7 @@ struct MemoryProjectDetailDrawer: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
 
             unlinkButton(project: project, target: person)
         }
@@ -996,30 +599,23 @@ struct MemoryProjectDetailDrawer: View {
                 onOpenLinked?(item)
             } label: {
                 HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.green.opacity(0.12))
-                        .frame(width: 30, height: 30)
-                        .overlay {
-                            Image(systemName: "doc.text")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.green)
-                        }
+                    MemoryAvatar(row: item, size: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
-                            .font(.system(size: 13.5, weight: .medium))
+                            .deskFont(MemoryDetailStyle.linkedTitle(item))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         HStack(spacing: 5) {
                             if let kind = item.resolvedEpistemicKind {
                                 Text(kind.label(app.english))
-                                    .font(.system(size: 11, weight: .medium))
+                                    .deskFont(.system(size: 11, weight: .medium))
                                     .foregroundStyle(kind.color)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
                                     .background(kind.color.opacity(0.11), in: Capsule())
                             }
                             Text(MemoryStore.sourceDisplayName(item.source, english: app.english))
-                                .font(.system(size: 11.5))
+                                .deskFont(.system(size: 11.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -1028,7 +624,7 @@ struct MemoryProjectDetailDrawer: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
 
             unlinkButton(project: project, target: item)
         }
@@ -1042,16 +638,18 @@ struct MemoryProjectDetailDrawer: View {
 
     private func linkedTaskRow(project: MemoryRecord, task: MemoryRecord) -> some View {
         let closed = task.state >= 4
-        return HStack(spacing: 9) {
+        let action = closed ? app.t("重新打开", "Reopen") : app.t("标记完成", "Mark complete")
+        return HStack(spacing: 10) {
             Button {
                 guard !preview else { return }
                 store.chooseTopicState(closed ? 1 : 4, for: task)
             } label: {
-                Image(systemName: closed ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(closed ? .green : .secondary)
+                MemoryAvatar(row: task, size: 28)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
+            .help(action)
+            .accessibilityLabel(action)
             .disabled(preview)
 
             Button {
@@ -1059,13 +657,13 @@ struct MemoryProjectDetailDrawer: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(task.title)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .deskFont(MemoryDetailStyle.linkedTitle(task))
                         .foregroundStyle(closed ? .secondary : .primary)
                         .strikethrough(closed)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(task.topicStatus(app.english))
-                        .font(.system(size: 11, weight: .medium))
+                        .deskFont(.system(size: 11, weight: .medium))
                         .foregroundStyle(task.topicInk)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2.5)
@@ -1073,7 +671,7 @@ struct MemoryProjectDetailDrawer: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
 
             unlinkButton(project: project, target: task)
         }
@@ -1085,7 +683,7 @@ struct MemoryProjectDetailDrawer: View {
         )
     }
 
-    private func linkedOtherRow(project: MemoryRecord, other: MemoryRecord) -> some View {
+    private func linkedProjectRow(project: MemoryRecord, other: MemoryRecord) -> some View {
         HStack(spacing: 10) {
             Button {
                 onOpenLinked?(other)
@@ -1093,14 +691,14 @@ struct MemoryProjectDetailDrawer: View {
                 HStack(spacing: 10) {
                     MemoryAvatar(row: other, size: 28)
                     Text(other.title)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .deskFont(MemoryDetailStyle.linkedTitle(other))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .deskButtonCursors(.plain)
 
             unlinkButton(project: project, target: other)
         }
@@ -1120,13 +718,13 @@ struct MemoryProjectDetailDrawer: View {
                     app.flash(app.t("无法解除关联，请稍后重试。", "Could not remove link. Please try again."))
                 }
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10.5, weight: .semibold))
+                Image(deskIcon: "xmark")
+                    .deskFont(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.tertiary)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DeskActionStyle(subdued: true))
             .help(app.t("解除关联", "Unlink"))
             .accessibilityLabel(app.t("解除与 \(target.title) 的关联", "Unlink \(target.title)"))
         }
@@ -1142,13 +740,6 @@ struct MemoryProjectDetailDrawer: View {
             return library.first(where: { $0.id == pairedTaskID })
         }
         return nil
-    }
-
-    private func trimmed(_ text: String?) -> String? {
-        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-            return nil
-        }
-        return value
     }
 
     private func formatCreatedAt(_ date: Date) -> String {
@@ -1193,10 +784,10 @@ private struct SectorEditPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(app.t("设置行业赛道", "Set Industry Sector"))
-                .font(.system(size: 13.5, weight: .semibold))
+                .deskFont(.system(size: 13.5, weight: .semibold))
 
             TextField(app.t("例如 工业机器人、企业 AI 应用", "e.g. Industrial Robotics, Enterprise AI Apps"), text: $text)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.desk)
                 .focused($focused)
                 .onSubmit {
                     if !isBroad { onSave(cleaned.isEmpty ? nil : cleaned) }
@@ -1209,7 +800,7 @@ private struct SectorEditPopover: View {
                         "Use a specific sub-sector instead of broad categories like AI, Tech, Consumer, or Healthcare."
                     )
                 )
-                .font(.caption)
+                .deskFont(.caption)
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -1217,15 +808,15 @@ private struct SectorEditPopover: View {
             if !matchingSuggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.t("已有细分赛道", "Existing Sectors"))
-                        .font(.caption)
+                        .deskFont(.caption)
                         .foregroundStyle(.secondary)
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    DeskScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(matchingSuggestions, id: \.self) { suggestion in
                                 Button(suggestion) {
                                     text = suggestion
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(QuietPill(compact: true))
                                 .controlSize(.small)
                             }
                         }
@@ -1238,18 +829,15 @@ private struct SectorEditPopover: View {
                     Button(app.t("清除", "Clear")) {
                         onSave(nil)
                     }
-                    .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(app.t("保存", "Save")) {
                     onSave(cleaned.isEmpty ? nil : cleaned)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.deskPrimary)
                 .disabled(isBroad)
             }
+            .deskSheetFooter(outerInset: 14)
         }
         .padding(14)
         .frame(width: 300)
@@ -1269,7 +857,7 @@ private struct ProjectQuickTodoDraft: Identifiable {
 private struct ProjectQuickTodoSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
 
     let project: MemoryRecord
     let draft: ProjectQuickTodoDraft
@@ -1297,29 +885,20 @@ private struct ProjectQuickTodoSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(app.t("新建项目待办", "New Project To-do"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .deskFont(.system(size: 16, weight: .semibold))
                 Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
 
             HStack(spacing: 6) {
-                Image(systemName: "folder.fill")
-                    .font(.caption)
-                    .foregroundStyle(.blue)
+                MemoryArtwork.projects.frame(width: 15, height: 15)
                 Text(app.t("关联项目：\(project.title)", "Linked project: \(project.title)"))
-                    .font(.caption)
+                    .deskFont(.caption)
                     .foregroundStyle(.secondary)
             }
 
             TextField(app.t("待办事项内容", "What needs to be done?"), text: $title, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.desk)
                 .lineLimit(2...4)
                 .focused($titleFocused)
 
@@ -1335,7 +914,7 @@ private struct ProjectQuickTodoSheet: View {
 
             if failed {
                 Text(app.t("无法创建待办，请检查权限。", "Could not create to-do. Check file permissions."))
-                    .font(.caption)
+                    .deskFont(.caption)
                     .foregroundStyle(.red)
             }
 
@@ -1346,19 +925,17 @@ private struct ProjectQuickTodoSheet: View {
                 Button(app.t("取消", "Cancel")) {
                     dismiss()
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(QuietPill(compact: true))
 
                 Button(app.t("创建待办", "Create To-do")) {
                     createTodo()
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.deskPrimary)
                 .disabled(cleanedTitle.isEmpty)
                 .keyboardShortcut(.defaultAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
-        .padding(20)
+        .padding(DeskSurfaceStyle.titledInsets())
         .sheetBounds(width: 440, height: 275)
         .onAppear { titleFocused = true }
     }
@@ -1375,7 +952,6 @@ private struct ProjectQuickTodoSheet: View {
             state: 1,
             links: [project.id],
             importance: important ? 2 : 1,
-            taskDomain: "work",
             deadline: due
         )
         guard store.save(taskRecord, assigning: .project(project.id)) else {
@@ -1388,8 +964,7 @@ private struct ProjectQuickTodoSheet: View {
             var todo = JournalTodo(
                 text: cleanedTitle,
                 due: due,
-                priority: important,
-                taskDomain: "work"
+                priority: important
             )
             todo.proofs = [
                 TodoProof(
@@ -1435,13 +1010,12 @@ private struct ProjectQuickTodoSheet: View {
 struct MemoryLinkPickerSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
 
     let source: MemoryRecord
     @State private var linkedDraft: MemoryRecord?
 
     @State private var query = ""
-    @FocusState private var searchFocused: Bool
 
     private var currentLinkedIDs: Set<UUID> {
         let live = store.records.first(where: { $0.id == source.id }) ?? source
@@ -1458,59 +1032,49 @@ struct MemoryLinkPickerSheet: View {
         }
     }
 
-    private let categoryOrder: [MemoryCategory] = [.people, .knowledge, .tasks, .projects, .life]
+    private let categoryOrder: [MemoryCategory] = [.people, .knowledge, .tasks, .projects]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(app.t("添加关联记忆", "Link a memory"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .deskFont(.system(size: 16, weight: .semibold))
                 Spacer()
-                Menu {
+                DeskMenu(indicator: true) {
                     ForEach(categoryOrder) { type in
-                        Button {
+                        DeskMenuAction {
                             linkedDraft = TopicActions.draft(type, linkedTo: source)
                         } label: {
-                            Label(type.name(app.english), systemImage: type.icon)
+                            type.artworkLabel(type.name(app.english))
                         }
                     }
                 } label: {
-                    Label(app.t("新建并关联", "Create and link"), systemImage: "plus")
+                    Label(app.t("新建并关联", "Create and link"), deskIcon: "plus")
                 }
                 .fixedSize()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
 
-            MemorySearch(text: $query, hint: app.t("按标题或内容搜索记忆", "Search memories by title or content"))
-                .focused($searchFocused)
+            MemorySearch(text: $query, hint: app.t("按标题或内容搜索记忆", "Search memories by title or content"), focusOnAppear: true)
 
             if unlinkedCandidates.isEmpty {
                 Spacer()
                 ContentUnavailableView(
                     app.t("没有可关联的记忆", "No available memories to link"),
-                    systemImage: "link"
+                    deskIcon: "link"
                 )
                 Spacer()
             } else {
-                ScrollView {
+                DeskScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(categoryOrder) { cat in
                             let group = unlinkedCandidates.filter { $0.category == cat }
                             if !group.isEmpty {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 5) {
-                                        Image(systemName: cat.icon)
-                                            .font(.caption)
-                                            .foregroundStyle(cat.color)
+                                        cat.artwork.frame(width: 16, height: 16)
                                         Text(cat.name(app.english))
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .deskFont(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(.secondary)
                                     }
                                     ForEach(group) { candidate in
@@ -1524,24 +1088,24 @@ struct MemoryLinkPickerSheet: View {
                                                 VStack(alignment: .leading, spacing: 2) {
                                                     HStack(spacing: 4) {
                                                         Text(candidate.title)
-                                                            .font(.system(size: 13.5, weight: .medium))
+                                                            .deskFont(.system(size: 13.5, weight: .medium))
                                                             .foregroundStyle(.primary)
                                                             .lineLimit(1)
                                                         if candidate.isPrivate {
-                                                            Image(systemName: "lock.fill")
-                                                                .font(.system(size: 10))
+                                                            Image(deskIcon: "lock.fill")
+                                                                .deskFont(.system(size: 10))
                                                                 .foregroundStyle(.secondary)
                                                         }
                                                     }
                                                     if !candidate.previewText.isEmpty {
                                                         Text(candidate.previewText)
-                                                            .font(.system(size: 11.5))
+                                                            .deskFont(.system(size: 11.5))
                                                             .foregroundStyle(.secondary)
                                                             .lineLimit(1)
                                                     }
                                                 }
                                                 Spacer()
-                                                Image(systemName: "plus.circle")
+                                                Image(deskIcon: "plus.circle")
                                                     .foregroundStyle(app.accent)
                                             }
                                             .padding(.horizontal, 10)
@@ -1552,7 +1116,7 @@ struct MemoryLinkPickerSheet: View {
                                             )
                                             .contentShape(Rectangle())
                                         }
-                                        .buttonStyle(.plain)
+                                        .deskButtonCursors(.plain)
                                     }
                                 }
                             }
@@ -1560,23 +1124,233 @@ struct MemoryLinkPickerSheet: View {
                     }
                     .padding(.vertical, 2)
                 }
-            }
-
-            HStack {
-                Spacer()
-                Button(app.t("完成", "Done")) {
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
+                .deskSheetScroll(.top)
             }
         }
-        .padding(20)
+        .padding(DeskSurfaceStyle.titledInsets())
         .sheetBounds(width: 460, height: 470)
-        .sheet(item: $linkedDraft) { record in
+        .deskSheet(item: $linkedDraft) { record in
             MemoryEditor(initial: record, fixedTopic: true) { _ in
                 app.flash(app.t("已新建并关联", "Created and linked"))
             }
         }
-        .onAppear { searchFocused = true }
+    }
+}
+
+private func trimmed(_ text: String?) -> String? {
+    guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+        return nil
+    }
+    return value
+}
+
+// MARK: - Shared memory sources and change history
+
+struct MemoryDetailDisclosures: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.colorScheme) private var scheme
+
+    let row: MemoryRecord
+    let showsEmptySections: Bool
+    var onViewEvidence: (() -> Void)? = nil
+
+    var body: some View {
+        let showsSources = showsEmptySections || row.evidenceQuotes?.isEmpty == false
+        let showsChanges = showsEmptySections || row.changeLog?.isEmpty == false
+        if showsSources || showsChanges {
+            VStack(spacing: 0) {
+                if showsSources { sourcesDisclosure }
+                if showsSources && showsChanges { Divider().opacity(0.6) }
+                if showsChanges { changeHistoryDisclosure }
+            }
+            .id(row.id)
+        }
+    }
+
+    private func disclosureLabel(icon: String, title: String, summary: String) -> some View {
+        HStack(spacing: 8) {
+            Image(deskIcon: icon)
+                .deskFont(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(title)
+                .deskFont(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.primary)
+            Spacer()
+            Text(summary)
+                .deskFont(.system(size: 12.5).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    private var sourcesDisclosure: some View {
+        let quotes = row.evidenceQuotes ?? []
+        let summaryLabel: String = {
+            if let first = quotes.first {
+                let name = MemoryStore.sourceDisplayName(first.source, english: app.english)
+                return quotes.contains { $0.source != first.source }
+                    ? app.t("\(name) 等", "\(name) and others") : name
+            }
+            if !row.source.isEmpty {
+                return MemoryStore.sourceDisplayName(row.source, english: app.english)
+            }
+            return app.t("手动记录", "Manual")
+        }()
+
+        return DisclosureGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                if quotes.isEmpty {
+                    Text(
+                        row.source.isEmpty
+                            ? app.t("手动记录，暂无原文引用。", "Manual entry with no verbatim quotes yet.")
+                            : row.readingSource(app.english)
+                    )
+                    .deskFont(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .deskSelectableText()
+                } else {
+                    ForEach(quotes) { quote in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 6) {
+                                Text(MemoryStore.sourceDisplayName(quote.source, english: app.english))
+                                    .deskFont(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.blue)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.blue.opacity(0.1), in: Capsule())
+
+                                Text(quote.title)
+                                    .deskFont(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                if let loc = trimmed(quote.location) {
+                                    Text("· " + loc)
+                                        .deskFont(.system(size: 11.5))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            Text(quote.quote)
+                                .deskFont(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(3)
+                                .deskSelectableText()
+                                .padding(.leading, 8)
+                                .overlay(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 1.5)
+                                        .fill(Color.primary.opacity(0.15))
+                                        .frame(width: 2.5)
+                                }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(MemoryPalette.soft)
+                        )
+                    }
+                }
+
+                if let onViewEvidence, !row.evidenceIDs.isEmpty {
+                    Button(action: onViewEvidence) {
+                        Label(
+                            app.t("查看原始事件记录", "View original source records"),
+                            deskIcon: "doc.text.magnifyingglass"
+                        )
+                        .deskFont(.system(size: 12.5, weight: .medium))
+                    }
+                    .buttonStyle(DeskTextLinkStyle())
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        } label: {
+            disclosureLabel(
+                icon: "quote.opening",
+                title: app.t("原始资料来源", "Original sources") + " · \(quotes.count)",
+                summary: summaryLabel
+            )
+        }
+    }
+
+    private var changeHistoryDisclosure: some View {
+        let entries = (row.changeLog ?? []).sorted { $0.at > $1.at }
+        return DisclosureGroup {
+            VStack(alignment: .leading, spacing: 9) {
+                if entries.isEmpty {
+                    Text(app.t("暂无变更记录。", "No change history yet."))
+                        .deskFont(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(entries) { entry in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(entry.kind.label(app.english))
+                                    .deskFont(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.primary.opacity(0.07), in: Capsule())
+
+                                Text(entry.actor.label(app.english))
+                                    .deskFont(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(entry.actor == .user ? .blue : .purple)
+
+                                Spacer()
+
+                                Text(entry.at, format: .dateTime.month().day().hour().minute())
+                                    .deskFont(.system(size: 11))
+                                    .foregroundStyle(.tertiary)
+                            }
+
+                            Text(entry.summary)
+                                .deskFont(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+
+                            let before = trimmed(entry.before)
+                            let after = trimmed(entry.after)
+                            if before != nil || after != nil {
+                                HStack(spacing: 4) {
+                                    if let before {
+                                        Text(before)
+                                            .strikethrough()
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    if before != nil && after != nil {
+                                        Image(deskIcon: "arrow.right")
+                                            .deskFont(.system(size: 9))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    if let after {
+                                        Text(after)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .deskFont(.system(size: 11.5))
+                                .lineLimit(2)
+                            }
+                        }
+                        .padding(9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(Color.primary.opacity(scheme == .dark ? 0.045 : 0.025))
+                        )
+                    }
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        } label: {
+            disclosureLabel(
+                icon: "clock.arrow.circlepath",
+                title: app.t("变更记录", "Change History"),
+                summary: app.t("\(entries.count) 次", "\(entries.count)")
+            )
+        }
     }
 }

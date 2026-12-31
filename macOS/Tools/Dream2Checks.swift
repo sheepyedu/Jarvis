@@ -226,7 +226,7 @@ import SQLite3
         let active = store.records.first { $0.id == project.id }
         try expect(active?.resolvedProjectCategoryID == edited.id && active?.state == 2 &&
             store.records.first(where: { $0.id == locked.id })?.resolvedProjectCategoryID == ProjectCategory.unclassifiedID &&
-            store.pendingChanges == [repair] && runtime.history.cursor == nil && calls == 0 && app.notify?.contains("1") == true,
+            store.pendingChanges == [repair] && runtime.history.cursor == nil && calls == 0 && app.notify?.title.contains("1") == true,
             "unconfigured manual, no fake connector checkpoint, repair retained")
         try expect(MemoryCategory.projects.states.map { $0.0 } == ["规划中","进行中","遇阻","已完成","已归档"] &&
             InvestmentStage.allCases.count == 9, "stage and state indices")

@@ -38,7 +38,7 @@ import Foundation
             try keyData.write(to: contents.appendingPathComponent("Resources/UpdatePublicKey.txt"))
             func simulate(_ build: Int) throws {
                 let info = [
-                    "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundleExecutable": "Jarvis",
+                    "CFBundleIdentifier": ReleaseFeed.bundleID, "CFBundleExecutable": "MemoraX Work",
                     "CFBundleVersion": String(build), "CFBundleShortVersionString": signed.version,
                 ]
                 try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(

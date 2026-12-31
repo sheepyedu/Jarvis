@@ -37,6 +37,7 @@ import SwiftUI
                     "category": "knowledge", "title": "Proofing", "private": false,
                     "body": "[Literal example](https://example.invalid)",
                 ],
+                // A saved comparison can contain the retired category.
                 ["category": "life", "title": "雾中的河岸", "private": true, "body": "清晨散步。"],
             ]
             return [
@@ -52,6 +53,8 @@ import SwiftUI
         try bytes.write(to: file)
         let data = try DreamComparisonData.read(file)
         precondition(data.short.count(.people) == 1 && data.long.count(.people) == 2)
+        precondition(data.long.count(.knowledge) == 2)
+        precondition(data.long.rows(.knowledge, query: "河岸").first?.isPrivate == true)
         precondition(data.short.count(nil) == 1 && data.long.count(nil) == 2)
         precondition(data.long.rows(.people, query: "NORA").count == 1)
         precondition(data.long.rows(.people, query: "印刷").first?.isPrivate == true)
@@ -113,9 +116,9 @@ import SwiftUI
             DreamComparison(home: home, day: missing, english: false),
             name: "missing", english: false, dark: false)
         let original = try Data(contentsOf: file)
-        precondition(count == 11 && original == bytes)
+        precondition(count == 4 + MemoryCategory.allCases.count + 2 && original == bytes)
         print(
-            "PASS: 11 comparison renders, five categories, to-dos, local date ranges, read-only, malformed and missing data, symlink rejection."
+            "PASS: \(count) comparison renders, all categories, legacy records, to-dos, local date ranges, read-only, malformed and missing data, symlink rejection."
         )
     }
 }

@@ -1,7 +1,7 @@
 const HOST = 'local.jarvis.x';
 function badge(tabId, text, title) {
   chrome.action.setBadgeText({tabId, text}).catch(()=>{});
-  chrome.action.setTitle({tabId, title:'Jarvis X · '+title}).catch(()=>{});
+  chrome.action.setTitle({tabId, title:'MemoraX Work X · '+title}).catch(()=>{});
 }
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0 || sender.tab.incognito) return;

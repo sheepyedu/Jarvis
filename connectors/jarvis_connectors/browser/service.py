@@ -49,8 +49,8 @@ def build():
                 {
                     "CFBundleExecutable": "JarvisBrowser",
                     "CFBundleIdentifier": "local.jarvis.browser.reader",
-                    "CFBundleName": "Jarvis Browser",
-                    "CFBundleDisplayName": "Jarvis Browser",
+                    "CFBundleName": "MemoraX Work Browser",
+                    "CFBundleDisplayName": "MemoraX Work Browser",
                     "CFBundleVersion": "1",
                     "CFBundlePackageType": "APPL",
                     "LSUIElement": True,

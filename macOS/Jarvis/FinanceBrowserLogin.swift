@@ -197,7 +197,7 @@ private extension FinanceBrowserLogin {
 
         func reply(_ client: NWConnection, accepted: Bool) {
             let status = accepted ? "200 OK" : "400 Bad Request"
-            let body = accepted ? "请返回 Jarvis 查看登录结果。 Return to Jarvis." : "Invalid callback"
+            let body = accepted ? "请返回 MemoraX Work 查看登录结果。 Return to MemoraX Work." : "Invalid callback"
             let response = "HTTP/1.1 \(status)\r\nContent-Type: text/plain; charset=utf-8\r\n" +
                 "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n" +
                 "Content-Length: \(body.utf8.count)\r\n\r\n" + body

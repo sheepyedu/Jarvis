@@ -12,7 +12,6 @@ struct TaskPair: Codable, Equatable {
     var important: Bool
     var due: Date?
     var done: Bool
-    var domain: String?
     var muted: Bool?
     init(_ row: MemoryRecord, todo: UUID, fromTodo: Bool, createdTask: Bool = false, muted: Bool = false) {
         task = row.id
@@ -24,13 +23,12 @@ struct TaskPair: Codable, Equatable {
         important = row.importance == 2
         due = row.taskDeadline
         done = row.state >= 4
-        domain = row.taskDomain
     }
 
     func ownsMirror(_ row: MemoryRecord) -> Bool {
         // Older pairs carried no provenance. Keep ambiguous matches, including
         // mirrors with a different ID, rather than deleting an independent task.
-        fromTodo && (createdTask ?? (task == todo && row.source == "Jarvis · To-do"))
+        fromTodo && (createdTask ?? (task == todo && row.isTodoSource))
     }
 }
 
@@ -106,7 +104,6 @@ enum TaskSync {
     }
     static func compatible(_ a:JournalTodo,_ b:JournalTodo) -> Bool {
         a.privateTaskID == nil && b.privateTaskID == nil && a.finished == nil && b.finished == nil
-            && (a.taskDomain == b.taskDomain || a.taskDomain == nil || b.taskDomain == nil)
             && (a.due == nil || b.due == nil || a.due == b.due)
     }
     /// A group preserves every original ID and its project, notes and proof links.
@@ -122,11 +119,19 @@ enum TaskSync {
             guard let task = linked[current[index].id],let ri = taskIndex[task] else { return [] }
             return Set(projects[rows[ri]].filter { $0.category == .projects }.map(\.id))
         }
+        // Completing a group updates every linked memory. Keep incompatible
+        // access scopes separate even when titles and dates coincide.
+        func scope(_ index: Int) -> String? {
+            guard let task = linked[current[index].id], let ri = taskIndex[task] else { return nil }
+            return rows[ri].memoryDomain
+        }
+        func canGroup(_ members: [Int]) -> Bool {
+            members.count > 1 && Set(members.compactMap { current[$0].due }).count < 2
+                && Set(members.compactMap(scope)).count < 2 && Set(members.flatMap(project)).count < 2
+        }
         let existingGroups = Set(current.compactMap(\.actionGroup))
         func join(_ set:[Int]) {
-            guard set.count > 1, Set(set.compactMap({ current[$0].taskDomain })).count < 2,
-                  Set(set.compactMap({ current[$0].due })).count < 2,
-                  Set(set.flatMap(project)).count < 2 else { return }
+            guard canGroup(set) else { return }
             let groups = Set(set.compactMap { desk.todos[$0].actionGroup })
             guard groups.count < 2 else { return }
             // An exited member's ID can still name its former group.
@@ -142,7 +147,7 @@ enum TaskSync {
         for (key,items) in matches where !key.isEmpty && items.count > 1 {
             // Independent manual reminders may intentionally share a title.
             if items.contains(where:{ current[$0].dreamManaged == true || current[$0].insight != nil ||
-                linked[current[$0].id].flatMap { taskIndex[$0] }.map { rows[$0].source != "Jarvis · To-do" } == true }) {
+                linked[current[$0].id].flatMap { taskIndex[$0] }.map { !rows[$0].isTodoSource } == true }) {
                 join(items)
             }
         }
@@ -154,8 +159,7 @@ enum TaskSync {
         let grouped = Dictionary(grouping:desk.todos.indices.compactMap { i in desk.todos[i].actionGroup.map { ($0,i) } }, by:{$0.0})
         for entries in grouped.values {
             let members = entries.map(\.1)
-            if members.count < 2 || Set(members.compactMap { desk.todos[$0].taskDomain }).count > 1 ||
-                Set(members.compactMap { desk.todos[$0].due }).count > 1 || Set(members.flatMap(project)).count > 1 {
+            if !canGroup(members) {
                 for index in members {desk.todos[index].actionGroup = nil}
                 changed = true
                 continue
@@ -233,10 +237,9 @@ enum TaskSync {
     }
     static func mirror(_ todo: JournalTodo, id: UUID) -> MemoryRecord {
         var row = MemoryRecord(
-            id: id, title: todo.text, body: "", category: .tasks, updated: todo.created, source: "Jarvis · To-do",
+            id: id, title: todo.text, body: "", category: .tasks, updated: todo.created, source: MemoryRecord.todoSource,
             state: todo.finished == nil ? 1 : 4)
         row.importance = todo.priority ? 2 : 1
-        row.taskDomain = todo.taskDomain
         row.deadline = todo.due
         row.dreamManaged = todo.dreamManaged
         let refs = (todo.proofs ?? []).filter { $0.appID == MaterialDream.source }.map(\.id)
@@ -259,7 +262,6 @@ enum TaskSync {
             value.priority = row.importance == 2
             value.due = row.taskDeadline
             value.finished = finished ? (value.finished ?? row.updated) : nil
-            value.taskDomain = row.taskDomain
             result.append(value)
             linked[row.id] = row
         }
@@ -298,7 +300,7 @@ enum TaskSync {
         var count = 0
         for i in rows.indices {
             let row = rows[i]
-            guard row.category == .tasks, row.source == "Jarvis · To-do", !row.isPrivate,
+            guard row.category == .tasks, row.isTodoSource, !row.isPrivate,
                   !row.isFrozen,let prior = originals[row.id], actionKey(prior.title) == actionKey(row.title),
                   row.body.isEmpty, row.fields.isEmpty, row.links.isEmpty,
                   desk.todos.contains(where: { $0.id == row.id && actionKey($0.text) == actionKey(row.title) }) else {continue}
@@ -319,9 +321,9 @@ enum TaskSync {
             let pair = pairs[item.id]
             let primary:Int? = index[item.id].flatMap { i in
                 guard rows[i].category == .tasks, rows[i].isPrivate else {return nil}
-                if rows[i].source == "Jarvis · To-do" {return i}
+                if rows[i].isTodoSource {return i}
                 guard let pair,pair.fromTodo, let sibling = index[pair.task],
-                      rows[sibling].source == "Jarvis · To-do",actionKey(rows[i].title) == actionKey(item.text)
+                      rows[sibling].isTodoSource,actionKey(rows[i].title) == actionKey(item.text)
                 else {return nil}
                 return i
             }
@@ -329,7 +331,7 @@ enum TaskSync {
             guard let i = primary ?? linked, rows[i].isPrivate, rows[i].category == .tasks,
                   !rows[i].isFrozen, rows[i].reminderArchivedInto == nil else { continue }
             if let j = linked,j != i {
-                guard pair?.fromTodo == true,rows[j].source == "Jarvis · To-do",
+                guard pair?.fromTodo == true,rows[j].isTodoSource,
                       rows[j].category == .tasks,actionKey(rows[j].title) == actionKey(item.text),
                       actionKey(rows[i].title) == actionKey(item.text) else {continue}
                 rows[j].isPrivate = true
@@ -477,14 +479,12 @@ enum TaskSync {
                     todo.trackCompletion(previous: original, automatic: false)
                 }
             }
-            if todo.taskDomain != pair.domain { row.taskDomain = todo.taskDomain }
             if row != rows[ri] {
                 row.updated = now
                 if todo.dreamManaged != true { row.dreamManaged = nil }
                 rows[ri] = row
                 changed = true
             }
-            todo.taskDomain = row.taskDomain
             if changedAction || todo.due != pair.due { invalidatedTargets.insert(todo.id) }
             if changedAction || todo.text != original.text || todo.due != pair.due {
                 todo.resolveProposal(completed: false)
@@ -529,15 +529,12 @@ enum TaskSync {
             let match = candidates[actionKey(todo.text)] ?? []
             if match.count == 1, counts[actionKey(todo.text)]?.count == 1, let j = match.first,
                 !usedRows.contains(rows[j].id), (rows[j].state >= 4) == (todo.finished != nil),
-                rows[j].taskDomain == nil || todo.taskDomain == nil || rows[j].taskDomain == todo.taskDomain,
                 rows[j].taskDeadline == nil || todo.due == nil || rows[j].taskDeadline == todo.due
             {
                 if todo.priority { rows[j].importance = 2 }
                 if rows[j].taskDeadline == nil { rows[j].deadline = todo.due }
                 todo.priority = rows[j].importance == 2
                 todo.due = rows[j].taskDeadline
-                if rows[j].taskDomain == nil { rows[j].taskDomain = todo.taskDomain }
-                todo.taskDomain = rows[j].taskDomain
                 desk.todos[i] = todo
                 pairs.append(TaskPair(rows[j], todo: todo.id, fromTodo: true))
                 usedRows.insert(rows[j].id)
@@ -554,7 +551,6 @@ enum TaskSync {
             // A returning task may have changed while it had no reminder.
             // Never apply references left by a previous use of the same ID.
             invalidatedTargets.insert(item.id)
-            item.taskDomain = row.taskDomain
             item.dreamManaged = row.dreamManaged
             desk.todos.append(item)
             pairs.append(TaskPair(row, todo: item.id, fromTodo: false))

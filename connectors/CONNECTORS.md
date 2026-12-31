@@ -43,6 +43,6 @@ Remote Codex syncs text from the selected SSH host. Choose your project separate
 远程 Codex 同步所选 SSH 主机上的对话文本，Work 的项目目录单独选择。企业微信只读取授权的工作记录与元数据，详见[随附工具许可证](jarvis_connectors/wecom/vendor/LICENSE)。
 
 
-## Jarvis Pulse · Apple Watch
+## MemoraX Work · Apple Watch
 
 [使用流程和权限](../watchOS/RELEASE-1.03.md) · [连接器设置](jarvis_connectors/jarvis_pulse/ONBOARDING.md) · [Mac setup](../macOS/RELEASE-1.03.md)

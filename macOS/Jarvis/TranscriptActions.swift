@@ -1,7 +1,7 @@
 import Foundation
 
 // Reply behavior adapted from stablyai/orca, composer/reply/native-chat-reply-quote.ts
-// (MIT, see Resources/Orca-LICENSE.txt). Keep the quote editable with the local draft.
+// (MIT, see Resources/Orca-LICENSE.txt). Keep the existing wire and history format.
 enum TranscriptQuote {
     static let limit = 500
 
@@ -12,6 +12,12 @@ enum TranscriptQuote {
     }
 
     static func split(_ message: String) -> Parts? {
+        var rest = message[...]
+        guard let quote = takeReference(&rest) else { return nil }
+        return Parts(header: quote.header, excerpt: quote.markdown, rest: String(rest))
+    }
+
+    private static func takeReference(_ message: inout Substring) -> Reference? {
         guard message.hasPrefix("> Replying to ") || message.hasPrefix("> 回复 "),
               let first = message.firstIndex(of: "\n") else { return nil }
         let heading = String(message[..<first].dropFirst(2))
@@ -26,21 +32,122 @@ enum TranscriptQuote {
         }
         guard !lines.isEmpty else { return nil }
         if body.first == "\n" { body.removeFirst() }
-        return Parts(header:heading, excerpt:lines.joined(separator:"\n"), rest:String(body))
+        message = body
+        return Reference(header: heading, markdown: lines.joined(separator: "\n"))
+    }
+
+    struct Reference: Identifiable {
+        let id = UUID()
+        let header: String
+        let markdown: String
+        let language: String?
+        let lineCount: Int
+        let prefix: String
+
+        init(header: String, markdown: String) {
+            self.header = header
+            self.markdown = markdown
+            let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+                .map { $0.isEmpty ? ">" : "> " + $0 }
+            prefix = "> " + header + "\n" + lines.joined(separator: "\n") + "\n\n"
+            let first = markdown.prefix { $0 != "\n" }
+            let fence = first.prefix { $0 == "`" }
+            if fence.count >= 3, markdown.hasSuffix("\n" + fence) {
+                language = String(first.dropFirst(fence.count))
+                lineCount = max(1, lines.count - 2)
+            } else {
+                language = nil
+                lineCount = 0
+            }
+        }
+
+        /// A response can contain a literal Markdown fence. Enclose it with
+        /// a longer fence so the quoted program stays a single code block.
+        static func code(_ source: String, language: String, by author: String, english: Bool) -> Self {
+            let code = source.replacingOccurrences(of: "\r\n", with: "\n")
+                .replacingOccurrences(of: "\r", with: "\n")
+            let tag = language.prefix(40).prefix { $0.isLetter || $0.isNumber || "+-#._/".contains($0) }
+            var width = 3, run = 0
+            for byte in code.utf8 {
+                run = byte == 96 ? run + 1 : 0
+                width = max(width, run + 1)
+            }
+            let fence = String(repeating: "`", count: width)
+            let end = code.hasSuffix("\n") ? "" : "\n"
+            return Self(header: heading(author, english: english), markdown: fence + tag + "\n" + code + end + fence)
+        }
+
+        func label(english: Bool) -> String {
+            guard let language else { return english ? "Quote" : "引用" }
+            let name = language.isEmpty || ["text", "plaintext"].contains(language.lowercased())
+                ? (english ? "Code" : "代码") : language
+            return name + " · " + (english ? "\(lineCount) \(lineCount == 1 ? "line" : "lines")" : "\(lineCount) 行")
+        }
+    }
+
+    /// The native editor binds only to text. Encode references at message
+    /// boundaries (send, queue, park), never while measuring or editing text.
+    struct Draft {
+        var references: [Reference] = []
+        var text: String
+
+        init(_ message: String = "") {
+            var rest = message[...]
+            while let reference = takeReference(&rest) { references.append(reference) }
+            text = String(rest)
+        }
+
+        var message: String { references.isEmpty ? text : references.map(\.prefix).joined() + text }
+        var byteCount: Int { references.reduce(text.utf8.count) { $0 + $1.prefix.utf8.count } }
+        var isEmpty: Bool { references.isEmpty && text.isEmpty }
+        func summary(english: Bool) -> String {
+            text.isEmpty ? references.first?.label(english: english) ?? "" : text
+        }
+
+        mutating func append(_ message: String) {
+            let other = Draft(message)
+            references.append(contentsOf: other.references)
+            if !other.text.isEmpty { text += (text.isEmpty ? "" : "\n") + other.text }
+        }
+    }
+
+    /// Only the body is first-party evidence. In chat history, spend any
+    /// remaining space on attributed excerpts without changing the saved turn.
+    static func userContext(_ message: String, historyLimit: Int? = nil) -> String {
+        let draft = Draft(message)
+        guard let historyLimit else { return draft.text }
+        var result = String(draft.text.prefix(historyLimit))
+        for reference in draft.references {
+            let gap = result.isEmpty ? "" : "\n\n"
+            let available = historyLimit - result.count - gap.count
+            // Never leave a partial author heading or an unlabelled excerpt.
+            guard available > reference.header.count + 3 else { break }
+            let quote = reference.prefix.dropLast(2)
+            let count = min(available, limit)
+            result += gap
+            if quote.prefix(count + 1).count > count {
+                result += quote.prefix(count - 1) + "…"
+            } else {
+                result += quote
+            }
+        }
+        return result
+    }
+
+    private static func heading(_ author: String, english: Bool) -> String {
+        let label = author.components(separatedBy: .newlines).joined(separator: " ").prefix(64)
+        return english ? "Replying to \(label):" : "回复 \(label)："
     }
 
     static func draft(_ current: String, replyingTo text: String, by author: String, english: Bool) -> String {
-        let own = split(text)?.rest ?? text
+        let own = Draft(text).text
         let raw = (own.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? text : own)
             .replacingOccurrences(of:"\r\n", with:"\n").replacingOccurrences(of:"\r", with:"\n")
             .trimmingCharacters(in:.whitespacesAndNewlines)
         guard !raw.isEmpty else { return current }
-        let label = author.components(separatedBy:.newlines).joined(separator:" ").prefix(64)
-        let head = english ? "> Replying to \(label):" : "> 回复 \(label)："
         let clip = raw.prefix(limit + 1)
         let excerpt = clip.count > limit ? String(clip.prefix(limit - 1)) + "…" : raw
-        let lines = excerpt.components(separatedBy:.newlines).map { $0.isEmpty ? ">" : "> " + $0 }
-        return head + "\n" + lines.joined(separator:"\n") + "\n\n" + current
+        return Reference(header: heading(author, english: english), markdown: excerpt).prefix + current
     }
 }
 
@@ -50,6 +157,13 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
     let path: String
     let location: String
     var id: String { path + location }
+
+    // A user can attach one file directly under their home directory without
+    // granting transcript links access to that directory or its other files.
+    private(set) var selectedAttachment: URL?
+    static func attachment(_ url: URL) -> Self {
+        Self(path: url.lastPathComponent, location: "", selectedAttachment: url)
+    }
 
     static func candidates(in source: String) -> [TranscriptFile] {
         guard source.utf8.count <= 262_144 else { return [] }
@@ -102,8 +216,15 @@ struct TranscriptFile: Equatable, Identifiable, Sendable {
         guard root.isFileURL, root.host?.isEmpty != false else { return nil }
         let base = root.standardizedFileURL
         let manager = FileManager.default
-        guard base.pathComponents.count > 2, base.path != manager.homeDirectoryForCurrentUser.standardizedFileURL.path,
-              (try? manager.attributesOfItem(atPath:base.path)[.type] as? FileAttributeType) == .typeDirectory,
+        if let selectedAttachment {
+            guard selectedAttachment.isFileURL, selectedAttachment.host?.isEmpty != false,
+                  selectedAttachment.lastPathComponent == path,
+                  selectedAttachment.deletingLastPathComponent().standardizedFileURL.path == base.path else { return nil }
+        } else {
+            guard base.pathComponents.count > 2,
+                  base.path != manager.homeDirectoryForCurrentUser.standardizedFileURL.path else { return nil }
+        }
+        guard (try? manager.attributesOfItem(atPath:base.path)[.type] as? FileAttributeType) == .typeDirectory,
               (try? base.resourceValues(forKeys:[.volumeIsLocalKey]).volumeIsLocal) == true else { return nil }
         let prefix = base.path + "/"
         guard !path.hasPrefix("/") || path.hasPrefix(prefix) else { return nil }

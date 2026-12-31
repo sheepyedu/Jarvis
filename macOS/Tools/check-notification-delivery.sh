@@ -1,5 +1,5 @@
 #!/bin/bash
-# Opt-in OS integration test. This target and its synthetic data are outside Jarvis.app.
+# Opt-in OS integration test. This target and its synthetic data are outside MemoraX Work.app.
 set -euo pipefail
 cd "$(dirname "$0")"/..
 umask 077

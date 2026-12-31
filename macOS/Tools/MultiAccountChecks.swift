@@ -145,7 +145,7 @@ enum MultiAccountChecks {
         try check(item("account-gmail-2")?.enabled == false && item("gmail")?.enabled == true, "disabled one")
         try check(MemoryTools(root:base,includePrivate:true,sources:ids).allowedDatabases == ids.subtracting(["account-gmail-2"]), "revoke")
         let schedule = ["Label":"local.jarvis.connector.sync",
-                        "ProgramArguments":[ConnectorInfo.helper.appendingPathComponent("Contents/MacOS/Jarvis").path,
+                        "ProgramArguments":[ConnectorInfo.helper.appendingPathComponent("Contents/MacOS/MemoraX Work").path,
                                             "--connector","timed","account-github-2","account-feishu-2","account-gmail-2"]] as [String: Any]
         let job = root.appendingPathComponent("multi/Library/LaunchAgents/local.jarvis.connector.sync.plist")
         try fm.createDirectory(at:job.deletingLastPathComponent(),withIntermediateDirectories:true)

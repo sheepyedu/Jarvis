@@ -54,7 +54,7 @@ def verify(out, *, legacy_four=False, legacy_five=False, people_only=False):
     # XCTest can report the accessibility label before SwiftUI attaches the
     # identifier to a native tab. Preserve the original log strings as well.
     tab_names = {"记忆":"tab.memory","Memory":"tab.memory","设置":"tab.settings",
-                 "Settings":"tab.settings","Jarvis":"tab.jarvis"}
+                 "Settings":"tab.settings","MemoraX Work":"tab.jarvis"}
     taps = [tab_names.get(x,x) for x in raw_taps]
     if dark:
         cycle = ["tab.memory", "tab.settings", "tab.jarvis"] * 4

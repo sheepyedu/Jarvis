@@ -49,9 +49,9 @@ struct FeishuCLISetup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let info, let version = info.version {
-                Label("lark-cli  \(version)", systemImage: "terminal").font(.callout.monospaced())
+                Label("lark-cli  \(version)", deskIcon: "terminal").font(.callout.monospaced())
                 if let profiles = info.profiles, profiles.count > 1 {
-                    Picker(t("配置", "Profile"), selection: Binding(get: { info.profile ?? "" }, set: {
+                    DeskPicker(t("配置", "Profile"), selection: Binding(get: { info.profile ?? "" }, set: {
                         resetSelection()
                         start("status", profile: $0)
                     })) {
@@ -59,7 +59,7 @@ struct FeishuCLISetup: View {
                     }.disabled(task != nil)
                 }
                 if let name = info.name, !name.isEmpty {
-                    Label(name, systemImage: "person.crop.circle").font(.headline)
+                    Label(name, deskIcon: "person.crop.circle").deskFont(.headline)
                 }
                 if let profile = info.profile, !profile.isEmpty {
                     Text(verbatim: profile).font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -74,13 +74,13 @@ struct FeishuCLISetup: View {
                         Button(t("重新打开", "Reopen")) { NSWorkspace.shared.open(page) }
                     }
                     Button(t("取消", "Cancel")) { cancel() }
-                }
+                }.deskActionGroup()
             } else {
                 if !error.isEmpty {
                     Text(failure).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if ["install_cli_first","cli_incompatible"].contains(error) {
                         Text(verbatim: "npm install -g @larksuite/cli@latest")
-                            .textSelection(.enabled).font(.callout.monospaced())
+                            .deskSelectableText().font(.callout.monospaced())
                         Link(t("查看安装说明", "Installation guide"), destination: URL(string: "https://github.com/larksuite/cli")!)
                     } else if ["missing_scope","invalid_scope"].contains(error) {
                         Link(t("打开飞书开放平台", "Open Feishu Console"), destination: console)
@@ -92,7 +92,7 @@ struct FeishuCLISetup: View {
                 HStack {
                     if let info, ["ready","connected","login","permission","setup"].contains(info.state) {
                         Button(buttonLabel(info.state)) { start("connect", profile: info.profile) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.deskPrimary)
                     }
                     Button(t("重新检测", "Check again")) { start("status") }
                     if legacy && !hasBinding && !usesToken {
@@ -102,13 +102,13 @@ struct FeishuCLISetup: View {
                     }
                     Spacer()
                     if connectorSetup && hasBinding {
-                        Button(t("断开连接", "Disconnect")) { confirmDisconnect = true }.buttonStyle(.link)
+                        Button(t("断开连接", "Disconnect")) { confirmDisconnect = true }.deskButtonCursors(.link)
                     }
-                }
+                }.deskActionGroup()
                 if connectorSetup, let info, ["ready", "connected"].contains(info.state) {
                     Divider()
                     HStack {
-                        Text(t("聊天同步（可选）", "Chat sync (optional)")).font(.headline)
+                        Text(t("聊天同步（可选）", "Chat sync (optional)")).deskFont(.headline)
                         Spacer()
                         Button(t("选择同步会话", "Choose chats to sync")) {
                             start("connect", profile: info.profile, forChats: true)
@@ -116,18 +116,18 @@ struct FeishuCLISetup: View {
                     }
                     if let missing = info.chatMissing, !missing.isEmpty {
                         Text(t("选择会话时需要补充以下权限。", "Choosing chats will request these additional permissions."))
-                        Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).textSelection(.enabled)
+                        Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).deskSelectableText()
                     }
                 }
             }
         }
         .onAppear { start("status") }
         .onDisappear { cancel() }
-        .alert(t("断开飞书 CLI 连接？", "Disconnect Feishu CLI?"), isPresented: $confirmDisconnect) {
-            Button(t("取消", "Cancel"), role: .cancel) {}
-            Button(t("断开", "Disconnect"), role: .destructive) { start("disconnect") }
+        .deskAlert(t("断开飞书 CLI 连接？", "Disconnect Feishu CLI?"), isPresented: $confirmDisconnect) {
+            DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
+            DeskAlertButton(t("断开", "Disconnect"), role: .destructive) { start("disconnect") }
         } message: {
-            Text(t("仅解除 Jarvis 的绑定，保留本机资料和全局 CLI 登录。", "Only unlink Jarvis. Local files and the global CLI session will be kept."))
+            Text(t("仅解除 MemoraX Work 的绑定，保留本机资料和全局 CLI 登录。", "Only unlink MemoraX Work. Local files and the global CLI session will be kept."))
         }
     }
 
@@ -140,7 +140,7 @@ struct FeishuCLISetup: View {
             } else if info.state == "login" {
                 Text(t("请在浏览器中登录飞书。", "Sign in to Feishu in your browser."))
             } else if info.bound == true {
-                Label(t("已连接", "Connected"), systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                Label(t("已连接", "Connected"), deskIcon: "checkmark.circle").foregroundStyle(.secondary)
             }
             if connectorSetup && ["ready", "connected"].contains(info.state) {
                 Text(t("完成配置后可在「记忆 → 资料」导入文档和会议纪要。已有的聊天同步设置会保留。",
@@ -150,11 +150,11 @@ struct FeishuCLISetup: View {
             if let missing = info.missing, !missing.isEmpty {
                 Text(t("本次操作需要以下权限。授权会更新该全局配置，并一并申请已有权限。",
                        "This action needs the permissions below. Authorization updates this CLI profile and requests its existing permissions too."))
-                Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).textSelection(.enabled)
+                Text(verbatim: missing.joined(separator: "  ")).font(.caption.monospaced()).deskSelectableText()
             }
             if info.appID != nil && error.isEmpty && (info.state == "permission" || !connectorSetup) {
                 Link(t("在飞书开放平台检查应用权限", "Check app permissions in Feishu"), destination: console)
-                    .font(.callout)
+                    .deskFont(.callout)
             }
             if usesToken {
                 Text(t("确认后此连接将改用 CLI，原凭据保留在本机。", "Confirming switches this connection to CLI and keeps the saved credentials."))
@@ -189,7 +189,7 @@ struct FeishuCLISetup: View {
         case "sync_busy": return t("另一项授权正在进行，请稍后重试。", "Another authorization is in progress. Retry shortly.")
         case "timeout": return t("授权超时，请重试。", "Authorization timed out. Retry.")
         case "cancelled": return t("已取消，可重新连接。", "Cancelled. You can reconnect.")
-        case "disconnected": return t("已断开 Jarvis 连接。", "Jarvis disconnected.")
+        case "disconnected": return t("已断开 MemoraX Work 连接。", "MemoraX Work disconnected.")
         default: return t("未能完成连接，请检查飞书授权和网络后重试。", "Check Feishu access and your network, then retry.")
         }
     }

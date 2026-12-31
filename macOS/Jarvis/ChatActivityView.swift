@@ -18,7 +18,7 @@ struct ChatActivityView: View {
 
     // Some providers echo their final answer in the last progress event.
     // Only coalesce adjacent, finished, identical text in the presentation.
-    static func displayed(_ activity: ChatActivity, reply: String?) -> [ChatActivity.Step] {
+    nonisolated static func displayed(_ activity: ChatActivity, reply: String?) -> [ChatActivity.Step] {
         guard activity.ended != nil, activity.phase == .done, let reply,
               let last = activity.steps.last, last.kind == .update, last.state == .done,
               last.generatedImage == nil, !last.id.hasPrefix("image:"),
@@ -33,7 +33,7 @@ struct ChatActivityView: View {
         var steps: [ChatActivity.Step]
         var progress: Bool { steps.first?.kind == .update }
     }
-    static func segments(_ steps: [ChatActivity.Step]) -> [Segment] {
+    nonisolated static func segments(_ steps: [ChatActivity.Step]) -> [Segment] {
         var groups = [Segment]()
         for step in steps {
             if step.kind == .update && step.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {continue}
@@ -77,22 +77,17 @@ struct ChatActivityView: View {
     }
 }
 
-private struct ActivityDetails: View {
+/// Shared labels and grouping state for the native and WebKit readers.
+struct ActivitySummary {
     let value: ChatActivity
     let en: Bool
     var writing = false
     let steps: [ChatActivity.Step]
     let compact: Bool
     var voice = false
-    @State private var groupOpen = false
-    @State private var timelineHeight:CGFloat = 260
-    @ObservedObject private var disclosure = ChatDisclosure.shared
-    private var primary:Bool { (!compact && value.steps.isEmpty) || steps.first?.id == value.steps.first?.id }
-    private var expanded: Bool { primary ? disclosure.open.contains(value.id) : groupOpen }
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    private var running: Bool { value.ended == nil && (!compact || value.steps.last?.id == steps.last?.id) }
-    private var title: String {
+    var primary: Bool { (!compact && value.steps.isEmpty) || steps.first?.id == value.steps.first?.id }
+    var running: Bool { value.ended == nil && (!compact || value.steps.last?.id == steps.last?.id) }
+    var title: String {
         if compact {
             let tools = steps.filter { $0.kind == .tool }
             let failed = tools.filter { $0.state == .failed }.count
@@ -118,7 +113,7 @@ private struct ActivityDetails: View {
         if value.phase == .failed { return en ? "Interrupted" : "已中断" }
         return en ? "Thinking & activity" : "思考与执行"
     }
-    private func label(_ step: ChatActivity.Step) -> String {
+    func label(_ step: ChatActivity.Step) -> String {
         switch step.kind {
         case .summary: return en ? "Reasoning summary" : "思考摘要"
         case .plan: return en ? "Plan" : "计划"
@@ -128,33 +123,54 @@ private struct ActivityDetails: View {
                 ?? (step.text == "tool" ? (en ? "Tool" : "调用工具") : step.text)
         }
     }
-    private func seconds(_ end: Date) -> String {
+    func seconds(_ end: Date) -> String {
         let t = max(0, Int(end.timeIntervalSince(value.started)))
         if t == 0 { return en ? "<1s" : "不到 1 秒" }
         if t < 60 { return en ? "\(t)s" : "\(t) 秒" }
         return en ? "\(t/60)m \(t%60)s" : "\(t/60) 分 \(t%60) 秒"
     }
+    func detail(_ detail: String, for step: ChatActivity.Step) -> String {
+        guard step.kind == .tool, detail.range(of: #"^\d+ ms$"#, options: .regularExpression) != nil else { return detail }
+        let note = en ? "Only duration was recorded." : "此条旧记录仅保存了耗时。"
+        return "\(step.text)\n\(detail)\n\(note)"
+    }
+}
+
+private struct ActivityDetails: View {
+    let value: ChatActivity
+    let en: Bool
+    var writing = false
+    let steps: [ChatActivity.Step]
+    let compact: Bool
+    var voice = false
+    @State private var groupOpen = false
+    @State private var timelineHeight:CGFloat = 260
+    @ObservedObject private var disclosure = ChatDisclosure.shared
+    private var summary: ActivitySummary {
+        ActivitySummary(value: value, en: en, writing: writing, steps: steps, compact: compact, voice: voice)
+    }
+    private var expanded: Bool { summary.primary ? disclosure.open.contains(value.id) : groupOpen }
+
     private var timeline: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let running = summary.running
+        return VStack(alignment: .leading, spacing: 7) {
             ForEach(steps) { step in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 7) {
                         Image(
-                            systemName: step.kind == .tool
+                            deskIcon: step.kind == .tool
                                 ? step.state.icon
                                 : step.kind == .plan
                                     ? "list.bullet" : step.kind == .summary ? "sparkle" : "text.bubble"
                         )
                         .frame(width: 16).foregroundStyle(step.kind == .tool ? step.state.tint : Color.secondary)
-                        Text(label(step)).fontWeight(.medium)
+                        Text(summary.label(step)).fontWeight(.medium)
                         if step.kind == .tool {
-                            Text(step.state.title(en)).font(.caption).foregroundStyle(.secondary)
+                            Text(step.state.title(en)).deskFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                     if let detail=step.detail {
-                        let old = step.kind == .tool && detail.range(of:#"^\d+ ms$"#,options:.regularExpression) != nil
-                        let note = en ? "Only duration was recorded." : "此条旧记录仅保存了耗时。"
-                        ToolActivityDetail(text:old ? "\(step.text)\n\(detail)\n\(note)" : detail,en:en)
+                        ToolActivityDetail(text: summary.detail(detail, for: step), en: en)
                     }
                     if step.kind != .tool {
                         StreamText(text: step.text, compact: true, english: en).padding(.leading, 23)
@@ -166,8 +182,8 @@ private struct ActivityDetails: View {
             }
             if let first = value.firstTextAt {
                 HStack(spacing: 7) {
-                    Image(systemName: "text.alignleft").frame(width: 16)
-                    Text(en ? "First text after " + seconds(first) : seconds(first) + "后开始返回正文")
+                    Image(deskIcon: "text.alignleft").frame(width: 16)
+                    Text(en ? "First text after " + summary.seconds(first) : summary.seconds(first) + "后开始返回正文")
                 }.foregroundStyle(.secondary)
             }
             if steps.isEmpty {
@@ -178,34 +194,32 @@ private struct ActivityDetails: View {
                 )
                 .foregroundStyle(.secondary)
             }
-        }.font(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        }.deskFont(.callout).padding(12).frame(maxWidth: .infinity, alignment: .leading)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let running = summary.running
+        return VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.14)) {
-                    if primary { disclosure.toggle(value.id) } else { groupOpen.toggle() }
-                }
+                if summary.primary { disclosure.toggle(value.id) } else { groupOpen.toggle() }
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: running ? "sparkles" : compact ? "terminal" : "clock.arrow.circlepath").foregroundStyle(
+                    Image(deskIcon: running ? "sparkles" : compact ? "terminal" : "clock.arrow.circlepath").foregroundStyle(
                         running ? Color.indigo : .secondary)
-                    Text(title).fontWeight(.medium)
+                    Text(summary.title).fontWeight(.medium)
                     if compact && !running { EmptyView() } else if let ended = value.ended {
-                        Text(seconds(ended)).monospacedDigit().foregroundStyle(.tertiary)
+                        Text(summary.seconds(ended)).monospacedDigit().foregroundStyle(.tertiary)
                     } else {
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
-                            Text(seconds(tick.date)).monospacedDigit().foregroundStyle(.tertiary)
+                            Text(summary.seconds(tick.date)).monospacedDigit().foregroundStyle(.tertiary)
                         }
                     }
                     if !compact && !value.steps.isEmpty {
                         Text("·").foregroundStyle(.tertiary)
                         Text(en ? "\(value.steps.count) steps" : "\(value.steps.count) 步").foregroundStyle(.secondary)
                     }
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(
-                        .degrees(expanded ? 90 : 0))
-                }.font(.callout).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("chat.activity")
+                    DeskDisclosureChevron(expanded: expanded).font(.system(size: 10, weight: .semibold))
+                }.deskFont(.callout).padding(.vertical, 4)
+            }.buttonStyle(DeskTextLinkStyle(tint: .primary)).accessibilityIdentifier("chat.activity")
                 .accessibilityValue(expanded ? (en ? "Expanded" : "已展开") : (en ? "Collapsed" : "已收起"))
             if running && !writing {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -214,12 +228,12 @@ private struct ActivityDetails: View {
                         Text(value.retry != nil
                             ? (en ? "The client will retry. No need to resend." : "客户端会自动重试，无需重复发送。")
                             : (en ? "No new progress for \(elapsed)s. Waiting for the client." : "已有 \(elapsed) 秒没有新进展，正在等待客户端响应。"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary).padding(.top, 7)
                     }
                 }
             }
-            if expanded {
-                ScrollView {
+            DeskDisclosureBody(expanded: expanded, spacing: 7) {
+                DeskScrollView {
                     timeline.onGeometryChange(for:CGFloat.self) { geometry in
                         min(260,max(1,ceil(geometry.size.height)))
                     } action: { timelineHeight = $0 }
@@ -237,12 +251,9 @@ struct ChatLiveReply: View {
     var voice = false
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 9) {
-                Prism(moving: true, engaged: true).frame(width: 25, height: 25)
-                Text("Jarvis").font(.headline)
-            }
             ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice, replyText:frame.text).id(frame.activity.id)
             if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }
         }.frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain).accessibilityLabel("MemoraX Work")
     }
 }

@@ -42,8 +42,16 @@ options+=("JARVIS_ZSTD_LIBRARY=$ZSTD_LIBRARY")
 (cd ../connectors && .venv/bin/python -B -m jarvis_connectors.jarvis.pack ../macOS/.build/Connector)
 /usr/bin/python3 Tools/project.py
 /usr/bin/xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration "${CONFIGURATION:-Debug}" -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$PWD/.build/Derived" "${options[@]}" build
-app="$PWD/.build/Derived/Build/Products/${CONFIGURATION:-Debug}/Jarvis.app"
+app="$PWD/.build/Derived/Build/Products/${CONFIGURATION:-Debug}/MemoraX Work.app"
 /usr/bin/codesign --verify --strict "$app"
+for key in CFBundleDisplayName CFBundleName CFBundleExecutable; do
+  if [[ "$(/usr/bin/plutil -extract "$key" raw "$app/Contents/Info.plist")" != "MemoraX Work" ]]; then
+    echo "Unexpected $key in $app" >&2
+    exit 1
+  fi
+done
+icon="$(/usr/bin/plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")"
+/usr/bin/cmp Resources/MemoraXWork.icns "$app/Contents/Resources/$icon"
 if [[ "$trial" == 1 ]]; then
   signature="$(/usr/bin/codesign -dv "$app" 2>&1)"
   if ! grep -Fxq 'Signature=adhoc' <<< "$signature"; then
@@ -62,7 +70,7 @@ signature = subprocess.run(['/usr/bin/codesign', '-dv', '--entitlements', '-', '
                            capture_output=True, check=True)
 team = re.search(rb'^TeamIdentifier=([A-Z0-9]{10})$', signature.stderr, re.MULTILINE)
 if not team or not signature.stdout:
-    sys.exit('Signed Jarvis requires a team signature and entitlements')
+    sys.exit('Signed MemoraX Work requires a team signature and entitlements')
 team = team[1].decode()
 entitlements = plistlib.loads(signature.stdout)
 bundle = 'local.jarvis.desktop'
@@ -71,18 +79,18 @@ if (info.get('CFBundleIdentifier') != bundle
         or entitlements.get('com.apple.developer.team-identifier') != team
         or entitlements.get('com.apple.application-identifier') != group
         or entitlements.get('keychain-access-groups') != [group]):
-    sys.exit('Unexpected Jarvis application identity or Keychain entitlement')
+    sys.exit('Unexpected MemoraX Work application identity or Keychain entitlement')
 client = info.get('FinanceClientID', '')
 path = info.get('FinanceCallbackPath', '')
 if (not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', client) or client == 'memorax-work-macos'
         or not re.fullmatch(r'/[a-zA-Z0-9_/-]{1,200}', path) or '//' in path):
-    sys.exit('Provide the registered Jarvis Finance client ID and callback path')
+    sys.exit('Provide the registered MemoraX Work Finance client ID and callback path')
 PY
 fi
 # SwiftUI's overlay alone can fail during player metadata initialization in Release.
-linked="$(xcrun otool -L "$app/Contents/MacOS/Jarvis")"
+linked="$(xcrun otool -L "$app/Contents/MacOS/MemoraX Work")"
 if ! grep -Fq '/AVKit.framework/' <<< "$linked"; then
-  echo 'Missing native AVKit dependency in Jarvis' >&2
+  echo 'Missing native AVKit dependency in MemoraX Work' >&2
   exit 1
 fi
 test -d "$app/Contents/Resources/Guides"

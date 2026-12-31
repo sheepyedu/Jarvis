@@ -12,26 +12,23 @@ struct MemoryStatsCard: View {
     let onSelectCategory: (MemoryCategory) -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let sevenDays = MemoryStatsMetrics.sevenDayCounts(records: records, store: store, preview: preview, now: now)
         let sevenDayTotal = sevenDays.reduce(0) { $0 + $1.count }
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(app.t("记忆统计", "Memory Stats"))
-                    .font(.system(size: 16, weight: .semibold))
+                    .deskFont(.system(size: 16, weight: .semibold))
                 Spacer()
                 Button(action: onOpenFullStats) {
                     HStack(spacing: 3) {
                         Text(app.t("完整统计", "Full Stats"))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .semibold))
+                        Image(deskIcon: "chevron.right")
+                            .deskFont(.system(size: 10.5, weight: .semibold))
                     }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
+                    .deskFont(.callout)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DeskTextLinkStyle())
             }
 
             CategoryCountGrid(
@@ -45,7 +42,7 @@ struct MemoryStatsCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(app.t("近 7 天新增记忆", "New in last 7 days"))
-                        .font(.system(size: 13, weight: .medium))
+                        .deskFont(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text(
@@ -54,7 +51,7 @@ struct MemoryStatsCard: View {
                             "\(sevenDayTotal) total"
                         )
                     )
-                    .font(.system(size: 12.5, weight: .medium))
+                    .deskFont(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 }
@@ -64,11 +61,7 @@ struct MemoryStatsCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            MemoryPalette.paper,
-            in: shape
-        )
-        .overlay(shape.strokeBorder(MemoryPalette.line))
+        .deskCard(16, lightFill: Color.white)
     }
 }
 
@@ -103,7 +96,7 @@ struct MemoryFullStatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 breadcrumb
 
-                ScrollView {
+                DeskScrollView {
                     let columns = wideGrid
                         ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
                         : [GridItem(.flexible(), spacing: 16, alignment: .top)]
@@ -117,6 +110,7 @@ struct MemoryFullStatsView: View {
                     .padding(.vertical, 2)
                     .padding(.horizontal, 1)
                 }
+                .deskPageScrollGutters()
                 .scrollBounceBehavior(.basedOnSize)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -128,22 +122,20 @@ struct MemoryFullStatsView: View {
         HStack(spacing: 8) {
             Button(action: onBack) {
                 HStack(spacing: 5) {
-                    Image(systemName: "arrow.left")
-                        .font(.system(size: 12, weight: .medium))
+                    Image(deskIcon: "arrow.left")
+                        .deskFont(.system(size: 12, weight: .medium))
                     Text(app.t("总览", "Overview"))
-                        .font(.system(size: 13.5, weight: .medium))
+                        .deskFont(.system(size: 13.5, weight: .medium))
                 }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DeskTextLinkStyle())
 
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10.5, weight: .semibold))
+            Image(deskIcon: "chevron.right")
+                .deskFont(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(.tertiary)
 
             Text(app.t("完整统计", "Full Statistics"))
-                .font(.system(size: 18, weight: .semibold))
+                .deskFont(.system(size: 18, weight: .semibold))
 
             Spacer()
         }
@@ -151,12 +143,11 @@ struct MemoryFullStatsView: View {
     }
 
     private func categoryCard(sevenDays: [(date: Date, label: String, count: Int)], sevenDayTotal: Int) -> some View {
-        let lifeCount = records.filter { $0.category == .life }.count
-        return statsCard {
+        statsCard {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(app.t("分类统计", "By Category"))
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .deskFont(.system(size: 15.5, weight: .semibold))
                     Spacer()
                     Text(
                         app.t(
@@ -164,7 +155,7 @@ struct MemoryFullStatsView: View {
                             records.count == 1 ? "1 memory" : "\(records.count) memories"
                         )
                     )
-                    .font(.caption)
+                    .deskFont(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 }
@@ -175,38 +166,16 @@ struct MemoryFullStatsView: View {
                     onSelect: onSelectCategory
                 )
 
-                if lifeCount > 0 {
-                    Button {
-                        onSelectCategory(.life)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: MemoryCategory.life.icon)
-                                .font(.caption)
-                                .foregroundStyle(MemoryCategory.life.illustrationTint)
-                            Text(app.t("生活记忆", "Life"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text("\(lifeCount)")
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(MemoryCategory.life.illustrationTint.opacity(0.10), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 Divider().opacity(0.6)
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(app.t("近 7 天新增记忆", "New in last 7 days"))
-                            .font(.system(size: 13, weight: .medium))
+                            .deskFont(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text(app.t("共 \(sevenDayTotal) 条", "\(sevenDayTotal) total"))
-                            .font(.caption)
+                            .deskFont(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
@@ -225,7 +194,7 @@ struct MemoryFullStatsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(app.t("来源分布", "Source Distribution"))
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .deskFont(.system(size: 15.5, weight: .semibold))
                     Spacer()
                 }
 
@@ -238,7 +207,7 @@ struct MemoryFullStatsView: View {
                             let pct = Int((Double(item.count) / Double(total) * 100).rounded())
                             HStack(spacing: 10) {
                                 Text(item.name)
-                                    .font(.system(size: 13))
+                                    .deskFont(.system(size: 13))
                                     .foregroundStyle(.primary.opacity(0.85))
                                     .lineLimit(1)
                                     .frame(width: 78, alignment: .leading)
@@ -246,7 +215,7 @@ struct MemoryFullStatsView: View {
                                 HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                 Text("\(item.count) · \(pct)%")
-                                    .font(.memoryNumber(11.5))
+                                    .deskFont(.memoryNumber(11.5))
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                                     .frame(width: 62, alignment: .trailing)
@@ -269,15 +238,14 @@ struct MemoryFullStatsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(app.t("各项目的关联记忆", "Linked Memories by Project"))
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .deskFont(.system(size: 15.5, weight: .semibold))
                     Spacer()
                     if projectLinks.count > 8 {
                         Button(showAllProjects ? app.t("收起", "Less") : app.t("展开全部", "Show all")) {
                             showAllProjects.toggle()
                         }
-                        .buttonStyle(.plain)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .buttonStyle(DeskTextLinkStyle())
+                        .deskFont(.caption)
                     }
                 }
 
@@ -292,7 +260,7 @@ struct MemoryFullStatsView: View {
                             } label: {
                                 HStack(spacing: 10) {
                                     Text(item.project.title)
-                                        .font(.system(size: 13))
+                                        .deskFont(.system(size: 13))
                                         .foregroundStyle(
                                             scheme == .dark
                                                 ? Color(red: 0.52, green: 0.68, blue: 0.98)
@@ -304,14 +272,14 @@ struct MemoryFullStatsView: View {
                                     HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                     Text("\(item.count)")
-                                        .font(.memoryNumber(12))
+                                        .deskFont(.memoryNumber(12))
                                         .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                         .frame(width: 28, alignment: .trailing)
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .deskButtonCursors(.plain)
                         }
                     }
                 }
@@ -328,7 +296,7 @@ struct MemoryFullStatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(app.t("记忆使用情况", "Memory Usage"))
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .deskFont(.system(size: 15.5, weight: .semibold))
 
                     HStack(spacing: 12) {
                         kpiTile(
@@ -350,7 +318,7 @@ struct MemoryFullStatsView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text(app.t("查看最多的记忆", "Most Viewed Memories"))
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .deskFont(.system(size: 14.5, weight: .semibold))
 
                     if topViewed.isEmpty {
                         emptyHint(app.t("暂无查看记录", "No views recorded yet"))
@@ -363,7 +331,7 @@ struct MemoryFullStatsView: View {
                                 } label: {
                                     HStack(spacing: 10) {
                                         Text(item.record.title)
-                                            .font(.system(size: 13))
+                                            .deskFont(.system(size: 13))
                                             .foregroundStyle(
                                                 scheme == .dark
                                                     ? Color(red: 0.52, green: 0.68, blue: 0.98)
@@ -375,14 +343,14 @@ struct MemoryFullStatsView: View {
                                         HorizontalMetricBar(ratio: ratio, tint: barColor)
 
                                         Text("\(item.views)")
-                                            .font(.memoryNumber(12))
+                                            .deskFont(.memoryNumber(12))
                                             .monospacedDigit()
                                             .foregroundStyle(.secondary)
                                             .frame(width: 28, alignment: .trailing)
                                     }
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .deskButtonCursors(.plain)
                             }
                         }
                     }
@@ -395,12 +363,12 @@ struct MemoryFullStatsView: View {
     private func kpiTile(title: String, value: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.caption)
+                .deskFont(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Text("\(value)")
-                .font(.memoryNumber(22, weight: .medium))
+                .deskFont(.memoryNumber(22, weight: .medium))
                 .tracking(-0.65)
                 .monospacedDigit()
         }
@@ -409,21 +377,16 @@ struct MemoryFullStatsView: View {
 
     private func emptyHint(_ text: String) -> some View {
         Text(text)
-            .font(.callout)
+            .deskFont(.callout)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
     }
 
     private func statsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return content()
             .padding(18)
             .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
-            .background(
-                MemoryPalette.paper,
-                in: shape
-            )
-            .overlay(shape.strokeBorder(MemoryPalette.line))
+            .deskCard(16, lightFill: Color.white)
     }
 }
 
@@ -461,18 +424,7 @@ private struct CategoryStatTile: View {
     let english: Bool
     let action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @State private var hovered = false
-
-    private var iconName: String {
-        switch category {
-        case .projects: return "folder"
-        case .people: return "person.2"
-        case .tasks: return "checkmark.circle"
-        case .knowledge: return "book.closed"
-        case .life: return "leaf"
-        }
-    }
 
     private var label: String {
         if category == .tasks { return english ? "Tasks" : "待办任务" }
@@ -480,25 +432,17 @@ private struct CategoryStatTile: View {
     }
 
     var body: some View {
-        let displayTint = category.memoryTint
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: iconName)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(displayTint)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        displayTint.opacity(scheme == .dark ? 0.20 : 0.12),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    )
+                category.artwork.frame(width: 34, height: 34)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
-                        .font(.system(size: 12))
+                        .deskFont(.system(size: 12))
                         .foregroundStyle(MemoryPalette.muted)
                         .lineLimit(1)
                     Text("\(count)")
-                        .font(.memoryNumber(21, weight: .medium)).tracking(-0.65)
+                        .deskFont(.memoryNumber(21, weight: .medium)).tracking(-0.65)
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .foregroundStyle(.primary)
                 }
@@ -512,7 +456,7 @@ private struct CategoryStatTile: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .deskButtonCursors(.plain)
         .onHover { hovered = $0 }
     }
 }
@@ -535,7 +479,7 @@ private struct SevenDayBarChart: View {
                     : max(12, CGFloat(point.count) / CGFloat(maxCount) * maxBarHeight)
                 VStack(spacing: 5) {
                     Text("\(point.count)")
-                        .font(.memoryNumber(11, weight: isToday || active ? .medium : .regular))
+                        .deskFont(.memoryNumber(11, weight: isToday || active ? .medium : .regular))
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .foregroundStyle(isToday || active ? MemoryPalette.ink : MemoryPalette.muted)
 
@@ -545,7 +489,7 @@ private struct SevenDayBarChart: View {
                         .frame(height: height)
 
                     Text(isToday ? (english ? "Today" : "今天") : point.label)
-                        .font(.system(size: 11, weight: isToday ? .medium : .regular).monospacedDigit())
+                        .deskFont(.system(size: 11, weight: isToday ? .medium : .regular).monospacedDigit())
                         .foregroundStyle(isToday ? .primary : .secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -561,7 +505,7 @@ private struct SevenDayBarChart: View {
                 .help(point.date.formatted(date: .abbreviated, time: .omitted) + " · " + String(point.count))
             }
         }
-        .frame(height: 98, alignment: .bottom)
+        .frame(minHeight: 98, alignment: .bottom)
     }
 }
 

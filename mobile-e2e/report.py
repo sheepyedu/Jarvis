@@ -132,7 +132,7 @@ timing_rows = [[label,latency[k]["n"],*[number(latency[k][q]) for q in ("p50","p
 wall_rows = [[v["rtt_ms"],v["sample_rate"],number(v["first_pcm_arrival_ms"]),number(v["first_playout_ms"]),number(v["recovery_ms"])] for v in wall]
 sinks = [[s["path"],s["bytes"],s["hits"]] for s in privacy.get("sinks",[])]
 headline = f'{counts["passed"]}/{counts["total"]} passed · {counts["failed"]} failed · {privacy.get("hits","unknown")} relay canary hits'
-md = ["# Jarvis Mobile · "+status,headline, data["recorded_at"]+" · "+number(data["elapsed_ms"]/1000)+" s wall time",
+md = ["# MemoraX Work · "+status,headline, data["recorded_at"]+" · "+number(data["elapsed_ms"]/1000)+" s wall time",
       "## Five suites",table(columns,suite_rows),
       "One row represents a verified operation or an entire chained scenario. Retries, individual assertions and packets add no rows.",
       "\n".join("- "+s for s in summary),

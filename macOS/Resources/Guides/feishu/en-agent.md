@@ -13,17 +13,17 @@
 
 3. On the app’s Credentials & Basic Info page, copy the App ID beginning with `cli_` and the App Secret.
 
-4. In Jarvis, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
+4. In MemoraX Work, open Connectors → Feishu → Set up. Under Browser OAuth, paste the App ID and App Secret.
 
-5. In Jarvis, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
+5. In MemoraX Work, click Authorize in browser and approve the permissions on Feishu. Credentials are saved in Keychain and renewed automatically.
 
-6. In Jarvis, click Load choices, verify your account and organization, search for groups or people and select conversations.
+6. In MemoraX Work, click Load choices, verify your account and organization, search for groups or people and select conversations.
 
-7. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+7. In MemoraX Work, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. MemoraX Work may clear local copies of excluded items.
 
 ## CLI notes
 
-Under Feishu CLI, select a global lark-cli profile. Have the user verify the account and authorize in their browser. Click “Finish setup” for imports. Click “Choose chats to sync” only to set up chat sync. Disconnecting preserves the global login. Browser OAuth and temporary tokens remain available.
+Use Browser OAuth in MemoraX Work with your app ID and secret. Authorize, load chats and choose a scope. An existing CLI or temporary token is optional.
 
 ## Permissions
 
@@ -33,26 +33,26 @@ Background refresh is optional. Confirm the scope first.
 
 Platform access can cover more than the selected chats. Sync only selected conversations visible to the account. Verify identity again after changing organizations.
 
-Have the user authorize in Jarvis. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires.
+Have the user authorize in MemoraX Work. Repeat --include for the full list of approved chats. First sync reads visible history. Reauthorize in the browser if access expires.
 
 `im:chat:read`, `im:message:readonly`, `im:message.p2p_msg:get_as_user`, `im:message.group_msg:get_as_user`, `im:chat.members:read`, `contact:user.base:readonly`, `offline_access`
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu bind --include CHAT_ID
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu discover
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu bind --include CHAT_ID
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli feishu status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli feishu status
 ```
 
 Check the binding, last sync and errors. Some external chats may fail. Verify the organization and app grants for missing chats.

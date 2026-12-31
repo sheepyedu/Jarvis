@@ -181,6 +181,16 @@ import SwiftUI
         try check(
             test.draft == "draft-A" && test.chatInput.files == [file] && test.chatInput.agent == .antigravity,
             "restore drafts")
+        test.quoteCode("print(42)", language: "python")
+        let quotedDraft = test.draft
+        test.openChat()
+        try check(test.composer.isEmpty, "quotes stay with the selected chat")
+        test.openChat(previous)
+        try check(test.draft == quotedDraft && test.composer.text == "draft-A" &&
+                  test.composer.references.first?.language == "python" && test.chatInput.files == [file],
+                  "restore quoted code separately from the native input")
+        test.composer.references.removeAll()
+        try check(test.draft == "draft-A", "remove a quote without editing the text")
         let board = NSPasteboard.general
         let saved = (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
             let clone = NSPasteboardItem()
@@ -270,8 +280,8 @@ import SwiftUI
             try await wait(220)
             event(w, 36, "\r")
             try await wait(550)
-            try check(w.attachedSheet != nil && record.panel == .models, name + " model dialog")
-            if let sheet = w.attachedSheet { try snapshot(sheet, out.appendingPathComponent(name + "-models.png")) }
+            try check(w.presentedDeskPanel != nil && record.panel == .models, name + " model dialog")
+            if let sheet = w.presentedDeskPanel { try snapshot(sheet, out.appendingPathComponent(name + "-models.png")) }
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
                 for (id, expected) in [
                     ("chat.effort.medium", "medium"), ("chat.tier.priority", "priority"),
@@ -293,7 +303,7 @@ import SwiftUI
             try await wait(400)
             if ProcessInfo.processInfo.environment["CHAT_AX"] != nil {
                 try await click("chat.models")
-                try check(w.attachedSheet != nil && record.panel == .models, name + " click model button")
+                try check(w.presentedDeskPanel != nil && record.panel == .models, name + " click model button")
                 record.panel = nil
                 try await wait(500)
             }

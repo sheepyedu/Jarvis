@@ -25,6 +25,40 @@ extension JarvisStore {
     }
 }
 
+enum ComposerGeometry {
+    static let columnWidth: CGFloat = 760
+    static let columnMargin = DeskInsets.side + 12
+    static let horizontalInset: CGFloat = 6
+    static let topInset: CGFloat = 6
+    static let contentInset: CGFloat = 10
+    static let radius: CGFloat = 19
+    static let promptHeight: CGFloat = 46
+    static let voiceInset = (promptHeight - DeskCapsuleStyle.minHeight) / 2
+    // Extend the viewport past the curved shoulder, independent of draft height.
+    static let overlap = topInset + radius
+}
+
+/// Native hit targets keep the gutters clickable beside both WKWebView and NSTextView.
+/// Leave the entire composer, including blank space between controls, to its own gestures.
+private struct ComposerGutters: NSViewRepresentable {
+    private final class Surface: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard window?.firstResponder is WorkTextView else { return nil }
+            let margin = max(ComposerGeometry.columnMargin, (bounds.width - ComposerGeometry.columnWidth) / 2)
+            let edge = margin + ComposerGeometry.horizontalInset
+            let x = convert(point, from: superview).x
+            return x < edge || x > bounds.width - edge ? super.hitTest(point) : nil
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            if let window, window.firstResponder is WorkTextView { window.makeFirstResponder(nil) }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { Surface() }
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
 struct Conversation: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
@@ -33,19 +67,8 @@ struct Conversation: View {
     private struct ContextRoute: Identifiable {
         let id = UUID()
         let updates: Bool
-        var source: String? = nil
     }
     @State private var picker: ContextRoute?
-    @ObservedObject private var hub = ConnectorHub.shared
-    @State private var stream = AuroraStream()
-    private var lights: [ConnectorUpdate] { hub.homeOrbit }
-    private var dreamLights: [ConnectorUpdate] {
-        let authorized = Set(app.firstDream?.confirmedIDs ?? [])
-        return lights.filter { authorized.contains($0.id) }
-    }
-    private func inspectUpdates(_ id: String?) {
-        picker = ContextRoute(updates: true, source: id)
-    }
     @State private var schedule:TodoSchedule?
     @State private var nearPrompt = false
     @State private var showScope = false
@@ -63,18 +86,19 @@ struct Conversation: View {
         }
         if app.chosen.count == 1, let row = attached.first {
             if row.category == .projects {
-                return app.t("想让 Jarvis 为这个项目做什么？", "What should Jarvis do for this project?")
+                return app.t("想让 MemoraX Work 为这个项目做什么？", "What should MemoraX Work do for this project?")
             }
             if row.category == .tasks {
-                return app.t("想让 Jarvis 如何处理这项任务？", "How should Jarvis help with this task?")
+                return app.t("想让 MemoraX Work 如何处理这项任务？", "How should MemoraX Work help with this task?")
             }
         }
-        return app.t("问问 Jarvis", "Ask Jarvis")
+        return app.t("问问 MemoraX Work", "Ask MemoraX Work")
     }
     var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
     private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
     private var hasDraft: Bool {
-        !app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty
+        !app.composer.references.isEmpty || !input.files.isEmpty
+            || !app.composer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     private var voiceVisible: Bool { app.voice.active || app.voice.phase != .idle }
     private var voiceHere: Bool { app.voice.active && app.voice.activeChatID == app.chatID }
@@ -83,53 +107,70 @@ struct Conversation: View {
         app.voice.toggle(app: app, memory: memory)
     }
     var ready: Bool {
-        input.pendingTransfers == 0
-            && (!app.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !input.files.isEmpty)
-            && (!busy || app.canQueue)
+        input.pendingTransfers == 0 && hasDraft && (!busy || app.canQueue)
     }
     var body: some View {
         Group {
             if isLanding {
                 landing
-                    .padding(.horizontal, -28).padding(.top, -66).padding(.bottom, -20)
+                    .padding(.top, -DeskInsets.header).padding(.bottom, -DeskInsets.bottom)
                     .transition(.opacity)
             } else {
-                VStack(spacing: 0) {
+                VStack(spacing: -ComposerGeometry.overlap) {
                     history
-                    if let chat=app.chatID {
-                        HomeRunBar(planner:app.planner,chat:chat,goal:(app.pending==chat ? app.liveGoal:nil) ?? app.activeChat?.entries.last(where:{$0.goal != nil})?.goal,control:{ action in
-                            if app.pending==chat {
-                                if app.guideDriver?.controlGoal(clear:action=="clear") != true {app.flash(app.t("目标状态已变化，请重试。","Goal state changed. Try again."))}
-                            } else {
-                                let draft=app.draft
-                                app.draft="/goal "+action
-                                app.send(records:memory.records)
-                                app.draft=draft
-                            }
-                        },edit:{schedule=$0}).padding(.bottom,6)
+                        .simultaneousGesture(TapGesture().onEnded { resignComposerFocus() })
+                    VStack(spacing: 0) {
+                        if let chat=app.chatID {
+                            HomeRunBar(planner:app.planner,chat:chat,goal:(app.pending==chat ? app.liveGoal:nil) ?? app.activeChat?.entries.last(where:{$0.goal != nil})?.goal,control:{ action in
+                                if app.pending==chat {
+                                    if app.guideDriver?.controlGoal(clear:action=="clear") != true {app.flash(app.t("目标状态已变化，请重试。","Goal state changed. Try again."))}
+                                } else {
+                                    let draft=app.draft
+                                    app.draft="/goal "+action
+                                    app.send(records:memory.records)
+                                    app.draft=draft
+                                }
+                            },edit:{schedule=$0})
+                            .padding(.bottom, 6)
+                            .background(DeskPalette.content(scheme))
+                        }
+                        composer.tourTarget(.chat).zIndex(5)
+                        Text(
+                            app.t("最多带入 8 条近期消息。", "Up to 8 recent messages. ") + scope.detail(app.english)
+                        )
+                        .deskFont(.caption).foregroundStyle(.secondary)
+                        .deskMeasure("对话范围提示", .label)
+                        .padding(.top, 9)
                     }
-                    composer.tourTarget(.chat).zIndex(5)
-                    Text(
-                        app.t("最多带入 8 条近期消息。", "Up to 8 recent messages. ") + scope.detail(app.english)
-                    )
-                    .font(.caption).foregroundStyle(.secondary).padding(.top, 9)
-                }.frame(maxWidth: 760, maxHeight: .infinity).padding(.horizontal, 12)
-                    .transition(.opacity)
+                    .conversationColumn()
+                    .background {
+                        // The overlap and its scrollbar belong to the transcript.
+                        ComposerGutters()
+                            .padding(.top, ComposerGeometry.overlap)
+                            .accessibilityHidden(true)
+                    }
+                    .zIndex(1)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
             }
         }
-        .sheet(item:$schedule) {job in ScheduleEditor(planner:app.planner,job:job)}
+        .deskSheet(item:$schedule) {job in ScheduleEditor(planner:app.planner,job:job)}
+        // The drop zone defines the hit shape. Include the gutters and the
+        // entire scrollbar before compensating for the panel's side padding.
         .chatDrop(input)
-        .chatDialogs(input, editor: $app.draft)
+        .padding(.horizontal, -DeskInsets.side)
+        .chatDialogs(input, editor: $app.composer.text)
         .onChange(of: input.files) { _, files in if !files.isEmpty && isLanding { app.composing = true } }
         .animation(reduce ? nil : .easeOut(duration: 0.22), value: isLanding)
-        .sheet(
+        .deskSheet(
             item: $picker,
             onDismiss: {
                 if app.composing || !isLanding { focus = true }
             }
-        ) { route in ContextPicker(source: route.source, updates: route.updates) }
-        .onChange(of: app.draft) { previous, newValue in
-            if previous.isEmpty && !newValue.isEmpty {
+        ) { route in ContextPicker(updates: route.updates) }
+        .onChange(of: app.composer.isEmpty) { _, empty in
+            if !empty {
                 if isLanding { app.composing = true }
                 focus = true
             }
@@ -137,61 +178,45 @@ struct Conversation: View {
     }
 
     private func begin() {
-        stream.bookCenter = nil
         app.composing = true
         nearPrompt = false
     }
 
-    private func fold() {
-        if voiceVisible { app.voice.stop() }
+    @discardableResult
+    private func resignComposerFocus() -> Bool {
+        // AppKit owns the insertion point and any marked text. Let it finish
+        // editing before changing the border or removing the landing editor.
+        if let window = NSApp.keyWindow, window.firstResponder is WorkTextView,
+            !window.makeFirstResponder(nil) { return false }
         focus = false
+        return true
+    }
+
+    private func fold() {
+        guard resignComposerFocus() else { return }
+        if voiceVisible { app.voice.stop() }
         app.composing = false
         nearPrompt = false
     }
 
     private var landing: some View {
         GeometryReader { bounds in
-            let size = bounds.size
-            let wide = min(715, size.width - 92)
-            let narrow = min(328, size.width * 0.39)
-            let dreaming = app.firstRunning
-            let expanded = (app.composing || voiceVisible) && !dreaming
-            // Match the center and radius of Aurora's focused ring in the Metal backdrop.
-            let ringY = size.height / 2 - min(152, size.height * 0.207)
-            let radius = min(60, size.height * 0.077)
+            let wide = max(0, min(715, bounds.size.width - 92))
+            let narrow = min(328, max(284, bounds.size.width * 0.39), max(0, bounds.size.width - 32))
+            let editorWidth = max(0, wide - ComposerGeometry.horizontalInset * 2)
+            let expanded = app.composing || voiceVisible
+            let hoverScale: CGFloat = !expanded && nearPrompt && !reduce ? 1.026 : 1
             ZStack {
-                AuroraBackdrop(stream: stream, editing: expanded, count: app.draft.count, dreaming: dreaming, dismiss: fold)
-                    .allowsHitTesting(!dreaming)
-                    .frame(width: size.width, height: size.height)
-                if !dreaming {
-                if voiceVisible {
-                    VoiceLandingEmblem(voice: app.voice)
-                        .frame(width: radius, height: radius)
-                        .position(x: size.width / 2, y: ringY)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-                VStack(spacing: 0) {
-                    if voiceVisible {
-                        // Yield space to a growing text draft or attachments in a short window.
-                        Color.clear.frame(maxHeight: ringY + radius * 1.65).allowsHitTesting(false)
-                        VStack(spacing: 6) {
-                            welcome
-                            Text(voiceSubtitle)
-                                .font(.system(size: 15, weight: .medium, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .contentTransition(reduce ? .identity : .opacity)
-                        }
-                        .padding(.bottom, 24).allowsHitTesting(false)
-                        .transition(.opacity)
-                    } else if !expanded {
-                        welcome
-                            .padding(.bottom, 25)
-                            .transition(.opacity.combined(with: .scale(scale: 0.93)))
-                    }
+                if app.firstRunning {
+                    FirstDreamStatus()
+                } else {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { if expanded { fold() } }
+                        .accessibilityHidden(true)
                     ZStack {
                         if expanded {
-                            composer
+                            editor
+                                .frame(width: editorWidth)
                                 .task(id: activity) {
                                     // The AppKit field editor enters the window on the next layout pass.
                                     // Request focus after it exists, including when a background window is activated.
@@ -203,39 +228,79 @@ struct Conversation: View {
                                     focus = true
                                 }
                                 .onExitCommand(perform: fold)
-                                .transition(.opacity)
+                                .transition(landingControls(compact: false))
                         } else {
-                            idlePrompt.background(ChatLandingKeys(app: app)).transition(.opacity)
+                            idlePrompt.frame(width: narrow)
+                                .background(ChatLandingKeys(app: app))
+                                .transition(landingControls(compact: true))
                         }
-                    }.frame(width: expanded ? wide : narrow).tourTarget(.chat).zIndex(5)
-                    if expanded && !voiceVisible {
-                        suggestions.padding(.top, 18)
-                            .transition(.opacity.combined(with: .offset(y: -6)))
                     }
+                    // Only the shell spans the full change in width. Keep each
+                    // set of controls centered at its own natural layout size.
+                    .clipShape(composerShape(compact: !expanded))
+                    .background { composerSurface(compact: !expanded) }
+                    .scaleEffect(hoverScale)
+                    .tourTarget(.chat)
+                    // The shell alone defines the center. Anchor the adjacent rows to its
+                    // edges without adding them to the size of the centered view.
+                    .overlay(alignment: .top) {
+                        VStack(spacing: 0) {
+                            if voiceVisible || !expanded {
+                                VStack(spacing: 6) {
+                                    welcome
+                                    if voiceVisible {
+                                        Text(voiceSubtitle)
+                                            .deskFont(.system(size: 15, weight: .medium, design: .rounded))
+                                            .foregroundStyle(.secondary)
+                                            .contentTransition(reduce ? .identity : .opacity)
+                                    }
+                                }
+                                .padding(.bottom, 24).allowsHitTesting(false)
+                                .transition(reduce ? .identity : .asymmetric(
+                                    insertion: .opacity.animation(.easeOut(duration: 0.17).delay(0.22)),
+                                    removal: .opacity))
+                            }
+                            if voiceVisible {
+                                ribbon.padding(.bottom, ComposerGeometry.topInset + 4)
+                            }
+                        }
+                        .frame(width: wide)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .alignmentGuide(.top) { $0[.bottom] }
+                    }
+                    .overlay(alignment: .bottom) {
+                        VStack(spacing: 0) {
+                            if expanded && !voiceVisible {
+                                suggestions.padding(.top, 18)
+                                    .transition(landingFade(after: 0.28, offset: -6))
+                            }
+                        }
+                        .fixedSize()
+                        .alignmentGuide(.bottom) { $0[.top] }
+                    }
+                    .animation(reduce ? nil : .timingCurve(0.38, 0, 0.20, 1, duration: 0.40), value: expanded)
+                    .animation(reduce ? nil : .smooth(duration: 0.20), value: voiceVisible)
                 }
-                .zIndex(expanded ? 5 : 0)
-                .frame(height: voiceVisible ? size.height - 20 : nil, alignment: .top)
-                .offset(y: voiceVisible ? 0 : expanded ? min(99, size.height * 0.136) : size.height * 0.012)
-                .animation(reduce ? nil : .spring(duration: 0.6, bounce: 0.07), value: expanded)
-                .animation(reduce ? nil : .smooth(duration: 0.32), value: voiceVisible)
-                }
-                let fallback = CGPoint(
-                    x: (size.width - wide) / 2 + 74,
-                    y: size.height / 2 + min(99, size.height * 0.136) + 4)
-                UpdateCloud(
-                    stream: stream, items: dreaming ? dreamLights : lights, size: size, seat: fallback,
-                    editing: expanded, dreaming: dreaming
-                ) { id in
-                    inspectUpdates(id)
-                }.zIndex(4)
-                if dreaming {
-                    FirstDreamStatus().frame(maxHeight:.infinity,alignment:.bottom)
-                        .padding(.bottom,16).zIndex(6)
-                }
-            }.frame(width: size.width, height: size.height)
-                .coordinateSpace(name: "conversationCanvas")
-                .clipped()
+            }
+            .frame(width: bounds.size.width, height: bounds.size.height)
+            .clipped()
         }
+    }
+
+    private func landingControls(compact: Bool) -> AnyTransition {
+        guard !reduce else { return .identity }
+        let arrival = AnyTransition.scale(scale: compact ? 1.035 : 0.94, anchor: .center).combined(with: .opacity)
+        let departure = AnyTransition.scale(scale: compact ? 1.065 : 0.88, anchor: .center).combined(with: .opacity)
+        return .asymmetric(
+            insertion: arrival.animation(.easeOut(duration: 0.16).delay(compact ? 0.22 : 0.25)),
+            removal: departure.animation(.easeOut(duration: compact ? 0.15 : 0.13)))
+    }
+
+    private func landingFade(after delay: Double, offset: CGFloat = 0) -> AnyTransition {
+        guard !reduce else { return .identity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: offset)).animation(.easeOut(duration: 0.19).delay(delay)),
+            removal: .opacity.combined(with: .offset(y: offset)).animation(.easeOut(duration: 0.13)))
     }
 
     private var voiceSubtitle: String {
@@ -243,9 +308,9 @@ struct Conversation: View {
         case .idle, .connecting: return app.t("准备开始语音对话", "Getting ready for voice chat")
         case .listening:
             return app.voice.muted ? app.t("麦克风已静音", "Microphone muted")
-                : app.t("Jarvis 正在聆听", "Jarvis is listening")
-        case .thinking: return app.t("Jarvis 正在思考", "Jarvis is thinking")
-        case .speaking: return app.t("Jarvis 正在回答", "Jarvis is speaking")
+                : app.t("MemoraX Work 正在聆听", "MemoraX Work is listening")
+        case .thinking: return app.t("MemoraX Work 正在思考", "MemoraX Work is thinking")
+        case .speaking: return app.t("MemoraX Work 正在回答", "MemoraX Work is speaking")
         case .interrupted: return app.t("请继续", "Go ahead")
         case .error: return app.t("可以重试，或用文字继续", "Try again or continue by typing")
         }
@@ -263,280 +328,231 @@ struct Conversation: View {
             let name = app.userName
             let greeting = greet + (name.isEmpty ? "" : (app.english ? ", " : "，") + name)
             Text(greeting)
-                .font(.system(size: 34, weight: .medium, design: .rounded))
+                .deskFont(.system(size: 34, weight: .medium, design: .rounded))
                 .tracking(app.english ? -0.92 : 1.35)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: scheme == .dark
-                            ? [.white, Color(red: 0.85, green: 0.84, blue: 1)]
-                            : [Color(red: 0.20, green: 0.23, blue: 0.28), Color(red: 0.32, green: 0.37, blue: 0.44)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-                .lineLimit(1).minimumScaleFactor(0.68).frame(maxWidth: 410)
-                .shadow(color: .black.opacity(scheme == .dark ? 0.12 : 0), radius: 8, y: 3)
+                .foregroundStyle(.primary)
+                .lineLimit(1).minimumScaleFactor(0.68)
+                .deskMeasure("首页问候语", .label)
+                .frame(maxWidth: 410)
         }.allowsHitTesting(false)
     }
 
     private var idlePrompt: some View {
-        let dark = scheme == .dark
-        let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
+        let hint = app.t("问问 MemoraX Work…", "Ask MemoraX Work…")
+        let label = app.composer.isEmpty ? hint : app.composer.summary(english: app.english)
         return HStack(spacing: 10) {
             Button(action: begin) {
-                HStack(spacing: 11) {
-                    Image(systemName: app.draft.isEmpty ? "sparkles" : "square.and.pencil")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [
-                                    dark
-                                        ? Color(red: 0.75, green: 0.93, blue: 1)
-                                        : Color(red: 0.31, green: 0.63, blue: 0.80),
-                                    dark
-                                        ? Color(red: 0.78, green: 0.65, blue: 1)
-                                        : Color(red: 0.37, green: 0.52, blue: 0.75),
-                                ], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        )
-                        .symbolEffect(.bounce, value: nearPrompt)
-                    Text(app.draft.isEmpty ? hint : app.draft)
-                        .font(.system(size: 15.5, weight: .regular))
-                        .foregroundStyle(.primary.opacity(app.draft.isEmpty ? 0.68 : 0.94))
+                HStack(spacing: 8) {
+                    Text(verbatim: label)
+                        .modifier(ChatTypography(input: true))
+                        .foregroundStyle(.primary.opacity(app.composer.isEmpty ? 0.68 : 0.94))
                         .lineLimit(1).truncationMode(.tail)
-                    Spacer(minLength: 8)
-                    Text("⌘ L")
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
+                        .minimumScaleFactor(app.composer.isEmpty ? 0.88 : 1)
+                        .deskMeasure("输入框提示", .label)
+                    DeskKeycaps(keys: ["⌘", "L"], style: .shortcut)
+                        .deskMeasure("快捷键", .label)
+                    Spacer(minLength: 0)
                 }
-                .padding(.leading, 19).frame(height: 54).contentShape(Rectangle())
+                .padding(.leading, 17).frame(height: ComposerGeometry.promptHeight).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).deskHandCursor()
             .accessibilityLabel(app.t("展开输入框", "Expand composer"))
             .keyboardShortcut(app.section != .jarvis || app.activeChat == nil ? nil : KeyboardShortcut("l", modifiers: .command))
-            .accessibilityValue(app.draft.isEmpty ? hint : app.draft)
+            .accessibilityValue(label)
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
-                .disabled(busyHere).padding(.trailing, 10)
-        }
-        .background {
-            Capsule().fill(dark ? Color(white: 0.145).opacity(0.81) : Color.white.opacity(0.80))
-                .glassEffect(.regular.interactive(), in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                .white.opacity(dark ? 0.36 : 0.94), .primary.opacity(0.075),
-                                dark
-                                    ? .purple.opacity(nearPrompt ? 0.47 : 0.14)
-                                    : Color(red: 0.52, green: 0.68, blue: 0.82).opacity(nearPrompt ? 0.40 : 0.22),
-                            ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .deskMeasure("语音输入", .control)
+                .disabled(busyHere).padding(.trailing, ComposerGeometry.voiceInset)
         }
         .contentShape(Capsule())
-        .shadow(
-            color: dark
-                ? .indigo.opacity(nearPrompt ? 0.28 : 0.09)
-                : Color(red: 0.39, green: 0.53, blue: 0.66).opacity(nearPrompt ? 0.18 : 0.08),
-            radius: nearPrompt ? 25 : 17, y: 6
-        )
-        .shadow(color: .black.opacity(dark ? 0.14 : 0.04), radius: 7, y: 2)
-        .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
-        .onHover { nearPrompt = $0 }
-        .animation(reduce ? nil : .smooth(duration: 0.23), value: nearPrompt)
+        .deskMeasure("首页输入框", .control)
+        .onHover { inside in
+            withAnimation(reduce ? nil : .smooth(duration: 0.23)) { nearPrompt = inside }
+        }
     }
 
     private var suggestions: some View {
         HStack(spacing: 10) {
-            quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
-            quick("sun.horizon", app.t("回顾今天", "Review today")) { app.mode = .review }
+            quick(DeskMode.tasks.icon, app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
+            quick(DeskMode.review.icon, app.t("回顾今天", "Review today")) { app.mode = .review }
         }
     }
     private func quick(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
-                Text(label).font(.system(size: 13, weight: .medium))
+                Image(deskIcon: icon).font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                Text(label).deskFont(.system(size: 13, weight: .medium))
             }
         }.buttonStyle(QuietPill())
     }
 
-    @ViewBuilder var tokens: some View {
-        if !app.chosen.isEmpty {
-            let available = attached
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(app.chosen, id: \.self) { id in
-                        let row = available.first { $0.id == id }
-                        let unavailable =
-                            memory.records.contains { $0.id == id && $0.isPrivate }
-                            ? app.t("私密条目需完全访问", "Private item requires full access")
-                            : app.t("记忆已不可用", "Memory unavailable")
-                        Button {
-                            app.chosen.removeAll { $0 == id }
-                        } label: {
-                            HStack {
-                                Image(systemName: row?.category.icon ?? "exclamationmark.triangle")
-                                if row?.isPrivate == true { Image(systemName: "lock.fill") }
-                                Text(verbatim: row?.title ?? unavailable).lineLimit(1).frame(maxWidth: 184)
-                                Image(systemName: "xmark")
-                            }
-                            .font(.callout).padding(.horizontal, 10).padding(.vertical, 5)
-                            .background((row == nil ? Color.orange : app.accent).opacity(0.12), in: Capsule())
-                        }.buttonStyle(.plain).help(row.map(JarvisStore.context) ?? unavailable)
-                            .accessibilityLabel(
-                                app.t("移除附件", "Remove attachment") + " · " + (row?.title ?? unavailable)
-                            )
-                            .accessibilityIdentifier("chat.memory." + id.uuidString)
-                    }
-                }
-            }
-        }
-    }
     var actions: some View {
         HStack(spacing: 9) {
-            Menu {
-                Button(app.t("添加文件或图片…", "Add files or images…"), systemImage: "paperclip") {
+            DeskMenu(circle: true) {
+                DeskMenuAction(app.t("添加文件或图片…", "Add files or images…"), deskIcon: "paperclip") {
                     input.chooseFiles(false)
                 }
-                Button(app.t("添加文件夹…", "Add folder…"), systemImage: "folder") { input.chooseFiles(true) }
-                Divider()
-                Button(app.t("选择记忆", "Attach memories"), systemImage: "square.stack.3d.up") {
+                DeskMenuAction(app.t("添加文件夹…", "Add folder…"), deskIcon: "folder") { input.chooseFiles(true) }
+                DeskMenuSeparator()
+                DeskMenuAction(app.t("选择记忆", "Attach memories"), deskIcon: SectionID.memory.icon) {
                     picker = ContextRoute(updates: false)
                 }
-                Button(app.t("转为待办", "Create a to-do"), systemImage: "checkmark.circle") { app.tasks(app.draft) }
+                DeskMenuAction(app.t("已接入的来源", "Connected sources"), deskIcon: "square.grid.2x2") {
+                    picker = ContextRoute(updates: true)
+                }
+                DeskMenuAction(app.t("转为待办", "Create a to-do"), deskIcon: DeskMode.tasks.icon) { app.tasks(app.draft) }
             } label: {
-                Image(systemName: "plus").font(.system(size: 16, weight: .medium)).frame(width: 30, height: 30)
-                    .background(.primary.opacity(0.05), in: Circle())
-            }.menuStyle(.borderlessButton).tint(.primary).menuIndicator(.hidden).fixedSize().help(
-                app.t("更多操作", "More actions"))
+                Image(deskIcon: "plus").font(.system(size: 16, weight: .medium))
+            }
+            .fixedSize()
+            .accessibilityLabel(app.t("更多操作", "More actions"))
+            .deskMeasure("添加附件", .control)
+            .deskTooltip(app.t("更多操作", "More actions"))
             Spacer(minLength: 1)
             Button {
                 showScope = true
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: scope.symbol)
-                    Text(scope.title(app.english))
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                }
-                .font(.system(size: 12.5, weight: .medium))
-                .padding(.horizontal, 6).frame(height: 30).contentShape(Rectangle())
+                ChatAccessLabel(scope: scope, en: app.english)
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .buttonStyle(DeskCapsuleStyle(subdued: true, selected: showScope))
+            .deskMeasure("访问权限", .control)
             .accessibilityLabel(app.t("首页问答权限", "Chat access"))
             .accessibilityValue(scope.title(app.english))
             .help(scope.detail(app.english))
             .disabled(busy)
-            .popover(isPresented: $showScope, arrowEdge: .bottom) {
+            .deskPopover(isPresented: $showScope, arrowEdge: .bottom) {
                 HomeAccessPicker()
             }
             WorkModelMenu(work: input, en: app.english, compact: true)
+                .deskMeasure("模型选择", .control)
                 .disabled(busyHere)
             if busy && app.pending == app.chatID {
                 if ready {
                     Button { submit() } label: {
-                        Label(app.t("排队","Queue"),systemImage:"text.append")
-                    }.buttonStyle(.borderless)
+                        Label(app.t("排队","Queue"),deskIcon:"text.append")
+                            .padding(.horizontal, 6).frame(height: DeskCapsuleStyle.minHeight)
+                    }.buttonStyle(DeskActionStyle())
                 }
                 Button {
                     app.cancel()
                 } label: {
-                    Image(systemName: "stop.fill").frame(width: 34, height: 34).background(
-                        .primary.opacity(0.12), in: Circle())
+                    Image(deskIcon: "stop.fill")
                 }
-                .buttonStyle(.plain).help(app.t("停止", "Stop"))
+                .buttonStyle(DeskCircleStyle(fill: .primary.opacity(0.12))).deskTooltip(app.t("停止", "Stop"))
+                .deskMeasure("停止生成", .control)
             } else {
                 VoiceComposerActionButton(ready: ready, routing: false, busy: busyHere || input.pendingTransfers > 0,
                                           active: app.voice.active, hasDraft: hasDraft, onSend: submit, onToggleVoice: toggleVoice)
+                    .deskMeasure(ready ? "发送" : "语音", .control)
             }
         }
     }
+    private var ribbon: some View {
+        VoiceRibbonBar(voice: app.voice, onRetry: toggleVoice)
+            .padding(.horizontal, 6)
+            .voiceRibbonTransition(reduce: reduce)
+    }
+
+    private func composerShape(compact: Bool) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: compact ? ComposerGeometry.promptHeight / 2 : ComposerGeometry.radius,
+                         style: compact ? .circular : .continuous)
+    }
+
+    private func composerSurface(compact: Bool) -> some View {
+        let shape = composerShape(compact: compact)
+        let border = compact ? (nearPrompt ? 0.32 : 0.13) : (focus ? 0.24 : 0.12)
+        return shape.fill(scheme == .dark ? DeskPalette.card : Color.white)
+            .overlay {
+                // Resigning first responder and folding occur in the same transaction.
+                // Keep the short focus fade off the shell's position, radius and size.
+                shape.strokeBorder(Color.primary)
+                    .animation(reduce ? nil : .easeOut(duration: 0.15)) { $0.opacity(border) }
+            }
+            .allowsHitTesting(false)
+    }
+
     var composer: some View {
         VStack(spacing: 4) {
-            if voiceVisible {
-                VoiceRibbonBar(voice: app.voice, onRetry: toggleVoice)
-                    .padding(.horizontal, 6)
-                    .voiceRibbonTransition(reduce: reduce)
-            }
+            if voiceVisible { ribbon }
             editor
+                .background { composerSurface(compact: false) }
+                .padding(.horizontal, ComposerGeometry.horizontalInset).padding(.top, ComposerGeometry.topInset)
         }
         .animation(reduce ? nil : .spring(duration: 0.42, bounce: 0.12), value: voiceVisible)
     }
 
     private var editor: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let shape = RoundedRectangle(cornerRadius: ComposerGeometry.radius, style: .continuous)
+        return VStack(alignment: .leading, spacing: 7) {
             if !app.upNext.isEmpty { HomeQueue() }
-            tokens
             if let error = input.error {
                 HStack {
-                    Text(verbatim: error).font(.caption).foregroundStyle(.orange)
+                    Text(verbatim: error).deskFont(.caption).foregroundStyle(.orange)
                     Spacer()
                     Button {
                         input.error = nil
                     } label: {
-                        Image(systemName: "xmark")
-                    }.buttonStyle(.plain)
+                        Image(deskIcon: "xmark").frame(width: 24, height: 24)
+                    }.buttonStyle(DeskActionStyle(subdued: true))
+                        .accessibilityLabel(app.t("关闭", "Close"))
                 }
             }
             WorkEditor(
-                work: input, text: $app.draft, focused: $focus, en: app.english, submit: submit, alternate: submit,
-                prompt: composerPrompt
+                work: input, text: $app.composer.text, focused: $focus, en: app.english, submit: submit, alternate: submit,
+                prompt: composerPrompt, references: $app.composer.references, memoryIDs: app.chosen
             )
-            .environment(\.homeEditorParked, app.section != .jarvis).id(input.address).padding(.horizontal, 6).padding(.trailing, isLanding ? 27 : 0).zIndex(6)
+            .modifier(ChatTypography(input: true))
+            .deskMeasure("文字输入区", .region)
+            .environment(\.homeEditorParked, app.section != .jarvis).id(input.address)
+            .padding(.trailing, isLanding ? 27 : 0).zIndex(6)
             actions
-        }.padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 14)
+        }.padding(ComposerGeometry.contentInset)
             .overlay(alignment: .topTrailing) {
                 if isLanding {
-                    ToolGlyph("chevron.down", app.t("收起输入框 · Esc", "Collapse composer · Esc"), action: fold)
-                        .foregroundStyle(.secondary).padding(.trailing, 9).padding(.top, 8)
+                    ToolGlyph("chevron.down", app.t("收起输入框", "Collapse composer"), keys: ["Esc"], action: fold)
+                        .foregroundStyle(.secondary).padding([.top, .trailing], ComposerGeometry.contentInset)
                 }
             }
-            .background {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(scheme == .dark ? Color(white: 0.195).opacity(0.94) : Color.white.opacity(0.93))
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .allowsHitTesting(false)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(
-                    Color.primary.opacity(focus ? 0.19 : 0.095), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(focus ? 0.06 : 0.028), radius: 24, y: 5)
-            .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-            .animation(.easeInOut(duration: 0.18), value: focus)
-            .padding(.horizontal, 6).padding(.top, 6)
+            .contentShape(shape)
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
+            .deskMeasure("对话输入框", .region)
     }
     func submit() {
-        if busy, app.pending == app.chatID,
-            app.draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "/stop"
-        {
-            app.draft = ""
+        let raw = app.commandText
+        if busy, app.pending == app.chatID, raw.lowercased() == "/stop" {
+            app.composer.text = ""
             app.cancel()
             return
         }
-        guard ready else { return }
-        guard !app.rejectRetiredCommand() else { return }
+        guard !app.rejectRetiredCommand(), ready else { return }
         // A typed turn takes over the same log. Voice has no text queue to drain.
         if voiceVisible { app.voice.stop() }
-        if busy { app.enqueueHome(); return }
-        let raw = app.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Consume local commands before queuing. As with files, keep the
+        // reference cards attached until a message actually goes out.
         if let (name, rest) = ChatCommand.parts(raw), input.catalog.contains(where: { $0.id == name && !$0.skill }) {
-            app.draft = ""
+            app.composer.text = ""
             if input.presentCommand(name) || app.commandNavigation(name, rest) { return }
             switch name {
             case "timer", "schedule":
-                if name=="schedule",input.agent == .antigravity {app.draft=raw;break}
+                if name=="schedule",input.agent == .antigravity {app.composer.text=raw;break}
                 var job=TodoSchedule.draft(rest)
                 job.homeChat=app.chatID
                 schedule=job
                 return
             case "goal":
-                app.draft=rest.isEmpty ? "/goal ":raw
+                app.composer.text=rest.isEmpty ? "/goal ":raw
                 if rest.isEmpty {input.requestFocus();return}
             case "new", "clear":
                 app.openChat()
                 app.composing = true
                 return
             case "fork", "side", "btw":
+                if busy && !rest.isEmpty {
+                    app.composer.text = raw
+                    input.error = app.t("请等当前任务结束后再发送分支消息。", "Wait for this turn to finish before sending to a branch.")
+                    return
+                }
                 if name != "fork" && rest.isEmpty {
-                    app.draft = "/" + name + " "
+                    app.composer.text = "/" + name + " "
                     input.requestFocus()
                     return
                 }
@@ -556,15 +572,15 @@ struct Conversation: View {
                     input.requestFocus()
                     return
                 }
-                app.draft = rest
+                app.composer.text = rest
             case "permissions":
                 showScope = true
                 return
             case "folder":
-                input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.draft)
+                input.chooseFolder(app.t("选择目录", "Choose folder"), editor: $app.composer.text)
                 return
             case "mention":
-                app.draft = "@" + rest
+                app.composer.text = "@" + rest
                 input.requestFocus()
                 return
             case "copy":
@@ -580,26 +596,48 @@ struct Conversation: View {
                 app.cancel()
                 return
             case "plan" where rest.isEmpty:
-                app.draft = "/plan "
+                app.composer.text = "/plan "
                 input.requestFocus()
                 return
-            default: app.draft = ChatCommand.task(name, argument: rest, english: app.english) ?? raw
+            default: app.composer.text = ChatCommand.task(name, argument: rest, english: app.english) ?? raw
             }
         }
+        if busy { app.enqueueHome(); return }
         app.send(records: memory.records)
     }
     @Environment(\.scenePhase) private var transcriptPhase
+    @Environment(\.deskDimming) private var dimming
     @Environment(\.homeTranscripts) private var transcripts
+    @State private var readerFailed = false
     @ViewBuilder var history: some View {
+        if readerFailed {
+            nativeHistory
+        } else {
+            ReaderHistory(hub: app.agentHub, failed: $readerFailed)
+                .modifier(TranscriptFindPanel(scope: .home(app.chatID), english: app.english,
+                    returnFocus: { app.chatInput.requestFocus() }, sources: {
+                        var sources = (app.activeChat?.entries ?? []).map { TranscriptFind.Source(.message($0.id), $0.text) }
+                        let pending = voiceHere ? app.voice.liveChat : (busyHere ? app.liveChat : nil)
+                        if let frame = pending, !frame.text.isEmpty { sources.append(.init(.live, frame.text)) }
+                        return sources
+                    }))
+        }
+    }
+
+    // Keep a readable transcript if the web content process fails to recover.
+    @ViewBuilder private var nativeHistory: some View {
         let log = app.activeChat
         let transcript = HomeTranscript(chat: app.chatID)
         if let transcripts, let log, log.archivedAt == nil {
             HomeTranscriptHost(chat: log.id, pool: transcripts, app: app, visible: app.section == .jarvis, traits: .init(scheme: scheme, locale: app.locale, phase: transcriptPhase, activity: activity), content: AnyView(
-                transcript.environmentObject(app).environmentObject(memory)
+                transcript.deskMeasurementLayer(embedded: true)
+                    .progressViewStyle(DeskProgressStyle())
+                    .environmentObject(app).environmentObject(memory)
+                    .environment(\.deskDimming, dimming)
                     .environment(\.colorScheme, scheme).environment(\.locale,app.locale)
                     .environment(\.scenePhase,transcriptPhase).environment(\.controlActiveState,activity)
             ))
-        } else { transcript }
+        } else { transcript.id(app.chatID) }
     }
 }
 
@@ -612,6 +650,36 @@ private struct HomeReceiptTail: View {
             guard let store else { return false }
             return store.chatID == chat && store.section == .jarvis && store.mode == .chat && !store.firstRunning
         }
+    }
+}
+
+private extension View {
+    // Center both the transcript and the draft on one grid. The scroll view
+    // itself spans the panel, including the empty space on either side.
+    func conversationColumn() -> some View {
+        frame(maxWidth: ComposerGeometry.columnWidth)
+            .padding(.horizontal, ComposerGeometry.columnMargin).frame(maxWidth: .infinity)
+    }
+}
+
+struct TranscriptLoading: View {
+    let english: Bool
+    @Environment(\.colorScheme) private var scheme
+    @State private var delayed = false
+
+    var body: some View {
+        DeskPalette.content(scheme)
+            .overlay {
+                if delayed {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(english ? "Loading conversation" : "正在加载对话")
+                }
+            }
+            .task {
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                delayed = true
+            }
     }
 }
 
@@ -634,10 +702,13 @@ private struct HomeTranscript: View {
     @EnvironmentObject private var app: JarvisStore
     let chat: UUID?
     private var voiceHere: Bool { app.voice.active && app.chatID == chat && app.voice.activeChatID == chat }
+    @State private var inspectingAgent: AgentLaunch?
     @State private var window = TranscriptWindow()
     @State private var paging=false
     @State private var visibleHeight: CGFloat = 640
-    @State private var inspectingAgent: AgentLaunch?
+    @State private var formatting = false
+    @State private var shortfall: CGFloat?
+    @State private var opened = false
     var body: some View {
         let entries = app.desk.chats.first { $0.id == chat }?.entries ?? []
         let projects = [app.transcriptFolder].compactMap { $0 }
@@ -649,9 +720,14 @@ private struct HomeTranscript: View {
         let revision = entries.count &* 100000 &+ (showLive ? liveFrame?.version ?? 0 : 0)
             &+ transcript.hashValue
         let offset = window.homeStart(entries, in: chat, viewport:visibleHeight)
+        let current = app.chatID == chat && app.section == .jarvis
+        let fill = current && !paging && !formatting ? shortfall : nil
         return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+            DeskScrollView {
+                // TranscriptWindow already pages the history. Measure the loaded
+                // rows together so a long answer does not change the scroll
+                // range merely by entering or leaving the viewport.
+                VStack(alignment: .leading, spacing: 22) {
                     if offset > 0 {
                         OlderMessages(offset:offset,en:app.english,autoLoad:paging) {
                             window.show(offset-TranscriptWindow.batch,in:chat)
@@ -660,14 +736,11 @@ private struct HomeTranscript: View {
                         }
                     }
                     ForEach(entries[offset...]) { item in
-                        ChatEntryView(item: item, quote: { text in
-                            guard app.chatID == chat, app.activeChat?.entries.contains(where: { $0.id == item.id }) == true else { return }
-                            let author = item.user ? app.t("我", "You") : "Jarvis"
-                            app.draft = TranscriptQuote.draft(app.draft, replyingTo: text, by: author, english: app.english)
-                            app.composing = true
-                            app.chatInput.requestFocus()
+                        ChatEntryView(item: item, isLatest: item.id == entries.last?.id, quote: { snippet in
+                            guard app.chatID == chat, app.activeChat?.entries.contains(where:{$0.id == item.id}) == true else { return }
+                            app.quoteCode(snippet.code, language: snippet.language)
                         }, inspectAgent: { inspectingAgent = $0 }).findRow(.message(item.id))
-                            .environment(\.chatProjectRoots, item.scope == HomeAccess.full.rawValue ? projects : [])
+                            .environment(\.chatProjectRoots,item.scope == HomeAccess.full.rawValue ? projects : [])
                     }
                     if !transcript.isEmpty {
                         VoiceLiveUserBubble(text: transcript)
@@ -683,7 +756,7 @@ private struct HomeTranscript: View {
                             StreamText(text: app.voice.liveAssistantText, english: app.english).equatable().findRow(.live)
                         } else if waiting {
                             HStack {
-                                Prism(moving: true, engaged: true).frame(width: 28, height: 28)
+                                ProgressView().controlSize(.small).accessibilityHidden(true)
                                 Text(
                                     app.runningTool.map { $0.label(app.english) + "…" } ?? app.t("正在思考…", "Thinking…")
                                 )
@@ -694,32 +767,66 @@ private struct HomeTranscript: View {
                     if let chat {
                         HomeActiveAgentSection(chat: chat, hub: app.agentHub) { inspectingAgent = $0 }
                     }
-                    HomeReceiptTail(chat:chat).id("end")
-                }.padding(14).environment(\.chatMediaRoot,app.transcriptFolder)
-            }.scrollIndicators(.hidden)
+                    // The receipt becomes visible only once the reply clears the editor.
+                    HomeReceiptTail(chat: chat).padding(.top, ComposerGeometry.overlap).id("end")
+                }.padding(14).modifier(ChatTypography()).environment(\.chatMediaRoot,app.transcriptFolder)
+                    .environment(\.measureTranscriptBlocks, true)
+                    .environment(\.centersTranscriptLoading, !opened && !paging)
+                    .conversationColumn()
+            }
+                .onPreferenceChange(TranscriptFormattingKey.self) { formatting = $0 }
                 .onScrollGeometryChange(for: CGSize.self) { g in
                     .init(width:g.contentSize.height, height:g.containerSize.height)
                 } action: { _, sizes in
-                    if sizes.height > 0, abs(visibleHeight - sizes.height) > 24 { visibleHeight = sizes.height }
-                    // Fill a taller window even when an estimate for wrapped text overshoots.
-                    if offset > 0, sizes.width > 0, sizes.width < sizes.height + 44, !paging, app.chatID == chat {
-                        window.show(offset - TranscriptWindow.batch, in: chat)
+                    guard sizes.width > 0, sizes.height > 0 else { return }
+                    if abs(visibleHeight - sizes.height) > 24 { visibleHeight = sizes.height }
+                    let missing = max(0, sizes.height + 44 - sizes.width)
+                    if shortfall != missing { shortfall = missing }
+                }
+                // An async Markdown placeholder is not the final height of a reply.
+                // Wait for both geometry and formatting, then fill only the visible
+                // deficit. Repeat on actual height changes without needing a wheel event.
+                .task(id: fill) {
+                    guard let fill else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, !formatting, !paging, app.chatID == chat,
+                          app.section == .jarvis, shortfall == fill else { return }
+                    if fill > 0, offset > 0 {
+                        let count = min(TranscriptWindow.batch, max(1, Int(ceil(fill / 100))))
+                        window.show(offset - count, in: chat)
+                    } else {
+                        opened = true
                     }
                 }
                 .onScrollPhaseChange { _,phase in
                     paging = phase == .interacting || phase == .decelerating
+                    if paging { opened = true }
                     if paging && window.session != chat { window.show(offset,in:chat) }
                 }
+                // Keep the jump button above the draft even in a narrow window.
+                .padding(.bottom, -ComposerGeometry.overlap)
                 .modifier(
                     WorkScrollFollow(
                         proxy: proxy, target: "end",
                         revision: revision, en: app.english,
                         destination: chat.map(ReplyDestination.home),
+                        onSeek: {
+                            opened = true
+                            paging = true
+                            if window.session != chat { window.show(offset, in: chat) }
+                        },
                         prepareJump: { id in
+                            opened = true
                             if let index = entries.firstIndex(where:{$0.id == id}), index < offset {
                                 window.show(index-2,in:chat)
                             }
                         }))
+                .padding(.bottom, ComposerGeometry.overlap)
+                .overlay {
+                    if !opened && current && formatting {
+                        TranscriptLoading(english: app.english).allowsHitTesting(false)
+                    }
+                }
                 .modifier(TranscriptFindPanel(scope:.home(chat),english:app.english,
                     returnFocus:{ if app.chatID == chat { app.chatInput.requestFocus() } }, sources:{
                         var rows = entries.map { TranscriptFind.Source(.message($0.id),$0.text) }
@@ -729,7 +836,7 @@ private struct HomeTranscript: View {
                         return rows
                     }))
         }.id(chat)
-        .sheet(item: $inspectingAgent) { run in
+        .deskSheet(item: $inspectingAgent) { run in
             AgentRunDetailPanel(run: run, hub: app.agentHub, en: app.english)
         }
     }
@@ -738,35 +845,51 @@ private struct HomeTranscript: View {
 private struct FoldableMessage: View {
     let item: Entry
     let english: Bool
+    @Environment(\.chatFontSize) private var chatSize
     @Environment(\.findHighlight) private var match
     @State private var expanded = false
     @State private var clipped = false
 
     var body: some View {
+        // Use the same paragraph boundaries as the streaming reply, retaining
+        // single line breaks and measuring the exact text shown when folded.
+        let paragraphs = item.user ? [item.text[...]] :
+            item.text.split(separator: #/\R(?:[ \t]*\R)+/#, omittingEmptySubsequences: false)
+        let displayed = paragraphs.count > 1 ? paragraphs.joined(separator: "\n") : item.text
         VStack(alignment: item.user ? .trailing : .leading, spacing: 5) {
-            TranscriptUserText(text: item.text)
+            Group {
+                if item.user { TranscriptUserText(text: item.text) }
+                else if paragraphs.count > 1 {
+                    RichReply(blocks: paragraphs.enumerated().map { index, text in
+                        WorkMarkdown.Block(id: index, nest: .init(), content: .prose(AttributedString(text), level: 0))
+                    }, english: english, points: chatSize ?? CGFloat(ChatTypography.defaultSize))
+                } else { TranscriptPlainText(text: item.text) }
+            }
                 .lineLimit(expanded || match == .message(item.id) ? nil : 5)
                 .fixedSize(horizontal: false, vertical: true)
+                .deskMeasure("消息正文", .label)
             if clipped && match != .message(item.id) {
                 Button(expanded ? (english ? "Collapse" : "收起") : (english ? "Expand" : "展开")) {
                     expanded.toggle()
-                }.font(.callout).buttonStyle(.link)
+                }.deskFont(.callout).buttonStyle(.link)
             }
         }
         .background {
             GeometryReader { width in
-                Text(verbatim: item.text).lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: displayed).lineLimit(5).fixedSize(horizontal: false, vertical: true)
                     .frame(width: width.size.width, alignment: .leading)
                     .overlay {
                         GeometryReader { five in
-                            Text(verbatim: item.text).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: displayed).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                                 .frame(width: width.size.width, alignment: .leading)
                                 .onGeometryChange(for: Bool.self) { $0.size.height > five.size.height + 0.5 } action: { clipped = $0 }
                         }
                     }
-            }.hidden().accessibilityHidden(true)
+            }
+            .deskFont(.system(size: chatSize ?? CGFloat(ChatTypography.defaultSize)))
+            .transcriptLeading(chatSize)
+            .hidden().allowsHitTesting(false).accessibilityHidden(true)
         }
-        .font(.system(size: 15))
     }
 }
 
@@ -781,33 +904,34 @@ extension Entry {
 
 struct ChatEntryView: View {
     let item: Entry
-    var quote: ((String) -> Void)? = nil
+    var isLatest = true
+    var quote: ((WorkMarkdown.Snippet) -> Void)? = nil
     var inspectAgent: ((AgentLaunch) -> Void)? = nil
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var hovered = false
+    private enum Action { case copy, memory, task }
+    @FocusState private var focusedAction: Action?
+
+    private var showActions: Bool { isLatest || hovered || focusedAction != nil || voiceOver }
+
+    private var author: String {
+        if item.user { return app.t("我", "You") }
+        guard let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) else { return "MemoraX Work" }
+        return ["MemoraX Work", provider.title, item.model ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
     var body: some View {
         VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
-            if !item.user {
-                HStack {
-                    Prism().frame(width: 25, height: 25)
-                    Text("Jarvis").font(.headline)
-                    if let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) {
-                        Text(
-                            verbatim: provider.title
-                                + (item.model?.isEmpty == false ? " · " + (item.model ?? "") : "")
-                        ).foregroundStyle(.secondary).font(.caption)
-                    }
-                }
-            }
             if item.user {
                 if let labels = item.attachments, !labels.isEmpty {
-                    Label(labels.joined(separator: "  ·  "), systemImage: "paperclip").lineLimit(2).font(.caption)
+                    Label(labels.joined(separator: "  ·  "), deskIcon: "paperclip").lineLimit(2).deskFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 FoldableMessage(item: item, english: app.english).id(item.id)
                     .padding(.vertical, 11).padding(.horizontal, 16)
                     .background(.primary.opacity(0.067), in: RoundedRectangle(cornerRadius: 17))
-                    .frame(maxWidth: 580, alignment: .trailing)
+                    .deskMeasure("用户气泡", .region)
             } else {
                 if let value = item.activity { ChatActivityView(value: value, en: app.english, replyText:item.text).id(value.id) }
                 if let team = item.team {
@@ -837,70 +961,79 @@ struct ChatEntryView: View {
                     ChatActivityView(value: activity, en: app.english)
                 }
                 HStack(spacing:10) {
-                    Label(issue.message(app.english),systemImage:"exclamationmark.circle")
+                    Label(issue.message(app.english),deskIcon:"exclamationmark.circle")
                         .fixedSize(horizontal:false,vertical:true)
                     Button(app.t("重新编辑", "Edit again")) {
-                        app.draft = app.draft.isEmpty ? item.text : app.draft + "\n" + item.text
-                        app.composing = true
-                        app.chatInput.requestFocus()
+                        app.editAgain(item.text)
                     }
                     if issue == .authorization {
                         Button(app.t("账户", "Account")) { app.chatInput.panel = .usage }
                     }
-                }.font(.callout).foregroundStyle(.secondary)
+                }.deskFont(.callout).foregroundStyle(.secondary)
             }
             if item.activity == nil, let tools = item.tools, !tools.isEmpty {
                 let labels = tools.compactMap(HomeTool.init(rawValue:)).map { $0.label(app.english) }
-                Label(labels.joined(separator: " · "), systemImage: "checkmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                Label(labels.joined(separator: " · "), deskIcon: "checkmark.circle")
+                    .deskFont(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
                 if item.replaySample == true {
-                    Text(app.t("回放验收", "Replay test")).font(.caption).foregroundStyle(.indigo)
+                    Text(app.t("回放验收", "Replay test")).deskFont(.caption).foregroundStyle(.indigo)
                 }
-                Text(item.time, style: .time).foregroundStyle(.tertiary).font(.caption)
+                Text(item.time, style: .time).foregroundStyle(.tertiary).deskFont(.caption)
                 if item.voice == true {
-                    Image(systemName: "waveform").font(.caption).foregroundStyle(.secondary)
+                    Image(deskIcon: "waveform").font(.caption).foregroundStyle(.secondary)
                         .accessibilityLabel(app.t("语音消息", "Voice message"))
                 }
                 if item.interrupted == true {
-                    Text(app.t("已打断", "Interrupted")).font(.caption).foregroundStyle(.secondary)
+                    Text(app.t("已打断", "Interrupted")).deskFont(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(.primary.opacity(0.06), in: Capsule())
                 }
                 if item.contextCount > 0 {
-                    Label(String(item.contextCount), systemImage: "square.stack.3d.up").font(.caption)
+                    Label(String(item.contextCount), deskIcon: SectionID.memory.icon).deskFont(.caption)
                         .foregroundStyle(.secondary)
                 }
                 ToolGlyph("doc.on.doc", app.t("复制", "Copy")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(item.text, forType: .string)
-                    app.flash(app.t("已复制", "Copied"))
+                    app.flash(app.t("已复制", "Copied"), kind: .success)
                 }
+                .focused($focusedAction, equals: .copy)
                 ToolGlyph("bookmark", app.t("保存为记忆", "Save to memory")) {
                     if memory.add(title: String(item.text.prefix(46)), body: item.text) {
-                        app.flash(app.t("已存入知识记忆", "Saved to Knowledge"))
+                        app.flash(app.t("已存入知识记忆", "Saved to Knowledge"), kind: .success, destination: .page(.topic(.knowledge)))
                     } else {
-                        app.flash(app.t("无法保存", "Could not save"))
+                        app.flash(app.t("无法保存", "Could not save"), kind: .warning)
                     }
                 }
-                ToolGlyph("checkmark.circle", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                .focused($focusedAction, equals: .memory)
+                ToolGlyph(DeskMode.tasks.icon, app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                    .focused($focusedAction, equals: .task)
             }
-        }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
+            .deskMeasure("消息操作栏", .region)
+            .allowsHitTesting(showActions)
+            .opacity(showActions ? 1 : 0)
+        }
+        // Include the footer and the gap above it in the same hover region.
+        .frame(maxWidth: item.user ? nil : .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .frame(maxWidth: item.user ? 580 : .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: author))
     }
 }
 
 struct ContextPicker: View {
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var memory: MemoryStore
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.deskDismiss) var dismiss
     @State var search = ""
     @State var picks: [UUID] = []
     @ObservedObject private var hub = ConnectorHub.shared
-    let source: String?
     @State private var updates: Bool
-    init(source: String? = nil, updates: Bool = false) {
-        self.source = source
+    init(updates: Bool = false) {
         _updates = State(initialValue: updates)
     }
     private func append(_ item: ConnectorUpdate) {
@@ -923,29 +1056,30 @@ struct ContextPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                BookLeaves(turn: 1)
-                Text(app.t("记忆", "Memory")).font(.title2.bold())
+                Image(deskIcon: SectionID.memory.icon).font(.title3).foregroundStyle(.secondary)
+                Text(app.t("记忆", "Memory")).deskFont(.title2.bold())
                 Spacer()
-                Picker("", selection: $updates) {
-                    Text(app.t("选择记忆", "Attach")).tag(false)
-                    Text(app.t("已接入", "Apps") + "  \(hub.homeOrbit.count)").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 226)
+                DeskPageTabs(app.t("记忆来源", "Memory source"), selection: $updates, [
+                    .init(false, app.t("选择记忆", "Attach")),
+                    .init(true, app.t("已接入", "Apps") + "  \(hub.homeOrbit.count)")
+                ])
             }
             if updates {
-                RecentUpdateList(first: source, english: app.english, use: append)
+                RecentUpdateList(first: nil, english: app.english, use: append)
             } else {
                 Text(
                     app.t(
                         "可手动附加最多 5 条非私密预览。", "Attach up to five non-private excerpts. ")
                         + (app.chatInput.toolsEnabled ? app.homeAccess : .selected).detail(app.english)
                 ).foregroundStyle(.secondary)
-                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.roundedBorder)
+                TextField(app.t("搜索记忆", "Search memories"), text: $search).textFieldStyle(.desk)
+                    .deskSearchRegion()
                 if rows.isEmpty {
                     ContentUnavailableView(
-                        app.t("没有可选记忆", "No matching memories"), systemImage: "square.stack.3d.up",
+                        app.t("没有可选记忆", "No matching memories"), deskIcon: SectionID.memory.icon,
                         description: Text(app.t("在记忆板块添加一条非私密记忆。", "Add a non-private memory in Memory.")))
                 } else {
-                    ScrollView {
+                    DeskScrollView {
                         LazyVStack(alignment: .leading, spacing: 8) {
                             ForEach(rows) { r in
                                 Button {
@@ -956,10 +1090,10 @@ struct ContextPicker: View {
                                     }
                                 } label: {
                                     HStack(alignment: .top, spacing: 10) {
-                                        Image(systemName: picks.contains(r.id) ? "checkmark.circle.fill" : "circle")
+                                        Image(deskIcon: picks.contains(r.id) ? "checkmark.circle.fill" : "circle")
                                             .foregroundStyle(app.accent)
                                         VStack(alignment: .leading, spacing: 6) {
-                                            Text(r.category.name(app.english)).font(.caption).foregroundStyle(
+                                            Text(r.category.name(app.english)).deskFont(.caption).foregroundStyle(
                                                 .secondary)
                                             Text(JarvisStore.context(r)).lineLimit(picks.contains(r.id) ? nil : 3)
                                                 .multilineTextAlignment(.leading)
@@ -967,10 +1101,10 @@ struct ContextPicker: View {
                                         Spacer()
                                     }.padding(12).background(
                                         .primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
-                                }.buttonStyle(.plain)
+                                }.buttonStyle(.plain).deskHandCursor()
                             }
                         }
-                    }
+                    }.deskSheetScroll()
                 }
             }
             HStack {
@@ -985,16 +1119,33 @@ struct ContextPicker: View {
                     dismiss()
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).sheetBounds(width: 540, height: 490).sheetTint(app.accent).onAppear { picks = app.chosen }
+        }
+        .padding(DeskSurfaceStyle.titledInsets(rowHeight: PageTabStyle.height))
+        .sheetBounds(width: 540, height: 680)
+        .onAppear { picks = app.chosen }
+    }
+}
+
+struct ChatAccessLabel: View {
+    let scope: HomeAccess
+    let en: Bool
+
+    var body: some View {
+        HStack(spacing: DeskCapsuleStyle.spacing) {
+            Image(deskIcon: scope.symbol)
+            Text(scope.title(en)).lineLimit(1)
+            Image(deskIcon: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .deskFont(.system(size: 12.5, weight: .medium))
     }
 }
 
 private struct HomeAccessPicker: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.deskDismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(app.t("首页问答权限", "Chat access")).font(.headline).padding(.leading, 10).padding(.vertical, 6)
+            Text(app.t("首页问答权限", "Chat access")).deskFont(.headline).padding(.leading, 10).padding(.vertical, 6)
             ForEach(HomeAccess.allCases, id: \.self) { mode in
                 Button {
                     app.homeAccess = mode
@@ -1002,15 +1153,15 @@ private struct HomeAccessPicker: View {
                     dismiss()
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: mode.symbol).frame(width: 18, height: 19)
+                        Image(deskIcon: mode.symbol).frame(width: 18, height: 19)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(mode.title(app.english)).fontWeight(.medium)
-                            Text(mode.detail(app.english)).font(.callout).foregroundStyle(.secondary)
+                            Text(mode.detail(app.english)).deskFont(.callout).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                         }
                         Spacer(minLength: 1)
                         if mode == (app.chatInput.toolsEnabled ? app.homeAccess : .selected) {
-                            Image(systemName: "checkmark")
+                            Image(deskIcon: "checkmark")
                         } else {
                             Color.clear.frame(width: 12, height: 12)
                         }
@@ -1021,7 +1172,7 @@ private struct HomeAccessPicker: View {
                             in: .rect(cornerRadius: 12)
                         )
                         .contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).deskHandCursor()
             }
             Divider().padding(.vertical, 3)
             Text(
@@ -1030,45 +1181,8 @@ private struct HomeAccessPicker: View {
                     "Retrieved text goes to the selected provider. This setting is independent of background tracking."
                 )
             )
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
         }.padding(12).frame(width: 352)
-    }
-}
-
-/// Neutral shortcuts, independent of the system control tint.
-struct QuietPill: ButtonStyle {
-    var compact = false
-    func makeBody(configuration: Configuration) -> some View {
-        Content(label: configuration.label, pressed: configuration.isPressed, compact: compact)
-    }
-    private struct Content: View {
-        let label: ButtonStyleConfiguration.Label
-        let pressed: Bool
-        let compact: Bool
-        @Environment(\.isEnabled) private var enabled
-        @State private var hovering = false
-        @Environment(\.accessibilityReduceMotion) private var reduce
-        @Environment(\.colorScheme) private var scheme
-        var body: some View {
-            label.padding(.horizontal, compact ? 11 : 15)
-                .frame(height: compact ? 30 : 34)
-                .foregroundStyle(Color.primary.opacity(hovering ? 1 : 0.86))
-                .opacity(enabled ? 1 : 0.50)
-                .background(
-                    .primary.opacity(pressed ? 0.12 : hovering ? 0.075 : (scheme == .dark ? 0.025 : 0.009)),
-                    in: Capsule()
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(
-                        .primary.opacity(hovering ? 0.20 : 0.115))
-                )
-                .contentShape(Capsule())
-                .scaleEffect(pressed && !reduce ? 0.972 : 1)
-                .offset(y: hovering && !pressed && !reduce ? -1 : 0)
-                .onHover { hovering = $0 }
-                .animation(.smooth(duration: 0.18), value: hovering)
-                .animation(.smooth(duration: 0.14), value: pressed)
-        }
     }
 }

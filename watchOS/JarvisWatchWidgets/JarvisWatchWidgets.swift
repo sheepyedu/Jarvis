@@ -84,15 +84,15 @@ struct JarvisRecordComplicationView: View {
                     .foregroundStyle(.red)
                     .widgetLabel("Pulse")
             case .accessoryInline:
-                Label("Jarvis Pulse 录音", systemImage: "waveform")
+                Label("MemoraX Work 录音", systemImage: "waveform")
             default:
                 HStack(spacing: 8) {
                     Image(systemName: "waveform.circle.fill")
                         .font(.title2)
                         .foregroundStyle(.red)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Jarvis Pulse")
-                            .font(.headline)
+                        Text("MemoraX Work")
+                            .font(.headline).lineLimit(1).minimumScaleFactor(0.72)
                         Text("过滤静音 · 同步 iCloud")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -112,7 +112,7 @@ struct JarvisRecordComplication: Widget {
         StaticConfiguration(kind: kind, provider: JarvisWatchWidgetProvider()) { _ in
             JarvisRecordComplicationView()
         }
-        .configurationDisplayName("Jarvis Pulse 一键录音")
+        .configurationDisplayName("MemoraX Work 一键录音")
         .description("轻点直接启动抗打断交流人声过滤录音并同步至 Mac。")
         .supportedFamilies([
             .accessoryCircular,
@@ -159,7 +159,7 @@ struct JarvisTodosComplicationView: View {
             default:
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Label("Jarvis 待办", systemImage: "checkmark.circle.fill")
+                        Label("MemoraX Work 待办", systemImage: "checkmark.circle.fill")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.teal)
                         Spacer()
@@ -200,7 +200,7 @@ struct JarvisTodosComplication: Widget {
         StaticConfiguration(kind: kind, provider: JarvisWatchWidgetProvider()) { entry in
             JarvisTodosComplicationView(entry: entry)
         }
-        .configurationDisplayName("Jarvis Pulse 待办")
+        .configurationDisplayName("MemoraX Work 待办")
         .description("在表盘和智能叠放中查看今日与未完成待办。")
         .supportedFamilies([
             .accessoryCircular,

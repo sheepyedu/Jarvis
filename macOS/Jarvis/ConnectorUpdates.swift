@@ -72,7 +72,7 @@ extension ConnectorUpdate {
         }
         return connected.values.map { item -> Self in
             if !item.selected {
-                return Self(item, at: nil, "未在 Jarvis 中启用。", "Off in Jarvis.", state: .disabled)
+                return Self(item, at: nil, "未在 MemoraX Work 中启用。", "Off in MemoraX Work.", state: .disabled)
             }
             if item.paused {
                 return Self(item, at: nil, "同步已暂停。", "Sync is paused.", state: .paused)

@@ -38,7 +38,7 @@ struct MobileChatView: View {
     private var composer: some View {
         @Bindable var app = app
         return HStack(alignment: .bottom, spacing: 8) {
-            TextField(app.t("有什么想聊的？", "Ask Jarvis anything"), text: $app.draft, axis: .vertical)
+            TextField(app.t("有什么想聊的？", "Ask MemoraX Work anything"), text: $app.draft, axis: .vertical)
                 .lineLimit(1...5).focused($focused).padding(.leading, 12).padding(.vertical, 12)
                 .onChange(of: app.draft) { _, _ in kick &+= 1 }
                 .accessibilityIdentifier("chat.input")
@@ -134,7 +134,7 @@ struct MobileChatView: View {
                             }.padding(.leading, 36).frame(maxWidth: .infinity, alignment: .trailing)
                         } else {
                             VStack(alignment: .leading, spacing: 9) {
-                                Label("Jarvis", systemImage: "sparkles").font(.subheadline.bold()).foregroundStyle(
+                                Label("MemoraX Work", systemImage: "sparkles").font(.subheadline.bold()).foregroundStyle(
                                     app.accent)
                                 if let tools = item.tools, !tools.isEmpty {
                                     DisclosureGroup(app.t("已使用 \(tools.count) 个工具", "\(tools.count) tools")) {

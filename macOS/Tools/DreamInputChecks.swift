@@ -215,6 +215,25 @@ enum DreamInputChecks {
         let many = try read(["github"])
         try check(many.rows.count == 1204 && Set(many.rows.map(\.ref)).count == 1204, "Read every row")
         let epoch = start.timeIntervalSinceReferenceDate
+        // A quote belongs to the named author. Only the text typed below it
+        // may become first-party evidence, even if the code fills the budget.
+        let shortQuote = TranscriptQuote.Reference.code("let x = 1", language: "swift", by: "MemoraX Work", english: true).prefix
+        let longQuote = TranscriptQuote.Reference.code(
+            String(repeating: "let abc = 1\n", count: 300), language: "swift", by: "MemoraX Work", english: false
+        ).prefix
+        let quotedTurns = [
+            shortQuote + "短引用", longQuote + "下周五我要交付样机", longQuote + shortQuote + "多段引用",
+            longQuote.trimmingCharacters(in: .whitespacesAndNewlines), shortQuote + "   ", "> 普通引用",
+        ]
+        let questions = quotedTurns.map { text in
+            ["user": true, "text": text, "time": epoch, "id": UUID().uuidString] as [String: Any]
+        }
+        try write("desktop/desk-v1.json", ["chats": [["entries": questions]]])
+        let context = try read([])
+        try check(
+            context.rows.count == 4 && context.clipped == 0 && context.rows.allSatisfy { $0.mine == true }
+                && Set(context.rows.map(\.text)) == ["短引用", "下周五我要交付样机", "多段引用", "> 普通引用"],
+            "Quoted code must not displace or masquerade as user evidence")
         try write(
             "desktop/desk-v1.json",
             [
