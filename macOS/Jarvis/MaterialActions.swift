@@ -112,7 +112,7 @@ struct MaterialApprovalSheet: View {
                                 Text(app.t("原资料 · 一并发送", "Original · Included"))
                                     .foregroundStyle(.secondary).fixedSize()
                             } else if target != nil {
-                                Button(app.t("查看原文", "Preview")) { preview = file }.deskButtonCursors(.link)
+                                Button(app.t("核对全文", "Review text")) { preview = file }.deskButtonCursors(.link)
                             }
                             if request.repairs.contains(MaterialDream.reference(file)) {
                                 MemoryChip(title: app.t("撤权后重整", "Recheck"), color: MemoryPalette.task,
@@ -142,11 +142,37 @@ struct MaterialApprovalSheet: View {
             .clipShape(.rect(cornerRadius: 10))
         }
         .deskSheet(item: $preview) { item in
-            ChatFilePreview(file: TranscriptFile(path: item.fileURL.lastPathComponent, location: ""),
-                            root: item.fileURL.deletingLastPathComponent(), en: app.english, materialName: item.name,
-                            dismiss: { preview = nil })
-                .id(item.fileURL).sheetBounds(width: 980, height: 720)
+            MaterialApprovalPreview(file: item).environmentObject(app)
         }
+    }
+}
+
+private struct MaterialApprovalPreview: View {
+    @EnvironmentObject private var app: JarvisStore
+    @Environment(\.deskDismiss) private var dismiss
+    let file: MaterialRecord
+    @State private var row: DreamEvidence?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(verbatim: file.name).deskFont(.headline).lineLimit(1)
+                Spacer()
+                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
+            }
+            DeskScrollView {
+                if let row {
+                    MaterialPages(row: row).id(row.ref)
+                } else if failed {
+                    Text(app.t("资料已更改或无法读取，请关闭并重新选择。", "This file changed or is unreadable. Close and reselect it."))
+                } else { ProgressView() }
+            }
+        }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 680, height: 520)
+            .task {
+                row = await MaterialDream.preview(file, store: app.materials.store)
+                failed = row == nil
+            }
     }
 }
 

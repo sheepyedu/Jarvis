@@ -33,6 +33,21 @@ extension Dream2Checks {
             AMEND 澈岸传感 CA-922 去重更正 13→11 其他口径不变
             """)
         let unrelated = try await upload("other", "not in this review")
+        let context = String(repeating: "核对走访信息。", count: 72)
+        let correction = "复核 CA-922，去重后本期 13→11。"
+        let path = root.appendingPathComponent("preview.txt")
+        var priorPreview: MaterialRecord?
+        for (text, encoding) in [(context + correction + context, String.Encoding.utf16),
+                                 (context + correction + context, .utf8), (correction + context + context, .utf16)] {
+            try text.write(to: path, atomically: true, encoding: encoding)
+            let record = try await app.materials.store.upload(path).record
+            let preview = await MaterialDream.preview(record, store: app.materials.store)
+            try expect(preview?.text == text && preview?.ref == MaterialDream.reference(record), "J88 whole amendment review")
+            if let old = priorPreview {
+                try expect(await MaterialDream.preview(old, store: app.materials.store) == nil, "reject stale review version")
+            }
+            priorPreview = record
+        }
         let single = try await review(amendment)
         try expect(single.files == [amendment] && single.comparisons.count == 2 && single.originals(for: prior.id) == [original]
                    && single.excerpts[amendment.id]?.contains("CA-922 去重更正 13→11") == true,

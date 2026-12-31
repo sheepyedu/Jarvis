@@ -82,6 +82,14 @@ enum MaterialDream {
         }
     }
 
+    /// The confirmation sheet must show the same verified and redacted text
+    /// that study will use, including non-UTF-8 and structured documents.
+    static func preview(_ record: MaterialRecord, store: MaterialStore) async -> DreamEvidence? {
+        guard let file = try? await store.dreamFiles().first(where: { $0.record == record }),
+              let row = await evidence(file, store: store), !Task.isCancelled, store.current([record]) else { return nil }
+        return row
+    }
+
     static func excerpt(_ body: String) -> String? {
         var visible = false
         let lines = body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
