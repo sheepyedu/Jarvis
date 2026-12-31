@@ -322,7 +322,9 @@ struct MemoryRecord: Codable, Identifiable, Equatable {
 
 extension MemoryRecord {
     func related(in list: [MemoryRecord]) -> [MemoryRecord] {
-        list.filter { links.contains($0.id) || $0.links.contains(id) }
+        guard !list.isEmpty else { return [] }
+        let outgoing = Set(links)
+        return list.filter { outgoing.contains($0.id) || $0.links.contains(id) }
     }
 
     func formattedDate(_ en: Bool) -> String {

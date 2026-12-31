@@ -15,8 +15,7 @@ struct ArchiveSuggestion: Identifiable, Equatable {
     var includesReminder: Bool { !todos.isEmpty || records.contains { $0.privateReminder != nil } }
 
     static func pending(_ records: [MemoryRecord], _ desk: PersonalDesk) -> [Self] {
-        let live = records.filter { !$0.isFrozen }
-        let tasks = live.filter { $0.category == .tasks && $0.state < 4 }
+        let tasks = records.filter(\.isOpenTask)
         let open = desk.todos.filter { $0.finished == nil && $0.privateTaskID == nil }
         let todoKeys = Dictionary(open.map { ($0.id, $0.actionGroup.map(Key.group) ?? .todo($0.id)) },
                                   uniquingKeysWith: { a,_ in a })
@@ -28,9 +27,10 @@ struct ArchiveSuggestion: Identifiable, Equatable {
         var keyedRows = Dictionary(grouping: tasks) { row in
             row.isPrivate ? Key.task(row.id) : paired[row.id] ?? .task(row.id)
         }
-        for row in live where row.category == .projects && row.state < 3 && row.finishProposal != nil {
+        lazy var links = TaskSync.OpenTaskLinks(openTasks: tasks)
+        for row in records where row.category == .projects && !row.isFrozen && row.state < 3 && row.finishProposal != nil {
             // A new action linked after the suggestion makes the project ineligible.
-            guard !tasks.contains(where: { row.links.contains($0.id) || $0.links.contains(row.id) }) else { continue }
+            guard !links.blocksCompletion(of: row) else { continue }
             keyedRows[.project(row.id)] = [row]
         }
         var result: [Self] = []

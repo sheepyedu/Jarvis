@@ -8,6 +8,42 @@ enum DreamPromptBudget {
     struct Split: Error {}
 }
 
+/// A snapshot for building one inventory and its task identity catalog.
+struct DreamTaskPairIndex {
+    private(set) var pairedTaskIDs = Set<UUID>()
+    private var firstTaskByTodo = [UUID: UUID]()
+    private var firstTodoByTask = [UUID: UUID]()
+
+    init(_ pairs: [TaskPair]) {
+        for pair in pairs {
+            // Muted pairs still protect their task. Completed pairs still supply evidence.
+            pairedTaskIDs.insert(pair.task)
+            guard pair.muted != true else { continue }
+            if firstTaskByTodo[pair.todo] == nil { firstTaskByTodo[pair.todo] = pair.task }
+            if firstTodoByTask[pair.task] == nil { firstTodoByTask[pair.task] = pair.todo }
+        }
+    }
+
+    func taskID(for todo: JournalTodo) -> UUID? {
+        todo.privateTaskID ?? firstTaskByTodo[todo.id]
+    }
+
+    func origins(in todos: [String: JournalTodo]) -> [UUID: String] {
+        // Preserve todos.first order when a direct ID and a paired ID both match.
+        var first = [UUID: (position: Int, key: String)]()
+        for (position, entry) in todos.enumerated() where first[entry.value.id] == nil {
+            first[entry.value.id] = (position, entry.key)
+        }
+        var origins = first.mapValues(\.key)
+        for (taskID, todoID) in firstTodoByTask {
+            if let paired = first[todoID], paired.position < (first[taskID]?.position ?? Int.max) {
+                origins[taskID] = paired.key
+            }
+        }
+        return origins
+    }
+}
+
 /// One chronological model pass. The caller supplies the observation horizon.
 /// The model chooses significance and actions, while Swift binds IDs, versions and evidence.
 @MainActor struct DreamPass {
@@ -213,13 +249,14 @@ enum DreamPromptBudget {
                     id: key, collection: "event", label: row.title, body: row.text,
                     at: row.date, source: row.source, ref: row.ref, mine: row.mine))
         }
+        let pairs = DreamTaskPairIndex(app.desk.taskPairs ?? [])
         let visible = Set(records.values.map(\.id))
         let shortIDs = Dictionary(uniqueKeysWithValues: records.map { ($0.value.id, $0.key) })
         for (id, row) in records.sorted(by: { $0.key < $1.key }) {
             let links = row.links.filter { visible.contains($0) }
             let linked = links.compactMap { shortIDs[$0] }.sorted().joined(separator: ",")
             let archive=row.reminderArchivedInto.flatMap {shortIDs[$0]}
-            let linkedTodo=(app.desk.taskPairs ?? []).contains{$0.task == row.id}
+            let linkedTodo = pairs.pairedTaskIDs.contains(row.id)
             let metadata = [
                 archive.map{"archivedInto=\($0)"},
                 linkedTodo ? "keepWithTodo" : nil,
@@ -256,7 +293,7 @@ enum DreamPromptBudget {
                     aliases: discovery == nil ? row.formerNames : nil))
         }
         for (id, t) in todos.sorted(by: { $0.key < $1.key }) {
-            let taskID=t.privateTaskID ?? app.desk.taskPairs?.first{$0.todo==t.id && $0.muted != true}?.task
+            let taskID = pairs.taskID(for: t)
             let task=taskID.flatMap{shortIDs[$0]}.flatMap{records[$0]}
             let available=Set(t.dreamRefs+(task?.evidenceIDs ?? [])).intersection(readback).sorted()
             let state = t.finished.flatMap { $0 < end ? "done " + $0.formatted(.iso8601) : nil } ?? "open"
@@ -315,12 +352,12 @@ enum DreamPromptBudget {
                 Self.instructions
                 + "\n\(stage.rawValue) \(start) to \(end) \(TimeZone.current.identifier) 资料过多，请用工具查全部记忆与待办。"
         }
+        let origins = pairs.origins(in: todos)
         let identities = records.compactMap { id, row -> [String]? in
             guard !row.isFrozen, row.category == .tasks || row.category == .projects else { return nil }
             let projects = row.links.compactMap { shortIDs[$0] }.filter { records[$0]?.category == .projects }.sorted()
             let source = row.isTodoSource ? "todo-mirror" : "record"
-            let paired = app.desk.taskPairs?.first { $0.task == row.id && $0.muted != true }?.todo
-            let origin = todos.first { $0.value.id == paired || $0.value.id == row.id }?.key ?? "-"
+            let origin = origins[row.id] ?? "-"
             return [id,row.category.rawValue,String(row.title.prefix(110)),String(row.state),
                 row.isPrivate ? "private" : "ordinary",source,origin,projects.joined(separator:","),row.taskDeadline?.formatted(.iso8601) ?? "-"]
         }.sorted { $0[0] < $1[0] }

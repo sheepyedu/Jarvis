@@ -35,6 +35,8 @@ struct TaskPair: Codable, Equatable {
 }
 
 extension MemoryRecord {
+    var isOpenTask: Bool { category == .tasks && !isFrozen && state < 4 }
+
     var taskDeadline: Date? {
         guard category == .tasks else { return nil }
         if let deadline { return deadline }
@@ -357,17 +359,33 @@ enum TaskSync {
         return true
     }
 
+    /// Either endpoint can carry the link. Include private tasks even without a reminder.
+    struct OpenTaskLinks {
+        private var taskIDs = Set<UUID>()
+        private var targets = Set<UUID>()
+
+        init(openTasks: some Sequence<MemoryRecord>) {
+            for task in openTasks {
+                taskIDs.insert(task.id)
+                targets.formUnion(task.links)
+            }
+        }
+
+        func blocksCompletion(of project: MemoryRecord) -> Bool {
+            targets.contains(project.id) || !taskIDs.isDisjoint(with: project.links)
+        }
+    }
+
     /// A pending project cannot be accepted after new work was linked.
     /// Drop the outdated suggestion even if the user closes that work later.
     static func clearObsoleteSuggestions(_ rows: inout [MemoryRecord]) -> Bool {
         guard rows.contains(where: { $0.finishProposal != nil }) else { return false }
-        let open = rows.filter { $0.category == .tasks && !$0.isFrozen && $0.state < 4 }
-        let tasks = Set(open.map(\.id)), parents = Set(open.flatMap(\.links))
+        lazy var links = OpenTaskLinks(openTasks: rows.lazy.filter(\.isOpenTask))
         var changed = false
         for i in rows.indices where !rows[i].isFrozen && rows[i].finishProposal != nil {
             let row = rows[i]
             if (row.category == .tasks && row.state >= 4)
-                || (row.category == .projects && (row.state >= 3 || parents.contains(row.id) || !tasks.isDisjoint(with: row.links))) {
+                || (row.category == .projects && (row.state >= 3 || links.blocksCompletion(of: row))) {
                 rows[i].finishProposal = nil
                 changed = true
             }
