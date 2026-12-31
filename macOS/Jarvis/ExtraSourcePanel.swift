@@ -36,7 +36,7 @@ struct ExtraSourcePanel:View {
                 if source.thirdParty {ThirdPartyMark()}
                 Spacer()
                 if item.connected {
-                    Toggle(t("用于 Jarvis","Use in Jarvis"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
+                    Toggle(t("用于 MemoraX Work","Use in MemoraX Work"),isOn:Binding(get:{item.selected},set:{hub.setSelected(item.id,$0)})).toggleStyle(.switch)
                 }
                 DeskPanelClose(t("关闭", "Close")) { dismiss() }
             }
@@ -66,8 +66,7 @@ struct ExtraSourcePanel:View {
                         ConnectorGuide(text:guide,raw:false,source:source.id)
                     } else {Text(item.scope(app.english))}
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.trailing,8)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
-            Divider()
+            }.deskSheetScroll()
             if !result.isEmpty {
                 DeskScrollView { Text(result).deskFont(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .frame(height: 48)
@@ -96,7 +95,7 @@ struct ExtraSourcePanel:View {
                         }
                     }
                 }.buttonStyle(.deskPrimary).disabled(working || (source.thirdParty && !consent) || (source.cloud && !item.connected && secret.isEmpty) || (needsScope && scope.isEmpty) || (source.id=="wecom" && !wecomConfigured))
-            }.sheetControls()
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 650, height: 645)
             .onAppear {
                 scope=source.receipt(hub.root)?.scope ?? (source.id=="google-workspace" ? "drive":"")
@@ -106,7 +105,7 @@ struct ExtraSourcePanel:View {
                     wecomBound=WeComConnection.hasBinding(hub.root)
                 }
                 if source.id=="apple-weather" {
-                    if scope.lowercased()=="shortcut" { weatherMode=1 }
+                    if scope.lowercased()=="shortcut" || scope == ExtraSource.weatherShortcutScope { weatherMode=1 }
                     else { weatherMode=0 }
                 }
                 if item.issue {result=message(refresh.errors[source.id] ?? source.failureCode(hub.root))}
@@ -190,7 +189,11 @@ struct ExtraSourcePanel:View {
                     Text(t("城市直连（免配置）","City weather (Zero setup)")).tag(0)
                     Text(t("Apple 快捷指令","Apple Shortcuts")).tag(1)
                 }.labelsHidden().pickerStyle(.segmented).onChange(of:weatherMode){ _,next in
-                    scope = next==1 ? "shortcut" : (scope=="shortcut" ? "" : scope)
+                    if next == 1 {
+                        if scope.lowercased() != "shortcut" { scope = ExtraSource.weatherShortcutScope }
+                    } else if scope.lowercased() == "shortcut" || scope == ExtraSource.weatherShortcutScope {
+                        scope = ""
+                    }
                 }
                 if weatherMode==0 {
                     TextField(t("输入城市名（如 北京、上海、San Francisco）","City name (e.g. Beijing, Tokyo, San Francisco)"),text:$scope)
@@ -203,7 +206,8 @@ struct ExtraSourcePanel:View {
                 } else {
                     HStack{
                         Button(t("打开快捷指令","Open Shortcuts")){NSWorkspace.shared.open(URL(string:"shortcuts://")!)}
-                        Text(t("运行名为 Jarvis Weather 的快捷指令并读取文本输出。","Runs the shortcut named Jarvis Weather and reads its text output.")).deskFont(.caption).foregroundStyle(.secondary)
+                        let name = ExtraSource.weatherShortcutName(scope)
+                        Text(t("运行名为「\(name)」的快捷指令并读取文本输出。","Runs the shortcut named \(name) and reads its text output.")).deskFont(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -331,15 +335,15 @@ struct ExtraSourcePanel:View {
         func t(_ zh:String,_ en:String)->String {english ? en:zh}
         return switch code {
         case "permission" where source=="apple-reminders":
-            t("上次未能读取提醒事项。请在「系统设置 → 隐私与安全性 → 提醒事项」允许 Jarvis 访问，然后重新同步。",
-              "Jarvis couldn’t read reminders. In System Settings → Privacy & Security → Reminders, allow Jarvis access, then sync again.")
+            t("上次未能读取提醒事项。请在「系统设置 → 隐私与安全性 → 提醒事项」允许 MemoraX Work 访问，然后重新同步。",
+              "MemoraX Work couldn’t read reminders. In System Settings → Privacy & Security → Reminders, allow MemoraX Work access, then sync again.")
         case "reminders_read":
             t("暂时无法读取提醒事项，请在提醒事项中确认列表可见后重试。",
               "Couldn’t load reminders. Check that the list is visible in Reminders and retry.")
         case "permission","source_read":
             switch source {
-            case "apple-notes":t("请检查「系统设置 → 隐私与安全性 → 自动化 → Jarvis」中的备忘录权限，然后重试。","Check Notes access under System Settings → Privacy & Security → Automation → Jarvis and retry.")
-            case "apple-weather":t("请确认「Jarvis Weather」快捷指令可运行，或改用城市名。","Check that the Jarvis Weather shortcut runs, or use a city name.")
+            case "apple-notes":t("请检查「系统设置 → 隐私与安全性 → 自动化 → MemoraX Work」中的备忘录权限，然后重试。","Check Notes access under System Settings → Privacy & Security → Automation → MemoraX Work and retry.")
+            case "apple-weather":t("请确认天气快捷指令可运行，或改用城市名。","Check that the weather shortcut runs, or use a city name.")
             default:t("无法读取来源，请核对访问权限后重试。","Couldn’t read the source. Check access and retry.")
             }
         case "scope" where source=="apple-reminders":
@@ -349,7 +353,7 @@ struct ExtraSourcePanel:View {
         case "wecom_auth":t("授权已失效。请先断开，再重新扫码并在企业微信确认。","Authorization expired. Disconnect, then scan again and confirm in WeCom.")
         case "wecom_account":t("检测到不同的机器人。请先断开旧连接再更换，避免混入其他企业的数据。","Different bot detected. Disconnect first to avoid mixing organizations.")
         case "wecom_scope":t("请在企业微信核对机器人权限，或减少所选项目后重试。","Check the bot’s permissions or try fewer scopes.")
-        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 Jarvis。","Bundled WeCom tool missing. Reinstall Jarvis.")
+        case "wecom_missing":t("缺少内置企业微信工具，请重新安装 MemoraX Work。","Bundled WeCom tool missing. Reinstall MemoraX Work.")
         case "wecom_identity":t("无法验证文档授权人。请核对身份读取权限或取消文档索引。","Cannot identify the document user. Check identity permissions or deselect Documents.")
         case "wecom_cursor":t("本次数据未读完，已保留原有记录。请减少所选项目后重试。","Incomplete result. The last snapshot was retained. Try a narrower selection.")
         case "network":t("无法连接服务，请确认网络后重试。","Cannot reach the service. Check your network and retry.")

@@ -178,7 +178,7 @@ struct PeopleView: View {
                 graph.toggle()
             }
             if !librarySample {
-                DeskMenu(bar: standaloneSearch == nil) {
+                DeskMenu(bar: standaloneSearch == nil, indicator: standaloneSearch != nil) {
                     DeskMenuAction {
                         editing = MemoryRecord(title: "", body: "", category: .people, peopleGroup: group)
                     } label: {
@@ -196,13 +196,6 @@ struct PeopleView: View {
                         Image(deskIcon: "person.badge.plus")
                     }
                 }.fixedSize()
-                    .padding(.horizontal, standaloneSearch != nil ? 10 : 0)
-                    .frame(height: 30)
-                    .overlay {
-                        if standaloneSearch != nil {
-                            Capsule().strokeBorder(.primary.opacity(0.13)).allowsHitTesting(false)
-                        }
-                    }
                     .deskTooltip(app.t("添加人物或导入联系人", "Add or import people"))
                     .accessibilityLabel(app.t("添加人物或导入联系人", "Add or import people"))
             }
@@ -226,9 +219,7 @@ struct PeopleView: View {
 
     private var empty: some View {
         VStack(spacing: 15) {
-            Image(deskIcon: "person.2")
-                .deskFont(.system(size: 27, weight: .regular))
-                .frame(width: 68, height: 68).background(.primary.opacity(0.055), in: Circle())
+            MemoryArtwork.people.frame(width: 68, height: 68)
             Text(app.t("还没有" + group.name(false), "No " + group.name(true).lowercased() + " yet")).deskFont(
                 .title3.weight(.semibold))
             Text(app.t("可以添加人物、导入联系人或编辑现有人物的分组。", "Add a person, import contacts or change someone’s group in Edit."))
@@ -273,7 +264,7 @@ struct PeopleView: View {
                             if graph {
                                 PeopleMap(
                                     rows: people, selected: focused?.id, select: { selected = $0 }, preview: preview, managedVisibility: managedVisibility
-                                ).id(group)
+                                ).id(group).padding(.bottom, DeskInsets.bottom)
                             } else {
                                 list(counts, people: people, trailing: focused == nil ? DeskInsets.side : paneGap)
                             }
@@ -286,6 +277,7 @@ struct PeopleView: View {
                             } add: {
                                 editing = MemoryRecord(title: "", body: "", category: .knowledge, links: [focused.id])
                             }
+                            .padding(.bottom, DeskInsets.bottom)
                             .frame(width: pane, height: proxy.size.height)
                             .id(focused.id)
                             .transition(reduce ? .identity : .move(edge: .trailing).combined(with: .opacity))
@@ -327,7 +319,7 @@ struct PeopleView: View {
             }
         }
         .deskSheet(
-            item: $detail,
+            item: $detail, fitsOwner: true,
             onDismiss: {
                 if let selected, let person = records.first(where: { $0.id == selected }), person.circle != group {
                     group = person.circle
@@ -419,7 +411,7 @@ struct PeopleView: View {
                 }
             }.padding(3).padding(.leading, extraLeading)
         }
-        .deskScrollGutters(trailing)
+        .deskPageScrollGutters(trailing)
         .padding(.leading, -extraLeading)
     }
 }
@@ -619,8 +611,8 @@ struct PersonNameEditor: View {
             }.pickerStyle(.segmented)
             Text(
                 app.t(
-                    "仅修改 Jarvis 中的名字。仍可搜索原名，联系人关联和记录保持不变。",
-                    "Only your Jarvis display name changes. Old names stay searchable and contact links are preserved."
+                    "仅修改 MemoraX Work 中的名字。仍可搜索原名，联系人关联和记录保持不变。",
+                    "Only your MemoraX Work display name changes. Old names stay searchable and contact links are preserved."
                 )
             )
             .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -644,7 +636,7 @@ struct PersonNameEditor: View {
                     if store.save(current) { dismiss() } else { error = true }
                 }.keyboardShortcut(.defaultAction)
                     .disabled(value.isEmpty || value.count > 120 || (value == row.title && group == row.circle))
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width: 380)
     }
 }

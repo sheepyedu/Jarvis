@@ -93,7 +93,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable().interpolation(.high).frame(width: 72, height: 72)
                 .accessibilityHidden(true)
-            Text(app.t("欢迎使用 Jarvis", "Welcome to Jarvis"))
+            Text(app.t("欢迎使用 MemoraX Work", "Welcome to MemoraX Work"))
                 .deskFont(.system(size: 25, weight: .bold)).padding(.top, 10)
                 .accessibilityAddTraits(.isHeader)
             message(state)
@@ -148,7 +148,7 @@ struct FinanceLoginView<Model: FinanceLoginModel>: View {
     @ViewBuilder private func message(_ state: FinanceLoginState) -> some View {
         switch state {
         case .waiting:
-            Text(app.t("授权完成后，Jarvis 会自动回到前台。", "Jarvis will return to the foreground after authorization.")).foregroundStyle(.secondary)
+            Text(app.t("授权完成后，MemoraX Work 会自动回到前台。", "MemoraX Work will return to the foreground after authorization.")).foregroundStyle(.secondary)
         case .failed(.configuration, _):
             Text(FinanceFailure.configuration.message(english: app.english)).foregroundStyle(.secondary)
         case let .failed(reason, _):

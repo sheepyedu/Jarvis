@@ -46,8 +46,8 @@ struct ConnectorImport: View {
                                 )
                                 .foregroundStyle(.secondary)
                                 Image(deskIcon: "chevron.right").foregroundStyle(.tertiary)
-                            }.padding(.horizontal, 16).frame(height: 52).background(
-                                .quaternary.opacity(0.4), in: .rect(cornerRadius: 14))
+                            }.padding(.horizontal, 16).frame(height: 52)
+                            .deskCard(14, lightFill: .quaternary.opacity(0.4), lightBorder: Color.clear)
                         }.deskButtonCursors(.plain)
                     }
                 }
@@ -78,13 +78,13 @@ struct ConnectorImport: View {
                 )
             )
             .foregroundStyle(.secondary).deskFont(.callout).multilineTextAlignment(.center)
-            Text(app.t("微信请导入专用连接器包。导入后默认关闭，启用「用于 Jarvis」后再选择本机归档。",
-                       "Import the dedicated WeChat package. It stays off until you enable Use in Jarvis and choose a local archive."))
+            Text(app.t("微信请导入专用连接器包。导入后默认关闭，启用「用于 MemoraX Work」后再选择本机归档。",
+                       "Import the dedicated WeChat package. It stays off until you enable Use in MemoraX Work and choose a local archive."))
                 .deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack(spacing: 12) {
-                Button(app.t("选择文件", "Choose file"), action: choose).buttonStyle(ConnectorPrimary())
+                Button(app.t("选择文件", "Choose file"), action: choose).buttonStyle(DeskMonochromeStyle())
                 Button(app.t("保存模板", "Save template"), action: template).buttonStyle(QuietPill(compact: true))
-            }.controlSize(.large).padding(.top, 7)
+            }.deskActionGroup().padding(.top, 7)
         }.frame(maxWidth: .infinity).padding(30)
             .background(
                 LinearGradient(
@@ -175,8 +175,8 @@ struct ConnectorImport: View {
                         failure = nil
                         open(item)
                     } catch { failure = error as? LocalConnector.Problem ?? .missing }
-                }.buttonStyle(ConnectorPrimary())
-            }
+                }.buttonStyle(DeskMonochromeStyle())
+            }.deskActionGroup()
             SourceWarning()
             Text(detail).foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             if let guide = item.wechatPackage?.guide(app.english ? "en-human.md" : "zh-Hans-human.md") {
@@ -194,7 +194,8 @@ struct ConnectorImport: View {
                     .deskFont(.callout).deskSelectableText().frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-        }.padding(18).background(.quaternary.opacity(0.42), in: .rect(cornerRadius: 17))
+        }.padding(18)
+        .deskCard(17, lightFill: .quaternary.opacity(0.42), lightBorder: Color.clear)
     }
 
     private func choose() {
@@ -287,7 +288,7 @@ struct LocalConnectorPanel: View {
                 Spacer()
                 if item.connected {
                     Toggle(
-                        app.t("用于 Jarvis", "Use in Jarvis"),
+                        app.t("用于 MemoraX Work", "Use in MemoraX Work"),
                         isOn: Binding(
                             get: { item.selected },
                             set: {
@@ -336,12 +337,11 @@ struct LocalConnectorPanel: View {
                             }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                }.deskSheetScroll()
             }
             if let failure { Text(failure.message(app.english)).foregroundStyle(.orange) }
-            Divider()
             HStack {
-                Button(app.t("移除", "Remove"), role: .destructive) { removing = true }.deskButtonCursors(.plain)
+                Button(app.t("移除", "Remove"), role: .destructive) { removing = true }
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction).onExitCommand { dismiss() }.buttonStyle(
                     QuietPill(compact: true))
@@ -357,10 +357,10 @@ struct LocalConnectorPanel: View {
                     }.buttonStyle(QuietPill(compact: true))
                     if let path = source.sourcePath {
                         Button(app.t("立即同步", "Sync now")) { sync(URL(fileURLWithPath: path)) }.buttonStyle(
-                            ConnectorPrimary())
+                            DeskMonochromeStyle())
                     }
                 }
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 600, height: 486)
             .deskAlert(app.t("移除这个连接器？", "Remove this connector?"), isPresented: $removing) {
                 DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
@@ -372,7 +372,7 @@ struct LocalConnectorPanel: View {
                 }
             } message: {
                 Text(
-                    app.t("移除 Jarvis 中的指南和绑定，原文件会保留。", "Removes the guides and binding from Jarvis. Keeps your file.")
+                    app.t("移除 MemoraX Work 中的指南和绑定，原文件会保留。", "Removes the guides and binding from MemoraX Work. Keeps your file.")
                 )
             }
     }
@@ -400,19 +400,5 @@ struct LocalConnectorPanel: View {
                 try? hub.updateLocal(prior)
             }
         }
-    }
-}
-
-struct ConnectorPrimary: ButtonStyle {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.deskFont(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 15).frame(height: 31)
-            .foregroundStyle(scheme == .dark ? Color(white: 0.1) : .white)
-            .background(.primary.opacity(configuration.isPressed ? 0.7 : 0.92), in: Capsule())
-            .contentShape(Capsule())
-            .opacity(enabled ? 1 : 0.5)
-            .deskHandCursor()
     }
 }

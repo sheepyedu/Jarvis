@@ -41,8 +41,8 @@ struct ImportManual: View {
                     step(
                         "04", t("更新和移除", "Refresh or remove"),
                         t(
-                            "更新原文件后，打开已导入的来源，点「立即同步」。文件移动后请重新选择。移除只清除 Jarvis 保存的指南和绑定，保留原文件。",
-                            "After editing the file, open the imported source and click Sync now. Select the file again if moved. Removing it clears Jarvis guides and the binding, keeping the original file."
+                            "更新原文件后，打开已导入的来源，点「立即同步」。文件移动后请重新选择。移除只清除 MemoraX Work 保存的指南和绑定，保留原文件。",
+                            "After editing the file, open the imported source and click Sync now. Select the file again if moved. Removing it clears MemoraX Work guides and the binding, keeping the original file."
                         ))
                 } else if page == 1 {
                     step(
@@ -91,7 +91,8 @@ struct ImportManual: View {
                     ).foregroundStyle(.secondary)
                 }
             }.textSelection(.enabled)
-        }.padding(19).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+        }.padding(19)
+        .deskCard(18, lightFill: Color.primary.opacity(0.035), lightBorder: Color.clear)
     }
     private func step(_ number: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {

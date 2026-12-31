@@ -210,7 +210,7 @@ private struct MaterialToolbar: View {
                 .init(.local, en ? "Local uploads" : "本地上传", icon: "square.and.arrow.up", identifier: "materials.source.local")
             ])
             Spacer(minLength: 8)
-            DeskMenu {
+            DeskMenu(indicator: true) {
                 DeskMenuChoice(en ? "All types" : "全部类型", selected: filter.type == nil) { filter.type = nil }
                 DeskMenuSeparator()
                 ForEach(MaterialFileType.allCases, id: \.self) { type in
@@ -223,8 +223,6 @@ private struct MaterialToolbar: View {
                 let title = filter.type.map { en ? $0.styles.en : $0.styles.zh } ?? (en ? "Filter" : "筛选")
                 Label(title, deskIcon: "line.3.horizontal.decrease")
                     .foregroundStyle(filter.type == nil ? Color.secondary : Color.accentColor)
-                    .padding(.horizontal, 10).frame(height: 32)
-                    .background(Color.primary.opacity(filter.type == nil ? 0.045 : 0.08), in: .rect(cornerRadius: 9))
             }
             .fixedSize()
             .deskTooltip(en ? "Filter by file type" : "按文件类型筛选")
@@ -486,7 +484,7 @@ struct MaterialsView: View {
                         }.padding(.horizontal, 4)
                     }
                 }
-                .deskScrollGutters()
+                .deskPageScrollGutters()
                 .deskButtonCursors(.plain).disabled(library.progress != nil)
                 .id(library.filter)
             }
@@ -540,6 +538,7 @@ struct MaterialsView: View {
                     DeskPanelClose(app.t("关闭", "Close")) { errorsVisible = false }
                 }
                 DeskScrollView { Text(verbatim: library.failures.joined(separator: "\n")).deskSelectableText() }
+                    .deskSheetScroll(.top)
             }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 520, height: 300)
         }
         .deskSheet(item: $importing, onDismiss: {
@@ -588,21 +587,20 @@ struct MaterialsView: View {
             .disabled(runtime.running != nil || eligible.isEmpty)
             .accessibilityIdentifier("materials.analyze")
             .help(app.t("先核对当前列表中可提炼的版本，确认后才发送。", "Review eligible versions in this list before sending."))
-            DeskMenu {
+            DeskMenu(indicator: true) {
                 DeskMenuAction(app.t("飞书文档", "Feishu documents")) { start("document") }
                 DeskMenuAction(app.t("飞书会议纪要", "Feishu meeting notes")) { start("meeting") }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DeskDropdownStyle.spacing) {
                     ConnectorLogo(id: "feishu", size: 18)
                     Text(app.t("飞书导入", "Import from Feishu"))
-                    Image(deskIcon: "chevron.down").deskFont(.caption)
                 }
             }.fixedSize()
                 .accessibilityIdentifier("materials.feishu")
             Button { library.chooseFiles(english: en) } label: {
                 Label(app.t("本地上传", "Upload files"), deskIcon: "square.and.arrow.up")
-            }.buttonStyle(ConnectorPrimary()).accessibilityIdentifier("materials.upload")
-        }
+            }.buttonStyle(DeskMonochromeStyle()).accessibilityIdentifier("materials.upload")
+        }.deskActionGroup()
         .fixedSize(horizontal: true, vertical: false)
     }
 

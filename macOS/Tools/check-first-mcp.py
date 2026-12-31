@@ -263,18 +263,18 @@ def check(t, app):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bundle", type=pathlib.Path, help="Path to built Jarvis.app")
+    parser.add_argument("bundle", type=pathlib.Path, help="Path to built MemoraX Work.app")
     parser.add_argument(
         "--zip",
         type=pathlib.Path,
         help="Verify that the release zip contains the tested binary",
     )
     args = parser.parse_args()
-    binary = args.bundle.resolve() / "Contents/MacOS/Jarvis"
+    binary = args.bundle.resolve() / "Contents/MacOS/MemoraX Work"
     if args.zip:
         with zipfile.ZipFile(args.zip) as archive:
             assert (
-                archive.read("Jarvis.app/Contents/MacOS/Jarvis") == binary.read_bytes()
+                archive.read("MemoraX Work.app/Contents/MacOS/MemoraX Work") == binary.read_bytes()
             )
     with tempfile.TemporaryDirectory(prefix="jarvis-first-mcp-") as folder:
         check(pathlib.Path(folder), binary)

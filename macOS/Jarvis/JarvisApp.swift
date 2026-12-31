@@ -70,7 +70,7 @@ private struct DesktopUI: App {
     }
 
     var body: some Scene {
-        Window("Jarvis", id: "desk") {
+        Window("MemoraX Work", id: "desk") {
             FinanceLoginWindow(session: session) {
                 RootDesk()
                     .modifier(DeskWindowBounds())
@@ -141,7 +141,16 @@ private struct DesktopUI: App {
                     command { app.composing = true }
                 }.keyboardShortcut("l", modifiers: .command)
                     .disabled(session.state.hasDesktopAccess && (app.section != .jarvis || app.mode != .chat || app.activeChat != nil || app.composing))
-                Button(app.t("搜索", "Search")) { command { if !app.firstRunning {app.showSearch = true} } }.keyboardShortcut("f")
+                Button(app.t("全局搜索", "Search everywhere")) {
+                    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+                    // The search field lives in a child panel. Only closing the
+                    // current search may bypass the desktop's modal guard.
+                    if app.showSearch {
+                        app.showSearch = false
+                    } else {
+                        command { if !app.firstRunning { app.showSearch = true } }
+                    }
+                }.keyboardShortcut(QuickSearch.shortcut)
                 Button(app.t("在对话中查找", "Find in conversation")) {
                     command {
                         let target = TranscriptFind.Scope.home(app.chatID)
@@ -175,7 +184,6 @@ enum DeskInsets {
     static let side: CGFloat = 20
     static let header: CGFloat = 52
     static let chatHeader: CGFloat = 40
-    static let memoryTop: CGFloat = 18
     // Reserve the window controls before the toggle when the rail is hidden.
     static let trafficGap: CGFloat = 84
     static let bottom: CGFloat = 14
@@ -249,12 +257,12 @@ struct DeskSurface: View {
             let collapsed = app.collapsed
             let expansion: CGFloat = collapsed ? 0 : 1
             let currentWidth = min(max(204, railWidth), railLimit(bounds.size.width))
-            let panel = DeskSurfaceStyle.outline(expansion: expansion)
+            let panel = DeskSurfaceStyle.outline(radius: DeskSurfaceStyle.windowRadius * expansion)
             let chat = app.section == .jarvis && app.mode == .chat && !app.firstRunning && app.hasConversationContent
-            // The memory board owns search and title. Keep the shared bar for the
-            // collapsed sidebar toolbar and the back button of a pinned topic.
-            let memoryHeader = app.section == .memory && !app.firstRunning && app.focusedTopic == nil && !collapsed
-            let headerHeight = memoryHeader ? DeskInsets.memoryTop : (chat ? DeskInsets.chatHeader : DeskInsets.header)
+            // The memory controls occupy the same row as the shared title.
+            // Sidebar motion changes the available width, never the row height.
+            let memoryHeader = app.section == .memory && !app.firstRunning && app.focusedTopic == nil
+            let headerHeight = chat ? DeskInsets.chatHeader : DeskInsets.header
             ZStack {
                 DeskBackground()
                 DeskSplitLayout(expansion: expansion, railWidth: currentWidth, headerHeight: headerHeight) {
@@ -279,7 +287,7 @@ struct DeskSurface: View {
                         .allowsHitTesting(!app.firstRunning && !collapsed)
                         .accessibilityHidden(collapsed)
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: headerHeight).allowsHitTesting(false).accessibilityHidden(true)
+                        Color.clear.frame(height: memoryHeader ? 0 : headerHeight).allowsHitTesting(false).accessibilityHidden(true)
                         // Contain the outgoing and incoming pages in one layout slot during a crossfade.
                         ZStack {
                             let memoryVisible = !app.firstRunning && app.section == .memory
@@ -305,6 +313,7 @@ struct DeskSurface: View {
                                 && (app.memoryCategory == .people || app.memoryCategory == .projects)
                             if showHome || keepHome {
                                 DreamHomeGate().environment(\.homeTranscripts, transcripts)
+                                    .padding(.bottom, app.firstRunning || app.mode == .chat || app.mode == .review ? DeskInsets.bottom : 0)
                                     .deskMeasureVisible(showHome)
                                     .opacity(showHome ? 1 : 0)
                                     .allowsHitTesting(showHome)
@@ -323,7 +332,7 @@ struct DeskSurface: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, DeskInsets.side).padding(.bottom, DeskInsets.bottom)
+                        .padding(.horizontal, DeskInsets.side)
                         // The split layout supplies each intermediate viewport. Avoid
                         // also animating the rows and hosted AppKit views inside it.
                         .transaction(value: collapsed) { $0.animation = nil }
@@ -388,7 +397,7 @@ struct RootDesk: View {
         }
         .overlay { AgentQuestionOverlay() }
         .deskSheet(item:$app.firstPanel) { page in FirstDreamPanel(stage:page) }
-        .deskAlert(app.t("Jarvis 准备就绪","Jarvis is ready"),isPresented:$app.firstReady) {
+        .deskAlert(app.t("MemoraX Work 准备就绪","MemoraX Work is ready"),isPresented:$app.firstReady) {
             DeskAlertButton(app.t("回到首页","Go to Home")) { app.mode = .chat; app.section = .jarvis }
             DeskAlertButton(app.t("查看记忆","View memories")) { app.navigate(.page(.memory)) }
         } message:{Text(app.t("首次整理完成。现在可以查看项目、任务和待办，或直接开始聊天。","Your first Dream is complete. Explore your projects and tasks or start a chat."))}
@@ -419,7 +428,7 @@ struct TopBar: View {
                         app.navigate(.page(.memory))
                     }
                     HStack(spacing: 8) {
-                        MemoryMotif(type: type).frame(width: 28, height: 28).accessibilityHidden(true)
+                        type.artwork.frame(width: 28, height: 28)
                         Text(type.name(app.english)).deskFont(.system(size: 18, weight: .semibold))
                             .deskMeasure("栏目标题", .label)
                     }
@@ -437,12 +446,16 @@ struct TopBar: View {
                     Label { Text(verbatim: folder.name) } icon: { FolderGlyph(name: folder.symbol) }
                         .deskFont(.headline).lineLimit(1)
                         .deskMeasure("文件夹标题", .label)
-                } else if app.section != .jarvis && app.section != .memory {
-                    Text(app.section.title(app.english)).deskFont(.system(size: 18, weight: .semibold))
+                } else if app.section != .jarvis {
+                    Text(app.showingMaterials ? app.t("资料库", "Materials") : app.section.title(app.english))
+                        .deskFont(.system(size: 18, weight: .semibold))
+                        .lineLimit(1).accessibilityAddTraits(.isHeader)
                         .deskMeasure("栏目标题", .label)
                 }
                 Spacer()
-                if app.collapsed && app.needsFirstDream { FirstDreamButton(compact:true) }
+                if app.collapsed && app.needsFirstDream && (app.section != .memory || app.focusedTopic != nil) {
+                    FirstDreamButton(compact:true)
+                }
                 if app.section == .jarvis {
                     if app.mode == .tasks {
                         DeskBarButton("plus", app.t("添加待办", "Add to-do"), keys: ["⇧", "⌘", "T"]) {
@@ -460,7 +473,7 @@ struct TopBar: View {
 
 private struct RecoveryDesktop: App {
     var body: some Scene {
-        Window("Jarvis", id: "recovery") {
+        Window("MemoraX Work", id: "recovery") {
             ContentUnavailableView(
                 JarvisLanguage.text("需要核对本地资料", "Review your local data"), deskIcon: "externaldrive.badge.exclamationmark",
                 description: Text(JarvisLanguage.text("上次保存未完成，且本地版本存在冲突。已保留两份资料并停止写入，请先核对本机备份。", "The last save was interrupted. Both versions have been kept. Check your local backup before you make more changes."))

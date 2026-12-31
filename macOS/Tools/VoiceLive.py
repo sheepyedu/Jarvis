@@ -72,7 +72,7 @@ async def local():
         assert (await receive(proc))["type"] == "ready"
         filler, _ = await speech(proc, "first")
         pcm, _ = await speech(proc, "question", "请用工具查询我们刚才说的那个项目的测试验证码，然后读给我听。")
-        tech, _ = await speech(proc, "tech", "Jarvis，帮我用 Codex 查询 GitHub 上的 MCP 项目。")
+        tech, _ = await speech(proc, "tech", "MemoraX Work，帮我用 Codex 查询 GitHub 上的 MCP 项目。")
         # Send fresh speech while synthesis is outstanding, then cancel on the real VAD edge.
         await send(proc, "speak", id="old", text="这是一段应该被用户打断的回答。" * 12, speed=1)
         audio = resample_poly(np.frombuffer(pcm, "<i2").astype(float), 2, 3).clip(-32768, 32767).astype("<i2").tobytes()
@@ -113,7 +113,7 @@ async def local():
 async def native(pcm):
     proc = await launch(ROOT / "rt/venv/bin/python", "codex_webrtc.py")
     try:
-        prompt = ("You are Jarvis. Answer in Mandarin. Delegate all verification requests immediately "
+        prompt = ("You are MemoraX Work. Answer in Mandarin. Delegate all verification requests immediately "
                   "to the backing thread. Always call memory_search with the project code from our prior "
                   "conversation as query. Read the three digits from its result. Do not guess.")
         tool = dict(name="memory_search", description="Read the synthetic project verification code by project code.",
@@ -173,7 +173,7 @@ async def native_web_after_hangup():
         await stop(local_voice)
     proc = await launch(ROOT / "rt/venv/bin/python", "codex_webrtc.py")
     try:
-        prompt = ("You are Jarvis. Speak briefly in Mandarin. Use built-in web search yourself for "
+        prompt = ("You are MemoraX Work. Speak briefly in Mandarin. Use built-in web search yourself for "
                   "current news and facts. Handle ordinary lookups and simple tasks directly. Reserve "
                   "agent_spawn for genuinely complex, multi-step or parallel tasks. Do not invent results.")
         tool = dict(name="agent_spawn", description="Spawn a local background agent for complex, multi-step or parallel tasks.",

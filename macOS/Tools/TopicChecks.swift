@@ -137,6 +137,33 @@ enum TopicChecks {
         print("PASS project cap, dormancy, restoration, task progress, task domains, knowledge ranking, stale editor.")
     }
 
+    static func checkRetiredCategory(in folder: URL) throws {
+        precondition(MemoryCategory.allCases == [.people, .projects, .tasks, .knowledge])
+        precondition(MemoryCategory(rawValue: "life") == nil)
+        let note = MemoryRecord(title: "Old note", body: "Original", category: .knowledge, isPrivate: true,
+                                state: 1, fields: ["0": "Hike", "2": "River"], links: [UUID()], pinned: true)
+        var archived = note
+        archived.id = UUID()
+        archived.frozenAt = .now
+        let data = try JSONEncoder().encode([note, archived])
+        let old = String(decoding: data, as: UTF8.self).replacingOccurrences(of: #""knowledge""#, with: #""life""#)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("library-v1.json")
+        try Data(old.utf8).write(to: file)
+        let library = MemoryStore(folder: folder)
+        precondition(!library.error && library.matchesSavedLibrary())
+        precondition(library.records.count == 1 && library.allRecords.count == 2)
+        let row = library.records[0]
+        precondition(row.id == note.id && row.isPrivate && row.links == note.links && row.pinned)
+        precondition(row.category == .knowledge && row.state == 0 && row.fields.isEmpty)
+        precondition(row.body == "Original\n\n原状态：计划\n活动与场景：Hike\n时间与地点：River")
+        precondition(library.allRecords.contains { $0.id == archived.id && $0.isFrozen && $0.category == .knowledge })
+        precondition(library.add(title: "New note", body: "Other"))
+        let restored = MemoryStore(folder: folder)
+        precondition(restored.allRecords == library.allRecords && restored.records.contains(row))
+        print("PASS retired category imports once, preserving links, privacy, archive and note details")
+    }
+
     static func main() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("TopicChecks-" + UUID().uuidString)
@@ -153,11 +180,9 @@ enum TopicChecks {
         var sample = MemoryPreview.records(false)
         let task = sample.first { $0.category == .tasks }!
         let project = sample.first { $0.category == .projects }!
-        let life = sample.first { $0.category == .life }!
-        let followup = TopicActions.draft(.tasks, linkedTo: life)
-        precondition(followup.state == 1 && followup.links == [life.id] && followup.isPrivate)
-        let journal = TopicActions.draft(.life)
-        precondition(journal.isPrivate && journal.occurred != nil)
+        let personal = sample.first { $0.category == .knowledge && $0.isPrivate }!
+        let followup = TopicActions.draft(.tasks, linkedTo: personal)
+        precondition(followup.state == 1 && followup.links == [personal.id] && followup.isPrivate)
         var active = task
         active.state = 2
         active.fields = ["1": "林一", "3": "周六午后", "4": "等场地方回复"]
@@ -177,24 +202,14 @@ enum TopicChecks {
         precondition(index[duplicate].count == 3)
         precondition(TopicIndex.progress(index[duplicate]) == (1, 2))
         precondition([task, active, completed, cancelled].map(TopicIndex.lane) == [0, 1, 2, 2])
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.firstWeekday = 2
-        let leap = calendar.date(from: DateComponents(year: 2024, month: 2, day: 29))!
-        var morning = life
-        morning.occurred = leap
-        var evening = life
-        evening.occurred = nil
-        evening.updated = calendar.date(byAdding: .hour, value: 17, to: leap)!
-        let dates = LifeDates([morning, evening], calendar: calendar)
-        precondition(dates.days == [leap] && dates.entries[leap]?.first?.occurred == nil)
-        let cells = dates.cells(dates.months[0])
-        precondition(cells.first! == nil && cells.count == 32 && cells.last! == leap)
+        let calendar = Calendar(identifier: .gregorian)
+        try checkRetiredCategory(in: root.appendingPathComponent("legacy"))
 
         let size = NSSize(width: 774, height: 618)
         let frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let sections: [MemoryCategory] = [.projects, .tasks, .knowledge, .life]
+        let sections: [MemoryCategory] = [.projects, .tasks, .knowledge]
         for type in sections { app.toggleShortcut(.topic(type)) }
         func capture<V: View>(_ page: V, _ name: String, dark: Bool) async throws {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -243,8 +258,8 @@ enum TopicChecks {
             let date = calendar.date(byAdding: .day, value: -offset, to: Date())!
             sample.append(
                 MemoryRecord(
-                    title: "晨跑记录", body: "沿着运河跑了三公里。", category: .life,
-                    isPrivate: true, state: 3, fields: ["2": "河岸公园"], occurred: date))
+                    title: "晨跑记录", body: "沿着运河跑了三公里。", category: .knowledge,
+                    isPrivate: true, state: 0, fields: ["0": "河岸公园"], occurred: date))
         }
         for row in sample { precondition(store.save(row)) }
         // Return from a pinned board via Materials, then inspect the regular

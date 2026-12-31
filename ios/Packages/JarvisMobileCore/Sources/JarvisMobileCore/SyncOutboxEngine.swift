@@ -148,6 +148,13 @@ public final class SyncOutboxEngine {
             opId: opId, op: op, body: body, baseRev: baseRev, queuedAt: now,
             highRisk: highRisk || OutboxMutation.risky(op, body),
             isPrivate: isPrivate || OutboxMutation.sensitive(.object(body)))
+        if op == "memory.create" || op == "memory.update" {
+            for case let category? in [body["category"], body["patch"]?.object?["category"]] {
+                guard category.string.flatMap(MobileMemoryCategory.init(rawValue:)) != nil else {
+                    throw SyncError.invalidMutation
+                }
+            }
+        }
         if let id = item.entityID, ["todo.update", "todo.delete", "memory.update"].contains(op) {
             if item.baseRev == nil { item.baseRev = try snapshot.version(entity: item.entity, id: id)?["rev"]?.int }
             if item.entity == "memory" && !snapshot.memories.contains(where: { $0.id == id && !$0.isPrivate }) {

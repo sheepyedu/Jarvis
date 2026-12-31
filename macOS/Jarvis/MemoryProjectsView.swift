@@ -268,19 +268,16 @@ struct MemoryProjectsView: View {
                 Button(app.t("取消选择", "Clear")) {
                     selectedIDs.subtract(allVisibleIDs)
                 }
-                .buttonStyle(DeskActionStyle())
                 .deskFont(.system(size: 12.5))
-                .foregroundStyle(.secondary)
             }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        }.deskActionGroup()
+        .padding(DeskSurfaceStyle.footerInset)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            DeskSurfaceStyle.outline()
                 .fill(Color.primary.opacity(scheme == .dark ? 0.06 : 0.035))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            DeskSurfaceStyle.outline()
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
         )
     }
@@ -296,14 +293,11 @@ struct MemoryProjectsView: View {
                         HStack(spacing: 6) {
                             Text(sector)
                                 .deskFont(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.primary)
                             Image(deskIcon: "chevron.right")
                                 .deskFont(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(DeskActionStyle())
+                    .buttonStyle(DeskTextLinkStyle(tint: .primary))
                 } else {
                     Text(app.t("未设置行业", "No sector"))
                         .deskFont(.system(size: 16, weight: .semibold))
@@ -334,10 +328,9 @@ struct MemoryProjectsView: View {
                             Image(deskIcon: "chevron.right")
                                 .deskFont(.system(size: 10.5, weight: .semibold))
                         }
-                        .foregroundStyle(MemoryPalette.link)
                         .padding(.vertical, 4).contentShape(Rectangle())
                     }
-                    .buttonStyle(DeskActionStyle())
+                    .buttonStyle(DeskTextLinkStyle(tint: MemoryPalette.link))
                 }
             }
 
@@ -374,9 +367,7 @@ struct MemoryProjectsView: View {
 
     private var emptyProjectsState: some View {
         VStack(spacing: 12) {
-            Image(deskIcon: "folder")
-                .deskFont(.system(size: 28))
-                .foregroundStyle(.tertiary)
+            MemoryArtwork.projects.frame(width: 40, height: 40)
             Text(
                 searching
                     ? app.t("没有匹配的项目记忆", "No matching project memories")
@@ -435,10 +426,8 @@ struct MemoryProjectsView: View {
                         Text(app.t("项目", "Projects"))
                             .deskFont(.system(size: 14, weight: .medium))
                     }
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(DeskActionStyle())
+                .buttonStyle(DeskTextLinkStyle())
 
                 Image(deskIcon: "chevron.right")
                     .deskFont(.system(size: 10.5, weight: .semibold))
@@ -521,8 +510,7 @@ struct MemoryProjectsView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(MemoryPalette.soft, in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(MemoryPalette.line))
+            .deskCard(14, lightFill: MemoryPalette.soft)
 
             // Section: 关注的项目
             VStack(alignment: .leading, spacing: 12) {
@@ -588,14 +576,7 @@ struct MemoryProjectsView: View {
                             )
                         }
                     }
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(MemoryPalette.paper)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                    )
+                    .deskCard(14, lightFill: Color.white, lightBorder: Color.primary.opacity(0.08))
                 }
             }
         }
@@ -815,10 +796,11 @@ struct ProjectStatusPillMenu: View {
     }
 
     var body: some View {
+        let badge: Color? = isUnsetAppearance ? nil : row.topicInk.opacity(0.11)
         if preview {
-            statusLabel
+            DeskDropdownStyle(badge: badge).face(statusLabel)
         } else {
-            DeskMenu {
+            DeskMenu(indicator: true, badge: badge) {
                 if row.isDormantProject {
                     DeskMenuAction(app.t("恢复跟进", "Resume tracking")) {
                         store.chooseTopicState(1, for: row)
@@ -871,8 +853,6 @@ struct ProjectStatusPillMenu: View {
                         .deskFont(.system(size: 11.5, weight: .medium))
                 }
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3.5)
             } else {
                 HStack(spacing: 4) {
                     Circle()
@@ -882,9 +862,6 @@ struct ProjectStatusPillMenu: View {
                         .deskFont(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(row.topicInk)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
-                .background(row.topicInk.opacity(0.11), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
         .lineLimit(1)
@@ -1093,7 +1070,7 @@ struct NewProjectCategorySheet: View {
                 .buttonStyle(.deskPrimary)
                 .disabled(!canSubmit)
                 .keyboardShortcut(.defaultAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset)
         .sheetBounds(width: 440, height: 315)
@@ -1195,6 +1172,7 @@ struct MoveProjectsToCategorySheet: View {
                     }
                 }
             }
+            .deskSheetScroll()
             .frame(maxHeight: 160)
 
             if failed {
@@ -1215,8 +1193,6 @@ struct MoveProjectsToCategorySheet: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .buttonStyle(DeskActionStyle())
-
                 Spacer()
 
                 Button(app.t("取消", "Cancel")) {
@@ -1238,7 +1214,7 @@ struct MoveProjectsToCategorySheet: View {
                 .buttonStyle(.deskPrimary)
                 .disabled(selectedIDs.isEmpty || targetCategories.isEmpty)
                 .keyboardShortcut(.defaultAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset)
         .sheetBounds(width: 430, height: 320)

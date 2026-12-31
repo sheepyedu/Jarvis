@@ -12,7 +12,6 @@ struct MemoryStatsCard: View {
     let onSelectCategory: (MemoryCategory) -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let sevenDays = MemoryStatsMetrics.sevenDayCounts(records: records, store: store, preview: preview, now: now)
         let sevenDayTotal = sevenDays.reduce(0) { $0 + $1.count }
 
@@ -28,10 +27,8 @@ struct MemoryStatsCard: View {
                             .deskFont(.system(size: 10.5, weight: .semibold))
                     }
                     .deskFont(.callout)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(DeskActionStyle())
+                .buttonStyle(DeskTextLinkStyle())
             }
 
             CategoryCountGrid(
@@ -64,11 +61,7 @@ struct MemoryStatsCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            MemoryPalette.paper,
-            in: shape
-        )
-        .overlay(shape.strokeBorder(MemoryPalette.line))
+        .deskCard(16, lightFill: Color.white)
     }
 }
 
@@ -117,7 +110,7 @@ struct MemoryFullStatsView: View {
                     .padding(.vertical, 2)
                     .padding(.horizontal, 1)
                 }
-                .deskScrollGutters()
+                .deskPageScrollGutters()
                 .scrollBounceBehavior(.basedOnSize)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -134,10 +127,8 @@ struct MemoryFullStatsView: View {
                     Text(app.t("总览", "Overview"))
                         .deskFont(.system(size: 13.5, weight: .medium))
                 }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(DeskActionStyle())
+            .buttonStyle(DeskTextLinkStyle())
 
             Image(deskIcon: "chevron.right")
                 .deskFont(.system(size: 10.5, weight: .semibold))
@@ -152,8 +143,7 @@ struct MemoryFullStatsView: View {
     }
 
     private func categoryCard(sevenDays: [(date: Date, label: String, count: Int)], sevenDayTotal: Int) -> some View {
-        let lifeCount = records.filter { $0.category == .life }.count
-        return statsCard {
+        statsCard {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(app.t("分类统计", "By Category"))
@@ -175,28 +165,6 @@ struct MemoryFullStatsView: View {
                     english: app.english,
                     onSelect: onSelectCategory
                 )
-
-                if lifeCount > 0 {
-                    Button {
-                        onSelectCategory(.life)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(deskIcon: MemoryCategory.life.icon)
-                                .deskFont(.caption)
-                                .foregroundStyle(MemoryCategory.life.illustrationTint)
-                            Text(app.t("生活记忆", "Life"))
-                                .deskFont(.caption)
-                                .foregroundStyle(.secondary)
-                            Text("\(lifeCount)")
-                                .deskFont(.caption.weight(.semibold))
-                                .monospacedDigit()
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(MemoryCategory.life.illustrationTint.opacity(0.10), in: Capsule())
-                    }
-                    .deskButtonCursors(.plain)
-                }
 
                 Divider().opacity(0.6)
 
@@ -276,9 +244,8 @@ struct MemoryFullStatsView: View {
                         Button(showAllProjects ? app.t("收起", "Less") : app.t("展开全部", "Show all")) {
                             showAllProjects.toggle()
                         }
-                        .buttonStyle(DeskActionStyle())
+                        .buttonStyle(DeskTextLinkStyle())
                         .deskFont(.caption)
-                        .foregroundStyle(.secondary)
                     }
                 }
 
@@ -416,15 +383,10 @@ struct MemoryFullStatsView: View {
     }
 
     private func statsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return content()
             .padding(18)
             .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
-            .background(
-                MemoryPalette.paper,
-                in: shape
-            )
-            .overlay(shape.strokeBorder(MemoryPalette.line))
+            .deskCard(16, lightFill: Color.white)
     }
 }
 
@@ -462,18 +424,7 @@ private struct CategoryStatTile: View {
     let english: Bool
     let action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @State private var hovered = false
-
-    private var iconName: String {
-        switch category {
-        case .projects: return "folder"
-        case .people: return "person.2"
-        case .tasks: return "checkmark.circle"
-        case .knowledge: return "book.closed"
-        case .life: return "leaf"
-        }
-    }
 
     private var label: String {
         if category == .tasks { return english ? "Tasks" : "待办任务" }
@@ -481,17 +432,9 @@ private struct CategoryStatTile: View {
     }
 
     var body: some View {
-        let displayTint = category.memoryTint
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(deskIcon: iconName)
-                    .deskFont(.system(size: 14, weight: .medium))
-                    .foregroundStyle(displayTint)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        displayTint.opacity(scheme == .dark ? 0.20 : 0.12),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    )
+                category.artwork.frame(width: 34, height: 34)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
@@ -562,7 +505,7 @@ private struct SevenDayBarChart: View {
                 .help(point.date.formatted(date: .abbreviated, time: .omitted) + " · " + String(point.count))
             }
         }
-        .frame(height: 98, alignment: .bottom)
+        .frame(minHeight: 98, alignment: .bottom)
     }
 }
 

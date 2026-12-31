@@ -44,7 +44,7 @@ final class NavigationUITests: XCTestCase {
     private func checkMemory(_ lang: String) {
         start(lang, route: "home-aurora")
         let memory = nativeTab("memory", lang == "en" ? "Memory" : "记忆")
-        let main = nativeTab("jarvis", "Jarvis")
+        let main = nativeTab("jarvis", "MemoraX Work")
         let category = app.buttons["memory.category.projects"]
         let map = app.buttons["memory.map"]
         let back = app.buttons["memory.back"]
@@ -55,6 +55,9 @@ final class NavigationUITests: XCTestCase {
         require(category, "overview-projects")
         XCTAssertFalse(map.exists)
         require(app.buttons["memory.category.people"], "overview-people")
+        require(app.buttons["memory.category.tasks"], "overview-tasks")
+        require(app.buttons["memory.category.knowledge"], "overview-knowledge")
+        XCTAssertFalse(app.buttons["memory.category.life"].exists)
         XCTAssertFalse(back.exists)
         capture(lang + "-memory-02-overview")
         tap(category, "projects-category")
@@ -97,7 +100,7 @@ final class NavigationUITests: XCTestCase {
         require(welcome, "landing-title")
         require(demo, "landing-demo")
         XCTAssertTrue(message.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(nativeTab("jarvis", "Jarvis").isSelected)
+        XCTAssertTrue(nativeTab("jarvis", "MemoraX Work").isSelected)
         capture(lang + "-chat-02-landing")
     }
 
@@ -162,11 +165,11 @@ final class NavigationUITests: XCTestCase {
     func testRepeatedDarkNavigation() {
         start("zh", route: "home-aurora", scheme: "dark")
         require(app.buttons["home.newChat"], "initial-home")
-        XCTAssertTrue(nativeTab("jarvis", "Jarvis").isSelected)
+        XCTAssertTrue(nativeTab("jarvis", "MemoraX Work").isSelected)
         let stops = [
             ("memory", "记忆", "memory.category.projects"),
             ("settings", "设置", "settings.connection"),
-            ("jarvis", "Jarvis", "home.newChat")
+            ("jarvis", "MemoraX Work", "home.newChat")
         ]
         for lap in 1...4 {
             for (key, label, anchor) in stops {

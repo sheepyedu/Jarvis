@@ -392,7 +392,8 @@ enum AssistantEdits {
         _ old: MemoryRecord?, _ id: UUID?, _ args: Object, dreaming: Bool = false
     ) throws -> MemoryRecord {
         let requested = (args["category"] as? String).flatMap(MemoryCategory.init(rawValue:))
-        guard let category = requested ?? old?.category, old == nil || old?.category == category else {
+        guard args["category"] == nil || requested != nil,
+            let category = requested ?? old?.category, old == nil || old?.category == category else {
             throw Failure.invalid
         }
         let locked = dreaming && old != nil ? Set(old?.userLockedFields ?? []) : Set<String>()
@@ -402,7 +403,7 @@ enum AssistantEdits {
             old
             ?? MemoryRecord(
                 id: id ?? UUID(), title: rawTitle, body: "", category: category,
-                source: "Jarvis", isPrivate: false)
+                source: "MemoraX Work", isPrivate: false)
         if !locked.contains("title") { item.title = rawTitle }
         if let source = args["source"] as? String { item.source = source }
         if let body = args["body"] as? String {

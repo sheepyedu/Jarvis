@@ -195,7 +195,7 @@ def login(
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(
-                '<title>Jarvis Feishu</title><script>history.replaceState(null,"","/done")</script>Jarvis 已收到飞书授权响应，请返回应用查看结果。'.encode()
+                '<title>MemoraX Work Feishu</title><script>history.replaceState(null,"","/done")</script>MemoraX Work 已收到飞书授权响应，请返回应用查看结果。'.encode()
             )
 
     try:

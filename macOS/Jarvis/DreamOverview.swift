@@ -257,9 +257,8 @@ struct DreamOverview: View {
                         .lineLimit(expanded ? nil : 3).fixedSize(horizontal: false, vertical: true).textSelection(
                             .enabled)
                     if body.count > (app.english ? 170 : 65) {
-                        Button(expanded ? t("收起", "Less") : t("展开", "Read more")) { expanded.toggle() }.buttonStyle(
-                            .borderless
-                        ).deskFont(.callout)
+                        Button(expanded ? t("收起", "Less") : t("展开", "Read more")) { expanded.toggle() }
+                            .buttonStyle(DeskTextLinkStyle()).deskFont(.callout)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if snapshot.events > 0 {
@@ -299,7 +298,7 @@ struct DreamOverview: View {
                 Text(t("关键节点", "Key moments")).deskFont(.headline)
                 Spacer()
                 if snapshot.moments.count > 4 {
-                    Button(t("查看全部", "See all"), action: openTimeline).buttonStyle(.borderless).deskFont(.callout)
+                    Button(t("查看全部", "See all"), action: openTimeline).buttonStyle(DeskTextLinkStyle()).deskFont(.callout)
                 }
             }
             if snapshot.moments.isEmpty {
@@ -343,7 +342,7 @@ struct DreamOverview: View {
                     app.navigate(.topic(category))
                 } label: {
                     HStack(spacing: 9) {
-                        Image(deskIcon: category.icon).foregroundStyle(category.illustrationTint).frame(width: 19)
+                        category.artwork.frame(width: 19, height: 19)
                         Text(category.name(app.english))
                         Spacer()
                         Text("\(library.records.filter{$0.category==category}.count)").monospacedDigit()

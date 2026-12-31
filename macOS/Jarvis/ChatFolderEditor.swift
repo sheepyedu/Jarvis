@@ -98,25 +98,25 @@ struct ChatFolderEditor: View {
                 .deskFont(.caption).foregroundStyle(.red).frame(height: 33)
             HStack(spacing: 12) {
                 Button { dismiss() } label: {
-                    Text(app.t("取消", "Cancel")).frame(maxWidth: .infinity, minHeight: 32)
+                    Text(app.t("取消", "Cancel")).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(FolderButtonStyle(radius: 9, outlined: true))
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("folder.cancel")
                 Button(action: submit) {
                     Text(creating ? app.t("创建", "Create") : app.t("保存", "Save"))
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(FolderButtonStyle(radius: 9, primary: true))
+                .buttonStyle(DeskMonochromeStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(title.isEmpty || duplicate || saved)
                 .accessibilityIdentifier("folder.save")
             }
             .deskFont(.system(size: 13, weight: .medium))
+            .deskSheetFooter(outerInset: 12)
         }
         .padding(12).frame(width: 420)
         .overlay(alignment: .topTrailing) {
-            DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
+            DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
         }
         .task {
             await Task.yield()
@@ -203,21 +203,17 @@ struct FolderIconGrid: View {
 private struct FolderButtonStyle: ButtonStyle {
     let radius: CGFloat
     var selected = false
-    var outlined = false
-    var primary = false
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let emphasis = configuration.isPressed ? 0.12 : hovering && enabled ? 0.06 : 0
-        let fill = Color.primary.opacity(primary ? 1 - emphasis : (selected ? 0.1 : 0) + emphasis)
+        let fill = Color.primary.opacity((selected ? 0.1 : 0) + emphasis)
         return configuration.label
-            .foregroundStyle(primary ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
+            .foregroundStyle(Color.primary)
             .background(fill, in: shape)
-            .overlay { if outlined { shape.strokeBorder(.primary.opacity(0.12)) } }
             .contentShape(shape)
             .opacity(enabled ? 1 : 0.36)
             .deskHandCursor()

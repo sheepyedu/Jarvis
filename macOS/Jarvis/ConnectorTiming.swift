@@ -171,15 +171,15 @@ struct TimingControl: View {
         }
         if item.id == "eml" { return app.t("只重新读取同一个 EML 文件。", "Re-reads only the same EML file.") }
         if item.id == "wechat-export" {
-            return app.t("Jarvis 运行时按此间隔自动重读所选桥接或导出文件，同步最新消息。", "Automatically re-reads your bridge or export file at this interval while Jarvis runs.")
+            return app.t("MemoraX Work 运行时按此间隔自动重读所选桥接或导出文件，同步最新消息。", "Automatically re-reads your bridge or export file at this interval while MemoraX Work runs.")
         }
         if item.id == "wechat" {
             return app.t("按此间隔读取已配置的本地数据。", "Reads the configured local data at this interval.")
         }
         if item.scheduled && item.id != RecordingSync.id {
-            return app.t("退出 Jarvis 后仍按此间隔刷新。", "Refreshes at this interval even after quitting Jarvis.")
+            return app.t("退出 MemoraX Work 后仍按此间隔刷新。", "Refreshes at this interval even after quitting MemoraX Work.")
         }
-        return app.t("Jarvis 运行时自动刷新，唤醒后补一次。", "Runs while Jarvis is open. Missed runs are combined after wake.")
+        return app.t("MemoraX Work 运行时自动刷新，唤醒后补一次。", "Runs while MemoraX Work is open. Missed runs are combined after wake.")
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -203,16 +203,7 @@ struct TimingControl: View {
                 if item.intervalMinutes > 0 {
                     DeskMenu(indicator: true) {
                         ForEach(options, id: \.self) { m in
-                            let label = title(m)
-                            DeskMenuAction {
-                                change(m)
-                            } label: {
-                                if item.intervalMinutes == m {
-                                    Label(label, deskIcon: "checkmark")
-                                } else {
-                                    Text(label)
-                                }
-                            }
+                            DeskMenuChoice(title(m), selected: item.intervalMinutes == m) { change(m) }
                         }
                         DeskMenuSeparator()
                         DeskMenuAction(app.t("自定义…", "Custom…")) {

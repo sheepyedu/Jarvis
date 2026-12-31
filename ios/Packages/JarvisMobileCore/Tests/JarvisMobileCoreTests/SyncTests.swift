@@ -437,6 +437,35 @@ final class SyncTests: XCTestCase {
         } catch { XCTAssertEqual(error as? SyncError, .inconsistentSnapshot) }
         XCTAssertEqual(engine.snapshot, initial)
     }
+    func testLegacyCategoryIsReadOnlyForSync() throws {
+        let engine = store()
+        let old: MobileBody = ["id": "m", "title": "散步", "category": "life", "fields": ["1": "每晚"], "rev": 5]
+        try engine.apply(.init(seq: 11, op: "memory.update", body: old))
+        let note = try XCTUnwrap(engine.snapshot.memories.first)
+        XCTAssertEqual(note.category, .knowledge)
+        XCTAssertEqual(note.body, "频率：每晚")
+        XCTAssertTrue(note.fields.isEmpty)
+        XCTAssertThrowsError(try engine.enqueue(op: "memory.create", body: ["title": "散步", "category": "life"]))
+        XCTAssertThrowsError(try engine.enqueue(op: "memory.create", body: ["category": "life", "patch": ["title": "散步"]]))
+        XCTAssertThrowsError(try engine.enqueue(op: "memory.update", body: ["memory_id": "m", "patch": ["category": "life"]]))
+        XCTAssertTrue(engine.pending.isEmpty)
+        XCTAssertEqual(engine.snapshot.memories.first, note)
+
+        // An intent saved by an earlier build must still render safely and keep its original operation payload.
+        let pending = OutboxMutation(
+            opId: UUID().uuidString, op: "memory.create",
+            body: ["title": "散步", "category": "life", "fields": ["1": "每晚"]],
+            baseRev: nil, queuedAt: now, highRisk: false, isPrivate: false)
+        let url = file()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode([pending]).write(to: url)
+        let restored = try SyncOutboxEngine(fileURL: url, snapshot: initial)
+        XCTAssertEqual(restored.pending, [pending])
+        let restoredNote = try XCTUnwrap(restored.snapshot.memories.first { $0.id == pending.id })
+        XCTAssertEqual(restoredNote.category, .knowledge)
+        XCTAssertEqual(restoredNote.body, "频率：每晚")
+        XCTAssertTrue(restoredNote.fields.isEmpty)
+    }
     func testPeopleGroupFollowsOfflineEditsAcrossLaunch() throws {
         let url = file()
         let engine = try SyncOutboxEngine(fileURL: url, snapshot: initial)

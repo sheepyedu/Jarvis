@@ -274,7 +274,7 @@ struct TopicRefinementBar: View {
     }
     private var projectMenu: some View {
         DeskMenu(indicator: true) { projectOptions } label: {
-            Label(projectName, deskIcon: "folder").lineLimit(1).truncationMode(.tail)
+            MemoryCategory.projects.artworkLabel(projectName).lineLimit(1).truncationMode(.tail)
         }.frame(maxWidth: 195).accessibilityIdentifier(type.rawValue + ".byProject").help(projectName)
     }
     @ViewBuilder private var rankOptions: some View {

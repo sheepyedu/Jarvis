@@ -43,9 +43,8 @@ struct TopicActions {
     static func draft(_ type: MemoryCategory, state: Int? = nil, linkedTo origin: MemoryRecord? = nil) -> MemoryRecord
     {
         MemoryRecord(
-            title: "", body: "", category: type, isPrivate: type == .life || origin?.isPrivate == true,
-            state: state ?? (type == .tasks ? 1 : 0), links: origin.map { [$0.id] } ?? [],
-            occurred: type == .life ? Date() : nil)
+            title: "", body: "", category: type, isPrivate: origin?.isPrivate == true,
+            state: state ?? (type == .tasks ? 1 : 0), links: origin.map { [$0.id] } ?? [])
     }
 }
 
@@ -96,27 +95,30 @@ struct TopicStateMenu: View {
     let row: MemoryRecord
     var preview = false
 
+    private var badge: Color { row.topicInk.opacity(0.11) }
+
     var body: some View {
+        if preview {
+            DeskDropdownStyle(badge: badge).face(statusLabel).fixedSize()
+        } else {
+            choices
+        }
+    }
+
+    private var statusLabel: some View {
         HStack(spacing: 5) {
             if row.category == .projects {
                 Image(deskIcon: row.projectSymbol).foregroundStyle(row.topicInk)
             } else {
                 Circle().fill(row.topicInk).frame(width: 6, height: 6)
             }
-            if preview {
-                Text(row.topicStatus(app.english)).lineLimit(1)
-            } else {
-                choices
-            }
+            Text(row.topicStatus(app.english))
         }
         .deskFont(.system(size: 11.5, weight: .medium))
-        .padding(.horizontal, 9).frame(height: 23)
-        .background(row.topicInk.opacity(0.11), in: .rect(cornerRadius: 6))
-        .fixedSize()
     }
 
     private var choices: some View {
-        DeskMenu(indicator: true) {
+        DeskMenu(indicator: true, badge: badge) {
             if row.isDormantProject {
                 DeskMenuAction(app.t("恢复跟进", "Resume tracking")) {
                     store.chooseTopicState(1, for: row)
@@ -125,18 +127,12 @@ struct TopicStateMenu: View {
             }
             ForEach(row.category.states.indices, id: \.self) { index in
                 let title = row.category.states[index]
-                DeskMenuAction {
+                DeskMenuChoice(app.t(title.0, title.1), selected: !row.isDormantProject && row.state == index) {
                     store.chooseTopicState(index, for: row)
-                } label: {
-                    if !row.isDormantProject && row.state == index {
-                        Label(app.t(title.0, title.1), deskIcon: "checkmark")
-                    } else {
-                        Text(app.t(title.0, title.1))
-                    }
                 }
             }
         } label: {
-            Text(row.topicStatus(app.english))
+            statusLabel
         }
         .fixedSize()
         .help(
@@ -177,8 +173,6 @@ struct MemoryTopicBoard: View {
             .id(highlighted)
         case .knowledge:
             KnowledgeShelf(rows: items, index: TopicIndex(library), actions: actions)
-        case .life:
-            LifeJournal(rows: items, actions: actions)
         case .people:
             EmptyView()
         }
@@ -195,7 +189,7 @@ struct TopicFlags: View {
                 Image(deskIcon: "lock.fill").foregroundStyle(.secondary).accessibilityLabel(app.t("私密", "Private"))
             }
             if row.pinned {
-                Image(deskIcon: "pin.fill").foregroundStyle(row.topicInk).rotationEffect(.degrees(30))
+                Image(deskIcon: "pin.fill").foregroundStyle(row.topicInk)
                     .accessibilityLabel(app.t("置顶", "Pinned"))
             }
         }.deskFont(.system(size: 11))
@@ -213,8 +207,8 @@ struct TopicChatButton: View {
         let disabled = preview || blockedPrivate
         let label =
             row.category == .projects
-            ? app.t("带此项目与 Jarvis 对话", "Discuss this project with Jarvis")
-            : app.t("带此任务与 Jarvis 对话", "Discuss this task with Jarvis")
+            ? app.t("带此项目与 MemoraX Work 对话", "Discuss this project with MemoraX Work")
+            : app.t("带此任务与 MemoraX Work 对话", "Discuss this task with MemoraX Work")
         Button {
             let wasChosen = app.chosen.contains(row.id)
             app.openTopicChat(row)
@@ -336,29 +330,7 @@ private struct ProjectShelf: View {
                 more(sections.active.count, expanded: $expanded)
             }
             if !sections.inactive.isEmpty {
-                let explicit = revealClosed && sections.active.isEmpty
-                let title = app.t("已结束与搁置", "Closed & inactive")
-                if !explicit {
-                    Button {
-                        revealInactive.toggle()
-                        expandInactive = false
-                    } label: {
-                        HStack(spacing: 9) {
-                            Image(deskIcon: "archivebox").foregroundStyle(.secondary)
-                            Text(title).deskFont(.headline)
-                            Text(String(sections.inactive.count)).monospacedDigit().foregroundStyle(.secondary)
-                            Spacer()
-                            Text(app.t(revealInactive ? "收起" : "展开", revealInactive ? "Collapse" : "Show"))
-                                .deskFont(.callout).foregroundStyle(.secondary)
-                            Image(deskIcon: revealInactive ? "chevron.up" : "chevron.down")
-                                .deskFont(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 14).frame(height: 42)
-                        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
-                        .contentShape(Rectangle())
-                    }.deskButtonCursors(.plain)
-                }
-                if revealInactive || explicit {
+                let inactive = VStack(alignment: .leading, spacing: 12) {
                     LazyVStack(spacing: 0) {
                         ForEach(ProjectSections.page(sections.inactive, expanded: expandInactive)) { row in
                             if row.id != sections.inactive.first?.id { Divider() }
@@ -381,6 +353,31 @@ private struct ProjectShelf: View {
                         }
                     }.padding(.horizontal, 15).modifier(MemoryPanel(radius: 15))
                     more(sections.inactive.count, expanded: $expandInactive)
+                }
+                if revealClosed && sections.active.isEmpty {
+                    inactive
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Button {
+                            revealInactive.toggle()
+                            expandInactive = false
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(deskIcon: "archivebox").foregroundStyle(.secondary)
+                                Text(app.t("已结束与搁置", "Closed & inactive")).deskFont(.headline)
+                                Text(String(sections.inactive.count)).monospacedDigit().foregroundStyle(.secondary)
+                                Spacer()
+                                Text(app.t(revealInactive ? "收起" : "展开", revealInactive ? "Collapse" : "Show"))
+                                    .deskFont(.callout).foregroundStyle(.secondary)
+                                DeskDisclosureChevron(expanded: revealInactive)
+                                    .deskFont(.caption.weight(.medium))
+                            }
+                            .padding(.horizontal, 14).frame(height: 42)
+                        }
+                        .buttonStyle(DeskTextLinkStyle(tint: .primary))
+                        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
+                        DeskDisclosureBody(expanded: revealInactive, spacing: 12) { inactive }
+                    }
                 }
             }
         }
@@ -583,7 +580,7 @@ struct TaskBoard: View {
                 } label: {
                     Label(app.t("收起", "Collapse"), deskIcon: "chevron.up")
                 }
-                .deskButtonCursors(.plain).deskFont(.callout).foregroundStyle(app.accent)
+                .buttonStyle(DeskTextLinkStyle(tint: app.accent)).deskFont(.callout)
             }
         }.padding(.horizontal, 5).frame(height: 26)
     }

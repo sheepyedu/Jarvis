@@ -236,7 +236,7 @@ struct FeishuMaterialImport: View {
                     Button(t("确认导入", "Confirm import")) { run(export: true) { try await export(preview) } }
                         .buttonStyle(.deskPrimary).disabled(busy || needsAccess)
                 }
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 690, height: 560)
         .interactiveDismissDisabled(exporting)

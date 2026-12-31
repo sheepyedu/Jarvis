@@ -326,7 +326,7 @@ def main(argv=None):
     parser.add_argument(
         "--release-app",
         type=Path,
-        help="Path to the actual Release Jarvis.app or distribution ZIP",
+        help="Path to the actual Release MemoraX Work.app or distribution ZIP",
     )
     options = parser.parse_args(argv)
     if options.repeat < 1:

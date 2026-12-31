@@ -26,7 +26,7 @@ extension EnvironmentValues {
 extension View {
     /// Attach once per window, including detached file previews.
     func deskPanelHost() -> some View {
-        modifier(DeskPanelHost())
+        modifier(DeskPanelHost()).disclosureGroupStyle(DeskDisclosureStyle())
     }
 
     func deskSheet<Panel: View>(
@@ -44,12 +44,12 @@ extension View {
     }
 
     func deskSheet<Item: Identifiable, Panel: View>(
-        item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+        item: Binding<Item?>, fitsOwner: Bool = false, onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (Item) -> Panel
     ) -> some View {
         background {
             if let value = item.wrappedValue {
-                DeskPanelAnchor(edge: nil, content: content(value), close: {
+                DeskPanelAnchor(edge: nil, fitsOwner: fitsOwner, content: content(value), close: {
                     if item.wrappedValue?.id == value.id { item.wrappedValue = nil }
                 }, didClose: onDismiss)
                 .id(value.id).transition(.identity)
@@ -85,37 +85,43 @@ extension View {
     }
 }
 
-/// The desktop and its child panels use the same contour. Draw the two
-/// hairlines inward so the panel's size and click targets never change.
+/// Draw the hairlines inward so they don't affect layout or hit targets.
 enum DeskSurfaceStyle {
-    static let radius: CGFloat = 15
+    static let windowRadius: CGFloat = 15
     static let contentInset: CGFloat = 20
     static let closeInset: CGFloat = 12
+    static let footerInset: CGFloat = 12
+    /// The footer buttons and panel share the centers of their lower corners.
+    static let radius = footerInset + DeskActionStyle.iconRadius
     static let shadowRadius: CGFloat = 14
     static let shadowOffset: CGFloat = 4
 
-    static func outline(expansion: CGFloat = 1, inset: CGFloat = 0) -> RoundedRectangle {
-        RoundedRectangle(cornerRadius: max(0, radius * expansion - inset), style: .continuous)
+    static func outline(radius: CGFloat = Self.radius, inset: CGFloat = 0) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: max(0, radius - inset), style: .continuous)
     }
 }
 
-/// Reserve the button's space in the header, but let the panel position it.
-/// A tall icon, wrapped subtitle or scrolling form must not move the close target.
+/// Measure the header's real center while the panel owns the trailing inset.
+/// Split panes and panels without a title row use a fixed corner instead.
 struct DeskPanelClose: View {
+    enum Placement { case titleRow, corner }
     private let title: String
     private let shortcut: KeyboardShortcut?
+    fileprivate let placement: Placement
     private let action: () -> Void
 
-    init(_ title: String, shortcut: KeyboardShortcut? = .cancelAction, action: @escaping () -> Void) {
+    init(_ title: String, shortcut: KeyboardShortcut? = .cancelAction, placement: Placement = .titleRow,
+         action: @escaping () -> Void) {
         self.title = title
         self.shortcut = shortcut
+        self.placement = placement
         self.action = action
     }
 
     var body: some View {
         Color.clear.frame(width: ToolGlyph.side, height: ToolGlyph.side)
             .allowsHitTesting(false).accessibilityHidden(true)
-            .preference(key: PanelCloseKey.self, value: self)
+            .anchorPreference(key: PanelCloseKey.self, value: .center) { (self, $0) }
     }
 
     fileprivate var button: some View {
@@ -127,8 +133,9 @@ struct DeskPanelClose: View {
 }
 
 private struct PanelCloseKey: PreferenceKey {
-    static var defaultValue: DeskPanelClose? { nil }
-    static func reduce(value: inout DeskPanelClose?, nextValue: () -> DeskPanelClose?) {
+    typealias Value = (DeskPanelClose, Anchor<CGPoint>)?
+    static var defaultValue: Value { nil }
+    static func reduce(value: inout Value, nextValue: () -> Value) {
         value = value ?? nextValue()
     }
 }
@@ -136,10 +143,12 @@ private struct PanelCloseKey: PreferenceKey {
 extension View {
     func deskPanelCloseLayer() -> some View {
         overlayPreferenceValue(PanelCloseKey.self) { close in
-            if let close {
-                close.button
-                    .padding([.top, .trailing], DeskSurfaceStyle.closeInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            if let (close, anchor) = close {
+                GeometryReader { bounds in
+                    let corner = DeskSurfaceStyle.closeInset + ToolGlyph.side / 2
+                    let center = close.placement == .corner ? corner : max(ToolGlyph.side / 2, bounds[anchor].y)
+                    close.button.position(x: bounds.size.width - corner, y: center)
+                }
             }
         }
         // The UI Kit's example panel owns its close action independently.
@@ -235,7 +244,11 @@ struct DeskPanelPlacement: Layout {
 @MainActor @Observable final class DeskDimming {
     let parent: DeskDimming?
     private var depth = 0
-    var opacity: Double { 1 - pow(0.86, Double(depth)) }
+    var isBlocking: Bool { depth > 0 }
+
+    func opacity(in scheme: ColorScheme) -> Double {
+        1 - pow(scheme == .dark ? 0.62 : 0.76, Double(depth))
+    }
 
     init(parent: DeskDimming? = nil) { self.parent = parent }
 
@@ -266,14 +279,16 @@ private struct DeskPanelHost: ViewModifier {
 private struct DeskBackdrop: View {
     let dimming: DeskDimming
     let card: Bool
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
             if card { DeskSurfaceStyle.outline().fill(.black) }
             else { Color.black }
         }
-        .opacity(dimming.opacity)
-        .allowsHitTesting(false)
+        .opacity(dimming.opacity(in: scheme))
+        .contentShape(Rectangle())
+        .allowsHitTesting(dimming.isBlocking)
         .accessibilityHidden(true)
     }
 }
@@ -347,7 +362,8 @@ private struct DeskPanelLayer: View {
             let shade = Color.clear
                 .contentShape(Rectangle()).accessibilityHidden(true)
             if dismissOnBackdrop {
-                shade.onTapGesture { dismiss() }
+                Button { dismiss() } label: { shade }
+                    .buttonStyle(.plain).focusable(false).accessibilityHidden(true)
             } else {
                 shade
             }
@@ -381,6 +397,33 @@ final class DeskPanelWindow: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     var dismissPopover: (() -> Void)?
     fileprivate var fadingOut = false
+    private var shield: Any?
+
+    /// AppKit can deliver a click through a transparent pixel of the child
+    /// window straight to the owner, bypassing the popover's tap gesture.
+    /// Block that route too, including native views and the dismissal fade.
+    fileprivate func shieldOwner() {
+        shield = NSEvent.addLocalMonitorForEvents(matching: [
+            .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+            .otherMouseDown, .otherMouseUp, .otherMouseDragged, .scrollWheel, .magnify, .rotate, .swipe, .mouseMoved
+        ]) { [weak self] event in
+            guard let self, let owner = self.parent, event.window === owner,
+                  owner.presentedDeskPanel === self else { return event }
+            switch event.type {
+            case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+                var top = self
+                while let child = top.presentedDeskPanel { top = child }
+                if !top.fadingOut { top.dismissPopover?() }
+            default: break
+            }
+            return nil
+        }
+    }
+
+    fileprivate func stopShielding() {
+        if let shield { NSEvent.removeMonitor(shield) }
+        shield = nil
+    }
 
     override func sendEvent(_ event: NSEvent) {
         // Keep the window in front while it fades without firing another action.
@@ -420,14 +463,16 @@ private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
         // hosting roots. Reset local list/button styling at the panel boundary.
         let environment = context.environment
         let root = content
+            .disclosureGroupStyle(DeskDisclosureStyle())
             .lineLimit(nil).buttonStyle(QuietPill(compact: true)).controlSize(.regular)
+            .environment(\.deskGroupedActions, false)
             .environment(\.deskDismiss, DeskDismiss { [weak view] in view?.requestClose() })
             .environment(\.deskDimming, view.dimming)
             .environment(\.isEnabled, true)
             .environment(\.self, environment)
         view.menuPoint = menuPoint
-        // Split panels adapt to the available width and scroll only their detail
-        // column. Keep an outer viewport only for fixed, potentially oversized forms.
+        // Adaptive panels own their scrollable content so their header and
+        // actions stay fixed. Only fixed-size forms need an outer viewport.
         let body: AnyView
         if isMenu || fitsOwner {
             body = AnyView(root)
@@ -573,6 +618,8 @@ private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
         sheet?.layoutSubtreeIfNeeded()
         sheet?.enter(over: dimming.parent)
         owner.addChildWindow(panel, ordered: .above)
+        // Menus already intercept outside events in DeskMenuEvents.
+        if !isMenu { panel.shieldOwner() }
         if owner.isKeyWindow && NSApp.isActive { panel.makeKeyAndOrderFront(nil) }
         if isMenu {
             DeskMenuEvents.shared.opened(panel)
@@ -599,6 +646,7 @@ private struct DeskPanelAnchor<Panel: View>: NSViewRepresentable {
             let finish = {
                 let owner = panel.parent
                 let restore = panel.isKeyWindow
+                panel.stopShielding()
                 owner?.removeChildWindow(panel)
                 panel.orderOut(nil)
                 panel.contentView = nil

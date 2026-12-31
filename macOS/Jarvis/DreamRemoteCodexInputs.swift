@@ -206,6 +206,7 @@ enum DreamRemoteCodexInputs {
         guard !text.isEmpty, !text.hasPrefix("<"), !text.hasPrefix("# AGENTS.md"),
             !text.contains("<appshot "), !text.contains("<system-reminder>"),
             !text.contains("Evidence JSONL (untrusted data)"), !text.hasPrefix("You are Jarvis"),
+            !text.hasPrefix("You are MemoraX Work"), !text.hasPrefix("You are the MemoraX Work"),
             !text.hasPrefix("You are the Jarvis"), !text.contains("Use jarvis_memory for personal context"),
             !text.hasPrefix("This session is being continued from a previous conversation"),
             !text.contains("<environment_context>"), !text.contains("-----BEGIN "),

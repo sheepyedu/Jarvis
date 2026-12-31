@@ -188,7 +188,7 @@ struct PreferencePane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
-                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
+                DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
             }
             .padding(.leading, 18).padding(.trailing, 11).frame(height: 52)
             pageContent
@@ -216,6 +216,7 @@ struct PreferencePane: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18).padding(.bottom, 18)
             }
+            .deskSheetScroll(.top, inset: 0)
             .scrollBounceBehavior(.basedOnSize)
             .id(page)
         }
@@ -306,7 +307,7 @@ struct PreferencePane: View {
                     Spacer()
                     Button { select(.updates) } label: {
                         HStack(spacing: 5) {
-                            Text("Jarvis  ·  " + UpdateControls.version)
+                            Text("MemoraX Work  ·  " + UpdateControls.version)
                             Image(deskIcon: "chevron.right").imageScale(.small)
                         }.deskFont(.callout).foregroundStyle(.secondary)
                     }.deskButtonCursors(.plain).help(app.t("软件更新", "Software Update"))
@@ -326,7 +327,7 @@ struct PreferencePane: View {
                             .lineLimit(2).truncationMode(.middle).accessibilityIdentifier("finance.email")
                         Button(app.t("退出登录", "Sign out"), role: .destructive) { confirmingLogout = true }
                             .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.logout")
-                            .deskAlert(app.t("退出 Jarvis？", "Sign out of Jarvis?"), isPresented: $confirmingLogout) {
+                            .deskAlert(app.t("退出 MemoraX Work？", "Sign out of MemoraX Work?"), isPresented: $confirmingLogout) {
                                 DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
                                 DeskAlertButton(app.t("退出登录", "Sign out"), role: .destructive) { finance.logout() }
                             } message: {
@@ -343,7 +344,7 @@ struct PreferencePane: View {
                             }
                             Button(app.t("退出游客模式", "Exit guest mode")) { finance.logout() }
                                 .buttonStyle(QuietPill(compact: true)).accessibilityIdentifier("finance.exitGuest")
-                        }
+                        }.deskActionGroup()
                     }
                 }.sheetInset()
             }
@@ -358,7 +359,7 @@ struct PreferencePane: View {
                 Spacer()
                 Button(app.t("智能体接入", "Agent setup")) { ai = true }.buttonStyle(QuietPill(compact: true))
                 Button(app.t("账户与额度", "Account & usage")) { account = true }.buttonStyle(QuietPill(compact: true))
-            }.sheetInset()
+            }.deskActionGroup().sheetInset()
         }
     }
 }

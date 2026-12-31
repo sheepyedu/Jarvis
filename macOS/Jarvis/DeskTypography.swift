@@ -65,6 +65,25 @@ struct DeskTypeface: Equatable {
         return NSFont(descriptor: descriptor, size: size) ?? source
     }
 
+    // SwiftUI can measure just the Latin face even when Core Text uses the
+    // Chinese fallback. Both runs share a baseline, so reserve each extreme.
+    func minimumLineHeight(for source: NSFont) -> CGFloat {
+        let primary = font(for: source)
+        let han = CTFontCreateForString(primary, "汉" as CFString, CFRangeMake(0, 1)) as NSFont
+        let above = max(source.ascender, primary.ascender, han.ascender)
+        let below = max(-source.descender, -primary.descender, -han.descender)
+        let leading = max(source.leading, primary.leading, han.leading)
+        return ceil(above + below + max(0, leading))
+    }
+
+    // Scale with the actual point size of each label, including titles and
+    // captions inside a group that inherits the menu or window font.
+    var lineHeightMultiple: CGFloat? {
+        guard self != DeskTypeface() else { return nil }
+        let base = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        return minimumLineHeight(for: base) / base.pointSize
+    }
+
     func apply(to text: NSMutableAttributedString) {
         guard self != DeskTypeface() else { return }
         text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
@@ -91,7 +110,11 @@ private struct DeskTypography: ViewModifier {
 
     func body(content: Content) -> some View {
         let faces = DeskTypeface(chinese: chinese, english: english)
+        let multiple = faces.lineHeightMultiple
         content.environment(\.deskTypeface, faces)
+            .transformEnvironment(\.lineHeight) { height in
+                if height == nil, let multiple { height = .multiple(factor: multiple) }
+            }
             .transformEnvironment(\.font) { font in
                 guard faces != DeskTypeface() else { return }
                 let source = (font ?? .body).resolve(in: context).ctFont as NSFont

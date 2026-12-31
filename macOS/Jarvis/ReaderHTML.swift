@@ -55,7 +55,7 @@ enum ReaderHTML {
         if entry.context > 0 { html += icon(.bookAI) + String(entry.context) }
         html += button("message", en ? "Copy message" : "复制消息", .copy, footer: true)
         html += button("memory", en ? "Save to memory" : "保存为记忆", .bookmark, footer: true)
-        html += button("task", en ? "Create a to-do" : "创建待办", .filePlus, footer: true)
+        html += button("task", en ? "Create a to-do" : "创建待办", .circleCheck, footer: true)
         return #"<footer data-key="footer">\#(html)</footer>"#
     }
 
@@ -194,7 +194,7 @@ struct ReaderRow: Equatable, Sendable {
 enum ReaderIcon: String, CaseIterable {
     case copy
     case bookmark
-    case filePlus = "file-plus"
+    case circleCheck = "circle-check"
     case reply
     case check
     case sliders
@@ -246,8 +246,8 @@ enum ReaderIcon: String, CaseIterable {
             ##"<g mask="url(#kubai-copy-mask-0)"><path d="M3 7.5C3 5.643 3 4.464 3.732 3.732C4.464 3 5.643 3 7.5 3L10.5 3C12.357 3 13.536 3 14.268 3.732C15 4.464 15 5.643 15 7.5L15 10.5C15 12.357 15 13.536 14.268 14.268C13.536 15 12.357 15 10.5 15L7.5 15C5.643 15 4.464 15 3.732 14.268C3 13.536 3 12.357 3 10.5Z"/></g><path d="M9 13.5C9 11.643 9 10.464 9.732 9.732C10.464 9 11.643 9 13.5 9L16.5 9C18.357 9 19.536 9 20.268 9.732C21 10.464 21 11.643 21 13.5L21 16.5C21 18.357 21 19.536 20.268 20.268C19.536 21 18.357 21 16.5 21L13.5 21C11.643 21 10.464 21 9.732 20.268C9 19.536 9 18.357 9 16.5Z"/>"##
         case .bookmark:
             ##"<path d="M5 6.95C5 4.907 5 3.611 5.805 2.805C6.611 2 7.907 2 9.95 2L14.05 2C16.093 2 17.389 2 18.195 2.805C19 3.611 19 4.907 19 6.95L19 19.583C19 20.415 19 21.121 18.561 21.561C18.121 22 17.415 22 16.583 22L16.583 22C16.417 22 16.256 22 16.124 21.943C15.992 21.887 15.881 21.771 15.767 21.65L12 17.7L8.233 21.65C8.119 21.771 8.008 21.887 7.876 21.943C7.744 22 7.583 22 7.417 22L7.417 22C6.585 22 5.879 22 5.439 21.561C5 21.121 5 20.415 5 19.583Z"/>"##
-        case .filePlus:
-            ##"<path d="M9.85 22C7.435 22 5.904 22 4.952 21.048C4 20.096 4 18.565 4 16.15L4 7.85C4 5.435 4 3.904 4.952 2.952C5.904 2 7.435 2 9.85 2L14.15 2C16.565 2 18.096 2 19.048 2.952C20 3.904 20 5.435 20 7.85L20 13.75"/><path d="M8 8L16 8"/><path d="M8 12L16 12"/><path d="M17 16L17 22M14 19L20 19"/>"##
+        case .circleCheck:
+            ##"<path d="M2 12A10 10 0 1 1 22 12A10 10 0 1 1 2 12Z"/><path d="M7.2 12.4L10.57 15.77L16.79 8.94"/>"##
         case .reply:
             ##"<path d="M3 9L15 9C16.591 9 18.117 9.632 19.243 10.757C20.368 11.883 21 13.409 21 15L21 21"/><path d="M9 3L3 9L9 15"/>"##
         case .check:

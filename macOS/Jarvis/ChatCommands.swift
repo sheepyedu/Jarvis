@@ -65,8 +65,8 @@ struct ChatCommand: Identifiable, Hashable {
             .init("review", "打开每日复盘", "Open the daily review", DeskMode.review.icon),
         ]
         if agent == .codex {rows.append(.init("goal","启动 Codex 持久目标","Start a persistent Codex goal","target","目标"))}
-        rows.append(.init("timer","在 Jarvis 设置定时任务","Schedule a Jarvis task","clock"))
-        if agent != .antigravity {rows.append(.init("schedule","在 Jarvis 设置定时任务","Schedule a Jarvis task","calendar"))}
+        rows.append(.init("timer","在 MemoraX Work 设置定时任务","Schedule a MemoraX Work task","clock"))
+        if agent != .antigravity {rows.append(.init("schedule","在 MemoraX Work 设置定时任务","Schedule a MemoraX Work task","calendar"))}
         if agent == .antigravity {
             rows += [
                 .init("schedule","交给反重力的定时任务命令","Use Antigravity’s native scheduler","calendar","任务"),
@@ -82,14 +82,14 @@ struct ChatCommand: Identifiable, Hashable {
             ]
         }
         rows += [
-            .init("memory", "选择或搜索 Jarvis 记忆", "Select or search Jarvis memories", SectionID.memory.icon),
-            .init("search", "打开 Jarvis 全局搜索", "Search Jarvis", "magnifyingglass"),
-            .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", "checkmark.circle"),
+            .init("memory", "选择或搜索 MemoraX Work 记忆", "Select or search MemoraX Work memories", SectionID.memory.icon),
+            .init("search", "打开 MemoraX Work 全局搜索", "Search MemoraX Work", "magnifyingglass"),
+            .init("todo", "创建待办，保存前可以编辑", "Prepare a new to-do", DeskMode.tasks.icon),
             .init("todos", "打开待办列表", "Show to-dos", DeskMode.tasks.icon),
             .init("recap", "打开每日复盘与生成入口", "Open reviews and generation", DeskMode.review.icon),
             .init("dream", "打开整理进度与记录", "View Dreaming activity", "moon.stars"),
             .init("connectors", "管理数据来源与授权", "Manage sources and permissions", SectionID.connectors.icon),
-            .init("settings", "打开 Jarvis 设置", "Open settings", "gearshape"),
+            .init("settings", "打开 MemoraX Work 设置", "Open settings", "gearshape"),
         ]
         return rows
     }

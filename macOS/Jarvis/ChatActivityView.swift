@@ -150,7 +150,6 @@ private struct ActivityDetails: View {
         ActivitySummary(value: value, en: en, writing: writing, steps: steps, compact: compact, voice: voice)
     }
     private var expanded: Bool { summary.primary ? disclosure.open.contains(value.id) : groupOpen }
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var timeline: some View {
         let running = summary.running
@@ -199,11 +198,9 @@ private struct ActivityDetails: View {
     }
     var body: some View {
         let running = summary.running
-        return VStack(alignment: .leading, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.14)) {
-                    if summary.primary { disclosure.toggle(value.id) } else { groupOpen.toggle() }
-                }
+                if summary.primary { disclosure.toggle(value.id) } else { groupOpen.toggle() }
             } label: {
                 HStack(spacing: 7) {
                     Image(deskIcon: running ? "sparkles" : compact ? "terminal" : "clock.arrow.circlepath").foregroundStyle(
@@ -220,10 +217,9 @@ private struct ActivityDetails: View {
                         Text("·").foregroundStyle(.tertiary)
                         Text(en ? "\(value.steps.count) steps" : "\(value.steps.count) 步").foregroundStyle(.secondary)
                     }
-                    Image(deskIcon: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(
-                        .degrees(expanded ? 90 : 0))
-                }.deskFont(.callout).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
-            }.deskButtonCursors(.plain).accessibilityIdentifier("chat.activity")
+                    DeskDisclosureChevron(expanded: expanded).font(.system(size: 10, weight: .semibold))
+                }.deskFont(.callout).padding(.vertical, 4)
+            }.buttonStyle(DeskTextLinkStyle(tint: .primary)).accessibilityIdentifier("chat.activity")
                 .accessibilityValue(expanded ? (en ? "Expanded" : "已展开") : (en ? "Collapsed" : "已收起"))
             if running && !writing {
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -232,11 +228,11 @@ private struct ActivityDetails: View {
                         Text(value.retry != nil
                             ? (en ? "The client will retry. No need to resend." : "客户端会自动重试，无需重复发送。")
                             : (en ? "No new progress for \(elapsed)s. Waiting for the client." : "已有 \(elapsed) 秒没有新进展，正在等待客户端响应。"))
-                            .deskFont(.caption).foregroundStyle(.secondary)
+                            .deskFont(.caption).foregroundStyle(.secondary).padding(.top, 7)
                     }
                 }
             }
-            if expanded {
+            DeskDisclosureBody(expanded: expanded, spacing: 7) {
                 DeskScrollView {
                     timeline.onGeometryChange(for:CGFloat.self) { geometry in
                         min(260,max(1,ceil(geometry.size.height)))
@@ -258,6 +254,6 @@ struct ChatLiveReply: View {
             ChatActivityView(value: frame.activity, en: en, writing: !frame.text.isEmpty, voice: voice, replyText:frame.text).id(frame.activity.id)
             if !frame.text.isEmpty { StreamText(text: frame.text, english: en).equatable() }
         }.frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain).accessibilityLabel("Jarvis")
+            .accessibilityElement(children: .contain).accessibilityLabel("MemoraX Work")
     }
 }

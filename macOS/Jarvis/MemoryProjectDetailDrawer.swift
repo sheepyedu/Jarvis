@@ -93,7 +93,7 @@ struct MemoryProjectDetailDrawer: View {
         let people = linked.filter { $0.category == .people }
         let knowledge = linked.filter { $0.category == .knowledge }
         let tasks = linked.filter { $0.category == .tasks }.sorted(by: TaskOrder.before)
-        let others = linked.filter { $0.category == .projects || $0.category == .life }
+        let projects = linked.filter { $0.category == .projects }
 
         return VStack(spacing: 0) {
             drawerTopBar
@@ -104,8 +104,7 @@ struct MemoryProjectDetailDrawer: View {
                     // Header tags + edit button
                     HStack(spacing: 8) {
                         HStack(spacing: 5) {
-                            Image(deskIcon: "folder")
-                                .deskFont(.system(size: 11.5, weight: .medium))
+                            MemoryArtwork.projects.frame(width: 15, height: 15)
                             Text(app.t("项目", "Project"))
                                 .deskFont(.system(size: 12, weight: .medium))
                         }
@@ -181,7 +180,7 @@ struct MemoryProjectDetailDrawer: View {
                         people: people,
                         knowledge: knowledge,
                         tasks: tasks,
-                        others: others
+                        projects: projects
                     )
                 }
                 .padding(.horizontal, 20)
@@ -217,7 +216,7 @@ struct MemoryProjectDetailDrawer: View {
                     HStack(spacing: 6) {
                         Image(deskIcon: "bubble.left.and.text.bubble.right")
                             .deskFont(.system(size: 13, weight: .medium))
-                        Text(app.t("加入对话问 Jarvis", "Ask Jarvis in Chat"))
+                        Text(app.t("加入对话问 MemoraX Work", "Ask MemoraX Work in Chat"))
                             .deskFont(.system(size: 13, weight: .semibold))
                     }
                 }
@@ -226,11 +225,11 @@ struct MemoryProjectDetailDrawer: View {
                 .help(
                     blockedPrivate
                         ? app.t("私密项目需开启完全访问后才能附加到对话", "Enable Full Access to attach private projects to chat")
-                        : app.t("带此项目进入对话", "Discuss this project with Jarvis")
+                        : app.t("带此项目进入对话", "Discuss this project with MemoraX Work")
                 )
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .deskSheetFooter()
+            .padding(.top, DeskSurfaceStyle.footerInset)
         }
         .deskSheet(item: $editingRecord) { record in
             MemoryEditor(initial: record, fixedTopic: true, editingExisting: true) { _ in }
@@ -295,7 +294,7 @@ struct MemoryProjectDetailDrawer: View {
                     Text(currentCategory.displayName(app.english))
                         .deskFont(.system(size: 13.5, weight: .medium))
                 } else {
-                    DeskMenu {
+                    DeskMenu(indicator: true) {
                         ForEach(store.projectCategories) { cat in
                             DeskMenuChoice(cat.displayName(app.english), selected: cat.id == currentCategory.id) {
                                 var updated = row
@@ -304,14 +303,8 @@ struct MemoryProjectDetailDrawer: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text(currentCategory.displayName(app.english))
-                                .deskFont(.system(size: 13.5, weight: .medium))
-                                .foregroundStyle(.primary)
-                            Image(deskIcon: "chevron.up.chevron.down")
-                                .deskFont(.system(size: 9.5))
-                                .foregroundStyle(.tertiary)
-                        }
+                        Text(currentCategory.displayName(app.english))
+                            .deskFont(.system(size: 13.5, weight: .medium))
                     }
                     .fixedSize()
                 }
@@ -335,7 +328,6 @@ struct MemoryProjectDetailDrawer: View {
                             if let sector = row.resolvedSector {
                                 Text(sector)
                                     .deskFont(.system(size: 13.5, weight: .medium))
-                                    .foregroundStyle(.primary)
                             } else {
                                 Image(deskIcon: "plus")
                                     .deskFont(.system(size: 11, weight: .medium))
@@ -343,9 +335,8 @@ struct MemoryProjectDetailDrawer: View {
                                     .deskFont(.system(size: 13, weight: .medium))
                             }
                         }
-                        .foregroundStyle(row.resolvedSector == nil ? .blue : .primary)
                     }
-                    .buttonStyle(DeskActionStyle())
+                    .buttonStyle(DeskTextLinkStyle(tint: row.resolvedSector == nil ? .blue : .primary))
                     .deskPopover(isPresented: $showingSectorPopover, arrowEdge: .bottom) {
                         SectorEditPopover(
                             initialSector: row.resolvedSector ?? "",
@@ -377,14 +368,14 @@ struct MemoryProjectDetailDrawer: View {
 
                 if preview {
                     if let stage = row.investmentStage {
-                        stagePill(stage)
+                        DeskDropdownStyle(badge: stage.color.opacity(0.12)).face(stageLabel(stage))
                     } else {
                         Text(app.t("未设置", "Unset"))
                             .deskFont(.system(size: 13))
                             .foregroundStyle(.tertiary)
                     }
                 } else {
-                    DeskMenu {
+                    DeskMenu(indicator: true, badge: row.investmentStage?.color.opacity(0.12)) {
                         ForEach(InvestmentStage.allCases) { stage in
                             DeskMenuChoice(stage.label(app.english), selected: row.investmentStage == stage) {
                                 var updated = row
@@ -402,7 +393,7 @@ struct MemoryProjectDetailDrawer: View {
                         }
                     } label: {
                         if let stage = row.investmentStage {
-                            stagePill(stage)
+                            stageLabel(stage)
                         } else {
                             HStack(spacing: 3) {
                                 Image(deskIcon: "plus")
@@ -423,7 +414,7 @@ struct MemoryProjectDetailDrawer: View {
         }
     }
 
-    private func stagePill(_ stage: InvestmentStage) -> some View {
+    private func stageLabel(_ stage: InvestmentStage) -> some View {
         HStack(spacing: 4) {
             Circle()
                 .fill(stage.color)
@@ -432,9 +423,6 @@ struct MemoryProjectDetailDrawer: View {
                 .deskFont(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(stage.color)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3.5)
-        .background(stage.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     // MARK: - Structured Content Sections
@@ -542,9 +530,8 @@ struct MemoryProjectDetailDrawer: View {
                                     } label: {
                                         Label(app.t("已建待办", "To-do added"), deskIcon: "checkmark.circle.fill")
                                             .deskFont(.system(size: 11.5, weight: .medium))
-                                            .foregroundStyle(.green)
                                     }
-                                    .buttonStyle(DeskActionStyle())
+                                    .buttonStyle(DeskTextLinkStyle(tint: .green))
                                 } else if !preview {
                                     Button {
                                         quickTodoDraft = ProjectQuickTodoDraft(
@@ -554,7 +541,7 @@ struct MemoryProjectDetailDrawer: View {
                                         )
                                     } label: {
                                         HStack(spacing: 2) {
-                                            Image(deskIcon: "plus")
+                                            Image(deskIcon: DeskMode.tasks.icon)
                                                 .deskFont(.system(size: 10, weight: .medium))
                                             Text(app.t("待办", "To-do"))
                                                 .deskFont(.system(size: 11.5, weight: .medium))
@@ -600,14 +587,13 @@ struct MemoryProjectDetailDrawer: View {
                 if let actionTitle = trailingActionTitle, let action = onTrailingAction {
                     Button(action: action) {
                         HStack(spacing: 3) {
-                            Image(deskIcon: "plus")
+                            Image(deskIcon: DeskMode.tasks.icon)
                                 .deskFont(.system(size: 10.5, weight: .medium))
                             Text(actionTitle)
                                 .deskFont(.system(size: 12, weight: .medium))
                         }
-                        .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(DeskActionStyle())
+                    .buttonStyle(DeskTextLinkStyle())
                 }
             }
             content()
@@ -696,7 +682,7 @@ struct MemoryProjectDetailDrawer: View {
                         )
                         .deskFont(.system(size: 12.5, weight: .medium))
                     }
-                    .buttonStyle(DeskActionStyle())
+                    .buttonStyle(DeskTextLinkStyle())
                 }
             }
             .padding(.top, 8)
@@ -814,7 +800,7 @@ struct MemoryProjectDetailDrawer: View {
         people: [MemoryRecord],
         knowledge: [MemoryRecord],
         tasks: [MemoryRecord],
-        others: [MemoryRecord]
+        projects: [MemoryRecord]
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -865,10 +851,10 @@ struct MemoryProjectDetailDrawer: View {
                     }
                 }
 
-                if !others.isEmpty {
-                    linkedGroup(title: app.t("其他关联", "Other Linked")) {
-                        ForEach(others) { other in
-                            linkedOtherRow(project: row, other: other)
+                if !projects.isEmpty {
+                    linkedGroup(title: app.t("相关项目", "Related Projects")) {
+                        ForEach(projects) { other in
+                            linkedProjectRow(project: row, other: other)
                         }
                     }
                 }
@@ -1020,7 +1006,7 @@ struct MemoryProjectDetailDrawer: View {
         )
     }
 
-    private func linkedOtherRow(project: MemoryRecord, other: MemoryRecord) -> some View {
+    private func linkedProjectRow(project: MemoryRecord, other: MemoryRecord) -> some View {
         HStack(spacing: 10) {
             Button {
                 onOpenLinked?(other)
@@ -1173,18 +1159,15 @@ private struct SectorEditPopover: View {
                     Button(app.t("清除", "Clear")) {
                         onSave(nil)
                     }
-                    .buttonStyle(DeskActionStyle())
-                    .deskFont(.caption)
-                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(app.t("保存", "Save")) {
                     onSave(cleaned.isEmpty ? nil : cleaned)
                 }
                 .buttonStyle(.deskPrimary)
-                .controlSize(.small)
                 .disabled(isBroad)
             }
+            .deskSheetFooter(outerInset: 14)
         }
         .padding(14)
         .frame(width: 300)
@@ -1238,9 +1221,7 @@ private struct ProjectQuickTodoSheet: View {
             }
 
             HStack(spacing: 6) {
-                Image(deskIcon: "folder.fill")
-                    .deskFont(.caption)
-                    .foregroundStyle(.blue)
+                MemoryArtwork.projects.frame(width: 15, height: 15)
                 Text(app.t("关联项目：\(project.title)", "Linked project: \(project.title)"))
                     .deskFont(.caption)
                     .foregroundStyle(.secondary)
@@ -1275,16 +1256,14 @@ private struct ProjectQuickTodoSheet: View {
                     dismiss()
                 }
                 .buttonStyle(QuietPill(compact: true))
-                .controlSize(.large)
 
                 Button(app.t("创建待办", "Create To-do")) {
                     createTodo()
                 }
                 .buttonStyle(.deskPrimary)
-                .controlSize(.large)
                 .disabled(cleanedTitle.isEmpty)
                 .keyboardShortcut(.defaultAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset)
         .sheetBounds(width: 440, height: 275)
@@ -1385,7 +1364,7 @@ struct MemoryLinkPickerSheet: View {
         }
     }
 
-    private let categoryOrder: [MemoryCategory] = [.people, .knowledge, .tasks, .projects, .life]
+    private let categoryOrder: [MemoryCategory] = [.people, .knowledge, .tasks, .projects]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1398,7 +1377,7 @@ struct MemoryLinkPickerSheet: View {
                         DeskMenuAction {
                             linkedDraft = TopicActions.draft(type, linkedTo: source)
                         } label: {
-                            Label(type.name(app.english), deskIcon: type.icon)
+                            type.artworkLabel(type.name(app.english))
                         }
                     }
                 } label: {
@@ -1425,9 +1404,7 @@ struct MemoryLinkPickerSheet: View {
                             if !group.isEmpty {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 5) {
-                                        Image(deskIcon: cat.icon)
-                                            .deskFont(.caption)
-                                            .foregroundStyle(cat.color)
+                                        cat.artwork.frame(width: 16, height: 16)
                                         Text(cat.name(app.english))
                                             .deskFont(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(.secondary)
@@ -1479,6 +1456,7 @@ struct MemoryLinkPickerSheet: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .deskSheetScroll(.top)
             }
         }
         .padding(DeskSurfaceStyle.contentInset)

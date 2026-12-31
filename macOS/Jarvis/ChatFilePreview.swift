@@ -101,7 +101,7 @@ struct ChatFilePreview: View {
                             Button(en ? "Previous" : "上一页") { documentPage -= 1 }.disabled(documentPage == 0)
                             Text("\(slice.index + 1) / \(slice.count)").monospacedDigit()
                             Button(en ? "Next" : "下一页") { documentPage += 1 }.disabled(documentPage + 1 >= slice.count)
-                        }.disabled(documentPage != slice.index)
+                        }.deskActionGroup().disabled(documentPage != slice.index)
                     }
                 }
                 else if let html {

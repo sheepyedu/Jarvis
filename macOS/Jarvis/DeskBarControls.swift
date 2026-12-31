@@ -12,6 +12,104 @@ struct DeskBarGroup<Content: View>: View {
 
 typealias DeskBarButton = ToolGlyph
 
+private enum DisclosureMotion {
+    static let animation = Animation.smooth(duration: 0.24)
+}
+
+struct DeskDisclosureChevron: View {
+    let expanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        Image(deskIcon: "chevron.right")
+            .rotationEffect(.degrees(expanded ? 90 : 0))
+            .animation(reduced ? nil : DisclosureMotion.animation, value: expanded)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Keep the natural content height while the viewport opens downward.
+/// Siblings move with the visible edge, even when the window width changes.
+private struct DisclosureViewport: Layout {
+    let progress: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let body = subviews.first else { return .zero }
+        let size = body.sizeThatFits(.init(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: size.height * progress)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: .init(width: bounds.width, height: nil))
+    }
+}
+
+/// Driving the lifecycle from the presented fraction keeps the same views on
+/// a quick reversal, but releases heavy content when fully collapsed.
+private struct DisclosureReveal<Content: View>: View, Animatable {
+    var progress: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        DisclosureViewport(progress: min(1, max(0, progress))) {
+            if progress > 0 {
+                content().transition(.identity)
+            }
+        }
+        .clipped()
+        .contentShape(Rectangle())
+    }
+}
+
+struct DeskDisclosureBody<Content: View>: View {
+    let expanded: Bool
+    var spacing: CGFloat = 8
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        DisclosureReveal(progress: expanded ? 1 : 0) {
+            VStack(alignment: .leading, spacing: spacing) { content() }
+                .padding(.top, spacing)
+        }
+        .allowsHitTesting(expanded)
+        .accessibilityHidden(!expanded)
+        .animation(reduced ? nil : DisclosureMotion.animation, value: expanded)
+    }
+}
+
+struct DeskDisclosureStyle: DisclosureGroupStyle {
+    @Environment(\.locale) private var locale
+
+    func makeBody(configuration: Configuration) -> some View {
+        let expanded = configuration.isExpanded
+        let english = locale.language.languageCode != "zh"
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { configuration.isExpanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    DeskDisclosureChevron(expanded: expanded)
+                        .font(.system(size: 10, weight: .semibold)).frame(width: 10)
+                    configuration.label
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(DeskTextLinkStyle(tint: .primary))
+            .accessibilityValue(expanded ? (english ? "Expanded" : "已展开") : (english ? "Collapsed" : "已收起"))
+            .onKeyPress(.rightArrow) { configuration.isExpanded = true; return .handled }
+            .onKeyPress(.leftArrow) { configuration.isExpanded = false; return .handled }
+            DeskDisclosureBody(expanded: expanded) {
+                // SwiftUI consumes the outer style at the first group.
+                configuration.content.disclosureGroupStyle(DeskDisclosureStyle())
+            }
+            .padding(.leading, 16)
+        }
+    }
+}
+
 struct ToolGlyph: View {
     static let side = DeskActionStyle.iconSide
     let icon: String
@@ -107,11 +205,10 @@ struct PageTabStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let active = enabled && (hovered || configuration.isPressed)
+        let highlighted = selected || (enabled && (hovered || configuration.isPressed))
         configuration.label
-            .foregroundStyle(selected || active ? Color.primary : Color.secondary)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.13 : selected ? 0.075 : active ? 0.04 : 0),
-                        in: .rect(cornerRadius: 9))
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .background(Color.primary.opacity(highlighted ? 0.075 : 0), in: .rect(cornerRadius: 9))
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.5)
             .onHover { hovered = $0 }

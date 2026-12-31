@@ -163,7 +163,7 @@ struct AgentQuestionCard: View {
         switch row.destination.kind {
         case .desktop: return "Desktop"
         case .cli: return t("终端", "Terminal")
-        case .home: return "Jarvis"
+        case .home: return "MemoraX Work"
         case .work: return t("聊天", "Chat")
         }
     }
@@ -187,15 +187,14 @@ struct AgentQuestionCard: View {
                 }
                 Button(t("稍后", "Later")) { inbox.expanded = false }.buttonStyle(.borderless).keyboardShortcut(.cancelAction)
             }
-            Divider()
             ScrollViewReader { scroll in
                 // A single copy of each field keeps Return and focus bound to
                 // the same question when the card switches to scrolling.
                 DeskScrollView {
                     questions.padding(4).fixedSize(horizontal:false,vertical:true)
                         .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
-                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
-                    .frame(height:min(340,questionHeight)).scrollBounceBehavior(.basedOnSize)
+                }.deskSheetScroll()
+                    .frame(height:min(340, questionHeight + 2 * SheetScrollBody.contentInset)).scrollBounceBehavior(.basedOnSize)
                     .onChange(of: target) { _, id in if let id { scroll.scrollTo(id, anchor: .center) } }
                     .onAppear { editing = row.nextUnanswered(after: nil) }
             }
@@ -214,7 +213,7 @@ struct AgentQuestionCard: View {
                     } else {
                         app.flash(t("会话不可用", "Conversation unavailable"))
                     }
-                }.buttonStyle(.borderless)
+                }
                 Spacer()
                 Button(
                     row.questions.first?.externalOnly == true
@@ -223,10 +222,10 @@ struct AgentQuestionCard: View {
                             ? t("下一题", "Next question") : t("提交回答", "Submit answers")
                 ) { advance(editing) }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.deskPrimary).controlSize(.large)
+                .buttonStyle(.deskPrimary)
                 .disabled(row.questions.count == 1 && row.nextUnanswered(after: editing) != nil)
                 .accessibilityIdentifier("agent.question.submit")
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.disabled(row.sending).padding(DeskSurfaceStyle.contentInset).frame(width: 530)
     }
     private var questions: some View {

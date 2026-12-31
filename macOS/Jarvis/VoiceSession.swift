@@ -272,7 +272,7 @@ private final class VoicePipe: @unchecked Sendable {
         complex, multi-step or parallel tasks. If a requested capability is missing, explain it instead of
         spawning an agent to circumvent it. For an existing background agent use agent_status; do not respawn
         it just because the user checks progress or stops speaking. Always pass a stable request_id.
-        After spawning acknowledge once and let Jarvis return the results to this conversation automatically.
+        After spawning acknowledge once and let MemoraX Work return the results to this conversation automatically.
         """
         }
     }
@@ -503,7 +503,7 @@ private final class VoicePipe: @unchecked Sendable {
             let granted = await settings.requestMicPermission()
             guard active, session == id else { return }
             guard granted else {
-                fail(app.t("请在系统设置中允许 Jarvis 使用麦克风。", "Allow Jarvis to use the microphone in System Settings."))
+                fail(app.t("请在系统设置中允许 MemoraX Work 使用麦克风。", "Allow MemoraX Work to use the microphone in System Settings."))
                 return
             }
             guard app.chatID == nil || app.pending != app.chatID, app.effectiveHomeAccess == access, app.chatID == origin,
@@ -645,7 +645,7 @@ private final class VoicePipe: @unchecked Sendable {
             host = bridge
             let config = bridge.thread(options, directory: home.directory, inherited: [:])
             let history = Self.buildHistoryInjection(from: app.activeChat?.entries ?? [], access: access)
-            let prompt = "You are Jarvis, a bilingual voice assistant. Speak briefly.\n" + Self.voicePolicy(access)
+            let prompt = "You are MemoraX Work, a bilingual voice assistant. Speak briefly.\n" + Self.voicePolicy(access)
             if !link.bootstrap {
                 statusDetail = app.t("正在连接 Codex 实时语音…", "Connecting to Codex Realtime…")
             }
@@ -1328,7 +1328,7 @@ private final class VoicePipe: @unchecked Sendable {
                       let value = answers[field.id], field.accepts(value), self.offered.remove(request) != nil else { return false }
                 let ok = value == field.choices.first?.label && job.date > Date() && save(job)
                 if ok { self.receipts.append(job.id) }
-                complete(ok ? "Saved in Jarvis \(job.id)" : "Not saved. Do not retry.", ok)
+                complete(ok ? "Saved in MemoraX Work \(job.id)" : "Not saved. Do not retry.", ok)
                 return true
             }))
         } else {

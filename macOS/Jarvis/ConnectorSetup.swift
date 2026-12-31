@@ -206,23 +206,23 @@ struct ConnectorSetup: View {
             return t("请核对登录账号和授权范围，确认该账号可以打开要同步的内容。","Check the signed-in account and permissions for the selected content.")
         case "http_429","rate_limited": return t("请求过于频繁，稍后再试。","Too many requests. Try again later.")
         case "browser_bound_permission":
-            return t("已保存配置。请给 Jarvis 开启完全磁盘访问，重新打开 Jarvis 后点「立即同步」。","Profiles saved. Allow Full Disk Access for Jarvis, reopen it, then click Sync now.")
+            return t("已保存配置。请给 MemoraX Work 开启完全磁盘访问，重新打开 MemoraX Work 后点「立即同步」。","Profiles saved. Allow Full Disk Access for MemoraX Work, reopen it, then click Sync now.")
         case "browser_bound_busy":
             return t("已保存配置。浏览器正占用历史记录，稍后点「立即同步」。","Profiles saved. The browser history is busy. Try Sync now again shortly.")
         case "browser_bound_format":
-            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查 Jarvis 更新。","Profiles saved. Check for a Jarvis update to read this history format.")
+            return t("已保存配置。当前版本无法读取这种浏览器历史格式，请检查 MemoraX Work 更新。","Profiles saved. Check for a MemoraX Work update to read this history format.")
         case "browser_bound_unavailable":
             return t("已保存配置。请在浏览器打开这些个人资料，确认有本地历史记录，再点「立即同步」。","Profiles saved. Open them in your browser, check for local history and click Sync now.")
         case "messages_missing","whatsapp_missing","whatsapp_unavailable","messages_unavailable":
             return id=="whatsapp" ? t("请打开 Mac 版 WhatsApp，完成手机配对，等会话出现在 Mac 后再读取范围。","Open WhatsApp on your Mac, link your phone and wait for conversations before loading choices.")
             : t("请在 Mac 的「信息」里登录，等会话同步到这台 Mac 后再读取范围。","Sign in to Messages and wait for conversations to sync to this Mac, then load choices.")
         case "local_permission","history_permission":
-            return t("请在「完全磁盘访问」里打开 Jarvis，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for Jarvis, reopen the app as prompted, then click Load choices.")
+            return t("请在「完全磁盘访问」里打开 MemoraX Work，按提示重新打开应用，再点「读取范围」。","Allow Full Disk Access for MemoraX Work, reopen the app as prompted, then click Load choices.")
         case "sync_busy": return t("来源正在写入数据。稍等片刻后再试。","The source is being updated. Try again shortly.")
         case "unsupported_schema","unsupported_store","unknown_store":
-            return t("当前版本无法读取这种本地记录格式。请检查 Jarvis 更新。","This local data format is not supported. Check for a Jarvis update.")
+            return t("当前版本无法读取这种本地记录格式。请检查 MemoraX Work 更新。","This local data format is not supported. Check for a MemoraX Work update.")
         case "calendar_denied","calendar_write_only":
-            return t("请在「系统设置 → 隐私与安全性 → 日历」给 Jarvis 完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for Jarvis and load choices again.")
+            return t("请在「系统设置 → 隐私与安全性 → 日历」给 MemoraX Work 完全访问权限，再读取范围。","In System Settings → Privacy & Security → Calendars, allow full access for MemoraX Work and load choices again.")
         case "calendar_not_determined":
             return t("回到日历卡片申请权限，在 Mac 提示里选「允许完全访问」。","Request access on the Calendar card and allow full access in the Mac prompt.")
         case "calendar_restricted":
@@ -230,7 +230,7 @@ struct ConnectorSetup: View {
         case "calendar_unavailable":
             return t("请先在 Mac 的「日历」中检查日程是否已同步，再重新读取。","Check that events are visible in Calendar on this Mac, then reload.")
         case "PermissionError", "OperationalError", "history_unavailable":
-            return t("检查来源是否有数据，以及 Jarvis 的磁盘或日历权限。", "Check local data, disk or calendar access.")
+            return t("检查来源是否有数据，以及 MemoraX Work 的磁盘或日历权限。", "Check local data, disk or calendar access.")
         default: return t("未完成。请按指南核对来源、网络和权限。", "Check source, network and permissions.")
         }
     }
@@ -509,7 +509,7 @@ struct ConnectorSetup: View {
                         }
                         Spacer()
                         Button(t("同步此目录", "Sync this folder")) {path=location.url.path;ask("folder")}.buttonStyle(.deskPrimary)
-                    }
+                    }.deskActionGroup()
                 } else {Button(t("修改目录","Change folder")){pick("folder")}}
             }
         }
@@ -524,7 +524,7 @@ struct ConnectorSetup: View {
                     .disabled(editingHub.busyID != nil || (!item.connected && !connectedThisVisit && item.lastSync == nil))
                 Button(t("检查后台授权", "Check background access")) { perform("check") }
                     .disabled(!item.connected && !connectedThisVisit && item.lastSync == nil)
-            }
+            }.deskActionGroup()
         }
         if materialsAuthorized == nil && (social || cloud) && (item.connected || connectedThisVisit) && !(id == "feishu" ? mode == 2 : social && mode == 1) {
             Button(t("移除本机凭据", "Remove saved credential"), role: .destructive) { ask("disconnect") }.buttonStyle(
@@ -543,8 +543,8 @@ struct ConnectorSetup: View {
         if id == "jarvis" {
             Text(
                 t(
-                    "勾选退出 Jarvis 后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
-                    "Select sources to refresh after quitting Jarvis. Per-source switches and modes take precedence. Default 20 minutes."
+                    "勾选退出 MemoraX Work 后仍可刷新的来源。各来源的开关和同步方式优先。未设置时默认每 20 分钟。",
+                    "Select sources to refresh after quitting MemoraX Work. Per-source switches and modes take precedence. Default 20 minutes."
                 ))
         }
         if id == "x" {
@@ -566,7 +566,7 @@ struct ConnectorSetup: View {
                 Text(t("已选 \(selected.count)", "\(selected.count) selected")).monospacedDigit()
                 Button(t("全选结果", "Select results")) { selected.formUnion(visible.map(\.id)) }
                 Button(t("清空", "Clear")) { selected.removeAll() }
-            }
+            }.deskActionGroup()
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(visible) { r in
                     Toggle(
@@ -599,7 +599,6 @@ struct ConnectorSetup: View {
                         .disabled(busy)
                 }
             }
-            Divider()
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     authFields
@@ -615,7 +614,7 @@ struct ConnectorSetup: View {
                         selection
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset).disabled(busy)
+            }.deskSheetScroll().disabled(busy)
             if busy {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -636,7 +635,6 @@ struct ConnectorSetup: View {
                     Link(id=="calendar" ? t("打开日历权限", "Open Calendar access") : t("打开完全磁盘访问", "Open Full Disk Access"), destination:permissionURL)
                 }
             }
-            Divider()
             HStack {
                 Button(materialsAuthorized != nil ? t("取消", "Cancel") : feishuCLI ? t("关闭", "Close") : t("完成", "Done")) {
                     dismiss()
@@ -653,7 +651,7 @@ struct ConnectorSetup: View {
                         editingHub.busyID != nil || result == nil || (selected.isEmpty && id != "jarvis")
                             || (id == "x" && (account.isEmpty || path.isEmpty)))
                 }
-            }.disabled(busy)
+            }.disabled(busy).deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 580, height: 500).controlSize(.regular).textFieldStyle(.roundedBorder)
             .interactiveDismissDisabled(busy)
             .onChange(of: mode) { _, _ in

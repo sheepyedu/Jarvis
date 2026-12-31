@@ -41,13 +41,8 @@ struct BriefingAction: View {
     var label: String
     var running: Bool
     var action: () -> Void
-    @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.colorScheme) private var scheme
-    @State private var hovered = false
     var body: some View {
-        let dark = scheme == .dark
-        let fill = dark ? Color(white: 0.94) : Color(white: 0.13)
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(deskIcon: running ? "stop.fill" : "sparkles")
@@ -55,16 +50,9 @@ struct BriefingAction: View {
                     .symbolEffect(.pulse, options: .repeating, isActive: running && !reduce)
                 Text(label).deskFont(.system(size: 14, weight: .semibold)).lineLimit(1)
             }
-            .foregroundStyle(dark ? Color.black : Color.white)
-            .padding(.horizontal, 36)
-            .frame(minWidth: 218, minHeight: 46)
-            .background(fill.opacity(hovered ? 0.87 : 1), in: Capsule())
-            .contentShape(Capsule())
-            .scaleEffect(hovered && !reduce ? 1.024 : 1)
-            .opacity(enabled ? 1 : 0.66)
+            .frame(minWidth: 196)
         }
-        .buttonStyle(.plain).onHover { hovered = $0 && enabled }
-        .animation(reduce ? nil : .smooth(duration: 0.21), value: hovered)
+        .buttonStyle(DeskMonochromeStyle())
     }
 }
 
@@ -76,19 +64,16 @@ struct BriefingSurface: ViewModifier {
         let border = RoundedRectangle(cornerRadius: 22, style: .continuous)
         content
             .background {
-                border.fill(dark ? Color(white: 0.187) : Color.white)
-                    .overlay {
-                        if accent {
-                            LinearGradient(
-                                colors: [
-                                    .cyan.opacity(dark ? 0.07 : 0.035), .indigo.opacity(dark ? 0.06 : 0.038),
-                                    .purple.opacity(dark ? 0.13 : 0.055),
-                                ], startPoint: .leading, endPoint: .trailing
-                            ).clipShape(border)
-                        }
-                    }
+                if accent {
+                    LinearGradient(
+                        colors: [
+                            .cyan.opacity(dark ? 0.07 : 0.035), .indigo.opacity(dark ? 0.06 : 0.038),
+                            .purple.opacity(dark ? 0.13 : 0.055),
+                        ], startPoint: .leading, endPoint: .trailing
+                    ).clipShape(border)
+                }
             }
-            .overlay(border.strokeBorder(.primary.opacity(dark ? 0.064 : 0.084)).allowsHitTesting(false))
+            .deskCard(22, lightFill: Color.white, lightBorder: Color.primary.opacity(0.084))
             .shadow(color: .black.opacity(dark ? 0.06 : 0.025), radius: 8, y: 3)
     }
 }

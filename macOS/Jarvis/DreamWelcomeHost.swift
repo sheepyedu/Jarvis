@@ -103,7 +103,8 @@ struct DreamFirstProgress: View {
                         .foregroundStyle(.orange)
                 }
             }
-            .padding(18).background(.primary.opacity(0.035), in: .rect(cornerRadius: 18))
+            .padding(18)
+            .deskCard(18, lightFill: Color.primary.opacity(0.035), lightBorder: Color.clear)
             .task(id: app.home) {
                 while !Task.isCancelled {
                     info = try? DreamingEngine.shared.firstProgress(app.home)

@@ -72,7 +72,7 @@ def invoke(argv, path=APP):
     verify(path)
     # Run in the caller's responsibility chain. No LaunchServices app launch.
     child = subprocess.run(
-        [str(path / "Contents/MacOS/Jarvis"), "--connector", *argv],
+        [str(path / "Contents/MacOS/MemoraX Work"), "--connector", *argv],
         timeout=900 if argv[0] == "batch" else 320,
         capture_output=True,
         check=False,
@@ -119,7 +119,7 @@ def plan(sources):
     return {
         "Label": LABEL,
         "ProgramArguments": [
-            str(APP / "Contents/MacOS/Jarvis"),
+            str(APP / "Contents/MacOS/MemoraX Work"),
             "--connector",
             "timed",
             *dict.fromkeys(sources),
@@ -135,8 +135,18 @@ def scheduled():
         return []
     spec = plistlib.loads(AGENT.read_bytes())
     args = spec["ProgramArguments"]
+    # Match the predecessor only in this exact installation directory.
+    # Normalize in memory for comparison. upgrade_schedule retains the original
+    # plist for rollback and never launches the old executable.
+    previous = APP.with_name("Jarvis.app")
+    if args[:1] == [str(previous / "Contents/MacOS/Jarvis")]:
+        args[0] = str(APP / "Contents/MacOS/MemoraX Work")
+    elif args[:3] == [*LEGACY_OPEN, str(previous)]:
+        args[2] = str(APP)
     old = [*LEGACY_OPEN, str(APP), "--args", "--connector", "batch"]
     legacy = args[:6] == old
+    if args[:2] == LEGACY_OPEN and not legacy:
+        raise RuntimeError("unknown_job")
     members = args[6:] if legacy else args[3:]
     expected = plan(members)
     if legacy or args[2:3] == ["batch"]:
@@ -144,7 +154,7 @@ def scheduled():
         expected["ProgramArguments"] = (
             old
             if legacy
-            else [str(APP / "Contents/MacOS/Jarvis"), "--connector", "batch"]
+            else [str(APP / "Contents/MacOS/MemoraX Work"), "--connector", "batch"]
         ) + expected["ProgramArguments"][3:]
     if spec != expected:
         raise RuntimeError("unknown_job")

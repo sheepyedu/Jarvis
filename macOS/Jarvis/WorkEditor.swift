@@ -206,10 +206,10 @@ extension HomeComposer {
         }
         #if JARVIS_SANDBOX
         let url = SandboxRuntime.scratchDirectory.appendingPathComponent(
-            "Jarvis-Paste-" + UUID().uuidString + ".png")
+            "MemoraX Work-Paste-" + UUID().uuidString + ".png")
         #else
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "Jarvis-Paste-" + UUID().uuidString + ".png")
+            "MemoraX Work-Paste-" + UUID().uuidString + ".png")
         #endif
         do {
             try data.write(to: url, options: .withoutOverwriting)
@@ -301,7 +301,7 @@ private struct WorkEditorField: NSViewRepresentable {
         v.accept = { [weak coordinator] in coordinator?.editor.work.intake($0) }
         v.bitmap = { [weak coordinator] in coordinator?.editor.work.loadImage($0) }
         v.registerForDraggedTypes(ChatTransfer.pasteTypes + [.string])
-        v.setAccessibilityLabel("Jarvis")
+        v.setAccessibilityLabel("MemoraX Work")
         scroll.documentView = v
         return scroll
     }
@@ -470,7 +470,7 @@ struct WorkEditor: View {
             HStack(spacing: 8) {
                 DeskPageTabs(en ? "Command group" : "命令分组", selection: group, [
                     .init(0, en ? "Commands" : "命令", identifier: "chat.group.0"),
-                    .init(1, "Jarvis", identifier: "chat.group.1"),
+                    .init(1, "MemoraX Work", identifier: "chat.group.1"),
                     .init(2, en ? "Skills" : "技能", identifier: "chat.group.2")
                 ]).layoutPriority(1)
                 Spacer()

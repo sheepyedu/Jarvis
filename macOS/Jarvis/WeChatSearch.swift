@@ -29,8 +29,8 @@ enum WeChatQuery {
             case .permission_denied:
                 if WeChatRefresh.installed {
                     en
-                        ? "Only Jarvis WeChat needs access. You can still search the existing snapshot."
-                        : "请检查 Jarvis WeChat 助手的读取权限。仍可搜索已有快照。"
+                        ? "Only the WeChat helper needs access. You can still search the existing snapshot."
+                        : "请检查微信助手的读取权限。仍可搜索已有快照。"
                 } else {
                     en ? "Check local file permissions before retrying." : "无法访问本机数据，请先检查读取权限。"
                 }
@@ -384,18 +384,17 @@ struct WeChatSearch: View {
                 }
             }.controlSize(.large)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
             HStack {
                 Text(
                     app.t(
-                        "Jarvis 不保存搜索记录或结果，也不会将其发送给 AI。",
-                        "Jarvis does not save searches or results or send them to AI.")
+                        "MemoraX Work 不保存搜索记录或结果，也不会将其发送给 AI。",
+                        "MemoraX Work does not save searches or results or send them to AI.")
                 )
                 .deskFont(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(app.t("完成", "Done")) { dismiss() }.buttonStyle(QuietPill(compact: true))
                     .keyboardShortcut(.cancelAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width: 590, height: 510).tint(app.accent)
             .onAppear {
                 focused = matches == nil
@@ -438,7 +437,7 @@ struct WeChatSearch: View {
                         result(matches[index])
                     }
                 }.padding(.trailing, 8).textSelection(.enabled).privacySensitive()
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll()
         } else if matches != nil {
             placeholder("magnifyingglass", app.t("未找到匹配消息，试试更短的关键词。", "No matches. Try a shorter keyword."))
         } else if !query.isEmpty && term == nil {

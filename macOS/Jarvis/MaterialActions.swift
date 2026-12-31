@@ -23,7 +23,7 @@ private struct MaterialDecision<Details: View>: View {
                 DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
             }
             details()
-            Divider()
+            if !removing { Divider() }
             HStack(spacing: 10) {
                 Spacer()
                 Button(removing ? app.t("取消", "Cancel") : app.t("暂不发送", "Not now"), role: .cancel) { dismiss() }
@@ -43,7 +43,7 @@ private struct MaterialDecision<Details: View>: View {
                 #if JARVIS_TODO_WINDOW_TEST
                 .windowTarget(removing ? "removal-confirm" : "material-once")
                 #endif
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .font(.system(size: 13)).foregroundStyle(MemoryPalette.ink)
         .padding(DeskSurfaceStyle.contentInset)
@@ -123,6 +123,7 @@ struct MaterialRemovalSheet: View {
                 }
                 .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
+            .deskSheetScroll()
             .frame(maxHeight: .infinity)
         }
     }
@@ -146,7 +147,7 @@ struct MaterialPages: View {
                         if let next = window.nextOffset { offsets.append(next) }
                     }.disabled(window.nextOffset == nil)
                 }
-                .buttonStyle(QuietPill(compact: true))
+                .deskActionGroup()
                 Text(verbatim: window.text).lineSpacing(4)
             } else { ProgressView().controlSize(.small) }
         }.task(id: offsets.last) {

@@ -123,7 +123,7 @@ struct MobileSettingsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(app.t("从 Mac 接着做", "Continue from your Mac"), deskIcon: "iphone.and.arrow.forward")
                             .deskFont(.headline)
-                        Text(app.t("在手机上继续对话、查看记忆或更新待办。开启后，用手机上的 Jarvis 扫码即可。", "Continue chats, browse memories and update to-dos. Turn on access, then scan with Jarvis on your phone."))
+                        Text(app.t("在手机上继续对话、查看记忆或更新待办。开启后，用手机上的 MemoraX Work 扫码即可。", "Continue chats, browse memories and update to-dos. Turn on access, then scan with MemoraX Work on your phone."))
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Label(store.relayURL.isEmpty ? app.t("可配置中继，也可仅在本地使用", "Set up a relay or keep it local")
                               : app.t("已配置中继 · ", "Relay · ") + (URLComponents(string: store.relayURL)?.host ?? ""), deskIcon:"checkmark.shield")
@@ -132,7 +132,7 @@ struct MobileSettingsView: View {
                 }
             }.padding(3).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .deskScrollGutters(16)
+        .deskSheetScroll(.top, inset: 16)
         .onAppear {
             address = store.relayURL
             token = store.accessToken
@@ -151,7 +151,7 @@ struct MobileSettingsView: View {
             copied = false
             if after.count > before.count {
                 addingDevice = false
-                message("已配对。可以直接在手机上使用 Jarvis。", "Paired. Jarvis is ready on your phone.")
+                message("已配对。可以直接在手机上使用 MemoraX Work。", "Paired. MemoraX Work is ready on your phone.")
             } else if after.isEmpty { rotate() }
         }
         .deskAlert(app.t("移除这台设备？", "Remove this device?"), isPresented: Binding(
@@ -211,7 +211,7 @@ struct MobileSettingsView: View {
                 .background(store.qrImage == nil ? Color.secondary.opacity(0.06) : Color.white, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 10) {
                 Text(app.t("扫码配对", "Pair your phone")).deskFont(.headline)
-                instruction("1", app.t("用手机上的 Jarvis 扫码", "Scan with Jarvis on your phone."))
+                instruction("1", app.t("用手机上的 MemoraX Work 扫码", "Scan with MemoraX Work on your phone."))
                 instruction("2", app.t("核对 Mac 名称和指纹后连接", "Verify the Mac name and fingerprint."))
                 Text(verbatim: SHA256.hash(data: store.macIK).prefix(12).map { String(format:"%02X", $0) }.joined(separator:" "))
                     .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
@@ -242,7 +242,7 @@ struct MobileSettingsView: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { qrButtons }
                     VStack(alignment: .leading, spacing: 6) { qrButtons }
-                }.controlSize(.small)
+                }.deskActionGroup()
                 if !activeDevices.isEmpty {
                     Button(app.t("取消添加", "Cancel pairing")) {
                         addingDevice = false
@@ -399,7 +399,7 @@ struct MobileSettingsView: View {
                 Button(role: .destructive) { revokeID = device.id } label: {
                     Label(app.t("移除设备", "Remove device"), deskIcon: "xmark.shield").foregroundStyle(.red)
                 }
-            }.controlSize(.small)
+            }.deskActionGroup()
         }
     }
     private var certificate: some View {

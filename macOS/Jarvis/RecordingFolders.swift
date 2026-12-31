@@ -142,7 +142,7 @@ struct RecordingFolderPreview:View {
                 Text(verbatim:location.source=="just-press-record" && !location.custom
                     ? app.t("iCloud 云盘 › Just Press Record","iCloud Drive › Just Press Record")
                     : location.source=="jarvis-pulse" && !location.custom
-                        ? app.t("iCloud 云盘 › Jarvis Pulse › Recordings","iCloud Drive › Jarvis Pulse › Recordings")
+                        ? app.t("iCloud 云盘 › MemoraX Work › Recordings","iCloud Drive › MemoraX Work › Recordings")
                         : (location.url.path as NSString).abbreviatingWithTildeInPath)
                     .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(location.url.path)
                     .textSelection(.enabled)

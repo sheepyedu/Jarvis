@@ -5,6 +5,8 @@ import WebKit
 /// Only render synthetic data in an offscreen window. Exercise production views, including native controls.
 @main @MainActor enum SheetChecks {
     static func searchChecks(_ home: URL) {
+        precondition(QuickSearch.shortcut == KeyboardShortcut("k", modifiers: .command))
+        precondition(QuickSearch.keyLabel == "K")
         let state = JarvisStore(dataFolder: home)
         let chats = (0..<7).map { index in
             ChatLog(entries: [Entry(user: true, text: "Title \(index)"),
@@ -26,7 +28,6 @@ import WebKit
         precondition(results("", .memories).map(\.id) == [.memory(visible.id)])
         precondition(results("Messages", .todos).isEmpty)
         precondition(results("Materials", .pages).map(\.id) == [.materials])
-
         // Exercise the handoff without presenting a file chooser or reading a real file.
         let windows = ChatPreviewWindows.shared
         let canPresent = windows.canPresent
@@ -57,6 +58,9 @@ import WebKit
         precondition(page().chats.count == 2 && page(true).chats.isEmpty)
         state.togglePin(other.id)
         precondition(page().chats.first?.id == other.id)
+        let pinned = QuickSearchQuery(scope: .chats).rows(in: state, memories: []).first { $0.id == .chat(other.id) }
+        precondition(pinned?.icon == "pin.fill" && DeskSymbols.kubai["pin.fill"] == "pin-tilt-filled")
+        precondition(DeskSymbols.kubai["pin"] == "pin-tilt" && DeskSymbols.kubai["pin.slash"] == "pin-off")
         state.renameChat(other.id, to: "New")
         precondition(page().chats.first?.title == "New")
         state.archiveChat(other.id, true)
@@ -392,6 +396,75 @@ import WebKit
         return view.subviews.flatMap(scrollViews)
     }
 
+    static func typefaceChecks() {
+        let suite = "JarvisTypefaceChecks." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sample = "苹方 MiSans vivo Sans Ágypj 记忆"
+        let families = DeskFontFamily.allCases.filter(\.isInstalled)
+        precondition(DeskTypeface().lineHeightMultiple == nil)
+        for chinese in families {
+            for english in families {
+                let faces = DeskTypeface(chinese: chinese, english: english)
+                guard faces != DeskTypeface() else { continue }
+                defaults.set(chinese.rawValue, forKey: DeskTypeface.chineseKey)
+                defaults.set(english.rawValue, forKey: DeskTypeface.englishKey)
+                for size: CGFloat in [11, 13, 14, 18] {
+                    let font = faces.font(for: .systemFont(ofSize: size, weight: .medium))
+                    let line = CTLineCreateWithAttributedString(NSAttributedString(string: sample, attributes: [.font: font]))
+                    var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+                    _ = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+                    let label = Text(verbatim: sample + "\n" + sample)
+                        .deskFont(.system(size: size, weight: .medium)).fixedSize()
+                        .deskTypography().defaultAppStorage(defaults)
+                    let height = NSHostingView(rootView: label).fittingSize.height
+                    precondition(height >= 2 * (ascent + descent + leading),
+                                 "Clipped mixed-script text with \(faces) at \(size) pt")
+                }
+            }
+        }
+        print("PASS mixed-script line heights for \(families.count) installed font choices")
+    }
+
+    /// Expanding optional fields can make a short form scroll without reopening its panel.
+    static func scrollBoundaryChecks() async throws {
+        let box = NSRect(x: 0, y: 0, width: 320, height: 160)
+        let win = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        func form(_ height: CGFloat, _ edges: Edge.Set) -> some View {
+            DeskScrollView { Color.white.frame(height: height) }
+                .deskSheetScroll(edges)
+                .padding(.horizontal, DeskSurfaceStyle.contentInset)
+                .padding(.vertical, 20)
+                .background(Color.white)
+                .environment(\.colorScheme, .light)
+        }
+        let host = NSHostingView(rootView: form(20, .vertical))
+        host.sizingOptions = []
+        host.frame = box
+        win.contentView = host
+        defer { win.contentView = nil; win.close() }
+        for (height, edges) in [(20.0, Edge.Set.vertical), (400, .vertical), (400, .top), (20, .vertical)] {
+            host.rootView = form(height, edges)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(120))
+            let image = host.bitmapImageRepForCachingDisplay(in: box)!
+            host.cacheDisplay(in: box, to: image)
+            let scale = CGFloat(image.pixelsWide) / box.width
+            for (edge, y) in [(Edge.Set.top, 20), (.bottom, 140)] {
+                let start = Int(CGFloat(y - 2) * scale)
+                let end = Int(CGFloat(y + 2) * scale)
+                for x in [4, 160, 316] {
+                    let visible = (start..<end).contains { row in
+                        image.colorAt(x: Int(CGFloat(x) * scale), y: row)!.usingColorSpace(.sRGB)!.redComponent < 0.97
+                    }
+                    precondition(visible == (height > 120 && edges.contains(edge)), "Sheet boundary at \(x), \(y)")
+                }
+            }
+        }
+        print("PASS scrolling sheets separate fixed bars edge to edge only while content overflows")
+    }
+
     /// Check the presented panel, since rendering the gallery in isolation
     /// cannot reveal a second scroll view enclosing both columns.
     static func galleryChecks(_ state: JarvisStore, _ memory: MemoryStore) async throws {
@@ -421,9 +494,80 @@ import WebKit
         print("PASS gallery keeps a single vertical detail viewport at regular and compact sizes")
     }
 
+    static func disclosureChecks() async throws {
+        var title = CGRect.zero, bottom = CGFloat.zero
+        let view = VStack(alignment: .leading, spacing: 0) {
+            DisclosureGroup {
+                Color.clear.frame(height: 80)
+            } label: {
+                Text("如何导入本地文件")
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { title = $0 }
+            }
+            Color.clear.frame(height: 1)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
+            Spacer(minLength: 0)
+        }.deskPanelHost()
+        let box = NSRect(x: 0, y: 0, width: 340, height: 180)
+        let win = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.alphaValue = 0
+        win.ignoresMouseEvents = true
+        let host = NSHostingView(rootView: view)
+        host.sizingOptions = []
+        win.contentView = host
+        win.orderFront(nil)
+        defer { win.contentView = nil; win.close() }
+        func click(_ x: CGFloat) async throws {
+            let location = host.convert(NSPoint(x: x, y: title.midY), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                win.sendEvent(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        let collapsed = bottom, initial = title
+        precondition(initial.width > 0 && collapsed > 0)
+        try await click(title.maxX - 3)
+        precondition(title == initial && bottom >= collapsed + 80)
+        try await click(5)
+        precondition(title == initial && bottom == collapsed)
+        print("PASS disclosure label tail opens, arrow closes and title stays anchored")
+    }
+
+    static func footerChecks() {
+        func height(_ button: some View) -> CGFloat {
+            NSHostingView(rootView: button.deskActionGroup()).fittingSize.height
+        }
+        let primary = height(Button("问 MemoraX Work") {}.buttonStyle(.deskPrimary))
+        precondition(primary == 30)
+        precondition(height(Button("移入归档库", role: .destructive) {}) == primary)
+        precondition(height(Button("新建关联") {}.buttonStyle(DeskDropdownStyle())) == primary)
+        let inset = DeskSurfaceStyle.footerInset
+        precondition(inset + DeskActionStyle.iconRadius == DeskSurfaceStyle.radius)
+        let footer = HStack { Button("保存") {} }.deskSheetFooter(outerInset: 20)
+            .padding([.horizontal, .bottom], 20)
+        precondition(NSHostingView(rootView: footer).fittingSize.height == primary + inset)
+        print("PASS sheet footer actions, dropdown and concentric corners")
+    }
+
     // Use an actual project board. A screenshot of the detail card alone
     // cannot catch the old page-sized scrim or a second scrolling container.
     static func projectPanelChecks(_ root: URL) async throws {
+        let depth = DeskDimming()
+        let nested = DeskDimming(parent: depth)
+        precondition(!depth.isBlocking && depth.opacity(in: .dark) == 0)
+        depth.adjust(by: 1)
+        let shade = depth.opacity(in: .dark)
+        precondition(depth.isBlocking && shade > depth.opacity(in: .light) && depth.opacity(in: .light) > 0.14)
+        nested.adjust(by: 1)
+        precondition(nested.isBlocking && depth.opacity(in: .dark) > shade)
+        nested.adjust(by: -1)
+        precondition(!nested.isBlocking && depth.isBlocking && depth.opacity(in: .dark) == shade)
+        depth.adjust(by: -1)
+        precondition(!depth.isBlocking)
         let app = JarvisStore(dataFolder: root.appendingPathComponent("desktop"))
         let memory = MemoryStore(folder: root.appendingPathComponent("memory"))
         let first = MemoryRecord(title: "展览", body: String(repeating: "说明文字\n", count: 60), category: .projects)
@@ -431,7 +575,7 @@ import WebKit
         precondition(memory.save(first) && memory.save(second))
         app.assistantLibrary = memory
         app.navigate(.topic(.projects))
-        let box = NSRect(x: 0, y: 0, width: 1080, height: 760)
+        let box = NSRect(x: 0, y: 0, width: 1512, height: 948)
         let owner = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
         owner.isReleasedWhenClosed = false
         owner.alphaValue = 0
@@ -451,11 +595,17 @@ import WebKit
         }
         func verifyLayout(_ panel: DeskPanelWindow) {
             precondition(panel.frame == owner.convertToScreen(host.convert(host.bounds, to: nil)))
-            guard let surface = panel.contentView else { preconditionFailure("Missing project surface") }
+            guard let surface = panel.contentView else { preconditionFailure("Missing detail surface") }
             let scrolls = scrollViews(surface)
             precondition(scrolls.count == 1 && !scrolls[0].hasHorizontalScroller)
             let rect = scrolls[0].convert(scrolls[0].bounds, to: surface)
             precondition(abs(rect.midX - surface.bounds.midX) < 1 && surface.bounds.contains(rect))
+            // The sole viewport spans the card, with fixed header and actions on either side.
+            let target = MemoryDetail.panelSize
+            let margin = max(10, (surface.bounds.height - target.height) / 2)
+            precondition(abs(rect.width - min(target.width, surface.bounds.width - 20)) < 1)
+            precondition((36...80).contains(rect.minY - margin))
+            precondition((36...80).contains(surface.bounds.maxY - rect.maxY - margin))
         }
         func brightness(x: CGFloat) -> CGFloat {
             let rect = CGRect(x: x, y: 10, width: 4, height: 4)
@@ -475,13 +625,23 @@ import WebKit
         try await settle()
         precondition(owner.presentedDeskPanel === panel)
         precondition(memory.usageStats.viewCountsByRecord[second.id.uuidString] == 1)
-        owner.setContentSize(NSSize(width: 900, height: 490))
+        owner.setContentSize(NSSize(width: 680, height: 490))
         try await settle()
         verifyLayout(panel)
         app.openMaterials()
         try await settle()
         precondition(owner.presentedDeskPanel == nil && abs(original - brightness(x: 42)) < 0.02)
-        print("PASS project details cover the owner, dim the sidebar, switch in place and release the backdrop")
+        let knowledge = MemoryRecord(title: "资料", body: first.body, category: .knowledge)
+        precondition(memory.save(knowledge))
+        app.navigate(.topic(.knowledge))
+        app.searchMemoryID = knowledge.id
+        try await settle()
+        guard let ordinary = owner.presentedDeskPanel else { preconditionFailure("Missing memory panel") }
+        verifyLayout(ordinary)
+        owner.setContentSize(box.size)
+        try await settle()
+        verifyLayout(ordinary)
+        print("PASS adaptive project and memory details, owner dimming, in-place switching and backdrop release")
     }
 
     static func main() async throws {
@@ -495,6 +655,10 @@ import WebKit
             .init(notifications: false, disk: .denied, calendar: false, accessibility: false)
         })
         try await projectPanelChecks(home.appendingPathComponent("project-panel"))
+        footerChecks()
+        try await disclosureChecks()
+        typefaceChecks()
+        try await scrollBoundaryChecks()
         editorChecks()
         try await measureWindowChecks()
         try await composerChecks()
@@ -565,7 +729,11 @@ import WebKit
                         .environment(\.locale, Locale(identifier: en ? "en_US" : "zh_CN"))
                         .environment(\.colorScheme, dark ? .dark : .light))
                     let size = view.fittingSize
-                    precondition(size.width > 300 && size.height > 250 && size.width < 900 && size.height < 820)
+                    if id == "memory-detail" {
+                        precondition(size == NSSize(width: 752, height: 870))
+                    } else {
+                        precondition(size.width > 300 && size.height > 250 && size.width < 900 && size.height < 820)
+                    }
                     let win = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
                     win.appearance = appearance
                     win.contentView = view
@@ -590,6 +758,8 @@ import WebKit
                 try await render("invalid-date", ScheduleEditor(planner: planner, job: .init(prompt: text, date: .now.addingTimeInterval(-90))))
                 let record = MemoryRecord(title: en ? "Product experience" : "产品体验", body: text, category: .tasks)
                 try await render("memory", MemoryEditor(initial: record, fixedTopic: true) { _ in })
+                precondition(memory.save(record))
+                try await render("memory-detail", MemoryDetail(initial: record, preview: false))
                 try await render("remote", RemoteProfileEditor(host: .init(id: UUID().uuidString)))
                 try await render("settings", PreferencePane())
                 try await render("ui-kit", DeskKitGallery())

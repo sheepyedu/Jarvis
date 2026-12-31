@@ -34,11 +34,11 @@ struct BriefingDesk<Dashboard: View>: View {
     private var actionsLabel: String {
         if busy { return app.t("停止生成", "Stop generating") }
         if entry != nil { return app.t("重新生成", "Regenerate") }
-        return kind == .guide ? app.t("生成待办指南", "Plan with Jarvis") : app.t("交给 Jarvis 复盘", "Review with Jarvis")
+        return kind == .guide ? app.t("生成待办指南", "Plan with MemoraX Work") : app.t("交给 MemoraX Work 复盘", "Review with MemoraX Work")
     }
     private var enabled: Bool { ready && !facts.isEmpty && book.issues[key] != .read }
     private var description: String {
-        if busy { return app.t("Jarvis 正在整理…", "Jarvis is writing…") }
+        if busy { return app.t("MemoraX Work 正在整理…", "MemoraX Work is writing…") }
         if let issue = book.issues[key] { return issue.text(app.english) }
         if !ready {
             return kind == .guide
@@ -80,8 +80,8 @@ struct BriefingDesk<Dashboard: View>: View {
                             Image(deskIcon: "bookmark")
                         }
                     }.buttonStyle(QuietPill(compact: true))
-                        .accessibilityLabel(app.t("保存到私密生活记忆", "Save as private life memory"))
-                        .help(app.t("保存到私密生活记忆", "Save as private life memory"))
+                        .accessibilityLabel(app.t("保存为私密记忆", "Save as a private memory"))
+                        .help(app.t("保存为私密记忆", "Save as a private memory"))
                         .disabled(!open && !ready)
                         .deskMeasure("保存到记忆", .control)
                 }
@@ -106,7 +106,7 @@ struct BriefingDesk<Dashboard: View>: View {
                     }
                 }.disabled(!busy && !enabled).tourTarget(.daily, when:kind == .review)
                     .deskMeasure("生成复盘", .control)
-            }
+            }.deskActionGroup()
             .padding(.horizontal, 5).padding(.vertical, 5)
             .overlay(alignment: .top) { Divider().opacity(0.4).offset(y: -4) }
             .deskMeasure("复盘操作栏", .region)
@@ -150,8 +150,10 @@ struct BriefingDesk<Dashboard: View>: View {
     private func save() {
         let label = open ? title : app.t("复盘", "Review")
         let date = day.formatted(Date.FormatStyle().year().month().day().locale(app.locale))
-        let ok = memory.add(title: label + " · " + date, body: open ? entry?.body ?? facts : facts, category: .life)
-        app.flash(ok ? app.t("已保存为私密生活记忆", "Saved as a private life memory") : app.t("无法保存", "Could not save"),
+        let ok = memory.save(MemoryRecord(
+            title: label + " · " + date, body: open ? entry?.body ?? facts : facts,
+            category: .knowledge, source: "MemoraX Work", isPrivate: true))
+        app.flash(ok ? app.t("已保存为私密记忆", "Saved as a private memory") : app.t("无法保存", "Could not save"),
                   kind: ok ? .success : .warning)
     }
 }
@@ -188,7 +190,7 @@ private struct BriefingPreview: View {
                     Button(app.t("转为对话草稿", "Edit in chat")) {
                         dismiss()
                         app.ask(request.prompt)
-                    }.deskButtonCursors(.plain).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button(app.t("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -196,7 +198,7 @@ private struct BriefingPreview: View {
                     dismiss()
                     BriefingStore.shared.start(request)
                 }.buttonStyle(.deskPrimary)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 560, height: 506)
     }
 }
@@ -221,7 +223,7 @@ struct BriefingReader: View {
                 .foregroundStyle(
                     LinearGradient(
                         colors: [.cyan, .indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text("Jarvis · " + title).deskFont(.system(size: 17, weight: .semibold))
+            Text("MemoraX Work · " + title).deskFont(.system(size: 17, weight: .semibold))
             Spacer()
             copy
         }.padding(.horizontal, 10)

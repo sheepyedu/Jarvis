@@ -95,7 +95,7 @@ struct ConnectorAI: Codable, Sendable {
         guard valid else { throw WorkIssue.authorization }
         var values = args
         let provider = [
-            "model_provider=\"jarvis_api\"", "model_providers.jarvis_api.name=\"Jarvis API\"",
+            "model_provider=\"jarvis_api\"", "model_providers.jarvis_api.name=\"MemoraX Work API\"",
             "model_providers.jarvis_api.base_url=\"\(url)\"", "model_providers.jarvis_api.wire_api=\"responses\"",
             "model_providers.jarvis_api.env_key=\"JARVIS_RESPONSES_KEY\"",
             "shell_environment_policy.exclude=[\"JARVIS_RESPONSES_KEY\"]",
@@ -226,7 +226,7 @@ struct ConnectorAIView: View {
                             Text(fallbackCLI).deskFont(.caption).lineLimit(1).truncationMode(.middle).help(fallbackCLI)
                             Button(t("恢复自动查找","Use automatic discovery")) { fallbackCLI = "" }
                         }
-                    }
+                    }.deskActionGroup()
                 }.onChange(of:fallbackCLI) { _,_ in
                     tested = false; approved = false; status = ""
                     Task { await WorkDiscovery.shared.refresh() }
@@ -267,9 +267,9 @@ struct ConnectorAIView: View {
                         dismiss()
                     } catch { status = t("钥匙串写入失败", "Keychain write failed") }
                 }.buttonStyle(.deskPrimary).disabled(!tested || !approved)
-            }
+            }.deskActionGroup()
             }.padding(.trailing,8)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll(.top)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 598).disabled(busy).interactiveDismissDisabled(busy)
             .onChange(of: [url, model, key]) { _, _ in
                 tested = false

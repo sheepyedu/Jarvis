@@ -79,7 +79,7 @@ private struct TodoWorkspace: View {
         return HStack(spacing: 14) {
             BriefingListArt().scaleEffect(0.67).frame(width: 64, height: 67)
             VStack(alignment: .leading, spacing: 5) {
-                Text(app.t("Jarvis 待办", "Jarvis tasks")).deskFont(.system(size: 24, weight: .semibold, design: .rounded))
+                Text(app.t("MemoraX Work 待办", "MemoraX Work tasks")).deskFont(.system(size: 24, weight: .semibold, design: .rounded))
                     .deskMeasure("待办标题", .label)
                 Text(date).deskFont(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
             }
@@ -140,7 +140,7 @@ private struct TodoWorkspace: View {
             }.padding(.vertical, 4).modifier(BriefingSurface())
                 .deskMeasure("待办列表", .region).padding(.horizontal, 4)
                 .briefingColumn()
-        }.deskScrollGutters().id(listRequest)
+        }.deskPageScrollGutters().id(listRequest)
     }
 
     private var empty: some View {
@@ -157,8 +157,8 @@ private struct TodoWorkspace: View {
             if filter == 0 {
                 Text(
                     app.t(
-                        "Jarvis 发现需要你跟进的事项后，会把待办和来源放在这里。",
-                        "Tasks Jarvis identifies will appear here with their sources.")
+                        "MemoraX Work 发现需要你跟进的事项后，会把待办和来源放在这里。",
+                        "Tasks MemoraX Work identifies will appear here with their sources.")
                 )
                 .deskFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
@@ -208,8 +208,8 @@ private struct TodoWorkspace: View {
                 Image(deskIcon: "paperplane.fill")
             }.deskBarControl().disabled(app.pending != nil || app.chatInput.pendingTransfers > 0)
                 .accessibilityIdentifier("todo.jarvis."+item.id.uuidString)
-                .accessibilityLabel(app.t("发送给 Jarvis","Send to Jarvis"))
-                .help(app.t("把这条待办附加到 Jarvis 输入框，编辑后再发送。","Attach this to-do to your Jarvis draft. Send when ready."))
+                .accessibilityLabel(app.t("发送给 MemoraX Work","Send to MemoraX Work"))
+                .help(app.t("把这条待办附加到 MemoraX Work 输入框，编辑后再发送。","Attach this to-do to your MemoraX Work draft. Send when ready."))
             DeskMenu(bar: true) {
                 DeskMenuAction(app.t("编辑", "Edit")) { app.editTodo = item }
                 DeskMenuAction(app.t("在任务中查看", "Open in Tasks")) {
@@ -250,7 +250,7 @@ struct TodoEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                SheetHeading(app.t("待办详情", "To-do details"), "checkmark.circle.fill", tone: tint)
+                SheetHeading(app.t("待办详情", "To-do details"), DeskMode.tasks.icon, tone: tint)
                 Spacer()
                 if item.privateTaskID != nil {
                     Label(app.t("私密", "Private"), deskIcon: "lock.fill").foregroundStyle(.secondary)
@@ -302,7 +302,7 @@ struct TodoEditor: View {
                         }
                     }.toggleStyle(.switch).sheetInset()
                 }.padding(2)
-            }.scrollBounceBehavior(.basedOnSize)
+            }.deskSheetScroll().scrollBounceBehavior(.basedOnSize)
             .animation(reduced ? nil : .smooth(duration: 0.2), value: item.due != nil)
             HStack(spacing: 10) {
                 if failed {
@@ -317,7 +317,7 @@ struct TodoEditor: View {
                     .windowTarget("save")
                     #endif
                     .keyboardShortcut(.defaultAction).buttonStyle(.deskPrimary).disabled(!valid)
-            }.sheetControls()
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 488, height: 424)
         .onAppear { writing = true }
@@ -330,8 +330,8 @@ private struct TodoGuideHelp: View {
         VStack(alignment:.leading,spacing:11) {
             Text(app.t("待办是怎样更新的？","How do to-dos change?")).deskFont(.headline)
             Label(app.t("私密任务只在本机显示，打开来源可查看隐私状态。","Private tasks stay on this Mac. Select the icon to see the privacy status."),deskIcon:"lock.fill")
-            Label(app.t("点击 Jarvis 图标可查看来源，角标表示更多依据。","Select the Jarvis icon to see the evidence. The badge counts additional references."),deskIcon:"doc.text.magnifyingglass")
-            Label(app.t("点「自动归档」查看 Jarvis 建议完成的工作，确认后会同步更新任务和待办。","Open Auto-archive to review suggestions. Confirmation updates linked tasks and to-dos."),deskIcon:"checkmark.seal")
+            Label(app.t("点击 MemoraX Work 图标可查看来源，角标表示更多依据。","Select the MemoraX Work icon to see the evidence. The badge counts additional references."),deskIcon:"doc.text.magnifyingglass")
+            Label(app.t("点「自动归档」查看 MemoraX Work 建议完成的工作，确认后会同步更新任务和待办。","Open Auto-archive to review suggestions. Confirmation updates linked tasks and to-dos."),deskIcon:"checkmark.seal")
             Label(app.t("可逐条确认或点「全部确认完成」。还在做的事请选「仍需跟进」。","Confirm individually or choose Confirm all. Use Keep open for work in progress."),deskIcon:"info.circle")
         }.deskFont(.callout).fixedSize(horizontal:false,vertical:true).padding(18).frame(width:350,alignment:.leading)
     }

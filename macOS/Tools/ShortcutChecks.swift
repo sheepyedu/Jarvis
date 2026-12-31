@@ -22,7 +22,7 @@ private struct SampleView:View {
     var body:some View {
         VStack(spacing:0){
             RecentChatButton(selected:sample.selected,open:{sample.open+=1;sample.selected=true}) {
-                Text("Jarvis").frame(width:300,height:50)
+                Text("MemoraX Work").frame(width:300,height:50)
             }
             TextField("Message",text:$sample.draft,axis:.vertical)
                 .lineLimit(1...3).frame(width:296,height:50)

@@ -140,11 +140,15 @@ import WebKit
         return buttons.length === 6 && labels.every(Boolean) && new Set(labels).size === 6 &&
                buttons.every(b => b.hasAttribute('data-tooltip') && !b.hasAttribute('title'));
         """) else { throw Failure(issue: "distinct code and message tooltips without native duplicates") }
+        guard SidebarLink.todos.symbol == MemoryCategory.tasks.icon,
+              DeskSymbols.kubai[SidebarLink.todos.symbol] == ReaderIcon.circleCheck.rawValue else {
+            throw Failure(issue: "shared Kubai to-do icon for navigation, memory and conversation")
+        }
         try await waitFor("Kubai footer actions use the correct glyphs in reading order") {
             try await js("""
             const paths = el => [...el.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ');
             const actions = [...last.querySelectorAll('footer button')];
-            return ['copy','bookmark','file-plus'].every((id, i) => {
+            return ['copy','bookmark','circle-check'].every((id, i) => {
                 const glyph = document.getElementById('kubai-' + id);
                 return glyph && paths(glyph) && paths(actions[i]) === paths(glyph) &&
                        actions[i].dataset.action === ['message','memory','task'][i];
@@ -187,6 +191,21 @@ import WebKit
             return document.documentElement.classList.contains('dark') && getComputedStyle(v).fontSize==='17px' &&
                 list.children[4].hasAttribute('data-match') && !atEnd;
             """)
+        }
+        try await waitFor("round back-to-bottom button with a centered arrow") {
+            try await js("""
+            const button = document.getElementById('end'), face = button.querySelector('.press-face');
+            const box = button.getBoundingClientRect(), arrow = face.querySelector('svg').getBoundingClientRect();
+            const style = getComputedStyle(face);
+            return !button.hidden && box.width === box.height && box.width > 0 &&
+                style.borderTopLeftRadius === '50%' && parseFloat(style.borderTopWidth) > 0 &&
+                Math.abs(arrow.x + arrow.width / 2 - box.x - box.width / 2) < 0.5 &&
+                Math.abs(arrow.y + arrow.height / 2 - box.y - box.height / 2) < 0.5;
+            """)
+        }
+        _ = try await js("document.getElementById('end').click();return true")
+        try await waitFor("back-to-bottom click reaches the tail and hides the button") {
+            try await js("return atEnd && document.getElementById('end').hidden")
         }
         let a = model.page
         var b = ReaderPage(session: "B", settings: settings,

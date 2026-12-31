@@ -56,7 +56,7 @@ struct TimelineEvent: Identifiable {
         case "notes": return english ? "Journal" : "日记"
         case MaterialDream.source: return english ? "Materials" : "资料"
         case "todos": return english ? "To-dos" : "待办"
-        case "jarvis": return "Jarvis"
+        case "jarvis": return "MemoraX Work"
         default:
             if let extra=ExtraSource.info(id) { return english ? extra.en:extra.zh }
             return (ConnectorAccount(id)?.info ?? ConnectorInfo.catalog.first { $0.id == id })?.title(english) ?? id
@@ -248,14 +248,14 @@ struct DreamTimeline: View {
                     }
                 }.padding(.trailing, 8)
             }
-            .deskScrollGutters()
+            .deskPageScrollGutters()
             .onChange(of: events.first?.id) { _, _ in reader.scrollTo("first", anchor: .top) }
             .scrollBounceBehavior(.basedOnSize)
         }
     }
 
     private func timelineRow(_ event: TimelineEvent) -> some View {
-        let tint = event.raw == nil ? app.accent : MemoryCategory.life.illustrationTint
+        let tint = event.raw == nil ? app.accent : MemoryPalette.knowledge
         let names = event.sources.map { TimelineEvent.source($0, app.english) }.joined(separator: " · ")
         return HStack(alignment: .top, spacing: 11) {
             Text(event.date, format: .dateTime.hour().minute())
@@ -390,7 +390,7 @@ struct TimelineEvidence: View {
                         Text(ref).font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                 }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
-            }
+            }.deskSheetScroll(.top)
         }
         .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 540, height: 430)
         .task(id: ref) {
@@ -424,7 +424,7 @@ extension MemoryRecord {
     }
     func readingSource(_ english: Bool) -> String {
         let n = evidenceIDs.count
-        if n == 0 { return source }
+        if n == 0 { return Self.sourceLabel(source) }
         return english ? "Dreaming · \(n) source records" : "Dreaming · \(n) 条依据"
     }
 }

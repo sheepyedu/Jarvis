@@ -5,6 +5,13 @@ import Security
 import SwiftUI
 
 struct ExtraSource:Identifiable,Sendable {
+    static let weatherShortcut = "MemoraX Work Weather"
+    static let weatherShortcutScope = "shortcut:" + weatherShortcut
+    // Keep existing schedules bound to the shortcut the user originally chose.
+    // Never pass a free-form scope to the Shortcuts runner.
+    static func weatherShortcutName(_ scope: String) -> String {
+        scope == weatherShortcutScope ? weatherShortcut : "Jarvis Weather"
+    }
     let id:String
     let zh:String
     let en:String
@@ -196,7 +203,7 @@ struct ExtraSource:Identifiable,Sendable {
             let trimmed=scope.trimmingCharacters(in:.whitespacesAndNewlines)
             if trimmed.isEmpty || trimmed.lowercased()=="shortcut" || trimmed.lowercased().hasPrefix("shortcut:") {
                 let output=staging.appendingPathComponent("forecast.txt")
-                _=try Self.execute("/usr/bin/shortcuts",["run","Jarvis Weather","--output-path",output.path],seconds:35)
+                _=try Self.execute("/usr/bin/shortcuts",["run",Self.weatherShortcutName(trimmed),"--output-path",output.path],seconds:35)
                 let text=String(decoding:try LocalConnector.read(output,max:100000),as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
                 guard !text.isEmpty else{throw Failure("empty")}
                 let now=Date()

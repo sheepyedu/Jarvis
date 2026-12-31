@@ -157,7 +157,8 @@ enum DeskSymbols {
         "person.crop.circle": "user-round",
         "phone.down.fill": "phone-hang-up",
         "photo": "image",
-        "pin": "pin",
+        "pin": "pin-tilt",
+        "pin.fill": "pin-tilt-filled",
         "pin.slash": "pin-off",
         "plus": "plus",
         "plus.bubble": "message-square-plus",
@@ -234,7 +235,7 @@ enum DeskSymbols {
         "safari": ("brand-safari", "Safari 浏览器标识", "Safari logo"),
     ]
 
-    // Filled state indicators are independent of the line icon set.
+    // Remaining filled state indicators from Tabler.
     static let filled: [String: String] = [
         "archivebox.fill": "archive-filled",
         "arrow.down.circle.fill": "circle-arrow-down-filled",
@@ -265,7 +266,6 @@ enum DeskSymbols {
         "paperplane.fill": "send-filled",
         "pause.circle.fill": "circle-pause-filled",
         "pause.fill": "player-pause-filled",
-        "pin.fill": "pinned-filled",
         "play.circle.fill": "circle-play-filled",
         "play.fill": "player-play-filled",
         "plus.circle.fill": "circle-plus-filled",
@@ -280,19 +280,22 @@ enum DeskSymbols {
     ]
 }
 
-/// The sidebar uses fixed-size template images where it has its own metrics.
+/// Navigation and global search share a fixed glyph size, independent of the label font.
 struct RailGlyph: View {
+    static let standardSize: CGFloat = 16
     let symbol: String
-    var size: CGFloat = 16
+    var size: CGFloat = Self.standardSize
+
+    private var image: Image {
+        if let key = DeskSymbols.kubai[symbol], let image = NSImage(named: "kubai-" + key) {
+            return Image(nsImage: image)
+        }
+        return Image(deskIcon: symbol)
+    }
 
     var body: some View {
-        if let key = DeskSymbols.kubai[symbol], let image = NSImage(named: "kubai-" + key) {
-            Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
-                .frame(width: size, height: size).accessibilityHidden(true)
-        } else {
-            // Custom memory topics and source-only previews.
-            Image(deskIcon: symbol).font(.system(size: 14))
-        }
+        image.renderingMode(.template).resizable().scaledToFit()
+            .frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 

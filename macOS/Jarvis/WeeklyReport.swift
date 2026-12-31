@@ -369,7 +369,7 @@ struct WeeklyHistory: View {
                 Text(app.t("每周日 22:00 自动生成", "Sundays at 22:00")).foregroundStyle(.secondary)
                 DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
-            Divider()
+            Divider().padding(.horizontal, -DeskSurfaceStyle.contentInset)
             if weeks.isEmpty {
                 ContentUnavailableView(
                     app.t("暂无周报", "No reports yet"), deskIcon: "calendar",

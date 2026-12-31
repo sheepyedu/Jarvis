@@ -13,15 +13,15 @@
 
 3. In the provider’s setup instructions, look up the incoming IMAP server. Note the official hostname and required username format. This connector uses TLS on port 993.
 
-4. In Jarvis, open Connectors → Other Mail and click Connect mailbox.
+4. In MemoraX Work, open Connectors → Other Mail and click Connect mailbox.
 
-5. In Jarvis, enter the login your provider specifies in Email address or IMAP username. Jarvis suggests an incoming server for common providers. Check it against your provider’s instructions and edit it if needed. Click Use suggestion to restore the suggested value.
+5. In MemoraX Work, enter the login your provider specifies in Email address or IMAP username. MemoraX Work suggests an incoming server for common providers. Check it against your provider’s instructions and edit it if needed. Click Use suggestion to restore the suggested value.
 
-6. In Jarvis, enter only the server hostname, for example `imap.example.org`. Paste the code from step 2 into Authorization code or app password and click Connect and read. Changing the account or server clears the code. Enter it again if needed.
+6. In MemoraX Work, enter only the server hostname, for example `imap.example.org`. Paste the code from step 2 into Authorization code or app password and click Connect and read. Changing the account or server clears the code. Enter it again if needed.
 
-7. In Jarvis, check the login and incoming server in the dialog. Click Confirm connection to proceed or Go back to make changes.
+7. In MemoraX Work, check the login and incoming server in the dialog. Click Confirm connection to proceed or Go back to make changes.
 
-8. In Jarvis, after the first sync, choose Set up → Check background access to test whether Jarvis can retrieve the sign-in from Keychain.
+8. In MemoraX Work, after the first sync, choose Set up → Check background access to test whether MemoraX Work can retrieve the sign-in from Keychain.
 
 ## CLI notes
 
@@ -39,20 +39,20 @@ A probe reads up to one item. Confirm the sample limit before first sync. Succes
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli login imap --host IMAP_HOST --port 993 --user MAIL_ADDRESS
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli probe imap
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli sync imap --limit 3
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli login imap --host IMAP_HOST --port 993 --user MAIL_ADDRESS
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli probe imap
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli sync imap --limit 3
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli status
 ```
 
 Inspect last_ok, last_error and total for `imap:default` in status. If missing, check that you synced the same profile.

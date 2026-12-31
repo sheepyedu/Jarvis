@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
-	<string>Jarvis Pulse</string>
+	<string>MemoraX Work</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -38,7 +38,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Jarvis Watch records only clear human speech and syncs compact audio clips to your iCloud Drive for Jarvis on Mac.</string>
+	<string>MemoraX Work records only clear human speech and syncs compact audio clips to your iCloud Drive for MemoraX Work on Mac.</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.jarvis.pulse</key>
@@ -46,7 +46,7 @@
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
 			<true/>
 			<key>NSUbiquitousContainerName</key>
-			<string>Jarvis Pulse</string>
+			<string>MemoraX Work</string>
 			<key>NSUbiquitousContainerSupportedFolderLevels</key>
 			<string>Any</string>
 		</dict>

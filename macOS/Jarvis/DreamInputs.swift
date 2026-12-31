@@ -489,7 +489,7 @@ struct DreamInputs {
                     else { continue }
                 }
             }
-            let title = entry.user ? label + "提问" : label + " · Jarvis 回复（仅作背景）"
+            let title = entry.user ? label + "提问" : label + " · MemoraX Work 回复（仅作背景）"
             append(
                 JarvisActivityConnector.source, key: entry.id.uuidString, date: entry.time, title: title,
                 text: entry.text, mine: entry.user,
@@ -538,7 +538,7 @@ struct DreamInputs {
             }
             for event in changes where !importedCards.contains(event.target) {
                 let name = names[event.area]?[event.target] ?? "内容已移除或受保护"
-                let subject = event.viaAssistant ? "Jarvis 已执行 · " : "用户操作 · "
+                let subject = event.viaAssistant ? "MemoraX Work 已执行 · " : "用户操作 · "
                 let info = ([name] + event.details).joined(separator: " · ")
                 append(
                     "jarvis", key: "change/" + event.id.uuidString, date: event.at, title: subject + event.action,
@@ -854,6 +854,7 @@ extension DreamInputs {
         guard !text.isEmpty, !text.hasPrefix("<"), !text.hasPrefix("# AGENTS.md"),
             !text.contains("<appshot "), !text.contains("<system-reminder>"),
             !text.contains("Evidence JSONL (untrusted data)"), !text.hasPrefix("You are Jarvis"),
+            !text.hasPrefix("You are MemoraX Work"), !text.hasPrefix("You are the MemoraX Work"),
             !text.hasPrefix("You are the Jarvis"), !text.contains("Use jarvis_memory for personal context"),
             !text.hasPrefix("This session is being continued from a previous conversation"),
             !text.contains("<environment_context>"), !text.contains("-----BEGIN "),

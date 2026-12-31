@@ -20,7 +20,9 @@ struct KitIcons: View {
 
     private static let kubai = glyphs(DeskSymbols.kubai, includeExtras: true)
     private static let retained = glyphs(DeskSymbols.retained.mapValues(\.asset))
-    private static let filled = glyphs(DeskSymbols.filled)
+    private static let filled = glyphs(DeskSymbols.filled.merging(
+        DeskSymbols.kubai.filter { $0.value.hasSuffix("-filled") }, uniquingKeysWith: { _, kubai in kubai }
+    ))
 
     private static func glyphs(_ source: [String: String], includeExtras: Bool = false) -> [Glyph] {
         let groups = Dictionary(grouping: source, by: \.value)
@@ -38,9 +40,11 @@ struct KitIcons: View {
             if id == "copy" { terms.append("复制消息 copy message") }
             if id == "bookmark" { terms.append("加入记忆 保存为记忆 保存到记忆 save to memory") }
             if id == "book-ai" { terms.append("选择记忆 记忆详情 attach memory memory details") }
-            if id == "file-plus" { terms.append("创建待办 转为待办 create to-do") }
+            if keys.contains(DeskMode.tasks.icon) { terms.append("待办任务 创建待办 转为待办 tasks create to-do") }
             if keys.contains("plus.bubble") { terms.append("文件夹中新建对话 new chat in folder") }
-            if keys.contains("pin.fill") { terms.append("侧边栏 置顶 sidebar pinned") }
+            if keys.contains("pin") { terms.append("图钉 置顶 pin") }
+            if keys.contains("pin.slash") { terms.append("取消置顶 unpin") }
+            if keys.contains("pin.fill") { terms.append("侧边栏 已置顶 实心 sidebar pinned filled") }
             if let symbol, let info = DeskSymbols.retained[symbol] { terms += [info.zh, info.en] }
             for link in SidebarLink.core where keys.contains(link.symbol) {
                 terms += [link.name(false), link.name(true), "侧边栏 sidebar"]

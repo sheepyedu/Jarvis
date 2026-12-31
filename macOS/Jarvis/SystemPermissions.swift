@@ -218,13 +218,13 @@ struct PermissionChecklist: View {
             ViewThatFits(in:.vertical) {
                 rows.fixedSize(horizontal:false,vertical:true)
                 DeskScrollView { rows.padding(.trailing,6) }
-                    .deskScrollGutters(scrollGutters)
+                    .deskSheetScroll(inset: scrollGutters)
                     .scrollBounceBehavior(.basedOnSize)
             }.frame(maxHeight:435)
             VStack(alignment:.leading, spacing:3) {
-                Text(t("如果系统要求退出，请重新打开 Jarvis。你可以随时回到这里检查权限。",
-                       "If macOS asks you to quit, reopen Jarvis. To review access later, go to"))
-                Text(t("Jarvis 设置 → 通用 → 系统权限","Jarvis Settings → General → System permissions"))
+                Text(t("如果系统要求退出，请重新打开 MemoraX Work。你可以随时回到这里检查权限。",
+                       "If macOS asks you to quit, reopen MemoraX Work. To review access later, go to"))
+                Text(t("MemoraX Work 设置 → 通用 → 系统权限","MemoraX Work Settings → General → System permissions"))
                     .bold().foregroundStyle(.primary)
             }.deskFont(.callout).fixedSize(horizontal:false,vertical:true)
         }
@@ -267,10 +267,10 @@ struct PermissionChecklist: View {
                    "Enable only what you need. Use the buttons or follow these paths on your Mac."))
                 .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             #endif
-            route(t("系统设置 → 通知 → Jarvis","System Settings → Notifications → Jarvis"))
+            route(t("系统设置 → 通知 → MemoraX Work","System Settings → Notifications → MemoraX Work"))
         permission(
             "bell", t("允许通知", "Allow Notifications"), notices.optedOut && status.snapshot?.notifications == true
-                ? t("系统已允许，Jarvis 的提醒已关闭。", "Allowed by macOS. Alerts are muted in Jarvis.")
+                ? t("系统已允许，MemoraX Work 的提醒已关闭。", "Allowed by macOS. Alerts are muted in MemoraX Work.")
                 : t("整理就绪、聊天完成或需要你回答时提醒。", "Get alerts for completed work and questions."),
             status.snapshot?.notifications == true
                 ? (notices.optedOut ? t("开启提醒", "Unmute") : t("已允许", "Allowed"))
@@ -289,15 +289,15 @@ struct PermissionChecklist: View {
         if applicationURL.pathExtension == "app" {
             HStack(spacing:10) {
                 HStack(spacing:6) {
-                    Prism().frame(width:26,height:26)
-                    Text("Jarvis.app").fontWeight(.semibold)
+                    WorkAppIcon().frame(width:26,height:26)
+                    Text("MemoraX Work.app").fontWeight(.semibold)
                     Image(deskIcon:"hand.draw").foregroundStyle(.secondary)
                 }.padding(7).background(.background,in:RoundedRectangle(cornerRadius:10))
                     .fixedSize().contentShape(Rectangle()).onDrag { NSItemProvider(object:applicationURL as NSURL) }
                     .accessibilityIdentifier("setup.permissions.drag")
                     .help(applicationURL.path)
-                Text(t("在「完全磁盘访问权限」或「辅助功能」里若找不到 Jarvis，拖入左侧图标或点 ＋ 添加。",
-                       "In Full Disk Access or Accessibility, drag this icon into the list or click + if Jarvis is missing."))
+                Text(t("在「完全磁盘访问权限」或「辅助功能」里若找不到 MemoraX Work，拖入左侧图标或点 ＋ 添加。",
+                       "In Full Disk Access or Accessibility, drag this icon into the list or click + if MemoraX Work is missing."))
                     .deskFont(.callout).fixedSize(horizontal:false,vertical:true)
                 Button { NSWorkspace.shared.activateFileViewerSelecting([applicationURL]) } label:{
                     Image(deskIcon:"folder")
@@ -307,16 +307,16 @@ struct PermissionChecklist: View {
         #endif
         permission(
             "externaldrive", SystemPermissionSnapshot.Item.disk.title(app.english),
-            t("部分本地来源需要此权限。开启后，Jarvis 可访问整个磁盘。",
-              "Enable Jarvis only if a source needs protected files. This grants access to the entire disk."),
+            t("部分本地来源需要此权限。开启后，MemoraX Work 可访问整个磁盘。",
+              "Enable MemoraX Work only if a source needs protected files. This grants access to the entire disk."),
             disk == .readable ? t("已可读", "Readable") : t("打开设置", "Open Settings"),
-            emphasize:[t("Jarvis 可访问整个磁盘","access to the entire disk")]
+            emphasize:[t("MemoraX Work 可访问整个磁盘","access to the entire disk")]
         ) { system("AllFiles") }
         Divider()
         permission(
             "calendar", SystemPermissionSnapshot.Item.calendar.title(app.english),
-            t("要读取所选日程，请为 Jarvis 选择「完全访问」。仅允许添加日程无法读取。",
-              "Select Full Access for Jarvis to read events. Add Events Only cannot read them."),
+            t("要读取所选日程，请为 MemoraX Work 选择「完全访问」。仅允许添加日程无法读取。",
+              "Select Full Access for MemoraX Work to read events. Add Events Only cannot read them."),
             status.snapshot?.calendar == true ? t("已允许", "Allowed") : t("日历授权", "Review access"),
             emphasize:app.english ? ["Full Access","Add Events Only"] : ["「完全访问」"]
         ) {
@@ -335,7 +335,7 @@ struct PermissionChecklist: View {
             "accessibility", t("辅助功能", "Accessibility"),
             t(
                 "仅在使用 Desktop 控制其他应用时开启。普通同步可跳过。",
-                "Enable Jarvis for Desktop control of other apps. You can skip this for normal sync."),
+                "Enable MemoraX Work for Desktop control of other apps. You can skip this for normal sync."),
             trusted ? t("已允许", "Allowed") : (prompted ? t("系统设置","Settings") : t("请求授权","Request access")), emphasize:["Desktop"]
         ) {
             if trusted || prompted { system("Accessibility") }
@@ -346,7 +346,7 @@ struct PermissionChecklist: View {
             }
         }
         #if !JARVIS_SANDBOX
-        Text(applicationURL.pathExtension == "app" ? applicationURL.path : "Jarvis.app")
+        Text(applicationURL.pathExtension == "app" ? applicationURL.path : "MemoraX Work.app")
             .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             .foregroundStyle(.secondary).deskSelectableText().help(applicationURL.path)
         #endif

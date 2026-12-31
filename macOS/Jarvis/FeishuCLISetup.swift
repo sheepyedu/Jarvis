@@ -74,7 +74,7 @@ struct FeishuCLISetup: View {
                         Button(t("重新打开", "Reopen")) { NSWorkspace.shared.open(page) }
                     }
                     Button(t("取消", "Cancel")) { cancel() }
-                }
+                }.deskActionGroup()
             } else {
                 if !error.isEmpty {
                     Text(failure).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -104,7 +104,7 @@ struct FeishuCLISetup: View {
                     if connectorSetup && hasBinding {
                         Button(t("断开连接", "Disconnect")) { confirmDisconnect = true }.deskButtonCursors(.link)
                     }
-                }
+                }.deskActionGroup()
                 if connectorSetup, let info, ["ready", "connected"].contains(info.state) {
                     Divider()
                     HStack {
@@ -127,7 +127,7 @@ struct FeishuCLISetup: View {
             DeskAlertButton(t("取消", "Cancel"), role: .cancel) {}
             DeskAlertButton(t("断开", "Disconnect"), role: .destructive) { start("disconnect") }
         } message: {
-            Text(t("仅解除 Jarvis 的绑定，保留本机资料和全局 CLI 登录。", "Only unlink Jarvis. Local files and the global CLI session will be kept."))
+            Text(t("仅解除 MemoraX Work 的绑定，保留本机资料和全局 CLI 登录。", "Only unlink MemoraX Work. Local files and the global CLI session will be kept."))
         }
     }
 
@@ -189,7 +189,7 @@ struct FeishuCLISetup: View {
         case "sync_busy": return t("另一项授权正在进行，请稍后重试。", "Another authorization is in progress. Retry shortly.")
         case "timeout": return t("授权超时，请重试。", "Authorization timed out. Retry.")
         case "cancelled": return t("已取消，可重新连接。", "Cancelled. You can reconnect.")
-        case "disconnected": return t("已断开 Jarvis 连接。", "Jarvis disconnected.")
+        case "disconnected": return t("已断开 MemoraX Work 连接。", "MemoraX Work disconnected.")
         default: return t("未能完成连接，请检查飞书授权和网络后重试。", "Check Feishu access and your network, then retry.")
         }
     }

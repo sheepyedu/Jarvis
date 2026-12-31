@@ -96,7 +96,7 @@ private struct DeskAlertPanel<Message: View>: View {
         VStack(alignment: .leading, spacing: 16) {
             ViewThatFits(in: .vertical) {
                 explanation
-                DeskScrollView { explanation.padding(.trailing, 8) }.frame(height: 236)
+                DeskScrollView { explanation.padding(.trailing, 8) }.deskSheetScroll(.bottom).frame(height: 236)
             }.frame(maxHeight: 236)
             if let input {
                 TextField(input.prompt, text: input.text)
@@ -117,6 +117,7 @@ private struct DeskAlertPanel<Message: View>: View {
                         .disabled(choice.disabled || resolved)
                 }
             }
+            .deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset).frame(width: 436)
         .onExitCommand { resolve(actions.first { $0.role == .cancel }) }

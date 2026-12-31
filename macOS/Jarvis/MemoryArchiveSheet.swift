@@ -5,7 +5,6 @@ struct MemoryArchiveSheet: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
     @Environment(\.deskDismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     @State private var deleting: MemoryRecord?
     @State private var query = ""
@@ -77,8 +76,6 @@ struct MemoryArchiveSheet: View {
                 }
             }
 
-            Divider().opacity(0.6)
-
             if frozenRecords.isEmpty {
                 ContentUnavailableView {
                     Label(app.t("归档库为空", "Archive is empty"), deskIcon: "archivebox")
@@ -110,6 +107,7 @@ struct MemoryArchiveSheet: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .deskSheetScroll()
                 .scrollBounceBehavior(.basedOnSize)
             }
 
@@ -148,7 +146,6 @@ struct MemoryArchiveSheet: View {
 
     private func archiveRow(_ row: MemoryRecord) -> some View {
         let tint = row.category.illustrationTint
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
@@ -170,7 +167,7 @@ struct MemoryArchiveSheet: View {
                 }
 
                 HStack(spacing: 7) {
-                    MemoryChip(title: categoryLabel(row.category), color: tint, icon: row.category.icon)
+                    MemoryChip(title: categoryLabel(row.category), color: tint, artwork: row.category.artwork)
                     if let frozenAt = row.frozenAt {
                         Text(
                             app.t("归档于 ", "Archived ")
@@ -209,11 +206,7 @@ struct MemoryArchiveSheet: View {
             .fixedSize()
         }
         .padding(14)
-        .background(
-            Color(nsColor: .controlBackgroundColor).opacity(scheme == .dark ? 0.55 : 0.85),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .deskCard(12, lightFill: Color(nsColor: .controlBackgroundColor).opacity(0.85), lightBorder: Color.primary.opacity(0.08))
     }
 
     private func categoryLabel(_ category: MemoryCategory) -> String {

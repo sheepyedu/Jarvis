@@ -18,7 +18,7 @@ struct DeskShortcuts: View {
                 VStack(spacing: 12) {
                     group(app.t("常用", "General")) {
                         row(app.t("新建对话", "New chat"), "⌘", "N")
-                        row(app.t("全局搜索", "Search everywhere"), "⌘", "F")
+                        row(app.t("打开或关闭全局搜索", "Toggle global search"), "⌘", QuickSearch.keyLabel)
                         row(app.t("添加待办", "Add to-do"), "⇧", "⌘", "T")
                         row(app.t("显示或隐藏侧边栏", "Toggle sidebar"), "⌃", "⌘", "S")
                         row(app.t("打开设置", "Open settings"), "⌘", ",")
@@ -48,6 +48,7 @@ struct DeskShortcuts: View {
                 }
                 .padding(.horizontal, 18).padding(.bottom, 18)
             }
+            .deskSheetScroll(.top, inset: 0)
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(minWidth: 0, idealWidth: 760, maxWidth: 760, minHeight: 0, maxHeight: 640)
@@ -81,12 +82,7 @@ struct DeskShortcuts: View {
             Text(verbatim: title).deskFont(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 10)
-            ForEach(keys, id: \.self) { key in
-                Text(verbatim: key).font(.system(size: 12, weight: .medium, design: .rounded))
-                    .padding(.horizontal, 5).frame(minWidth: 23, minHeight: 22)
-                    .fixedSize()
-                    .background(.primary.opacity(0.065), in: .rect(cornerRadius: 6, style: .continuous))
-            }
+            DeskKeycaps(keys: keys, style: .shortcut)
         }
         .frame(minHeight: 28)
         .accessibilityElement(children: .combine)

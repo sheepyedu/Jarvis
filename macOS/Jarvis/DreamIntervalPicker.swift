@@ -20,7 +20,7 @@ struct DreamIntervalPicker: View {
                 guard let n = Int(value), (1...1440).contains(n) else { return }
                 apply(n)
             }.disabled(!(1...1440).contains(Int(value) ?? 0))
-        }
+        }.deskActionGroup()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

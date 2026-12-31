@@ -13,7 +13,7 @@ enum TourSpace: String, CaseIterable {
     func name(_ en: Bool) -> String {
         switch self {
         case .connectors: en ? "Connectors" : "连接器"
-        case .jarvis: "Jarvis"
+        case .jarvis: "MemoraX Work"
         case .memory: en ? "Memory" : "记忆"
         }
     }
@@ -71,22 +71,22 @@ enum TourStep: String, CaseIterable {
              en ? "Select Codex to see which local conversations can sync. Next opens the same setup panel." : "点开 Codex，查看可同步的本机会话和接入说明。点下一步也能打开这个面板。")
         case .connect:
             ("link", en ? "Connect and sync" : "连接并同步",
-             en ? "Check the source, then use this button and confirm to import the local Codex index. You can explore without connecting." : "核对来源后，点击这个按钮并确认，Jarvis 才会同步本机 Codex 会话索引。现在也可以先看设置。")
+             en ? "Check the source, then use this button and confirm to import the local Codex index. You can explore without connecting." : "核对来源后，点击这个按钮并确认，MemoraX Work 才会同步本机 Codex 会话索引。现在也可以先看设置。")
         case .manual:
             ("hand.tap", en ? "Sync on demand" : "按需同步",
              en ? "Choose On demand to control when new records are read. Use Sync now whenever you need a refresh." : "选「按需同步」后，由你决定何时更新。需要新记录时，点「立即同步」。")
         case .interval:
             ("clock.arrow.circlepath", en ? "Set a sync interval" : "定时自动更新",
-             en ? "Choose Scheduled, then select an interval on the right. Your choice takes effect after connecting." : "选「定时同步」，再从右侧选择间隔。连接完成后，Jarvis 会按这个频率检查新记录。")
+             en ? "Choose Scheduled, then select an interval on the right. Your choice takes effect after connecting." : "选「定时同步」，再从右侧选择间隔。连接完成后，MemoraX Work 会按这个频率检查新记录。")
         case .refresh:
             ("arrow.clockwise", en ? "Refresh at any time" : "需要时立即更新",
              en ? "After connecting, use Sync now to fetch the latest records without changing your schedule." : "连接后，点「立即同步」就能获取新记录，不会改变定时同步的设置。")
         case .connected:
             ("checkmark.circle", en ? "Check the connection" : "怎样确认已连接",
-             en ? "Look for a time next to Last successful sync and the Use in Jarvis switch at the top right. Click Done to close this panel." : "首次同步成功后，右上角会出现「用于 Jarvis」开关，标题下方会显示「最近成功同步」时间。点底部「完成」退出。")
+             en ? "Look for a time next to Last successful sync and the Use in MemoraX Work switch at the top right. Click Done to close this panel." : "首次同步成功后，右上角会出现「用于 MemoraX Work」开关，标题下方会显示「最近成功同步」时间。点底部「完成」退出。")
         case .chat:
-            ("bubble.left.and.text.bubble.right", en ? "Chat with Jarvis" : "和 Jarvis 聊聊",
-             en ? "Click the input and ask “What needs my attention today?” Press Return to send. Jarvis uses the sources you allow." : "点输入框，试着问「我今天有哪些事需要跟进？」按回车发送，Jarvis 会结合已授权的资料回答。")
+            ("bubble.left.and.text.bubble.right", en ? "Chat with MemoraX Work" : "和 MemoraX Work 聊聊",
+             en ? "Click the input and ask “What needs my attention today?” Press Return to send. MemoraX Work uses the sources you allow." : "点输入框，试着问「我今天有哪些事需要跟进？」按回车发送，MemoraX Work 会结合已授权的资料回答。")
         case .todos:
             (DeskMode.tasks.icon, en ? "Find your to-dos" : "把事情放进待办",
              en ? "Open To-do to check deadlines and scheduled tasks. Next takes you there without sending anything." : "在「待办」里集中查看要做的事、截止日期和定时任务。下一步会带你过去。")
@@ -95,31 +95,31 @@ enum TourStep: String, CaseIterable {
              en ? "Use + to enter a task, set a deadline and mark it important. You can edit it later." : "点右上角的加号，填写事项、截止时间和重要程度。之后还能在列表里修改。")
         case .scheduled:
             ("calendar.badge.clock", en ? "Scheduled tasks" : "管理定时任务",
-             en ? "Open Scheduled to adjust the timing or pause a task. Jarvis notifies you when it finishes." : "打开「定时任务」，可以查看计划、编辑触发时间或暂停执行。任务完成时，Jarvis 会通知你。")
+             en ? "Open Scheduled to adjust the timing or pause a task. MemoraX Work notifies you when it finishes." : "打开「定时任务」，可以查看计划、编辑触发时间或暂停执行。任务完成时，MemoraX Work 会通知你。")
         case .request:
-            ("paperplane", en ? "Ask Jarvis to schedule it" : "用一句话定好时间",
+            ("paperplane", en ? "Ask MemoraX Work to schedule it" : "用一句话定好时间",
              en ? "Try “Every weekday at 9, tell me what’s due today.” Send it, check the proposed schedule and save it." : "试试输入「每个工作日早上 9 点，汇报今天要完成的工作」。按回车发送，核对时间再保存。")
         case .archive:
             ("checkmark.seal", en ? "Review completed work" : "核对自动归档",
-             en ? "Review items Jarvis thinks are done. Confirm completion or keep an item open if it still needs work." : "这里列出 Jarvis 认为可能已经完成的事项。核对后可以确认完成，也可以选择「仍需跟进」。")
+             en ? "Review items MemoraX Work thinks are done. Confirm completion or keep an item open if it still needs work." : "这里列出 MemoraX Work 认为可能已经完成的事项。核对后可以确认完成，也可以选择「仍需跟进」。")
         case .daily:
             (DeskMode.review.icon, en ? "Review a day" : "查看日报",
-             en ? "In Review, choose a date and ask Jarvis for a daily report based on your activity and notes." : "在「复盘」选择日期，查看当天活动和手记。点「交给 Jarvis 复盘」可以生成这一天的日报。")
+             en ? "In Review, choose a date and ask MemoraX Work for a daily report based on your activity and notes." : "在「复盘」选择日期，查看当天活动和手记。点「交给 MemoraX Work 复盘」可以生成这一天的日报。")
         case .weekly:
             ("calendar", en ? "Look back at the week" : "回看一周进展",
              en ? "Open Weekly reports to look back at your progress and find follow-ups from earlier weeks." : "点「周报历史」，按周回看已经生成的周报，了解项目进展和还需跟进的事项。")
         case .dream:
             ("moon.stars", en ? "Start Dreaming" : "开始整理记忆",
-             en ? "Dreaming turns authorized activity into memories and to-dos. Start here, or open Inbox to review suggestions." : "Jarvis 会把已授权的活动整理成记忆和待办。准备好后点这里开始，在「消息」里可以看到主动建议。")
+             en ? "Dreaming turns authorized activity into memories and to-dos. Start here, or open Inbox to review suggestions." : "MemoraX Work 会把已授权的活动整理成记忆和待办。准备好后点这里开始，在「消息」里可以看到主动建议。")
         case .settings:
             ("slider.horizontal.3", en ? "Choose when to organize" : "设置自动整理时间",
              en ? "Open Schedule & notifications to change the automatic interval, pause Dreaming or manage notifications." : "点「整理与通知」，设置自动整理间隔，查看下次运行时间，也可以暂停整理或调整通知。")
         case .memoryChat:
-            ("sparkles", en ? "Ask about memory" : "和 Jarvis 一起检查记忆",
-             en ? "Use the conversation above your cards to find related memories. Try “Which projects might be duplicates?”" : "在记忆卡片上方的对话区，试着问「哪些项目可能重复？」Jarvis 可以帮你找出有关联的记录。")
+            ("sparkles", en ? "Ask about memory" : "和 MemoraX Work 一起检查记忆",
+             en ? "Use the conversation above your cards to find related memories. Try “Which projects might be duplicates?”" : "在记忆卡片上方的对话区，试着问「哪些项目可能重复？」MemoraX Work 可以帮你找出有关联的记录。")
         case .memoryEdit:
             ("square.and.pencil", en ? "Refine your memories" : "让记忆更准确",
-             en ? "Describe a correction or ask for a merge. Include a person or project so Jarvis can check the right records." : "说清人物或项目，再补充更正内容。例如「把展览项目的交付日期改到周五」。也可以让 Jarvis 帮你整理重复记录。")
+             en ? "Describe a correction or ask for a merge. Include a person or project so MemoraX Work can check the right records." : "说清人物或项目，再补充更正内容。例如「把展览项目的交付日期改到周五」。也可以让 MemoraX Work 帮你整理重复记录。")
         }
     }
 }
@@ -315,8 +315,8 @@ private struct TourTip: View {
                     "标题下方是上次成功同步的时间。请先查看异常提示，再决定是否重试。点「完成」退出。")
             }
             return (copy.0,en ? "Codex is connected" : "Codex 已连接",
-                en ? "Last successful sync shows the time of the last import. Use in Jarvis at the top right controls whether this source is used. Click Done to exit." :
-                "「最近成功同步」显示上次同步成功的时间。右上角的「用于 Jarvis」开关决定是否使用这个来源。点「完成」退出。")
+                en ? "Last successful sync shows the time of the last import. Use in MemoraX Work at the top right controls whether this source is used. Click Done to exit." :
+                "「最近成功同步」显示上次同步成功的时间。右上角的「用于 MemoraX Work」开关决定是否使用这个来源。点「完成」退出。")
         }
         if (step == .connect || step == .refresh) && (!item.selected || item.paused || hub.busyID == "codex") {
             if hub.busyID == "codex" {
@@ -325,8 +325,8 @@ private struct TourTip: View {
                     "同步过程中可以继续看指引。结束后查看「最近成功同步」时间。")
             }
             return ("pause.circle",en ? "Sync is off" : "当前未启用同步",
-                en ? "Resume syncing and turn on Use in Jarvis to refresh Codex. You can finish the tour without changing this setting." :
-                "恢复同步并打开「用于 Jarvis」后可再次更新。也可以保持当前设置，继续指引。")
+                en ? "Resume syncing and turn on Use in MemoraX Work to refresh Codex. You can finish the tour without changing this setting." :
+                "恢复同步并打开「用于 MemoraX Work」后可再次更新。也可以保持当前设置，继续指引。")
         }
         if step == .connect && item.connected {
             return (copy.0, en ? "Already connected" : "已完成连接",

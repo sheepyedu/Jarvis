@@ -13,7 +13,7 @@ final class NotificationService: UNNotificationServiceExtension {
         withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
         let fallback = UNMutableNotificationContent()
-        fallback.title = "Jarvis"
+        fallback.title = "MemoraX Work"
         fallback.body =
             Locale.preferredLanguages.first?.hasPrefix("zh") == true
             ? "有新的进展，点击查看" : "New activity. Tap to view."

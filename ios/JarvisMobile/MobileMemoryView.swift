@@ -1,8 +1,20 @@
 import JarvisMobileCore
 import SwiftUI
 
+private extension MobileMemoryCategory {
+    var artwork: MemoryArtwork {
+        switch self {
+        case .people: .people
+        case .projects: .projects
+        case .tasks: .tasks
+        case .knowledge: .knowledge
+        }
+    }
+}
+
 struct MobileMemoryView: View {
     @Environment(MobileAppStore.self) private var app
+    @ScaledMetric(relativeTo: .headline) private var rowIconSize: CGFloat = 24
     @State private var query = ""
     @State private var selection: Category?
     @State private var edit: MobileMemory?
@@ -44,32 +56,12 @@ struct MobileMemoryView: View {
                 }.field().tourTarget(6)
                 if selection == nil && query.isEmpty {
                     let counts = Dictionary(grouping: app.data.memories, by: \.category).mapValues(\.count)
-                    Button {
-                        withAnimation(.glide) { selection = .people }
-                    } label: {
-                        HStack(spacing: 12) {
-                            categoryIcon(.people)
-                            Text(Category.people.name(app.english)).font(.headline)
-                            Text("\(counts[.people, default: 0])").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                            Spacer()
-                            peopleAvatars
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                        }.tile(padding: 15)
-                    }.buttonStyle(.plain)
-                        .accessibilityLabel(Category.people.name(app.english))
-                        .accessibilityValue(String(counts[.people, default: 0]))
-                        .accessibilityIdentifier("memory.category.people")
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(Category.allCases.filter { $0 != .people }) { cat in
-                            Button {
-                                withAnimation(.glide) { selection = cat }
-                            } label: {
-                                categoryCard(cat, counts[cat, default: 0])
-                            }.buttonStyle(.plain).accessibilityLabel(cat.name(app.english))
-                                .accessibilityValue(String(counts[cat, default: 0]))
-                                .accessibilityIdentifier("memory.category." + cat.rawValue)
-                        }
+                    categoryButton(.people, counts[.people, default: 0])
+                    HStack(spacing: 12) {
+                        categoryButton(.projects, counts[.projects, default: 0])
+                        categoryButton(.tasks, counts[.tasks, default: 0])
                     }
+                    categoryButton(.knowledge, counts[.knowledge, default: 0])
                     Text(app.t("最近更新", "Recently updated")).font(.headline).padding(.leading, 4).padding(.top, 3)
                 } else if selection == .people {
                     peopleButton
@@ -86,10 +78,11 @@ struct MobileMemoryView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Image(systemName: row.category.icon).foregroundStyle(row.category.color)
+                                    row.category.artwork.frame(width: rowIconSize, height: rowIconSize)
                                     Text(row.title).font(.headline)
                                     if row.pinned {
-                                        Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary)
+                                        Image("kubai-symbol-pin-tilt-filled").font(.caption).foregroundStyle(.secondary)
+                                            .accessibilityLabel(app.t("已置顶", "Pinned"))
                                     }
                                 }
                                 if !row.previewText.isEmpty {
@@ -102,8 +95,11 @@ struct MobileMemoryView: View {
                         if !app.queue.showingPreview {
                             Menu {
                                 Button(app.t("编辑", "Edit"), systemImage: "pencil") { edit = row }
-                                Button(row.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), systemImage: "pin") {
+                                Button {
                                     organize(row, row.pinned ? "unpin" : "pin")
+                                } label: {
+                                    Label(row.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"),
+                                          image: row.pinned ? "kubai-symbol-pin-off" : "kubai-symbol-pin-tilt")
                                 }
                                 Button(app.t("冻结", "Freeze"), systemImage: "snowflake") { organize(row, "freeze") }
                                 Button(app.t("归档", "Archive"), systemImage: "archivebox") { organize(row, "archive") }
@@ -126,8 +122,28 @@ struct MobileMemoryView: View {
             .foregroundStyle(app.accent).tourTarget(9)
     }
     private func categoryIcon(_ category: Category) -> some View {
-        Image(systemName: category.icon).font(.title3).foregroundStyle(category.color)
-            .frame(width: 39, height: 39).background(category.color.opacity(0.12), in: .rect(cornerRadius: 13))
+        category.artwork.frame(width: 39, height: 39)
+    }
+    private func categoryButton(_ category: Category, _ count: Int) -> some View {
+        Button {
+            withAnimation(.glide) { selection = category }
+        } label: {
+            if category == .people || category == .knowledge {
+                HStack(spacing: 12) {
+                    categoryIcon(category)
+                    Text(category.name(app.english)).font(.headline)
+                    Text("\(count)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    Spacer()
+                    if category == .people { peopleAvatars }
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }.tile(padding: 15)
+            } else {
+                categoryCard(category, count)
+            }
+        }.buttonStyle(.plain)
+            .accessibilityLabel(category.name(app.english))
+            .accessibilityValue(String(count))
+            .accessibilityIdentifier("memory.category." + category.rawValue)
     }
     private func categoryCard(_ category: Category, _ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {

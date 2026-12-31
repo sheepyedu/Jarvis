@@ -275,8 +275,7 @@ private struct MemoryChatPanel: View {
         .padding(.vertical, enlarged ? DeskSurfaceStyle.contentInset : 13)
         .background {
             if !enlarged {
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                shape.fill(MemoryPalette.soft).overlay(shape.strokeBorder(MemoryPalette.line))
+                Color.clear.deskCard(14, lightFill: MemoryPalette.soft)
             }
         }
         .deskSheet(isPresented: $large) {
@@ -317,7 +316,7 @@ private struct MemoryChatPanel: View {
                 .system(size: 16, weight: .semibold)
             )
             .foregroundStyle(app.accent)
-            Text(t("与 Jarvis 对话", "Ask Jarvis")).deskFont(.system(size: 14, weight: .semibold)).foregroundStyle(
+            Text(t("与 MemoraX Work 对话", "Ask MemoraX Work")).deskFont(.system(size: 14, weight: .semibold)).foregroundStyle(
                 Color.primary)
             if access != .selected {
                 Text(
@@ -393,7 +392,7 @@ private struct MemoryChatPanel: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField(t("搜索记忆，或告诉 Jarvis 如何整理…", "Search or organize your memories…"), text: draft, axis: .vertical)
+            TextField(t("搜索记忆，或告诉 MemoraX Work 如何整理…", "Search or organize your memories…"), text: draft, axis: .vertical)
                 .textFieldStyle(.plain).modifier(ChatTypography(input: true)).lineLimit(1...5)
                 .focused($focus).disabled(session.busy || session.blocked)
                 .padding(.vertical, 7)
@@ -437,11 +436,11 @@ private struct MemoryChatPanel: View {
                 }.buttonStyle(DeskCircleStyle(fill: MemoryPalette.project)).disabled(
                     session.blocked || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
-                .deskTooltip(t("发送给 Jarvis", "Ask Jarvis"), keys: ["↩"])
+                .deskTooltip(t("发送给 MemoraX Work", "Ask MemoraX Work"), keys: ["↩"])
             }
         }
         .padding(.leading, 13).padding(.trailing, 6).padding(.vertical, 5)
-        .background(MemoryPalette.paper, in: .rect(cornerRadius: 10))
+        .background(enlarged ? DeskPalette.card : DeskPalette.inset, in: .rect(cornerRadius: 10))
         .deskSearchRegion()
     }
     private func submit() {
@@ -493,7 +492,7 @@ private struct MemoryChatPanel: View {
                         } else {
                             VStack(alignment: .leading, spacing: 7) {
                                 HStack {
-                                    Text("Jarvis").fontWeight(.semibold)
+                                    Text("MemoraX Work").fontWeight(.semibold)
                                     Spacer()
                                     WorkCopy(text: row.text, title: t("复制完整回复", "Copy full response"))
                                 }
@@ -519,7 +518,7 @@ private struct MemoryChatPanel: View {
                 }.modifier(ChatTypography()).padding(.trailing, 8).padding(.vertical, 4)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .deskScrollGutters(horizontalInset)
+            .deskSheetScroll(enlarged ? .vertical : [], inset: horizontalInset)
             .modifier(
                 WorkScrollFollow(
                     proxy: proxy, target: "memory-tail",

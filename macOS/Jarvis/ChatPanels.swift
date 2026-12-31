@@ -76,7 +76,6 @@ private struct ChatToolSheet: View {
                 Spacer()
                 DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
-            Divider()
             DeskScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     switch panel {
@@ -87,7 +86,7 @@ private struct ChatToolSheet: View {
                         ForEach(work.files, id: \.self) { url in Text(verbatim: url.lastPathComponent) }
                         Text(t("最多使用 8 条近期消息，遵循本次权限。", "Up to 8 recent messages within this scope."))
                     case .mcp:
-                        Toggle(t("首页允许 Jarvis 记忆工具", "Enable Jarvis memory tools"),
+                        Toggle(t("首页允许 MemoraX Work 记忆工具", "Enable MemoraX Work memory tools"),
                                isOn: $work.toolsEnabled
                         )
                         .toggleStyle(.switch).disabled(app.pending != nil)
@@ -154,7 +153,7 @@ private struct ChatToolSheet: View {
                     default: EmptyView()
                     }
                 }.padding(.trailing, 10).frame(maxWidth: .infinity, alignment: .leading)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll(.top)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 484, height: 420)
     }
 }

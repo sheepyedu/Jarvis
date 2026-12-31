@@ -372,7 +372,7 @@ struct ScheduleEditor: View {
                         .accessibilityLabel(app.t("任务内容", "Task instructions"))
                         .overlay(alignment: .topLeading) {
                             if job.prompt.isEmpty {
-                                Text(app.t("让 Jarvis 做什么？", "What should Jarvis do?"))
+                                Text(app.t("让 MemoraX Work 做什么？", "What should MemoraX Work do?"))
                                     .foregroundStyle(.tertiary).padding(.leading, 5)
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
@@ -399,11 +399,11 @@ struct ScheduleEditor: View {
                             Task { await notices.requestFromSettings() }
                         }.buttonStyle(.link)
                     }
-                    Text(app.t("Jarvis 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
-                               "Uses the local client while Jarvis runs and may consume quota. Missed runs are combined on reopen."))
+                    Text(app.t("MemoraX Work 运行时由本机客户端执行，可能消耗额度。退出期间错过多次，重新打开时只补一次。",
+                               "Uses the local client while MemoraX Work runs and may consume quota. Missed runs are combined on reopen."))
                         .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(2)
-            }.scrollBounceBehavior(.basedOnSize)
+            }.deskSheetScroll().scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 10) {
                 if let issue = validation ?? failure { SheetNote(issue, warning: true) }
                 Spacer(minLength: 0)
@@ -411,7 +411,7 @@ struct ScheduleEditor: View {
                 Button(app.t("保存", "Save"), action: save)
                     .disabled(validation != nil || job.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .keyboardShortcut(.defaultAction).buttonStyle(.deskPrimary)
-            }.sheetControls()
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 536, height: 586)
         .onAppear { editing = job.prompt.isEmpty }
@@ -422,7 +422,7 @@ struct ScheduleEditor: View {
         VStack(spacing: 10) {
             Toggle(isOn: $job.todos) {
                 HStack {
-                    Label(app.t("附上未完成待办（不含私密任务）", "Include open non-private tasks"), deskIcon: "checklist")
+                    Label(app.t("附上未完成待办（不含私密任务）", "Include open non-private tasks"), deskIcon: DeskMode.tasks.icon)
                     Spacer()
                 }
             }.onChange(of: job.todos) { _, on in if on { job.web = false } }
@@ -465,22 +465,22 @@ struct ScheduleRows:View {
                             }
                             Text(job.frequency.title(app.english)+" · "+(job.enabled ? job.date.formatted() : app.t("已停用","Disabled"))).deskFont(.caption).foregroundStyle(.secondary)
                             if let date=job.lastRun,!job.running {
-                                Button {
-                                    planner.selected=planner.selected==job.id ? nil:job.id
-                                }label:{
-                                    Label(date.formatted()+" · "+(job.failed ? app.t("未完成，点击查看","Failed, see details"):app.t("查看结果","Show result")),deskIcon:planner.selected==job.id ? "chevron.down":"chevron.right")
-                                }.buttonStyle(.borderless)
-                                if planner.selected==job.id {
+                                let action = job.failed ? app.t("未完成，点击查看","Failed, see details") : app.t("查看结果","Show result")
+                                DisclosureGroup(date.formatted() + " · " + action, isExpanded: Binding(
+                                    get: { planner.selected == job.id },
+                                    set: { planner.selected = $0 ? job.id : nil }
+                                )) {
                                     Text(.init(job.result ?? app.t("任务被中断或执行失败，请检查登录并重新安排。","Run interrupted or failed. Check sign-in and reschedule."))).textSelection(.enabled)
                                 }
                             }
-                        }.padding(14).background(.quaternary.opacity(0.45),in:.rect(cornerRadius:14)).id(job.id)
+                        }.padding(14)
+                        .deskCard(14, lightFill: .quaternary.opacity(0.45), lightBorder: Color.clear).id(job.id)
                     }
                     if !planner.jobs.contains(where: { $0.work == nil }) {
                         ContentUnavailableView(app.t("还没有定时任务","No scheduled tasks"),deskIcon:"clock",description:Text(app.t("选择上方建议或直接新建任务。","Choose a suggestion or create a schedule.")))
                     }
                 }.briefingColumn()
-            }.deskScrollGutters()
+            }.deskPageScrollGutters()
         }.deskAlert(app.t("删除定时任务和结果？","Delete schedule and result?"),isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing){ job in
             DeskAlertButton(app.t("删除","Delete"),role:.destructive){_ = planner.commit(planner.jobs.filter{$0.id != job.id})}
             DeskAlertButton(app.t("取消","Cancel"),role:.cancel){}

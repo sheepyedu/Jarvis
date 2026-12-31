@@ -13,7 +13,7 @@ enum SectionID: String, CaseIterable, Identifiable {
     }
     func title(_ en: Bool) -> String {
         switch self {
-        case .jarvis: "Jarvis"
+        case .jarvis: "MemoraX Work"
         case .memory: en ? "Memory" : "记忆"
         case .connectors: en ? "Connectors" : "连接器"
         }
@@ -34,7 +34,7 @@ enum DeskMode: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .chat: "bubble.left"
-        case .tasks: "checklist.unchecked"
+        case .tasks: MemoryCategory.tasks.icon
         case .review: "clock.arrow.circlepath"
         case .dream: "moon.stars"
         }
@@ -401,7 +401,7 @@ struct DeskNotice: Identifiable {
     }
     func quoteCode(_ source: String, language: String) {
         guard !source.isEmpty else { return }
-        composer.references.append(.code(source, language: language, by: "Jarvis", english: english))
+        composer.references.append(.code(source, language: language, by: "MemoraX Work", english: english))
         composing = true
         chatInput.requestFocus()
     }

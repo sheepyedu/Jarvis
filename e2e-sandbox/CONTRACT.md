@@ -77,7 +77,7 @@ All endpoints return JSON (`Content-Type: application/json`):
 
 - ALL sandbox seams inside `macOS/Jarvis/*.swift` MUST be enclosed in `#if JARVIS_SANDBOX ... #endif`.
 - `macOS/Tools/project.py` Debug & Release targets MUST NEVER define `JARVIS_SANDBOX`.
-- `connectors/tools/check_distribution.py` MUST verify that Release `Jarvis.app` contains zero `JARVIS_SANDBOX` / `JarvisSandbox` / `local.jarvis.sandbox` artifacts or identifiers.
+- `connectors/tools/check_distribution.py` MUST verify that Release `MemoraX Work.app` contains zero `JARVIS_SANDBOX` / `JarvisSandbox` / `local.jarvis.sandbox` artifacts or identifiers.
 
 
 ## 6. Results and verification

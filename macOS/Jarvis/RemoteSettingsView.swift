@@ -23,7 +23,7 @@ struct RemoteSettingsView: View {
                 Button { editor = .init(id:UUID().uuidString) } label: {
                     Label(app.t("添加服务器","Add server"),deskIcon:"plus")
                 }.buttonStyle(.deskPrimary)
-            }
+            }.deskActionGroup()
             Text(app.t("SSH 服务器用于远程 Codex 同步与手机端中继部署。本机登录凭据与记忆仅留在 Mac 本地。",
                        "SSH hosts are used for Remote Codex sync and Mobile Relay deployment. Local logins and memory stay on this Mac."))
                 .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -42,7 +42,7 @@ struct RemoteSettingsView: View {
                         RemoteServerCard(host:host,edit:{ editor = host })
                     }
                 }.padding(2)
-            }.deskScrollGutters(16).frame(maxHeight:.infinity)
+            }.deskSheetScroll(.top, inset: 16).frame(maxHeight:.infinity)
         }
         .onAppear {
             if store.addOnOpen { store.addOnOpen = false; editor = .init(id:UUID().uuidString) }
@@ -67,6 +67,8 @@ struct RemoteSettingsView: View {
                     }.deskButtonCursors(.plain)
                 }.deskNativeScrollBar()
                 Button(app.t("取消","Cancel")) { importing = false }.keyboardShortcut(.cancelAction)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
             }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 478, height: 378)
         }
     }
@@ -126,7 +128,7 @@ struct RemoteProfileEditor: View {
                         SheetNote(app.t("请检查 SSH 字段，目录需以 ~ 或 / 开头。", "Check the SSH fields and use paths starting with ~ or /."), warning: true)
                     }
                 }.padding(2)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll()
             if failed {
                 SheetNote(app.t("未能保存，请检查配置及本地写入权限。", "Couldn’t save. Check the configuration and local write access."), warning: true)
             }
@@ -147,7 +149,7 @@ struct RemoteProfileEditor: View {
                         dismiss()
                     } else { failed = true }
                 }.buttonStyle(.deskPrimary).disabled(!host.valid).keyboardShortcut(.defaultAction)
-            }.sheetControls()
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 522, height: 558)
             .onChange(of: host) { _, _ in failed = false }
     }

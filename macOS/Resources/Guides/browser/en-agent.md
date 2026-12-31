@@ -9,11 +9,11 @@
 
 1. In your browser, switch to the profile you want to connect and visit a recognizable page. Open History and check that the page and visit time appear.
 
-2. In Jarvis, open Connectors → Browsers, then Set up → Load choices. If access is denied or Safari is missing, follow the Full Disk Access steps below and click Reload.
+2. In MemoraX Work, open Connectors → Browsers, then Set up → Load choices. If access is denied or Safari is missing, follow the Full Disk Access steps below and click Reload.
 
-3. In Jarvis, check each Chrome, Edge or Brave profile name and select the ones you use. Select Safari separately if you want its history too.
+3. In MemoraX Work, check each Chrome, Edge or Brave profile name and select the ones you use. Select Safari separately if you want its history too.
 
-4. In Jarvis, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. Jarvis may clear local copies of excluded items.
+4. In MemoraX Work, click Save & sync. Check the numbers added and removed, then click Confirm. When you change the selection later, keep all the items you still want checked. MemoraX Work may clear local copies of excluded items.
 
 ## CLI notes
 
@@ -21,7 +21,7 @@ Check that local history exists. Verify the browser, profile IDs and excluded do
 
 ## Permissions
 
-Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/Jarvis.app`, grant only Jarvis Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
+Select this source in Connectors. Test access first. If macOS denies it, verify `~/Applications/MemoraX Work.app`, grant only MemoraX Work Full Disk Access under System Settings → Privacy & Security, then retry. All four sources share this application.
 
 Read access to selected local history stores. Check each browser separately. No extra grant if readable, no credentials or extension.
 
@@ -35,21 +35,21 @@ Pause the shared schedule before changing scope. Repeat --include and --exclude 
 
 ## Procedure
 
-Use the installed Jarvis app directly. No checkout or Python required. Copied commands in Jarvis use the current installation path.
+Use the installed MemoraX Work app directly. No checkout or Python required. Copied commands in MemoraX Work use the current installation path.
 
 Check existing bindings and grants. Skip completed steps. Choose only the approved commands and replace uppercase placeholders with confirmed values. Do not truncate an existing selection with first-run examples.
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser discover
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser probe --profile "PROFILE"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser bind --include "PROFILE"
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser sync
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser discover
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser probe --profile "PROFILE"
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser bind --include "PROFILE"
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser sync
 ```
 
 ## Verification
 
 ```sh
-"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis" --connector --cli jarvis browser status
+"$HOME/Applications/MemoraX Work.app/Contents/MacOS/MemoraX Work" --connector --cli jarvis browser status
 ```
 
 Check each profile in selection and its last success. For partial failures, check the specific profile ID, history file and permissions.

@@ -174,23 +174,20 @@ struct ToolActivityDetail:View {
     }
     var body:some View {
         DisclosureGroup(isExpanded:$open) {
-            if open {
-                HStack {
-                    Spacer()
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text,forType:.string)
-                    } label:{Label(en ? "Copy details":"复制详情",deskIcon:"doc.on.doc")}
-                        .buttonStyle(.borderless).deskFont(.caption)
-                }
-                Text(bodyText).font(.system(.caption,design:.monospaced))
+            HStack {
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text,forType:.string)
+                } label:{Label(en ? "Copy details":"复制详情",deskIcon:"doc.on.doc")}
+                    .buttonStyle(.borderless).deskFont(.caption)
+            }
+            Text(bodyText).font(.system(.caption,design:.monospaced))
                 .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
                 .padding(9).background(.quaternary.opacity(0.55),in:.rect(cornerRadius:8))
-            }
         } label: {
             Text(verbatim:open ? (en ? "Execution details":"执行详情") : String(text.prefix(140)).components(separatedBy:"\n").first ?? "")
                 .font(.system(.caption,design:.monospaced)).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(.secondary)
-        }.padding(.leading,21)
+        }.disclosureGroupStyle(DeskDisclosureStyle()).padding(.leading,21)
     }
 }

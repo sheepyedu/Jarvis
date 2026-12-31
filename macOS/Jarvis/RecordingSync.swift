@@ -231,7 +231,7 @@ struct RecordingControls<Leading: View>: View {
                 )
             let access = full ? accessInfo + "\n" : ""
             let defaultLabel = item.id == RecordingSync.pulseID
-                ? "iCloud Drive / Jarvis Pulse / Recordings"
+                ? "iCloud Drive / MemoraX Work / Recordings"
                 : "iCloud Drive / Just Press Record"
             let path = folder?.path ?? defaultLabel
             let message = app.t(
@@ -281,7 +281,7 @@ struct RecordingControls<Leading: View>: View {
                         folder = nil
                         confirm = true
                     }
-                }.buttonStyle(ConnectorPrimary())
+                }.buttonStyle(DeskMonochromeStyle())
             }
         }
     }
@@ -336,8 +336,8 @@ struct RecordingSummary: View {
                 let watchClips = info["watch_clips"] as? Int ?? 0
                 Text(
                     app.t(
-                        "Jarvis Pulse 人声过滤 · \(watchClips) 段 · 监听 \(Int((monitored / 60).rounded())) 分钟 → 仅处理 \(Int((kept / 60).rounded())) 分钟（省 \(saved)%）",
-                        "Jarvis Pulse speech filter · \(watchClips) clips · \(Int((monitored / 60).rounded()))m → \(Int((kept / 60).rounded()))m (-\(saved)%)"
+                        "MemoraX Work 人声过滤 · \(watchClips) 段 · 监听 \(Int((monitored / 60).rounded())) 分钟 → 仅处理 \(Int((kept / 60).rounded())) 分钟（省 \(saved)%）",
+                        "MemoraX Work speech filter · \(watchClips) clips · \(Int((monitored / 60).rounded()))m → \(Int((kept / 60).rounded()))m (-\(saved)%)"
                     )
                 )
                 .deskFont(.caption).foregroundStyle(.teal)

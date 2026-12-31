@@ -12,7 +12,7 @@ import SwiftUI
     let after = JarvisStore(dataFolder: app.home)
     precondition(after.desk.todos.count == 1 && after.desk.todos[0].finished != nil)
     precondition(library.add(title: "Project Orion", body: "Orion status", category: .projects))
-    precondition(library.add(title: "Orion private", body: "Hidden", category: .life))
+    precondition(library.save(MemoryRecord(title: "Orion private", body: "Hidden", category: .knowledge, isPrivate: true)))
     let matches = library.matching("Orion")
     precondition(matches.count == 1 && matches[0].title == "Project Orion")
     app.ask("Plan Orion", memoryID: matches[0].id)

@@ -266,7 +266,7 @@ struct PeopleImport: View {
                             }.disabled(imported)
                         }
                     }.padding(6)
-                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                }.deskSheetScroll()
             }
             HStack {
                 Spacer()
@@ -280,7 +280,7 @@ struct PeopleImport: View {
                     }
                     if store.insertContacts(contacts) { dismiss() }
                 }.buttonStyle(QuietPill()).disabled(selected.isEmpty || !enabled)
-            }.controlSize(.large)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width: 505, height: 510)
             .task(id: sourceID) {
                 selected.removeAll()

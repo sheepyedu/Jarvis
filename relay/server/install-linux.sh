@@ -164,7 +164,7 @@ url=http://127.0.0.1:8787
 if [[ -n $domain ]]; then url="https://$domain"; fi
 for ((attempt=0; attempt<30; attempt++)); do
   if curl -fs --max-time 3 "$url/health" | grep '"service":"jarvis-relay"' >/dev/null; then
-    printf 'Jarvis Relay ready (%s) %s\n' "$backend" "$url"
+    printf 'MemoraX Work Relay ready (%s) %s\n' "$backend" "$url"
     exit 0
   fi
   sleep 2

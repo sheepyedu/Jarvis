@@ -27,8 +27,18 @@ VERSION = "0.39.1"
 INTEGRITY = "MwslH9B706ogWLrZ0Ijc+5TqTobN/sNqIWwGeMsfW9KhQcSLSQw1zb8Cjc6feI+6nl1Vrw2SxbqluxPryIheWA=="
 INFO = {"author": "xcode", "version": 1}
 METADATA = {"info": INFO, "symbols": [{"idiom": "universal", "filename": "symbol.svg"}]}
-RAIL = {"sidebar", "search", "square-pen", "book-ai", "list-view", "sunrise",
-        "route", "message-square-plus", "more-horizontal"}
+RAIL = {"sidebar", "search", "square-pen", "book-ai", "circle-check", "sunrise",
+        "route", "list-view", "message-square-plus", "more-horizontal", "pin-tilt-filled"}
+
+
+def filled_pin(raw):
+    # The package only ships pin-tilt in svg-line. Fill its closed head and
+    # preserve the original stroke on the open needle, including its round tip.
+    svg = ET.fromstring(raw)
+    head, = [p for p in svg.findall("{*}path") if p.attrib["d"].rstrip().upper().endswith("Z")]
+    head.set("fill", "currentColor")
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    return ET.tostring(svg, encoding="utf-8")
 
 
 def transform(value):
@@ -148,13 +158,16 @@ def main():
         parser.error("Expected official npm kubai-icons-static@" + VERSION)
     with tarfile.open(args.archive) as package:
         sources = {Path(f.name).stem: f for f in package if f.name.startswith("package/svg-line/") and f.name.endswith(".svg")}
-        missing = names - sources.keys()
+        variants = {"pin-tilt-filled": "pin-tilt"}
+        missing = {variants.get(name, name) for name in names} - sources.keys()
         if missing:
             parser.error("Unknown Kubai line icons: " + ", ".join(sorted(missing)))
         files, templates = {}, {}
         for name in sorted(names):
             try:
-                svg = package.extractfile(sources[name]).read()
+                svg = package.extractfile(sources[variants.get(name, name)]).read()
+                if name == "pin-tilt-filled":
+                    svg = filled_pin(svg)
                 files[name] = convert(svg)
                 if name in RAIL:
                     templates[name] = svg.decode().strip()

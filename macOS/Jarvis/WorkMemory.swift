@@ -7,7 +7,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         func title(_ en: Bool) -> String {
             switch self {
             case .work: return en ? "Work memories" : "工作记忆"
-            case .combined: return en ? "All non-private" : "工作与生活（非私密）"
+            case .combined: return en ? "All non-private" : "全部非私密记忆"
             case .selected: return en ? "Selected connectors" : "指定连接器"
             case .off: return en ? "Off" : "不使用记忆"
             }
@@ -73,7 +73,7 @@ struct WorkMemoryScope: Codable, Hashable, Sendable {
         switch mode {
         case .work:
             return record.memoryDomain != "mixed" && record.memoryDomain != "life" && record.taskDomain != "life"
-                && record.category != .life && (record.memoryDomain == "work" || record.taskDomain == "work")
+                && (record.memoryDomain == "work" || record.taskDomain == "work")
         case .combined: return true
         case .selected:
             // Free-form source labels are not authority. Only original connector rows

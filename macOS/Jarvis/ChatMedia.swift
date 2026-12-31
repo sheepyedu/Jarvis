@@ -411,7 +411,7 @@ struct ChatMediaPlayer:View {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.writeObjects([full])
                         }
-                    }
+                    }.deskActionGroup()
                     if stillOnly {
                         Text(en ? "Static GIF preview. Save the original to view the animation." : "此 GIF 仅预览静态帧。可另存原文件查看动画。")
                             .deskFont(.caption).foregroundStyle(.secondary)

@@ -7,7 +7,7 @@ export JARVIS_IOS_DERIVED="${JARVIS_IOS_DERIVED:-$HOME/Library/Developer/Xcode/D
 out="$(cd .. && pwd)/output/ios-visual-audit"
 mkdir -p "$out"
 bash build.sh
-app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/JarvisMobile.app"
+app="$JARVIS_IOS_DERIVED/Build/Products/Debug-iphonesimulator/MemoraX Work.app"
 id=local.jarvis.mobile
 device="$(xcrun simctl list devices available -j | python3 -c '
 import json, os, sys

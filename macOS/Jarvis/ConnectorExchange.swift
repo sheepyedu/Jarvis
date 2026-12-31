@@ -158,7 +158,8 @@ struct ConnectorExchange:View {
                     if item.thirdParty { ThirdPartyMark() }
                     Spacer()
                     Button(app.t("分享","Share"),deskIcon:"square.and.arrow.up"){share=item}
-                }.padding(.horizontal,12).frame(height:44).background(.quaternary.opacity(0.35),in:.rect(cornerRadius:12))
+                }.padding(.horizontal,12).frame(height:44)
+                .deskCard(12, lightFill: .quaternary.opacity(0.35), lightBorder: Color.clear)
             }
             HStack {
                 Text(app.t("其他连接器","Other connectors")).deskFont(.headline)
@@ -182,7 +183,8 @@ struct ConnectorExchange:View {
                     if let saved=hub.items.first(where:{$0.id==entry.installedID}) {
                         Button(app.t("打开","Open")){open(saved)}
                     } else {Button(app.t("下载","Download")){approval=entry}.disabled(waiting)}
-                }.padding(14).background(.quaternary.opacity(0.4),in:.rect(cornerRadius:15))
+                }.padding(14)
+                .deskCard(15, lightFill: .quaternary.opacity(0.4), lightBorder: Color.clear)
             }
         }.deskSheet(item:$share){item in ShareDefinition(item:item)}
         .deskAlert(app.t("下载第三方连接器？","Download third-party connector?"),isPresented:Binding(get:{approval != nil},set:{if !$0{approval=nil}}),presenting:approval){entry in
@@ -256,11 +258,11 @@ struct ShareDefinition:View {
                         }catch{status=app.t("未提交，请检查敏感信息、字数或网络。","Check for sensitive text, length or connection issues.")}
                     }
                 }.buttonStyle(.deskPrimary).disabled(!consent || sending || name.isEmpty || scope.isEmpty || guide.isEmpty || guide.count>4000)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width:530).onAppear{
             name=String((item.title(app.english)+(item.local == nil ? app.t(" · 快照"," · Snapshot"):"")).prefix(50))
             scope=item.scope(app.english)
-            guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 Jarvis 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in Jarvis and sync.")
+            guide=app.t("在来源应用中将获授权的内容导出为 JSON。文件顶层使用 records 数组，每条记录包含 title 和 summary 两项文字。在 MemoraX Work 的详情页选择该文件并同步。","Export authorized data as a JSON records array with title and summary strings. Select the file in MemoraX Work and sync.")
         }
     }
 }

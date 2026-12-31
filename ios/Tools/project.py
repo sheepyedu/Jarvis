@@ -52,6 +52,7 @@ def build(label, ref, **extra):
 
 
 core, service, main = "JarvisMobileCore", "JarvisNotificationService", "JarvisMobile"
+app_name = "MemoraX Work"
 common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="18.0", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
               TARGETED_DEVICE_FAMILY="1", SUPPORTS_MACCATALYST="NO", SWIFT_VERSION="5.0",
               CLANG_ENABLE_MODULES="YES", ALWAYS_SEARCH_USER_PATHS="NO",
@@ -61,15 +62,21 @@ common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="18.0", SUPPORTED_P
 groups, products, targets = [], {}, {}
 for name, product, kind, filetype in [
     (core, "libJarvisMobileCore.a", "library.static", "archive.ar"),
-    (service, service + ".appex", "app-extension", "wrapper.app-extension"),
-    (main, main + ".app", "application", "wrapper.application"),
+    (service, app_name + " Notifications.appex", "app-extension", "wrapper.app-extension"),
+    (main, app_name + ".app", "application", "wrapper.application"),
 ]:
     folder = Path("Packages/JarvisMobileCore/Sources/JarvisMobileCore" if name == core else name)
     refs, sources, resources, links, deps = [], [], [], [], []
     options = dict(PRODUCT_NAME=name)
-    for path in sorted(folder.rglob("*")):
+    paths = sorted(folder.rglob("*"))
+    # Simulator test hosts stage this shared source inside their isolated app copy.
+    if name == main and not (folder / "MemoryArtwork.swift").is_file():
+        paths.append(Path("../macOS/Jarvis/MemoryArtwork.swift"))
+    for path in paths:
         types = {".swift": "sourcecode.swift", ".plist": "text.plist.xml",
                  ".entitlements": "text.plist.entitlements", ".xcassets": "folder.assetcatalog"}
+        if name == main and path.name.endswith("-LICENSE.txt"):
+            types[".txt"] = "text"
         if path.suffix not in types:
             continue
         ref = obj(str(path), "PBXFileReference", path=str(path), sourceTree="<group>",
@@ -77,7 +84,7 @@ for name, product, kind, filetype in [
         refs.append(ref)
         if path.suffix == ".swift":
             sources.append(build(str(path), ref))
-        if path.suffix == ".xcassets":
+        if path.suffix in (".xcassets", ".txt"):
             resources.append(build(str(path), ref))
     assert sources, name
     groups.append(group(name, refs))
@@ -88,7 +95,8 @@ for name, product, kind, filetype in [
     if name == core:
         options.update(DEFINES_MODULE="YES", SWIFT_VERSION="6.0", PRODUCT_MODULE_NAME=core)
     else:
-        options.update(PRODUCT_BUNDLE_IDENTIFIER="local.jarvis.mobile" + (".notification-service" if name == service else ""),
+        options.update(PRODUCT_NAME=Path(product).stem, PRODUCT_MODULE_NAME=name,
+                       PRODUCT_BUNDLE_IDENTIFIER="local.jarvis.mobile" + (".notification-service" if name == service else ""),
                        INFOPLIST_FILE=name + "/Info.plist", GENERATE_INFOPLIST_FILE="NO",
                        CODE_SIGN_ENTITLEMENTS=name + "/" + name + ".entitlements")
         links.append(build(name + " lib", products[core]))
@@ -104,7 +112,7 @@ for name, product, kind, filetype in [
         embed = build("embed", products[service], settings=dict(ATTRIBUTES=["RemoveHeadersOnCopy"]))
         phases.append(phase("embed", "CopyFiles", [embed], name="Embed App Extensions",
                             dstPath="", dstSubfolderSpec=13))
-    targets[name] = obj(name, "PBXNativeTarget", name=name, productName=name, productReference=products[name],
+    targets[name] = obj(name, "PBXNativeTarget", name=name, productName=options["PRODUCT_NAME"], productReference=products[name],
                         productType="com.apple.product-type." + kind, buildConfigurationList=configs(name, options),
                         buildRules=[], dependencies=deps, buildPhases=phases)
 product_group = group("Products", list(products.values()))
@@ -131,7 +139,7 @@ write(project / "project.pbxproj", "// !$*UTF8*$!\n" + encode(dict(
     archiveVersion=1, objectVersion=56, classes={}, objects=objects, rootObject=root)) + "\n")
 schemes = project / "xcshareddata/xcschemes"
 schemes.mkdir(parents=True, exist_ok=True)
-app = f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{targets[main]}" BuildableName="{main}.app" BlueprintName="{main}" ReferencedContainer="container:{project}"/>'
+app = f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{targets[main]}" BuildableName="{app_name}.app" BlueprintName="{main}" ReferencedContainer="container:{project}"/>'
 write(schemes / (main + ".xcscheme"), f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme version="1.7">
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">

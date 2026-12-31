@@ -150,7 +150,7 @@ struct DailyReview: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 9) {
-                BriefingGlyph(symbol: "checkmark.circle", color: .teal)
+                BriefingGlyph(symbol: DeskMode.tasks.icon, color: .teal)
                 Text(app.t("完成的待办", "Completed")).deskFont(.headline)
                 Spacer()
                 Text("\(done.count)").deskFont(.system(size: 19, weight: .medium, design: .rounded))

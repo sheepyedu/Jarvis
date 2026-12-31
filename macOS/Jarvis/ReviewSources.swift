@@ -81,7 +81,7 @@ struct ReviewSourcesSheet: View {
                         ordered.filter { !$0.dreamEnabled || $0.issue },
                         title: app.t("可预选 · 启用后自动显示", "Available to preselect · Shown when active"))
                 }.padding(.horizontal, 2).padding(.bottom, 4)
-            }
+            }.deskSheetScroll()
             HStack {
                 Text(app.t("仅统计本机已同步的记录。", "Only records synced to this Mac are counted."))
                     .deskFont(.caption).foregroundStyle(.secondary)
@@ -91,7 +91,7 @@ struct ReviewSourcesSheet: View {
                     save(selection)
                     dismiss()
                 }.buttonStyle(.deskPrimary).keyboardShortcut(.defaultAction)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 676, height: 524)
     }

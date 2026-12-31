@@ -85,7 +85,7 @@ private struct AttachmentApplications: View {
                     Button(applications.isEmpty ? (english ? "Choose an app…" : "选择应用…")
                            : (english ? "Choose another app…" : "选择其他应用…"), action: choose)
                         .accessibilityIdentifier("composer.attachment.chooseApplication")
-                }
+                }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
             }
         }
         .padding(.horizontal, DeskSurfaceStyle.contentInset)

@@ -64,8 +64,7 @@ private struct HookTestView: View {
     private func section<Content: View>(@ViewBuilder _ body: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 14, content: body)
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.quaternary))
+            .deskCard(16, lightFill: .background.opacity(0.68), lightBorder: .quaternary)
     }
 
     private func row(_ points: [JarvisHookPoint], _ symbol: String, _ name: String, _ hint: String) -> some View {
@@ -185,8 +184,8 @@ private struct HookTestView: View {
     var body: some View {
         DeskScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Label(app.t("按需开启，退出 Jarvis 后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
-                            "Enable tests as needed. They turn off when you quit Jarvis. This panel keeps only counts for this session."),
+                Label(app.t("按需开启，退出 MemoraX Work 后自动关闭。测试面板只保留本次运行的计数，不保存正文。",
+                            "Enable tests as needed. They turn off when you quit MemoraX Work. This panel keeps only counts for this session."),
                       deskIcon: "info.circle").deskFont(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 model
@@ -196,7 +195,7 @@ private struct HookTestView: View {
             .frame(maxWidth: 900, alignment: .leading).padding(.horizontal, 2).padding(.vertical, 6)
             .frame(maxWidth: .infinity)
         }
-        .deskScrollGutters()
+        .deskPageScrollGutters()
         .task(id: session.points) {
             counts = registry.counts
             guard !session.points.isEmpty else { return }
@@ -246,7 +245,7 @@ struct ConnectorFilterView: View {
             .padding(.horizontal, 2).padding(.vertical, 8)
             .frame(maxWidth: .infinity)
         }
-        .deskScrollGutters()
+        .deskPageScrollGutters()
         .onAppear { port = String(manager.config.port) }
         .onChange(of: manager.config) { _, value in port = String(value.port); report = nil }
         .onDisappear { reveal = false }
@@ -265,8 +264,7 @@ struct ConnectorFilterView: View {
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 13, content: content)
             .frame(maxWidth: .infinity, alignment: .leading).padding(18)
-            .background(.background.opacity(0.68), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.quaternary))
+            .deskCard(16, lightFill: .background.opacity(0.68), lightBorder: .quaternary)
     }
 
     private var service: some View {
@@ -320,7 +318,7 @@ struct ConnectorFilterView: View {
                 Button(reveal ? app.t("隐藏", "Hide") : app.t("显示", "Show")) { reveal.toggle() }
                 Button(app.t("复制", "Copy")) { copy(manager.clientToken, label: "token") }
                 Button(app.t("轮换", "Rotate")) { rotating = true }
-            }.buttonStyle(QuietPill(compact: true)).disabled(manager.storageError)
+            }.deskActionGroup().disabled(manager.storageError)
             if reveal {
                 Text(verbatim: manager.clientToken).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             } else {
@@ -369,7 +367,7 @@ struct ConnectorFilterView: View {
                 Spacer()
                 Button(app.t("全选", "Select all")) { setSources(Set(ConnectorFilterConfig.sources)) }
                 Button(app.t("清空", "Clear all")) { setSources([]) }
-            }.buttonStyle(QuietPill(compact: true))
+            }.deskActionGroup()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 12) {
                 ForEach(ConnectorFilterConfig.sources, id: \.self) { id in
                     Toggle(isOn: Binding(
@@ -550,7 +548,7 @@ struct ConnectorFilterView: View {
                 Button(app.t("复制 API 信息", "Copy API info")) { copy(api, label: "API") }
                 if testing { ProgressView().controlSize(.small) }
                 if !copied.isEmpty { Text(app.t("已复制 \(copied)", "Copied \(copied)")).foregroundStyle(.secondary) }
-            }.buttonStyle(QuietPill(compact: true))
+            }.deskActionGroup()
             if let report {
                 let kind = report.external ? app.t("外部过滤程序", "External filter") : app.t("隔离回环自测", "Isolated loopback test")
                 let outcome = report.success ? app.t("通过", "Passed") : app.t("失败", "Failed")

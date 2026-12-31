@@ -19,8 +19,8 @@ import SwiftUI
         print("PASS quote, nesting, line endings, Unicode limit, command as quoted text, draft preserved")
 
         let code = "    let fence = \"\u{60}\u{60}\u{60}\"\r\n\r\n" + String(repeating: "// 测试 👩‍🔬\n", count: 100)
-        let reference = TranscriptQuote.Reference.code(code, language: "swift", by: "Jarvis", english: false)
-        let python = TranscriptQuote.Reference.code("print(42)", language: "python", by: "Jarvis", english: true)
+        let reference = TranscriptQuote.Reference.code(code, language: "swift", by: "MemoraX Work", english: false)
+        let python = TranscriptQuote.Reference.code("print(42)", language: "python", by: "MemoraX Work", english: true)
         var composer = TranscriptQuote.Draft(draft)
         composer.references = [reference, python]
         let restored = TranscriptQuote.Draft(composer.message)

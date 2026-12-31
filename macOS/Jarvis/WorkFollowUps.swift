@@ -155,10 +155,15 @@ struct WorkScrollFollow: ViewModifier {
             .overlay(alignment: .bottom) {
                 if !pinned && !atEnd {
                     let hint = en ? "Back to bottom" : "回到底部"
-                    ToolGlyph("arrow.down", hint, action: returnToBottom)
-                        .background(.background, in: DeskActionStyle.iconShape)
-                        .accessibilityIdentifier("chat.scrollToBottom")
-                        .padding(.bottom, 8)
+                    Button(action: returnToBottom) {
+                        Circle().fill(.background.opacity(0.84))
+                            .strokeBorder(.gray.opacity(0.38))
+                            .overlay { RailGlyph(symbol: "arrow.down") }
+                    }
+                    .buttonStyle(DeskCircleStyle())
+                    .deskTooltip(hint).accessibilityLabel(hint)
+                    .accessibilityIdentifier("chat.scrollToBottom")
+                    .padding(.bottom, 8)
                 }
             }
     }

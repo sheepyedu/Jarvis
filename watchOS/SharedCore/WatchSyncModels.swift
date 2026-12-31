@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS Jarvis)
+// MARK: - Shared iCloud Drive Contract (watchOS <-> macOS MemoraX Work)
 
 public enum WatchSyncContract {
     public static let schemaVersion = 1

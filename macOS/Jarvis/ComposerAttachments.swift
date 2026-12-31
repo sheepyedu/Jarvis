@@ -17,6 +17,11 @@ struct ComposerAttachments: View {
         case reference(TranscriptQuote.Reference)
         case file(URL)
 
+        var fitsOwner: Bool {
+            if case .memory = self { return true }
+            return false
+        }
+
         var id: String {
             switch self {
             case .memory(let id): "memory." + id.uuidString
@@ -52,7 +57,7 @@ struct ComposerAttachments: View {
         .onChange(of: available.map(\.id)) { _, ids in
             if case .memory(let id) = preview, !ids.contains(id) { preview = nil }
         }
-        .deskSheet(item: $preview) { item in
+        .deskSheet(item: $preview, fitsOwner: preview?.fitsOwner == true) { item in
             switch item {
             case .memory(let id):
                 if let row = available.first(where: { $0.id == id }) {
@@ -97,7 +102,7 @@ struct ComposerAttachments: View {
         if url.hasDirectoryPath {
             return ComposerTag(
                 title: url.lastPathComponent, icon: "folder", color: .blue, hint: url.path,
-                english: english, identifier: identifier,
+                english: english, identifier: identifier, folder: true,
                 actionLabel: app.t("在访达中打开", "Open in Finder") + " · " + url.lastPathComponent,
                 open: { openFolder(url) }, remove: { removeFile(url) }
             )
@@ -133,6 +138,7 @@ private struct ComposerTag: View {
     let hint: String
     let english: Bool
     let identifier: String
+    var folder = false
     var actionLabel: String?
     var locked = false
     let open: (() -> Void)?
@@ -155,7 +161,7 @@ private struct ComposerTag: View {
             }
             .deskButtonCursors(.plain)
             .disabled(open == nil)
-            .help(hint)
+            .deskAttachmentHint(hint, folder: folder)
             .accessibilityLabel(actionLabel ?? ((english ? "Preview " : "预览") + title))
             .accessibilityIdentifier(identifier)
             Button(action: remove) {

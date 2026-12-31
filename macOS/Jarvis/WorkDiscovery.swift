@@ -37,7 +37,7 @@ enum WorkLoginScope {
     }
     static func workArgs(_ args: [String], endpoint: ConnectorAI) -> [String] {
         let flags = [
-            "model_provider=\"jarvis_work\"", "model_providers.jarvis_work.name=\"Jarvis Work\"",
+            "model_provider=\"jarvis_work\"", "model_providers.jarvis_work.name=\"MemoraX Work\"",
             "model_providers.jarvis_work.base_url=\"\(endpoint.url)\"",
             "model_providers.jarvis_work.wire_api=\"responses\"",
             "model_providers.jarvis_work.env_key=\"JARVIS_WORK_API_KEY\"",

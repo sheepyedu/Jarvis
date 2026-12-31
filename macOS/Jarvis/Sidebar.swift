@@ -19,7 +19,7 @@ enum SidebarLink: Hashable, Identifiable {
     }
     var symbol: String {
         switch self {
-        case .todos: "list.bullet.rectangle"
+        case .todos: DeskMode.tasks.icon
         case .review: "sun.horizon"
         case .page(.jarvis): "square.and.pencil"
         case .page(.memory): SectionID.memory.icon
@@ -27,10 +27,11 @@ enum SidebarLink: Hashable, Identifiable {
         case .topic(let type): type.icon
         }
     }
-    var tint: Color? {
-        if case .topic(let type) = self { return type.illustrationTint }
+    var memoryCategory: MemoryCategory? {
+        if case .topic(let category) = self { return category }
         return nil
     }
+    var tint: Color? { memoryCategory?.illustrationTint }
     func name(_ en: Bool) -> String {
         switch self {
         case .todos: DeskMode.tasks.name(en)
@@ -173,10 +174,10 @@ struct SidebarEditor: View {
                         section(app.t("可添加", "Available"), links: draft.hidden).padding(.top, 6)
                     }
                 }.padding(.trailing, 4)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll()
             HStack(spacing: 10) {
                 Button(app.t("恢复默认", "Restore defaults")) { draft = SidebarLayout() }
-                    .deskButtonCursors(.plain).foregroundStyle(.secondary).disabled(draft == SidebarLayout())
+                    .disabled(draft == SidebarLayout())
                 Spacer()
                 Button(app.t("取消", "Cancel")) { dismiss() }.buttonStyle(QuietPill(compact: true)).keyboardShortcut(
                     .cancelAction)
@@ -184,8 +185,8 @@ struct SidebarEditor: View {
                     app.applySidebar(draft)
                     dismiss()
                 }
-                .buttonStyle(ConnectorPrimary()).keyboardShortcut(.defaultAction)
-            }
+                .buttonStyle(DeskMonochromeStyle()).keyboardShortcut(.defaultAction)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 448, height: 555)
             .animation(reduce ? nil : .smooth(duration: 0.18), value: draft)
     }
@@ -206,8 +207,14 @@ struct SidebarEditor: View {
         let index = draft.visible.firstIndex(of: link)
         let label = link.name(app.english)
         return HStack(spacing: 10) {
-            Image(deskIcon: link.symbol).font(.system(size: 14, weight: .medium))
-                .foregroundStyle(link.tint ?? .primary.opacity(0.75)).frame(width: 21)
+            Group {
+                if let category = link.memoryCategory {
+                    category.artwork.frame(width: 18, height: 18)
+                } else {
+                    Image(deskIcon: link.symbol).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.primary.opacity(0.75))
+                }
+            }.frame(width: 21)
             Text(label).lineLimit(1)
             if link.tint != nil {
                 Text(app.t("记忆", "Memory")).deskFont(.caption).foregroundStyle(.tertiary)

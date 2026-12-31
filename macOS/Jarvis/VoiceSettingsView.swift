@@ -30,7 +30,7 @@ struct VoiceSettingsView: View {
                 .padding(.horizontal, 2).padding(.vertical, 3)
                 .animation(reduce ? nil : .smooth(duration: 0.25), value: showLocalPanel)
             }
-            .deskScrollGutters(16)
+            .deskSheetScroll(.top, inset: 16)
             #if JARVIS_VOICE_CHECKS
             .frame(height: showLocalPanel ? 712 : 476) // Full scroll content for the offscreen settings capture.
             #else
@@ -280,12 +280,12 @@ struct VoiceSettingsView: View {
                     Button(action: install) {
                         Label(app.t("一键下载安装", "Download & Install"), deskIcon: "arrow.down.circle")
                             .deskFont(.callout.weight(.medium)).foregroundStyle(.primary)
-                            .padding(.horizontal, 12).frame(height: 30)
-                            .background(app.accent.opacity(0.18), in: Capsule())
-                            .contentShape(Capsule())
+                            .padding(.horizontal, 12).frame(minHeight: DeskActionStyle.iconSide)
+                            .background(app.accent.opacity(0.18), in: DeskActionStyle.iconShape)
+                            .contentShape(DeskActionStyle.iconShape)
                     }.deskButtonCursors(.plain)
                 }
-            }
+            }.deskActionGroup()
             .disabled(settings.checkingLocal)
             if settings.localTotalBytes > 0 {
                 HStack {
@@ -393,17 +393,11 @@ struct VoiceSettingsView: View {
             // Bind only explicit user actions. A device-list reorder or a disappearing
             // Bluetooth endpoint must never write a different device into preferences.
             DeskMenu(indicator: true) {
-                DeskMenuAction { selection.wrappedValue = "" } label: {
-                    if uid.isEmpty { Label(system, deskIcon: "checkmark") }
-                    else { Text(system) }
-                }
+                DeskMenuChoice(system, selected: uid.isEmpty) { selection.wrappedValue = "" }
                 ForEach(devices.filter { !$0.id.isEmpty }) { device in
-                    DeskMenuAction {
+                    DeskMenuChoice(device.name, selected: uid == device.id) {
                         let current = input ? settings.inputDevices : settings.outputDevices
                         if current.contains(where: { $0.id == device.id }) { selection.wrappedValue = device.id }
-                    } label: {
-                        if uid == device.id { Label(device.name, deskIcon: "checkmark") }
-                        else { Text(verbatim: device.name) }
                     }
                 }
             } label: {
@@ -426,13 +420,13 @@ struct VoiceSettingsView: View {
             permission
             Divider()
             if settings.selectedDeviceMissing {
-                Label(app.t("所选设备未连接。请重新连接或选择其他设备，Jarvis 不会自动改用其他麦克风或扬声器。",
-                            "Selected device disconnected. Reconnect it or choose another. Jarvis won’t switch to a different microphone or speaker automatically."),
+                Label(app.t("所选设备未连接。请重新连接或选择其他设备，MemoraX Work 不会自动改用其他麦克风或扬声器。",
+                            "Selected device disconnected. Reconnect it or choose another. MemoraX Work won’t switch to a different microphone or speaker automatically."),
                       deskIcon: "exclamationmark.triangle")
                     .deskFont(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             Label(app.t("设备支持时使用 macOS 回声消除，其他情况下使用软件过滤。分开使用麦克风和扬声器可能影响插话识别，建议使用耳机。",
-                        "Jarvis uses macOS echo cancellation when available and software filtering otherwise. Separate input and output devices can affect interruptions. Headphones are recommended."),
+                        "MemoraX Work uses macOS echo cancellation when available and software filtering otherwise. Separate input and output devices can affect interruptions. Headphones are recommended."),
                   deskIcon: "waveform.badge.mic")
                 .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

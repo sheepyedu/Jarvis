@@ -767,7 +767,7 @@ enum RuntimeChecks {
         p.respond = { _ in
             """
             {"edits":[{"tool":"todo_create","arguments":{"text":"Must not persist"},"evidence":["e1"]},
-             {"tool":"memory_create","arguments":{"category":"life","title":"Invalid","state":6,"body":"Oops"},"evidence":["e1"]}]}
+             {"tool":"memory_create","arguments":{"category":"tasks","title":"Invalid","state":6,"body":"Oops"},"evidence":["e1"]}]}
             """
         }
         do {

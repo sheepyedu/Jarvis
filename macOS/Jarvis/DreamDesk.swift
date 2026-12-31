@@ -97,7 +97,7 @@ struct DreamDesk: View {
                     }
                     DeskScrollView {
                         testPanel(test)
-                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                    }.deskSheetScroll(.top)
                 }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 690, height: 420)
             }
         }
@@ -218,7 +218,7 @@ struct DreamDesk: View {
                 }.disabled(
                     runtime.paused || runtime.running != nil || app.homeAccess != .full
                         || (!resuming && app.account?.signedIn != true) || app.pending != nil)
-            }
+            }.deskActionGroup()
             Divider()
             DreamNotificationSettings(english: app.english)
         }.padding(20).frame(width: 360)
@@ -341,7 +341,7 @@ struct DreamDesk: View {
                         if let retry = h.retry {
                             let next = retry.next.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale))
                             Text(runtime.paused ? t("已暂停，恢复后继续。", "Paused. Resume to continue.") :
-                                t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". Jarvis will resume when ready."))
+                                t("进度已保存。下次自动检查 " + next + "，条件恢复后继续。", "Progress saved. Next automatic check " + next + ". MemoraX Work will resume when ready."))
                                 .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
@@ -350,10 +350,11 @@ struct DreamDesk: View {
                                     .disabled(blocked).buttonStyle(.deskPrimary)
                             }
                             Button(t("整理设置", "Dream settings")) { setup = true }
-                        }
+                        }.deskActionGroup()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
+                    .padding(14)
+                    .deskCard(14, lightFill: .quaternary.opacity(0.45), lightBorder: Color.clear)
                 }
                 DreamOverview(
                     snapshot: DreamDaySummary(history: h, day: day), openTimeline: { page = 1 },
@@ -362,7 +363,7 @@ struct DreamDesk: View {
                 .deskMeasure("整理概览", .region)
                 .id(day)
             }.padding(.horizontal, 3).padding(.bottom, 18)
-        }.deskScrollGutters().scrollBounceBehavior(.basedOnSize)
+        }.deskPageScrollGutters().scrollBounceBehavior(.basedOnSize)
     }
     private func testPanel(_ test: DreamShowcase) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -404,8 +405,8 @@ struct DreamDesk: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 7)
                 }
             }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-            .primary.opacity(0.038), in: .rect(cornerRadius: 16))
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .deskCard(16, lightFill: Color.primary.opacity(0.038), lightBorder: Color.clear)
     }
     private var inbox: some View {
         DeskScrollView {
@@ -417,8 +418,8 @@ struct DreamDesk: View {
                         t("暂无新建议", "Nothing to follow up"), deskIcon: "tray",
                         description: Text(
                             t(
-                                "有明确的下一步或需要你确认时，Jarvis 会在这里留言。",
-                                "Suggestions and questions from Jarvis will appear here.")))
+                                "有明确的下一步或需要你确认时，MemoraX Work 会在这里留言。",
+                                "Suggestions and questions from MemoraX Work will appear here.")))
                 }
                 ForEach(h.messages.reversed()) { msg in
                     VStack(alignment: .leading, spacing: 9) {
@@ -441,14 +442,15 @@ struct DreamDesk: View {
                                     Button(t("查看待办", "Open to-do")) { app.editTodo = item }
                                 }
                                 Button(t("已阅", "Dismiss")) { runtime.resolve(msg.id, response: nil, app: app) }
-                            }
+                            }.deskActionGroup()
                         } else {
                             Text(msg.response ?? t("已阅", "Read")).deskFont(.callout).foregroundStyle(.secondary)
                         }
-                    }.padding(18).background(.primary.opacity(0.043), in: .rect(cornerRadius: 16))
+                    }.padding(18)
+                    .deskCard(16, lightFill: Color.primary.opacity(0.043), lightBorder: Color.clear)
                 }
             }
-        }.deskScrollGutters()
+        }.deskPageScrollGutters()
     }
     private var canReply:Bool {
         !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && app.pending==nil
@@ -471,7 +473,7 @@ struct DreamDesk: View {
         VStack(alignment: .leading, spacing: 15) {
             Text(msg.title).deskFont(.title2.weight(.medium))
             Text(msg.text).fixedSize(horizontal: false, vertical: true)
-            TextField(t("告诉 Jarvis 你的决定", "Your answer"), text: $text, axis: .vertical).lineLimit(3...8)
+            TextField(t("告诉 MemoraX Work 你的决定", "Your answer"), text: $text, axis: .vertical).lineLimit(3...8)
                 .chatReturn(enabled:canReply) {sendReply(msg)}
             HStack {
                 Button(t("取消", "Cancel")) {
@@ -479,9 +481,9 @@ struct DreamDesk: View {
                     text = ""
                 }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(t("发送给 Jarvis", "Reply to Jarvis")) {sendReply(msg)}
+                Button(t("发送给 MemoraX Work", "Reply to MemoraX Work")) {sendReply(msg)}
                     .keyboardShortcut(.defaultAction).disabled(!canReply)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width: 480)
     }
     private var audit: some View {
@@ -590,9 +592,10 @@ struct DreamDesk: View {
                             Spacer()
                             Text("\(r.count)").monospacedDigit()
                         }
-                    }.padding(14).background(.primary.opacity(0.04), in: .rect(cornerRadius: 14))
+                    }.padding(14)
+                    .deskCard(14, lightFill: Color.primary.opacity(0.04), lightBorder: Color.clear)
                 }
             }
-        }.deskScrollGutters()
+        }.deskPageScrollGutters()
     }
 }

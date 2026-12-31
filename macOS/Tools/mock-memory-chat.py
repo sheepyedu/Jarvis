@@ -106,7 +106,7 @@ try:
     assert ("HIDDEN" in records) == full
     if not full:
         assert "未改动手动添加的记录。" not in prompt and "SHOULD_NOT_APPEAR" not in prompt
-        assert call("memory_create", failure=True, title="refused", category="life").get("error")
+        assert call("memory_create", failure=True, title="refused", category="knowledge").get("error")
         result("READ_ONLY")
     elif question.startswith(("请帮我对记忆进行整理","帮我优化记忆内容，保留重要细节。","找找重复的记忆，告诉我哪些适合合并。","回顾最近的工作，看看哪些任务有了新进展。","检查记忆中的项目归属，标出需要核实的地方。","梳理近期的决定和承诺，列出还需要跟进的事。")):
         assert "routine cleanup" in prompt
@@ -131,6 +131,7 @@ try:
     elif question == "CHANGE":
         assert "未改动手动添加的记录。" in prompt and "READ_ONLY" not in prompt
         assert "approved direct edits" in prompt and "routine cleanup" not in prompt
+        assert call("memory_create", failure=True, title="retired", category="life").get("error")
         target = call("memory_create", title="展厅手册", category="knowledge", body="A")
         src = call("memory_create", title="展厅手册补充", category="knowledge", body="B")
         target = call("memory_get", id=target["id"])

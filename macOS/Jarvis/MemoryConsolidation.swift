@@ -123,7 +123,6 @@ extension MemoryRecord {
         case .projects: return state >= 3
         case .tasks: return state >= 4
         case .knowledge: return state != 3 && state != 5
-        case .life: return state != 1
         }
     }
 }

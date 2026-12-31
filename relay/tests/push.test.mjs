@@ -133,7 +133,7 @@ test('Node and Worker JWTs verify with P-256, cache for 50 minutes and refresh a
 
 function checkApple(body, headers, id) {
   assert.deepEqual(JSON.parse(body), {
-    aps: { alert: { title: 'Jarvis', body: '有新的进展，点击查看' }, 'mutable-content': 1, sound: 'default', category: 'JARVIS_UPDATE' },
+    aps: { alert: { title: 'MemoraX Work', body: '有新的进展，点击查看' }, 'mutable-content': 1, sound: 'default', category: 'JARVIS_UPDATE' },
     jarvis_v: 1, device_id: DEVICE, enc: send.enc,
   })
   assert.ok(!body.includes(send.fallback_body) && !body.includes(send.fallback_title))

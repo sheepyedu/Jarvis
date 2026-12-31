@@ -102,7 +102,7 @@ struct AutoArchiveButton: View {
                     .foregroundStyle(count > 0 ? app.accent : Color.secondary)
             }
         }.buttonStyle(QuietPill(compact: true)).fixedSize()
-            .help(app.t("核对 Jarvis 发现的已完成工作", "Review work Jarvis thinks is complete"))
+            .help(app.t("核对 MemoraX Work 发现的已完成工作", "Review work MemoraX Work thinks is complete"))
             .accessibilityIdentifier("archive.open")
             .deskSheet(isPresented: $presented) { AutoArchiveSheet() }
     }
@@ -131,8 +131,8 @@ struct AutoArchiveSheet: View {
                 Spacer()
                 DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
-            Text(app.t("Jarvis 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
-                       "Review work Jarvis thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
+            Text(app.t("MemoraX Work 认为这些工作可能已经完成。确认后，项目、任务和待办中的对应记录会一起更新。选择「仍需跟进」可保留当前进度。",
+                       "Review work MemoraX Work thinks is done. Confirming updates matching entries in Projects, Tasks and To-dos. Choose Keep open to preserve progress."))
                 .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
                 ContentUnavailableView(app.t("暂无待确认的工作", "Nothing to review"), deskIcon: "checkmark.seal",
@@ -144,7 +144,7 @@ struct AutoArchiveSheet: View {
                     LazyVStack(spacing: 10) {
                         ForEach(rows) { entry in suggestion(entry) }
                     }.padding(.trailing, 3)
-                }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                }.deskSheetScroll()
             }
             if let issue { Text(issue).deskFont(.callout).foregroundStyle(.orange) }
             HStack {
@@ -153,7 +153,7 @@ struct AutoArchiveSheet: View {
                 Button(app.t("全部确认完成", "Confirm all") + "  \(rows.count)") { resolve(rows, completed: true) }
                     .buttonStyle(.deskPrimary).disabled(rows.isEmpty)
                     .accessibilityIdentifier("archive.acceptAll")
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 590, height: 520)
     }
     private func suggestion(_ entry: ArchiveSuggestion) -> some View {
@@ -162,7 +162,8 @@ struct AutoArchiveSheet: View {
             entry.includesReminder ? app.t("任务与待办", "Task & to-do") : app.t("任务", "Task")
         return VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label(label, deskIcon: entry.isProject ? "folder" : "checklist").foregroundStyle(app.accent)
+                let category: MemoryCategory = entry.isProject ? .projects : .tasks
+                category.artworkLabel(label).foregroundStyle(app.accent)
                 if entry.isPrivate { Image(deskIcon: "lock.fill") }
                 Spacer()
                 Text(candidate.at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(app.locale)))
@@ -180,7 +181,8 @@ struct AutoArchiveSheet: View {
                 Button(app.t("仍需跟进", "Keep open")) { resolve([entry], completed: false) }
                 Button(app.t("确认完成", "Confirm")) { resolve([entry], completed: true) }
                     .accessibilityIdentifier("archive.confirm")
-            }.controlSize(.small)
-        }.padding(15).background(.primary.opacity(0.043), in: .rect(cornerRadius: 14))
+            }.deskActionGroup()
+        }.padding(15)
+        .deskCard(14, lightFill: Color.primary.opacity(0.043), lightBorder: Color.clear)
     }
 }

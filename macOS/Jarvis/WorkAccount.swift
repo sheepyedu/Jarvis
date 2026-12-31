@@ -238,7 +238,7 @@ struct WorkLoginView: View {
                     } catch { message = true }
                 }.buttonStyle(QuietPill(compact: true))
                     .disabled(WorkBridge.resolve(agent.command) == nil)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).frame(width: 420)
             .task { await refresh() }
     }

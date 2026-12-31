@@ -19,8 +19,8 @@ struct JarvisWatchApp: App {
 // MARK: - Action Button & Siri AppIntents
 
 struct StartJarvisRecordingIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start Jarvis Speech Recording"
-    static var description = IntentDescription("Start listening and record only clear human speech to iCloud for Jarvis.")
+    static var title: LocalizedStringResource = "Start MemoraX Work Speech Recording"
+    static var description = IntentDescription("Start listening and record only clear human speech to iCloud for MemoraX Work.")
     static var openAppWhenRun: Bool = true
 
     @MainActor
@@ -32,7 +32,7 @@ struct StartJarvisRecordingIntent: AppIntent {
 }
 
 struct StopJarvisRecordingIntent: AppIntent {
-    static var title: LocalizedStringResource = "Stop Jarvis Recording"
+    static var title: LocalizedStringResource = "Stop MemoraX Work Recording"
     static var description = IntentDescription("Stop recording and sync the speech clip to iCloud.")
     static var openAppWhenRun: Bool = false
 
@@ -44,8 +44,8 @@ struct StopJarvisRecordingIntent: AppIntent {
 }
 
 struct ToggleJarvisRecordingIntent: AppIntent {
-    static var title: LocalizedStringResource = "Toggle Jarvis Recording"
-    static var description = IntentDescription("Start or stop Jarvis speech-filtered recording on Apple Watch.")
+    static var title: LocalizedStringResource = "Toggle MemoraX Work Recording"
+    static var description = IntentDescription("Start or stop MemoraX Work speech-filtered recording on Apple Watch.")
     static var openAppWhenRun: Bool = true
 
     @MainActor
@@ -64,7 +64,7 @@ struct JarvisWatchShortcuts: AppShortcutsProvider {
                 "Toggle recording in \(.applicationName)",
 
             ],
-            shortTitle: "Jarvis Record",
+            shortTitle: "MemoraX Work Record",
             systemImageName: "waveform"
         )
         AppShortcut(

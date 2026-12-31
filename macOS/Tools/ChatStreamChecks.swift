@@ -143,7 +143,28 @@ import SwiftUI
                   "selection includes list, table, code and trailing prose")
     }
 
+    static func transcriptLineHeights() throws {
+        let fits = DeskFontFamily.allCases.allSatisfy { chinese in
+            DeskFontFamily.allCases.allSatisfy { english in
+                let faces = DeskTypeface(chinese: chinese, english: english)
+                return ChatTypography.sizes.allSatisfy { size in
+                    let points = CGFloat(size)
+                    let options = TextOptions(points: points, typeface: faces, font: .system(size: points),
+                                              limit: 5, alignment: .leading, supportsFiles: false)
+                    let style = options.paragraph(points)
+                    let standard = (points * 1.3 * 2).rounded() / 2
+                    let required = faces == DeskTypeface() ? standard :
+                        max(standard, faces.minimumLineHeight(for: .systemFont(ofSize: points)))
+                    return style.minimumLineHeight == required && style.maximumLineHeight >= required &&
+                        style.lineSpacing >= 0 && required + style.lineSpacing == points * ChatTypography.leading
+                }
+            }
+        }
+        try check(fits, "native chat fits both typefaces without exceeding the five-line fold budget")
+    }
+
     static func run() async throws {
+        try transcriptLineHeights()
         try await ReaderChecks.run()
         try agyLaunchChecks()
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)

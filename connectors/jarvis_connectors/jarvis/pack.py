@@ -81,8 +81,21 @@ def copy_runtime(resources):
         raise RuntimeError("build_with_standalone_python_312_on_mac")
     py = resources / "python"
     (py / "bin").mkdir(parents=True)
-    shutil.copy2(Path(sys._base_executable).resolve(), py / "bin/python3.12")
+    binary = py / "bin/python3.12"
+    shutil.copy2(Path(sys._base_executable).resolve(), binary)
     stdlib = Path(sys.base_prefix) / "lib/python3.12"
+    # Standalone Python builds can link libpython dynamically. Keep their
+    # executable-relative rpath and remove the builder's absolute install ID
+    # from the copy before the normal signing pass below.
+    library = "libpython3.12.dylib"
+    install_id = "@rpath/" + library
+    if install_id.encode() in binary.read_bytes():
+        target = py / "lib" / library
+        target.parent.mkdir()
+        shutil.copy2(stdlib.parent / library, target)
+        subprocess.run(
+            ["/usr/bin/install_name_tool", "-id", install_id, target], check=True
+        )
     shutil.copytree(
         stdlib,
         py / "lib/python3.12",
@@ -156,7 +169,7 @@ def copy_wecom(resources):
 
 
 def stage(path):
-    """Produce only the private resources for the Jarvis.app target."""
+    """Produce only the private resources for the MemoraX Work.app target."""
     if path.name != "Connector" or path.parent.name != ".build":
         raise RuntimeError("invalid_build_directory")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

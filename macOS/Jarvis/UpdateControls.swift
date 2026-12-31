@@ -5,7 +5,7 @@ extension AppUpdater.State {
         switch self {
         case .idle: return english ? "Software Update" : "软件更新"
         case .checking: return english ? "Checking for updates…" : "正在检查更新…"
-        case .current: return english ? "Jarvis is up to date" : "已是最新版本"
+        case .current: return english ? "MemoraX Work is up to date" : "已是最新版本"
         case .available: return english ? "Update available" : "有新版本可用"
         case .downloading: return english ? "Downloading update…" : "正在下载更新…"
         case .waiting: return english ? "Ready to restart" : "已下载，等待重启"
@@ -89,11 +89,11 @@ struct UpdateControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 12) {
-                Prism().frame(width: 44, height: 44)
+                WorkAppIcon().frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.title(app.english)).deskFont(.system(size: 16, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Jarvis  ·  " + Self.version).foregroundStyle(.secondary).deskFont(.callout)
+                    Text("MemoraX Work  ·  " + Self.version).foregroundStyle(.secondary).deskFont(.callout)
                 }
                 Spacer(minLength: 0)
                 if state.busy {
@@ -107,7 +107,7 @@ struct UpdateControls: View {
             if let offer = updater.offer, [.available, .downloading, .waiting, .installing].contains(state) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(verbatim: "Jarvis " + offer.version)
+                        Text(verbatim: "MemoraX Work " + offer.version)
                             .deskFont(.headline).lineLimit(2)
                         Spacer(minLength: 4)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(offer.bytes), countStyle: .file))
@@ -138,7 +138,7 @@ struct UpdateControls: View {
                     updater.detail
                     ?? (state == .failed
                         ? t("请稍后重试。", "Please try again later.")
-                        : t("待当前工作结束后安装。", "Installation will resume when Jarvis is idle."))
+                        : t("待当前工作结束后安装。", "Installation will resume when MemoraX Work is idle."))
                 Text(verbatim: explanation).deskFont(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true).deskSelectableText()
             }
@@ -192,6 +192,6 @@ struct UpdateControls: View {
                     updater.check()
                 }.buttonStyle(.deskPrimary)
             }
-        }
+        }.deskActionGroup()
     }
 }

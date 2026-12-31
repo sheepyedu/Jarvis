@@ -26,12 +26,12 @@ struct KitForms: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: app.english ? 116 : 90), spacing: 4)], spacing: 4) {
                     ForEach(matches) { category in
                         Button { draft.category = category } label: {
-                            HStack(spacing: DeskCapsuleStyle.spacing) {
-                                Image(deskIcon: category.icon)
+                            HStack(spacing: DeskDropdownStyle.spacing) {
+                                category.artwork.frame(width: 18, height: 18)
                                 Text(category.name(app.english))
                             }.deskFont(.callout).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(DeskCapsuleStyle(selected: draft.category == category))
+                        .buttonStyle(DeskDropdownStyle(selected: draft.category == category))
                         .accessibilityAddTraits(draft.category == category ? .isSelected : [])
                     }
                 }
@@ -60,7 +60,7 @@ struct KitForms: View {
         KitGroup(app.t("分类与状态", "Category and status"), "DeskPicker · TopicClassificationEditor") {
             DeskPicker(app.t("分类", "Category"), selection: $draft.category) {
                 ForEach(MemoryCategory.allCases) { item in
-                    Label(item.name(app.english), deskIcon: item.icon).tag(item)
+                    item.artworkLabel(item.name(app.english)).tag(item)
                 }
             }.onChange(of: draft.category) { draft.state = 0 }
             DeskPicker(app.t("状态", "Status"), selection: $draft.state) {

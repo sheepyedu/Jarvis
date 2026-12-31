@@ -168,17 +168,19 @@ struct DeskMenu<Trigger: View, Items: View>: View {
     private let bar: Bool
     private let circle: Bool
     private let indicator: Bool
+    private let badge: Color?
     private let tintOnly: Bool
     private let items: Items
     private let label: Trigger
     @Environment(\.deskMenuNavigation) private var parent
     @State private var open = false
 
-    init(bar: Bool = false, circle: Bool = false, indicator: Bool = false, tintOnly: Bool = false, @ViewBuilder content: () -> Items,
-         @ViewBuilder label: () -> Trigger) {
+    init(bar: Bool = false, circle: Bool = false, indicator: Bool = false, tintOnly: Bool = false,
+         badge: Color? = nil, @ViewBuilder content: () -> Items, @ViewBuilder label: () -> Trigger) {
         self.bar = bar
         self.circle = circle
         self.indicator = indicator
+        self.badge = badge
         self.tintOnly = tintOnly
         self.items = content()
         self.label = label()
@@ -209,15 +211,19 @@ struct DeskMenu<Trigger: View, Items: View>: View {
         } else if bar {
             Button { open.toggle() } label: { label }
                 .deskBarControl(selected: open)
-        } else {
+        } else if indicator {
             Button { open.toggle() } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: DeskDropdownStyle.spacing) {
                     label
-                    if indicator {
-                        Image(deskIcon: "chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
-                    }
+                    Image(deskIcon: "chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
+                        .fixedSize().accessibilityHidden(true)
                 }
-            }.buttonStyle(DeskActionStyle(selected: open, tintOnly: tintOnly))
+            }
+            .buttonStyle(DeskDropdownStyle(selected: open, badge: badge))
+            .accessibilityAddTraits(open ? .isSelected : [])
+        } else {
+            Button { open.toggle() } label: { label }
+                .buttonStyle(DeskActionStyle(selected: open, tintOnly: tintOnly))
         }
     }
 }
@@ -466,7 +472,7 @@ struct DeskMenuAction<Title: View>: View {
                 .lineLimit(1).truncationMode(.tail)
                 .foregroundStyle(role == .destructive ? Color.red : Color.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8).frame(height: DeskMenuMetrics.rowHeight)
+                .padding(.horizontal, 8).frame(minHeight: DeskMenuMetrics.rowHeight)
                 .deskMeasure("菜单项", .control)
                 .background(Color.primary.opacity(highlighted ? (scheme == .dark ? 0.09 : 0.06) : 0),
                             in: .rect(cornerRadius: 8))
@@ -634,7 +640,7 @@ struct DeskPicker<Selection: Hashable, Options: View>: View {
 
     var body: some View {
         LabeledContent {
-            DeskMenu {
+            DeskMenu(indicator: true) {
                 ForEach(subviews: options) { item in
                     if let value = item.containerValues.tag(for: Selection.self) {
                         DeskMenuAction { selection = value } label: {
@@ -647,17 +653,11 @@ struct DeskPicker<Selection: Hashable, Options: View>: View {
                     } else { item }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Group(subviews: options) { items in
-                        if let selected = items.first(where: { $0.containerValues.hasTag(selection) }) {
-                            selected.lineLimit(1)
-                        } else { Text("—").foregroundStyle(.secondary) }
-                    }
-                    Image(deskIcon: "chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
+                Group(subviews: options) { items in
+                    if let selected = items.first(where: { $0.containerValues.hasTag(selection) }) {
+                        selected
+                    } else { Text("—").foregroundStyle(.secondary) }
                 }
-                .padding(.horizontal, 10).frame(minHeight: 27)
-                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 8))
-                .contentShape(Rectangle())
             }
         } label: {
             if !title.isEmpty { Text(verbatim: title) }

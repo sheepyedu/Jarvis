@@ -90,8 +90,8 @@ struct FirstDreamPanel: View {
         Text(t("核对资料范围", "Review your sources")).deskFont(.title2.bold())
         Text(
             t(
-                "已选 \(selected.count) 个来源，\(selected.count-missing.count) 个已就绪。还会核对 Jarvis 自身活动和已有记忆。请在连接器中调整「用于 Jarvis」。",
-                "\(selected.count-missing.count) of \(selected.count) sources ready. Includes Jarvis activity and existing memories. Adjust Use in Jarvis in Connectors."
+                "已选 \(selected.count) 个来源，\(selected.count-missing.count) 个已就绪。还会核对 MemoraX Work 自身活动和已有记忆。请在连接器中调整「用于 MemoraX Work」。",
+                "\(selected.count-missing.count) of \(selected.count) sources ready. Includes MemoraX Work activity and existing memories. Adjust Use in MemoraX Work in Connectors."
             )
         ).foregroundStyle(.secondary)
         DeskScrollView {
@@ -153,14 +153,14 @@ struct FirstDreamPanel: View {
                 guard ready else { return }
                 _ = app.confirmFirstScope(DreamingEngine.shared.loadSources())
             }.disabled(!ready).buttonStyle(.deskPrimary)
-        }
+        }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
     }
     @ViewBuilder private var confirmation: some View {
         Text(t("开始首次 Dream？", "Start your first Dream?")).deskFont(.title2.bold())
         Text(
             t(
-                "Jarvis 会为已授权的全部可用历史建立时间线，标出近 30 天。模型分批写入记忆，暂停后仍保留已写内容。第二轮查重、合并并补正。资料片段会提交给当前配置的模型服务，可能消耗账户用量。",
-                "Jarvis indexes all available authorized history and highlights the last 30 days. The model saves batches even if you pause, then reviews, merges and refines memories. Excerpts go to your configured model provider and may count toward your usage."
+                "MemoraX Work 会为已授权的全部可用历史建立时间线，标出近 30 天。模型分批写入记忆，暂停后仍保留已写内容。第二轮查重、合并并补正。资料片段会提交给当前配置的模型服务，可能消耗账户用量。",
+                "MemoraX Work indexes all available authorized history and highlights the last 30 days. The model saves batches even if you pause, then reviews, merges and refines memories. Excerpts go to your configured model provider and may count toward your usage."
             )
         ).fixedSize(horizontal: false, vertical: true)
         Label(
@@ -168,7 +168,7 @@ struct FirstDreamPanel: View {
                 FirstDreamHelp.estimate(false),
                 FirstDreamHelp.estimate(true)), deskIcon: "clock"
         ).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-        Label(t("Jarvis 会停留在首页。仍可使用其他应用。", "Jarvis stays on Home. You can use other apps."), deskIcon: "macwindow")
+        Label(t("MemoraX Work 会停留在首页。仍可使用其他应用。", "MemoraX Work stays on Home. You can use other apps."), deskIcon: "macwindow")
         Text(
             (ConnectorAI.enabled ? "API" : "Codex") + "  ·  "
                 + selected.map { $0.title(app.english) }.joined(separator: " · ")
@@ -187,15 +187,15 @@ struct FirstDreamPanel: View {
                 guard ready, app.chooseFirstDream(DreamSetup.defaultDays) else { return }
                 DreamRuntime.shared.tick(app: app, memories: library, manual: true)
             }.disabled(!ready).buttonStyle(.deskPrimary)
-        }
+        }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Prism().frame(width: 29, height: 29)
+                WorkAppIcon().frame(width: 29, height: 29)
                 Text(
                     stage == .permissions
-                        ? "Jarvis"
+                        ? "MemoraX Work"
                         : (stage == .sources
                             ? t("首次 Dream · 1 / 2", "First Dream · 1 / 2")
                             : t("首次 Dream · 2 / 2", "First Dream · 2 / 2"))
@@ -218,7 +218,7 @@ struct FirstDreamPanel: View {
                 HStack {
                     Spacer()
                     Button(t("前往连接器", "Go to Connectors")) { connections() }.buttonStyle(.deskPrimary)
-                }
+                }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
             case .sources: sources
             case .confirm: confirmation
             }
@@ -264,13 +264,13 @@ struct FirstDreamStatus: View {
 struct FirstDreamHelp:View {
     let english:Bool
     static func estimate(_ en:Bool)->String {
-        en ? "Jarvis will notify you when First Dreaming finishes. For 150,000 records, the estimate is about 20 minutes and 1% of the weekly GPT Pro 100 allowance. Actual time and usage vary." :
-            "首次 Dreaming 完成后，Jarvis 会通知你。预计用时 20 分钟左右，消耗约 1% 的 GPT Pro 100 周额度（以 15 万条数据计算）。实际耗时和用量会有差异。"
+        en ? "MemoraX Work will notify you when First Dreaming finishes. For 150,000 records, the estimate is about 20 minutes and 1% of the weekly GPT Pro 100 allowance. Actual time and usage vary." :
+            "首次 Dreaming 完成后，MemoraX Work 会通知你。预计用时 20 分钟左右，消耗约 1% 的 GPT Pro 100 周额度（以 15 万条数据计算）。实际耗时和用量会有差异。"
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             Label(english ? "About First Dreaming":"首次 Dreaming 是什么？",deskIcon:"moon.stars.fill").deskFont(.headline)
-            Text(english ? "Jarvis indexes your authorized history, highlights the last 30 days, and follows people, projects and events to save memories in batches. It then checks evidence, reviews duplicates and fills gaps.":"Jarvis 会为已授权的历史建立时间线，标出近 30 天，沿人物、项目和事件分批写入记忆。第二轮会回查原文、合并重复项并补正遗漏。")
+            Text(english ? "MemoraX Work indexes your authorized history, highlights the last 30 days, and follows people, projects and events to save memories in batches. It then checks evidence, reviews duplicates and fills gaps.":"MemoraX Work 会为已授权的历史建立时间线，标出近 30 天，沿人物、项目和事件分批写入记忆。第二轮会回查原文、合并重复项并补正遗漏。")
             Text(english ? "Indexed records are searchable. Retrieved records count unique source excerpts across both rounds and retries. Saved batches survive a pause. Final counts reflect merges.":"已索引是可搜索的记录总量。累计查阅按记录去重，涵盖两轮和重试。已写入的记忆在暂停后仍保留，合并后数量可能减少。")
                 .foregroundStyle(.secondary)
             Divider()

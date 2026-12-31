@@ -150,7 +150,7 @@ struct DreamAttentionDetail: View {
                     let created = value.created.filter { $0 != featured }
                     let due = value.due.filter { $0 != featured }
                     if !created.isEmpty {
-                        items(created, title: app.t("新增待办", "New to-dos"), icon: "plus.circle", tint: .indigo)
+                        items(created, title: app.t("新增待办", "New to-dos"), icon: DeskMode.tasks.icon, tint: .indigo)
                     }
                     if !due.isEmpty {
                         items(due, title: app.t("即将到期 · 24 小时内", "Due within 24 hours"), icon: "clock", tint: .orange)
@@ -160,7 +160,7 @@ struct DreamAttentionDetail: View {
                         Text(note.text).textSelection(.enabled)
                     }
                 }.padding(.trailing, 7)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll(.top)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 510, height: 460)
     }
 }

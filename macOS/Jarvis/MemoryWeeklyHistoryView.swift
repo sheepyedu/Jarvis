@@ -41,7 +41,7 @@ struct MemoryWeeklyHistoryView: View {
                     .padding(.vertical, 2)
                     .padding(.horizontal, 1)
                 }
-                .deskScrollGutters()
+                .deskPageScrollGutters()
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
@@ -72,10 +72,8 @@ struct MemoryWeeklyHistoryView: View {
                     Text(app.t("总览", "Overview"))
                         .deskFont(.system(size: 13.5, weight: .medium))
                 }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(DeskActionStyle())
+            .buttonStyle(DeskTextLinkStyle())
 
             Image(deskIcon: "chevron.right")
                 .deskFont(.system(size: 10.5, weight: .semibold))
@@ -99,7 +97,6 @@ struct MemoryWeeklyHistoryView: View {
     }
 
     private func weeklyCard(_ digest: WeeklyMemoryDigest) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -177,11 +174,7 @@ struct MemoryWeeklyHistoryView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.92),
-            in: shape
-        )
-        .overlay(shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08), lineWidth: 1))
+        .deskCard(16, lightFill: Color.white.opacity(0.92), lightBorder: Color.primary.opacity(0.08))
         .shadow(color: Color.black.opacity(scheme == .dark ? 0.14 : 0.025), radius: 5, x: 0, y: 2)
     }
 

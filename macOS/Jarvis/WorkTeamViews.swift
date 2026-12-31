@@ -37,13 +37,13 @@ struct WorkRunGroup: View {
     @State private var selected: String?
     private var active: Int { journal.children.filter { $0.phase == .running }.count }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Button {
                     folded.toggle()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(deskIcon: folded ? "chevron.right" : "chevron.down").font(.caption2)
+                        DeskDisclosureChevron(expanded: !folded).font(.caption2)
                         Image(deskIcon: "point.3.connected.trianglepath.dotted").foregroundStyle(.indigo)
                         Text(en ? "Agents" : "智能体协作").fontWeight(.semibold)
                         if active > 0 {
@@ -53,14 +53,14 @@ struct WorkRunGroup: View {
                             Text("\(journal.children.count)").monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
-                }.buttonStyle(.plain)
+                }.buttonStyle(DeskTextLinkStyle(tint: .primary))
                 Spacer()
                 if let tokens = journal.tokens {
                     Text("\(tokens.formatted()) tokens").monospacedDigit().foregroundStyle(.secondary)
                 }
                 Button(en ? "Activity" : "执行记录") { selected = journal.root }.buttonStyle(.borderless)
             }
-            if !folded {
+            DeskDisclosureBody(expanded: !folded) {
                 if journal.children.count > 5 {
                     Button(en ? "All \(journal.children.count) agents" : "查看全部 \(journal.children.count) 个智能体") {
                         selected = journal.root
@@ -359,13 +359,13 @@ struct AgentRunGroup: View {
     var body: some View {
         let items = displayRuns
         let running = activeCount
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Button {
                     folded.toggle()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(deskIcon: folded ? "chevron.right" : "chevron.down").deskFont(.caption2)
+                        DeskDisclosureChevron(expanded: !folded).deskFont(.caption2)
                         Image(deskIcon: "sparkles.rectangle.stack").foregroundStyle(.indigo)
                         Text(en ? "Background agents" : "后台智能体").fontWeight(.semibold)
                         if running > 0 {
@@ -376,7 +376,7 @@ struct AgentRunGroup: View {
                             Text("\(items.count)").monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
-                }.buttonStyle(.plain).deskHandCursor()
+                }.buttonStyle(DeskTextLinkStyle(tint: .primary))
                 Spacer()
                 if running > 0 || waiting {
                     HStack(spacing: 6) {
@@ -388,7 +388,7 @@ struct AgentRunGroup: View {
                     }
                 }
             }
-            if !folded {
+            DeskDisclosureBody(expanded: !folded) {
                 if items.isEmpty && waiting {
                     Text(en ? "Waiting for background agents to report back…" : "正在等待后台智能体回报结果…")
                         .deskFont(.caption).foregroundStyle(.secondary)

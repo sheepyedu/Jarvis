@@ -132,7 +132,7 @@ def one(source):
         # A fresh process selects this vault and cache before loading any providers.
         try:
             result = subprocess.run(
-                [str(APP / "Contents/MacOS/Jarvis"), "--connector", "--account", source,
+                [str(APP / "Contents/MacOS/MemoraX Work"), "--connector", "--account", source,
                  "--cli", kind, "sync", *(["--background"] if kind == "github" else [])],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 timeout=900, check=False,

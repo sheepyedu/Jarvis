@@ -65,7 +65,7 @@ enum DemoDesk {
                 title: t("姐姐", "Sis"), body: t("一起计划旅行", "Trip planning"), category: .people, state: 1, interactions: 13,
                 peopleGroup: .family),
             .init(
-                title: "Jarvis Mobile", body: t("完成弱网恢复与语音体验验收。", "Test voice and network recovery."),
+                title: "MemoraX Work", body: t("完成弱网恢复与语音体验验收。", "Test voice and network recovery."),
                 category: .projects, state: 1, pinned: true),
             .init(
                 title: t("城市声音档案", "City sound archive"), body: t("录制雨夜的街道", "Record a rainy evening"),
@@ -80,8 +80,8 @@ enum DemoDesk {
             .init(title: t("交互反馈", "Interaction feedback"), category: .knowledge),
             .init(
                 title: t("晨跑路线", "Morning run"), body: t("从河畔公园出发，沿南岸跑五公里。", "Five kilometers along the river."),
-                category: .life),
-            .init(title: t("周末摄影", "Weekend photography"), category: .life),
+                category: .knowledge),
+            .init(title: t("周末摄影", "Weekend photography"), category: .knowledge),
         ]
         let digest = MobileDreamDigest(
             summary: t(
@@ -92,8 +92,8 @@ enum DemoDesk {
                 .init(
                     title: t("合并两份项目笔记", "Merge two project notes"),
                     body: t(
-                        "「移动助手」与 Jarvis Mobile 的成员和里程碑一致。",
-                        "Mobile Assistant and Jarvis Mobile share milestones and owners."))
+                        "「移动助手」与 MemoraX Work 的成员和里程碑一致。",
+                        "Mobile Assistant and MemoraX Work share milestones and owners."))
             ],
             questions: [
                 .init(

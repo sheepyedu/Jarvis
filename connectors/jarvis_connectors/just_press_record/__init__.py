@@ -59,7 +59,7 @@ def native(*args):
         raise RuntimeError("app_required")
     r = subprocess.run(
         [
-            bundle / "Contents/MacOS/Jarvis",
+            bundle / "Contents/MacOS/MemoraX Work",
             "--connector",
             "recording-media",
             *map(str, args),

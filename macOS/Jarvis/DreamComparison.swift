@@ -6,6 +6,7 @@ import SwiftUI
 struct DreamComparisonData: Decodable, Sendable {
     struct Entry: Decodable, Sendable {
         let category: String
+        var memoryCategory: MemoryCategory? { MemoryCategory(storedValue: category) }
         let title: String
         let body: String
         let isPrivate: Bool
@@ -48,14 +49,14 @@ struct DreamComparisonData: Decodable, Sendable {
 
         func count(_ category: MemoryCategory?) -> Int {
             guard let category else { return todos.count }
-            return records.lazy.filter { $0.category == category.rawValue }.count
+            return records.lazy.filter { $0.memoryCategory == category }.count
         }
 
         func rows(_ category: MemoryCategory?, query: String) -> [Entry] {
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             if let category {
                 return records.filter {
-                    $0.category == category.rawValue
+                    $0.memoryCategory == category
                         && (term.isEmpty || $0.title.localizedCaseInsensitiveContains(term)
                             || $0.body.localizedCaseInsensitiveContains(term))
                 }
@@ -78,7 +79,7 @@ struct DreamComparisonData: Decodable, Sendable {
         guard data.short.days == 7, data.long.days == 30 else { throw CocoaError(.fileReadCorruptFile) }
         for run in [data.short, data.long] {
             guard run.events >= 0, run.links >= 0, run.pages >= 0, (0...run.events).contains(run.held),
-                run.records.allSatisfy({ MemoryCategory(rawValue: $0.category) != nil })
+                run.records.allSatisfy({ $0.memoryCategory != nil })
             else { throw CocoaError(.fileReadCorruptFile) }
         }
         return data
@@ -253,7 +254,7 @@ struct DreamComparisonPanel: View {
             query = ""
         } label: {
             HStack(spacing: 4) {
-                Image(deskIcon: type?.icon ?? "checklist").foregroundStyle(type?.color ?? .secondary)
+                Image(deskIcon: type?.icon ?? DeskMode.tasks.icon).foregroundStyle(type?.color ?? .secondary)
                     .frame(width: 18).padding(.trailing, 3)
                 Text(title(type)).lineLimit(1).fontWeight(selected ? .semibold : .regular)
                 Spacer(minLength: 0)

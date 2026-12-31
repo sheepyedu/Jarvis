@@ -63,7 +63,7 @@ struct FirstBatchReceipt: Codable, Sendable {
     static func validate(_ args: Object) throws {
         func bad(_ key: String) throws -> Never { throw DreamInspector.Rejection(key) }
         guard let category = (args["category"] as? String).flatMap(MemoryCategory.init(rawValue:)) else {
-            try bad("category: people, projects, tasks, knowledge or life")
+            try bad("category: people, projects, tasks or knowledge")
         }
         for (field, limit) in [("title", 300), ("body", 15000)] {
             guard let s = args[field] as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

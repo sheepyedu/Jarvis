@@ -82,7 +82,7 @@ extension PersonalDesk {
 enum JarvisActivityConnector {
     static let source = "jarvis"
     static func matches(_ query: String) -> Bool {
-        "Jarvis 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
+        "MemoraX Work 自身活动 对话 消息 个人记忆 待办 变更 操作 self activity chat memory edits changes tasks".localizedStandardContains(
             query)
     }
     static func read(root: URL, start: Date, end: Date) throws -> [DreamEvidence] {
@@ -101,16 +101,18 @@ struct JarvisActivityCard: View {
             open = true
         } label: {
             HStack(spacing: 13) {
-                Prism().frame(width: 34, height: 34)
+                WorkAppIcon().frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(t("Jarvis 自身活动", "Jarvis activity")).deskFont(.headline)
+                    Text(t("MemoraX Work 自身活动", "MemoraX Work activity")).deskFont(.headline)
                     Text(t("本机对话、记忆和待办变更，随整理自动读取。", "Reads local chats, memory and to-do changes during each pass."))
                         .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 5)
                 Text(t("最近活动", "Recent activity")).deskFont(.callout)
                 Image(deskIcon: "chevron.right").font(.caption).foregroundStyle(.secondary)
-            }.padding(15).background(.indigo.opacity(0.045), in: .rect(cornerRadius: 16)).contentShape(Rectangle())
+            }.padding(15)
+            .deskCard(16, lightFill: Color.indigo.opacity(0.045), lightBorder: Color.clear)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("connector.activity")
             .deskSheet(isPresented: $open) { JarvisActivityHistory() }
     }
@@ -126,8 +128,8 @@ struct JarvisActivityHistory: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Prism().frame(width: 29, height: 29)
-                Text(t("Jarvis · 最近 7 天", "Jarvis · Last 7 days")).deskFont(.title2.bold())
+                WorkAppIcon().frame(width: 29, height: 29)
+                Text(t("MemoraX Work · 最近 7 天", "MemoraX Work · Last 7 days")).deskFont(.title2.bold())
                 Spacer()
                 DeskPanelClose(t("关闭", "Close"), shortcut: .defaultAction) { dismiss() }
             }
@@ -172,7 +174,7 @@ struct JarvisActivityHistory: View {
                                 Divider()
                             }
                         }.padding(.trailing, 8)
-                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                    }.deskSheetScroll(.top)
                 }
             } else if problem {
                 ContentUnavailableView(t("记录暂时无法读取", "Activity unavailable"), deskIcon: "exclamationmark.triangle")

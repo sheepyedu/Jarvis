@@ -20,14 +20,14 @@ struct TaskProjectLabel: View {
                 DeskMenu(indicator: true) {
                     ForEach(projects) { row in DeskMenuAction(row.title) { open(row) } }
                 } label: {
-                    Label(app.t("\(projects.count) 个关联项目", "\(projects.count) projects"), deskIcon: "folder")
+                    MemoryCategory.projects.artworkLabel(app.t("\(projects.count) 个关联项目", "\(projects.count) projects"))
                 }
                 .fixedSize()
             } else if let parent = projects.first {
                 Button {
                     open(parent)
                 } label: {
-                    Label(parent.title, deskIcon: "folder.fill").lineLimit(1).truncationMode(.middle)
+                    parent.category.artworkLabel(parent.title).lineLimit(1).truncationMode(.middle)
                 }.deskButtonCursors(.plain).foregroundStyle(parent.topicInk).help(parent.title)
             } else {
                 Label(app.t("独立任务", "Standalone"), deskIcon: "square.dashed").lineLimit(1).foregroundStyle(
@@ -87,7 +87,7 @@ struct ProjectChildren: View {
                 }
                 if !preview {
                     Button(action: add) { Label(app.t("新建子任务", "Add subtask"), deskIcon: "plus") }
-                        .buttonStyle(DeskActionStyle()).accessibilityIdentifier("project.addTask")
+                        .buttonStyle(DeskTextLinkStyle()).accessibilityIdentifier("project.addTask")
                 }
             }
             if all.isEmpty {

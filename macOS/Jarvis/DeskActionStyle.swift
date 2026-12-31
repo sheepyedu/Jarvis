@@ -96,6 +96,24 @@ struct DeskCircleStyle: ButtonStyle {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var deskGroupedActions = false
+}
+
+extension View {
+    /// A single row of actions, including text menus, shares the icon buttons' geometry.
+    func deskActionGroup() -> some View {
+        buttonStyle(QuietPill(compact: true))
+            .environment(\.deskGroupedActions, true)
+    }
+
+    /// Pass the panel's existing content padding when the footer lives inside it.
+    func deskSheetFooter(outerInset: CGFloat = 0) -> some View {
+        deskActionGroup()
+            .padding([.horizontal, .bottom], DeskSurfaceStyle.footerInset - outerInset)
+    }
+}
+
 /// Standard actions use an outline. Primary actions keep their tint without a system bezel.
 struct QuietPill: ButtonStyle {
     var compact = false
@@ -104,16 +122,29 @@ struct QuietPill: ButtonStyle {
     @State private var hovering = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.deskGroupedActions) private var grouped
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        let small = compact && (controlSize == .small || controlSize == .mini)
-        let regular = compact && controlSize != .large && controlSize != .extraLarge
+        if grouped {
+            face(configuration, in: DeskActionStyle.iconShape, inset: 11, height: DeskActionStyle.iconSide)
+                .lineLimit(1)
+        } else {
+            let small = compact && (controlSize == .small || controlSize == .mini)
+            let regular = compact && controlSize != .large && controlSize != .extraLarge
+            face(configuration, in: Capsule(style: .circular), inset: small ? 8 : regular ? 11 : 15,
+                 height: small ? 24 : regular ? 30 : 34)
+        }
+    }
+
+    private func face<S: InsettableShape>(
+        _ configuration: Configuration, in shape: S, inset: CGFloat, height: CGFloat
+    ) -> some View {
         let destructive = configuration.role == .destructive
         let filled = prominent && !destructive
-        let shape = Capsule(style: .circular)
         let label = configuration.label
-            .padding(.horizontal, small ? 8 : regular ? 11 : 15)
-            .frame(minHeight: small ? 24 : regular ? 30 : 34)
+            .padding(.horizontal, inset)
+            .frame(minHeight: height)
             .foregroundStyle(destructive ? Color.red : filled ? Color.white : Color.primary.opacity(0.86))
             .background {
                 if filled {
@@ -133,7 +164,70 @@ extension ButtonStyle where Self == QuietPill {
     static var deskPrimary: Self { .init(compact: true, prominent: true) }
 }
 
-/// 胶囊选择按钮. Keep the label and its menu anchor stationary, even for a quick tap.
+/// Neutral filled actions keep their contrast in both appearances.
+struct DeskMonochromeStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let face = configuration.label
+            .deskFont(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .frame(minHeight: DeskActionStyle.iconSide)
+            .foregroundStyle(scheme == .dark ? Color(white: 0.1) : .white)
+            .background(.primary.opacity(hovering ? 0.80 : 0.92), in: DeskActionStyle.iconShape)
+        return DeskActionStyle().apply(to: face, pressed: configuration.isPressed, in: DeskActionStyle.iconShape)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// Keep a menu's anchor and its entire hit area fixed while the menu opens.
+private struct PickerFeedback<S: Shape>: ViewModifier {
+    let shape: S
+    let selected: Bool
+    var subdued = false
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        let highlighted = enabled && (hovering || selected)
+        content
+            .foregroundStyle(subdued && !highlighted ? Color.secondary : Color.primary)
+            .background(.primary.opacity(highlighted ? 0.07 : 0), in: shape)
+            .opacity(enabled ? 1 : 0.5)
+            .contentShape(.interaction, shape)
+            .onHover { hovering = $0 }
+            .deskHandCursor()
+    }
+}
+
+/// 文字下拉按钮. Status menus share the same metrics with a semantic tint.
+struct DeskDropdownStyle: ButtonStyle {
+    static let horizontalInset: CGFloat = 10
+    static let minHeight: CGFloat = 27
+    static let spacing: CGFloat = 8
+    static let radius = DeskActionStyle.iconRadius
+
+    var selected = false
+    var badge: Color?
+    @Environment(\.deskGroupedActions) private var grouped
+
+    // Also used for read-only previews of memory status.
+    func face(_ label: some View, height: CGFloat = Self.minHeight) -> some View {
+        label.lineLimit(1)
+            .padding(.horizontal, Self.horizontalInset)
+            .frame(minHeight: height)
+            .background(badge ?? Color.primary.opacity(0.06), in: DeskActionStyle.iconShape)
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        face(configuration.label, height: grouped ? DeskActionStyle.iconSide : Self.minHeight)
+            .modifier(PickerFeedback(shape: DeskActionStyle.iconShape, selected: selected || configuration.isPressed))
+    }
+}
+
+/// 胶囊选择按钮. Reserved for the chat composer's access and model menus.
 struct DeskCapsuleStyle: ButtonStyle {
     static let horizontalInset: CGFloat = 12
     static let minHeight: CGFloat = 30
@@ -141,17 +235,30 @@ struct DeskCapsuleStyle: ButtonStyle {
 
     var subdued = false
     var selected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, Self.horizontalInset)
+            .frame(minHeight: Self.minHeight)
+            .modifier(PickerFeedback(shape: Capsule(), selected: selected, subdued: subdued))
+    }
+}
+
+/// Inline and section-header links keep their layout and change ink only.
+/// The text and chevron inherit the same color, including while pressed.
+struct DeskTextLinkStyle: ButtonStyle {
+    var tint: Color?
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let highlighted = enabled && (hovering || selected)
+        let highlighted = enabled && (hovering || configuration.isPressed)
         configuration.label
-            .foregroundStyle(subdued && !highlighted ? Color.secondary : Color.primary)
-            .padding(.horizontal, Self.horizontalInset)
-            .frame(minHeight: Self.minHeight)
-            .background(.primary.opacity(highlighted ? 0.07 : 0), in: Capsule())
-            .opacity(enabled ? 1 : 0.5)
+            .foregroundStyle(tint ?? (highlighted ? Color.primary : Color.secondary))
+            .opacity(!enabled ? 0.45 : tint != nil && !highlighted ? 0.78 : 1)
+            .animation(reduce ? nil : .easeOut(duration: 0.12), value: highlighted)
+            .frame(minHeight: 24)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .deskHandCursor()

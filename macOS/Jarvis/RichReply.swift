@@ -194,13 +194,15 @@ struct TextOptions: Equatable {
     let alignment: TextAlignment
     let supportsFiles: Bool
 
-    func paragraph(_ size: CGFloat) -> NSMutableParagraphStyle {
+    func paragraph(_ size: CGFloat, weight: NSFont.Weight = .regular) -> NSMutableParagraphStyle {
         let style = NSMutableParagraphStyle()
-        // Let TextKit position the glyphs. The line box plus native spacing
-        // defines the requested leading, including half-point intervals.
-        style.minimumLineHeight = (size * 1.3 * 2).rounded() / 2
+        // Reserve room for both faces inside the line box. TextKit adds
+        // lineSpacing between lines, so it cannot protect the first and last.
+        let standard = (size * 1.3 * 2).rounded() / 2
+        style.minimumLineHeight = typeface == DeskTypeface() ? standard :
+            max(standard, typeface.minimumLineHeight(for: .systemFont(ofSize: size, weight: weight)))
         style.maximumLineHeight = style.minimumLineHeight
-        style.lineSpacing = size * ChatTypography.leading - style.minimumLineHeight
+        style.lineSpacing = max(0, size * ChatTypography.leading - style.minimumLineHeight)
         switch alignment {
         case .center: style.alignment = .center
         case .trailing: style.alignment = .right
@@ -596,7 +598,7 @@ private extension TextOptions {
         let size = points + (level == 1 ? 8 : level == 2 ? 4 : level == 3 ? 2 : 0)
         let font: Font = level == 0 ? .system(size: points) :
             .system(size: size, weight: level == 1 ? .bold : .semibold, design: level <= 2 ? .rounded : .default)
-        let style = paragraph(size)
+        let style = paragraph(size, weight: level == 0 ? .regular : (level == 1 ? .bold : .semibold))
         let nest = block.nest
         let left = CGFloat(min(7, max(0, nest.depth - 1))) * 21 + (nest.quote ? 13 : 0)
         style.firstLineHeadIndent = left

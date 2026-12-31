@@ -57,7 +57,7 @@ if args[0] in ("app-server", "acp"):
             notify("thread/goal/updated",threadId=session,goal=goal)
             line(id="home-schedule",method="item/tool/call",params=dict(threadId=session,turnId="ht",callId="ct",tool="jarvis_schedule",arguments=dict(minutes=1,prompt="定时测试",frequency="once")))
         elif req.get("id")=="home-schedule":
-            assert req["result"]["success"] and "Saved in Jarvis" in str(req)
+            assert req["result"]["success"] and "Saved in MemoraX Work" in str(req)
             goal.update(status="complete")
             notify("thread/goal/updated",threadId=session,goal=goal)
             notify("item/completed",threadId=session,turnId="ht",item=dict(type="agentMessage",id="reply",text="完成"))

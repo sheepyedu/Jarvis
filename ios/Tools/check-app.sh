@@ -21,7 +21,7 @@ if [[ "${JARVIS_STAGE_CHECKS:-0}" == 1 ]]; then
     fixture="$products/JarvisAppChecks.app"
     mkdir -p "$fixture"
     cp "$runner" "$fixture/"
-    cp "$products/JarvisMobile.app/Info.plist" "$fixture/"
+    cp "$products/MemoraX Work.app/Info.plist" "$fixture/"
     for key in CFBundleExecutable CFBundleName CFBundleDisplayName; do
         plutil -replace "$key" -string JarvisAppChecks "$fixture/Info.plist"
     done

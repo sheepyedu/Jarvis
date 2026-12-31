@@ -9,7 +9,7 @@ enum HomeSchedule {
             "frequency":["type":"string","enum":TodoSchedule.Repeat.allCases.map(\.rawValue)] as WorkBridge.Dict
         ]
         return ["type":"function","name":"jarvis_schedule",
-                "description":"Offer a local Jarvis scheduled prompt for confirmation. Supply either minutes from now or at, never both. Runs without chat history or tools. Returns the actual saved ID only after the user confirms.",
+                "description":"Offer a local MemoraX Work scheduled prompt for confirmation. Supply either minutes from now or at, never both. Runs without chat history or tools. Returns the actual saved ID only after the user confirms.",
                 "inputSchema":["type":"object","properties":properties,"required":["prompt","frequency"],"additionalProperties":false] as WorkBridge.Dict]
     }
     static func decode(_ args:WorkBridge.Dict,now:Date=Date())->TodoSchedule? {
@@ -29,9 +29,9 @@ enum HomeSchedule {
     }
     static func confirmation(_ job:TodoSchedule,en:Bool)->AgentQuestion {
         let when=job.date.formatted(date:.abbreviated,time:.standard)+" · "+job.frequency.title(en)
-        let title=(en ? "Save this task in Jarvis?" : "将定时任务保存到 Jarvis？")+"\n"+when+"\n"+job.prompt
+        let title=(en ? "Save this task in MemoraX Work?" : "将定时任务保存到 MemoraX Work？")+"\n"+when+"\n"+job.prompt
         return AgentQuestion(id:"save",title:title,choices:[
-            .init(label:en ? "Save":"保存",detail:en ? "Runs on this Mac while Jarvis is open. May use quota." : "由本机 Jarvis 运行，可能消耗额度。"),
+            .init(label:en ? "Save":"保存",detail:en ? "Runs on this Mac while MemoraX Work is open. May use quota." : "由本机 MemoraX Work 运行，可能消耗额度。"),
             .init(label:en ? "Cancel":"取消",detail:en ? "Do not schedule":"不创建任务")
         ],allowsText:false)
     }

@@ -407,7 +407,7 @@ struct RecentUpdateList: View {
                                 .id(item.id)
                             }
                         }
-                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                    }.deskSheetScroll()
                         .onAppear { if let first { reader.scrollTo(first, anchor: .center) } }
                 }
             }

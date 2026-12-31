@@ -1,6 +1,13 @@
 import SwiftUI
 
 extension View {
+    // A full page scrolls all the way to the panel's clipped outer edge.
+    // The bottom inset only becomes visible after the last row.
+    func deskPageScrollGutters(_ width: CGFloat = DeskInsets.side) -> some View {
+        deskScrollGutters(width)
+            .contentMargins(.bottom, DeskInsets.bottom, for: .scrollContent)
+    }
+
     // Extend the viewport into its parent's gutters, not the width of its rows.
     func deskScrollGutters(_ width: CGFloat = DeskInsets.side) -> some View {
         contentMargins(.horizontal, width, for: .scrollContent)

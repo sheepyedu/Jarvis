@@ -2,7 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// Offline publisher only. Never include this source or its executable in Jarvis.app.
+/// Offline publisher only. Never include this source or its executable in MemoraX Work.app.
 #if !RELEASE_FEED_CHECK
     @main
 #endif
@@ -25,7 +25,7 @@ enum ReleasePublisher {
             #if INITIALIZE_KEY
                 guard args.count == 3, args[2] == "init" else { throw Failure.arguments }
                 try initialize(resource)
-                print("Jarvis update signing key is ready. Only the public verification key is bundled.")
+                print("MemoraX Work update signing key is ready. Only the public verification key is bundled.")
             #else
                 if args.count == 4 && args[2] == "check" {
                     // Validate a release without opening the signing key or touching the feed.
@@ -44,7 +44,7 @@ enum ReleasePublisher {
             #endif
         } catch {
             let code = (error as? Failure)?.rawValue ?? "validationFailed"
-            FileHandle.standardError.write(Data(("Jarvis publisher: " + code + "\n").utf8))
+            FileHandle.standardError.write(Data(("MemoraX Work publisher: " + code + "\n").utf8))
             exit(1)
         }
     }
@@ -123,8 +123,8 @@ enum ReleasePublisher {
 
         /// Reject unexpected resources instead of copying the working folder or user data.
         static func inspect(_ app: URL, resources: URL, key: Data) throws -> (build: Int, version: String) {
-            guard app.lastPathComponent == "Jarvis.app", app.path == app.resolvingSymlinksInPath().path,
-                fm.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/Jarvis").path)
+            guard app.lastPathComponent == "MemoraX Work.app", app.path == app.resolvingSymlinksInPath().path,
+                fm.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/MemoraX Work").path)
             else { throw Failure.invalidApp }
             let identity = try ReleaseFeed.identity(app)
             guard identity.key == key else { throw Failure.keyMismatch }
@@ -141,7 +141,7 @@ enum ReleasePublisher {
                     })
             else { throw Failure.invalidApp }
             let fixed: Set<String> = [
-                "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/Jarvis",
+                "Contents/Info.plist", "Contents/PkgInfo", "Contents/MacOS/MemoraX Work",
                 "Contents/_CodeSignature/CodeResources",
             ]
             // Keep the embedded helpers explicit. A new file under an approved
@@ -153,6 +153,8 @@ enum ReleasePublisher {
                 "JarvisVoice/setup_codex_rt.py", "JarvisVoice/setup_local_voice.py",
                 "Math/DOMPurify-LICENSE.txt", "Math/KaTeX-LICENSE.txt", "Math/Pele-LICENSE.txt",
                 "Math/diagram.js", "Math/katex.min.js",
+                "Highlight/LICENSE", "Highlight/README.md", "Highlight/highlight.min.js", "Highlight/worker.js",
+                "Kubai-LICENSE.txt", "Tabler-LICENSE.txt",
                 "JarvisRelay/.dockerignore", "JarvisRelay/Caddyfile", "JarvisRelay/Dockerfile",
                 "JarvisRelay/apns.mjs", "JarvisRelay/apple.mjs", "JarvisRelay/deploy-ssh.sh",
                 "JarvisRelay/docker-compose.yml", "JarvisRelay/install-linux.sh",
@@ -164,6 +166,7 @@ enum ReleasePublisher {
                 "Contents", "Contents/MacOS", "Contents/_CodeSignature", "Contents/Resources",
                 "Contents/Resources/Guides", "Contents/Resources/JarvisID",
                 "Contents/Resources/SourceGuides", "Contents/Resources/GuideImages",
+                "Contents/Resources/Highlight",
                 "Contents/Resources/en.lproj", "Contents/Resources/zh-Hans.lproj",
                 "Contents/Resources/JarvisDSH", "Contents/Resources/JarvisRemote",
                 "Contents/Resources/JarvisVoice", "Contents/Resources/JarvisRelay", "Contents/Resources/Math",
@@ -193,14 +196,18 @@ enum ReleasePublisher {
                 total += size
                 if fixed.contains(relative) { continue }
                 let original: URL
-                if relative.hasPrefix("Contents/Resources/Connector/") {
+                if relative == "Contents/Resources/Assets.car" {
+                    // The launcher compiles the catalog alongside this one-use publisher.
+                    original = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+                        .deletingLastPathComponent().appendingPathComponent("Assets.car")
+                } else if relative.hasPrefix("Contents/Resources/Connector/") {
                     original = resources.deletingLastPathComponent().appendingPathComponent(".build/Connector")
                         .appendingPathComponent(String(relative.dropFirst("Contents/Resources/Connector/".count)))
                 } else if relative == "Contents/Resources/wechat_local.py" {
                     original = resources.deletingLastPathComponent().deletingLastPathComponent()
                         .appendingPathComponent("connectors/jarvis_connectors/wechat_local.py")
                 } else if bundledFiles.contains(relative)
-                    || relative == "Contents/Resources/Jarvis.icns"
+                    || relative == "Contents/Resources/MemoraXWork.icns"
                     || relative == "Contents/Resources/JarvisID/connector_sources.py"
                     || relative.wholeMatch(of: #/Contents\/Resources\/SourceGuides\/[a-z0-9-]+\/(?:en|zh-Hans)-human\.md/#) != nil
                     || relative.wholeMatch(of: #/Contents\/Resources\/GuideImages\/[a-z0-9-]+\/(?:[a-z0-9-]+\.png|(?:en|zh-Hans)\.svg)/#) != nil
@@ -235,7 +242,7 @@ enum ReleasePublisher {
             let key = signing.publicKey.rawRepresentation
             let resources = resource.deletingLastPathComponent()
             let identity = try inspect(app, resources: resources, key: key)
-            let installed = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Jarvis.app")
+            let installed = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications/MemoraX Work.app")
             if fm.fileExists(atPath:installed.path) {
                 if try !ReleaseFeed.checkContinuity(current:installed,candidate:app) {
                     print("The installed build uses a hash-bound local signature. macOS may request permissions again.")
@@ -276,7 +283,7 @@ enum ReleasePublisher {
             let temp = stable.appendingPathComponent(UUID().uuidString)
             guard mkdir(temp.path, 0o700) == 0 else { throw Failure.location }
             defer { try? fm.removeItem(at: temp) }
-            let staging = temp.appendingPathComponent("Jarvis.app")
+            let staging = temp.appendingPathComponent("MemoraX Work.app")
             let name = "Jarvis-\(identity.build).zip"
             let package = temp.appendingPathComponent(name)
             let target = stable.appendingPathComponent(name)

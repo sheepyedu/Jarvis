@@ -90,7 +90,7 @@ struct RemoteCodexConnectorCard: View {
                             }.controlSize(.small).buttonStyle(.deskPrimary)
                                 .disabled(!profile.sshEnabled || hub.busyID != nil)
                         }
-                    }
+                    }.deskActionGroup()
                     .padding(.vertical, 4)
                 }
             }
@@ -105,7 +105,7 @@ struct RemoteCodexConnectorCard: View {
 
         }
         .padding(14)
-        .background(.quaternary.opacity(0.42), in: RoundedRectangle(cornerRadius: 16))
+        .deskCard(16, lightFill: .quaternary.opacity(0.42), lightBorder: Color.clear)
         .onAppear { hub.refresh() }
     }
 

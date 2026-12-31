@@ -115,7 +115,7 @@ enum JarvisMCP {
                 continue
             }
             let purpose = [
-                "memory_create": "Propose one new card (people, projects, tasks, knowledge or life).",
+                "memory_create": "Propose one new card (people, projects, tasks or knowledge).",
                 "memory_update": "Propose changes to an existing memory. Use body or appendBody.",
                 "todo_create": "Propose one new action for the user.",
                 "todo_update": "Propose a change to a to-do. Completion requires user confirmation.",

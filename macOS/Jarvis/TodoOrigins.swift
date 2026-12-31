@@ -5,7 +5,7 @@ struct TodoOriginIcon: View {
     var size: CGFloat = 26
     var body: some View {
         switch id {
-        case "jarvis": Prism().frame(width: size, height: size)
+        case "jarvis": WorkAppIcon().frame(width: size, height: size)
         case "manual", "legacy", "tasks", "done":
             let symbol =
                 id == "legacy"

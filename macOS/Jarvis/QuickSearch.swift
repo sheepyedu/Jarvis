@@ -20,6 +20,7 @@ struct QuickSearchQuery: Hashable {
     struct Row: Identifiable {
         let id: JarvisStore.SearchDestination
         let icon: String
+        var memoryCategory: MemoryCategory?
         let title: String
         var detail = ""
         var kind = ""
@@ -67,7 +68,7 @@ struct QuickSearchQuery: Hashable {
         }
         if scope == .all || scope == .todos {
             for item in app.desk.todos where matches(item.text) {
-                rows.append(Row(id: .todo(item.id), icon: "checkmark.circle", title: item.text,
+                rows.append(Row(id: .todo(item.id), icon: DeskMode.tasks.icon, title: item.text,
                                 kind: Scope.todos.name(en), date: item.created))
             }
         }
@@ -75,7 +76,8 @@ struct QuickSearchQuery: Hashable {
             for record in memories where !record.isPrivate && !record.isFrozen {
                 let titleMatches = matches(record.title)
                 guard titleMatches || matches(record.searchText(en)) else { continue }
-                rows.append(Row(id: .memory(record.id), icon: record.category.icon, title: record.title,
+                rows.append(Row(id: .memory(record.id), icon: record.category.icon, memoryCategory: record.category,
+                                title: record.title,
                                 detail: titleMatches ? "" : excerpt(record.body),
                                 kind: record.category.name(en), date: record.updated))
             }
@@ -86,7 +88,8 @@ struct QuickSearchQuery: Hashable {
             for link in SidebarLink.all where link != .page(.jarvis) {
                 let aliases = link == .topic(.people) ? " 人脉 Network" : ""
                 if matches(link.name(false) + " " + link.name(true) + aliases) {
-                    rows.append(Row(id: .link(link), icon: link.symbol, title: link.name(en), kind: app.t("页面", "Page")))
+                    rows.append(Row(id: .link(link), icon: link.symbol, memoryCategory: link.memoryCategory,
+                                    title: link.name(en), kind: app.t("页面", "Page")))
                 }
             }
             if matches("资料 Materials") {
@@ -111,6 +114,9 @@ struct QuickSearchQuery: Hashable {
 }
 
 struct QuickSearch: View {
+    static let shortcut = KeyboardShortcut("k", modifiers: .command)
+    static var keyLabel: String { shortcut.key.character.uppercased() }
+
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var memory: MemoryStore
     @State private var query = QuickSearchQuery()
@@ -134,7 +140,7 @@ private struct QuickSearchPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 HStack(spacing: 12) {
-                    Image(deskIcon: "magnifyingglass").font(.system(size: 20)).foregroundStyle(.secondary)
+                    RailGlyph(symbol: "magnifyingglass").foregroundStyle(.secondary).frame(width: RailLayout.icon)
                     TextField(app.t("搜索对话、待办、记忆和页面", "Search chats, to-dos, memories and pages"), text: $query.text)
                         .textFieldStyle(.plain).deskFont(.system(size: 17)).focused($focus)
                         .accessibilityIdentifier("search.field")
@@ -212,7 +218,8 @@ private struct QuickSearchPanel: View {
     private func result(_ row: QuickSearchQuery.Row) -> some View {
         Button { open(row.id) } label: {
             HStack(spacing: 12) {
-                Image(deskIcon: row.icon).font(.system(size: 17)).foregroundStyle(.secondary).frame(width: 20)
+                RailItemGlyph(symbol: row.icon, category: row.memoryCategory)
+                    .foregroundStyle(.secondary).frame(width: RailLayout.icon)
                 VStack(alignment: .leading, spacing: 3) {
                     highlighted(row.title).deskFont(.system(size: 13, weight: .medium))
                     if !row.detail.isEmpty { highlighted(row.detail).deskFont(.callout).foregroundStyle(.secondary) }

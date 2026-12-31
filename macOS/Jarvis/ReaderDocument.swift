@@ -87,8 +87,13 @@ enum ReaderDocument {
     button.reader-thumb {font-size:12px;color:var(--muted);padding:5px 9px;background:var(--soft)}
     #older {display:block;margin:0 auto 18px;color:var(--muted);font-size:12px}
     #older:hover {color:var(--fg)}
-    /* The floating button needs an opaque backing over the scrolling text. */
-    #end {position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:5;background:var(--surface);color:var(--fg)}
+    #end {position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:5;border-radius:50%;color:var(--fg)}
+    #end .press-face {
+        display:grid;place-items:center;width:100%;height:100%;pointer-events:none;border-radius:inherit;
+        background:color-mix(in srgb,var(--surface) 84%,transparent);
+        border:1px solid color-mix(in srgb,var(--muted) 38%,transparent)
+    }
+    #end:hover .press-face {background:color-mix(in srgb,var(--surface) 78%,var(--fg) 6%)}
     #rail {position:fixed;inset:0 0 0 auto;width:12px;z-index:8;touch-action:none;opacity:0;transition:opacity .15s}
     #rail:hover,#rail.show,#rail:active {opacity:1;cursor:grab}
     #rail:active {cursor:grabbing}
@@ -106,7 +111,7 @@ enum ReaderDocument {
     </style></head>
     <body>\#(ReaderIcon.definitions)<div id="viewport" tabindex="0"><main id="feed">
     <button id="older" hidden></button><div id="entries"></div></main></div>
-    <button id="end" class="reader-action" hidden>\#(ReaderHTML.actionIcon(.arrowDown))</button>
+    <button id="end" class="reader-action" hidden><span class="press-face">\#(ReaderHTML.icon(.arrowDown))</span></button>
     <div id="rail" hidden><div id="thumb"></div></div>
     <div id="reader-tip" hidden aria-hidden="true"></div>
     </body></html>
@@ -244,7 +249,8 @@ enum ReaderDocument {
         cancel();
         following = true;
         const start = viewport.scrollTop, time = performance.now();
-        if (!animated || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // WebKit suspends animation frames in hidden readers.
+        if (!animated || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) {
             viewport.scrollTop = maxScroll(); metrics(); return;
         }
         function frame(now) {
@@ -256,6 +262,9 @@ enum ReaderDocument {
         moving = requestAnimationFrame(frame);
     }
     end.onclick = () => jumpToEnd(true);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && moving) jumpToEnd(false);
+    });
     viewport.addEventListener('wheel',cancel,{passive:true});
     viewport.addEventListener('scroll',() => {
         if (!moving) following = atEnd();
@@ -398,7 +407,7 @@ enum ReaderDocument {
             if (row.dataset.id!==id) row.dataset.id=id;
             row.classList.toggle('user',user);
             if (!row.hasAttribute('aria-label') || payload.styleChanged)
-                row.setAttribute('aria-label',user ? (en ? 'You':'我') : 'Jarvis');
+                row.setAttribute('aria-label',user ? (en ? 'You':'我') : 'MemoraX Work');
             if (Object.hasOwn(payload.html,turn)) {
                 const tpl=document.createElement('template');
                 tpl.innerHTML=payload.html[turn];

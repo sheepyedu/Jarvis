@@ -76,7 +76,7 @@ struct TodoChatCard:View {
                 starters
             }
             HStack(spacing:10) {
-                if !opened {Prism().frame(width:28,height:28)}
+                if !opened {WorkAppIcon().frame(width:28,height:28)}
                 composer.tourTarget(.request)
                 if !opened {
                     AutoArchiveButton().tourTarget(.archive)
@@ -97,12 +97,13 @@ struct TodoChatCard:View {
         .padding(.vertical, large ? DeskSurfaceStyle.contentInset : (opened ? 13 : 10))
         .background {
             if !large {
-                let shape = RoundedRectangle(cornerRadius: opened ? 19 : 16, style: .continuous)
-                shape.fill(LinearGradient(
-                    colors: [.teal.opacity(0.08), app.accent.opacity(0.09), .purple.opacity(0.075)],
-                    startPoint: .leading, endPoint: .trailing))
-                    .background(Color.white.opacity(scheme == .dark ? 0.035 : 0.7), in: shape)
-                    .overlay(shape.stroke(app.accent.opacity(0.12)))
+                let radius: CGFloat = opened ? 19 : 16
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [.teal.opacity(0.08), app.accent.opacity(0.09), .purple.opacity(0.075)],
+                        startPoint: .leading, endPoint: .trailing))
+                    .opacity(scheme == .dark ? 0 : 1)
+                    .deskCard(radius, lightFill: Color.white.opacity(0.7), lightBorder: app.accent.opacity(0.12))
             }
         }
         .animation(reduce ? nil:.easeInOut(duration:0.18),value:opened)
@@ -122,7 +123,7 @@ struct TodoChatCard:View {
     private var header:some View {
         HStack(spacing:10) {
             Image(deskIcon:"sparkles").foregroundStyle(app.accent)
-            Text(t("与 Jarvis 对话","Ask Jarvis")).deskFont(.system(size:14,weight:.semibold))
+            Text(t("与 MemoraX Work 对话","Ask MemoraX Work")).deskFont(.system(size:14,weight:.semibold))
             if let chat=planner.history.selectedChat {
                 Text(verbatim:chat.title).lineLimit(1).deskFont(.caption).foregroundStyle(.secondary)
             }
@@ -175,7 +176,7 @@ struct TodoChatCard:View {
     }
     private var composer:some View {
         HStack(alignment:.center,spacing:7) {
-            TextField(t("和 Jarvis 整理待办，或设置定时任务…","Organize to-dos or schedule a briefing…"),text:$planner.input,axis:.vertical)
+            TextField(t("和 MemoraX Work 整理待办，或设置定时任务…","Organize to-dos or schedule a briefing…"),text:$planner.input,axis:.vertical)
                 .textFieldStyle(.plain).modifier(ChatTypography(input: true)).lineLimit(1...4)
                 .focused($focus).disabled(planner.composing).padding(.vertical,7)
                 .onChange(of:planner.input) { _,value in if !value.isEmpty {planner.expanded=true} }
@@ -188,7 +189,7 @@ struct TodoChatCard:View {
                 Button {submit()} label:{
                     Image(deskIcon:"arrow.up").font(.system(size:15,weight:.bold)).foregroundStyle(.white)
                         .frame(width:30,height:30).background(blank ? Color.secondary.opacity(0.22):app.accent,in:DeskActionStyle.iconShape)
-                }.buttonStyle(DeskActionStyle()).disabled(blank).deskTooltip(t("发送给 Jarvis","Ask Jarvis"), keys: ["↩"])
+                }.buttonStyle(DeskActionStyle()).disabled(blank).deskTooltip(t("发送给 MemoraX Work","Ask MemoraX Work"), keys: ["↩"])
             }
         }
         .padding(.leading,opened ? 13:5).padding(.trailing,opened ? 6:2).padding(.vertical,4)
@@ -201,8 +202,8 @@ struct TodoChatCard:View {
                     ForEach(turns) { turn in
                         question(turn.question)
                         HStack {
-                            Prism().frame(width:22,height:22)
-                            Text("Jarvis").fontWeight(.semibold)
+                            WorkAppIcon().frame(width:22,height:22)
+                            Text("MemoraX Work").fontWeight(.semibold)
                             Text(turn.date,style:.time).deskFont(.caption).foregroundStyle(.secondary)
                             Spacer()
                             WorkCopy(text:turn.answer,title:t("复制回复","Copy reply"))
@@ -211,11 +212,11 @@ struct TodoChatCard:View {
                     }
                     if let query=planner.asking {
                         question(query)
-                        HStack {ProgressView().controlSize(.small);Text(t("Jarvis 正在整理…","Jarvis is working…")).foregroundStyle(.secondary)}
+                        HStack {ProgressView().controlSize(.small);Text(t("MemoraX Work 正在整理…","MemoraX Work is working…")).foregroundStyle(.secondary)}
                     }
                     Color.clear.frame(height:1).id("todo-tail")
                 }.modifier(ChatTypography()).padding(.trailing,8)
-            }.deskScrollGutters(horizontalInset).scrollBounceBehavior(.basedOnSize)
+            }.deskSheetScroll(large ? .vertical : [], inset: horizontalInset).scrollBounceBehavior(.basedOnSize)
             .onChange(of:turns.last?.id,initial:true){_,_ in proxy.scrollTo("todo-tail",anchor:.bottom)}
             .onChange(of:planner.asking){_,_ in proxy.scrollTo("todo-tail",anchor:.bottom)}
         }

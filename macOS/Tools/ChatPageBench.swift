@@ -24,7 +24,7 @@ import SwiftUI
             let folder = base.appendingPathComponent("memory")
             try fm.createDirectory(at: folder,withIntermediateDirectories:true)
             let records = (0..<220).map { i -> MemoryRecord in
-                var m = MemoryRecord(title: i < 66 ? "同事\(i)" : "评审进度 \(i)", body:"记录测试条目与改版计划。", category: i < 66 ? .people : [.projects,.tasks,.knowledge,.life][i % 4], interactions: max(2,98-i))
+                var m = MemoryRecord(title: i < 66 ? "同事\(i)" : "评审进度 \(i)", body:"记录测试条目与改版计划。", category: i < 66 ? .people : [.projects,.tasks,.knowledge][i % 3], interactions: max(2,98-i))
                 m.id = UUID(uuidString:String(format:"00000000-0000-4000-8000-%012d",i+1))!
                 if i < 66 { m.peopleGroup = .friends }
                 return m

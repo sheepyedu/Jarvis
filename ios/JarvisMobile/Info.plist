@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
-	<string>Jarvis</string>
+	<string>MemoraX Work</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -48,11 +48,11 @@
 		<string>_jarvis-mobile._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描 Mac 上的 Jarvis 配对二维码。 Scan your Mac’s pairing QR code.</string>
+	<string>扫描 Mac 上的 MemoraX Work 配对二维码。 Scan your Mac’s pairing QR code.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>发现并直连附近的 Jarvis Mac。 Discover and connect to your Mac.</string>
+	<string>发现附近运行 MemoraX Work 的 Mac 并直连。 Discover and connect to a Mac running MemoraX Work.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>使用麦克风与 Jarvis 全双工通话。 Talk to Jarvis hands-free.</string>
+	<string>使用麦克风与 MemoraX Work 全双工通话。 Talk to MemoraX Work hands-free.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

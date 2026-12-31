@@ -32,6 +32,8 @@ enum ComposerGeometry {
     static let topInset: CGFloat = 6
     static let contentInset: CGFloat = 10
     static let radius: CGFloat = 19
+    static let promptHeight: CGFloat = 46
+    static let voiceInset = (promptHeight - DeskCapsuleStyle.minHeight) / 2
     // Extend the viewport past the curved shoulder, independent of draft height.
     static let overlap = topInset + radius
 }
@@ -84,13 +86,13 @@ struct Conversation: View {
         }
         if app.chosen.count == 1, let row = attached.first {
             if row.category == .projects {
-                return app.t("想让 Jarvis 为这个项目做什么？", "What should Jarvis do for this project?")
+                return app.t("想让 MemoraX Work 为这个项目做什么？", "What should MemoraX Work do for this project?")
             }
             if row.category == .tasks {
-                return app.t("想让 Jarvis 如何处理这项任务？", "How should Jarvis help with this task?")
+                return app.t("想让 MemoraX Work 如何处理这项任务？", "How should MemoraX Work help with this task?")
             }
         }
-        return app.t("问问 Jarvis", "Ask Jarvis")
+        return app.t("问问 MemoraX Work", "Ask MemoraX Work")
     }
     var busy: Bool { app.pending != nil && !(app.voice.active && app.pending == app.voice.activeChatID) }
     private var busyHere: Bool { app.pending != nil && app.pending == app.chatID && !app.voice.active }
@@ -200,55 +202,83 @@ struct Conversation: View {
     private var landing: some View {
         GeometryReader { bounds in
             let wide = max(0, min(715, bounds.size.width - 92))
-            let narrow = min(328, bounds.size.width * 0.39)
+            let narrow = min(328, max(284, bounds.size.width * 0.39), max(0, bounds.size.width - 32))
+            let editorWidth = max(0, wide - ComposerGeometry.horizontalInset * 2)
             let expanded = app.composing || voiceVisible
+            let hoverScale: CGFloat = !expanded && nearPrompt && !reduce ? 1.026 : 1
             ZStack {
                 if app.firstRunning {
                     FirstDreamStatus()
                 } else {
-                    // The empty canvas dismisses the composer without intercepting its controls.
                     Color.clear.contentShape(Rectangle())
                         .onTapGesture { if expanded { fold() } }
                         .accessibilityHidden(true)
-                    VStack(spacing: 0) {
-                        if voiceVisible || !expanded {
-                            VStack(spacing: 6) {
-                                welcome
-                                if voiceVisible {
-                                    Text(voiceSubtitle)
-                                        .deskFont(.system(size: 15, weight: .medium, design: .rounded))
-                                        .foregroundStyle(.secondary)
-                                        .contentTransition(reduce ? .identity : .opacity)
+                    ZStack {
+                        if expanded {
+                            editor
+                                .frame(width: editorWidth)
+                                .task(id: activity) {
+                                    // The AppKit field editor enters the window on the next layout pass.
+                                    // Request focus after it exists, including when a background window is activated.
+                                    try? await Task.sleep(for: .milliseconds(38))
+                                    guard !Task.isCancelled, app.composing, picker == nil, !app.showLogin,
+                                        !app.showSettings, !app.showSearch, app.mode == .chat,
+                                        app.section == .jarvis, app.editTodo == nil
+                                    else { return }
+                                    focus = true
                                 }
-                            }
-                            .padding(.bottom, 24).allowsHitTesting(false)
-                            .transition(.opacity)
-                        }
-                        ZStack {
-                            if expanded {
-                                composer
-                                    .task(id: activity) {
-                                        // The AppKit field editor enters the window on the next layout pass.
-                                        // Request focus after it exists, including when a background window is activated.
-                                        try? await Task.sleep(for: .milliseconds(38))
-                                        guard !Task.isCancelled, app.composing, picker == nil, !app.showLogin,
-                                            !app.showSettings, !app.showSearch, app.mode == .chat,
-                                            app.section == .jarvis, app.editTodo == nil
-                                        else { return }
-                                        focus = true
-                                    }
-                                    .onExitCommand(perform: fold)
-                                    .transition(.opacity)
-                            } else {
-                                idlePrompt.background(ChatLandingKeys(app: app)).transition(.opacity)
-                            }
-                        }.frame(width: expanded ? wide : narrow).tourTarget(.chat)
-                        if expanded && !voiceVisible {
-                            suggestions.padding(.top, 18)
-                                .transition(.opacity.combined(with: .offset(y: -6)))
+                                .onExitCommand(perform: fold)
+                                .transition(landingControls(compact: false))
+                        } else {
+                            idlePrompt.frame(width: narrow)
+                                .background(ChatLandingKeys(app: app))
+                                .transition(landingControls(compact: true))
                         }
                     }
-                    .animation(reduce ? nil : .smooth(duration: 0.20), value: expanded)
+                    // Only the shell spans the full change in width. Keep each
+                    // set of controls centered at its own natural layout size.
+                    .clipShape(composerShape(compact: !expanded))
+                    .background { composerSurface(compact: !expanded) }
+                    .scaleEffect(hoverScale)
+                    .tourTarget(.chat)
+                    // The shell alone defines the center. Anchor the adjacent rows to its
+                    // edges without adding them to the size of the centered view.
+                    .overlay(alignment: .top) {
+                        VStack(spacing: 0) {
+                            if voiceVisible || !expanded {
+                                VStack(spacing: 6) {
+                                    welcome
+                                    if voiceVisible {
+                                        Text(voiceSubtitle)
+                                            .deskFont(.system(size: 15, weight: .medium, design: .rounded))
+                                            .foregroundStyle(.secondary)
+                                            .contentTransition(reduce ? .identity : .opacity)
+                                    }
+                                }
+                                .padding(.bottom, 24).allowsHitTesting(false)
+                                .transition(reduce ? .identity : .asymmetric(
+                                    insertion: .opacity.animation(.easeOut(duration: 0.17).delay(0.22)),
+                                    removal: .opacity))
+                            }
+                            if voiceVisible {
+                                ribbon.padding(.bottom, ComposerGeometry.topInset + 4)
+                            }
+                        }
+                        .frame(width: wide)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .alignmentGuide(.top) { $0[.bottom] }
+                    }
+                    .overlay(alignment: .bottom) {
+                        VStack(spacing: 0) {
+                            if expanded && !voiceVisible {
+                                suggestions.padding(.top, 18)
+                                    .transition(landingFade(after: 0.28, offset: -6))
+                            }
+                        }
+                        .fixedSize()
+                        .alignmentGuide(.bottom) { $0[.top] }
+                    }
+                    .animation(reduce ? nil : .timingCurve(0.38, 0, 0.20, 1, duration: 0.40), value: expanded)
                     .animation(reduce ? nil : .smooth(duration: 0.20), value: voiceVisible)
                 }
             }
@@ -257,14 +287,30 @@ struct Conversation: View {
         }
     }
 
+    private func landingControls(compact: Bool) -> AnyTransition {
+        guard !reduce else { return .identity }
+        let arrival = AnyTransition.scale(scale: compact ? 1.035 : 0.94, anchor: .center).combined(with: .opacity)
+        let departure = AnyTransition.scale(scale: compact ? 1.065 : 0.88, anchor: .center).combined(with: .opacity)
+        return .asymmetric(
+            insertion: arrival.animation(.easeOut(duration: 0.16).delay(compact ? 0.22 : 0.25)),
+            removal: departure.animation(.easeOut(duration: compact ? 0.15 : 0.13)))
+    }
+
+    private func landingFade(after delay: Double, offset: CGFloat = 0) -> AnyTransition {
+        guard !reduce else { return .identity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: offset)).animation(.easeOut(duration: 0.19).delay(delay)),
+            removal: .opacity.combined(with: .offset(y: offset)).animation(.easeOut(duration: 0.13)))
+    }
+
     private var voiceSubtitle: String {
         switch app.voice.phase {
         case .idle, .connecting: return app.t("准备开始语音对话", "Getting ready for voice chat")
         case .listening:
             return app.voice.muted ? app.t("麦克风已静音", "Microphone muted")
-                : app.t("Jarvis 正在聆听", "Jarvis is listening")
-        case .thinking: return app.t("Jarvis 正在思考", "Jarvis is thinking")
-        case .speaking: return app.t("Jarvis 正在回答", "Jarvis is speaking")
+                : app.t("MemoraX Work 正在聆听", "MemoraX Work is listening")
+        case .thinking: return app.t("MemoraX Work 正在思考", "MemoraX Work is thinking")
+        case .speaking: return app.t("MemoraX Work 正在回答", "MemoraX Work is speaking")
         case .interrupted: return app.t("请继续", "Go ahead")
         case .error: return app.t("可以重试，或用文字继续", "Try again or continue by typing")
         }
@@ -292,29 +338,22 @@ struct Conversation: View {
     }
 
     private var idlePrompt: some View {
-        let dark = scheme == .dark
-        let hint = app.t("问问 Jarvis…", "Ask Jarvis…")
+        let hint = app.t("问问 MemoraX Work…", "Ask MemoraX Work…")
         let label = app.composer.isEmpty ? hint : app.composer.summary(english: app.english)
         return HStack(spacing: 10) {
             Button(action: begin) {
-                HStack(spacing: 11) {
-                    Image(deskIcon: app.composer.isEmpty ? "sparkles" : "square.and.pencil")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .deskMeasure("输入框图标", .glyph)
+                HStack(spacing: 8) {
                     Text(verbatim: label)
                         .modifier(ChatTypography(input: true))
                         .foregroundStyle(.primary.opacity(app.composer.isEmpty ? 0.68 : 0.94))
                         .lineLimit(1).truncationMode(.tail)
+                        .minimumScaleFactor(app.composer.isEmpty ? 0.88 : 1)
                         .deskMeasure("输入框提示", .label)
-                    Spacer(minLength: 8)
-                    Text("⌘ L")
-                        .deskFont(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(.primary.opacity(0.065), in: .rect(cornerRadius: 7))
+                    DeskKeycaps(keys: ["⌘", "L"], style: .shortcut)
                         .deskMeasure("快捷键", .label)
+                    Spacer(minLength: 0)
                 }
-                .padding(.leading, 17).frame(height: 46).contentShape(Rectangle())
+                .padding(.leading, 17).frame(height: ComposerGeometry.promptHeight).contentShape(Rectangle())
             }
             .buttonStyle(.plain).deskHandCursor()
             .accessibilityLabel(app.t("展开输入框", "Expand composer"))
@@ -322,20 +361,18 @@ struct Conversation: View {
             .accessibilityValue(label)
             VoiceIdleQuickPill(onToggleVoice: toggleVoice)
                 .deskMeasure("语音输入", .control)
-                .disabled(busyHere).padding(.trailing, 10)
+                .disabled(busyHere).padding(.trailing, ComposerGeometry.voiceInset)
         }
-        .background(dark ? Color(white: 0.13) : Color.white, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(nearPrompt ? 0.32 : 0.13)).allowsHitTesting(false))
         .contentShape(Capsule())
         .deskMeasure("首页输入框", .control)
-        .scaleEffect(nearPrompt && !reduce ? 1.026 : 1)
-        .onHover { nearPrompt = $0 }
-        .animation(reduce ? nil : .smooth(duration: 0.23), value: nearPrompt)
+        .onHover { inside in
+            withAnimation(reduce ? nil : .smooth(duration: 0.23)) { nearPrompt = inside }
+        }
     }
 
     private var suggestions: some View {
         HStack(spacing: 10) {
-            quick("checkmark.circle", app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
+            quick(DeskMode.tasks.icon, app.t("添加待办", "Add a to-do")) { app.tasks(app.draft) }
             quick(DeskMode.review.icon, app.t("回顾今天", "Review today")) { app.mode = .review }
         }
     }
@@ -362,7 +399,7 @@ struct Conversation: View {
                 DeskMenuAction(app.t("已接入的来源", "Connected sources"), deskIcon: "square.grid.2x2") {
                     picker = ContextRoute(updates: true)
                 }
-                DeskMenuAction(app.t("转为待办", "Create a to-do"), deskIcon: "checkmark.circle") { app.tasks(app.draft) }
+                DeskMenuAction(app.t("转为待办", "Create a to-do"), deskIcon: DeskMode.tasks.icon) { app.tasks(app.draft) }
             } label: {
                 Image(deskIcon: "plus").font(.system(size: 16, weight: .medium))
             }
@@ -409,14 +446,36 @@ struct Conversation: View {
             }
         }
     }
+    private var ribbon: some View {
+        VoiceRibbonBar(voice: app.voice, onRetry: toggleVoice)
+            .padding(.horizontal, 6)
+            .voiceRibbonTransition(reduce: reduce)
+    }
+
+    private func composerShape(compact: Bool) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: compact ? ComposerGeometry.promptHeight / 2 : ComposerGeometry.radius,
+                         style: compact ? .circular : .continuous)
+    }
+
+    private func composerSurface(compact: Bool) -> some View {
+        let shape = composerShape(compact: compact)
+        let border = compact ? (nearPrompt ? 0.32 : 0.13) : (focus ? 0.24 : 0.12)
+        return shape.fill(scheme == .dark ? DeskPalette.card : Color.white)
+            .overlay {
+                // Resigning first responder and folding occur in the same transaction.
+                // Keep the short focus fade off the shell's position, radius and size.
+                shape.strokeBorder(Color.primary)
+                    .animation(reduce ? nil : .easeOut(duration: 0.15)) { $0.opacity(border) }
+            }
+            .allowsHitTesting(false)
+    }
+
     var composer: some View {
         VStack(spacing: 4) {
-            if voiceVisible {
-                VoiceRibbonBar(voice: app.voice, onRetry: toggleVoice)
-                    .padding(.horizontal, 6)
-                    .voiceRibbonTransition(reduce: reduce)
-            }
+            if voiceVisible { ribbon }
             editor
+                .background { composerSurface(compact: false) }
+                .padding(.horizontal, ComposerGeometry.horizontalInset).padding(.top, ComposerGeometry.topInset)
         }
         .animation(reduce ? nil : .spring(duration: 0.42, bounce: 0.12), value: voiceVisible)
     }
@@ -453,16 +512,9 @@ struct Conversation: View {
                         .foregroundStyle(.secondary).padding([.top, .trailing], ComposerGeometry.contentInset)
                 }
             }
-            .background(scheme == .dark ? Color(red: 0.123, green: 0.128, blue: 0.136) : Color.white, in: shape)
             .contentShape(shape)
-            .overlay {
-                shape.strokeBorder(Color.primary.opacity(focus ? 0.24 : 0.12), lineWidth: 1)
-                    .allowsHitTesting(false)
-                    .animation(reduce ? nil : .easeOut(duration: 0.15), value: focus)
-            }
             .onTapGesture { if !isLanding || app.composing || voiceVisible { focus = true } }
             .deskMeasure("对话输入框", .region)
-            .padding(.horizontal, ComposerGeometry.horizontalInset).padding(.top, ComposerGeometry.topInset)
     }
     func submit() {
         if busy, app.pending == app.chatID,
@@ -853,8 +905,8 @@ struct ChatEntryView: View {
     @EnvironmentObject var memory: MemoryStore
     private var author: String {
         if item.user { return app.t("我", "You") }
-        guard let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) else { return "Jarvis" }
-        return ["Jarvis", provider.title, item.model ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        guard let provider = item.provider.flatMap(WorkAgent.init(rawValue:)) else { return "MemoraX Work" }
+        return ["MemoraX Work", provider.title, item.model ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     var body: some View {
         VStack(alignment: item.user ? .trailing : .leading, spacing: 7) {
@@ -942,7 +994,7 @@ struct ChatEntryView: View {
                         app.flash(app.t("无法保存", "Could not save"), kind: .warning)
                     }
                 }
-                ToolGlyph("text.badge.plus", app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
+                ToolGlyph(DeskMode.tasks.icon, app.t("创建待办", "Create a to-do")) { app.tasks(item.text, origin: item) }
             }
             .deskMeasure("消息操作栏", .region)
         }.frame(maxWidth: .infinity, alignment: item.user ? .trailing : .leading)
@@ -1029,7 +1081,7 @@ struct ContextPicker: View {
                                 }.buttonStyle(.plain).deskHandCursor()
                             }
                         }
-                    }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+                    }.deskSheetScroll()
                 }
             }
             HStack {

@@ -115,11 +115,11 @@ struct RailToolbar: View {
     var body: some View {
         HStack(spacing: DeskActionStyle.iconGap) {
             RailToggle()
-            ToolGlyph("magnifyingglass", app.t("全局搜索", "Search everywhere"), keys: ["⌘", "F"], rail: true) {
+            ToolGlyph("magnifyingglass", app.t("全局搜索", "Search everywhere"), keys: ["⌘", QuickSearch.keyLabel], rail: true) {
                 app.showSearch = true
             }
             .accessibilityIdentifier(app.collapsed ? "toolbar.search" : "rail.search")
-            if !app.firstRunning && (app.section != .jarvis || app.mode != .chat || app.hasConversationContent) {
+            if app.collapsed && !app.firstRunning {
                 ToolGlyph(SidebarLink.page(.jarvis).symbol, app.t("新建对话", "New chat"), keys: ["⌘", "N"], rail: true) {
                     app.startNewChat()
                 }
@@ -160,6 +160,20 @@ private struct RailScrollEdges: ViewModifier {
     }
 }
 
+/// Category shortcuts and search results share the same icon column as ordinary navigation.
+struct RailItemGlyph: View {
+    let symbol: String
+    let category: MemoryCategory?
+
+    var body: some View {
+        if let category {
+            category.artwork.frame(width: RailLayout.icon, height: RailLayout.icon)
+        } else {
+            RailGlyph(symbol: symbol)
+        }
+    }
+}
+
 struct Rail: View {
     var externalToolbar = false
     @EnvironmentObject var app: JarvisStore
@@ -169,8 +183,8 @@ struct Rail: View {
 
     private var heading: some View {
         HStack(spacing: 2) {
-            Text("Jarvis").deskFont(.system(size: 17, weight: .semibold, design: .rounded))
-                .lineLimit(1)
+            Text("MemoraX Work").deskFont(.system(size: 17, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .deskMeasure("应用名称", .label)
             Spacer(minLength: 0)
             if !externalToolbar { RailToolbar() }
@@ -186,10 +200,10 @@ struct Rail: View {
             app.navigate(page)
         } label: {
             HStack(spacing: RailLayout.gap) {
-                RailGlyph(symbol: page.symbol)
+                RailItemGlyph(symbol: page.symbol, category: page.memoryCategory)
                     .deskMeasure("导航图标", .glyph)
                     .frame(width: RailLayout.icon)
-                    .foregroundStyle(page.tint ?? Color.primary.opacity(selected ? 0.94 : 0.69))
+                    .foregroundStyle(Color.primary.opacity(selected ? 0.94 : 0.69))
                     .accessibilityHidden(true)
                 Text(page.name(app.english)).deskFont(.system(size: 13, weight: selected ? .medium : .regular))
                     .lineLimit(1)

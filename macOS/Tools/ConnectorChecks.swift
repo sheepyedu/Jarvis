@@ -128,7 +128,7 @@ import SQLite3
         let baseIDs=ConnectorInfo.managedSources.union(nativeIDs)
         precondition(nativeIDs==["apple-notes","apple-reminders","apple-weather","wecom"])
         precondition(hub.items.contains { $0.id == "wecom" && $0.matches("企业微信") && !$0.connected })
-        precondition(hub.items.contains { $0.id == "jarvis-pulse" && $0.matches("Jarvis Pulse") && $0.matches("Apple Watch") && !$0.connected })
+        precondition(hub.items.contains { $0.id == "jarvis-pulse" && $0.matches("MemoraX Work") && $0.matches("Apple Watch") && !$0.connected })
         precondition(Set(hub.items.map(\.id))==baseIDs && hub.items.count==baseIDs.count && hub.members.count==21)
         precondition(Set(hub.items.filter(\.enabled).map(\.id)) == ["messages","browser"])
         precondition(hub.items.allSatisfy { $0.id != "jarvis" })

@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension View {
+    /// Both detail readers own their scroll view. DeskPanelPlacement can
+    /// shrink the body while keeping the heading and actions in the window.
+    func memoryDetailBounds() -> some View {
+        let size = MemoryDetail.panelSize
+        return frame(minWidth: 0, idealWidth: size.width, maxWidth: size.width,
+                     minHeight: 0, idealHeight: size.height, maxHeight: size.height)
+    }
+}
+
 /// Long sector and stage names move to the next line without compressing
 /// status menus or hiding privacy badges in the narrow detail sheet.
 private struct DetailTags: Layout {
@@ -36,6 +46,7 @@ private struct DetailTags: Layout {
 }
 
 struct MemoryDetail: View {
+    static let panelSize = CGSize(width: 752, height: 870)
     @Environment(\.peopleCounts) private var counts
     @EnvironmentObject var app: JarvisStore
     @EnvironmentObject var store: MemoryStore
@@ -58,24 +69,24 @@ struct MemoryDetail: View {
             ContentUnavailableView {
                 Label(app.t("这条记忆已不在当前记忆库中", "This memory is no longer available"), deskIcon: "archivebox")
             } actions: {
-                DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
-            }.sheetBounds(width: 515, height: 535)
+                DeskPanelClose(app.t("关闭", "Close"), placement: .corner) { dismiss() }
+            }.memoryDetailBounds()
         }
     }
     private func detail(_ item: MemoryRecord) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 if !path.isEmpty {
                     ToolGlyph("chevron.left", app.t("返回", "Back")) { _ = path.popLast() }
                 }
-                MemoryChip(title: item.category.name(app.english), color: item.category.memoryTint, icon: item.category.icon)
+                MemoryChip(title: item.category.name(app.english), color: item.category.memoryTint, artwork: item.category.artwork)
                 if !preview && store.isPendingDream(item.id) {
                     MemoryChip(title: app.t("待整理", "Pending"), color: MemoryPalette.task)
                 }
                 if preview { MemoryChip(title: app.t("示例", "Sample"), color: MemoryPalette.task) }
                 Spacer()
                 if !preview {
-                    ToolGlyph(item.pinned ? "pin.fill" : "pin",
+                    ToolGlyph(item.pinned ? "pin.slash" : "pin",
                               item.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), selected: item.pinned) {
                         var draft = item
                         draft.pinned.toggle()
@@ -85,17 +96,14 @@ struct MemoryDetail: View {
                 }
                 DeskPanelClose(app.t("关闭", "Close")) { dismiss() }
             }
+            .padding(.bottom, 14)
             DeskScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 12) {
                         if item.category == .people {
                             MemoryAvatar(row: item, size: 50, tint: PeopleInk.graphite)
                         } else {
-                            Image(deskIcon: item.category.icon)
-                                .deskFont(.system(size: 21, weight: .medium)).foregroundStyle(item.category.memoryTint)
-                                .frame(width: 46, height: 46)
-                                .background(item.category.memoryTint.opacity(0.10), in: .rect(cornerRadius: 12))
-                                .accessibilityHidden(true)
+                            item.category.artwork.frame(width: 46, height: 46)
                         }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.title).deskFont(.system(size: 21, weight: .semibold)).lineSpacing(4).deskSelectableText()
@@ -186,19 +194,19 @@ struct MemoryDetail: View {
                                     showingEvidence = true
                                 } label: {
                                     Label(item.readingSource(app.english), deskIcon: "doc.text.magnifyingglass")
-                                }.buttonStyle(DeskActionStyle())
+                                }.buttonStyle(DeskTextLinkStyle())
                                     .deskSheet(isPresented: $showingEvidence) {
                                         TimelineEvidence(
                                             event: TimelineEvent(memory: item), history: DreamRuntime.shared.history)
                                     }
                             } else {
-                                Text(item.source.isEmpty ? app.t("手动记录", "Manual") : item.source)
+                                Text(item.source.isEmpty ? app.t("手动记录", "Manual") : MemoryRecord.sourceLabel(item.source))
                                     .deskSelectableText()
                             }
                         }
                         if let origins = item.originNotes?.filter({ $0 != item.source }), !origins.isEmpty {
                             DisclosureGroup(app.t("原始出处", "Earlier sources")) {
-                                Text(origins.joined(separator: "\n")).deskSelectableText()
+                                Text(origins.map(MemoryRecord.sourceLabel).joined(separator: "\n")).deskSelectableText()
                                     .deskFont(.callout).foregroundStyle(.secondary)
                             }
                         }
@@ -282,7 +290,7 @@ struct MemoryDetail: View {
                                 } label: {
                                     Label(app.t("添加关联", "Add link"), deskIcon: "plus")
                                         .deskFont(.callout)
-                                }.buttonStyle(DeskActionStyle())
+                                }.buttonStyle(DeskTextLinkStyle())
                             }
                         }
                         ForEach(related) { linked in
@@ -318,7 +326,7 @@ struct MemoryDetail: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll(preview ? .top : .vertical)
             if !preview {
                 HStack {
                     Button(role: .destructive) {
@@ -330,11 +338,11 @@ struct MemoryDetail: View {
                     Spacer()
                     if item.category != .people {
                         DeskMenu(indicator: true) {
-                            ForEach([MemoryCategory.tasks, .knowledge, .projects, .life]) { type in
+                            ForEach([MemoryCategory.tasks, .knowledge, .projects]) { type in
                                 DeskMenuAction {
                                     linkedDraft = TopicActions.draft(type, linkedTo: item)
                                 } label: {
-                                    Label(type.name(app.english), deskIcon: type.icon)
+                                    type.artworkLabel(type.name(app.english))
                                 }
                             }
                         } label: {
@@ -358,13 +366,15 @@ struct MemoryDetail: View {
                                     "关于「\(current.title)」，我还需要关注什么？",
                                     "What should I follow up on about “\(current.title)”?"), memoryID: current.id)
                         } label: {
-                            Label(app.t("问 Jarvis", "Ask Jarvis"), deskIcon: "sparkles")
+                            Label(app.t("问 MemoraX Work", "Ask MemoraX Work"), deskIcon: "sparkles")
                         }.buttonStyle(.deskPrimary).fixedSize()
                     }
                 }
+                .deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+                .padding(.top, DeskSurfaceStyle.footerInset)
             }
         }
-        .padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 515, height: 535)
+        .padding(DeskSurfaceStyle.contentInset).memoryDetailBounds()
         .onAppear {
             if !preview { store.recordView(item.id) }
         }
@@ -509,9 +519,9 @@ struct MemoryEditor: View {
             HStack {
                 SheetHeading(
                     exists ? app.t("编辑记忆", "Edit Memory") : forcePeople ? app.t("添加人物", "New Person") : app.t("新建记忆", "New Memory"),
-                    draft.category.icon, tone: draft.category.illustrationTint)
+                    artwork: draft.category.artwork)
                 Spacer()
-                ToolGlyph(draft.pinned ? "pin.fill" : "pin",
+                ToolGlyph(draft.pinned ? "pin.slash" : "pin",
                           draft.pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), selected: draft.pinned) {
                     draft.pinned.toggle()
                 }
@@ -532,7 +542,7 @@ struct MemoryEditor: View {
                     HStack(spacing: 10) {
                         DeskPicker(app.t("分类", "Category"), selection: $draft.category) {
                             ForEach(MemoryCategory.allCases) { c in
-                                Label(c.name(app.english), deskIcon: c.icon).tag(c)
+                                c.artworkLabel(c.name(app.english)).tag(c)
                             }
                         }.labelsHidden().disabled(exists || forcePeople || fixedTopic)
                         DeskPicker(app.t("状态", "Status"), selection: $draft.state) {
@@ -737,7 +747,7 @@ struct MemoryEditor: View {
                                                     if yes { draft.links.append(row.id) }
                                                 })
                                         ) {
-                                            Label(row.title, deskIcon: row.category.icon).lineLimit(1).frame(
+                                            row.category.artworkLabel(row.title).lineLimit(1).frame(
                                                 maxWidth: .infinity, alignment: .leading)
                                         }
                                     }
@@ -746,7 +756,7 @@ struct MemoryEditor: View {
                         }
                     }.sheetInset()
                 }.padding(5)
-            }.deskScrollGutters(DeskSurfaceStyle.contentInset)
+            }.deskSheetScroll()
             HStack {
                 if conflict {
                     Text(app.t("记忆已变更或移除，请重新打开。", "Memory changed or removed. Reopen to edit."))
@@ -783,7 +793,7 @@ struct MemoryEditor: View {
                         || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
                 .keyboardShortcut(.defaultAction)
-            }.controlSize(.large)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 542, height: 576)
             .onAppear { focused = true }
     }
@@ -894,7 +904,7 @@ private struct PeopleSummary: View {
                                                 }
                                             })
                                     ) {
-                                        Label(entry.title, deskIcon: entry.category.icon).lineLimit(1)
+                                        entry.category.artworkLabel(entry.title).lineLimit(1)
                                     }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(3)
@@ -956,7 +966,7 @@ private struct PeopleSummary: View {
                     }.buttonStyle(QuietPill())
                         .disabled(response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-            }.controlSize(.large)
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.padding(DeskSurfaceStyle.contentInset).sheetBounds(width: 510, height: 490)
             .onDisappear { running?.cancel() }
     }

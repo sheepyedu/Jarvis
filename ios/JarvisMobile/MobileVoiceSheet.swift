@@ -119,7 +119,7 @@ struct MobileVoiceSheet: View {
                 LazyVStack(alignment: .leading, spacing: 15) {
                     ForEach(voice.pipeline.transcripts) { line in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(line.role == .user ? app.t("你", "You") : "Jarvis").font(.caption.bold())
+                            Text(line.role == .user ? app.t("你", "You") : "MemoraX Work").font(.caption.bold())
                                 .foregroundStyle(line.role == .user ? Color.secondary : app.accent)
                             Text(line.text).lineSpacing(4).opacity(line.isFinal ? 1 : 0.7)
                         }.frame(maxWidth: .infinity, alignment: .leading)

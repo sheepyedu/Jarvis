@@ -91,18 +91,7 @@ struct ConnectorLogo: View {
                 }
             }
         } else if id == "jarvis-pulse" {
-            ZStack {
-                RoundedRectangle(cornerRadius: size * 0.23).fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.96, green: 0.29, blue: 0.42), Color(red: 0.42, green: 0.24, blue: 0.89)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                Image(deskIcon: "applewatch.radiowaves.left.and.right")
-                    .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+            WorkAppIcon()
         } else if id == "x" {
             RoundedRectangle(cornerRadius: size * 0.23).fill(Color.black)
                 .overlay(Text("𝕏").deskFont(.system(size: size * 0.67, weight: .medium)).foregroundStyle(.white))
@@ -176,6 +165,19 @@ extension ConnectorInfo {
     func matches(_ query: String) -> Bool {
         return query.isEmpty
             || [id, zh, en, enScope, zhScope].joined(separator: " ").localizedCaseInsensitiveContains(query)
+            || (id == "jarvis-pulse" && "Jarvis Pulse".localizedCaseInsensitiveContains(query))
+    }
+
+    @ViewBuilder fileprivate func listTitle(_ english: Bool) -> some View {
+        if id == "jarvis-pulse" {
+            // Narrow cards already identify Apple Watch in their subtitle.
+            ViewThatFits(in: .horizontal) {
+                Text(title(english)).fixedSize()
+                Text("MemoraX Work")
+            }.accessibilityLabel(title(english))
+        } else {
+            Text(title(english))
+        }
     }
 }
 
@@ -262,7 +264,7 @@ struct ConnectorsView: View {
                         .deskMeasure("刷新图标", .glyph)
                 }.deskBarControl().disabled(hub.refreshing)
                     .help(app.t("刷新本机连接状态，不触发同步", "Refresh local status without syncing"))
-            }
+            }.deskActionGroup()
         }
     }
 
@@ -298,8 +300,8 @@ struct ConnectorsView: View {
                 if group == .connected && hasBindings {
                     Text(
                         app.t(
-                            "关闭「用于 Jarvis」或暂停同步的来源会留在这里。",
-                            "Sources you switch off in Jarvis or pause will appear here.")
+                            "关闭「用于 MemoraX Work」或暂停同步的来源会留在这里。",
+                            "Sources you switch off in MemoraX Work or pause will appear here.")
                     )
                     .foregroundStyle(.secondary)
                 } else if group == .active && hasBindings {
@@ -363,7 +365,7 @@ struct ConnectorsView: View {
                         }
                     }
                 }
-                .deskScrollGutters()
+                .deskPageScrollGutters()
                 .id(group).transition(.opacity)
                 .task(id:group) {
                     if group == codexGroup && app.tour.step == .codex {
@@ -441,7 +443,6 @@ struct ConnectorsView: View {
 
 private struct ConnectorList: View {
     @EnvironmentObject private var app: JarvisStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rows: [ConnectorInfo]
     let title: String
@@ -453,7 +454,8 @@ private struct ConnectorList: View {
                 Text(title).frame(maxWidth: .infinity, alignment: .leading)
                 Text(app.t("状态", "Status")).statusColumn()
                 Text(app.t("最近同步", "Last sync")).timestampColumn()
-                Text(app.t("用于 Jarvis", "Use in Jarvis")).frame(width: 88)
+                Text(app.t("用于 MemoraX Work", "Use in MemoraX Work"))
+                    .lineLimit(1).minimumScaleFactor(0.9).usageColumn()
                 Spacer().frame(width: 24)
             }
             .deskFont(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
@@ -467,14 +469,16 @@ private struct ConnectorList: View {
                     .tourTarget(.codex, when:row.id == "codex").id(row.id)
             }
         }
-        .background(scheme == .dark ? .white.opacity(0.026) : .white)
         .clipShape(face)
-        .overlay(face.strokeBorder(.primary.opacity(0.085), lineWidth: 0.8))
+        .deskCard(18, lightFill: Color.white, lightBorder: Color.primary.opacity(0.085))
         .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: rows.map(\.id))
     }
 }
 
 extension View {
+    fileprivate func usageColumn() -> some View {
+        frame(width: 134)
+    }
     fileprivate func statusColumn() -> some View {
         containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(123, width * 0.18) }
     }
@@ -537,7 +541,7 @@ private struct ConnectorLine: View {
                         ConnectorLogo(id: item.id, size: 33)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing:6) {
-                                Text(item.title(app.english)).deskFont(.system(size: 14, weight: .medium))
+                                item.listTitle(app.english).deskFont(.system(size: 14, weight: .medium))
                                 if item.thirdParty {ThirdPartyMark()}
                             }
                             Text(item.scope(app.english)).deskFont(.system(size: 12)).foregroundStyle(.secondary)
@@ -582,15 +586,15 @@ private struct ConnectorLine: View {
                     .contentShape(Rectangle()).help(item.stamp(app.english, detailed: true))
             }.deskButtonCursors(.plain)
             if item.feishuImportOnly {
-                Button(app.t("设置连接", "Set up"), action: open).deskButtonCursors(.link).frame(width: 88)
+                Button(app.t("设置连接", "Set up"), action: open).deskButtonCursors(.link).usageColumn()
             } else {
                 Toggle(isOn: Binding(get: { item.selected }, set: select)) {
-                    Text(app.t("在 Jarvis 中使用\(item.zh)", "Use \(item.en) in Jarvis"))
+                    Text(app.t("在 MemoraX Work 中使用\(item.zh)", "Use \(item.en) in MemoraX Work"))
                 }
                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
                 .tint(app.tone == .system ? Color(red: 0.17, green: 0.61, blue: 0.51) : app.accent)
                 .deskHandCursor()
-                .frame(width: 88)
+                .usageColumn()
                 .help(
                     app.t(
                         "关闭后暂停自动同步与检索，保留缓存和授权。",
@@ -610,7 +614,7 @@ private struct ConnectorLine: View {
             DeskMenuAction(app.t("查看详情", "View details"), deskIcon: "info.circle", action: open)
             if !item.feishuImportOnly {
                 DeskMenuAction(
-                    item.selected ? app.t("停止用于 Jarvis", "Exclude from Jarvis") : app.t("用于 Jarvis", "Use in Jarvis"),
+                    item.selected ? app.t("停止用于 MemoraX Work", "Exclude from MemoraX Work") : app.t("用于 MemoraX Work", "Use in MemoraX Work"),
                     deskIcon: item.selected ? "minus.circle" : "plus.circle"
                 ) {
                     select(!item.selected)
@@ -640,7 +644,7 @@ struct ConnectorTile: View {
                             app.accent.opacity(0.095), in: Circle())
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.title(app.english)).deskFont(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    item.listTitle(app.english).deskFont(.system(size: 16, weight: .semibold)).lineLimit(1)
                         .minimumScaleFactor(0.80)
                     Text(item.scope(app.english)).deskFont(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1)
                         .minimumScaleFactor(0.86)
@@ -652,9 +656,13 @@ struct ConnectorTile: View {
                     Image(deskIcon: "chevron.right").font(.system(size: 10, weight: .semibold))
                 }.deskFont(.system(size: 12)).foregroundStyle(hovered ? app.accent : .secondary)
             }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: face)
-                .background(Color.white.opacity(scheme == .dark ? 0.03 : 0.65), in: face)
-                .overlay(face.stroke(hovered ? app.accent.opacity(0.45) : Color.primary.opacity(0.07), lineWidth: 1))
+                .deskCard(20, lightFill: .regularMaterial, lightBorder: Color.primary.opacity(0.07))
+                .background {
+                    if scheme == .light { face.fill(Color.white.opacity(0.65)) }
+                }
+                .overlay {
+                    if hovered { face.strokeBorder(app.accent.opacity(0.45)).allowsHitTesting(false) }
+                }
                 .shadow(color: Color.black.opacity(hovered ? 0.06 : 0.022), radius: 6, y: 3)
                 .contentShape(face)
         }.deskButtonCursors(.plain)
@@ -708,11 +716,12 @@ struct ConnectorPanel: View {
         for path in candidates.compactMap({ $0 }) {
             if let text = try? String(contentsOf: path, encoding: .utf8) {
                 let value = ConnectorAccount.guide(text, source: instanceID)
-                guard let binary = Bundle.main.executableURL, binary.lastPathComponent == "Jarvis" else { return value }
+                guard let binary = Bundle.main.executableURL, binary.lastPathComponent == ReleaseFeed.executableName else { return value }
                 // One pasted command must work even if the app was renamed or installed system-wide.
                 let quoted = "'" + binary.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-                return value.replacingOccurrences(of: "\"$HOME/Applications/Jarvis.app/Contents/MacOS/Jarvis\"", with: quoted)
-                    .replacingOccurrences(of: "~/Applications/Jarvis.app", with: Bundle.main.bundlePath)
+                let command = "\"$HOME/Applications/\(ReleaseFeed.appName)/\(ReleaseFeed.executablePath)\""
+                return value.replacingOccurrences(of: command, with: quoted)
+                    .replacingOccurrences(of: "~/Applications/" + ReleaseFeed.appName, with: Bundle.main.bundlePath)
             }
         }
         return app.t("当前安装缺少此文档。", "The guide is missing from this installation.")
@@ -747,13 +756,13 @@ struct ConnectorPanel: View {
         switch id {
         case "jarvis":
             return app.t(
-                "先验证当前定时同步的来源。全部成功后合并后台任务，保留旧应用和配置备份。请先为 Jarvis 完成系统授权。",
+                "先验证当前定时同步的来源。全部成功后合并后台任务，保留旧应用和配置备份。请先为 MemoraX Work 完成系统授权。",
                 "Check all scheduled sources before replacing legacy jobs. Keep previous apps and a backup. Grant required permissions first."
             )
         case "wechat":
             return app.t(
-                "使用已配置的本机只读服务，增量更新微信核心快照。Jarvis 只保存成功时间、统计和状态。不会发消息。是否允许 AI 整理由单独的开关控制。",
-                "Refresh core snapshots using your configured local reader. Jarvis saves only time, counts and status. No messages are sent. A separate switch controls Dreaming access."
+                "使用已配置的本机只读服务，增量更新微信核心快照。MemoraX Work 只保存成功时间、统计和状态。不会发消息。是否允许 AI 整理由单独的开关控制。",
+                "Refresh core snapshots using your configured local reader. MemoraX Work saves only time, counts and status. No messages are sent. A separate switch controls Dreaming access."
             )
         case "claude", "antigravity", "orca":
             brief = app.t(
@@ -823,7 +832,7 @@ struct ConnectorPanel: View {
                 )).toggleStyle(.switch).tint(app.accent)
             } else if id != "jarvis" && !item.feishuImportOnly && (item.connected || id == "wechat") {
                 Toggle(
-                    app.t("用于 Jarvis", "Use in Jarvis"),
+                    app.t("用于 MemoraX Work", "Use in MemoraX Work"),
                     isOn: Binding(get: { item.selected }, set: { hub.setSelected(instanceID, $0) })
                 )
                 .toggleStyle(.switch).tint(app.accent)
@@ -842,11 +851,10 @@ struct ConnectorPanel: View {
         } label: {
             Label(app.t("接入指南", "Setup guide"), deskIcon: "folder")
         }
-        .deskButtonCursors(.plain).foregroundStyle(.secondary)
         if id == "wechat" {
             Button(app.t("移除连接器", "Remove connector")) {
                 confirmRemoval = true
-            }.disabled(hub.busyID != nil).deskButtonCursors(.plain).foregroundStyle(.secondary)
+            }.disabled(hub.busyID != nil)
         }
         Spacer(minLength: 0).frame(height: 24).overlay {
             if let notice = panelNotice {
@@ -917,7 +925,7 @@ struct ConnectorPanel: View {
                 }
                 .buttonStyle(QuietPill(compact: true))
                 if item.wechatPackage != nil {
-                    Button(app.t("搜索聊天", "Search chats")) { searchingWeChat = true }.buttonStyle(ConnectorPrimary())
+                    Button(app.t("搜索聊天", "Search chats")) { searchingWeChat = true }.buttonStyle(DeskMonochromeStyle())
                 }
             }
         } else if id == "eml" && item.selected {
@@ -929,11 +937,11 @@ struct ConnectorPanel: View {
             if id=="tencent-meeting" || (id=="zoom" && item.zoomDays==nil) {
                 Button(item.connected ? app.t("立即同步","Sync now"):app.t("连接并同步","Connect and sync")) {
                     confirm = true
-                }.buttonStyle(ConnectorPrimary())
+                }.buttonStyle(DeskMonochromeStyle())
             } else if id == "codex" {
                 Button(item.connected ? app.t("立即同步","Sync now") : app.t("连接并同步","Connect and sync")) {
                     confirm = true
-                }.buttonStyle(ConnectorPrimary()).tourTarget(.connect, .refresh)
+                }.buttonStyle(DeskMonochromeStyle()).tourTarget(.connect, .refresh)
             } else {
                 Button(app.t("立即同步","Sync now")) { confirm = true }.buttonStyle(QuietPill(compact: true))
             }
@@ -959,7 +967,7 @@ struct ConnectorPanel: View {
     @ViewBuilder private var connectionStatus: some View {
         if id == "jarvis" {
             if !ConnectorInfo.helperInstalled {
-                Text(app.t("请重新安装完整的 Jarvis.app。", "Reinstall the full Jarvis app."))
+                Text(app.t("请重新安装完整的 MemoraX Work.app。", "Reinstall the full MemoraX Work app."))
                     .deskFont(.callout).foregroundStyle(.orange)
             }
         } else if id == "wechat" && item.wechatPackage == nil {
@@ -969,8 +977,8 @@ struct ConnectorPanel: View {
         } else if id == "wechat" && !item.selected {
             Text(
                 app.t(
-                    "先打开「用于 Jarvis」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
-                    "Turn on Use in Jarvis and open Search chats to choose an archive or snapshot. Import does not read chats."
+                    "先打开「用于 MemoraX Work」，再点「搜索聊天」选择归档或已有快照。导入不会读取聊天。",
+                    "Turn on Use in MemoraX Work and open Search chats to choose an archive or snapshot. Import does not read chats."
                 )
             )
             .deskFont(.callout).foregroundStyle(.secondary)
@@ -1033,7 +1041,8 @@ struct ConnectorPanel: View {
                 }
                 Divider()
                 TimingControl(hub:hub,item:item)
-            }.padding(14).background(.quaternary.opacity(0.44), in: RoundedRectangle(cornerRadius: 16))
+            }.padding(14)
+            .deskCard(16, lightFill: .quaternary.opacity(0.44), lightBorder: Color.clear)
         }
     }
 
@@ -1041,7 +1050,7 @@ struct ConnectorPanel: View {
         if RecordingSync.isRecordingSource(id) && RecordingSync.worker(for: id).failed && !item.connected {
             Text(
                 id == RecordingSync.pulseID
-                    ? app.t("请确认 Apple Watch 已通过 iCloud 同步 Jarvis Pulse，或手动选择录音目录。", "Check that Jarvis Pulse has synced via iCloud Drive, or choose the recordings folder.")
+                    ? app.t("请确认 Apple Watch 已通过 iCloud 同步 MemoraX Work，或手动选择录音目录。", "Check that MemoraX Work has synced via iCloud Drive, or choose the recordings folder.")
                     : app.t("请确认 iCloud 已下载录音，或手动选择 Just Press Record 目录。", "Check iCloud downloads or choose your Just Press Record folder.")
             ).deskFont(.caption).foregroundStyle(.orange)
         }
@@ -1149,8 +1158,8 @@ struct ConnectorPanel: View {
             content
             Divider()
             footer
-                .frame(minHeight: 32)
-                .padding(.horizontal, DeskSurfaceStyle.contentInset).padding(.vertical, 16)
+                .deskSheetFooter()
+                .padding(.top, DeskSurfaceStyle.footerInset)
         }.sheetBounds(width: 720, height: 660)
             .tint(app.accent)
             .onExitCommand { dismiss() }
@@ -1186,7 +1195,7 @@ struct ConnectorPanel: View {
             } message: {
                 Text(
                     app.t(
-                        "仅移除 Jarvis 保存的连接器包。保留源文件、已有快照和独立授权。",
+                        "仅移除 MemoraX Work 保存的连接器包。保留源文件、已有快照和独立授权。",
                         "Remove only the saved connector package. Keep exports, snapshots and independent permissions."
                     ))
             }
@@ -1325,8 +1334,8 @@ struct ConnectorIMAP: View {
             return t("登录网易邮箱网页，点「设置 → POP3/SMTP/IMAP」，开启 IMAP，再点「新增授权密码」。",
                      "Open NetEase Mail settings, choose POP3/SMTP/IMAP, enable IMAP, then generate a client authorization code.")
         case .iCloud:
-            return t("打开 Apple 账户，在「登录和安全 → App 专用密码」为 Jarvis 生成密码。默认用 @ 前的名称登录。",
-                     "In Apple Account → Sign-In and Security → App-Specific Passwords, create one for Jarvis. The default login uses the part before @.")
+            return t("打开 Apple 账户，在「登录和安全 → App 专用密码」为 MemoraX Work 生成密码。默认用 @ 前的名称登录。",
+                     "In Apple Account → Sign-In and Security → App-Specific Passwords, create one for MemoraX Work. The default login uses the part before @.")
         case .gmail:
             return t("请用 Gmail 连接器登录。在设置里选好桌面应用的 OAuth 配置文件，点「使用 Google 登录」，再到浏览器授权。",
                      "Open the Gmail connector, choose your desktop OAuth configuration and select Sign in with Google to authorize in the browser.")
@@ -1349,14 +1358,14 @@ struct ConnectorIMAP: View {
         let custom = value.custom ? t("这是手动填写的服务器，请先核对服务商提供的域名。\n\n",
                                     "You entered this server manually. Check the hostname against the provider's settings.\n\n") : ""
         return custom + identity + "\n" + value.host + " · TLS 993\n\n" +
-            t("确认后，Jarvis 会把登录名和专用密码发送到上面的服务器，读取收件箱最近 3 封邮件并缓存到这台 Mac，凭据存入钥匙串。服务商授予的权限可能更广。",
-              "Jarvis will send the login and app password to this server, cache the latest three inbox messages on this Mac and store credentials in Keychain. Your provider may grant broader access.")
+            t("确认后，MemoraX Work 会把登录名和专用密码发送到上面的服务器，读取收件箱最近 3 封邮件并缓存到这台 Mac，凭据存入钥匙串。服务商授予的权限可能更广。",
+              "MemoraX Work will send the login and app password to this server, cache the latest three inbox messages on this Mac and store credentials in Keychain. Your provider may grant broader access.")
     }
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
             Text(t("其他邮箱 · IMAP","Other Mail · IMAP")).deskFont(.title2.weight(.semibold))
             Text(t("先填完整邮箱地址。常用邮箱会自动填入收件服务器，其他邮箱可按服务商的说明填写。",
-                   "Enter your address first. Jarvis suggests a server for common providers. You can also enter your provider’s IMAP hostname."))
+                   "Enter your address first. MemoraX Work suggests a server for common providers. You can also enter your provider’s IMAP hostname."))
                 .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             TextField(t("邮箱地址或 IMAP 用户名","Email address or IMAP username"),
                       text:Binding(get:{form.user},set:{form.changeUser($0)}))
@@ -1404,7 +1413,7 @@ struct ConnectorIMAP: View {
                         .deskFont(.caption).foregroundStyle(.orange)
                 }
                 Text(t("连接前可再次核对账号和服务器。首次读取收件箱最近 3 封邮件，凭据存入钥匙串。",
-                       "Review the account and server before connecting. Jarvis reads the latest three inbox messages and saves credentials in Keychain."))
+                       "Review the account and server before connecting. MemoraX Work reads the latest three inbox messages and saves credentials in Keychain."))
                     .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
             HStack {
@@ -1422,7 +1431,7 @@ struct ConnectorIMAP: View {
                         confirming=true
                     }.buttonStyle(QuietPill(compact: true)).disabled(form.review == nil).accessibilityIdentifier("imap.connect")
                 }
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }.textFieldStyle(.roundedBorder).controlSize(.large).padding(DeskSurfaceStyle.contentInset).frame(width:420)
             .deskAlert(t("确认邮箱和收件服务器","Confirm account and server"),isPresented:$confirming,presenting:review) { value in
                 DeskAlertButton(t("返回核对","Go back"),role:.cancel) { review=nil }

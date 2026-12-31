@@ -1,4 +1,4 @@
-# Jarvis Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
+# MemoraX Work Mobile & Zero-Knowledge Relay — Cross-Track Contract (v1)
 
 > **Authoritative specification** for `relay/` (Node/Docker + Cloudflare Workers), `ios/Packages/JarvisMobileCore/`, `macOS/Jarvis/Mobile*.swift`, `ios/JarvisMobile/`, `ios/JarvisNotificationService/`, and `mobile-e2e/`.
 > **Privacy Deadline (Hard Invariant)**: The relay server MUST NEVER possess session keys, device private keys, or plaintext user content (chats, memories, todos, audio, or notification bodies). All plaintext stays strictly on Mac and paired iOS devices.
@@ -92,7 +92,7 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
   {
     "id": "<uuid>",
     "kind": "dream_reminder|chat_reply|sync_alert",
-    "title": "Jarvis",
+    "title": "MemoraX Work",
     "body": "回复已就绪 · Reply ready",
     "route": "chat/<chat_id>",
     "at": "2026-12-27T19:00:00Z",
@@ -107,7 +107,7 @@ Mac encrypts push body before sending to Relay's `POST /v1/push/send`:
   {
     "aps": {
       "alert": {
-        "title": "Jarvis",
+        "title": "MemoraX Work",
         "body": "有新的进展，点击查看"
       },
       "mutable-content": 1,
@@ -142,7 +142,7 @@ Both the **Node/Docker server** (`relay/server/`) and **Cloudflare Workers Durab
 - `POST /v1/push/register` (authenticated by `rid` + `host_secret_hash` or `RELAY_ACCESS_TOKEN`):
   - Registers opaque APNs device token for `(rid, device_id)` in memory / DO storage (never logs raw device token).
 - `POST /v1/push/send`:
-  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"Jarvis","fallback_body":"有新的进展","sandbox":true}`
+  - Body: `{"rid":"<64_hex>","device_id":"<uuid>","enc":"<base64url>","fallback_title":"MemoraX Work","fallback_body":"有新的进展","sandbox":true}`
   - If `APNS_MODE=apns` (cert `.p8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID` configured): signs ES256 JWT (cached 50 min) and dispatches HTTP/2 POST to `api.sandbox.push.apple.com` or `api.push.apple.com`.
   - If `APNS_MODE=mock` or `queue` (when Apple cert not yet supplied): stores encrypted push item (TTL 24h, max 100/device, ZERO plaintext) in pending encrypted queue; returns `{"ok":true,"delivered":"queued","mode":"queue|mock","id":"..."}`.
 - `GET /v1/push/pending?rid=<64_hex>&device_id=<uuid>`:

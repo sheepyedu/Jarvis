@@ -1,16 +1,53 @@
 import CryptoKit
 import SwiftUI
 
+// Keep each card (including the live chat editor) mounted across the column
+// breakpoint. A width proposal can change on every frame of a sidebar slide.
+private struct OverviewSecondaryColumn: LayoutValueKey {
+    static let defaultValue = false
+}
+
+private struct OverviewColumns: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? 780, origin: nil, subviews: subviews)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        _ = arrange(width: bounds.width, origin: bounds.origin, subviews: subviews)
+    }
+
+    private func arrange(width: CGFloat, origin: CGPoint?, subviews: Subviews) -> CGSize {
+        let wide = width >= 780
+        let secondary = wide ? min(354, max(294, width * 0.38)) : 0
+        let primary = wide ? width - secondary - 24 : width
+        let gap: CGFloat = wide ? 20 : 18
+        var left: CGFloat = 0
+        var right: CGFloat = 0
+        for view in subviews {
+            let trailing = wide && view[OverviewSecondaryColumn.self]
+            let proposal = ProposedViewSize(width: trailing ? secondary : primary, height: nil)
+            let height = view.sizeThatFits(proposal).height
+            if let origin {
+                let point = CGPoint(x: origin.x + (trailing ? width - secondary : 0),
+                                    y: origin.y + (trailing ? right : left))
+                view.place(at: point, anchor: .topLeading, proposal: proposal)
+            }
+            if trailing { right += height + gap } else { left += height + gap }
+        }
+        return CGSize(width: width, height: max(0, max(left, right) - gap))
+    }
+}
+
 /// Main `记忆-总览` dashboard:
-/// - Full-width `今日综述` card with inline clickable project links, collapsible `待整理的变更` drawer,
+/// - Full-width `今日综述` card with inline clickable project links, `待整理的变更` sheet,
 ///   `整理设置` modal, and `✨ 立即整理` trigger.
-/// - Responsive two-column layout (`关键事件` + `最近记忆` on left; `记忆统计` + `重点待办` on right).
+/// - Responsive two-column layout (`最近记忆` on left; `记忆统计` + `重点待办` on right).
 struct MemoryOverviewView: View {
     @EnvironmentObject private var app: JarvisStore
     @EnvironmentObject private var store: MemoryStore
     @ObservedObject private var runtime = DreamRuntime.shared
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let records: [MemoryRecord]
     let preview: Bool
@@ -23,82 +60,49 @@ struct MemoryOverviewView: View {
     var onOpenFullStats: (() -> Void)? = nil
     var onOpenWeeklyHistory: (() -> Void)? = nil
 
-    @State private var wideLayout = true
-    @State private var showPendingDrawer = false
-    @State private var expandedPendingIDs: Set<UUID> = []
+    @State private var showPendingChanges = false
+    @State private var completingTodos: [String: PriorityTodoItem] = [:]
+    @State private var fadingTodos: Set<String> = []
     @State private var showOrganizeSettings = false
     @State private var confirmOrganize = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = context.date
+            let daily = runtime.history.dailyDigests?[DreamHistory.stamp(now)]
+            let needsHistory = daily.map {
+                $0.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } ?? true
+            let fallback = needsHistory ? DreamDaySummary(history: runtime.history, day: now) : nil
+            let index = TopicIndex(records)
             VStack(alignment: .leading, spacing: 18) {
-                todayOverviewCard(now: now)
-
-                if wideLayout {
-                    HStack(alignment: .top, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            if !preview {
-                                MemoryChat().deskMeasure("记忆对话框", .region)
-                            }
-                            keyEventsSection(now: now)
-                            recentMemoriesSection(now: now)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-
-                        VStack(alignment: .leading, spacing: 20) {
-                            MemoryStatsCard(
-                                records: records,
-                                preview: preview,
-                                now: now,
-                                onOpenFullStats: { onOpenFullStats?() },
-                                onSelectCategory: { category in
-                                    if let onSelectCategory {
-                                        onSelectCategory(category)
-                                    } else if category == .projects {
-                                        onJumpToProjects()
-                                    } else if category == .tasks {
-                                        onJumpToTodos()
-                                    } else {
-                                        app.filterLibrary(category)
-                                    }
-                                }
-                            )
-                            priorityTodosCard(now: now)
-                        }
-                        .frame(minWidth: 294, idealWidth: 320, maxWidth: 354)
+                todayOverviewCard(now: now, dailyDigest: daily, daySummary: fallback)
+                OverviewColumns {
+                    if !preview {
+                        MemoryChat().deskMeasure("记忆对话框", .region)
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if !preview {
-                            MemoryChat().deskMeasure("记忆对话框", .region)
-                        }
-                        keyEventsSection(now: now)
-                        MemoryStatsCard(
-                            records: records,
-                            preview: preview,
-                            now: now,
-                            onOpenFullStats: { onOpenFullStats?() },
-                            onSelectCategory: { category in
-                                if let onSelectCategory {
-                                    onSelectCategory(category)
-                                } else if category == .projects {
-                                    onJumpToProjects()
-                                } else if category == .tasks {
-                                    onJumpToTodos()
-                                } else {
-                                    app.filterLibrary(category)
-                                }
+                    MemoryStatsCard(
+                        records: records, preview: preview, now: now,
+                        onOpenFullStats: { onOpenFullStats?() },
+                        onSelectCategory: { category in
+                            if let onSelectCategory {
+                                onSelectCategory(category)
+                            } else if category == .projects {
+                                onJumpToProjects()
+                            } else if category == .tasks {
+                                onJumpToTodos()
+                            } else {
+                                app.filterLibrary(category)
                             }
-                        )
-                        priorityTodosCard(now: now)
-                        recentMemoriesSection(now: now)
-                    }
+                        }
+                    )
+                    .layoutValue(key: OverviewSecondaryColumn.self, value: true)
+                    priorityTodosCard(now: now, index: index)
+                        .layoutValue(key: OverviewSecondaryColumn.self, value: true)
+                    recentMemoriesSection(now: now, topicIndex: index)
                 }
             }
-            .padding(.bottom, 12)
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { wideLayout = $0 }
         .deskAlert(app.t("立即整理记忆？", "Organize memories now?"), isPresented: $confirmOrganize) {
             DeskAlertButton(app.t("取消", "Cancel"), role: .cancel) {}
             DeskAlertButton(app.t("立即整理", "Organize Now")) {
@@ -116,14 +120,10 @@ struct MemoryOverviewView: View {
 
     // MARK: - 1. Today Overview Card (`今日综述`)
 
-    private func todayOverviewCard(now: Date) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let todayStamp = DreamHistory.stamp(now)
-        let dailyDigest = runtime.history.dailyDigests?[todayStamp]
-        let daySummary = DreamDaySummary(history: runtime.history, day: now)
+    private func todayOverviewCard(now: Date, dailyDigest: DailyMemoryDigest?, daySummary: DreamDaySummary?) -> some View {
         let summaryText = resolvedDigestSummary(dailyDigest: dailyDigest, daySummary: daySummary, now: now)
         let highlighted = dailyDigest?.highlightedProjects ?? []
-        let pendingItems = mergedPendingItems(now: now)
+        let pendingItems = mergedPendingItems()
 
         return VStack(alignment: .leading, spacing: 12) {
             // Header
@@ -143,12 +143,10 @@ struct MemoryOverviewView: View {
                 } label: {
                     Label(app.t("周报历史", "Weekly Reports"), deskIcon: "calendar")
                         .deskFont(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(DeskActionStyle())
+                .buttonStyle(DeskTextLinkStyle())
             }
 
             // Digest Body with inline clickable project links
@@ -173,7 +171,6 @@ struct MemoryOverviewView: View {
                 )
 
             Divider()
-            // Bottom Action & Status Strip
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     pendingStatusPill(count: pendingItems.count)
@@ -192,19 +189,13 @@ struct MemoryOverviewView: View {
                 }
             }
             .padding(.top, 2)
-
-            // Collapsible Inline Drawer (`待整理的变更`)
-            if showPendingDrawer {
-                Divider().opacity(0.65)
-                pendingChangesDrawer(items: pendingItems, now: now)
-                    .transition(reduce ? .opacity : .opacity.combined(with: .move(edge: .top)))
-            }
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MemoryPalette.soft, in: shape)
-        .overlay(shape.strokeBorder(MemoryPalette.line))
-        .animation(reduce ? nil : .smooth(duration: 0.2), value: showPendingDrawer)
+        .deskCard(16, lightFill: MemoryPalette.soft)
+        .deskSheet(isPresented: $showPendingChanges, fitsOwner: true) {
+            pendingChangesSheet(items: pendingItems, now: now)
+        }
     }
 
     private func pendingStatusPill(count: Int) -> some View {
@@ -212,7 +203,7 @@ struct MemoryOverviewView: View {
         let accent = hasPending ? MemoryPalette.task : MemoryPalette.knowledge
 
         return Button {
-            showPendingDrawer.toggle()
+            showPendingChanges = true
         } label: {
             HStack(spacing: 6) {
                 Circle()
@@ -225,15 +216,15 @@ struct MemoryOverviewView: View {
                 )
                 .deskFont(.system(size: 12.5, weight: .medium))
                 .monospacedDigit()
-                Image(deskIcon: showPendingDrawer ? "chevron.down" : "chevron.right")
+                Image(deskIcon: "chevron.right")
                     .deskFont(.system(size: 10, weight: .semibold))
             }
-            .foregroundStyle(accent)
             .padding(.horizontal, 11)
-            .frame(height: 28)
-            .background(accent.opacity(0.11), in: DeskActionStyle.iconShape)
+            .frame(minHeight: DeskActionStyle.iconSide)
         }
-        .buttonStyle(DeskActionStyle())
+        .buttonStyle(DeskTextLinkStyle(tint: accent))
+        .background(accent.opacity(0.11), in: DeskActionStyle.iconShape)
+        .accessibilityIdentifier("memory.pendingChanges")
     }
 
     private func organizeActionCluster(now: Date, compact: Bool) -> some View {
@@ -281,351 +272,148 @@ struct MemoryOverviewView: View {
                     ? app.t("示例模式下无法触发整理", "Organizing is unavailable in preview mode")
                     : app.t("立即执行增量记忆整理", "Run incremental memory organizing now")
             )
-        }
+        }.deskActionGroup()
     }
 
-    private func pendingChangesDrawer(items: [PendingMemoryChange], now: Date) -> some View {
+    private func pendingChangesSheet(items: [PendingMemoryChange], now: Date) -> some View {
         let lastText = runtime.lastOrganizedText(english: app.english, now: now)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(app.t("待整理的变更", "Pending Changes"))
-                        .deskFont(.system(size: 14.5, weight: .semibold))
-                    Text(
-                        app.t(
-                            "上次整理于 \(lastText)。自动整理不会发送待重整的资料。",
-                            "Last organized \(lastText). Automatic runs skip materials awaiting recheck."
-                        )
-                    )
-                    .deskFont(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button {
-                    showPendingDrawer = false
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(deskIcon: "chevron.up")
-                            .deskFont(.system(size: 10, weight: .semibold))
-                        Text(app.t("收起", "Collapse"))
-                            .deskFont(.caption)
-                    }
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(DeskActionStyle())
-            }
-
-            if !preview && items.contains(where: { $0.actionKind == .repairNeeded }) {
-                Button {
-                    app.materials.filter = MaterialFilter()
-                    app.openMaterials()
-                } label: {
-                    Label(app.t("前往资料库核对重整范围", "Review rechecks in Materials"), deskIcon: "folder")
-                }
-                .buttonStyle(QuietPill(compact: true))
-                .accessibilityIdentifier("memory.reviewRechecks")
-            }
-
+        let review = items.contains { $0.actionKind == .repairNeeded }
+        let changes = LazyVStack(alignment: .leading, spacing: 0) {
             if items.isEmpty {
                 Text(app.t("当前没有待处理的手动变更或待复核来源。", "No pending edits or items waiting for review."))
-                    .deskFont(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(items) { item in
-                        pendingChangeRow(item, now: now)
-                        if item.id != items.last?.id {
-                            Divider().opacity(0.5)
-                        }
-                    }
-                }
+                    .deskFont(.callout).foregroundStyle(.secondary).padding(.vertical, 12)
+            }
+            ForEach(items) { item in
+                pendingChangeRow(item, now: now)
+                if item.id != items.last?.id { Divider() }
             }
         }
-        .padding(.top, 2)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text(items.isEmpty ? app.t("已整理完成", "Up to date") : app.t("待整理的变更", "Pending Changes"))
+                    .deskFont(.system(size: 17, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                if !items.isEmpty {
+                    Text("\(items.count)").deskFont(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Spacer()
+                DeskPanelClose(app.t("关闭", "Close")) { showPendingChanges = false }
+            }
+            Text(app.t("上次整理 · \(lastText)", "Last organized · \(lastText)"))
+                .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+            ViewThatFits(in: .vertical) {
+                if items.count <= 3 {
+                    changes.fixedSize(horizontal: false, vertical: true)
+                }
+                DeskScrollView { changes }
+                    .deskSheetScroll(review ? .vertical : .top)
+                    .frame(idealHeight: 420, maxHeight: 420)
+            }
+            if review {
+                HStack {
+                    Text(app.t("自动整理不会发送待重整的资料。", "Automatic runs skip materials awaiting recheck."))
+                        .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button {
+                        showPendingChanges = false
+                        app.materials.filter = MaterialFilter()
+                        app.openMaterials()
+                    } label: {
+                        Label(app.t("前往资料库核对重整范围", "Review rechecks in Materials"), deskIcon: "folder")
+                    }
+                    .buttonStyle(.deskPrimary)
+                    .fixedSize()
+                    .accessibilityIdentifier("memory.reviewRechecks")
+                }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
+            }
+        }
+        .padding(DeskSurfaceStyle.contentInset)
+        .frame(minWidth: 0, idealWidth: 620, maxWidth: 620, maxHeight: 570, alignment: .topLeading)
+        .accessibilityIdentifier("memory.pendingSheet")
     }
 
     private func pendingChangeRow(_ item: PendingMemoryChange, now: Date) -> some View {
-        let expanded = expandedPendingIDs.contains(item.id)
-        let hasDiff = item.beforeSummary != nil || item.afterSummary != nil || item.sourceRef != nil
+        let hasDiff = [item.beforeSummary, item.afterSummary, item.sourceRef].contains { $0?.isEmpty == false }
         let targetRecord = item.recordID.flatMap { id in records.first(where: { $0.id == id }) }
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(deskIcon: pendingIcon(for: item))
+        let heading = HStack(spacing: 10) {
+            if item.actionKind != .repairNeeded, let category = item.category {
+                category.artwork.frame(width: 18, height: 18)
+            } else {
+                Image(deskIcon: item.actionKind == .repairNeeded ? "exclamationmark.triangle" : "doc.text")
                     .deskFont(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .frame(width: 18)
-
-                Text(item.title)
-                    .deskFont(.system(size: 13.5, weight: .medium))
-                    .lineLimit(1)
-
-                Spacer(minLength: 8)
-
-                Text(item.actionKind.label(app.english))
-                    .deskFont(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(item.actionKind.tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(
-                        item.actionKind.tint.opacity(scheme == .dark ? 0.16 : 0.10),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
-
-                Text(formattedShortTimestamp(item.at, now: now))
-                    .deskFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-
-                if hasDiff {
-                    Button {
-                        if expanded {
-                            expandedPendingIDs.remove(item.id)
-                        } else {
-                            expandedPendingIDs.insert(item.id)
-                        }
-                    } label: {
-                        Image(deskIcon: expanded ? "chevron.down" : "chevron.right")
-                    }
-                    .deskBarControl(side: 20)
-                    .accessibilityLabel(app.t("展开变更详情", "Toggle diff"))
-                }
-
-                if let targetRecord {
-                    Button {
-                        onOpenRecord(targetRecord)
-                    } label: {
-                        Image(deskIcon: "arrow.up.right")
-                    }
-                    .deskBarControl(side: 20)
-                    .help(app.t("打开此记忆", "Open memory"))
-                    .accessibilityLabel(app.t("打开此记忆", "Open memory"))
-                }
-            }
-            .padding(.vertical, 9)
-
-            if expanded && hasDiff {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let before = item.beforeSummary, !before.isEmpty {
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(app.t("变更前", "Before"))
-                                .deskFont(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, alignment: .leading)
-                            Text(before)
-                                .deskFont(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(3)
-                        }
-                    }
-                    if let after = item.afterSummary, !after.isEmpty {
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(app.t("变更后", "After"))
-                                .deskFont(.caption2.weight(.semibold))
-                                .foregroundStyle(.primary.opacity(0.78))
-                                .frame(width: 44, alignment: .leading)
-                            Text(after)
-                                .deskFont(.caption)
-                                .foregroundStyle(.primary.opacity(0.86))
-                                .lineLimit(3)
-                        }
-                    }
-                    if let sourceRef = item.sourceRef, !sourceRef.isEmpty {
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(app.t("来源", "Source"))
-                                .deskFont(.caption2.weight(.semibold))
-                                .foregroundStyle(.orange)
-                                .frame(width: 44, alignment: .leading)
-                            Text(sourceRef)
-                                .deskFont(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                    }
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    Color.primary.opacity(scheme == .dark ? 0.06 : 0.035),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
-                .padding(.leading, 28)
-                .padding(.bottom, 8)
-            }
-        }
-    }
-
-    private func pendingIcon(for item: PendingMemoryChange) -> String {
-        if item.actionKind == .repairNeeded { return "exclamationmark.triangle" }
-        switch item.category {
-        case .projects: return "folder"
-        case .people: return "person"
-        case .tasks: return "checkmark.circle"
-        case .knowledge: return "doc.text"
-        case .life: return "leaf"
-        case nil: return "doc.text"
-        }
-    }
-
-    // MARK: - 2. Key Events Section (`关键事件`)
-
-    private func keyEventsSection(now: Date) -> some View {
-        let events = resolvedKeyEvents(now: now)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(app.t("关键事件", "Key Events"))
-                    .deskFont(.system(size: 16, weight: .semibold))
-                Spacer()
-                Text(app.t("根据记忆提取", "Extracted from memories"))
-                    .deskFont(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 2)
-
-            if events.isEmpty {
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                VStack(spacing: 6) {
-                    Image(deskIcon: "sparkles")
-                        .deskFont(.system(size: 18))
-                        .foregroundStyle(.tertiary)
-                    Text(app.t("今日暂无提取的关键事件", "No key events extracted today"))
-                        .deskFont(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 96)
-                .background(
-                    scheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.65),
-                    in: shape
-                )
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(events) { event in
-                        keyEventRow(event, now: now)
-                        if event.id != events.last?.id {
-                            Divider().opacity(0.55)
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
-                .background(
-                    MemoryPalette.paper,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(MemoryPalette.line)
-                )
-            }
-        }
-    }
-
-    private func keyEventRow(_ event: OverviewKeyEvent, now: Date) -> some View {
-        let linkedProject = event.projectID.flatMap { id in records.first(where: { $0.id == id }) }
-            ?? event.projectTitle.flatMap { name in records.first(where: { $0.category == .projects && $0.title == name }) }
-        let linkedRecord = event.recordID.flatMap { id in records.first(where: { $0.id == id }) }
-        let isPending = !preview && (event.recordID.map { store.isPendingDream($0) } ?? false)
-        let epistemic = event.epistemicKind
-
-        return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(formattedShortTimestamp(event.at, now: now))
-                        .deskFont(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-
-                    if let projectName = linkedProject?.title ?? event.projectTitle, !projectName.isEmpty {
-                        Text("·").foregroundStyle(.tertiary)
-                        if let linkedProject {
-                            Button {
-                                onOpenRecord(linkedProject)
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Image(deskIcon: "folder")
-                                        .deskFont(.system(size: 10))
-                                    Text(projectName)
-                                        .lineLimit(1)
-                                }
-                                .deskFont(.caption)
-                                .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(DeskActionStyle())
-                        } else {
-                            HStack(spacing: 3) {
-                                Image(deskIcon: "folder")
-                                    .deskFont(.system(size: 10))
-                                Text(projectName)
-                                    .lineLimit(1)
-                            }
-                            .deskFont(.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Text("·").foregroundStyle(.tertiary)
-                    Text(epistemic.label(app.english))
-                        .deskFont(.caption.weight(.medium))
-                        .foregroundStyle(epistemicColor(epistemic))
-
-                    if isPending {
-                        pendingInlineTag
-                    }
-                }
-
-                if let target = linkedRecord ?? linkedProject {
-                    Button {
-                        onOpenRecord(target)
-                    } label: {
-                        keyEventBody(event)
-                    }
-                    .deskButtonCursors(.plain)
-                } else {
-                    keyEventBody(event)
-                }
             }
 
-            if let target = linkedRecord ?? linkedProject {
-                Button {
-                    onOpenRecord(target)
-                } label: {
-                    Image(deskIcon: "chevron.right")
-                }
-                .deskBarControl(side: 24)
-                .padding(.top, 2)
-                .help(app.t("查看详情", "Open details"))
-                .accessibilityLabel(app.t("查看详情", "Open details"))
-            }
-        }
-        .padding(.vertical, 13)
-    }
-
-    private func keyEventBody(_ event: OverviewKeyEvent) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(event.title)
-                .deskFont(.system(size: 14.5, weight: .semibold))
-                .foregroundStyle(.primary)
+            Text(item.title)
+                .deskFont(.system(size: 13.5, weight: .medium))
                 .lineLimit(2)
-                .multilineTextAlignment(.leading)
 
-            if !event.detail.isEmpty {
-                Text(event.detail)
-                    .deskFont(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .lineSpacing(2)
-                    .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+
+            Text(item.actionKind.label(app.english))
+                .deskFont(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(item.actionKind.tint)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    item.actionKind.tint.opacity(scheme == .dark ? 0.16 : 0.10),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+
+            Text(formattedShortTimestamp(item.at, now: now))
+                .deskFont(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit().fixedSize()
+        }
+
+        return VStack(alignment: .leading, spacing: 8) {
+            if let targetRecord {
+                Button {
+                    showPendingChanges = false
+                    onOpenRecord(targetRecord)
+                } label: {
+                    HStack(spacing: 8) {
+                        heading
+                        Image(deskIcon: "arrow.up.right").deskFont(.callout)
+                    }
+                }
+                .buttonStyle(DeskTextLinkStyle(tint: .primary))
+                .help(app.t("打开此记忆", "Open memory"))
+                .accessibilityIdentifier("memory.pending.open.\(targetRecord.id.uuidString)")
+            } else {
+                heading
+            }
+            if hasDiff {
+                Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 6) {
+                    pendingField(app.t("变更前", "Before"), item.beforeSummary)
+                    pendingField(app.t("变更后", "After"), item.afterSummary)
+                    pendingField(app.t("来源", "Source"), item.sourceRef)
+                }
+                .deskFont(.callout)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .deskCard(10)
+                .padding(.leading, 28)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        .padding(.vertical, 10)
     }
 
-    // MARK: - 3. Recent Memories Section (`最近记忆`)
+    @ViewBuilder private func pendingField(_ title: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty {
+            GridRow {
+                Text(title).foregroundStyle(.secondary).fixedSize()
+                Text(verbatim: value).fixedSize(horizontal: false, vertical: true).deskSelectableText()
+            }
+        }
+    }
 
-    private func recentMemoriesSection(now: Date) -> some View {
+    // MARK: - 2. Recent Memories Section (`最近记忆`)
+
+    private func recentMemoriesSection(now: Date, topicIndex: TopicIndex) -> some View {
         let recent = Array(
             records.sorted { lhs, rhs in
                 if lhs.effectiveCreatedAt != rhs.effectiveCreatedAt {
@@ -636,7 +424,6 @@ struct MemoryOverviewView: View {
             .prefix(10)
         )
         let grouped = groupedByDay(recent)
-        let topicIndex = TopicIndex(records)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -650,15 +437,12 @@ struct MemoryOverviewView: View {
                             .deskFont(.system(size: 10.5, weight: .semibold))
                     }
                     .deskFont(.callout)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(DeskActionStyle())
+                .buttonStyle(DeskTextLinkStyle())
             }
             .padding(.horizontal, 2)
 
             if recent.isEmpty {
-                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
                 VStack(spacing: 6) {
                     Image(deskIcon: "clock.arrow.circlepath")
                         .deskFont(.system(size: 18))
@@ -668,11 +452,7 @@ struct MemoryOverviewView: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 96)
-                .background(
-                    scheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.65),
-                    in: shape
-                )
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
+                .deskCard(14, lightFill: Color.white.opacity(0.65), lightBorder: Color.primary.opacity(0.06))
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(grouped, id: \.day) { group in
@@ -694,14 +474,7 @@ struct MemoryOverviewView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    MemoryPalette.paper,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(MemoryPalette.line)
-                )
+                .deskCard(16, lightFill: Color.white)
             }
         }
     }
@@ -791,11 +564,10 @@ struct MemoryOverviewView: View {
         .deskButtonCursors(.plain)
     }
 
-    // MARK: - 4. Priority To-dos Card (`重点待办`)
+    // MARK: - 3. Priority To-dos Card (`重点待办`)
 
-    private func priorityTodosCard(now: Date) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        let items = topPriorityTodos()
+    private func priorityTodosCard(now: Date, index: TopicIndex) -> some View {
+        let items = topPriorityTodos(topicIndex: index)
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -809,15 +581,13 @@ struct MemoryOverviewView: View {
                             .deskFont(.system(size: 10.5, weight: .semibold))
                     }
                     .deskFont(.callout)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(DeskActionStyle())
+                .buttonStyle(DeskTextLinkStyle())
             }
 
             if items.isEmpty {
                 VStack(spacing: 6) {
-                    Image(deskIcon: "checkmark.circle")
+                    Image(deskIcon: DeskMode.tasks.icon)
                         .deskFont(.system(size: 20))
                         .foregroundStyle(.tertiary)
                     Text(app.t("暂无未完成待办", "No open tasks"))
@@ -828,21 +598,26 @@ struct MemoryOverviewView: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(items) { item in
-                        priorityTodoRow(item, now: now)
-                        if item.id != items.last?.id {
-                            Divider().opacity(0.55)
+                        VStack(spacing: 0) {
+                            priorityTodoRow(item, now: now)
+                            if item.id != items.last?.id {
+                                Divider().opacity(0.55)
+                            }
                         }
+                        .allowsHitTesting(completingTodos[item.id] == nil)
+                        .accessibilityHidden(completingTodos[item.id] != nil)
+                        .opacity(fadingTodos.contains(item.id) ? 0 : 1)
+                        .transition(reduceMotion ? .identity : .asymmetric(
+                            insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.14)),
+                            removal: .identity
+                        ))
                     }
                 }
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            MemoryPalette.paper,
-            in: shape
-        )
-        .overlay(shape.strokeBorder(MemoryPalette.line))
+        .deskCard(16, lightFill: Color.white)
     }
 
     private func priorityTodoRow(_ item: PriorityTodoItem, now: Date) -> some View {
@@ -861,19 +636,32 @@ struct MemoryOverviewView: View {
             }
         }()
 
+        let checked = completingTodos[item.id] != nil
         return HStack(alignment: .top, spacing: 10) {
             Button {
-                completeTodo(item)
+                finishPriorityTodo(item)
             } label: {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1.4)
-                    .frame(width: 16, height: 16)
-                    .padding(.top, 2)
-                    .contentShape(Rectangle())
+                let box = RoundedRectangle(cornerRadius: 4, style: .continuous)
+                ZStack {
+                    box.strokeBorder(Color.primary.opacity(0.32), lineWidth: 1.4)
+                    box.fill(app.accent).opacity(checked ? 1 : 0)
+                    Path { path in
+                        path.move(to: CGPoint(x: 3.5, y: 8.2))
+                        path.addLine(to: CGPoint(x: 6.7, y: 11.3))
+                        path.addLine(to: CGPoint(x: 12.6, y: 4.9))
+                    }
+                    .trim(from: 0, to: checked ? 1 : 0)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18).delay(0.06), value: checked)
+                }
+                .frame(width: 16, height: 16)
+                .padding(.top, 2)
+                .contentShape(Rectangle())
             }
             .deskButtonCursors(.plain)
             .disabled(preview)
             .accessibilityLabel(app.t("标记完成", "Mark complete"))
+            .accessibilityIdentifier("memory.priority.complete.\(item.id)")
 
             Button {
                 if let record = item.record {
@@ -921,21 +709,47 @@ struct MemoryOverviewView: View {
         .padding(.vertical, 11)
     }
 
-    private func completeTodo(_ item: PriorityTodoItem) {
-        guard !preview else { return }
+    private func finishPriorityTodo(_ item: PriorityTodoItem) {
+        // Save immediately, even if the user leaves the page during the check.
+        // Only the visible row stays in its old position until it has faded.
+        let id = item.id
+        guard !preview, completingTodos[id] == nil else { return }
+        guard !reduceMotion else {
+            _ = completeTodo(item)
+            return
+        }
+        withAnimation(.easeOut(duration: 0.16), completionCriteria: .removed) {
+            completingTodos[id] = item
+        } completion: {
+            guard completingTodos[id] != nil else { return }
+            withAnimation(.easeIn(duration: 0.16).delay(0.10)) {
+                _ = fadingTodos.insert(id)
+            } completion: {
+                withAnimation(.smooth(duration: 0.25)) {
+                    completingTodos[id] = nil
+                    fadingTodos.remove(id)
+                }
+            }
+        }
+        // Register the row before the store publishes the updated list.
+        if !completeTodo(item) { completingTodos[id] = nil }
+    }
+
+    private func completeTodo(_ item: PriorityTodoItem) -> Bool {
         let now = Date()
         if let record = item.record {
             if record.isPrivate {
-                guard var live = store.records.first(where: { $0.id == record.id && $0.category == .tasks }) else { return }
+                guard var live = store.records.first(where: { $0.id == record.id && $0.category == .tasks }) else { return false }
                 live.state = 4
                 if var reminder = live.privateReminder {
                     reminder.finished = now
                     reminder.resolveProposal(completed: true, at: now)
                     live.privateReminder = reminder
                 }
-                _ = store.save(live)
+                return store.save(live)
             } else {
                 store.chooseTopicState(4, for: record)
+                guard store.records.contains(where: { $0.id == record.id && $0.state == 4 }) else { return false }
                 let pairedTodoIDs = Set(
                     (app.desk.taskPairs ?? [])
                         .filter { $0.muted != true && $0.task == record.id }
@@ -946,11 +760,13 @@ struct MemoryOverviewView: View {
                     completed.finished = now
                     _ = app.persist(completed)
                 }
+                return true
             }
         } else if var todo = item.deskTodo {
             todo.finished = now
-            _ = app.persist(todo)
+            return app.persist(todo)
         }
+        return false
     }
 
     private static func deterministicUUID(seed: String) -> UUID {
@@ -965,7 +781,7 @@ struct MemoryOverviewView: View {
 
     // MARK: - Data Assembly Helpers
 
-    private func mergedPendingItems(now: Date) -> [PendingMemoryChange] {
+    private func mergedPendingItems() -> [PendingMemoryChange] {
         guard !preview else { return [] }
         var items = store.pendingChanges
         let existingRefs = Set(items.compactMap(\.sourceRef))
@@ -988,11 +804,11 @@ struct MemoryOverviewView: View {
         return items.sorted { $0.at == $1.at ? $0.id.uuidString < $1.id.uuidString : $0.at > $1.at }
     }
 
-    private func resolvedDigestSummary(dailyDigest: DailyMemoryDigest?, daySummary: DreamDaySummary, now: Date) -> String {
+    private func resolvedDigestSummary(dailyDigest: DailyMemoryDigest?, daySummary: DreamDaySummary?, now: Date) -> String {
         if let text = dailyDigest?.summary.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             return String(text.prefix(300))
         }
-        if let text = daySummary.digest?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+        if let text = daySummary?.digest?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             return String(text.prefix(300))
         }
         let recent = records.filter { Calendar.current.isDate(max($0.effectiveCreatedAt, $0.updated), inSameDayAs: now) }
@@ -1060,101 +876,7 @@ struct MemoryOverviewView: View {
         return attributed
     }
 
-    private func resolvedKeyEvents(now: Date) -> [OverviewKeyEvent] {
-        let todayStamp = DreamHistory.stamp(now)
-        if let digestEvents = runtime.history.dailyDigests?[todayStamp]?.keyEvents, !digestEvents.isEmpty {
-            return digestEvents.prefix(6).map { ev in
-                OverviewKeyEvent(
-                    id: ev.id,
-                    at: ev.at,
-                    title: ev.title,
-                    detail: ev.detail,
-                    projectTitle: ev.projectTitle,
-                    projectID: ev.projectID,
-                    epistemicKind: ev.epistemicKind,
-                    recordID: ev.recordID
-                )
-            }
-        }
-
-        let summary = DreamDaySummary(history: runtime.history, day: now)
-        let topicIndex = TopicIndex(records)
-        var recordByRef: [String: MemoryRecord] = [:]
-        for row in records {
-            for ref in row.evidenceIDs where recordByRef[ref] == nil {
-                recordByRef[ref] = row
-            }
-        }
-
-        var results: [OverviewKeyEvent] = []
-        var seenTitles = Set<String>()
-        var seenRecordIDs = Set<UUID>()
-
-        for moment in summary.moments.prefix(4) {
-            let matchedRecord = moment.refs.compactMap { recordByRef[$0] }.first
-            let linkedProject: MemoryRecord? = {
-                guard let matchedRecord else { return nil }
-                if matchedRecord.category == .projects { return matchedRecord }
-                return topicIndex[matchedRecord].first(where: { $0.category == .projects })
-            }()
-            let normTitle = moment.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            seenTitles.insert(normTitle)
-            if let matchedRecord { seenRecordIDs.insert(matchedRecord.id) }
-            results.append(
-                OverviewKeyEvent(
-                    id: "moment-" + moment.id,
-                    at: moment.date,
-                    title: moment.title,
-                    detail: moment.detail,
-                    projectTitle: linkedProject?.title,
-                    projectID: linkedProject?.id,
-                    epistemicKind: matchedRecord?.resolvedEpistemicKind ?? .fact,
-                    recordID: matchedRecord?.id
-                )
-            )
-        }
-
-        let today = Calendar.current.startOfDay(for: now)
-        let highSignal = records
-            .filter { row in
-                row.category != .people
-                    && (row.effectiveCreatedAt >= today || preview)
-                    && (!row.previewText.isEmpty || row.importance == 2)
-            }
-            .sorted { lhs, rhs in
-                let lHigh = lhs.importance == 2
-                let rHigh = rhs.importance == 2
-                if lHigh != rHigh { return lHigh }
-                return lhs.effectiveCreatedAt > rhs.effectiveCreatedAt
-            }
-
-        for row in highSignal where results.count < 4 {
-            let normTitle = row.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if seenRecordIDs.contains(row.id) || seenTitles.contains(normTitle) { continue }
-            seenRecordIDs.insert(row.id)
-            seenTitles.insert(normTitle)
-            let linkedProject = row.category == .projects
-                ? row
-                : topicIndex[row].first(where: { $0.category == .projects })
-            results.append(
-                OverviewKeyEvent(
-                    id: "record-" + row.id.uuidString,
-                    at: row.effectiveCreatedAt,
-                    title: row.title,
-                    detail: row.previewText,
-                    projectTitle: linkedProject?.title,
-                    projectID: linkedProject?.id,
-                    epistemicKind: row.resolvedEpistemicKind ?? .fact,
-                    recordID: row.id
-                )
-            )
-        }
-
-        return results.sorted { $0.at > $1.at }
-    }
-
-    private func topPriorityTodos() -> [PriorityTodoItem] {
-        let topicIndex = TopicIndex(records)
+    private func topPriorityTodos(topicIndex: TopicIndex) -> [PriorityTodoItem] {
         var items: [PriorityTodoItem] = []
 
         // 1. Active .tasks memory records with state < 4
@@ -1210,13 +932,17 @@ struct MemoryOverviewView: View {
             }
         }
 
+        for row in completingTodos.values where !items.contains(where: { $0.id == row.id }) {
+            items.append(row)
+        }
         return Array(
             items.sorted { lhs, rhs in
                 if lhs.priorityLevel != rhs.priorityLevel { return lhs.priorityLevel > rhs.priorityLevel }
                 let lDue = lhs.due ?? .distantFuture
                 let rDue = rhs.due ?? .distantFuture
                 if lDue != rDue { return lDue < rDue }
-                return lhs.updatedAt > rhs.updatedAt
+                if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+                return lhs.id < rhs.id
             }
             .prefix(3)
         )
@@ -1237,18 +963,8 @@ struct MemoryOverviewView: View {
     private func categoryTimelineBadge(_ category: MemoryCategory) -> some View {
         let tint = category.memoryTint
         let label = category == .tasks ? app.t("待办任务", "Tasks") : category.name(app.english)
-        let icon: String = {
-            switch category {
-            case .projects: return "folder"
-            case .people: return "person.2"
-            case .tasks: return "checkmark.circle"
-            case .knowledge: return "book.closed"
-            case .life: return "leaf"
-            }
-        }()
         return HStack(spacing: 4) {
-            Image(deskIcon: icon)
-                .deskFont(.system(size: 10, weight: .medium))
+            category.artwork.frame(width: 14, height: 14)
             Text(label)
                 .deskFont(.system(size: 11, weight: .medium))
         }
@@ -1325,17 +1041,6 @@ struct MemoryOverviewView: View {
     }
 }
 
-private struct OverviewKeyEvent: Identifiable {
-    let id: String
-    let at: Date
-    let title: String
-    let detail: String
-    let projectTitle: String?
-    let projectID: UUID?
-    let epistemicKind: MemoryEpistemicKind
-    let recordID: UUID?
-}
-
 private struct PriorityTodoItem: Identifiable {
     let id: String
     let title: String
@@ -1401,7 +1106,6 @@ private struct OrganizeSettingsSheet: View {
                     }
                 } label: {
                     Text(intervalOptionLabel(selectedMinutes))
-                        .padding(.horizontal, 10).frame(height: 32)
                 }
                 .accessibilityLabel(app.t("自动整理周期", "Auto-organize interval"))
             }
@@ -1434,7 +1138,7 @@ private struct OrganizeSettingsSheet: View {
                     ? app.t("自动整理已关闭。仍可手动整理，导入资料须另行确认。", "Automatic organizing is off. Manual runs remain available. Imported files require separate approval.")
                     : app.t(
                     "应用运行时会按周期自动检查并整理新增记忆，设置保存在本机。",
-                    "Jarvis automatically checks for new memories on this schedule while running. Settings are saved locally."
+                    "MemoraX Work automatically checks for new memories on this schedule while running. Settings are saved locally."
                 )
             )
             .deskFont(.caption)
@@ -1450,6 +1154,7 @@ private struct OrganizeSettingsSheet: View {
                 )
                 .deskFont(.caption)
                 .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 0)
@@ -1474,10 +1179,11 @@ private struct OrganizeSettingsSheet: View {
                 }
                 .buttonStyle(.deskPrimary)
                 .disabled(runtime.running != nil)
-            }
+            }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
         }
         .padding(DeskSurfaceStyle.contentInset)
-        .sheetBounds(width: 440, height: 356)
+        .frame(width: 440)
+        .frame(minHeight: 356)
         .onAppear {
             selectedMinutes = runtime.history.manualOnly == true ? 0 : runtime.history.minutes
         }

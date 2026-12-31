@@ -47,7 +47,7 @@ struct DeskKitGallery: View {
                                 .accessibilityIdentifier("kit.tab.\(item.rawValue)")
                         }
                         Spacer()
-                        Text("Jarvis · macOS").deskFont(.caption).foregroundStyle(.secondary).padding(10)
+                        Text("MemoraX Work · macOS").deskFont(.caption).foregroundStyle(.secondary).padding(10)
                     }
                 }
                 VStack(spacing: 0) {
@@ -64,7 +64,7 @@ struct DeskKitGallery: View {
                         Text(app.t(page.label.0, page.label.1))
                             .deskFont(.system(size: 16, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        DeskPanelClose(app.t("关闭", "Close"), shortcut: nil) { dismiss() }
+                        DeskPanelClose(app.t("关闭", "Close"), shortcut: nil, placement: .corner) { dismiss() }
                     }
                     .padding(.leading, 20).padding(.trailing, 12).frame(height: 52)
                     DeskScrollView(.vertical) {
@@ -84,6 +84,7 @@ struct DeskKitGallery: View {
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         .padding([.horizontal, .bottom], DeskSurfaceStyle.contentInset)
                     }
+                    .deskSheetScroll(.top, inset: 0)
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .id(page)
                 }
@@ -117,6 +118,7 @@ struct DeskKitGallery: View {
                     Text(verbatim: "Kubai · " + (DeskSymbols.kubai[destination.symbol] ?? destination.symbol)).font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.secondary).deskSelectableText()
                     Divider()
+                    metric(app.t("导航与搜索图标", "Navigation and search icons"), RailGlyph.standardSize)
                     metric(app.t("行高", "Row height"), RailLayout.row)
                     metric(app.t("图文间距", "Icon gap"), RailLayout.gap)
                     metric(app.t("行内边距", "Row inset"), RailLayout.inset)
@@ -130,6 +132,9 @@ struct DeskKitGallery: View {
                 .init(1, app.t("已完成", "Done")),
                 .init(2, app.t("定时任务", "Scheduled"))
             ])
+            Text(app.t("悬停、按下和选中时使用相同的底色。移开鼠标后，仅选中项保留底色。",
+                       "Tabs use the same background on hover, press and selection. Only the selected tab stays highlighted when the pointer leaves."))
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         KitGroup(app.t("工具栏", "Toolbar"), "DeskBarGroup · ToolGlyph") {
             HStack {
@@ -149,19 +154,11 @@ struct DeskKitGallery: View {
         let pin = pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin")
         KitGroup(app.t("轻反馈按钮", "Action buttons"), "DeskActionStyle · ToolGlyph") {
             HStack(spacing: 14) {
-                ToolGlyph(pinned ? "pin.fill" : "pin", pin, selected: pinned) { pinned.toggle() }
+                ToolGlyph(pinned ? "pin.slash" : "pin", pin, selected: pinned) { pinned.toggle() }
                     .accessibilityIdentifier("kit.iconButton.pin")
                 Button { pinned.toggle() } label: {
                     Text(pin).padding(.horizontal, 10).frame(height: ToolGlyph.side)
                 }.buttonStyle(DeskActionStyle())
-                Divider().frame(height: 16)
-                DeskMenu(app.t("更多", "More")) {
-                    DeskMenuToggle(app.t("置顶", "Pin"), isOn: $pinned)
-                    DeskMenu(app.t("视图", "View")) {
-                        DeskMenuChoice(app.t("列表", "List"), selected: !grid) { grid = false }
-                        DeskMenuChoice(app.t("网格", "Grid"), selected: grid) { grid = true }
-                    }
-                }
                 Spacer()
                 Button(app.t("不可用", "Disabled")) {}.buttonStyle(DeskActionStyle()).disabled(true)
             }
@@ -178,25 +175,86 @@ struct DeskKitGallery: View {
                 metric(app.t("组内间距", "Group gap"), DeskActionStyle.iconGap)
             }.fixedSize(horizontal: false, vertical: true)
         }
-        KitGroup(app.t("胶囊操作按钮", "Capsule actions"), "QuietPill") {
+        KitGroup(app.t("文字链接", "Text links"), "DeskTextLinkStyle") {
+            HStack {
+                Text(app.t("图标库", "Icons")).deskFont(.headline)
+                Spacer()
+                Button { page = .icons } label: {
+                    HStack(spacing: 3) {
+                        Text(app.t("查看全部", "View all"))
+                        Image(deskIcon: "chevron.right").deskFont(.system(size: 10.5, weight: .semibold))
+                    }.deskFont(.callout)
+                }.buttonStyle(DeskTextLinkStyle())
+            }
+            Text(app.t("悬停和按下时只改变文字与图标的深浅，保持背景透明和尺寸不变。",
+                       "Hovering and pressing change the text and icon color. The background stays clear and the size stays fixed."))
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        KitGroup(app.t("折叠项", "Disclosure"), "DeskDisclosureStyle") {
+            DisclosureGroup(app.t("交互说明", "Interaction details")) {
+                Text(app.t("点击标题或箭头即可展开和收起。悬停时两者一起变色，展开时箭头向下旋转，内容从标题下方展开。",
+                           "Click the title or arrow to toggle the section. Both change color on hover. The arrow rotates as the content opens below the title."))
+                    .deskFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        KitGroup(app.t("并排操作按钮", "Grouped actions"), "deskActionGroup · QuietPill") {
             HStack(spacing: 10) {
                 Button { pinned.toggle() } label: {
                     Label(pin, deskIcon: pinned ? "pin.slash" : "pin")
                 }
                 Button(app.t("不可用", "Disabled")) {}.disabled(true)
                 Spacer()
+                DeskMenu(grid ? app.t("网格视图", "Grid view") : app.t("列表视图", "List view")) {
+                    DeskMenuChoice(app.t("列表视图", "List view"), selected: !grid) { grid = false }
+                    DeskMenuChoice(app.t("网格视图", "Grid view"), selected: grid) { grid = true }
+                }
                 Button(app.t("新建文件夹", "New folder")) { folder = true }
                     .buttonStyle(.deskPrimary)
                     .deskSheet(isPresented: $folder) { ChatFolderEditor(folder: nil) { _, _ in true } }
             }
-            .buttonStyle(QuietPill(compact: true))
-            Text(app.t("常规操作用细描边，主要操作用纯色填充。悬停时加深，按下时整体轻微缩放。",
-                       "Outlined for standard actions, solid for primary actions. Hover to highlight and press to scale."))
+            .deskActionGroup()
+            Text(app.t("并排的常规按钮、下拉菜单和主按钮使用等高的圆角矩形。单独使用时可保留胶囊形。",
+                       "Grouped actions, menus and primary buttons share a height and corner radius. Standalone actions can use capsules."))
                 .deskFont(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                metric(app.t("最小高度", "Min height"), DeskActionStyle.iconSide)
+                Divider()
+                metric(app.t("圆角", "Radius"), DeskActionStyle.iconRadius)
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+        KitGroup(app.t("文字下拉按钮", "Text dropdowns"), "DeskMenu · DeskDropdownStyle") {
+            HStack(spacing: 14) {
+                DeskMenu(app.t("更多", "More")) {
+                    DeskMenuToggle(app.t("置顶", "Pin"), isOn: $pinned)
+                    DeskMenu(app.t("视图", "View")) {
+                        DeskMenuChoice(app.t("列表", "List"), selected: !grid) { grid = false }
+                        DeskMenuChoice(app.t("网格", "Grid"), selected: grid) { grid = true }
+                    }
+                }
+                Divider().frame(height: 16)
+                DeskMenu(grid ? app.t("网格视图", "Grid view") : app.t("列表视图", "List view")) {
+                    DeskMenuChoice(app.t("列表视图", "List view"), selected: !grid) { grid = false }
+                    DeskMenuChoice(app.t("网格视图", "Grid view"), selected: grid) { grid = true }
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+            Text(app.t("文字、箭头和两侧留白都可点击。悬停或展开时圆角矩形底色加深，按下时保持原尺寸。",
+                       "Click the label, arrow or padding. The rounded rectangle highlights on hover and stays highlighted while open."))
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack(spacing: 16) {
+                metric(app.t("水平内边距", "Side inset"), DeskDropdownStyle.horizontalInset)
+                Divider()
+                metric(app.t("最小高度", "Min height"), DeskDropdownStyle.minHeight)
+                Divider()
+                metric(app.t("箭头间距", "Arrow gap"), DeskDropdownStyle.spacing)
+                Divider()
+                metric(app.t("圆角", "Radius"), DeskDropdownStyle.radius)
+            }.fixedSize(horizontal: false, vertical: true)
         }
         KitGroup(app.t("胶囊选择按钮", "Capsule pickers"), "DeskCapsuleStyle") {
             KitCapsulePickers(en: app.english)
-            Text(app.t("悬停或展开菜单时显示底色，按下时保持原尺寸。", "Hover or open a menu to highlight it. Pressing keeps its size."))
+            Text(app.t("对话输入框的权限和模型菜单使用胶囊形底色，按下时保持原尺寸。",
+                       "The chat composer's access and model menus use capsule highlights and keep their size on press."))
                 .deskFont(.caption).foregroundStyle(.secondary)
             Divider()
             HStack(spacing: 16) {
@@ -209,7 +267,7 @@ struct DeskKitGallery: View {
         }
         KitGroup(app.t("提示与快捷键", "Hints & shortcuts"), "DeskTooltipLabel · DeskKeycaps") {
             HStack {
-                DeskTooltipLabel(title: app.t("全局搜索", "Search everywhere"), keys: ["⌘", "F"])
+                DeskTooltipLabel(title: app.t("全局搜索", "Search everywhere"), keys: ["⌘", QuickSearch.keyLabel])
                 Spacer()
                 Text(app.t("设置", "Settings"))
                 DeskKeycaps(keys: ["⌘", ","])
@@ -220,12 +278,20 @@ struct DeskKitGallery: View {
     @ViewBuilder private var panels: some View {
         KitGroup(app.t("浮窗外观", "Panel surface"), "DeskPanelCard · DeskSurfaceStyle") {
             KitPanelPreview()
+            Text(app.t("浮窗底部按钮的左右和底部留白相等。按钮圆角加上留白，正好等于浮窗外圆角。",
+                       "Footer buttons use equal side and bottom insets. The button radius plus the inset equals the panel radius."))
+                .deskFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 16) {
+                metric(app.t("底栏边距", "Footer inset"), DeskSurfaceStyle.footerInset)
+                Divider()
+                metric(app.t("按钮圆角", "Button radius"), DeskActionStyle.iconRadius)
+            }.fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 metric(app.t("外圆角", "Radius"), DeskSurfaceStyle.radius)
                 Divider()
                 metric(app.t("内容内边距", "Content inset"), DeskSurfaceStyle.contentInset)
                 Divider()
-                metric(app.t("关闭按钮边距", "Close inset"), DeskSurfaceStyle.closeInset)
+                metric(app.t("关闭按钮右边距", "Close right inset"), DeskSurfaceStyle.closeInset)
                 Divider()
                 metric(app.t("投影半径", "Shadow"), DeskSurfaceStyle.shadowRadius)
             }.fixedSize(horizontal: false, vertical: true)
@@ -310,6 +376,11 @@ struct DeskKitGallery: View {
             swatch(app.t("强调色", "Accent"), "app.accent", app.accent)
             swatch(app.t("侧边栏", "Sidebar"), ".shell", DeskPalette.shell(scheme))
             swatch(app.t("内容背景", "Content"), ".content", DeskPalette.content(scheme))
+            swatch(app.t("卡片背景", "Card"), ".card", DeskPalette.card)
+            swatch(app.t("卡片边框", "Card border"), ".cardBorder", DeskPalette.cardBorder)
+            swatch(app.t("内嵌输入区", "Inset field"), ".inset", DeskPalette.inset)
+            swatch(app.t("次级背景", "Subtle background"), ".subtle", DeskPalette.subtle)
+            swatch(app.t("悬停背景", "Hover"), ".hover", DeskPalette.hover)
         }
     }
 
@@ -365,7 +436,6 @@ private struct KitMenus: View {
     @Environment(\.colorScheme) private var scheme
     @State private var grid = false
     @State private var pinned = true
-    @State private var expanded = false
     @State private var rowOpen = false
 
     @ViewBuilder private var views: some View {
@@ -375,7 +445,9 @@ private struct KitMenus: View {
     }
 
     @ViewBuilder private var actions: some View {
-        DeskMenuToggle(isOn: $pinned) { Label(app.t("置顶", "Pin"), deskIcon: "pin") }
+        DeskMenuToggle(isOn: $pinned) {
+            Label(pinned ? app.t("取消置顶", "Unpin") : app.t("置顶", "Pin"), deskIcon: pinned ? "pin.slash" : "pin")
+        }
         DeskMenuAction(app.t("分享", "Share"), deskIcon: "square.and.arrow.up") {}.disabled(true)
         DeskMenuSeparator()
         DeskMenuAction(app.t("重置示例", "Reset example"), deskIcon: "arrow.counterclockwise", role: .destructive) {
@@ -401,24 +473,19 @@ private struct KitMenus: View {
                 }.padding(14).background(DeskPalette.shell(scheme), in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 12) {
                     metric(app.t("默认宽度", "Width"), DeskMenuMetrics.width)
-                    metric(app.t("菜单项高度", "Row height"), DeskMenuMetrics.rowHeight)
+                    metric(app.t("菜单项最小高度", "Minimum row height"), DeskMenuMetrics.rowHeight)
                     metric(app.t("内边距", "Inset"), DeskMenuMetrics.inset)
                     metric(app.t("圆角", "Radius"), DeskMenuMetrics.radius)
                     metric(app.t("子菜单重叠", "Submenu overlap"), DeskMenuMetrics.overlap)
                 }
             }
         }
-        KitGroup(app.t("菜单触发方式", "Menu triggers"), "deskDropdown · deskRowMenu · deskContextMenu") {
+        KitGroup(app.t("菜单触发方式", "Menu triggers"), "DeskMenu · deskRowMenu · deskContextMenu") {
             HStack {
                 Text(app.t("按钮与二级菜单", "Button and submenu"))
                 Spacer()
-                Button { expanded.toggle() } label: {
-                    Label(app.t("更多选项", "Options"), deskIcon: "ellipsis")
-                        .padding(.horizontal, 10).frame(height: 30)
-                }
-                .buttonStyle(DeskActionStyle(selected: expanded))
-                .accessibilityIdentifier("kit.menu.more")
-                .deskDropdown(isPresented: $expanded) { options }
+                DeskMenu(app.t("更多选项", "Options"), deskIcon: "ellipsis") { options }
+                    .accessibilityIdentifier("kit.menu.more")
             }
             Divider()
             Button { rowOpen.toggle() } label: {
@@ -446,6 +513,7 @@ private struct KitPanelPreview: View {
     @Environment(\.colorScheme) private var scheme
     @State private var visible = true
     @State private var showTime = true
+    @State private var use24Hours = true
 
     var body: some View {
         ZStack {
@@ -462,9 +530,18 @@ private struct KitPanelPreview: View {
                             HStack {
                                 Text(app.t("显示时间", "Show time"))
                                 Spacer()
-                                if showTime { Text("15:08").monospacedDigit().foregroundStyle(.secondary) }
+                                if showTime { Text(use24Hours ? "15:08" : "3:08 PM").monospacedDigit().foregroundStyle(.secondary) }
                             }
                         }.toggleStyle(.switch)
+                        HStack(spacing: 8) {
+                            Button(app.t("还原", "Reset")) { showTime = true; use24Hours = true }
+                            Spacer()
+                            DeskMenu(app.t("时间格式", "Time format")) {
+                                DeskMenuChoice(app.t("24 小时制", "24-hour"), selected: use24Hours) { use24Hours = true }
+                                DeskMenuChoice(app.t("12 小时制", "12-hour"), selected: !use24Hours) { use24Hours = false }
+                            }.disabled(!showTime)
+                            Button(app.t("应用", "Apply")) { visible = false }.buttonStyle(.deskPrimary)
+                        }.deskSheetFooter(outerInset: DeskSurfaceStyle.contentInset)
                     }
                     .padding(DeskSurfaceStyle.contentInset)
                     .frame(maxWidth: 360)
