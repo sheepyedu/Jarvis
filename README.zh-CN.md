@@ -14,8 +14,8 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 </p>
 
 <p align="center">
-  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07"><strong>下载 1.07 ↗</strong></a>　·　
-  <a href="#macos-107">1.07 新功能</a>　·　
+  <a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.08"><strong>下载 1.08 ↗</strong></a>　·　
+  <a href="#macos-108">1.08 新功能</a>　·　
   <a href="#核心亮点">核心亮点</a>　·　
   <a href="#全渠道连接器">连接器</a>　·　
   <a href="#ai-原生音视频理解">原生音视频</a>　·　
@@ -40,9 +40,17 @@ https://github.com/user-attachments/assets/f80afb1f-4b67-45ee-ad78-ba387cb43147
 | **AI 规划待办 + 首页后台智能体** | 自动按轻重缓急排好今日清单、基于证据提议完工，并可在首页对话内直接调用后台智能体并行检索、核验与汇总。 |
 | **每日简报与每周复盘** | 24 小时跨来源活跃热力图 + 自动日报 / 周报回顾这一周走了多远，记忆与复盘全部留在你的 Mac 本地。 |
 
+## macOS 1.08
+
+[下载 macOS arm64 正式版](https://github.com/sheepyedu/Jarvis/releases/tag/v1.08) · [升级说明与校验和](macOS/RELEASE-1.08.md)
+
+在**记忆 → 总览 → 体验测试库**打开独立的临时库，使用 123 条虚构记忆和 274 份资料试用项目编辑、待办联动和原文回查。可随时重置，退出后清空本次改动。
+
+项目变更记录显示实际修改的字段，自动待办可关联所属项目。批量提炼前会提示并跳过空白资料，未判定属性的关键事件不再默认标为「事实」。
+
 ## macOS 1.07
 
-[下载 macOS arm64 正式版](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07) · [升级说明与校验和](macOS/RELEASE-1.07.md) · [2,476 份原件全量报告](docs/SWIFT_V4_POOL_REPORT.md)
+[1.07 发行版](https://github.com/sheepyedu/Jarvis/releases/tag/v1.07) · [升级说明与校验和](macOS/RELEASE-1.07.md) · [2,476 份原件全量报告](docs/SWIFT_V4_POOL_REPORT.md)
 
 在**记忆**中查看今日综述、跨日时间线和重点待办，编辑项目分类规则，按关联项目筛选人物与知识。只有本地编辑时，定时或手动整理都在本机完成。也可选择「仅手动整理」。删除记忆先移入归档库，可随时恢复。
 
@@ -173,13 +181,13 @@ iPhone 和 Apple Watch 的模拟器包供 Mac 上的 Xcode 使用。安装到实
 
 ### 1. 下载并放入「应用程序」
 
-**1.07（构建 76）** 适用于 Apple 芯片 Mac 及 macOS 26 或更新版本。把 [Jarvis-1.07-76-macOS-arm64.zip](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip) 与 [SHA-256 校验文件](https://github.com/sheepyedu/Jarvis/releases/download/v1.07/Jarvis-1.07-76-macOS-arm64.zip.sha256) 保存到同一目录，在该目录运行
+**1.08（构建 77）** 适用于 Apple 芯片 Mac 及 macOS 26 或更新版本。把 [Jarvis-1.08-77-macOS-arm64.zip](https://github.com/sheepyedu/Jarvis/releases/download/v1.08/Jarvis-1.08-77-macOS-arm64.zip) 与 [SHA-256 校验文件](https://github.com/sheepyedu/Jarvis/releases/download/v1.08/Jarvis-1.08-77-macOS-arm64.zip.sha256) 保存到同一目录，在该目录运行
 
 ```sh
-shasum -a 256 -c Jarvis-1.07-76-macOS-arm64.zip.sha256
+shasum -a 256 -c Jarvis-1.08-77-macOS-arm64.zip.sha256
 ```
 
-SHA-256 `22701dffb0da5ffd392c6e23817d193e0b626f5e43dd4b9c4959283a206d0e01`
+SHA-256 `3439ea166108c54be664f72b6ec19f110df9bce4454a43c18e52ae7b17a98963`
 
 确认校验结果为 `OK` 后，退出旧版，备份 Jarvis 数据，再解压并将 **`Jarvis.app`** 放入 **「应用程序」**。
 
@@ -273,4 +281,4 @@ CONFIGURATION=Release ./build.sh
 
 Jarvis 基于 [MIT 许可证](LICENSE) 开源。随附的第三方软件保留各自许可条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.07">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/sheepyedu/Jarvis/releases/tag/v1.08">版本说明</a>　·　<a href="https://github.com/sheepyedu/Jarvis/issues">反馈问题</a>　·　<a href="README.md">English</a></p>
